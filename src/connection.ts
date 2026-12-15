@@ -9,6 +9,8 @@ export * from './connectionState'
 // Sumber metrik belum diketahui paling lama 1,5 dtk sebelum dianggap Live atau Data contoh
 const CHECK_MS = 1500
 let firstMount = 0
+// Tes: mulai jendela 'memeriksa' dari nol (firstMount modul bertahan antar render dalam satu berkas tes)
+export const resetConnectionCheck = () => { firstMount = 0 }
 
 export function useConnection(): ConnectionState {
   const summaryKnown = useMetrics((s) => s.summary !== undefined)

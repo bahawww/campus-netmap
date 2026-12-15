@@ -7,8 +7,13 @@ export const PRODUCT_NAME = 'NetTwin Kampus'
 /** Kampus di data ini. Data belum mengenal banyak kampus: pemilih kampus di sidebar hanya berisi satu pilihan. */
 export const CAMPUS = { short: 'Polines', name: 'Politeknik Negeri Semarang' } as const
 
+/** Status perangkat: satu nama per status di semua layar (titik + kata). Jangan memakai online/offline/hidup/Perlu dicek. */
+/** Satu nama per jenis kabel di seluruh UI (detail perangkat, topologi, 3D, laporan, editor). */
+export const LINK_KIND_LABEL = { utp: 'UTP', fiber: 'Fiber', wireless: 'Nirkabel' } as const
+export const STATUS_LABEL = { up: 'Normal', warning: 'Peringatan', down: 'Mati', unknown: 'Tanpa data', maintenance: 'Pemeliharaan' } as const
+
 /** Jenis gangguan alarm (kolom kind di server/alarms.ts). */
-const ALARM_KIND: Record<string, string> = { down: 'Mati', up: 'Normal', flap: 'Naik turun', latency: 'Latensi tinggi', loss: 'Paket hilang' }
+const ALARM_KIND: Record<string, string> = { down: STATUS_LABEL.down, up: STATUS_LABEL.up, flap: 'Naik turun', latency: 'Latensi tinggi', loss: 'Paket hilang' }
 export const alarmKindLabel = (kind: string | null | undefined) => (kind ? ALARM_KIND[kind] ?? sentence(kind) : 'Tidak diketahui')
 
 /** Halaman aplikasi: satu daftar untuk label, deskripsi pencarian cepat, dan judul tab. */
@@ -28,7 +33,8 @@ function sentence(raw: string) {
 }
 
 /** H16: buang akhiran "(salin)" yang tertinggal dari menggandakan gedung atau ruang ("Ruang 2.1 (salin) (salin)" -> "Ruang 2.1"). */
-export const stripCopy = (s: string | null | undefined): string => (s ?? '').replace(/(\s*\(salin\))+\s*$/i, '').trim()
+// Singkatan ruang/gedung menempel ke kata berikutnya (nbsp): 'R. Kelas 408' tidak pernah terbelah jadi 'R.' / 'Kelas 408'
+export const stripCopy = (s: string | null | undefined): string => (s ?? '').replace(/(\s*\(salin\))+\s*$/i, '').trim().replace(/\b(R|Gd|Lt|Rg)\. /g, '$1.\u00a0')
 
 /** Nama jenis perangkat untuk teks (subjudul hasil cari, dsb.). Jenis tak dikenal -> Lainnya. */
 const DEVICE_TYPE: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }

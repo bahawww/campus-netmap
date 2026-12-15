@@ -186,7 +186,7 @@ function device(i: MetricsInput, id: string): DeviceDetail | null {
   const recommendations = a ? [
     { title: `Cek klien di ${rows[1]?.name ?? 'port anomali'}`, detail: `VLAN 20, sumber trafik ${kindOf(d.type).metric} terbesar` },
     { title: 'Terapkan rate limit sementara', detail: 'Batas per port selama investigasi' },
-    { title: 'Pantau skor 15 menit', detail: `Tutup otomatis jika skor turun di bawah ${THRESHOLD.toFixed(2)}` },
+    { title: 'Pantau skor 15 menit', detail: `Tutup otomatis jika skor turun di bawah ${THRESHOLD.toLocaleString('id-ID', { minimumFractionDigits: 2 })}` },
   ] : []
   return {
     device: { ...m, room: d.room, buildingName: (b?.name ?? d.building).trim(), floorName: (b?.floors.find((f) => f.level === d.level)?.name ?? `Lantai ${d.level + 1}`).trim() },

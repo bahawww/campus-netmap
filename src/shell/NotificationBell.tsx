@@ -1,5 +1,4 @@
-// Notifikasi F: lonceng di topbar. Desktop popover, ponsel bottom sheet. Alarm kritis juga jadi toast yang menetap sampai ditangani.
-import { useMapStore } from '../store'
+// Notifikasi F: lonceng di topbar. Desktop popover, ponsel bottom sheet. Alarm kritis juga tampil sebagai kapsul di bilah atas (CriticalAlarm.tsx).
 import { useEffect, useRef, useState } from 'react'
 import { BottomSheet } from '@astryxdesign/core/BottomSheet'
 import { Button } from '@astryxdesign/core/Button'
@@ -7,82 +6,43 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import { Popover } from '@astryxdesign/core/Popover'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Timestamp } from '@astryxdesign/core/Timestamp'
-import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { alarmAction, useAlarms } from '../alarms'
 import { useMe } from '../collab'
-import { AtSign, Bell, CheckCircle2, TriangleAlert, Wrench } from '../icons'
-import { markRead, needsAction, snooze, startNotifications, useNotifications, type Notif } from '../notifications'
-import { navigate, useRoute } from '../router'
-import { useEditRail } from './editRail'
-import { useToastStore } from '../toast'
+import { AtSign, Bell, CheckCircle2, ChevronRight, TriangleAlert, Wrench } from '../icons'
+import { markRead, needsAction, notifTitle, snooze, startNotifications, useNotifications, type Notif } from '../notifications'
+import { navigate } from '../router'
+import { bp, r } from '../styles/app.stylex'
 import { usePhone } from './phone'
 
-const canAck = () => { const r = useMe.getState().role; return r === 'editor' || r === 'admin' }
-const openMap = (n: Notif) => navigate(n.device ? `/digital-twin?node=${encodeURIComponent(n.device)}` : '/alarm')
-const meta = (n: Notif) => [n.affected ? `${n.affected} perangkat ikut terputus` : n.body, n.where].filter(Boolean).join(' · ')
+export const canAck = () => { const r = useMe.getState().role; return r === 'editor' || r === 'admin' }
+export const openMap = (n: Notif) => navigate(n.device ? `/digital-twin?node=${encodeURIComponent(n.device)}` : '/alarm')
+export const meta = (n: Notif) => [n.affected ? `${n.affected} perangkat ikut terputus` : n.body, n.where].filter(Boolean).join(' · ')
 
-
-// Toast menetap untuk alarm kritis. Ditutup otomatis begitu alarmnya ditangani, pulih, atau ditunda; yang ditutup manual tidak muncul lagi.
-function useCriticalToasts(items: Notif[], panelOpen: boolean) {
-  const active = useAlarms((s) => s.active)
-  const role = useMe((s) => s.role)
-  const shown = useRef(new Map<number, number>())
-  const phone = usePhone()
-  const max = phone ? 1 : 2 // ponsel: satu saja, sisanya tetap ada di lonceng
-  const onMap = useRoute((st) => st.path === '/digital-twin')
-  const editing = useEditRail((st) => st.on)
-  // Toast ditahan (muncul lagi sesudahnya) bila menutupi kerja: lembar notifikasi terbuka, mengedit peta, atau peta di ponsel
-  // (tombol panel ada di bawah layar; perangkat mati sudah merah di peta dan lonceng tetap menghitung)
-  const topo = useMapStore((st) => st.view === 'topologi') // panel detail dan tombol zoom ada di kanan bawah
-  const covered = editing || (onMap && topo) || (phone && (panelOpen || onMap))
-  useEffect(() => {
-    if (!role) return
-    if (covered) {
-      const live = new Set(useToastStore.getState().items.map((t) => t.id))
-      // yang sudah ditutup manual tetap tercatat, jadi tidak muncul lagi
-      for (const [id, toastId] of shown.current) if (live.has(toastId)) { useToastStore.getState().dismiss(toastId); shown.current.delete(id) }
-      return
-    }
-    const critical = items.filter((n) => n.critical && needsAction(n, active))
-    const keep = new Set(critical.map((n) => n.id))
-    const top = new Set(critical.slice(0, max).map((n) => n.id))
-    const live = new Set(useToastStore.getState().items.map((t) => t.id))
-    for (const [id, toastId] of shown.current) {
-      // sudah tidak perlu tindakan, atau tergeser alarm lebih baru (yang ditutup manual tetap tercatat)
-      if (keep.has(id) && (top.has(id) || !live.has(toastId))) continue
-      useToastStore.getState().dismiss(toastId); shown.current.delete(id)
-    }
-    for (const n of critical.slice(0, max).reverse()) {
-      if (shown.current.has(n.id)) continue
-      const actions = [
-        ...(canAck() && n.alarm_id !== null ? [{ label: 'Akui', onClick: () => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) } }] : []),
-        { label: 'Buka di peta', onClick: () => { markRead([n.id]); openMap(n) } },
-        { label: 'Tunda', onClick: () => snooze(n.id) },
-      ]
-      shown.current.set(n.id, useToastStore.getState().push('error', meta(n) ? `${n.title} · ${meta(n)}` : n.title, { durationMs: 0, actions }))
-    }
-  }, [items, active, role, max, covered])
-}
 
 type Tab = 'semua' | 'alarm' | 'mention' | 'system'
 const TABS: { value: Tab; label: string }[] = [{ value: 'semua', label: 'Semua' }, { value: 'alarm', label: 'Alarm' }, { value: 'mention', label: 'Disebut' }, { value: 'system', label: 'Sistem' }]
 const inTab = (n: Notif, t: Tab) => t === 'semua' || n.kind === t
 
-function ActionRow({ n, onNavigate }: { n: Notif; onNavigate: () => void }) {
+// Baris pertama membawa aksi lengkap; baris berikutnya hanya Akui (ketuk judul membuka peta), supaya popover bukan dinding pil
+function ActionRow({ n, onNavigate, phone, full }: { n: Notif; onNavigate: () => void; phone: boolean; full: boolean }) {
+  const size = phone ? 'lg' : 'sm'
+  const ack = canAck() && n.alarm_id !== null
   return (
     <li {...stylex.props(s.action)}>
       <TriangleAlert aria-hidden="true" {...stylex.props(s.icon, s.down)} />
       <div {...stylex.props(s.text)}>
         <div {...stylex.props(s.line)}>
-          <span {...stylex.props(s.title, !n.read && s.unread)}>{n.title}</span>
+          <span {...stylex.props(s.title, !n.read && s.unread)}>{notifTitle(n)}</span>
           <span {...stylex.props(s.time)}><Timestamp value={n.t / 1000} format="relative" isLive /></span>
         </div>
         {meta(n) && <span {...stylex.props(s.meta)}>{meta(n)}</span>}
+        {/* Satu bentuk untuk setiap aksi baris: pil sekunder (sama dengan popover alarm kritis) */}
         <div {...stylex.props(s.buttons)}>
-          {canAck() && n.alarm_id !== null && <Button size="sm" variant="primary" label="Akui" onClick={() => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) }} />}
-          <Button size="sm" variant="secondary" label="Buka di peta" onClick={() => { markRead([n.id]); onNavigate(); openMap(n) }} />
-          <Button size="sm" variant="ghost" label="Tunda 1 jam" onClick={() => snooze(n.id)} />
+          {ack && <Button size={size} variant="secondary" label="Akui" onClick={() => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) }} />}
+          {(full || !ack) && <Button size={size} variant="secondary" label="Buka di peta" onClick={() => { markRead([n.id]); onNavigate(); openMap(n) }} />}
+          {full && <Button size={size} variant="secondary" label="Tunda 1 jam" onClick={() => snooze(n.id)} />}
         </div>
       </div>
     </li>
@@ -101,7 +61,7 @@ function PastRow({ n, onNavigate }: { n: Notif; onNavigate: () => void }) {
         <I aria-hidden="true" {...stylex.props(s.icon, recovered && s.up)} />
         <span {...stylex.props(s.text)}>
           <span {...stylex.props(s.line)}>
-            <span {...stylex.props(s.title, !n.read && s.unread)}>{n.title}{!n.read && <span {...stylex.props(s.dot)} />}</span>
+            <span {...stylex.props(s.title, !n.read && s.unread)}>{notifTitle(n)}{!n.read && <span {...stylex.props(s.dot)} />}</span>
             <span {...stylex.props(s.time)}><Timestamp value={n.t / 1000} format="relative" isLive hasTooltip={false} /></span>
           </span>
           {meta(n) && <span {...stylex.props(s.meta)}>{meta(n)}{n.snoozed ? ' · ditunda' : ''}</span>}
@@ -120,18 +80,19 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
   const rows = items.filter((n) => inTab(n, tab))
   const todo = rows.filter((n) => needsAction(n, active))
   const past = rows.filter((n) => !needsAction(n, active))
+  // Fokus awal di judul, bukan di "Tandai semua dibaca": Enter/Spasi kedua tidak boleh menandai semuanya tanpa sengaja
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => { if (!phone) heading.current?.focus() }, [phone])
   return (
     <div {...stylex.props(s.panel, phone && s.sheet)}>
       <div {...stylex.props(s.head)}>
-        <h2 {...stylex.props(s.h)}>Notifikasi</h2>
+        <h2 ref={heading} tabIndex={-1} {...stylex.props(s.h)}>Notifikasi</h2>
         <Button size="sm" variant="ghost" label="Tandai semua dibaca" isDisabled={!items.some((n) => !n.read)} onClick={() => markRead('all')} />
       </div>
       <div {...stylex.props(s.tabs)}>
-        <SegmentedControl label="Jenis notifikasi" size="sm" layout={phone ? 'hug' : 'fill'} value={tab} onChange={(v) => setTab(v as Tab)}>
-          {TABS.map((t) => {
-            const n = items.filter((x) => inTab(x, t.value)).length
-            return <SegmentedControlItem key={t.value} value={t.value} label={n ? `${t.label} ${n}` : t.label} />
-          })}
+        {/* Tanpa angka per tab: jumlah riwayat ('Alarm 18') bertabrakan dengan lencana alarm terbuka di menu samping */}
+        <SegmentedControl label="Jenis notifikasi" size="sm" layout="fill" value={tab} onChange={(v) => setTab(v as Tab)}>
+          {TABS.map((t) => <SegmentedControlItem key={t.value} value={t.value} label={t.label} />)}
         </SegmentedControl>
       </div>
       <div {...stylex.props(s.scroll, phone && s.scrollSheet)}>
@@ -139,7 +100,7 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
         {todo.length > 0 && (
           <>
             <h3 {...stylex.props(s.section)}>Perlu tindakan</h3>
-            <ul {...stylex.props(s.list)}>{todo.map((n) => <ActionRow key={n.id} n={n} onNavigate={onNavigate} />)}</ul>
+            <ul {...stylex.props(s.list)}>{todo.map((n, i) => <ActionRow key={n.id} n={n} full={i === 0} phone={phone} onNavigate={onNavigate} />)}</ul>
           </>
         )}
         {past.length > 0 && (
@@ -151,12 +112,16 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
       </div>
       {channels && (
         <div {...stylex.props(s.foot)}>
-          <div {...stylex.props(s.channels)}>
-            <span>Telegram: {channels.telegram ? 'aktif' : 'belum diatur'}</span>
-            <span>Email: belum tersedia</span>
-            <span>{channels.quiet ? `Tenang ${channels.quiet.split('-').map((h) => `${h.padStart(2, '0')}.00`).join('–')}` : 'Tanpa jam tenang'}</span>
-            <Button size="sm" variant="ghost" label="Atur" aria-expanded={help} onClick={() => setHelp((v) => !v)} />
-          </div>
+          {/* native: satu baris grup ala iOS (judul, ringkasan, chevron) yang membuka keterangan pengaturan di tempat */}
+          <button type="button" aria-expanded={help} onClick={() => setHelp((v) => !v)} {...stylex.props(s.chanRow)}>
+            <span {...stylex.props(s.text)}>
+              <span {...stylex.props(s.title)}>Kanal & jam tenang</span>
+              <span {...stylex.props(s.meta)}>
+                {[`Telegram ${channels.telegram ? 'aktif' : 'belum diatur'}`, 'Email belum tersedia', channels.quiet ? `Tenang ${channels.quiet.split('-').map((h) => `${h.padStart(2, '0')}.00`).join('–')}` : 'Tanpa jam tenang'].join(' · ')}
+              </span>
+            </span>
+            <ChevronRight aria-hidden="true" {...stylex.props(s.icon, s.chev, help && s.chevOpen)} />
+          </button>
           {help && <p {...stylex.props(s.help)}>Kanal diatur admin server: NETMAP_TELEGRAM_TOKEN dan NETMAP_TELEGRAM_CHAT, jam tenang NETMAP_QUIET_HOURS (mis. 22-06).</p>}
         </div>
       )}
@@ -170,12 +135,13 @@ export function NotificationBell() {
   const items = useNotifications((st) => st.items)
   const unread = items.filter((n) => !n.read).length
   useEffect(() => startNotifications(), [])
-  useCriticalToasts(items, open)
   const label = unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'
   const trigger = (
-    <span {...stylex.props(s.bell)}>
-      <IconButton label={label} variant="ghost" size="md" icon={<Bell aria-hidden="true" {...stylex.props(s.bellIcon)} />} onClick={phone ? () => setOpen(true) : undefined} />
-      {unread > 0 && <span aria-hidden="true" {...stylex.props(s.badge)}>{unread > 9 ? '9+' : unread}</span>}
+    <span data-bell {...stylex.props(s.bell)}>
+      <span {...stylex.props(s.circle)}>
+        <IconButton label={label} variant="ghost" size={phone ? 'lg' : 'md'} icon={<Bell aria-hidden="true" {...stylex.props(s.bellIcon)} />} onClick={phone ? () => setOpen(true) : undefined} />
+      </span>
+      {unread > 0 && <span aria-hidden="true" {...stylex.props(s.badge)}>{unread > 99 ? '99+' : unread}</span>}
     </span>
   )
   if (phone) {
@@ -191,7 +157,7 @@ export function NotificationBell() {
     )
   }
   return (
-    <Popover label="Notifikasi" placement="below" alignment="end" width={400} isOpen={open} onOpenChange={setOpen} hasCloseButton={false}
+    <Popover label="Notifikasi" placement="below" alignment="end" width={400} isOpen={open} onOpenChange={setOpen} hasCloseButton={false} hasAutoFocus={false}
       content={open && <Panel phone={false} onNavigate={() => setOpen(false)} />}>
       {trigger}
     </Popover>
@@ -199,29 +165,37 @@ export function NotificationBell() {
 }
 
 const s = stylex.create({
-  bellIcon: { width: '1rem', height: '1rem' },
+  bellIcon: { width: '1.25rem', height: '1.25rem' },
   bell: { position: 'relative', display: 'inline-flex' },
+  // Lingkaran 32 px (44 px di layar sentuh), sama dengan tombol tema dan avatar
+  circle: { display: 'inline-flex', borderRadius: r.pill, overflow: 'hidden' },
+  // Kapsul merah kecil di pojok kanan atas, di luar lingkaran supaya tidak menutupi lonceng
   badge: {
-    position: 'absolute', top: 1, right: 0, minWidth: 16, paddingInline: 4, borderRadius: 999, fontSize: 10, lineHeight: '16px', textAlign: 'center',
+    position: 'absolute', top: { default: -3, [bp.coarse]: 2 }, right: { default: -5, [bp.coarse]: 0 }, minWidth: 16, height: 16, boxSizing: 'border-box', paddingInline: 4, borderRadius: r.pill, fontSize: 10, lineHeight: '16px', textAlign: 'center',
     fontWeight: 600, fontVariantNumeric: 'tabular-nums', pointerEvents: 'none', backgroundColor: 'var(--color-error-fill)', color: 'var(--color-on-fill)',
+    boxShadow: '0 0 0 2px var(--color-bg)',
   },
   panel: { display: 'flex', flexDirection: 'column', minHeight: 0 },
   sheet: { height: '100%' },
   head: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-1'] },
-  h: { margin: 0, fontSize: 15, fontWeight: 600, color: colorVars['--color-text-primary'] },
+  h: { margin: 0, fontSize: 'var(--text-title)', lineHeight: 'var(--text-title--line-height)', fontWeight: 600, color: colorVars['--color-text-primary'], outlineStyle: 'none' },
   tabs: { paddingInline: spacingVars['--spacing-3'], paddingBottom: spacingVars['--spacing-2'] },
   scroll: { overflowY: 'auto', maxHeight: 'min(440px, 60dvh)', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'] },
   scrollSheet: { flex: 1, minHeight: 0, maxHeight: 'none' },
-  section: { margin: 0, paddingInline: spacingVars['--spacing-3'], paddingTop: spacingVars['--spacing-2'], paddingBottom: spacingVars['--spacing-1'], fontSize: 12, fontWeight: 600, color: colorVars['--color-text-secondary'] },
+  section: { margin: 0, paddingInline: spacingVars['--spacing-3'], paddingTop: spacingVars['--spacing-2'], paddingBottom: spacingVars['--spacing-1'], fontSize: 'var(--text-caption)', fontWeight: 600, color: colorVars['--color-text-secondary'] },
   list: { margin: 0, padding: 0, listStyle: 'none' },
   empty: { margin: 0, padding: spacingVars['--spacing-6'], textAlign: 'center', color: colorVars['--color-text-secondary'] },
-  action: {
-    display: 'flex', gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'],
-    borderLeftWidth: 3, borderLeftStyle: 'solid', borderLeftColor: 'var(--color-error)',
+  action: { display: 'flex', gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'] },
+  chanRow: {
+    display: 'flex', alignItems: 'center', width: '100%', minHeight: 44, gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: 0,
+    borderWidth: 0, backgroundColor: 'transparent', textAlign: 'left', cursor: 'pointer', font: 'inherit', borderRadius: r.ctl,
+    outlineColor: colorVars['--color-accent'], outlineOffset: -2,
   },
+  chev: { marginTop: 0, transitionProperty: 'transform', transitionDuration: '200ms', transitionTimingFunction: 'ease-out' },
+  chevOpen: { transform: 'rotate(90deg)' },
   past: {
     display: 'flex', width: '100%', gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'],
-    borderWidth: 0, textAlign: 'left', cursor: 'pointer', font: 'inherit', borderRadius: radiusVars['--radius-inner'],
+    borderWidth: 0, textAlign: 'left', cursor: 'pointer', font: 'inherit', borderRadius: r.ctl,
     backgroundColor: { default: 'transparent', ':hover': colorVars['--color-background-muted'] },
     outlineColor: colorVars['--color-accent'], outlineOffset: -2,
   },
@@ -233,10 +207,10 @@ const s = stylex.create({
   title: { minWidth: 0, color: colorVars['--color-text-primary'], overflowWrap: 'anywhere' },
   unread: { fontWeight: 600 },
   dot: { display: 'inline-block', width: 6, height: 6, marginLeft: 6, borderRadius: 999, verticalAlign: 'middle', backgroundColor: colorVars['--color-accent'] },
-  time: { flexShrink: 0, fontSize: 12, color: colorVars['--color-text-secondary'] },
-  meta: { fontSize: 12, color: colorVars['--color-text-secondary'], overflowWrap: 'anywhere' },
+  time: { flexShrink: 0, fontSize: 'var(--text-caption)', color: colorVars['--color-text-secondary'] },
+  meta: { fontSize: 'var(--text-caption)', color: colorVars['--color-text-secondary'], overflowWrap: 'anywhere' },
   buttons: { display: 'flex', flexWrap: 'wrap', gap: spacingVars['--spacing-1'], marginTop: spacingVars['--spacing-1'] },
   foot: { borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'], paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-1'] },
-  channels: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: spacingVars['--spacing-3'], fontSize: 12, color: colorVars['--color-text-secondary'] },
-  help: { margin: 0, paddingBottom: spacingVars['--spacing-2'], fontSize: 12, color: colorVars['--color-text-secondary'], overflowWrap: 'anywhere' },
+  channels: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: spacingVars['--spacing-3'], fontSize: 'var(--text-caption)', color: colorVars['--color-text-secondary'] },
+  help: { margin: 0, paddingBottom: spacingVars['--spacing-2'], fontSize: 'var(--text-caption)', color: colorVars['--color-text-secondary'], overflowWrap: 'anywhere' },
 })

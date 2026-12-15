@@ -45,5 +45,9 @@ export function startNotifications() {
 }
 
 /** Perlu tindakan: alarm yang belum ditangani siapa pun dan tidak sedang ditunda. Status alarm memakai yang sudah optimistis. */
+/** Judul tampilan: 'Router 14 mati' dibaca seperti '14 router mati'; nama perangkat dipisah dari kata status ('Router 14: Mati'). */
+export const notifTitle = (n: Pick<Notif, 'kind' | 'title'>) =>
+  n.kind === 'alarm' ? n.title.replace(/ (mati|pulih)$/, (_, w: string) => (w === 'mati' ? ': Mati' : ': Pulih')) : n.title
+
 export const needsAction = (n: Notif, active: { id: number; state: string }[]) =>
   n.kind === 'alarm' && n.snoozed === null && (active.find((a) => a.id === n.alarm_id)?.state ?? n.state) === 'open'

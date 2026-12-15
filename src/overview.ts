@@ -5,6 +5,7 @@ import { devicePath } from './router'
 import type { Building, DeviceProps } from './types'
 import type { Anomaly, DeviceMetric } from './metrics/types'
 import { num, pct as fmtPct } from './format'
+import { STATUS_LABEL } from './labels'
 
 // Ambang anomali sama dengan tabel "Perangkat bermasalah" lama dan pembangkit data (server/metrics: THRESHOLD)
 export const ANOMALY_SCORE = 0.8
@@ -33,7 +34,7 @@ export function deviceLevel(p: Pick<DeviceProps, 'id' | 'status' | 'sim'>, f: Fa
 }
 
 export type BState = 'down' | 'warn' | 'up' | 'unknown' | 'empty'
-export const STATE_LABEL: Record<BState, string> = { down: 'Mati', warn: 'Perlu dicek', up: 'Normal', unknown: 'Tak terpantau', empty: 'Kosong' }
+export const STATE_LABEL: Record<BState, string> = { down: STATUS_LABEL.down, warn: STATUS_LABEL.warning, up: STATUS_LABEL.up, unknown: STATUS_LABEL.unknown, empty: 'Kosong' }
 export interface BuildingStatus { id: string; name: string; state: BState; total: number; monitored: number; down: number; issues: number }
 
 // Status gedung = perangkat terburuknya: ada yang mati = down, ada anomali/latensi tinggi = warn, selebihnya up bila ada yang terpantau
@@ -60,7 +61,7 @@ export function buildingStatuses(buildings: Pick<Building, 'id' | 'name'>[], dev
 export function countsText(b: Pick<BuildingStatus, 'total' | 'monitored' | 'down' | 'issues'>) {
   if (!b.total) return 'Belum ada perangkat'
   if (!b.monitored) return `${b.total} perangkat, belum dipantau`
-  return [`${b.total} perangkat`, b.down ? `${b.down} mati` : null, b.issues - b.down ? `${b.issues - b.down} perlu dicek` : null].filter(Boolean).join(', ')
+  return [`${num(b.total)} perangkat`, b.down ? `${num(b.down)} mati` : null, b.issues - b.down ? `${num(b.issues - b.down)} peringatan` : null].filter(Boolean).join(', ')
 }
 
 export interface Attention { id: string; name: string; building: string; level: Level; detail: string; href: string; action: string }
@@ -86,7 +87,7 @@ export function attentionList(buildings: Pick<Building, 'id' | 'name'>[], devs: 
       key: level === 'anomaly' ? score : level === 'latency' ? m?.latencyMs ?? 0 : 0,
     })
   }
-  rows.sort((a, b) => RANK[a.level] - RANK[b.level] || b.key - a.key || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+  rows.sort((a, b) => RANK[a.level] - RANK[b.level] || b.key - a.key || a.name.localeCompare(b.name, 'id', { numeric: true }) || a.id.localeCompare(b.id))
   return rows.map((r) => ({ id: r.id, name: r.name, building: r.building, level: r.level, detail: r.detail, href: r.href, action: r.action }))
 }
 
@@ -98,7 +99,7 @@ export function statusSentence(c: { up: number; down: number; monitored: number;
   const p = onlinePct(c.up, c.monitored)
   if (p === null) return c.total ? 'Belum ada perangkat yang dipantau' : 'Belum ada perangkat di peta'
   const online = fmtPct(p, Number.isInteger(p) ? 0 : 1)
-  if (c.down > 0) return `${c.down} mati · ${online} online`
-  if (attention > 0) return `Semua online · ${attention} perlu dicek`
-  return `Semua normal · ${online} online`
+  if (c.down > 0) return `${num(c.down)} mati · ${online} normal`
+  if (attention > 0) return `Tidak ada yang mati · ${num(attention)} peringatan`
+  return `Semua normal · ${online} merespons`
 }

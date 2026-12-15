@@ -147,6 +147,6 @@ export function BuildingModeProps({ ctx }: { ctx: EditorCtx }) {
 
 const ps = stylex.create({
   actions: { marginTop: '0.25rem', display: 'flex', flexDirection: 'column' },
-  sub: { display: 'flex', flexDirection: 'column', gap: '0.375rem', paddingBlock: '0.25rem', paddingLeft: '0.5rem' },
-  chips: { display: 'flex', gap: '0.375rem' },
+  sub: { display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingBlock: '0.25rem', paddingLeft: '0.5rem' },
+  chips: { display: 'flex', gap: '0.5rem' },
 })

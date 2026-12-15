@@ -170,7 +170,8 @@ function PlanRow({ ctx, floor }: { ctx: EditorCtx; floor: { open: boolean; toggl
       >
         <Button size="sm" variant="ghost" label={n ? `${n} masalah` : 'Denah beres'} icon={n ? <TriangleAlert aria-hidden="true" size={16} {...stylex.props(s.warn)} /> : <Check aria-hidden="true" size={16} {...stylex.props(s.ok)} />} />
       </Popover>
-      <DropdownMenu
+      {/* noShrink: label tombol Astryx terpotong (Otoma…) bila baris menyempit */}
+      <span {...stylex.props(s.noShrink)}><DropdownMenu
         button={{ size: 'sm', variant: 'ghost', label: 'Otomatis' }}
         hasChevron
         alignment="end"
@@ -180,9 +181,9 @@ function PlanRow({ ctx, floor }: { ctx: EditorCtx; floor: { open: boolean; toggl
           ...item('auto-number'),
           { id: 'floor-tools', label: 'Stamp dan denah latar', onClick: floor.show },
         ]}
-      />
-      <span {...stylex.props(s.flex1)} />
-      {!ctx.bmode && <ToggleButton size="sm" label="Lantai" isPressed={floor.open} onPressedChange={floor.toggle} tooltip="Setelan lantai dan gedung" />}
+      /></span>
+      {/* Lantai rata kanan; baris selebar isinya supaya tidak terpotong jadi "L…" */}
+      {!ctx.bmode && <span {...stylex.props(s.noShrink, s.pushEnd)}><ToggleButton size="sm" label="Lantai" isPressed={floor.open} onPressedChange={floor.toggle} tooltip="Setelan lantai dan gedung" /></span>}
     </div>
   )
 }
@@ -219,8 +220,8 @@ export function TopRight({ ctx, mobile, floor }: { ctx: EditorCtx; mobile?: bool
         <IconButton label="Urungkan" tooltip={mobile ? undefined : 'Urungkan (Ctrl+Z)'} variant="ghost" size="sm" xstyle={big} isDisabled={!canUndo} icon={<Undo2 aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />} onClick={() => undo()} />
         <IconButton label="Ulangi" tooltip={mobile ? undefined : 'Ulangi (Ctrl+Y)'} variant="ghost" size="sm" xstyle={big} isDisabled={!canRedo} icon={<Redo2 aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />} onClick={() => redo()} />
         {mobile
-          ? <Button variant="primary" size="sm" label="Selesai" xstyle={s.doneMobile} onClick={() => setEditing(false)} />
-          : <Button variant="primary" size="sm" label="Selesai edit" xstyle={s.doneDesk} onClick={() => setEditing(false)} />}
+          ? <span data-editor-done {...stylex.props(s.contents)}><Button variant="primary" size="sm" label="Selesai" xstyle={s.doneMobile} onClick={() => setEditing(false)} /></span>
+          : <span data-editor-done {...stylex.props(s.contents)}><Button variant="primary" size="sm" label="Selesai edit" xstyle={s.doneDesk} onClick={() => setEditing(false)} /></span>}
         <SessionMenu ctx={ctx} onConfirm={setConfirm} mobile={mobile} />
       </div>
       {!mobile && floor && <PlanRow ctx={ctx} floor={floor} />}
@@ -245,20 +246,22 @@ const trans = 'color, background-color, border-color, outline-color, text-decora
 
 const s = stylex.create({
   noShrink: { flexShrink: 0 },
+  contents: { display: 'contents' },
   card: { pointerEvents: 'auto' },
-  topLeft: { display: 'flex', height: 52, alignItems: 'center', gap: '0.25rem', padding: '0.375rem' },
-  planRow: { marginTop: '0.5rem', display: 'flex', width: '100%', alignItems: 'center', gap: '0.25rem', padding: '0.25rem' },
+  topLeft: { display: 'flex', height: 52, alignItems: 'center', gap: '0.25rem', padding: '0.5rem' },
+  // max-content (seperti barDesk): label tidak pernah terpotong; minWidth 100% menjaga lebar kolom 296 bila cukup
+  planRow: { marginTop: '0.5rem', display: 'flex', width: 'max-content', minWidth: '100%', alignItems: 'center', gap: '0.25rem', padding: '0.25rem' },
+  pushEnd: { marginLeft: 'auto' },
   compact: { display: 'flex', minHeight: '2.75rem', minWidth: 0, alignItems: 'center' },
   grow: { minWidth: 0, flex: 1 },
-  flex1: { flex: 1 },
   rel: { position: 'relative' },
   // z-10: kartu nm-map-float (efek kaca glass) membuat stacking context sendiri, jadi z-30 menu ⋮ dan konfirmasi terkurung di dalamnya
   z10: { zIndex: 10 },
   rootMobile: { maxWidth: '100%' },
   rootDesk: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end' },
   bar: { display: 'flex', height: 52, alignItems: 'center' },
-  barMobile: { gap: '0.375rem', padding: '0.375rem', paddingLeft: '0.25rem' },
-  barDesk: { position: 'relative', zIndex: 2, width: 'max-content', minWidth: '100%', gap: '0.375rem', padding: '0.375rem', paddingLeft: '0.75rem' },
+  barMobile: { gap: '0.5rem', padding: '0.5rem', paddingLeft: '0.25rem' },
+  barDesk: { position: 'relative', zIndex: 2, width: 'max-content', minWidth: '100%', gap: '0.5rem', padding: '0.5rem', paddingLeft: '0.75rem' },
   big: { width: '2.75rem', height: '2.75rem' },
   toneError: { color: c.error },
   toneSuccess: { color: c.success },
@@ -271,7 +274,7 @@ const s = stylex.create({
   spin: { animationName: { default: kSpin, [bp.reduce]: 'none' }, animationDuration: '1s', animationTimingFunction: 'linear', animationIterationCount: 'infinite' },
   status: { display: 'grid', flexShrink: 0, placeItems: 'center' },
   size6: { width: '1.5rem', height: '1.5rem' },
-  statusRow: { display: 'flex', alignItems: 'center', gap: '0.375rem', whiteSpace: 'nowrap', marginRight: 'auto' },
+  statusRow: { display: 'flex', alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', marginRight: 'auto' },
   peers: { display: 'flex', alignItems: 'center' },
   peer: {
     position: 'relative', display: 'grid', flexShrink: 0, cursor: 'pointer', placeItems: 'center', borderRadius: r.pill,
@@ -283,11 +286,11 @@ const s = stylex.create({
   },
   peerOn: { boxShadow: '0 0 0 2px var(--color-accent)' },
   menu: {
-    position: 'absolute', top: '100%', right: 0, zIndex: 30, marginTop: '0.5rem', width: '14rem', borderRadius: r.card, padding: '0.25rem',
+    position: 'absolute', top: '100%', right: 0, zIndex: 30, marginTop: '0.5rem', width: '14rem', borderRadius: r.tile, padding: '0.25rem',
     borderColor: c.border, borderWidth: 1, borderStyle: 'solid', backgroundColor: c.bg, boxShadow: r.float,
   },
   item: {
-    display: 'flex', width: '100%', cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', gap: '0.625rem', borderRadius: r.ctl,
+    display: 'flex', width: '100%', cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', gap: '0.75rem', borderRadius: r.ctl,
     padding: '0.5rem', textAlign: 'left', fontSize: 'var(--text-body)', lineHeight: 'var(--text-body--line-height)',
     transitionProperty: trans, transitionDuration: motion.fast, transitionTimingFunction: motion.ease,
     outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 }, outlineColor: { default: null, ':focus-visible': c.accent },

@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -9,7 +9,6 @@ import * as formworkStyles from '../src/formwork/styles'
 import * as legacyUi from '../src/ui'
 
 // src/components/ui/ sudah dihapus (M10a): cakupan pindah ke bridgeFiles dan primitif baru di src/components/
-const uiFiles: ReadonlyArray<readonly [string, string]> = []
 
 const bridgeFiles = [
   ['src/formwork/styles.ts', readFileSync(new URL('../src/formwork/styles.ts', import.meta.url), 'utf8')],
@@ -55,12 +54,15 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
     expect(hits).toEqual([])
   })
 
-  it('DeviceStatus memakai label Indonesia dan ikon bentuk (tanpa pil berwarna penuh)', () => {
+  it('DeviceStatus memakai label Indonesia dan titik status (tanpa pil berwarna penuh)', () => {
     const src = readFileSync(new URL('../src/components/DeviceStatus.tsx', import.meta.url), 'utf8')
-    for (const label of ['Normal', 'Mati', 'Peringatan', 'Tak diketahui', 'Pemeliharaan']) {
-      expect(src).toContain(`'${label}'`)
+    // label datang dari peta bersama STATUS_LABEL (labels.ts), bukan salinan lokal
+    const labels = readFileSync(new URL('../src/labels.ts', import.meta.url), 'utf8')
+    expect(src).toContain('STATUS_LABEL')
+    for (const label of ['Normal', 'Mati', 'Peringatan', 'Tanpa data', 'Pemeliharaan']) {
+      expect(labels).toContain(`'${label}'`)
     }
-    expect(src).toContain('<StatusIcon')
+    expect(src).toContain('<StatusDot')
     expect(src).not.toMatch(/surface-(?:success|warning|error)\)|-fill\)/)
   })
 

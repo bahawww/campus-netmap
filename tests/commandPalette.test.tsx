@@ -24,8 +24,6 @@ vi.mock('../src/live', () => ({ useLiveDevices: () => ({}), effStatus: () => 'up
 vi.mock('../src/alarms', () => ({ useAlarms: (sel: (s: { active: unknown[]; maint: string[] }) => unknown) => sel({ active: [], maint: [] }), isOpen: () => false }))
 vi.mock('../src/collab', () => ({ useMe: (sel: (s: { role: string }) => unknown) => sel({ role: 'admin' }) }))
 vi.mock('../src/theme', () => ({ useTheme: (sel: (s: { mode: string; cycle: () => void }) => unknown) => sel({ mode: 'light', cycle: () => {} }) }))
-vi.mock('../src/editorStore', () => ({ useEditor: { getState: () => ({ editing: false }) } }))
-vi.mock('../src/editorActions', () => ({ editorActions: () => [] }))
 vi.mock('../src/router', () => ({ navigate: nav.navigate, devicePath: (id: string) => `/perangkat/${id}` }))
 
 const { default: CommandPalette } = await import('../src/components/CommandPalette')

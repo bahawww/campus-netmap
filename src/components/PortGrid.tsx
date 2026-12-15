@@ -80,9 +80,9 @@ export default function PortGrid({ dev, links, names, devices, editable }: { dev
     <div {...stylex.props(styles.root, t.caption)}>
       <div {...stylex.props(styles.head)}>
         <strong {...stylex.props(fw.title, styles.strong)}>Port</strong>
-        <small {...stylex.props(styles.muted, styles.num)}>
-          {used}/{total || '?'} terpakai{loose.length ? ` · ${loose.length} kabel tanpa nomor port` : ''}
-        </small>
+        <span {...stylex.props(styles.muted, styles.num)}>
+          {total ? `${used}/${total} terpakai` : `${used} terpakai · jumlah port belum diisi`}{loose.length ? ` · ${loose.length} kabel tanpa nomor port` : ''}
+        </span>
         {over && (
           <small {...stylex.props(styles.over)}>
             <AlertTriangle aria-hidden="true" {...stylex.props(styles.icon)} />

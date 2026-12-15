@@ -11,12 +11,15 @@ import { TextInput } from '@astryxdesign/core/TextInput'
 import { Copy } from '../icons'
 import { authed } from '../live'
 import { toast } from '../toast'
-import { c } from '../styles/app.stylex'
-import { fw, t, u, withClass } from '../styles/ui'
+import { dateTime } from '../format'
+import { bp, c, r } from '../styles/app.stylex'
+import { t, withClass } from '../styles/ui'
 
 interface Token { id: number; name: string; prefix: string; scope: 'read' | 'write'; created: number; expires: number | null; last_used: number | null }
 const DAYS = [{ value: '30', label: '30 hari' }, { value: '90', label: '90 hari' }, { value: '365', label: '1 tahun' }, { value: 'none', label: 'Tanpa batas' }]
-const date = (t: number) => new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+const date = (t: number) => dateTime(t, { day: 'numeric', month: 'short', year: 'numeric' })
+const NAME_MAX = 60 // batas server (POST /api/account/tokens)
+const CONFIRM_MS = 5000 // konfirmasi cabut kembali ke Cabut bila dibiarkan
 
 export function AgentTokens({ viewer }: { viewer: boolean }) {
   const [list, setList] = useState<Token[] | null>(null)
@@ -28,6 +31,14 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
   const [confirm, setConfirm] = useState<number | null>(null)
   const [open, setOpen] = useState(false) // ringkasan dulu; daftar dan form baru tampil lewat Kelola
 
+  // Konfirmasi cabut tidak menunggu selamanya: klik nyasar berikutnya tidak boleh mencabut
+  useEffect(() => {
+    if (confirm === null) return
+    const id = setTimeout(() => setConfirm(null), CONFIRM_MS)
+    return () => clearTimeout(id)
+  }, [confirm])
+  const nameErr = name.trim().length > NAME_MAX ? `Maksimal ${NAME_MAX} karakter. Sekarang ${name.trim().length} karakter.` : undefined
+
   const load = useCallback(async () => {
     try {
       const r = authed(await fetch('/api/account/tokens'))
@@ -37,7 +48,7 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
   useEffect(() => { void load() }, [load])
 
   const create = async () => {
-    if (!name.trim()) return
+    if (!name.trim() || nameErr) return
     setBusy(true)
     try {
       const r = authed(await fetch('/api/account/tokens', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: name.trim(), days: days === 'none' ? null : Number(days), readOnly }) }))
@@ -70,10 +81,12 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
     <div {...stylex.props(st.root)}>
       <div {...stylex.props(st.head)}>
         <span {...stylex.props(st.grow)}>
-          <span {...stylex.props(t.body, fw.title, st.fg)}>{list === null ? 'Memuat token…' : list.length ? `${list.length} token aktif` : 'Belum ada token'}</span>
-          <span {...stylex.props(t.caption, st.muted)}>{used ? `Terakhir dipakai ${date(used.last_used!)} oleh ${used.name}` : 'Untuk agen seperti Claude yang membaca atau menyunting peta lewat MCP.'}</span>
+          <span {...stylex.props(t.body, st.fg)}>Token akses agen</span>
+          <span {...stylex.props(t.caption, st.muted)}>
+            {list === null ? 'Memuat token…' : list.length ? `${list.length} token aktif${used ? `, terakhir dipakai ${date(used.last_used!)} oleh ${used.name}` : ''}.` : 'Untuk aplikasi atau asisten otomatis yang membaca atau mengubah peta atas nama Anda.'}
+          </span>
         </span>
-        <Button variant="secondary" size="sm" label={open ? 'Tutup' : 'Kelola'} aria-expanded={open} onClick={() => setOpen((v) => !v)} />
+        <Button variant="secondary" label={open ? 'Tutup' : 'Kelola'} aria-expanded={open} onClick={() => setOpen((v) => !v)} />
       </div>
       {open && <>
       {fresh && (
@@ -83,7 +96,7 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
           description={
             <span {...stylex.props(st.fresh)}>
               <code {...stylex.props(st.code, t.caption)}>{fresh.token}</code>
-              <Button variant="secondary" size="sm" label="Salin" icon={<Copy aria-hidden="true" />} onClick={() => void copy(fresh.token)} />
+              <Button variant="secondary" label="Salin" icon={<Copy aria-hidden="true" />} onClick={() => void copy(fresh.token)} />
             </span>
           }
         />
@@ -93,16 +106,23 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
         <ul {...withClass('nm-divide-rule', stylex.props(st.list))}>
           {list.map((tk) => (
             <li key={tk.id} {...stylex.props(st.item)}>
-              <span {...stylex.props(st.grow)}>
+              <span {...stylex.props(st.grow, st.itemText)}>
                 <span {...stylex.props(st.name, t.body)}>
-                  <span {...stylex.props(u.truncate)}>{tk.name}</span>
-                  <Badge variant="neutral" label={tk.scope === 'write' ? 'Baca dan tulis' : 'Baca saja'} />
+                  <span {...stylex.props(st.wrap)}>{tk.name}</span>
+                  <span {...stylex.props(st.badge)}><Badge variant="neutral" label={tk.scope === 'write' ? 'Baca dan tulis' : 'Baca saja'} /></span>
                 </span>
-                <span {...stylex.props(st.mono, t.caption, st.muted)}>
-                  {tk.prefix}… · dibuat {date(tk.created)} · {tk.expires ? `berlaku sampai ${date(tk.expires)}` : 'tanpa batas'} · {tk.last_used ? `terakhir dipakai ${date(tk.last_used)}` : 'belum dipakai'}
+                <span {...stylex.props(t.caption, st.muted, st.wrap)}>
+                  <span {...stylex.props(st.mono)}>{tk.prefix}…</span> · dibuat {date(tk.created)} · {tk.expires ? `berlaku sampai ${date(tk.expires)}` : 'tanpa batas'} · {tk.last_used ? `terakhir dipakai ${date(tk.last_used)}` : 'belum dipakai'}
                 </span>
               </span>
-              <Button variant={confirm === tk.id ? 'primary' : 'secondary'} size="sm" label={confirm === tk.id ? 'Yakin cabut?' : 'Cabut'} onClick={() => void revoke(tk)} />
+              {confirm === tk.id ? (
+                <span role="group" aria-label={`Cabut token ${tk.name}?`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setConfirm(null) } }} {...stylex.props(st.actions)}>
+                  <Button variant="destructive" label="Yakin cabut?" onClick={() => void revoke(tk)} />
+                  <Button variant="ghost" label="Batal" onClick={() => setConfirm(null)} />
+                </span>
+              ) : (
+                <Button variant="secondary" label="Cabut" onClick={() => void revoke(tk)} />
+              )}
             </li>
           ))}
         </ul>
@@ -110,9 +130,11 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
       {list && list.length === 0 && !fresh && <p {...stylex.props(t.caption, st.muted)}>Belum ada token aktif.</p>}
 
       <span {...stylex.props(st.form)}>
-        <TextInput label="Nama token" placeholder="mis. Claude di laptop" value={name} onChange={setName} onEnter={() => void create()} width={220} size="sm" />
-        <Selector label="Masa berlaku" size="sm" variant="input" width={140} value={days} onChange={(v) => setDays(String(v))} options={DAYS} />
-        <Button variant="primary" size="sm" label="Buat token" isDisabled={!name.trim() || busy} onClick={() => void create()} />
+        {/* Tanpa deskripsi: label 'Nama token' dan 'Masa berlaku' segaris; batas panjang muncul sebagai galat bila dilampaui */}
+        <span {...stylex.props(st.nameBox)}><TextInput label="Nama token" placeholder="mis. Asisten di laptop" value={name} onChange={setName} onEnter={() => void create()} width="100%" status={nameErr ? { type: 'error', message: nameErr } : undefined} /></span>
+        <Selector label="Masa berlaku" variant="input" width={140} value={days} onChange={(v) => setDays(String(v))} options={DAYS} />
+        {/* Sekunder: aksi utama halaman Akun tetap satu (form ganti kata sandi bisa terbuka bersamaan) */}
+        <Button variant="secondary" label="Buat token" isDisabled={!name.trim() || !!nameErr || busy} onClick={() => void create()} />
       </span>
       {viewer
         ? <p {...stylex.props(t.caption, st.muted)}>Peran viewer: token hanya bisa membaca peta.</p>
@@ -125,14 +147,20 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
 const st = stylex.create({
   root: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '1rem' },
   head: { display: 'flex', alignItems: 'center', gap: '0.75rem' },
-  grow: { display: 'flex', minWidth: 0, flex: 1, flexDirection: 'column' },
+  grow: { display: 'flex', minWidth: 0, flex: 1, flexDirection: 'column', gap: '0.25rem' }, // sama dengan Row akun (labelCol)
+  nameBox: { flexBasis: { default: '100%', [bp.sm]: '15rem' }, minWidth: 0 },
   fg: { color: c.fg },
   muted: { color: c.muted },
   mono: { fontFamily: 'var(--font-mono)' },
   fresh: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem' },
-  code: { minWidth: 0, wordBreak: 'break-all', borderRadius: 'var(--radius-chip)', borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.surface, paddingInline: '0.5rem', paddingBlock: '0.25rem', fontFamily: 'var(--font-mono)', color: c.fg },
+  code: { minWidth: 0, wordBreak: 'break-all', borderRadius: r.chip, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.surface, paddingInline: '0.5rem', paddingBlock: '0.25rem', fontFamily: 'var(--font-mono)', color: c.fg },
   list: { display: 'flex', flexDirection: 'column' },
-  item: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem', paddingBlock: '0.5rem' },
-  name: { display: 'flex', alignItems: 'center', gap: '0.5rem', color: c.fg },
+  // Lebar dasar 16rem: di ponsel tombol Cabut turun ke bawah teks, nama dan lencana tidak terpotong
+  item: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.5rem', paddingBlock: '0.75rem' },
+  itemText: { flex: '1 1 16rem', gap: '0.25rem' },
+  name: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.5rem', rowGap: '0.25rem', color: c.fg },
+  wrap: { minWidth: 0, overflowWrap: 'anywhere' },
+  badge: { display: 'inline-flex', flexShrink: 0 },
+  actions: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
   form: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '0.75rem' },
 })

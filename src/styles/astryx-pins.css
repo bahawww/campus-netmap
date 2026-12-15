@@ -111,6 +111,8 @@
     .x1hc1fzr { opacity: 1; }
     .x1g77sc7 { order: 0; }
     .x1t137rt { outline-style: none; }
+    /* Lawan pin di atas: pin outline-style none menang atas :focus-visible Astryx (layer astryx-base), jadi cincin fokus hilang di semua kontrol Astryx. Bukan pin (pseudo-kelas, tidak dihitung tests/astryxPins). */
+    .x1t137rt:focus-visible { outline-style: var(--focus-outline-style, solid); }
     .xj0a0fe { overflow-wrap: anywhere; }
     .xnjyzlh { padding-inline-end: var(--spacing-4); }
     .x126nfab { padding-inline-start: var(--spacing-3); }

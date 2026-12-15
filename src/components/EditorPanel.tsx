@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useEditRail } from '../shell/editRail'
+import '../editorPalette'
 import { createPortal } from 'react-dom'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { ChevronDown, ChevronUp, Layers, X } from '../icons'
@@ -15,6 +16,7 @@ import Properti from './editor/Properti'
 import { useAddFloor } from '../addFloorActions'
 import { useApPlannerOpen } from '../apPlannerActions'
 import { TopLeft, TopRight } from './editor/TopBar'
+import { mf } from './mapFloat'
 import MobileMore from './editor/MobileMore'
 import { useMobileEdit } from './editor/mobileTab'
 
@@ -141,7 +143,7 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
             <span {...stylex.props(s.vertical)}>Lapisan</span>
           </button>
         ) : (
-          <section aria-label="Lapisan" {...withClass('nm-map-float', stylex.props(s.card, s.relFlex, s.p3, narrow && s.pt10))}>
+          <section aria-label="Lapisan" {...stylex.props(mf.float, s.card, s.relFlex, s.p3, narrow && s.pt10)}>
             {narrow && (
               <span {...stylex.props(s.closeSlot)}>
                 <IconButton label="Tutup Lapisan" tooltip="Tutup Lapisan" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} {...stylex.props(s.noShrink)} />} onClick={() => setLapOpen(false)} />
@@ -155,7 +157,7 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
         <TopRight ctx={ctx} floor={{ open: floorOpen, toggle: () => { ctx.select([]); setFloorOpen((v) => !v) }, show: () => { ctx.select([]); setFloorOpen(true) } }} />
         {showRight && (
           // Properti punya kepala & bagian ber-padding sendiri; tombol lepas pilihan ada di kepalanya
-          <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} {...withClass('nm-map-float', stylex.props(s.card, s.relFlex, ctx.ed.help || ctx.showData ? s.p4 : s.p1))}>
+          <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} {...stylex.props(mf.float, s.card, s.relFlex, ctx.ed.help || ctx.showData ? s.p4 : s.p1)}>
             <RightBody ctx={ctx} />
           </section>
         )}

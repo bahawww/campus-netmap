@@ -3,7 +3,7 @@ import { RAIL_H, SLAB_H, buildStoreys3d, type StoreyFeature } from '../src/compo
 import { zAt } from '../src/components/twin3dGeom'
 import { center, distM, mPerDeg, open, pointInRing, rectAround, type Pt } from '../src/geo'
 import { riseBetween, setFloorHeights } from '../src/links'
-import { stairGeo, stairInfo } from '../src/stairs'
+import { stairGeo } from '../src/stairs'
 import type { Building, Rooms, StairShape } from '../src/types'
 
 // Tangga 3D sungguhan: injakan bertangga, bordes tipis, pagar, lubang pelat lantai atas

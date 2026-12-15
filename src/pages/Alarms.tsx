@@ -5,7 +5,6 @@ import { useDataStore } from '../dataStore'
 import { canEdit, useMe } from '../collab'
 import { navigate, useQueryState, useRoute, writeQueryParam } from '../router'
 import Shell from '../shell/Shell'
-import { usePhone } from '../shell/phone'
 import { Panel } from '../components/Panel'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c } from '../styles/app.stylex'
@@ -13,6 +12,7 @@ import { fw, t, u, withClass } from '../styles/ui'
 import { PageHeader } from '../components/PageHeader'
 import { ListRow, Meta, Ticker } from '../components/Row'
 import { ListSkeleton, SplitBand } from '../components/SplitPane'
+import { DataState } from '../components/DataState'
 import { toast, useToastStore } from '../toast'
 import { FMT } from '../alarmView'
 import { AlarmSplit } from './AlarmSplit'
@@ -32,6 +32,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Table, pixel, proportional } from '@astryxdesign/core/Table'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { useMedia, usePhone } from '../shell/phone'
 
 type AlarmTab = 'aktif' | 'riwayat' | 'maintenance'
 
@@ -57,8 +58,8 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     gap: '0.75rem',
-    paddingTop: { default: '0.625rem', ':nth-child(1)': 0 },
-    paddingBottom: { default: '0.625rem', ':nth-last-child(1)': 0 },
+    paddingTop: { default: '0.75rem', ':nth-child(1)': 0 },
+    paddingBottom: { default: '0.75rem', ':nth-last-child(1)': 0 },
   },
   grow: { minWidth: 0, flex: 1 },
   page: { display: 'flex', minHeight: 0, flexDirection: 'column', height: { default: null, [bp.lg]: '100%' } },
@@ -70,8 +71,9 @@ const styles = stylex.create({
   full: { height: '100%' },
   head: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' },
   count: { fontVariantNumeric: 'tabular-nums', color: c.muted },
-  seg: { width: '100%', fontVariantNumeric: 'tabular-nums', '--spacing-2': '4px' },
-  pad: { paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
+  // Segmen selebar labelnya (hitungan tidak pernah dipotong); lebih lebar dari daftar = digeser horizontal
+  seg: { width: '100%', fontVariantNumeric: 'tabular-nums' },
+  dataState: { marginInline: 'var(--split-x)', marginBlock: '0.75rem' },
   maint: {
     height: '100%',
     overflowY: 'auto',
@@ -80,6 +82,8 @@ const styles = stylex.create({
     paddingBottom: { default: '1.5rem', [bp.sm]: '2rem' },
   },
   maintIn: { marginInline: 'auto', maxWidth: 1440 },
+  // Subjudul di luar PageHeader: PageHeader ringkas memotong subjudul di dua baris, padahal kalimatnya harus utuh
+  form: { maxWidth: '40rem' },
 })
 
 function toLocal(t: number) {
@@ -117,7 +121,7 @@ function MaintForm() {
   const validate = (): MaintFormErrors => {
     const errs: MaintFormErrors = {}
     const title = f.title.trim()
-    if (!title) errs.title = 'Judul jadwal maintenance wajib diisi.'
+    if (!title) errs.title = 'Judul jadwal pemeliharaan wajib diisi.'
     else if (title.length > 100) errs.title = 'Judul maksimal 100 karakter.'
 
     if (f.scope !== 'all' && !f.target) {
@@ -131,7 +135,7 @@ function MaintForm() {
       errs.end = 'Waktu selesai tidak valid.'
     } else if (Number.isFinite(startMs)) {
       if (endMs <= startMs) errs.end = 'Waktu selesai harus setelah waktu mulai.'
-      else if (endMs - startMs > MAX_MAINT_MS) errs.end = 'Durasi maintenance maksimal 7 hari.'
+      else if (endMs - startMs > MAX_MAINT_MS) errs.end = 'Durasi pemeliharaan maksimal 7 hari.'
       else if (endMs <= Date.now()) errs.end = 'Waktu selesai sudah lewat.'
     }
     return errs
@@ -244,7 +248,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
   // Baris hilang seketika; Urungkan membuat ulang window dengan op baru
   const remove = (w: MaintWindow) => {
     const opId = maintAction({ remove: w.id })
-    const tid = toast.success(`Window "${w.title}" dihapus`, {
+    const tid = toast.success(`Jendela "${w.title}" dihapus`, {
       action: { label: 'Urungkan', onClick: () => { maintAction({ create: { title: w.title, scope: w.scope, target: w.target, start: w.start, end: w.end } }) } },
     })
     // Server menolak: toast Urungkan ditarik, tinggal toast gagal dengan Coba lagi
@@ -326,17 +330,17 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
   return (
     <div {...stylex.props(styles.col)}>
       <Panel
-        title="Jadwal maintenance"
-        subtitle="Selama window aktif, alarm perangkat yang tercakup diredam dan notifikasi Telegram tidak dikirim"
+        title="Jadwal pemeliharaan"
+        subtitle="Selama jendela aktif, alarm perangkat tercakup diredam dan Telegram tidak dikirim."
         meta={<Meta xstyle={styles.tab} items={[`${activeCount} aktif`, `${scheduledCount} terjadwal`]} />}
       >
-        {failed.map((o) => <Banner key={o.id} status="error" title="Gagal memperbarui maintenance" description={o.error ?? ''} />)}
+        {failed.map((o) => <Banner key={o.id} status="error" title="Gagal memperbarui pemeliharaan" description={o.error ?? ''} />)}
         {rows.length === 0 ? (
           <EmptyState
             isCompact
-            icon={<EmptyFigure name="Cabinet" label="Cabinet: belum ada window maintenance" />}
-            title="Tidak ada maintenance"
-            description="Window aktif dan terjadwal muncul di sini."
+            icon={<EmptyFigure name="Cabinet" label="Cabinet: belum ada jendela pemeliharaan" wideOnly />}
+            title="Belum ada jadwal pemeliharaan"
+            description="Jendela aktif dan terjadwal muncul di sini."
           />
         ) : (
           // D5: tabel hanya bila wadah >= 48rem; di bawahnya baris bertumpuk
@@ -370,8 +374,8 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       </Panel>
 
       {edit && (
-        <Panel title="Buat window" subtitle="Durasi maksimal 7 hari">
-          <MaintForm />
+        <Panel title="Buat jendela pemeliharaan" subtitle="Durasi maksimal 7 hari">
+          <div {...stylex.props(styles.form)}><MaintForm /></div>
         </Panel>
       )}
     </div>
@@ -379,13 +383,16 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
 }
 
 export default function Alarms({ id }: { id?: string }) {
+  const phone = usePhone()
+  // Panel daftar baru lega untuk 'Terbuka 12' di xl (25,5rem); di bawahnya (tablet, desktop kecil, ponsel) kata saja
+  const roomy = useMedia('(min-width: 1280px)')
+  const segWords = phone || !roomy
   const active = useAlarms((s) => s.active)
   const ok = useAlarms((s) => s.ok)
   const now = useAlarms((s) => s.at)
   const windows = useAlarms((s) => s.windows)
   const edit = canEdit(useMe((s) => s.role))
   const search = useRoute((s) => s.search)
-  const phone = usePhone()
 
   const [tab, setTab] = useQueryState<AlarmTab>('tab', 'aktif', TABS)
   const [statusFilter, setStatusFilter] = useQueryState<TriageFilter>('status', 'semua', TRIAGE_FILTERS)
@@ -534,9 +541,9 @@ export default function Alarms({ id }: { id?: string }) {
             <div role="status">
               <Banner
                 status="warning"
-                title="Window maintenance aktif"
+                title="Jendela pemeliharaan aktif"
                 description={`${activeMaintWindows.map((w) => `${w.title} (s.d. ${FMT(w.end)})`).join(', ')}${mutedCount > 0 ? `, ${mutedCount} alarm diredam` : ''}`}
-                endContent={<Button label="Kelola window" variant="secondary" onClick={() => onTab('maintenance')} />}
+                endContent={<Button label="Kelola jendela" variant="secondary" onClick={() => onTab('maintenance')} />}
               />
             </div>
           )}
@@ -559,6 +566,7 @@ export default function Alarms({ id }: { id?: string }) {
                 {...split}
                 rows={filteredActive}
                 listKey={statusFilter}
+                scrollKey={`${statusFilter}|${q}`}
                 listHeader={
                   <>
                     <div {...stylex.props(styles.head)}>
@@ -569,23 +577,21 @@ export default function Alarms({ id }: { id?: string }) {
                       type="search"
                       label="Cari alarm"
                       isLabelHidden
-                      size="sm"
                       startIcon="search"
                       hasClear
                       value={q}
                       onChange={(v) => setQ(v)}
                       placeholder="Cari perangkat atau catatan"
                     />
-                    {/* Lebar penuh, segmen sama lebar; hitungan tanpa kurung, angka tabular. Padding segmen dirapatkan (token lokal) agar "Ditangani 0" muat di daftar 352px (1024) */}
+                    {/* Hitungan per status tampil di layar lebar (Diredam 0 terlihat kosong); di ponsel kata saja supaya angka tiga digit tidak memotong label, hitungan tetap di aria-label. Semua tanpa angka karena sudah ada di 'N dari M' */}
                     <SegmentedControl label="Filter status alarm" size="sm" layout="fill" xstyle={styles.seg} value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
-                      {/* Ponsel (335px): 4 segmen ~80px, hitungan tak muat; label kata saja, hitungan di aria-label */}
                       {([
                         ['semua', 'Semua', counts.semua],
                         ['open', 'Terbuka', openRootCount],
                         ['ack', 'Ditangani', ackCount],
                         ['suppressed', 'Diredam', mutedCount],
                       ] as const).map(([v, word, n]) => (
-                        <SegmentedControlItem key={v} value={v} label={phone ? word : `${word} ${n}`} aria-label={`${word} ${n}`} />
+                        <SegmentedControlItem key={v} value={v} label={v === 'semua' || segWords ? word : `${word} ${n}`} aria-label={v === 'semua' ? word : `${word} ${n}`} />
                       ))}
                     </SegmentedControl>
                   </>
@@ -595,14 +601,7 @@ export default function Alarms({ id }: { id?: string }) {
                   (!initTried && now === 0) || (doneLoading && done.length === 0 && tabsWait) ? (
                     <ListSkeleton label="Memuat daftar alarm aktif…" />
                   ) : !ok && now === 0 ? (
-                    <div {...stylex.props(styles.pad)}>
-                      <Banner
-                        status="error"
-                        title="Gagal memuat alarm aktif"
-                        description="Server tidak merespons permintaan /api/alarms."
-                        endContent={<Button label="Coba lagi" variant="secondary" onClick={() => void refreshAlarms()} />}
-                      />
-                    </div>
+                    <DataState label="alarm aktif" loading={false} error="Server tidak merespons permintaan /api/alarms" onRetry={() => void refreshAlarms()} xstyle={styles.dataState} skeleton={null} />
                   ) : null
                 }
                 empty={
@@ -642,7 +641,6 @@ export default function Alarms({ id }: { id?: string }) {
                       type="search"
                       label="Cari riwayat alarm"
                       isLabelHidden
-                      size="sm"
                       startIcon="search"
                       hasClear
                       value={q}
@@ -652,17 +650,9 @@ export default function Alarms({ id }: { id?: string }) {
                   </>
                 }
                 listState={
-                  doneLoading ? (
-                    <ListSkeleton label="Memuat riwayat alarm…" />
-                  ) : doneError ? (
-                    <div {...stylex.props(styles.pad)}>
-                      <Banner
-                        status="error"
-                        title="Gagal memuat riwayat alarm"
-                        description={doneError}
-                        endContent={<Button label="Coba lagi" variant="secondary" onClick={() => void loadDone()} />}
-                      />
-                    </div>
+                  // Satu pola galat/batas waktu (DataState): kerangka tidak menunggu tanpa akhir
+                  doneLoading || doneError ? (
+                    <DataState label="riwayat alarm" loading={doneLoading} error={doneError} onRetry={() => void loadDone()} xstyle={styles.dataState} skeleton={<ListSkeleton label="Memuat riwayat alarm…" />} />
                   ) : null
                 }
                 empty={

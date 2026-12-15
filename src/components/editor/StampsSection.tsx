@@ -63,7 +63,7 @@ const st = stylex.create({
   pick: { minWidth: 0, flex: 1, textAlign: 'left', minHeight: { default: null, [bp.coarse]: '2.75rem' } },
   name: { display: 'block' },
   x: { width: '1rem', height: '1rem', flexShrink: 0 },
-  col: { display: 'flex', flexDirection: 'column', gap: '0.375rem' },
-  grid: { margin: 0, display: 'grid', listStyleType: 'none', gridTemplateColumns: 'repeat(1, minmax(0, 1fr))', gap: '0.375rem', padding: 0 },
+  col: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
+  grid: { margin: 0, display: 'grid', listStyleType: 'none', gridTemplateColumns: 'repeat(1, minmax(0, 1fr))', gap: '0.5rem', padding: 0 },
   coarse: { minHeight: { default: null, [bp.coarse]: '2.75rem' } },
 })

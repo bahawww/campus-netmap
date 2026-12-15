@@ -7,6 +7,7 @@ import { bbox, mPerDeg, type Pt } from '../geo'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from '../styles/app.stylex'
 import { fw, t, u, withClass } from '../styles/ui'
+import { mf } from './mapFloat'
 import { useMapStore } from '../store'
 import { unit } from '../format'
 import { toolHint } from '../editorTools'
@@ -87,7 +88,7 @@ const RECT = ['rect', 'brect', 'stair', 'void']
 
 const GRIDS = [0, 0.5, 1, 2, 5]
 const nextGrid = (g: number) => GRIDS[(GRIDS.indexOf(g) + 1) % GRIDS.length]
-const fmtGrid = (g: number) => `${g} m`.replace('.', ',')
+const fmtGrid = (g: number) => unit(g, 'm', g % 1 ? 1 : 0)
 
 // Bilah status satu baris di bawah dok: petunjuk alat aktif di kiri; kanan = sakelar Snap, Grid (klik bergilir), Ortho, Magnet, lalu bantuan
 export default function Hud({ mobile = false }: { mobile?: boolean }) {
@@ -137,7 +138,7 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
   if (mobile) return (
     // Ponsel: petunjuk + chip, lalu satu baris langkah gambar dan ukuran ketikan; sakelar bantu dan "Tahan alat" ada di Lainnya / baris opsi alat
     <div {...stylex.props(s.wrap)}>
-      <div {...withClass('nm-map-float', stylex.props(u.enter, s.barMobile, t.caption))}>
+      <div {...withClass('nm-material', stylex.props(u.enter, mf.float, s.barMobile, t.caption))}>
         <div {...stylex.props(s.hintRow)}>
           <span {...stylex.props(s.hintM)} title={text}>{text}</span>
           {chips}
@@ -181,7 +182,7 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
   return (
     // Bilah sempit (ponsel/tablet): petunjuk dapat baris sendiri, tidak dipotong jadi "Klik p…"
     <div {...stylex.props(s.wrap, s.container)}>
-    <div {...withClass('nm-map-float', stylex.props(u.enter, s.bar, t.caption))}>
+    <div {...withClass('nm-material', stylex.props(u.enter, mf.float, s.bar, t.caption))}>
       <span {...stylex.props(u.truncate, s.hintD)} title={text}>{text}</span>
       {chips}
       <div role="group" aria-label="Bantu gambar" {...stylex.props(s.aids)}>
@@ -224,7 +225,7 @@ const s = stylex.create({
   steps: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
   flex1: { flex: 1 },
   bar: {
-    display: 'flex', minHeight: '2.5rem', width: '100%', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', paddingRight: '0.375rem', paddingLeft: '0.75rem',
+    display: 'flex', minHeight: '2.5rem', width: '100%', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', paddingRight: '0.5rem', paddingLeft: '0.75rem',
     paddingBlock: { default: null, '@container (width < 519px)': '0.25rem' },
   },
   hintD: {
@@ -241,11 +242,11 @@ const s = stylex.create({
   },
   helpOn: { color: c.accent, backgroundColor: { default: c.surfaceAccent, ':hover': { default: null, [bp.hover]: c.surface } } },
   helpOff: { color: c.muted, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
-  chip: { display: 'inline-flex', flex: 'none', alignItems: 'center', gap: '0.25rem', borderRadius: r.chip, paddingInline: '0.5rem', paddingBlock: '0.125rem' },
+  chip: { display: 'inline-flex', flex: 'none', alignItems: 'center', gap: '0.25rem', borderRadius: r.pill, paddingInline: '0.5rem', paddingBlock: '0.125rem' },
   chipNum: { backgroundColor: c.accentFill, color: c.onFill },
   chipSnap: { backgroundColor: c.surfaceSuccess, color: c.success },
   chipLock: { backgroundColor: c.surfaceAccent, color: c.accent },
-  notice: { flex: 'none', borderRadius: r.chip, backgroundColor: c.surfaceError, paddingInline: '0.5rem', paddingBlock: '0.125rem', color: c.error },
+  notice: { flex: 'none', borderRadius: r.pill, backgroundColor: c.surfaceError, paddingInline: '0.5rem', paddingBlock: '0.125rem', color: c.error },
   local: { flex: 'none', color: c.muted, fontVariantNumeric: 'tabular-nums' },
   offline: { flex: 'none', color: c.error },
   numField: {

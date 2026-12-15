@@ -11,17 +11,18 @@ const style = (file: string, key: string) => {
   return m![1]
 }
 
-describe('TopBar bar (S8): Tailwind kept gap-1.5 and p-1.5 over gap-1 / gap-0.5 / p-1', () => {
-  it('desktop: gap 6px, padding 6px, padding-left 12px', () => {
+// Dulu 6px (paritas Tailwind gap-1.5/p-1.5); kini dibulatkan ke grid 4px (8pt) sesuai sistem desain kanonis
+describe('TopBar bar (S8): gap dan padding di grid 4px', () => {
+  it('desktop: gap 8px, padding 8px, padding-left 12px', () => {
     const s = style('src/components/editor/TopBar.tsx', 'barDesk')
-    expect(s).toContain("gap: '0.375rem'")
-    expect(s).toContain("padding: '0.375rem'")
+    expect(s).toContain("gap: '0.5rem'")
+    expect(s).toContain("padding: '0.5rem'")
     expect(s).toContain("paddingLeft: '0.75rem'")
   })
-  it('mobile: gap 6px, padding 6px, padding-left 4px', () => {
+  it('mobile: gap 8px, padding 8px, padding-left 4px', () => {
     const s = style('src/components/editor/TopBar.tsx', 'barMobile')
-    expect(s).toContain("gap: '0.375rem'")
-    expect(s).toContain("padding: '0.375rem'")
+    expect(s).toContain("gap: '0.5rem'")
+    expect(s).toContain("padding: '0.5rem'")
     expect(s).toContain("paddingLeft: '0.25rem'")
   })
 })

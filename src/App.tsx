@@ -45,8 +45,7 @@ const Account = page(() => import('./pages/Account'))
 const Monitoring = page(() => import('./pages/Monitoring'))
 const Alarms = page(() => import('./pages/Alarms'))
 const Laporan = page(() => import('./pages/Laporan'))
-const Logs = page(() => import('./pages/Logs'))
-const PAGES = [Overview, Alarms, Devices, DigitalTwin, Laporan, Monitoring, Logs, Access, Account] // urutan prefetch: yang paling sering dibuka dulu
+const PAGES = [Overview, Alarms, Devices, DigitalTwin, Laporan, Monitoring, Access, Account] // urutan prefetch: yang paling sering dibuka dulu
 
 export default function App() {
   const path = useRoute((s) => s.path)
@@ -69,7 +68,10 @@ export default function App() {
   // Halaman Anomali sudah dihapus (2026-12-11): tautan lama /anomali dialihkan ke Digital twin
   const goneAnomali = path === '/anomali'
   useEffect(() => { if (goneAnomali) navigate('/digital-twin', { replace: true }) }, [goneAnomali])
-  if (legacy || goneAnomali) return null
+  // Halaman Log/Syslog sudah dihapus (2026-12-15): tautan lama /log dialihkan ke Ringkasan
+  const goneLog = path === '/log'
+  useEffect(() => { if (goneLog) navigate('/', { replace: true }) }, [goneLog])
+  if (legacy || goneAnomali || goneLog) return null
 
   // Perangkat, Alarm, Laporan, Akses: panel terbelah, /perangkat/:id, /alarm/:id, /laporan/:gedung, /akses/:pengguna membuka halaman yang sama dengan item terpilih
   const detail = /^\/perangkat\/([^/]+)$/.exec(path)
@@ -86,7 +88,6 @@ export default function App() {
         : path === '/akses' || userDetail ? <Access user={userDetail ? decodeURIComponent(userDetail[1]) : undefined} />
         : path === '/akun' ? <Account />
         : path === '/pemantauan' ? <Monitoring />
-        : path === '/log' ? <Logs />
         : path === '/alarm' || alarmDetail ? <Alarms id={alarmDetail ? decodeURIComponent(alarmDetail[1]) : undefined} />
         : path === '/laporan' || reportDetail ? <Laporan building={reportDetail ? decodeURIComponent(reportDetail[1]) : undefined} />
         : (
@@ -113,6 +114,6 @@ export default function App() {
 }
 
 const styles = stylex.create({
-  wrap: { marginInline: 'auto', maxWidth: 1280 },
+  wrap: { marginInline: 'auto', maxWidth: 1440 },
   back: { color: c.accent, textDecorationLine: { default: null, ':hover': { default: null, [bp.hover]: 'underline' } } },
 })

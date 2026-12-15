@@ -84,45 +84,21 @@ function mapViolations(p: Mode): string[] {
   return out
 }
 
-// Palet target: arah Apple (PALETTE-REVAMP.md), disetel agar lolos AA.
-const TARGET: Record<'light' | 'dark', Mode> = {
-  light: {
-    bg: '#FFFFFF', surface: '#F5F5F7', 'surface-2': '#E8E8ED', fg: '#1D1D1F', muted: '#5E5E63', subtle: '#636368',
-    neutral: '#86868B', border: '#D2D2D7', 'border-strong': '#86868B', accent: '#0066CC', success: '#0B7550',
-    warning: '#8A5300', error: '#B8283A', 'surface-accent': '#E8F1FC', 'surface-success': '#E2F2EB',
-    'surface-warning': '#FBEEDA', 'surface-error': '#FBE6E9', 'accent-fill': '#0071E3', 'error-fill': '#B8283A',
-    'success-fill': '#0B7550', 'warning-fill': '#8A5300', 'on-fill': '#FFFFFF', ink: '#1D1D1F', 'on-ink': '#F5F5F7',
-    'chart-1': '#0071E3', 'chart-2': '#0F7D8A', 'chart-3': '#636368', 'chart-4': '#4F6B2A', 'chart-5': '#8A4F7D',
-    cta: '#0071E3', 'cta-hover': '#006EDB', 'on-cta': '#FFFFFF',
-  },
-  dark: {
-    bg: '#0A0A0C', surface: '#161617', 'surface-2': '#1D1D1F', fg: '#F5F5F7', muted: '#A1A1A6', subtle: '#8E8E93',
-    neutral: '#6E6E73', border: '#2C2C2E', 'border-strong': '#6E6E73', accent: '#2997FF', success: '#34D399',
-    warning: '#F0913A', error: '#F87171', 'surface-accent': '#0D2340', 'surface-success': '#0E2A24',
-    'surface-warning': '#2A1C10', 'surface-error': '#2E1520', 'accent-fill': '#0071E3', 'error-fill': '#B8283A',
-    'success-fill': '#11744F', 'warning-fill': '#8A5300', 'on-fill': '#FFFFFF', ink: '#2C2C2E', 'on-ink': '#F5F5F7',
-    'chart-1': '#2997FF', 'chart-2': '#4CC3CF', 'chart-3': '#A1A1A6', 'chart-4': '#9CC062', 'chart-5': '#D99BD0',
-    cta: '#0071E3', 'cta-hover': '#006EDB', 'on-cta': '#FFFFFF',
-  },
-}
-const TARGET_MAP: Record<'light' | 'dark', Mode> = {
-  light: { ground: '#F2F2F5', normal: '#3A3A3F', unknown: '#86868B', maint: '#8A6A8C', warn: '#A66800', down: '#C42B3B' },
-  dark: { ground: '#111113', normal: '#C7C7CC', unknown: '#6E6E73', maint: '#C08DBA', warn: '#F0913A', down: '#FF6B6B' },
-}
-
 // Token nyata = variabel light-dark() pada tema Astryx netmap (hasil build), dipetakan ke nama app seperti tokens.css.
 const theme = readFileSync(new URL('../src/themes/netmap/netmap.css', import.meta.url), 'utf8')
 const pair = (name: string): [string, string] => {
   const m = new RegExp(`--color-${name}: light-dark\\((#[0-9a-fA-F]{6,8}), (#[0-9a-fA-F]{6,8})\\);`).exec(theme)
-  if (!m) throw new Error(`token tema --color-${name} tidak ada`)
-  return [m[1], m[2]]
+  if (m) return [m[1], m[2]]
+  // Nilai sama di kedua mode: tema menulisnya sekali tanpa light-dark()
+  const one = new RegExp(`--color-${name}: (#[0-9a-fA-F]{6,8});`).exec(theme)
+  if (!one) throw new Error(`token tema --color-${name} tidak ada`)
+  return [one[1], one[1]]
 }
 const appTokens = (i: 0 | 1): Mode => {
   const t = (n: string) => pair(n)[i]
-  // bg/surface bertukar di terang-gelap, sama dengan pemetaan di tokens.css
-  const bg = i === 0 ? t('background-surface') : t('background-body')
+  // bg = halaman (background-body), surface = kartu (background-surface), sama dengan pemetaan di tokens.css
   return {
-    bg, surface: i === 0 ? t('background-body') : t('background-surface'),
+    bg: t('background-body'), surface: t('background-surface'),
     fg: t('text-primary'), muted: t('text-secondary'), 'border-strong': t('icon-secondary'),
     accent: t('accent'), success: t('success'), warning: t('warning'), error: t('error'),
     cta: t('accent'), 'on-cta': t('on-accent'),
@@ -133,7 +109,10 @@ describe('tema netmap', () => {
   const css = readFileSync(new URL('../src/formwork/tokens.css', import.meta.url), 'utf8')
   for (const [mode, i] of [['light', 0], ['dark', 1]] as const) {
     it(`${mode}: teks ≥ 4,5:1, grafis ≥ 3:1, tombol utama lolos`, () => {
-      expect(violations(appTokens(i))).toEqual([])
+      // Pengecualian sadar (keputusan pemilik 14 Des 2026): tombol utama gelap = biru sistem Apple #0A84FF padat + teks putih
+      // (3,65:1, lolos 3:1 komponen UI, di bawah 4,5:1 teks). Satu-satunya pelanggaran yang diterima; selain itu tetap ketat.
+      const ok = mode === 'dark' ? (v: string) => !/^on-cta\/cta 3\.6\d < 4\.5$/.test(v) : () => true
+      expect(violations(appTokens(i)).filter(ok)).toEqual([])
     })
     it(`${mode}: mapPalette sejalan dengan tema (bg, surface, fg, accent) dan sinyal peta lolos`, () => {
       const t = appTokens(i), pal = MAP[mode]
@@ -150,26 +129,28 @@ describe('tema netmap', () => {
   it('tokens.css tanpa hex: semua warna lewat tema atau mapPalette', () => {
     expect(css.replace(/\/\*[\s\S]*?\*\//g, '').match(/#[0-9a-fA-F]{3,8}\b/g)?.filter((h) => h !== '#000') ?? []).toEqual([]) // #000 = topeng pudar, bukan warna
   })
-  it('kaca (--glass-alpha): teks tetap ≥ 4,5:1 di atas latar terburuk hitam/putih', () => {
-    const m = css.match(/--glass-alpha:\s*([\d.]+)%/)
-    expect(m, '--glass-alpha di tokens.css').not.toBeNull()
-    const alpha = Math.round((Number(m![1]) / 100) * 255).toString(16).padStart(2, '0')
+  it('material (--material-bg): teks tetap ≥ 4,5:1 di atas isi yang bisa ada di bawah chrome (peta, halaman, kartu)', () => {
+    const m = css.match(/--material-bg:\s*light-dark\(rgba\(([\d\s,.]+)\),\s*rgba\(([\d\s,.]+)\)\)/)
+    expect(m, '--material-bg di tokens.css').not.toBeNull()
     const bad: string[] = []
-    for (const [mode, i] of [['light', 0], ['dark', 1]] as const)
-      for (const under of ['#000000', '#FFFFFF']) {
-        const p = appTokens(i)
+    for (const [mode, i] of [['light', 0], ['dark', 1]] as const) {
+      const [r, g, b, a] = m![i + 1].split(',').map(Number)
+      const hex = '#' + [r, g, b, Math.round(a * 255)].map((x) => x.toString(16).padStart(2, '0')).join('')
+      const p = appTokens(i), base = MAP[mode].basemap
+      const unders = [p.bg, p.surface, base.land, base.water, base.park, base.building, base.roadMajor, base.roadMinor, MAP[mode].ground]
+      for (const under of unders)
         for (const t of ['fg', 'muted']) {
-          const r = contrast(p[t], flatten(p.bg + alpha, under))
-          if (r < 4.5) bad.push(`${mode} ${t} di atas ${under}: ${r.toFixed(2)}`)
+          const ratio = contrast(p[t], flatten(hex, under))
+          if (ratio < 4.5) bad.push(`${mode} ${t} di atas ${under}: ${ratio.toFixed(2)}`)
         }
-      }
+    }
     expect(bad).toEqual([])
   })
-  it('spec: tanpa abu murni/hitam (r=g=b, kecuali #FFFFFF) di mapPalette.ts', () => {
+  it('spec: tanpa abu murni (r=g=b, kecuali #FFFFFF dan #000000 halaman gelap) di mapPalette.ts', () => {
     const map = readFileSync(new URL('../src/mapPalette.ts', import.meta.url), 'utf8').split('const LEGACY_DEF')[0]
     const gray = [...map.matchAll(/#([0-9a-fA-F]{6})\b/g)]
       .map((m) => m[1].toUpperCase())
-      .filter((h) => h !== 'FFFFFF' && h.slice(0, 2) === h.slice(2, 4) && h.slice(2, 4) === h.slice(4, 6))
+      .filter((h) => h !== 'FFFFFF' && h !== '000000' && h.slice(0, 2) === h.slice(2, 4) && h.slice(2, 4) === h.slice(4, 6))
     expect(gray).toEqual([])
   })
   it('warna kolaborator (peer) terpisah ≥ ΔE76 15 di deuteranopia dan ≥ 20 dari sig-down/sig-warn', () => {

@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { Kbd } from '@astryxdesign/core/Kbd'
-import { ArrowLeft } from '../icons'
+import { ArrowLeft, ChevronRight } from '../icons'
 import { durations, easings, prefersReducedMotion } from '../formwork/motionTokens'
 import { onLinkClick } from '../router'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c, motion } from '../styles/app.stylex'
+import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { bp, c, motion, r } from '../styles/app.stylex'
 import { t, fw, u, withClass } from '../styles/ui'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { EmptyFigure, type FigureName } from './EmptyFigure'
@@ -27,6 +28,7 @@ export function SplitPane({
   onBack,
   backLabel,
   band,
+  listKey,
 }: {
   listLabel: string
   detailLabel: string
@@ -39,6 +41,7 @@ export function SplitPane({
   onBack: () => void
   backLabel: string
   band?: ReactNode
+  listKey?: string // berganti saat saringan/urutan berganti: daftar digulir kembali ke atas supaya hasil pertama terlihat
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -51,6 +54,13 @@ export function SplitPane({
     if (!showDetail && scrollRef.current) scrollRef.current.scrollTop = saved.current
   }, [showDetail])
   useLayoutEffect(() => { detailRef.current?.scrollTo(0, 0) }, [detailKey, detailRef])
+  const prevListKey = useRef(listKey)
+  useLayoutEffect(() => {
+    if (prevListKey.current === listKey) return
+    prevListKey.current = listKey
+    saved.current = 0
+    scrollRef.current?.scrollTo(0, 0)
+  }, [listKey])
 
   // M5 detail-enter: isi detail memudar masuk saat seleksi berganti. Hanya opacity (detail bisa memuat peta), tanpa remount.
   useEffect(() => {
@@ -78,9 +88,9 @@ export function SplitPane({
         return
       }
       const b = box.getBoundingClientRect()
-      const r = sel.getBoundingClientRect()
-      const top = r.top - b.top
-      layer.style.clipPath = `inset(${top}px 0 ${Math.max(0, b.height - top - r.height)}px 0)`
+      const rect = sel.getBoundingClientRect()
+      const top = rect.top - b.top
+      layer.style.clipPath = `inset(${top}px 0.5rem ${Math.max(0, b.height - top - rect.height)}px 0.5rem round var(--radius-ctl))`
       layer.style.opacity = '1'
       if (box.dataset.glideReady === undefined) {
         box.dataset.glideReady = ''
@@ -202,10 +212,13 @@ export function SplitOption({ id, href, selected, tabbable, rule, pending, tree,
         // Siku: garis tegak tepat di bawah pusat titik lead induk (isi mulai di --split-x, titik 8px rata kiri: pusat +4px dari
         // tepi isi = --split-x + 1px di kotak padding setelah garis kiri 3px); garis datar 12px berhenti ~4px sebelum titik anak (indentasi 20px).
         tree ? [tree === 'mid' ? u.treeMid : u.treeLast, s.optionTree] : s.optionFlat, // isi mulai tepat di --split-x setelah garis kiri 3px
+        s.optionDrill,
         xstyle,
       ))}
     >
       {children}
+      {/* Layar sempit: baris membuka halaman detail, jadi diberi chevron seperti daftar iOS (Akun) */}
+      <ChevronRight aria-hidden="true" size={16} {...stylex.props(s.drill)} />
     </a>
   )
 }
@@ -233,7 +246,7 @@ const s = stylex.create({
     width: '100%',
     minWidth: 0,
     flexDirection: 'column',
-    backgroundColor: c.bg,
+    backgroundColor: colorVars['--color-background-surface'],
     height: { default: null, [bp.lg]: '100%', [bp.print]: 'auto' },
   },
   cols: {
@@ -265,7 +278,9 @@ const s = stylex.create({
     borderRightColor: { default: null, [bp.lg]: 'var(--rule-color)' },
   },
   listHeader: { display: 'flex', flexShrink: 0, flexDirection: 'column', gap: '0.5rem', paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
+  // relative: elemen sr-only (absolute) di dalamnya tidak lolos dari klip dan memanjangkan penggulir luar
   scroll: {
+    position: 'relative',
     minHeight: { default: null, [bp.lg]: 0 },
     flex: { default: null, [bp.lg]: 1 },
     overflowY: { default: null, [bp.lg]: 'auto' },
@@ -277,9 +292,6 @@ const s = stylex.create({
     position: 'absolute',
     inset: 0,
     zIndex: -10,
-    borderLeftStyle: 'solid',
-    borderLeftWidth: 3,
-    borderLeftColor: c.accent,
     backgroundColor: c.surfaceAccent,
     opacity: 0,
     transitionProperty: { default: null, ':is([data-glide-anim])': 'clip-path' },
@@ -289,6 +301,8 @@ const s = stylex.create({
   },
   spacer: { height: '2rem', display: { default: null, [bp.lg]: 'none', [bp.print]: 'none' } },
   detail: {
+    position: 'relative',
+    overscrollBehavior: { default: null, [bp.lg]: 'contain' },
     minWidth: 0,
     flex: 1,
     outlineStyle: { default: null, ':focus': 'none' },
@@ -301,13 +315,15 @@ const s = stylex.create({
     position: 'sticky',
     top: 0,
     zIndex: 10,
-    backgroundColor: c.bg,
+    backgroundColor: colorVars['--color-background-surface'],
     padding: '0.5rem',
     display: { default: null, [bp.lg]: 'none', [bp.print]: 'none' },
   },
+  // Pita = latar halaman (sama dengan Alarm/Akses yang memasang SplitBand di luar SplitPane): sudut main terlihat, kolom di bawahnya kartu
   band: {
     display: 'flex',
     flexShrink: 0,
+    backgroundColor: c.bg,
     flexDirection: 'column',
     gap: '0.75rem',
     borderBottomWidth: { default: 'var(--rule-w)', [bp.print]: 0 },
@@ -327,10 +343,14 @@ const s = stylex.create({
   option: {
     display: 'block',
     minHeight: '2.75rem',
+    // Pilihan ala iOS: pil isian bersudut kontrol, tersisip 8 px dari tepi kolom (tanpa garis aksen kiri). Garis kiri 3 px
+    // transparan dipertahankan supaya geometri siku pohon tetap.
+    marginInline: '0.5rem',
     borderLeftStyle: 'solid',
     borderLeftWidth: 3,
+    borderLeftColor: 'transparent',
     paddingBlock: '0.625rem',
-    paddingRight: 'var(--split-x)',
+    paddingRight: 'calc(var(--split-x) - 0.5rem)',
     transitionProperty: 'background-color',
     transitionDuration: motion.fast,
     transitionTimingFunction: motion.ease,
@@ -341,15 +361,17 @@ const s = stylex.create({
     outlineOffset: { default: null, ':focus-visible': -2 },
     outlineColor: { default: null, ':focus-visible': c.accent },
   },
-  optionOn: { borderLeftColor: c.accent, backgroundColor: c.surfaceAccent },
+  // Sudut hanya pada baris terpilih: garis pemisah baris biasa tetap lurus (border bawah di elemen bersudut melengkung di ujungnya)
+  optionOn: { backgroundColor: c.surfaceAccent, borderRadius: r.ctl, borderBottomColor: 'transparent' },
+  optionDrill: { position: 'relative', paddingRight: { default: 'calc(var(--split-x) - 0.5rem)', [bp.maxLg]: 'calc(var(--split-x) + 1rem)' } },
+  drill: { display: { default: 'block', [bp.lg]: 'none' }, position: 'absolute', insetInlineEnd: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: c.muted, pointerEvents: 'none' },
   optionOff: {
-    borderLeftColor: 'transparent',
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
   },
   // Siku: garis tegak tepat di bawah pusat titik lead induk (isi mulai di --split-x, titik 8px rata kiri: pusat +4px dari
   // tepi isi = --split-x + 1px di kotak padding setelah garis kiri 3px); garis datar 12px berhenti ~4px sebelum titik anak (indentasi 20px).
-  optionTree: { paddingLeft: 'calc(var(--split-x) + 17px)', '--tree-w': '12px', '--tree-x': 'calc(var(--split-x) + 1px - var(--rule-w) / 2)' },
-  optionFlat: { paddingLeft: 'calc(var(--split-x) - 3px)' },
+  optionTree: { paddingLeft: 'calc(var(--split-x) + 17px - 0.5rem)', '--tree-w': '12px', '--tree-x': 'calc(var(--split-x) + 1px - 0.5rem - var(--rule-w) / 2)' },
+  optionFlat: { paddingLeft: 'calc(var(--split-x) - 3px - 0.5rem)' },
   skel: { display: 'flex', flexDirection: 'column' },
   skelRow: { display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
 })

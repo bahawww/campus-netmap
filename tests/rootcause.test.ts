@@ -55,4 +55,11 @@ describe('correlate', () => {
     a = active()
     expect([a.sw2.parent, a.ap.parent]).toEqual([null, a.sw2.id])
   })
+  it('akar yang mati jauh sesudah anak bukan penyebabnya', () => {
+    A.onStatus('router', 'router', 'down', 9 * 86_400_000)
+    const r = A.correlate()
+    const a = active()
+    expect([a.sw2.parent, a.ap.parent]).toEqual([null, null])
+    expect(r.parent.has('sw2')).toBe(false)
+  })
 })

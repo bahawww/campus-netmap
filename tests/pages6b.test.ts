@@ -64,8 +64,8 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
   it('Monitoring.tsx dibangun ulang di atas AreaChart dan primitif bersama tanpa HourChart/konstanta lokal', () => {
     const src = read('src/pages/Monitoring.tsx')
     expect(src).toContain('<AreaChart')
-    // Stat tiles polos (label, angka, catatan) lewat StatStrip bersama, tanpa sparkline
-    expect(src).toContain('<StatStrip')
+    // Ubin KPI berkartu (label, angka, catatan) lewat KpiTiles dasbor, tanpa sparkline
+    expect(src).toContain('<KpiTiles')
     expect(src).not.toMatch(/\bspark\s*:/)
     expect(src).toContain('<SegmentedControl')
     expect(src).toContain('<StatusText')

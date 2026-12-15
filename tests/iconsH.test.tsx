@@ -22,9 +22,10 @@ describe('Ikon H', () => {
     expect(new Set(drawn).size).toBe(5)
   })
 
-  it('DeviceStatus memakai ikon bentuk plus teks', () => {
+  // Aturan berubah (kritik astryx-max): status = titik + kata di semua permukaan; ikon bentuk hanya lencana sudut node
+  it('DeviceStatus memakai titik plus teks', () => {
     const html = renderToStaticMarkup(<DeviceStatus tone="down" />)
-    expect(html).toContain('data-shape="octagon"')
+    expect(html).not.toContain('data-shape=')
     expect(html).toContain('Mati')
   })
 

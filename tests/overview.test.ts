@@ -104,19 +104,19 @@ describe('kalimat status', () => {
   it('persentase dan kalimat', () => {
     expect(onlinePct(248, 250)).toBe(99.2)
     expect(onlinePct(0, 0)).toBeNull()
-    expect(statusSentence({ up: 248, down: 2, monitored: 250, total: 250 }, 5)).toBe('2 mati · 99,2% online')
-    expect(statusSentence({ up: 10, down: 0, monitored: 10, total: 10 }, 3)).toBe('Semua online · 3 perlu dicek')
-    expect(statusSentence({ up: 10, down: 0, monitored: 10, total: 10 }, 0)).toBe('Semua normal · 100% online')
+    expect(statusSentence({ up: 248, down: 2, monitored: 250, total: 250 }, 5)).toBe('2 mati · 99,2% normal')
+    expect(statusSentence({ up: 10, down: 0, monitored: 10, total: 10 }, 3)).toBe('Tidak ada yang mati · 3 peringatan')
+    expect(statusSentence({ up: 10, down: 0, monitored: 10, total: 10 }, 0)).toBe('Semua normal · 100% merespons')
     expect(statusSentence({ up: 0, down: 0, monitored: 0, total: 4 }, 0)).toBe('Belum ada perangkat yang dipantau')
     expect(statusSentence({ up: 0, down: 0, monitored: 0, total: 0 }, 0)).toBe('Belum ada perangkat di peta')
   })
 })
 
 describe('countsText', () => {
-  it('kosong, belum dipantau, dan rincian mati / perlu dicek', () => {
+  it('kosong, belum dipantau, dan rincian mati / peringatan', () => {
     expect(countsText({ total: 0, monitored: 0, down: 0, issues: 0 })).toBe('Belum ada perangkat')
     expect(countsText({ total: 3, monitored: 0, down: 0, issues: 0 })).toBe('3 perangkat, belum dipantau')
-    expect(countsText({ total: 8, monitored: 8, down: 1, issues: 3 })).toBe('8 perangkat, 1 mati, 2 perlu dicek')
+    expect(countsText({ total: 8, monitored: 8, down: 1, issues: 3 })).toBe('8 perangkat, 1 mati, 2 peringatan')
     expect(countsText({ total: 8, monitored: 8, down: 0, issues: 0 })).toBe('8 perangkat')
   })
 })

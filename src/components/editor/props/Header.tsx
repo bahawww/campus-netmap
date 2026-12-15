@@ -58,8 +58,8 @@ export function Header({ icon: Ic, name, nameLabel = 'Nama', placeholder, onName
 }
 
 const s = stylex.create({
-  head: { display: 'flex', alignItems: 'flex-start', gap: '0.5rem', borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '0.875rem', paddingTop: '0.75rem', paddingBottom: '0.625rem' },
-  icon: { marginTop: '0.375rem', color: c.accent },
+  head: { display: 'flex', alignItems: 'flex-start', gap: '0.5rem', borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '1rem', paddingTop: '0.75rem', paddingBottom: '0.75rem' },
+  icon: { marginTop: '0.5rem', color: c.accent },
   body: { minWidth: 0, flex: 1 },
   input: {
     marginInline: '-0.25rem', height: { default: 30, [bp.coarse]: '2.75rem' }, width: 'calc(100% + 0.5rem)', borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid',

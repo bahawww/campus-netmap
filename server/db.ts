@@ -47,6 +47,8 @@ const MIGRATIONS = [
   `CREATE TABLE logs (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, device TEXT, host TEXT NOT NULL, ip TEXT NOT NULL,
      level TEXT NOT NULL CHECK (level IN ('error','warning','info')), program TEXT NOT NULL, message TEXT NOT NULL);
    CREATE INDEX logs_t ON logs (t);`,
+  // Fitur syslog dihapus: buang tabel logs bila ada
+  `DROP TABLE IF EXISTS logs;`,
 ]
 
 // Satu koneksi per proses, juga saat Vite me-restart server (modul config dimuat ulang, globalThis tetap)

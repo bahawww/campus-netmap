@@ -11,6 +11,7 @@ import { Play } from '../icons'
 import { authed } from '../live'
 import { ROLE } from '../account/roles'
 import { mq } from '../styles/app.stylex'
+import { unit } from '../format'
 
 interface Command { id: string; label: string; line: string }
 interface Info { ip: string; commands: Command[]; history: { t: number; user: string; detail: string }[] }
@@ -97,7 +98,7 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
             <div key={e.key}>
               <p {...stylex.props(s.prompt)}>$ {e.line}</p>
               <pre {...stylex.props(s.out, e.ok === false && s.bad, e.ok === null && s.dim)}>{e.output}</pre>
-              {e.ms !== undefined && <p {...stylex.props(s.dim)}>{e.ok ? 'selesai' : 'gagal'} dalam {(e.ms / 1000).toFixed(1)} detik</p>}
+              {e.ms !== undefined && <p {...stylex.props(s.dim)}>{e.ok ? 'selesai' : 'gagal'} dalam {unit(e.ms / 1000, 'detik', 1)}</p>}
             </div>
           ))}
         </div>
@@ -136,7 +137,7 @@ const s = stylex.create({
   past: { margin: 0, padding: 0, listStyle: 'none' },
   pastRow: { display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', gap: spacingVars['--spacing-2'], alignItems: 'baseline', paddingBlock: 2 },
   time: { fontSize: 11, color: colorVars['--color-text-secondary'], fontVariantNumeric: 'tabular-nums' },
-  term: { display: 'flex', flexDirection: 'column', minWidth: 0, borderRadius: radiusVars['--radius-element'], overflow: 'hidden', borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-body'], color: colorVars['--color-text-primary'], colorScheme: 'dark' },
+  term: { display: 'flex', flexDirection: 'column', minWidth: 0, borderRadius: radiusVars['--radius-container'], overflow: 'hidden', borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-body'], color: colorVars['--color-text-primary'], colorScheme: 'dark' },
   termHead: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'], borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colorVars['--color-border'] },
   termName: { flex: 1, minWidth: 0, fontFamily: MONO, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   screen: { height: { default: 420, [mq.phone]: '50dvh' }, overflow: 'auto', padding: spacingVars['--spacing-3'], fontFamily: MONO, fontSize: 12, lineHeight: 1.6, outlineColor: colorVars['--color-accent'], outlineOffset: -2 },

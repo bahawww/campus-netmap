@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import type { StyleSpecification } from 'maplibre-gl'
 import { MAP } from './mapPalette'
 
-// Meredam peta dasar supaya data (gedung, status) yang menonjol: warna dikurangi saturasinya dan dicondongkan ke batu hangat netral (--map-ground).
+// Meredam peta dasar supaya data (gedung, status) yang menonjol: warna dikurangi saturasinya dan dicondongkan ke abu netral (--map-ground).
 // Hanya string warna literal (#hex, rgb(), hsl()) yang disentuh, termasuk di dalam ekspresi dan stop.
-const SAT = 0.35 // sisa saturasi (rendah agar basemap grafit/batu hangat netral)
+const SAT = 0.3 // sisa saturasi (rendah agar basemap netral ala Apple Maps)
 const LIGHT = 0.14
 const TINT = 0.25
 const WARM = MAP.light.groundRgb
@@ -35,19 +35,20 @@ function rgb2hsl(r: number, g: number, b: number): [number, number, number] {
   const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
   return [h * 60, sat, l]
 }
-// Mode gelap grafit hangat (selaras --map-ground #141715): daratan paling gelap, bangunan sedikit lebih terang, jalan grafit pucat
+// Mode gelap netral ala Apple Maps (selaras --map-ground #1A1A1C): daratan paling gelap, bangunan sedikit lebih terang, jalan abu
 const darken = (s: string) => {
   const c = parse(s)
   if (!c) return s
   const [h, sat, l] = rgb2hsl(c[0], c[1], c[2])
   const neutral = sat < 0.15 || (h >= 15 && h <= 75)
-  const [r, g, b] = hsl2rgb(neutral ? 120 : h, neutral ? 0.04 : Math.min(sat, 0.35) * 0.3, 0.075 + (1 - l) * 0.28)
+  const [r, g, b] = hsl2rgb(neutral ? 240 : h, neutral ? 0.04 : Math.min(sat, 0.35) * 0.3, 0.075 + (1 - l) * 0.28)
   return `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${c[3]})`
 }
 const ROAD = /road|highway|motorway|trunk|primary|secondary|tertiary|street|bridge|tunnel|service|path|link|ferry|aeroway/
 const roadColor = (id: string, dark: boolean) => {
   const bm = (dark ? MAP.dark : MAP.light).basemap
-  return /casing/.test(id) ? bm.roadMinorCasing : /motorway|trunk|primary/.test(id) ? bm.roadMajor : bm.roadMinor
+  const major = /motorway|trunk|primary/.test(id)
+  return /casing/.test(id) ? (major ? bm.roadMajorCasing : bm.roadMinorCasing) : major ? bm.roadMajor : bm.roadMinor
 }
 const mute = (s: string) => {
   const c = parse(s)
@@ -79,8 +80,10 @@ export function muteStyleLayer<T extends { paint?: Record<string, unknown> }>(l:
   if (id === 'building' && type === 'fill') {
     return { ...l, paint: { ...l.paint, 'fill-color': bm.building, 'fill-outline-color': bm.buildingOutline } }
   }
-  const road = dark && type === 'line' && !!id && ROAD.test(id) && !/rail|boundary|oneway|arrow|label/.test(id)
-  const paint = Object.fromEntries(Object.entries(l.paint).map(([k, v]) => [k, road && k === 'line-color' ? roadColor(id!, dark) : /color$/.test(k) ? walk(v, conv) : v]))
+  // Jalan putih bertepi abu (terang) / abu di atas daratan gelap; air dan taman dari palet, sisanya diredam
+  const road = type === 'line' && !!id && ROAD.test(id) && !/rail|boundary|oneway|arrow|label/.test(id)
+  const fixed = type === 'fill' && !!id ? (/^water/.test(id) ? bm.water : /park|grass|wood|forest/.test(id) ? bm.park : null) : null
+  const paint = Object.fromEntries(Object.entries(l.paint).map(([k, v]) => [k, road && k === 'line-color' ? roadColor(id!, dark) : fixed && k === 'fill-color' ? fixed : /color$/.test(k) ? walk(v, conv) : v]))
   return { ...l, paint }
 }
 
@@ -93,8 +96,8 @@ const styleLight = (dark: boolean) => { const l = (dark ? MAP.dark : MAP.light).
 // Langit dan kabut horizon pada pitch miring (MapLibre sky)
 export function styleSky(dark: boolean): StyleSpecification['sky'] {
   return dark
-    ? { 'sky-color': '#090C14', 'sky-horizon-blend': 0.55, 'horizon-color': '#182032', 'horizon-fog-blend': 0.8, 'fog-color': '#0E121B', 'fog-ground-blend': 0.65 }
-    : { 'sky-color': '#C6D6EA', 'sky-horizon-blend': 0.5, 'horizon-color': '#E6ECF4', 'horizon-fog-blend': 0.75, 'fog-color': '#EEF1F6', 'fog-ground-blend': 0.65 }
+    ? { 'sky-color': '#0A0A0C', 'sky-horizon-blend': 0.55, 'horizon-color': '#1C1C20', 'horizon-fog-blend': 0.8, 'fog-color': '#141416', 'fog-ground-blend': 0.65 }
+    : { 'sky-color': '#D6E4F2', 'sky-horizon-blend': 0.5, 'horizon-color': '#EEF2F7', 'horizon-fog-blend': 0.75, 'fog-color': '#F2F2F4', 'fog-ground-blend': 0.65 }
 }
 // Cadangan kalau style vektor gagal dimuat: raster OSM tipis
 const makeFallbackStyle = (dark: boolean): StyleSpecification => {

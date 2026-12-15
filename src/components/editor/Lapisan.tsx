@@ -107,7 +107,7 @@ export default function Lapisan({ ctx, noCheck }: { ctx: EditorCtx; noCheck?: bo
                 type="search"
                 aria-label="Cari ruangan, perangkat, IP di semua gedung"
                 aria-keyshortcuts="/"
-                placeholder="Cari ruangan, perangkat, IP"
+                placeholder="Cari ruangan"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery('') } }}
@@ -148,9 +148,9 @@ const styles = stylex.create({
     height: '1.75rem',
     cursor: 'pointer',
     alignItems: 'center',
-    gap: '0.375rem',
+    gap: '0.5rem',
     borderRadius: r.ctl,
-    paddingInline: '0.375rem',
+    paddingInline: '0.5rem',
     color: c.fg,
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
     minHeight: { default: null, [bp.coarse]: '2.75rem' },
@@ -163,7 +163,7 @@ const styles = stylex.create({
   count: { flexShrink: 0, fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', color: c.muted },
   search: {
     marginInline: '0.5rem',
-    marginBottom: '0.375rem',
+    marginBottom: '0.5rem',
     display: 'flex',
     height: { default: '2rem', [bp.coarse]: '2.75rem' },
     flexShrink: 0,
@@ -172,8 +172,8 @@ const styles = stylex.create({
     borderRadius: r.ctl,
     borderWidth: 1,
     borderStyle: 'solid',
-    borderColor: c.border,
-    backgroundColor: c.bg,
+    borderColor: 'transparent', // bentuk cari bilah atas: isian tersier tanpa garis
+    backgroundColor: 'var(--fill-tertiary)',
     paddingInline: '0.5rem',
     outlineStyle: { default: null, ':focus-within': 'solid' },
     outlineWidth: { default: null, ':focus-within': 2 },

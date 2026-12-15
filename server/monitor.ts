@@ -2,12 +2,12 @@ import { execFile } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { IncomingMessage } from 'node:http'
 import type { ServerPlugin } from './host.ts'
+import { json } from './http.ts'
 import { dataDir, db, meta, tx } from './db.ts'
 import { doc } from './doc.ts'
 import { pruneAudit } from './audit.ts'
-import { pruneLogs } from './logs.ts'
 import { isQuiet, pruneNotifications } from './notifications.ts'
 import { correlate, escalate, MAX_ESCALATIONS, onStatus } from './alarms.ts'
 import { releaseSuppressed, statusChange } from './maintenance.ts'
@@ -72,7 +72,6 @@ function notify(line: string, log: (s: string) => void, chat = TG_CHAT) {
 }
 
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y) }
-const json = (res: ServerResponse, code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
 const TOO_BIG = Symbol('too big')
 // Badan melebihi batas: berhenti mengumpulkan dan selesai dengan TOO_BIG (dulu req.destroy() membuat promise menggantung)
 const body = (req: IncomingMessage, max: number) => new Promise<unknown>((done) => {
@@ -227,7 +226,6 @@ export function monitor(): ServerPlugin {
         db.prepare('DELETE FROM status_events WHERE seq <= (SELECT MAX(seq) FROM status_events) - ?').run(MAX_EVENTS)
         pruneAudit()
         pruneNotifications()
-        pruneLogs()
       }
       // Mode vendors: tiap putaran poll VendorHub menjadi satu putaran apply(). ok = UP, down = gagal (DOWN setelah 2 kali),
       // error/unmanaged = tidak diketahui (status dibuang, sama seperti perangkat yang tidak cocok di LibreNMS).

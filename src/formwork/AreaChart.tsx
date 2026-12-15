@@ -20,6 +20,10 @@ const styles = stylex.create({
   legendItem: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontVariantNumeric: 'tabular-nums' },
   noShrink: { flexShrink: 0 },
   plot: { position: 'relative' },
+  // fill: grafik mengisi sisa tinggi kartu yang diregangkan grid (tinggi = minimum); lapisan absolut supaya ukurannya tidak ikut mendorong kartu
+  figFill: { flexGrow: 1 },
+  plotFill: { flexGrow: 1 },
+  abs: { position: 'absolute', inset: 0 },
   empty: { pointerEvents: 'none', position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: c.muted },
 })
 
@@ -78,6 +82,7 @@ export function AreaChart({
   marker,
   emptyText = 'Belum ada data.',
   fmt = (v) => String(Math.round(v * 10) / 10),
+  fill = false,
 }: {
   title: string
   labels: readonly string[]
@@ -88,6 +93,7 @@ export function AreaChart({
   marker?: { index: number; label: string }
   emptyText?: string
   fmt?: (v: number) => string
+  fill?: boolean // tinggi tumbuh mengikuti wadah flex kolom (minimal `height`)
 }) {
   const gradId = `fw-area-${useId().replace(/\W/g, '')}`
   const data = labels.map((label, i) => Object.fromEntries([['label', label], ...series.map((s, si) => [`s${si}`, isNum(s.values[i]) ? s.values[i] : null])]))
@@ -95,6 +101,8 @@ export function AreaChart({
   const hasData = labels.length > 0 && all.length > 0
   const yDomain: [number, number] = domain ? [domain[0], Math.max(domain[0] + 1e-6, domain[1])] : [0, niceMax(Math.max(0, ...all))]
   const ticks = yDomain[0] === 0 && yDomain[1] === 100 ? [0, 50, 100] : [0, 1, 2].map((i) => yDomain[0] + ((yDomain[1] - yDomain[0]) * i) / 2)
+  // Langkah sumbu bulat: tanpa desimal ('20', bukan '20,0'), sama dengan sumbu ketersediaan
+  const wholeTicks = ticks.every((v) => Number.isInteger(v))
   const readout = (i: number) => `${labels[i]}: ${series.map((s) => (isNum(s.values[i]) ? `${s.name} ${fmt(s.values[i]!)}${unit}` : `${s.name} tanpa data`)).join(', ')}`
 
   const Tip = ({ active, label, payload }: TooltipContentProps<ValueType, NameType>) => {
@@ -119,7 +127,7 @@ export function AreaChart({
   }
 
   return (
-    <figure {...stylex.props(styles.fig)} aria-label={title}>
+    <figure {...stylex.props(styles.fig, fill && styles.figFill)} aria-label={title}>
       {/* Label ujung lama diganti legenda bernilai: identitas tidak hanya dari warna, nilai terakhir tetap terbaca. */}
       {hasData && (
         <div {...stylex.props(t.caption, styles.legend)}>
@@ -136,8 +144,9 @@ export function AreaChart({
           })}
         </div>
       )}
-      <div {...stylex.props(styles.plot)}>
-        <ResponsiveContainer width="100%" height={height}>
+      <div {...stylex.props(styles.plot, fill && styles.plotFill)} style={fill ? { minHeight: height } : undefined}>
+        <div {...stylex.props(fill && styles.abs)}>
+        <ResponsiveContainer width="100%" height={fill ? '100%' : height}>
           <ComposedChart data={data} margin={{ top: 12, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
             <defs>
               <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
@@ -147,7 +156,7 @@ export function AreaChart({
             </defs>
             <CartesianGrid vertical={false} stroke="var(--color-border)" strokeOpacity={0.45} />
             <XAxis dataKey="label" tickLine={false} axisLine={false} tick={tick} tickMargin={6} minTickGap={32} />
-            <YAxis tickLine={false} axisLine={false} tick={tick} tickMargin={4} domain={yDomain} ticks={ticks} tickFormatter={(v: number) => fmt(v)} width={44} allowDataOverflow />
+            <YAxis tickLine={false} axisLine={false} tick={tick} tickMargin={4} domain={yDomain} ticks={ticks} tickFormatter={(v: number) => (wholeTicks ? v.toLocaleString('id-ID', { maximumFractionDigits: 0 }) : fmt(v))} width={44} allowDataOverflow />
             {hasData && <Tooltip content={Tip} cursor={{ stroke: 'var(--color-border-strong)', strokeWidth: 1, strokeOpacity: 0.6 }} />}
             {marker && marker.index >= 0 && marker.index < labels.length && (
               <ReferenceLine x={labels[marker.index]} stroke="var(--color-error)" strokeDasharray="2 2" label={{ value: marker.label, position: 'insideTopRight', fill: 'var(--color-error)', fontSize: 12 }} />
@@ -161,6 +170,7 @@ export function AreaChart({
             )}
           </ComposedChart>
         </ResponsiveContainer>
+        </div>
         {!hasData && (
           <p {...stylex.props(styles.empty, t.caption)}>{emptyText}</p>
         )}

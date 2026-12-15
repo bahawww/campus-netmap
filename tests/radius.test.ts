@@ -39,12 +39,18 @@ function violations(kind: 'scale' | 'full', skipPending = true): string[] {
 }
 
 describe('aturan sudut (docs/ui-radius.md)', () => {
-  it('radius: chip 4 dan frame 16 di tokens.css; inner 6, element 8, container 12 dari tema Astryx (alias @theme Tailwind sudah dicabut)', () => {
+  // Satu sistem radius: token app sekali di tokens.css, dan token Astryx (container/element/inner) dipetakan ke sana, jadi Card Astryx = 18 di semua halaman
+  it('radius: skala Apple di tokens.css (chip 4, tile 12, ctl 10, card 18, pill 980); container/element/inner Astryx dipetakan ke token app', () => {
     const css = readFileSync('src/formwork/tokens.css', 'utf8')
     const defs = Object.fromEntries([...css.matchAll(/--radius-([a-z0-9]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]))
-    expect(defs).toEqual({ chip: '4px', frame: '16px' })
+    expect(defs).toEqual({ chip: '4px', frame: 'var(--radius-card)', card: '18px', tile: '12px', ctl: '10px', pill: '980px', container: 'var(--radius-card)', element: 'var(--radius-ctl)', inner: 'calc(var(--radius-ctl) - 2px)' })
     const theme = readFileSync('src/themes/netmap/netmap.css', 'utf8')
-    for (const [name, px] of [['inner', '6px'], ['element', '8px'], ['container', '12px']]) expect(theme).toContain(`--radius-${name}: ${px};`)
+    for (const [name, px] of [['inner', '8px'], ['element', '10px'], ['container', '18px']]) expect(theme).toContain(`--radius-${name}: ${px};`)
+  })
+
+  it('StyleX: radius angka hanya 0/1/2 (garis dan titik kecil) atau 999 (kapsul); selebihnya pakai token', () => {
+    const bad = SRC.flatMap(([f, src]) => [...src.matchAll(/borderRadius:\s*['"]?(\d+)/g)].filter((m) => !['0', '1', '2', '999'].includes(m[1])).map((m) => `${f} ${m[0]}`))
+    expect(bad).toEqual([])
   })
 
   it('tidak ada rounded-[...] arbitrer, bawaan Tailwind (rounded, sm..3xl), atau varian sisi/sudut', () => {

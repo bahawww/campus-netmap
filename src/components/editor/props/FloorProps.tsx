@@ -240,8 +240,8 @@ function AddDevice({ ctx }: { ctx: EditorCtx }) {
 const ps = stylex.create({
   actions: { marginTop: '0.25rem', display: 'flex', flexDirection: 'column' },
   sub: { display: 'flex', flexDirection: 'column', gap: '0.25rem', paddingBlock: '0.25rem', paddingLeft: '0.5rem' },
-  form: { display: 'flex', flexDirection: 'column', gap: '0.375rem' },
-  foot: { display: 'flex', justifyContent: 'flex-end', gap: '0.375rem', paddingTop: '0.25rem' },
+  form: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
+  foot: { display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', paddingTop: '0.25rem' },
   foot1: { display: 'flex', justifyContent: 'flex-end', paddingTop: '0.25rem' },
   touch: { minHeight: { default: null, [bp.coarse]: '2.75rem' } },
 })

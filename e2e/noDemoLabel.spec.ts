@@ -2,7 +2,7 @@
 // jadi kalau pil status atau keterangan peta kembali menampilkannya, tes ini gagal.
 import { test, expect } from './fixtures'
 
-const PAGES = ['/', '/digital-twin', '/pemantauan', '/perangkat', '/alarm', '/laporan', '/log', '/akun', '/akses']
+const PAGES = ['/', '/digital-twin', '/pemantauan', '/perangkat', '/alarm', '/laporan', '/akun', '/akses']
 
 for (const path of PAGES) {
   test(`tanpa keterangan data contoh: ${path}`, async ({ page }) => {

@@ -1,13 +1,12 @@
 // Halaman /pemantauan: telemetri ping/RTT, dampak perangkat down, pola topologi, kejadian, dan integrasi LibreNMS.
 // Dibangun di atas primitif bersama dan token peran --color-* (PLAN.md §6, §10 Q3).
-import { usePhone } from '../shell/phone'
+import { useMedia, usePhone } from '../shell/phone'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Download, ExternalLink, MapPin } from '../icons'
 import { retryData, useDataStore, type Data } from '../dataStore'
 import { buildGraph, impactOf } from '../analysis'
 import {
   SOURCE_NAME,
-  buildingHealth,
   countStatus,
   effStatus,
   fmtAgo,
@@ -21,12 +20,11 @@ import {
 } from '../live'
 import { exportEventsCsv, exportXlsx } from '../report'
 import Shell from '../shell/Shell'
-import { navigate, onLinkClick, useQueryState } from '../router'
+import { devicePath, navigate, useQueryState } from '../router'
 import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern } from '../topology/classify'
 import type { DeviceProps, DeviceType } from '../types'
 import { floorName } from '../dataUtil'
 import { AreaChart } from '../formwork/AreaChart'
-import { StatStrip } from '../formwork/StatStrip'
 import { PageHeader } from '../components/PageHeader'
 import { TrafficSection } from './NetworkPressure'
 import { MonitoringSkeleton } from '../components/Skeletons'
@@ -34,6 +32,7 @@ import { ErrorState } from '../components/ErrorState'
 import { DataState } from '../components/DataState'
 import { toast } from '../toast'
 import { Panel, RouterLink, StatusText, type Tone } from '../components/Panel'
+import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
@@ -42,55 +41,33 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Table } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
-import { num, pct, unit, THIN_SP } from '../format'
+import { num, pct, relTime, unit, THIN_SP, NONE } from '../format'
 import { flatNote, hhmm } from '../availNote'
-import { ListRow, Meta, Ticker } from '../components/Row'
+import { Meta, Ticker } from '../components/Row'
+import { GroupList, GroupRow, KpiTiles, dash } from './dashUi'
+import { STATE_LABEL, type BState } from '../overview'
+import { STATUS_LABEL } from '../labels'
+import { useOverview } from '../overviewHooks'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { enterDelay } from '../formwork/styles'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c, motion, r } from '../styles/app.stylex'
+import { bp, c } from '../styles/app.stylex'
 import { fw, t, u, withClass } from '../styles/ui'
 
 const styles = stylex.create({
-  page: { display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: 1440, marginInline: 'auto', color: c.fg },
+  page: { display: 'flex', flexDirection: 'column', gap: { default: '1.5rem', [bp.sm]: '2rem' }, maxWidth: 1440, marginInline: 'auto', color: c.fg },
   shrink0: { flexShrink: 0 },
-  fg: { color: c.fg },
   muted: { color: c.muted },
   tabular: { fontVariantNumeric: 'tabular-nums' },
-  minW0: { minWidth: 0 },
   grow: { minWidth: 0, flex: 1 },
   col: { display: 'flex', flexDirection: 'column' },
-  alert: {
-    borderRadius: r.card,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: 'color-mix(in oklab, var(--color-warning) 40%, transparent)',
-    backgroundColor: c.surfaceWarning,
-    paddingInline: '1rem',
-    paddingBlock: '0.75rem',
-    color: c.warning,
-  },
-  grid: { display: 'grid', alignItems: 'flex-start', gap: '1rem', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' } },
+  grid: { display: 'grid', alignItems: 'stretch', gap: { default: '1rem', [bp.sm]: '1.5rem' }, gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' } },
   span7: { gridColumn: { default: null, [bp.xl]: 'span 7 / span 7' } },
   span5: { gridColumn: { default: null, [bp.xl]: 'span 5 / span 5' } },
-  span6: { gridColumn: { default: null, [bp.xl]: 'span 6 / span 6' } },
-  chart: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
-  downItem: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.75rem',
-    paddingTop: { default: '0.75rem', ':first-child': 0 },
-    paddingBottom: { default: '0.75rem', ':nth-last-child(1)': 0 },
-  },
-  underlineHover: { textDecorationLine: { default: null, ':hover': { default: null, [bp.hover]: 'underline' } } },
+  chart: { display: 'flex', flexDirection: 'column', flexGrow: 1, gap: '0.5rem' }, // grafik mengisi kartu setinggi tetangganya
   wide: { display: { default: 'none', '@container (width >= 48rem)': 'block' } },
   narrow: { display: { default: 'flex', '@container (width >= 48rem)': 'none' }, flexDirection: 'column' },
   cell: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  listRow: {
-    paddingTop: { default: '0.625rem', ':first-child': 0 },
-    paddingBottom: { default: '0.625rem', ':nth-last-child(1)': 0 },
-  },
-  evMeta: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
   time: { fontVariantNumeric: 'tabular-nums', color: c.subtle },
   scroll: { maxHeight: '20rem', overflowY: 'auto' },
   alertItem: {
@@ -103,44 +80,26 @@ const styles = stylex.create({
     paddingBottom: { default: '0.75rem', ':nth-last-child(1)': 0 },
   },
   alertMain: { display: 'flex', minWidth: 0, flex: 1, alignItems: 'flex-start', gap: '0.75rem' },
-  alertName: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: c.fg },
-  trunc: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  alertName: { overflowWrap: 'anywhere', color: c.fg },
+  wrap: { minWidth: 0, overflowWrap: 'anywhere' },
   stack3: { display: 'flex', flexDirection: 'column', gap: '0.75rem' },
-  h3: { marginBottom: '0.5rem' },
+  h3: { marginBottom: '0.5rem', color: c.fg },
   unmatched: { maxHeight: '9rem', overflowY: 'auto' },
-  unmatchedItem: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', paddingBlock: '0.5rem' },
+  unmatchedItem: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', minHeight: '2.75rem', paddingBlock: '0.5rem' },
   mono: { flexShrink: 0, fontFamily: 'var(--font-mono)', color: c.muted },
+  // Garis rambut di atas setiap baris; clip-path memangkas 1px teratas sehingga baris pertama tiap kolom tanpa garis
   bldGrid: {
     display: 'grid',
-    gap: '0.5rem',
+    columnGap: '1.5rem',
+    clipPath: 'inset(1px 0 0 0)',
+    marginTop: -1,
+    marginInline: '-0.5rem', // inset sama dengan GroupList: titik dan garis segaris dengan daftar lain di halaman
     gridTemplateColumns: {
       default: 'repeat(1, minmax(0, 1fr))',
       '@container (32rem <= width < 56rem)': 'repeat(2, minmax(0, 1fr))',
       '@container (width >= 56rem)': 'repeat(3, minmax(0, 1fr))',
     },
   },
-  bld: {
-    display: 'flex',
-    minHeight: '2.75rem',
-    width: '100%',
-    cursor: 'pointer',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '0.75rem',
-    borderRadius: r.ctl,
-    backgroundColor: { default: c.bg, ':hover': { default: c.bg, [bp.hover]: c.surface2 } },
-    paddingInline: '0.75rem',
-    paddingBlock: '0.5rem',
-    textAlign: 'left',
-    transitionProperty: 'background-color',
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    outlineStyle: { default: null, ':focus-visible': 'solid' },
-    outlineWidth: { default: null, ':focus-visible': 2 },
-    outlineColor: { default: null, ':focus-visible': c.accent },
-    outlineOffset: { default: null, ':focus-visible': 2 },
-  },
-  bldName: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: c.fg },
   foot: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem', paddingTop: '0.75rem', color: c.subtle },
   footLink: {
     display: 'inline-flex',
@@ -158,23 +117,23 @@ type EventFilter = 'semua' | 'down' | 'up'
 const CHART_MODES: readonly ChartMode[] = ['avail', 'rtt']
 const EVENT_FILTERS: readonly EventFilter[] = ['semua', 'down', 'up']
 const EVENTS_SHOWN = 8 // sisanya lewat "Tampilkan semua" (M11), tanpa scroll dalam panel
+const PATTERNS_SHOWN = 8 // pola bermasalah lebih dulu; pola normal sisanya di balik "Tampilkan semua"
 
 const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 2 }
 
+const TONE_DOT: Record<Tone, 'success' | 'warning' | 'error' | 'neutral'> = { up: 'success', warning: 'warning', down: 'error', unknown: 'neutral', neutral: 'neutral' }
 const HEALTH_TONE: Record<Health, { tone: Tone; label: string }> = {
-  ok: { tone: 'up', label: 'Normal' },
-  degraded: { tone: 'warning', label: 'Sebagian mati' },
-  split: { tone: 'down', label: 'Terputus' },
-  down: { tone: 'down', label: 'Mati' },
-  unknown: { tone: 'unknown', label: 'Tak diketahui' },
+  // Kata status kanonis; nuansa (cabang terputus, sebagian mati) ada di h.detail / baris meta
+  ok: { tone: 'up', label: STATUS_LABEL.up },
+  degraded: { tone: 'warning', label: STATUS_LABEL.warning },
+  split: { tone: 'down', label: STATUS_LABEL.down },
+  down: { tone: 'down', label: STATUS_LABEL.down },
+  unknown: { tone: 'unknown', label: STATUS_LABEL.unknown },
 }
 
-const BLD_TONE: Record<'online' | 'warning' | 'down' | 'unknown', { tone: Tone; label: string }> = {
-  online: { tone: 'up', label: 'Normal' },
-  warning: { tone: 'warning', label: 'Peringatan' },
-  down: { tone: 'down', label: 'Mati' },
-  unknown: { tone: 'unknown', label: 'Tak diketahui' },
-}
+// Status gedung = model yang sama dengan Ringkasan (overview.buildingStatuses): satu kata per gedung di kedua halaman
+const RANKB: Record<BState, number> = { down: 0, warn: 1, up: 2, unknown: 3, empty: 4 }
+const BLD_DOT: Record<BState, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', unknown: 'neutral', empty: 'neutral' }
 
 const SEV_TONE: Record<string, Tone> = { critical: 'down', warning: 'warning', ok: 'up' }
 const SEV_LABEL: Record<string, string> = { critical: 'Kritis', warning: 'Peringatan', ok: 'Normal' }
@@ -185,10 +144,10 @@ const SEV_RANK = (s: string) => {
 }
 
 const pctOf = (v: number | null | undefined) =>
-  v === null || v === undefined ? '-' : pct(v * 100, v >= 0.9995 ? 0 : 1)
+  v === null || v === undefined ? NONE : pct(v * 100, v >= 0.9995 ? 0 : 1)
 
 const ms = (v: number | null | undefined) =>
-  v === null || v === undefined ? '-' : unit(v < 10 ? v : Math.round(v), 'ms', v < 10 ? 1 : 0)
+  v === null || v === undefined ? NONE : unit(v < 10 ? v : Math.round(v), 'ms', v < 10 ? 1 : 0)
 
 function Monitoring({ data }: { data: Data }) {
   const live = useLiveDevices()
@@ -203,6 +162,8 @@ function Monitoring({ data }: { data: Data }) {
   const [lnmsErr, setLnmsErr] = useState(false)
   const [busy, setBusy] = useState(false)
   const [allEvents, setAllEvents] = useState(false)
+  const [allPatterns, setAllPatterns] = useState(false)
+  const ov = useOverview()
 
   const [mode, setMode] = useQueryState<ChartMode>('mode', 'avail', CHART_MODES)
   const [eventFilter, setEventFilter] = useQueryState<EventFilter>('kejadian', 'semua', EVENT_FILTERS)
@@ -266,21 +227,15 @@ function Monitoring({ data }: { data: Data }) {
   )
   const rttSeries = useMemo(() => hours.map((h) => h.avg), [hours])
   const hourLabels = useMemo(() => hours.map((h) => hhmm(h.t)), [hours])
+  const lastAvail = [...availSeries].reverse().find((v): v is number => v !== null)
   const flat = useMemo(() => (mode === 'avail' ? flatNote(hours) : null), [hours, mode])
 
   const worst = hours.reduce<HourPoint | null>((a, h) => (h.n && (!a || h.up / h.n < a.up / a.n) ? h : a), null)
   const peakRtt = hours.reduce<HourPoint | null>((a, h) => (h.avg !== null && (!a || h.avg > a.avg!) ? h : a), null)
 
   const perBuilding = useMemo(
-    () =>
-      data.buildings
-        .map((b) => {
-          const c = countStatus(devs.filter((d) => d.building === b.id), live)
-          return { b, c, health: buildingHealth(c) }
-        })
-        .filter((r) => r.c.total)
-        .sort((a, b) => b.c.down - a.c.down || a.b.name.localeCompare(b.b.name)),
-    [data.buildings, devs, live],
+    () => (ov?.buildings ?? []).filter((b) => b.total).sort((a, b) => RANKB[a.state] - RANKB[b.state] || b.issues - a.issues || a.name.localeCompare(b.name, 'id', { numeric: true })),
+    [ov],
   )
 
   const cls = useMemo(
@@ -295,6 +250,7 @@ function Monitoring({ data }: { data: Data }) {
         .sort((a, b) => ['down', 'split', 'degraded', 'unknown', 'ok'].indexOf(a.h.health) - ['down', 'split', 'degraded', 'unknown', 'ok'].indexOf(b.h.health)),
     [cls.patterns, links, devs, stOf],
   )
+  const shownPatterns = allPatterns ? patterns : patterns.slice(0, PATTERNS_SHOWN)
   const describe = (p: Pattern) =>
     p.kind === 'star'
       ? `hub ${nameOf(p.hub!)}, ${p.members.length - 1} cabang`
@@ -314,21 +270,25 @@ function Monitoring({ data }: { data: Data }) {
   }, [events, eventFilter])
 
   const phone = usePhone()
-  const exportBtn = (
+  const narrow = useMedia('(width < 40rem)')
+  const runExport = () => {
+    setBusy(true)
+    exportXlsx(data, live)
+      .then(() => toast.success('Laporan Excel berhasil diunduh.'))
+      .catch(() => toast.error('Gagal mengekspor laporan Excel.'))
+      .finally(() => setBusy(false))
+  }
+  const exportBtn = phone ? (
+    // Bilah atas ponsel: lingkaran ghost 32px seperti lonceng dan tema, ikon 20px
+    <IconButton label={busy ? 'Menyiapkan Excel…' : 'Ekspor Excel'} variant="ghost" size="md" isDisabled={busy} icon={<Download aria-hidden="true" size={20} {...stylex.props(styles.shrink0)} />} onClick={runExport} />
+  ) : (
     <Button
       label={busy ? 'Menyiapkan…' : 'Ekspor Excel'}
-      isIconOnly={phone} // bilah ponsel sempit: tombol berteks menutupi judul
       variant="secondary"
       size="md"
       isLoading={busy}
       icon={<Download aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />}
-      onClick={() => {
-        setBusy(true)
-        exportXlsx(data, live)
-          .then(() => toast.success('Laporan Excel berhasil diunduh.'))
-          .catch(() => toast.error('Gagal mengekspor laporan Excel.'))
-          .finally(() => setBusy(false))
-      }}
+      onClick={runExport}
     />
   )
 
@@ -346,32 +306,32 @@ function Monitoring({ data }: { data: Data }) {
     {
       id: 'online',
       label: 'Perangkat terpantau',
-      value: `${counts.up}/${counts.monitored}`,
-      note: `${counts.down ? `${counts.down} perangkat offline` : 'semua terpantau online'}${counts.none ? `, ${counts.none} tanpa data` : ''}`,
+      value: `${num(counts.up)}/${num(counts.monitored)}`,
+      note: `${counts.down ? `${num(counts.down)} perangkat mati` : 'semua perangkat normal'}${counts.none ? `, ${num(counts.none)} tanpa data` : ''}`,
     },
     {
       id: 'avail',
       label: 'Ketersediaan 24 jam',
-      value: stats ? pctOf(tot.n ? tot.up / tot.n : null) : '-',
-      note: 'semua hasil ping per jam',
+      value: stats ? pctOf(tot.n ? tot.up / tot.n : null) : NONE,
+      note: 'rata-rata semua hasil ping 24 jam',
     },
     {
       id: 'rtt',
       label: 'Rata-rata latensi',
-      value: stats ? ms(avgRtt) : '-',
+      value: stats ? ms(avgRtt) : NONE,
       note: peakRtt ? `puncak ${ms(peakRtt.avg)} pukul ${hhmm(peakRtt.t)}` : 'belum ada sampel RTT',
     },
     L
       ? {
           id: 'lnms',
           label: 'Alert LibreNMS',
-          value: String(lAlerts.length),
-          note: `${lAlerts.filter((a) => a.severity === 'critical').length} kritis`,
+          value: num(lAlerts.length),
+          note: `${num(lAlerts.filter((a) => a.severity === 'critical').length)} kritis`,
         }
       : {
           id: 'topo',
           label: 'Pola topologi',
-          value: String(cls.patterns.length),
+          value: num(cls.patterns.length),
           note: cls.overall,
         },
   ]
@@ -387,22 +347,22 @@ function Monitoring({ data }: { data: Data }) {
         />
 
         {staleMsg && (
-          <div role="alert" {...stylex.props(styles.alert, t.caption)}>
-            {staleMsg}
+          <div role="alert">
+            <Banner status="warning" title={staleMsg} />
           </div>
         )}
 
         {/* Tile polos tanpa sparkline (keputusan Showcase Opsi 0) */}
-        <StatStrip items={stats4} label="Ringkasan telemetri" />
+        <KpiTiles items={stats4} label="Ringkasan telemetri" />
 
         {/* Baris 1: Grafik telemetri 7 col + Perangkat down berdampak 5 col, berdampingan baru di xl (D8) */}
         <div {...stylex.props(styles.grid)}>
           <Panel
-            xstyle={styles.span7}
+            xstyle={[dash.card, styles.span7] as unknown as stylex.StyleXStyles}
             title={mode === 'avail' ? 'Ketersediaan jaringan' : 'Latensi jaringan'}
             subtitle={mode === 'avail' ? 'Persen hasil ping normal per jam, 24 jam terakhir' : 'Rata-rata RTT (ms) per jam, 24 jam terakhir'}
             meta={
-              <SegmentedControl size="sm" value={mode} onChange={(v) => setMode(v as ChartMode)} label="Mode grafik telemetri">
+              <SegmentedControl value={mode} onChange={(v) => setMode(v as ChartMode)} label="Mode grafik telemetri">
                 <SegmentedControlItem value="avail" label="Ketersediaan" />
                 <SegmentedControlItem value="rtt" label="Latensi" />
               </SegmentedControl>
@@ -420,7 +380,7 @@ function Monitoring({ data }: { data: Data }) {
             }
           >
             {!stats && !nmsErr ? (
-              <Skeleton width="100%" height={220} radius={2} />
+              <Skeleton width="100%" height={220} radius={3} />
             ) : nmsErr && !stats ? (
               <ErrorState
                 title="Gagal memuat statistik per jam"
@@ -431,16 +391,18 @@ function Monitoring({ data }: { data: Data }) {
               <div {...stylex.props(styles.chart, u.fadeIn)}>
                 {flat && <Text type="supporting" color="secondary" hasTabularNumbers>{flat}</Text>}
                 <AreaChart
+                  fill
                   title={mode === 'avail' ? 'Ketersediaan jaringan per jam' : 'Rata-rata latensi per jam'}
                   labels={hourLabels}
                   height={220}
                   domain={mode === 'avail' ? [0, 100] : undefined}
                   unit={mode === 'avail' ? '%' : `${THIN_SP}ms`}
-                  fmt={(v) => num(v, mode === 'avail' ? 0 : 1)}
+                  // Latensi: pembulatan yang sama dengan KPI (ms(): < 10 satu desimal, selebihnya bulat), jadi legenda dan KPI sepakat
+                  fmt={(v) => (mode === 'avail' ? num(v, 0) : num(v < 10 ? v : Math.round(v), v < 10 ? 1 : 0))}
                   emptyText="Belum ada data pemantauan 24 jam terakhir."
                   series={[
                     mode === 'avail'
-                      ? { name: 'Ketersediaan', values: availSeries, tone: 'chart-1' }
+                      ? { name: 'Ketersediaan', values: availSeries, tone: 'chart-1', label: lastAvail === undefined ? undefined : `Jam terakhir ${num(lastAvail, 0)}%` }
                       : { name: 'Latensi', values: rttSeries, tone: 'chart-2' },
                   ]}
                 />
@@ -449,7 +411,7 @@ function Monitoring({ data }: { data: Data }) {
           </Panel>
 
           <Panel
-            xstyle={styles.span5}
+            xstyle={[dash.card, styles.span5] as unknown as stylex.StyleXStyles}
             title="Perangkat tidak merespons"
             subtitle="Diurutkan menurut jumlah perangkat terdampak"
             meta={<Text type="supporting" color="secondary" hasTabularNumbers><Ticker value={downDevices.length} /> mati</Text>}
@@ -472,52 +434,54 @@ function Monitoring({ data }: { data: Data }) {
                 description="Tidak ada perangkat down yang memicu dampak topologi."
               />
             ) : (
-              <ul {...withClass('nm-divide-rule', stylex.props(styles.col))}>
-                {downDevices.slice(0, 5).map((d) => {
+              <GroupList label="Perangkat tidak merespons">
+                {downDevices.slice(0, 5).map((d, i) => {
                   const aff = impactEach.get(d.id) ?? 0
-                  const place = placeOf(d)
                   return (
-                    <li key={d.id} {...stylex.props(styles.downItem)}>
-                      <ListRow
-                        xstyle={styles.grow}
-                        lead={<StatusDot variant="error" label="Mati" />}
-                        emphasis
-                        title={
-                          <a href={`/perangkat/${encodeURIComponent(d.id)}`} onClick={(e) => onLinkClick(e)} {...stylex.props(styles.fg, styles.underlineHover)}>
-                            {d.name}
-                          </a>
-                        }
-                        titleText={d.name}
-                        meta={
-                          <Meta
-                            items={[
-                              live[d.id] ? `Mati ${fmtAgo(live[d.id].since)} lalu` : 'Status manual',
-                              // Lokasi satu teks utuh di item terakhir: hanya item terakhir Meta yang boleh terpotong, dan ruang bisa panjang
-                              place.join(' · '),
-                            ]}
-                          />
-                        }
-                        trail={aff > 0 ? <Ticker value={aff}>+{aff}</Ticker> : undefined}
-                        trailSub={aff > 0 ? 'terdampak' : undefined}
-                      />
-                      <IconButton
-                        label={`Buka ${d.name} di peta`}
-                        variant="secondary"
-                        size="sm"
-                        icon={<MapPin aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />}
-                        onClick={() => openMap(d)}
-                      />
-                    </li>
+                    <GroupRow
+                      key={d.id}
+                      first={i === 0}
+                      lead={<StatusDot variant="error" label="Mati" />}
+                      title={d.name}
+                      // Lokasi utuh, membungkus bila panjang (tidak dipotong)
+                      // Ponsel: "+N terdampak" masuk meta, supaya baris tidak sesak dan titik tetap sejajar nama
+                      meta={[live[d.id] ? `Mati ${fmtAgo(live[d.id].since)} lalu` : 'Status manual', narrow && aff > 0 ? `+${aff} terdampak` : '', placeOf(d).join(' · ')].filter(Boolean).join(' · ')}
+                      trail={aff > 0 && !narrow ? <><Ticker value={aff}>+{aff}</Ticker> terdampak</> : undefined}
+                      href={devicePath(d.id)}
+                      label={`Detail ${d.name}`}
+                      after={
+                        <IconButton
+                          label={`Buka ${d.name} di peta`}
+                          variant="ghost"
+                          size="md"
+                          icon={<MapPin aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />}
+                          onClick={() => openMap(d)}
+                        />
+                      }
+                    />
                   )
                 })}
-              </ul>
+              </GroupList>
             )}
           </Panel>
         </div>
 
         {/* Baris 2: Pola topologi 6 col + Kejadian terbaru 6 col (selalu seimbang tanpa sel yatim) */}
         <div {...stylex.props(styles.grid)}>
-          <Panel xstyle={styles.span6} title="Pola topologi" subtitle={cls.overall} meta={<Text type="supporting" color="secondary" hasTabularNumbers><Ticker value={patterns.length} /> pola</Text>}>
+          <Panel
+            xstyle={[dash.card, styles.span7] as unknown as stylex.StyleXStyles}
+            footer={
+              patterns.length > PATTERNS_SHOWN ? (
+                <Button
+                  label={allPatterns ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${num(patterns.length)})`}
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={allPatterns}
+                  onClick={() => setAllPatterns((v) => !v)}
+                />
+              ) : undefined
+            }
+            title="Pola topologi" subtitle={cls.overall} meta={<Text type="supporting" color="secondary" hasTabularNumbers><Ticker value={patterns.length} /> pola</Text>}>
             {!patterns.length ? (
               <EmptyState icon={<EmptyFigure name="Rebuild" label="Rebuild: belum ada pola topologi" />}
                 isCompact
@@ -529,7 +493,7 @@ function Monitoring({ data }: { data: Data }) {
                 {/* Tabel hanya bila panel >= 48rem (D5); di bawahnya baris daftar supaya kolom tidak membungkus tak rata */}
                 <div {...stylex.props(styles.wide)}>
                   <Table
-                    data={patterns}
+                    data={shownPatterns}
                     idKey={({ p }) => p.id}
                     density="compact"
                     columns={[
@@ -546,57 +510,60 @@ function Monitoring({ data }: { data: Data }) {
                     ]}
                   />
                 </div>
-                <ul aria-label="Daftar pola topologi" {...withClass('nm-divide-rule', stylex.props(styles.narrow))}>
-                  {patterns.map(({ p, h }) => {
-                    const hb = HEALTH_TONE[h.health]
-                    return (
-                      <ListRow
-                        as="li"
-                        key={p.id}
-                        xstyle={styles.listRow}
-                        title={KIND_NAME[p.kind]}
-                        emphasis
-                        meta={<Meta items={[describe(p)]} />}
-                        trail={<StatusText tone={hb.tone} label={hb.label} />}
-                        trailSub={h.detail || undefined}
-                      />
-                    )
-                  })}
-                </ul>
+                <div {...stylex.props(styles.narrow)}>
+                  <GroupList label="Daftar pola topologi">
+                    {shownPatterns.map(({ p, h }, i) => {
+                      const hb = HEALTH_TONE[h.health]
+                      return (
+                        <GroupRow
+                          key={p.id}
+                          first={i === 0}
+                          // Pola yang sama dengan daftar lain di halaman: titik di depan, kata status abu-abu di belakang
+                          lead={<StatusDot variant={TONE_DOT[hb.tone]} label={hb.label} />}
+                          title={KIND_NAME[p.kind]}
+                          meta={[describe(p), h.detail].filter(Boolean).join(' · ')}
+                          trail={hb.label}
+                        />
+                      )
+                    })}
+                  </GroupList>
+                </div>
               </>
             )}
           </Panel>
 
           <Panel
-            xstyle={styles.span6}
+            xstyle={[dash.card, styles.span5] as unknown as stylex.StyleXStyles}
             title="Kejadian status terbaru"
-            subtitle="Sesi server ini, maksimal 30 kejadian"
+            subtitle="30 kejadian terakhir sesi server ini"
             meta={
-              <div {...stylex.props(styles.evMeta)}>
-                <SegmentedControl
-                  label="Filter kejadian"
-                  size="sm"
-                  value={eventFilter}
-                  onChange={(v) => setEventFilter(v as EventFilter)}
-                >
-                  <SegmentedControlItem value="semua" label="Semua" />
-                  <SegmentedControlItem value="down" label="Mati" />
-                  <SegmentedControlItem value="up" label="Pulih" />
-                </SegmentedControl>
-                {events.length > 0 && (
-                  <Button label="CSV" size="sm" variant="secondary" onClick={() => exportEventsCsv(events)} />
-                )}
-              </div>
+              <SegmentedControl
+                label="Filter kejadian"
+                value={eventFilter}
+                onChange={(v) => setEventFilter(v as EventFilter)}
+              >
+                <SegmentedControlItem value="semua" label="Semua" />
+                <SegmentedControlItem value="down" label="Mati" />
+                <SegmentedControlItem value="up" label="Pulih" />
+              </SegmentedControl>
             }
+            // Unduhan tersier di kaki kartu: kepala kartu sempit tetap memuat judul utuh
             footer={
-              filteredEvents.length > EVENTS_SHOWN ? (
-                <Button
-                  label={allEvents ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${filteredEvents.length})`}
-                  variant="ghost"
-                  size="sm"
-                  aria-expanded={allEvents}
-                  onClick={() => setAllEvents((v) => !v)}
-                />
+              events.length > 0 || filteredEvents.length > EVENTS_SHOWN ? (
+                <>
+                  {filteredEvents.length > EVENTS_SHOWN && (
+                    <Button
+                      label={allEvents ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${num(filteredEvents.length)})`}
+                      variant="ghost"
+                      size="sm"
+                      aria-expanded={allEvents}
+                      onClick={() => setAllEvents((v) => !v)}
+                    />
+                  )}
+                  {events.length > 0 && (
+                    <Button label="Ekspor CSV" size="sm" variant="ghost" icon={<Download aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />} onClick={() => exportEventsCsv(events)} />
+                  )}
+                </>
               ) : undefined
             }
           >
@@ -607,29 +574,26 @@ function Monitoring({ data }: { data: Data }) {
                 description={events.length > 0 ? 'Tidak ada kejadian yang cocok dengan filter ini.' : 'Transisi perangkat mati atau pulih akan tercatat di sini.'}
               />
             ) : (
-              <ul aria-label="Daftar kejadian terbaru" {...withClass('nm-divide-rule', stylex.props(styles.col))}>
+              <GroupList label="Daftar kejadian terbaru">
                 {(allEvents ? filteredEvents : filteredEvents.slice(0, EVENTS_SHOWN)).map((e, i) => {
                   const d = devs.find((x) => x.id === e.id)
                   const extra = i >= EVENTS_SHOWN
+                  const up = e.status === 'up'
                   return (
-                    <ListRow
-                      as="li"
+                    <GroupRow
                       key={`${e.t}-${e.id}-${i}`}
-                      xstyle={[styles.listRow, extra && u.enter]}
+                      first={i === 0}
+                      xstyle={extra && u.enter}
                       style={extra ? enterDelay(i - EVENTS_SHOWN) : undefined}
-                      leadWidth="2.75rem"
-                      lead={
-                        <time dateTime={new Date(e.t).toISOString()} {...stylex.props(t.caption, styles.time)}>
-                          {hhmm(e.t)}
-                        </time>
-                      }
-                      title={`${e.name} ${e.status === 'up' ? 'kembali normal' : 'tidak merespons'}`}
-                      meta={d ? <Meta items={[bName(d.building)]} /> : undefined}
-                      trail={<StatusText tone={e.status === 'up' ? 'up' : 'down'} label={e.status === 'up' ? 'Pulih' : 'Mati'} />}
+                      lead={<StatusDot variant={up ? 'success' : 'error'} label={up ? 'Pulih' : 'Mati'} />}
+                      title={`${e.name} ${up ? 'kembali normal' : 'tidak merespons'}`}
+                      meta={d ? bName(d.building) : undefined}
+                      trail={<time dateTime={new Date(e.t).toISOString()} title={hhmm(e.t)} {...stylex.props(styles.time)}>{relTime(e.t)}</time>}
+                      href={d ? devicePath(d.id) : undefined}
                     />
                   )
                 })}
-              </ul>
+              </GroupList>
             )}
           </Panel>
         </div>
@@ -638,9 +602,9 @@ function Monitoring({ data }: { data: Data }) {
         {L && (
           <div {...stylex.props(styles.grid)}>
             <Panel
-              xstyle={styles.span7}
+              xstyle={[dash.card, styles.span7] as unknown as stylex.StyleXStyles}
               title="Alert LibreNMS"
-              subtitle={`${lAlerts.length} alert aktif dari server LibreNMS`}
+              subtitle={`${num(lAlerts.length)} alert aktif dari server LibreNMS`}
               meta={
                 <Button
                   label="Buka LibreNMS"
@@ -666,10 +630,8 @@ function Monitoring({ data }: { data: Data }) {
                             <StatusText tone={SEV_TONE[a.severity] ?? 'neutral'} label={SEV_LABEL[a.severity] ?? a.severity} />
                             <div {...stylex.props(styles.grow)}>
                               <div {...stylex.props(styles.alertName, fw.title)}>{a.name}</div>
-                              <div {...stylex.props(styles.trunc)}>
-                                <Text type="supporting" color="secondary">
-                                  {d?.name ?? a.hostname}{d ? '' : ' (belum di peta)'}, {a.timestamp}
-                                </Text>
+                              <div {...stylex.props(styles.wrap, t.caption, styles.muted)}>
+                                {d?.name ?? a.hostname}{d ? '' : ' (belum di peta)'}, {a.timestamp}
                               </div>
                             </div>
                           </div>
@@ -683,10 +645,10 @@ function Monitoring({ data }: { data: Data }) {
             </Panel>
 
             <Panel
-              xstyle={styles.span5}
+              xstyle={[dash.card, styles.span5] as unknown as stylex.StyleXStyles}
               title="Pencocokan LibreNMS"
               subtitle="Dicocokkan lewat kolom LibreNMS, IP, atau sysName/hostname"
-              meta={<Text type="supporting" color="secondary" hasTabularNumbers>{lMatched} dari {devs.length} cocok</Text>}
+              meta={<Text type="supporting" color="secondary" hasTabularNumbers>{num(lMatched)} dari {num(devs.length)} cocok</Text>}
             >
               {!L.unmatchedLnms.length && !L.unmatchedNet.length ? (
                 <EmptyState icon={<EmptyFigure name="Patch" label="Patch: semua perangkat cocok" />} isCompact title="Semua perangkat cocok" description="Seluruh perangkat peta dan LibreNMS telah terhubung." />
@@ -694,14 +656,12 @@ function Monitoring({ data }: { data: Data }) {
                 <div {...stylex.props(styles.stack3)}>
                   {L.unmatchedLnms.length > 0 && (
                     <div>
-                      <h3 {...stylex.props(styles.h3)}>
-                        <Text type="supporting" weight="semibold" color="primary">Di LibreNMS, belum di peta ({L.unmatchedLnms.length})</Text>
-                      </h3>
+                      <h3 {...stylex.props(styles.h3, t.caption, fw.title)}>Di LibreNMS, belum di peta ({num(L.unmatchedLnms.length)})</h3>
                       <ul {...withClass('nm-divide-rule', stylex.props(styles.unmatched))}>
                         {L.unmatchedLnms.map((d) => (
                           <li key={d.device_id} {...stylex.props(styles.unmatchedItem)}>
-                            <span {...stylex.props(styles.trunc)}><Text type="supporting">{d.sysName || d.hostname}</Text></span>
-                            <span {...stylex.props(styles.mono, t.caption)}>{d.ip ?? '-'}</span>
+                            <span {...stylex.props(styles.wrap, t.caption)}>{d.sysName || d.hostname}</span>
+                            <span {...stylex.props(styles.mono, t.caption)}>{d.ip ?? NONE}</span>
                           </li>
                         ))}
                       </ul>
@@ -709,15 +669,13 @@ function Monitoring({ data }: { data: Data }) {
                   )}
                   {L.unmatchedNet.length > 0 && (
                     <div>
-                      <h3 {...stylex.props(styles.h3)}>
-                        <Text type="supporting" weight="semibold" color="primary">Di peta, belum ada di LibreNMS ({L.unmatchedNet.length})</Text>
-                      </h3>
+                      <h3 {...stylex.props(styles.h3, t.caption, fw.title)}>Di peta, belum ada di LibreNMS ({num(L.unmatchedNet.length)})</h3>
                       <ul {...withClass('nm-divide-rule', stylex.props(styles.unmatched))}>
                         {L.unmatchedNet.map((id) => {
                           const d = devs.find((x) => x.id === id)
                           return d ? (
                             <li key={id} {...stylex.props(styles.unmatchedItem)}>
-                              <span {...stylex.props(styles.trunc)}><Text type="supporting">{d.name}</Text></span>
+                              <span {...stylex.props(styles.wrap, t.caption)}>{d.name}</span>
                               <span {...stylex.props(styles.mono, t.caption)}>{d.ip || 'tanpa IP'}</span>
                             </li>
                           ) : null
@@ -736,6 +694,7 @@ function Monitoring({ data }: { data: Data }) {
 
         {/* Baris bawah penuh: Ringkasan per gedung (tanpa sel bento yatim) */}
         <Panel
+          xstyle={dash.card}
           title="Status per gedung"
           subtitle="Klik gedung untuk membuka fokus area pada peta Digital Twin"
           meta={<Button label="Tabel perangkat" variant="secondary" size="sm" href="/perangkat" as={RouterLink} />}
@@ -743,28 +702,17 @@ function Monitoring({ data }: { data: Data }) {
           {!perBuilding.length ? (
             <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />} isCompact title="Belum ada perangkat" description="Tambahkan gedung dan perangkat pada peta Digital Twin." />
           ) : (
-            <ul {...stylex.props(styles.bldGrid)}>
-              {perBuilding.map((r) => {
-                const bBadge = BLD_TONE[r.health]
-                return (
-                  <li key={r.b.id}>
-                    {/* native: ubin gedung (judul + status), bukan tombol aksi biasa */}
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/digital-twin?b=${encodeURIComponent(r.b.id)}`)}
-                      {...stylex.props(styles.bld)}
-                    >
-                      <div {...stylex.props(styles.grow)}>
-                        <div {...stylex.props(styles.bldName, fw.title)}>{r.b.name}</div>
-                        <div {...stylex.props(styles.tabular, t.caption, styles.muted)}>
-                          {r.c.monitored ? `${r.c.up}/${r.c.monitored} normal${r.c.none ? `, ${r.c.none} tanpa data` : ''}` : 'tanpa data'}
-                        </div>
-                      </div>
-                      <StatusText tone={bBadge.tone} label={bBadge.label} />
-                    </button>
-                  </li>
-                )
-              })}
+            <ul aria-label="Status per gedung" {...stylex.props(styles.bldGrid)}>
+              {perBuilding.map((b) => (
+                <GroupRow
+                  key={b.id}
+                  lead={<StatusDot variant={BLD_DOT[b.state]} label={STATE_LABEL[b.state]} />}
+                  title={b.name}
+                  meta={b.monitored ? `${b.monitored - b.down}/${b.monitored} merespons${b.total > b.monitored ? `, ${b.total - b.monitored} tanpa data` : ''}` : 'tanpa data'}
+                  trail={STATE_LABEL[b.state]}
+                  href={`/digital-twin?b=${encodeURIComponent(b.id)}`}
+                />
+              ))}
             </ul>
           )}
         </Panel>

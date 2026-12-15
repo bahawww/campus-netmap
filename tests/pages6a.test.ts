@@ -70,9 +70,11 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
       expect(src).toContain(`useQueryState`)
       expect(src).toContain(key)
     }
-    for (const sym of ['DeviceStatus', 'DeviceIcon', 'TextInput', 'FacetList', 'BottomSheet', 'EmptyState', 'Banner']) {
+    for (const sym of ['DeviceStatus', 'DeviceIcon', 'TextInput', 'FacetList', 'EmptyState', 'Banner']) {
       expect(src).toContain(sym)
     }
+    // Aturan pemilik: filter ponsel menyatu di halaman, tanpa lembar modal ber-scrim
+    expect(src).not.toContain('BottomSheet')
   })
 
   it('Devices dan Alarm berupa panel terbelah: /perangkat/:id dan /alarm/:id membuka halaman yang sama dengan item terpilih', () => {
@@ -123,7 +125,7 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
   it('Ringkasan dan Pemantauan memakai Card Astryx lewat Panel, tanpa sparkline di stat tile', () => {
     for (const f of ['Overview', 'Monitoring']) {
       const src = readFileSync(new URL(`../src/pages/${f}.tsx`, import.meta.url), 'utf8')
-      // Ringkasan tanpa KPI strip sama sekali; Pemantauan memakai StatStrip bersama tanpa sparkline (spark)
+      // Ringkasan dan Pemantauan memakai ubin KPI dasbor (KpiTiles), bukan StatStrip; tanpa sparkline (spark)
       if (f === 'Overview') expect(src, f).not.toContain('<StatStrip')
       else expect(src, f).not.toMatch(/\bspark\s*:|<Sparkline/)
       expect(src, f).not.toContain('variant="plain"')

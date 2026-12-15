@@ -3,6 +3,7 @@ import * as stylex from '@stylexjs/stylex'
 import { Check, Move, Upload } from '../icons'
 import { useDataStore } from '../dataStore'
 import { Button } from '@astryxdesign/core/Button'
+import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { ConfirmAction } from './ConfirmAction'
 import { NumScrub, PropRow, SwitchRow } from './editor/kit'
 import { fitPlan, unpin, usePlan, usePlanUpload } from '../plan'
@@ -13,7 +14,7 @@ import { kit } from '../styles/kit'
 import { num } from '../format'
 
 const styles = stylex.create({
-  root: { display: 'flex', flexDirection: 'column', gap: '0.375rem' },
+  root: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
   icon: { width: '1rem', height: '1rem', flexShrink: 0 },
 })
 
@@ -53,7 +54,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
         {/* native: slider isian editor yang berubah tiap geser */}
         <label {...stylex.props(kit.label)}>Transparansi: {Math.round(plan.opacity * 100)}% <input type="range" {...stylex.props(kit.range, kit.labelField)} min={10} max={100} value={Math.round(plan.opacity * 100)} onChange={(e) => set({ opacity: Number(e.target.value) / 100 })} /></label>
         <div {...stylex.props(kit.tools)}>
-          <Button xstyle={kit.toolsItem} label={adjust ? 'Selesai geser' : 'Geser denah'} variant={adjust ? 'primary' : 'secondary'} size="md" isDisabled={plan.hidden || plan.locked} icon={adjust ? <Check aria-hidden="true" {...stylex.props(styles.icon)} /> : <Move aria-hidden="true" size={16} />} onClick={() => setAdjust(!adjust)} />
+          <ToggleButton xstyle={kit.toolsItem} label={adjust ? 'Selesai geser' : 'Geser denah'} isPressed={adjust} size="md" isDisabled={plan.hidden || plan.locked} icon={adjust ? <Check aria-hidden="true" {...stylex.props(styles.icon)} /> : <Move aria-hidden="true" size={16} />} onPressedChange={() => setAdjust(!adjust)} />
           <Button xstyle={kit.toolsItem} label="Pas ke gedung" variant="secondary" size="md" isDisabled={plan.locked} onClick={() => setRect(fitPlan(building.outline as Pt[], plan.ratio))} />
         </div>
         {plan.corners && <div {...stylex.props(kit.tools)}><Button xstyle={kit.toolsItem} label="Lepas pin sudut" variant="secondary" size="md" isDisabled={plan.locked} onClick={() => setRect({})} /></div>}

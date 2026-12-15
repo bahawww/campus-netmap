@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { create } from 'zustand'
 import { effStatus, librenms, useLive, useReplay, type LiveState, type LnmsDevice, type LnmsPorts } from './live'
+import { STATUS_LABEL } from './labels'
 import type { MapPalette } from './mapPalette'
 import { useMetrics } from './metrics/client'
 import type { DeviceMetric, LinkMetric } from './metrics/types'
@@ -21,7 +22,7 @@ export const COLOR_MODES: readonly ColorModeOption[] = [
   { value: 'status', label: 'Status', title: 'Warna berdasarkan status perangkat & kabel (termasuk degradasi)' },
   { value: 'util', label: 'Utilisasi', title: 'Gradien hijau → kuning → merah dan lebar kabel menurut utilisasi' },
   { value: 'latency', label: 'Latensi', title: 'Gradien hijau → kuning → merah menurut latensi & packet loss' },
-  { value: 'kind', label: 'Jenis', title: 'Warna berdasarkan jenis kabel (Backbone/Fiber/UTP/Wireless) & perangkat' },
+  { value: 'kind', label: 'Jenis', title: 'Warna berdasarkan jenis kabel (Backbone/Fiber/UTP/Nirkabel) & perangkat' },
 ]
 
 export type DeviceTelemetryStatus = 'up' | 'warn' | 'down' | 'none'
@@ -162,6 +163,10 @@ export function buildTelemetrySnapshot(
   return { devices: devMap, links: linkMap, deviceUtil: devUtil, lnmsPorts, liveRtt }
 }
 
+/** Ambang skor anomali untuk status Peringatan; dipakai daftar Perangkat dan status telemetri peta/twin. */
+export const ANOMALY_WARN = 0.8
+export const isAnomalyWarn = (score: number | null | undefined): boolean => score != null && score >= ANOMALY_WARN
+
 /**
  * Status telemetri perangkat: melapis `warn` (degradasi, belum mati) di atas `effStatus`.
  * Tanpa data metrik (telemetry kosong & tidak ada RTT tinggi), hasilnya identik dengan `effStatus`.
@@ -172,8 +177,11 @@ export function deviceTelemetryStatus(
   telemetry: TelemetrySnapshot = EMPTY_TELEMETRY,
 ): DeviceTelemetryStatus {
   const base = effStatus(d, live)
-  if (base !== 'up' || d.sim) return base
+  if (base !== 'up') return base
   const m = telemetry.devices.get(d.id)
+  // Skor anomali berlaku juga untuk perangkat simulasi: aturan yang sama dengan daftar Perangkat (satu arti Peringatan)
+  if (isAnomalyWarn(m?.score)) return 'warn'
+  if (d.sim) return base
   if (m) {
     if (m.health === 'warning') return 'warn'
     if (m.latencyMs != null && Number.isFinite(m.latencyMs) && m.latencyMs >= WARN_LATENCY_MS) return 'warn'
@@ -326,10 +334,10 @@ export function legendFor(mode: ColorMode, pal: MapPalette): LegendSpec {
   if (mode === 'status') {
     return {
       items: [
-        { color: pal.sig.normal, label: 'Normal' },
-        { color: pal.sig.warn, label: 'Degradasi' },
-        { color: pal.sig.down, label: 'Mati' },
-        { color: pal.sig.unknown, label: 'Tak diketahui' },
+        { color: pal.sig.normal, label: STATUS_LABEL.up },
+        { color: pal.sig.warn, label: STATUS_LABEL.warning },
+        { color: pal.sig.down, label: STATUS_LABEL.down },
+        { color: pal.sig.unknown, label: STATUS_LABEL.unknown },
       ],
     }
   }
@@ -363,7 +371,7 @@ export function legendFor(mode: ColorMode, pal: MapPalette): LegendSpec {
     items: [
       { color: pal.sig.select, label: 'Backbone / Router' },
       { color: pal.peer[0], label: 'Fiber / Switch' },
-      { color: pal.peer[2], label: 'Wireless / AP' },
+      { color: pal.peer[2], label: 'Nirkabel / AP' },
       { color: pal.link.utp, label: 'UTP' },
     ],
   }

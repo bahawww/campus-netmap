@@ -22,23 +22,23 @@ export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; nam
   const rows = res?.id === id ? res.rows : null
   if (!rows || !res) return <DeviceHistorySkeleton />
   const since = (h: number) => rows.filter((r) => r.t > res.now - h * 3_600_000)
-  const uptimePct = (rs: HourStat[]) => { const n = rs.reduce((s, r) => s + r.n, 0); return n ? `${pct((100 * rs.reduce((s, r) => s + r.up, 0)) / n, 1)}` : '–' }
+  const uptimePct = (rs: HourStat[]) => { const n = rs.reduce((s, r) => s + r.n, 0); return n ? `${pct((100 * rs.reduce((s, r) => s + r.up, 0)) / n, 1)}` : '—' }
   // rata-rata berbobot jumlah sampel (n) per jam, bukan rata-rata dari rata-rata
-  const avg = (rs: HourStat[]) => { const v = rs.filter((r) => r.avg !== null && r.n > 0); const n = v.reduce((s, r) => s + r.n, 0); return n ? `${unit((v.reduce((s, r) => s + r.avg! * r.n, 0) / n), 'ms', 1)}` : '–' }
+  const avg = (rs: HourStat[]) => { const v = rs.filter((r) => r.avg !== null && r.n > 0); const n = v.reduce((s, r) => s + r.n, 0); return n ? `${unit((v.reduce((s, r) => s + r.avg! * r.n, 0) / n), 'ms', 1)}` : '—' }
   if (layout === 'grid') {
     const h24 = since(24)
     return (
       <div {...stylex.props(s.grid)}>
         <div {...stylex.props(s.cell)}>
-          <div {...stylex.props(t.micro, fw.title, s.muted)}>Uptime 24j</div>
+          <div {...stylex.props(t.micro, fw.title, s.muted)}>Uptime 24 jam</div>
           <div {...stylex.props(t.caption, fw.title, s.fg)}>{uptimePct(h24)}</div>
         </div>
         <div {...stylex.props(s.cell)}>
-          <div {...stylex.props(t.micro, fw.title, s.muted)}>Uptime 7h</div>
+          <div {...stylex.props(t.micro, fw.title, s.muted)}>Uptime 7 hari</div>
           <div {...stylex.props(t.caption, fw.title, s.fg)}>{uptimePct(rows)}</div>
         </div>
         <div>
-          <div {...stylex.props(t.micro, fw.title, s.muted)}>RTT 24j</div>
+          <div {...stylex.props(t.micro, fw.title, s.muted)}>RTT 24 jam</div>
           <div {...stylex.props(t.caption, fw.title, s.fg)}>{avg(h24)}</div>
         </div>
       </div>
@@ -82,7 +82,7 @@ export function MapDisplay({ data }: { data: Data }) {
         <>
           <div {...stylex.props(s.toggles, s.sp)} role="group" aria-label="Lapisan peta">
             {([['Kabel', showLinks, () => toggleView('showLinks')], ['Label', showLabels, () => toggleView('showLabels')], ['Pin isu', showPins, toggleShowPins], ['Coverage WiFi', showCoverage, () => setCoverage(!showCoverage)]] as const).map(([text, on, flip]) => (
-              <ToggleButton key={text} size="sm" label={text} isPressed={on} onPressedChange={flip} />
+              <ToggleButton key={text} className="nm-toggle-pill" size="sm" label={text} isPressed={on} onPressedChange={flip} />
             ))}
           </div>
           <TelemetryControls xstyle={s.gap} />
@@ -126,14 +126,15 @@ export function MapDisplay({ data }: { data: Data }) {
 }
 
 const s = stylex.create({
-  grid: { marginTop: '0.75rem', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.hairline, backgroundColor: c.bg, paddingBlock: '0.5rem', textAlign: 'center', fontVariantNumeric: 'tabular-nums' },
+  grid: { marginTop: '0.75rem', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', borderRadius: r.tile, borderWidth: 0, backgroundColor: 'var(--fill-tertiary)', paddingBlock: '0.5rem', textAlign: 'center', fontVariantNumeric: 'tabular-nums' },
   cell: { borderInlineEndWidth: 1, borderInlineEndStyle: 'solid', borderInlineEndColor: c.hairline },
   muted: { color: c.muted },
   fg: { color: c.fg },
   warn: { color: c.warning },
   hist: { marginTop: '0.5rem', paddingTop: '0.5rem', lineHeight: 1.625, color: c.muted, fontVariantNumeric: 'tabular-nums' },
   nowrap: { whiteSpace: 'nowrap' },
-  toggles: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.375rem' },
+  // Lebar alami per tombol, membungkus: label utuh ('Coverage WiFi'), tanpa elipsis
+  toggles: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
   sp: { marginBottom: '0.625rem' },
   gap: { marginTop: '0.625rem', marginBottom: '0.625rem' },
   cov: { borderRadius: r.ctl, backgroundColor: c.surface, padding: '0.625rem' },
@@ -143,5 +144,5 @@ const s = stylex.create({
   my15: { marginBlock: '0.375rem' },
   my1: { marginBlock: '0.25rem' },
   legend: { marginBlock: '0.375rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.25rem', color: c.muted },
-  sw: { display: 'inline-block', width: '0.75rem', height: '0.75rem', borderRadius: r.chip },
+  sw: { display: 'inline-block', width: '0.75rem', height: '0.75rem', borderRadius: 0 },
 })

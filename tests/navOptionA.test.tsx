@@ -3,14 +3,13 @@
 // Opsi C khusus Digital twin: panel gedung, lantai, dan lapisan peta. Ponsel tetap memakai navigasi lama.
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
 const { default: Shell } = await import('../src/shell/Shell')
 const { useRoute } = await import('../src/router')
 const { useMe } = await import('../src/collab')
-const { useMapStore } = await import('../src/store')
 const { useDataStore } = await import('../src/dataStore')
 type Data = import('../src/dataStore').Data
 const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8')
@@ -72,7 +71,7 @@ describe('opsi A: sidebar berkelompok di desktop', () => {
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     const nav = document.querySelector('nav[style*="width: 240px"]') as HTMLElement
     expect(within(nav).queryAllByRole('button')).toHaveLength(0)
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Ringkasan', 'Digital twin', 'Pemantauan', 'Alarm', 'Log', 'Perangkat', 'Laporan', 'Akses'])
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Ringkasan', 'Digital twin', 'Pemantauan', 'Alarm', 'Perangkat', 'Laporan', 'Akses'])
     const banner = screen.getByRole('banner')
     expect(within(banner).getAllByRole('button', { name: /^Cari atau lompat/ })).toHaveLength(1)
     expect(within(banner).getAllByRole('button', { name: /Menu akun: Bahar/ })).toHaveLength(1)

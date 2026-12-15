@@ -76,17 +76,17 @@ export const motion = stylex.defineConsts({
   ease: 'var(--motion-ease-out)',
 })
 
-// Radius dan elevasi app (rounded-chip/inset/ctl/card/frame, shadow-float/modal, h-ctl)
+// Radius dan elevasi app: kartu 18, ubin/popover 12, kontrol 10, jempol 8, pil 980 (token di tokens.css); shadow-float/modal; tinggi kontrol
 export const r = stylex.defineConsts({
   chip: 'var(--radius-chip)',
   inset: 'var(--radius-inner)',
-  ctl: 'var(--radius-element)',
-  card: 'var(--radius-container)',
+  ctl: 'var(--radius-ctl)',
+  tile: 'var(--radius-tile)',
+  card: 'var(--radius-card)',
   frame: 'var(--radius-frame)',
   float: 'var(--elev-float)',
   modal: 'var(--elev-modal)',
-  // rounded-full Tailwind: calc(infinity * 1px), di Chrome dihitung 3.35544e7px (bukan 9999)
-  pill: 'calc(infinity * 1px)',
+  pill: 'var(--radius-pill)',
   ctlH: 'var(--size-element-md)',
   ctlSmH: 'var(--size-element-sm)',
 })

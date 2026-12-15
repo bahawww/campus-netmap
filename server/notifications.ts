@@ -1,6 +1,7 @@
 import type { ServerPlugin } from './host.ts'
 import { can, reqUser } from './auth.ts'
-import { body, json, type AlarmState } from './alarms.ts'
+import type { AlarmState } from './alarms.ts'
+import { body, json } from './http.ts'
 import { db } from './db.ts'
 import { readTopo } from './metrics/index.ts'
 import type { Topo } from './metrics/provider.ts'

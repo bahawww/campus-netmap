@@ -7,8 +7,9 @@ import { useEditor } from '../../editorStore'
 import { Copy, ListChecks, MoreHorizontal, RotateCw, Trash, X, type Icon } from '../../icons'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from '../../styles/app.stylex'
-import { fw, t, u, withClass } from '../../styles/ui'
+import { fw, t, u } from '../../styles/ui'
 import { ActionRow } from './kit'
+import { mf } from '../mapFloat'
 
 // Aksi pilihan yang paling sering dipakai; sumbernya registry (sama dengan menu klik-kanan)
 const QUICK: { id: string; label: string; icon: Icon; danger?: boolean }[] = [
@@ -36,7 +37,7 @@ export default function SelectionBar() {
 
   return (
     <div {...stylex.props(s.wrap)}>
-      <div role="region" aria-label="Pilihan" {...withClass('nm-map-float', stylex.props(u.enter, s.bar, t.caption))}>
+      <div role="region" aria-label="Pilihan" {...stylex.props(u.enter, mf.float, s.bar, t.caption)}>
         <div {...stylex.props(s.top)}>
           <span {...stylex.props(s.count)}><span {...stylex.props(s.badge, fw.title, t.caption)} title={`${ids.length} terpilih`}>{ids.length}<span {...stylex.props(u.srOnly)}> terpilih</span></span></span>
           {quick.map(({ id, label, icon: Ic, danger, act }) => (
@@ -68,10 +69,10 @@ export default function SelectionBar() {
 
 const s = stylex.create({
   wrap: { pointerEvents: 'auto', width: '100%' },
-  bar: { display: 'flex', flexDirection: 'column', gap: '0.25rem', padding: '0.375rem' },
+  bar: { display: 'flex', flexDirection: 'column', gap: '0.25rem', padding: '0.5rem' },
   top: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.25rem' },
   count: { minWidth: 0, flex: 1, paddingInline: '0.25rem' },
-  badge: { display: 'inline-flex', height: '1.5rem', minWidth: '1.5rem', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, backgroundColor: c.accentFill, paddingInline: '0.375rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
+  badge: { display: 'inline-flex', height: '1.5rem', minWidth: '1.5rem', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, backgroundColor: c.accentFill, paddingInline: '0.5rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
   btn: {
     display: 'grid', width: '2.75rem', height: '2.75rem', flex: 'none', placeItems: 'center', borderRadius: r.ctl,
     cursor: { default: 'pointer', ':disabled': 'default' },

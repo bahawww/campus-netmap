@@ -1,5 +1,5 @@
-import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { ServerPlugin } from './host.ts'
+import { body, json } from './http.ts'
 import { audit } from './audit.ts'
 import { can, reqUser } from './auth.ts'
 import { db } from './db.ts'
@@ -29,16 +29,20 @@ export function onStatus(device: string, name: string, status: string, now = Dat
 
 /** Korelasi root cause atas alarm aktif (perangkat DOWN): alarm anak diberi parent = id alarm akarnya, akar/alarm sendiri parent NULL.
  *  Dijalankan ulang tiap putaran, jadi anak jadi akar lagi bila akarnya pulih. Hasil: perangkat anak → perangkat akar, dan topologi. */
+const CAUSE_GRACE_MS = 5 * 60_000
 export function correlate() {
-  const active = db.prepare("SELECT id, device, parent FROM alarms WHERE state IN ('open','ack')").all() as { id: number; device: string; parent: number | null }[]
+  const active = db.prepare("SELECT id, device, parent, opened FROM alarms WHERE state IN ('open','ack')").all() as { id: number; device: string; parent: number | null; opened: number }[]
   const topo = readTopo()
   if (!active.length) return { parent: new Map<string, string>(), topo }
   const devices = { features: topo.devices.map((p) => ({ properties: p })) }
   const { parent } = rootCause(buildGraph(devices, topo.links), devices, active.map((a) => a.device))
-  const idOf = new Map(active.map((a) => [a.device, a.id]))
+  const byDevice = new Map(active.map((a) => [a.device, a]))
   const set = db.prepare('UPDATE alarms SET parent = ? WHERE id = ?')
   for (const a of active) {
-    const p = idOf.get(parent.get(a.device) ?? '') ?? null
+    const pa = byDevice.get(parent.get(a.device) ?? '')
+    // Sebab tidak boleh datang sesudah akibat: akar yang mati jauh setelah anak ini (lewat tenggang) bukan penyebabnya
+    const p = pa && pa.opened <= a.opened + CAUSE_GRACE_MS ? pa.id : null
+    if (p === null) parent.delete(a.device)
     if (p !== a.parent) set.run(p, a.id)
   }
   return { parent, topo }
@@ -61,13 +65,6 @@ export const listAlarms = (states: AlarmState[], limit: number) =>
   db.prepare(`SELECT * FROM alarms WHERE state IN (${states.map(() => '?').join(',')}) ORDER BY opened DESC, id DESC LIMIT ?`).all(...states, limit) as unknown as Alarm[]
 
 // Badan > 10KB: selesai dengan null (dijawab 413), tidak menggantung
-export const body = (req: IncomingMessage) => new Promise<Record<string, unknown> | null>((done) => {
-  let b = ''
-  req.on('data', (c) => { if (b.length <= 10_000) b += c; if (b.length > 10_000) { b = ''; done(null) } })
-  req.on('end', () => { try { done(JSON.parse(b || '{}')) } catch { done({}) } })
-  req.on('close', () => done({}))
-})
-export const json = (res: ServerResponse, code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
 
 // GET /api/alarms?state=open,ack&limit=100 (viewer) · POST /api/alarms/<id>/ack · POST /api/alarms/<id>/note {note} (editor)
 export function alarms(): ServerPlugin {

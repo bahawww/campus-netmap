@@ -1,7 +1,7 @@
 import './layers.css' // pertama: urutan cascade layer (reset < base < astryx < utilities)
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@fontsource-variable/plus-jakarta-sans' // font utama, di-host sendiri: server berjalan tanpa internet (desain Figma Formwork)
+import '@fontsource-variable/inter' // font utama di luar perangkat Apple (SF Pro dipakai bila ada), di-host sendiri: server tanpa internet
 import '@fontsource-variable/geist-mono'
 import './theme' // memasang kelas .dark sebelum render
 import './index.css'

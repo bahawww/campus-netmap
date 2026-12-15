@@ -3,7 +3,6 @@
 import { forwardRef, useId, type AnchorHTMLAttributes, type ReactNode } from 'react'
 import { Card } from '@astryxdesign/core/Card'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { Text } from '@astryxdesign/core/Text'
 import { onLinkClick } from '../router'
 import * as stylex from '@stylexjs/stylex'
 import { c } from '../styles/app.stylex'
@@ -23,7 +22,7 @@ export function StatusText({ tone, label }: { tone: Tone; label: string }) {
   return (
     <span {...stylex.props(s.status)}>
       <StatusDot variant={DOT[tone]} label={label} />
-      <Text as="span" type="supporting" color="secondary">{label}</Text>
+      <span aria-hidden="true" {...stylex.props(t.caption, s.muted)}>{label}</span>
     </span>
   )
 }
@@ -64,7 +63,7 @@ export function Panel({
   const titleId = useId()
   return (
     <As id={id} aria-labelledby={As === 'section' ? titleId : undefined} {...withClass(className, stylex.props(container && s.container, s.root, xstyle))}>
-      <Card padding={4}>
+      <Card padding={4} xstyle={s.fill}>
         <div {...stylex.props(s.stack)}>
           <div {...stylex.props(s.head)}>
             <div {...stylex.props(s.titles)}>
@@ -87,7 +86,9 @@ const s = stylex.create({
   status: { display: 'inline-flex', minWidth: 0, flexShrink: 0, alignItems: 'center', gap: '0.375rem' },
   container: { containerType: 'inline-size' },
   root: { display: 'flex', minWidth: 0, flexDirection: 'column' },
-  stack: { display: 'flex', flexDirection: 'column', gap: '0.75rem' },
+  // Kartu mengisi tinggi baris grid (bayangan + radius di pembungkus); footer menempel ke dasar kartu
+  fill: { display: 'flex', flexDirection: 'column', flexGrow: 1 },
+  stack: { display: 'flex', flexDirection: 'column', flexGrow: 1, gap: '0.75rem' },
   head: {
     display: 'flex',
     flexDirection: { default: 'column', '@container (width >= 28rem)': 'row' },
@@ -100,5 +101,5 @@ const s = stylex.create({
   muted: { color: c.muted },
   clamp2: { WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', display: '-webkit-box', overflow: 'hidden' },
   meta: { display: 'flex', flexShrink: 0, flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
-  footer: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem', paddingTop: '0.75rem', borderTopWidth: 'var(--rule-w)', borderTopStyle: 'solid', borderTopColor: 'var(--rule-color)' },
+  footer: { marginTop: 'auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem', paddingTop: '0.75rem', borderTopWidth: 'var(--rule-w)', borderTopStyle: 'solid', borderTopColor: 'var(--rule-color)' },
 })

@@ -13,8 +13,9 @@ describe('P11: Laporan', () => {
     expect(slaLevel(98.5, 99.5)).toBe('warn')
     expect(slaLevel(98.49, 99.5)).toBe('crit')
     expect(slaLevel(32.88, 99.5)).toBe('crit')
-    expect(SLA_LEVEL.ok.label).toBe('Sesuai')
-    expect(SLA_LEVEL.warn.label).toBe('Perlu perhatian')
+    // Aturan berubah: satu kosakata status (Normal/Peringatan/Kritis), sama dengan Pemantauan
+    expect(SLA_LEVEL.ok.label).toBe('Normal')
+    expect(SLA_LEVEL.warn.label).toBe('Peringatan')
     expect(SLA_LEVEL.crit.label).toBe('Kritis')
     expect(new Set(Object.values(SLA_LEVEL).map((l) => l.dot)).size).toBe(3)
     expect(src).not.toContain('label="Di bawah target"')
@@ -23,7 +24,7 @@ describe('P11: Laporan', () => {
     // Laporan E: target ikut disebut di subjudul (permintaan desain), KPI "Gedung di bawah target" menggantikan "Memenuhi target"
     expect(src).toContain('SLA, uptime, dan ekspor dokumen jaringan kampus.${rep ? ` Target uptime')
     expect(src).not.toContain('· ${below} gedung')
-    expect(src).toContain('label="Gedung di bawah target"')
+    expect(src).toMatch(/label[=:] ?['"]Gedung di bawah target['"]/) // KPI lewat KpiTiles bersama (objek item, bukan prop JSX)
   })
   it('H22: tombol ekspor hanya di Pusat ekspor', () => {
     expect(src.match(/label="Ekspor CSV"/g)).toBeNull()

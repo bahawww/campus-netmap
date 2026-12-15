@@ -1,4 +1,5 @@
 import { MercatorCoordinate, type CustomLayerInterface, type Map as MaplibreMap } from 'maplibre-gl'
+import { STATUS_LABEL } from '../labels'
 import * as THREE from 'three'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
 import { center, insideNear, type Pt } from '../geo'
@@ -9,6 +10,7 @@ import { SLAB_H } from './storeys3d'
 import * as stylex from '@stylexjs/stylex'
 import { c as col, r } from '../styles/app.stylex'
 import { t, fw, u } from '../styles/ui'
+import { mf } from './mapFloat'
 
 export const LABELS_3D_LAYER_ID = 'labels-3d'
 export const LABEL_MIN_ZOOM = 18.5
@@ -172,7 +174,7 @@ export function buildLabels3d(items: readonly Label3dSource[], pal: MapPalette, 
 const makeLabelEl = (l: Label3d): HTMLDivElement => {
   const el = document.createElement('div')
   el.textContent = l.text
-  el.style.fontFamily = 'var(--font-sans, "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif)'
+  el.style.fontFamily = 'var(--font-sans, -apple-system, BlinkMacSystemFont, "Inter Variable", system-ui, sans-serif)'
   el.style.fontSize = l.room ? '10px' : '11px'
   el.style.fontWeight = l.room ? '600' : '700'
   if (l.dim) el.style.opacity = '0.55'
@@ -185,7 +187,7 @@ const makeLabelEl = (l: Label3d): HTMLDivElement => {
   return el
 }
 
-const STATUS_ID: Record<Card3d['status'], string> = { up: 'Normal', down: 'Mati', none: 'Tak diketahui' }
+const STATUS_ID: Record<Card3d['status'], string> = { up: STATUS_LABEL.up, down: STATUS_LABEL.down, none: STATUS_LABEL.unknown }
 const s3 = stylex.create({
   box: { position: 'absolute', bottom: '0.75rem', left: '50%', width: 'max-content', maxWidth: '14rem', translate: '-50% 0', paddingInline: '0.75rem', paddingBlock: '0.5rem', fontFamily: 'var(--font-sans)', color: col.fg },
   mono: { fontFamily: 'var(--font-mono)', color: col.muted },
@@ -197,11 +199,11 @@ const s3 = stylex.create({
 // DOM polos tanpa React: kelas StyleX diambil dari stylex.props, kelas CSS global (nm-*) ditambahkan manual
 const cls = (extra: string, ...a: stylex.StyleXStyles[]) => `${extra} ${stylex.props(...a).className ?? ''}`.trim()
 const STATUS_STYLE: Record<Card3d['status'], stylex.StyleXStyles> = { up: s3.up, down: s3.down, none: s3.muted }
-// Gaya kartu = popup peta (map-float); semua teks lewat textContent
+// Gaya kartu = permukaan padat chrome peta (mf.float); semua teks lewat textContent
 const makeCardEl = (c: Card3d): HTMLDivElement => {
   const root = document.createElement('div')
   const box = document.createElement('div')
-  box.className = cls('nm-map-float', s3.box, t.caption)
+  box.className = cls('', mf.float, s3.box, t.caption)
   const add = (className: string, text: string) => { const d = document.createElement('div'); d.className = className; d.textContent = text; box.appendChild(d) }
   add(cls('', u.truncate, fw.title), c.name)
   add(cls('', t.micro, fw.title, STATUS_STYLE[c.status]), STATUS_ID[c.status])
@@ -242,7 +244,7 @@ const makePinEl = (p: Pin3d): HTMLButtonElement => {
 
 const makeRulerEl = (r: RulerLabel3d): HTMLDivElement => {
   const box = document.createElement('div')
-  box.className = cls('nm-map-float', t.micro, s3.ruler)
+  box.className = cls('', mf.float, mf.pill, t.micro, s3.ruler)
   box.textContent = r.text
   return box
 }

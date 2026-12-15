@@ -52,7 +52,8 @@ describe('P12: Akses', () => {
   it('H24: placeholder sama dengan label, angka filter tidak tampil saat memuat', () => {
     expect(src).toContain('label="Cari pengguna"')
     expect(src).toContain('placeholder="Cari pengguna…"')
-    expect(src).toContain("usersState.status === 'ready' ? `Semua ${users.length}` : 'Semua'")
+    // Segmen kata saja; jumlah per peran di aria-label setelah status ready
+    expect(src).toContain("aria-label={roleAria(r)}")
   })
   it('M8: Tambah pengguna tetap tampil saat memuat', () => {
     expect(src).toContain("actions={usersState.status !== 'denied' && (")

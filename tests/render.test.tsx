@@ -12,6 +12,7 @@ const { useMetrics } = await import('../src/metrics/client')
 const { useLive } = await import('../src/live')
 const { useSync } = await import('../src/collab')
 const { default: Shell } = await import('../src/shell/Shell')
+const { resetConnectionCheck } = await import('../src/connection')
 const { default: ContextMenu } = await import('../src/components/editor/ContextMenu')
 const { useEditor } = await import('../src/editorStore')
 const { useDataStore } = await import('../src/dataStore')
@@ -38,11 +39,11 @@ describe('b8fd241 alarm: angka 0 tidak nyasar di detail', () => {
     const texts: string[] = []
     for (let n = w.nextNode(); n; n = w.nextNode()) texts.push(n.textContent ?? '')
     expect(texts.filter((t) => t.trim() === '0')).toEqual([]) // `0 && <JSX/>` mencetak teks "0"
-    expect(screen.queryByText(/Diredam oleh window maintenance/)).toBeNull()
+    expect(screen.queryByText(/Diredam oleh jendela pemeliharaan/)).toBeNull()
   })
   it('alarm diredam (suppressed = 1) menampilkan pemberitahuan maintenance', () => {
     split(alarm({ suppressed: 1 }))
-    expect(screen.getByText(/Diredam oleh window maintenance/)).toBeTruthy()
+    expect(screen.getByText(/Diredam oleh jendela pemeliharaan/)).toBeTruthy()
   })
 })
 
@@ -72,6 +73,7 @@ describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
     useMetrics.setState({ error: undefined, summary: undefined })
     useLive.setState({ ok: true, enabled: true, stale: false })
     useSync.setState({ status: 'online' })
+    resetConnectionCheck()
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     const btn = screen.getByRole('button', { name: /Status koneksi/ })
     expect(visibleText(btn)).toBe('Memeriksa')

@@ -1,5 +1,5 @@
 // Frame NetTwin di atas Astryx: AppShell + TopNav + SideNav, MobileNav otomatis di bawah lg. Revisi nav: logo (tombol ciut), judul, cari, tema, avatar di topbar; sidebar hanya menu.
-import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { Badge } from '@astryxdesign/core/Badge'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
@@ -8,7 +8,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Popover } from '@astryxdesign/core/Popover'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
+import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
 import { Tooltip } from '@astryxdesign/core/Tooltip'
 import { Kbd } from '@astryxdesign/core/Kbd'
@@ -24,7 +24,6 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
-  ScrollText,
   Search,
   Server,
   Sun,
@@ -44,8 +43,8 @@ import { CAMPUS, PRODUCT_NAME } from '../labels'
 import { useDataStore } from '../dataStore'
 import { createPortal } from 'react-dom'
 import { bp, c, motion, r } from '../styles/app.stylex'
-import { fw, t, u, withClass } from '../styles/ui'
-import { brandMarker } from './shell.stylex'
+import { fw, t, u } from '../styles/ui'
+import { brandMarker, mat } from './shell.stylex'
 import { Avatar } from '../account/Avatar'
 import { ROLE } from '../account/roles'
 import { useTheme, type ThemeMode } from '../theme'
@@ -53,29 +52,8 @@ import { useEditRail } from './editRail'
 import { usePhone } from './phone'
 import { NotificationBell } from './NotificationBell'
 import { BottomNav, isActive, subGroupFor, SubSwitch } from './BottomNav'
-
-// CommandPalette menarik yjs/editorStore: dimuat malas, di-prefetch saat idle dan saat Ctrl/Cmd+K pertama
-const loadPalette = () => import('../components/CommandPalette')
-const CommandPalette = lazy(loadPalette)
-// Selama chunk palette dimuat: kolom isian ringan berfokus, supaya ketikan tidak bocor ke pintasan peta/editor
-function PaletteFallback({ onText, onClose }: { onText: (t: string) => void; onClose: () => void }) {
-  return (
-    <div {...stylex.props(sh.overlay)}>
-      <div {...withClass('nm-map-float', stylex.props(sh.palBox))}>
-        <input
-          // native: kolom isian fallback sementara, harus ringan selama chunk palette dimuat
-          autoFocus
-          type="search"
-          aria-label="Cari perangkat, gedung, ruangan, alarm, halaman, atau aksi"
-          placeholder="Cari perangkat, IP, gedung, ruang, alarm, halaman..."
-          onChange={(e) => onText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}
-          {...stylex.props(t.body, sh.palInput, sh.ring)}
-        />
-      </div>
-    </div>
-  )
-}
+import { CriticalAlarm } from './CriticalAlarm'
+import CommandPalette from '../components/CommandPalette'
 
 interface NavItem {
   href: string
@@ -97,7 +75,6 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[] = [
     label: 'Insiden',
     items: [
       { href: '/alarm', label: 'Alarm', icon: TriangleAlert },
-      { href: '/log', label: 'Log', icon: ScrollText },
     ],
   },
   {
@@ -152,7 +129,15 @@ function NavSections() {
                 label={item.label}
                 icon={(
                   <span {...stylex.props(sh.rel, sh.inlineFlex)}>
-                    <Icon aria-hidden="true" {...stylex.props(sh.sz20)} />
+                    <Icon aria-hidden="true" {...stylex.props(sh.sz18)} />
+                    {isCollapsed && n > 0 && (
+                      <span aria-hidden="true" {...stylex.props(t.micro, sh.railBadge)}>{badge}</span>
+                    )}
+                  </span>
+                )}
+                selectedIcon={(
+                  <span {...stylex.props(sh.rel, sh.inlineFlex, sh.accent)}>
+                    <Icon aria-hidden="true" {...stylex.props(sh.sz18)} />
                     {isCollapsed && n > 0 && (
                       <span aria-hidden="true" {...stylex.props(t.micro, sh.railBadge)}>{badge}</span>
                     )}
@@ -161,18 +146,18 @@ function NavSections() {
                 isSelected={isActive(path, item.href)}
                 aria-label={n > 0 ? `${item.label}, ${n} terbuka` : count > 0 ? `${item.label}, ${count}` : undefined}
                 endContent={n > 0
-                  ? <Badge variant="error" label={badge} />
+                  ? <span {...stylex.props(sh.capsule)}>{badge}</span>
                   : count > 0 ? <span {...stylex.props(t.caption, sh.count)}>{count}</span> : undefined}
                 onClick={spa}
               />
             )
           })}
           {gi === NAV_GROUPS.length - 1 && role === 'admin' && (
-            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" {...stylex.props(sh.sz20)} />} isSelected={isActive(path, '/akses')} onClick={spa} />
+            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" {...stylex.props(sh.sz18)} />} selectedIcon={<Users aria-hidden="true" {...stylex.props(sh.sz18, sh.accent)} />} isSelected={isActive(path, '/akses')} onClick={spa} />
           )}
           {gi === NAV_GROUPS.length - 1 && role === null && (
             <div aria-hidden="true" inert {...stylex.props(sh.hidden)}>
-              <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" {...stylex.props(sh.sz20)} />} />
+              <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" {...stylex.props(sh.sz18)} />} />
             </div>
           )}
         </SideNavSection>
@@ -187,7 +172,7 @@ function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled
   const act = railed ? 'Lebarkan sidebar' : 'Ciutkan sidebar'
   const Panel = railed ? PanelLeftOpen : PanelLeftClose
   return (
-    <div {...stylex.props(sh.brandBar, u.ruleR)} style={{ width: railed ? SIDE_RAIL : SIDE_OPEN }}>
+    <div {...stylex.props(sh.brandBar)} style={{ width: railed ? SIDE_RAIL : SIDE_OPEN }}>
       <Tooltip content={`${act} (${TOGGLE_KEY})`}>
         <button
           // native: tombol logo berpindah ikon saat hover (marker grup), bukan tombol aksi biasa
@@ -205,8 +190,8 @@ function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled
           </span>
           {!railed && (
             <span {...stylex.props(sh.brandText)}>
-              <span {...stylex.props(u.truncate, fw.title, t.body, sh.fg)}>{PRODUCT_NAME}</span>
-              <span {...stylex.props(u.truncate, t.caption, sh.muted)}>{CAMPUS.short}</span>
+              <span {...stylex.props(sh.brandName)}>{PRODUCT_NAME}</span>
+              <span {...stylex.props(sh.brandSub)}>{CAMPUS.short}</span>
             </span>
           )}
         </button>
@@ -224,10 +209,10 @@ function TopSearch({ onOpen }: { onOpen: () => void }) {
       aria-label={`Cari atau lompat (${SHORTCUT})`}
       title={`Cari halaman, perangkat, atau alarm (${SHORTCUT})`}
       onClick={onOpen}
-      {...stylex.props(t.caption, sh.topSearch, sh.colorsFast, sh.ring)}
+      {...stylex.props(sh.topSearch, sh.colorsFast, sh.ring)}
     >
       <Search aria-hidden="true" {...stylex.props(sh.icon16)} />
-      <span {...stylex.props(u.truncate, sh.searchText)}>Cari halaman, perangkat, atau alarm</span>
+      <span {...stylex.props(sh.searchText)}>Cari halaman, perangkat, atau alarm</span>
       <Kbd keys="mod+k" />
     </button>
   )
@@ -251,14 +236,14 @@ const menu = stylex.create({
   head: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'], padding: spacingVars['--spacing-2'] },
   who: { display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 },
   name: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: colorVars['--color-text-primary'] },
-  user: { fontSize: 12, color: colorVars['--color-text-secondary'] },
+  user: { fontSize: 'var(--text-caption)', lineHeight: 'var(--text-caption--line-height)', color: colorVars['--color-text-secondary'] },
   item: {
     display: 'flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-2'],
     minHeight: { default: 32, '@media (pointer: coarse)': 44 },
     paddingInline: spacingVars['--spacing-2'],
-    borderRadius: radiusVars['--radius-inner'],
+    borderRadius: r.ctl,
     color: colorVars['--color-text-primary'],
     textDecoration: 'none',
     backgroundColor: { default: null, ':hover': colorVars['--color-background-muted'] },
@@ -268,7 +253,7 @@ const menu = stylex.create({
   rule: { borderWidth: 0, borderTopWidth: 1, borderTopStyle: 'solid', borderColor: colorVars['--color-border'], marginBlock: spacingVars['--spacing-1'], marginInline: 0 },
 })
 
-// Menu akun (Dropdown R): popover, bukan menu, supaya baris tema bisa berupa tiga tombol ikon. Ponsel: bottom sheet.
+// Menu akun (Dropdown R): popover tertambat (juga di ponsel), bukan menu, supaya baris tema bisa berupa tiga tombol ikon.
 function UserBlock() {
   const { name, username, role } = useMe()
   const active = useRoute((s) => isActive(s.path, '/akun') || isActive(s.path, '/akses'))
@@ -493,7 +478,7 @@ function ThemeCycle() {
         <IconButton
           label={`Tema: ${THEME_NAME[mode]}. Klik untuk ganti`}
           variant="ghost"
-          size="md"
+          size="lg"
           icon={<I aria-hidden="true" {...stylex.props(sh.sz16)} />}
           onClick={cycle}
         />
@@ -510,7 +495,9 @@ function ThemeToggle() {
   const I = dark ? Sun : Moon
   return (
     <Tooltip content={label}>
-      <IconButton label={label} variant="secondary" size="md" icon={<I aria-hidden="true" {...stylex.props(sh.sz16)} />} onClick={() => setMode(dark ? 'light' : 'dark')} />
+      <span {...stylex.props(sh.circle)}>
+        <IconButton label={label} variant="ghost" size="md" icon={<I aria-hidden="true" {...stylex.props(sh.sz18)} />} onClick={() => setMode(dark ? 'light' : 'dark')} />
+      </span>
     </Tooltip>
   )
 }
@@ -587,17 +574,6 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   const phoneEditing = useEditRail((s) => s.phone) // editor ponsel punya navbar sendiri
   const railed = (onTwin ? twinCollapsed : collapsed) || editing
   const [paletteOpen, setPaletteOpen] = useState(false)
-  const preQuery = useRef('') // ketikan sebelum chunk palette siap; diteruskan ke palette
-  const [paletteMounted, setPaletteMounted] = useState(false) // chunk palette baru dipasang saat pertama dibuka
-
-  useEffect(() => {
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(() => void loadPalette())
-      return () => window.cancelIdleCallback(id)
-    }
-    const t = window.setTimeout(() => void loadPalette(), 1500)
-    return () => window.clearTimeout(t)
-  }, [])
 
   // Lebar konten berubah seketika (Astryx tidak men-tween lebar rail): MapLibre cukup diberi tahu sekali
   useEffect(() => {
@@ -627,8 +603,6 @@ export function ShellFrame({ children }: { children: ReactNode }) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        void loadPalette()
-        setPaletteMounted(true)
         setPaletteOpen((v) => !v)
       }
     }
@@ -646,7 +620,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   }, [page])
 
   const last = normalizedCrumbs.length - 1
-  const openPalette = () => { setPaletteMounted(true); setPaletteOpen(true) }
+  const openPalette = () => setPaletteOpen(true)
   const fillTop = !!bleed && !phone
   return (
     <>
@@ -661,9 +635,11 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             topNav={(
               <TopNav
                 label="Navigasi utama"
+                xstyle={sh.topBar}
+                className="nm-material"
                 style={phone ? undefined : { padding: 0, paddingInlineEnd: 16 }}
                 heading={phone
-                  ? <span {...stylex.props(u.truncate, fw.title, t.body, sh.minW0, sh.fg)}>{page ?? PRODUCT_NAME}</span>
+                  ? <span {...stylex.props(fw.title, t.body, sh.phoneTitle, sh.fg)}>{page ?? PRODUCT_NAME}</span>
                   : <BrandToggle railed={railed} disabled={editing} onToggle={toggleRail} />}
                 centerContent={phone ? undefined : <TopSearch onOpen={openPalette} />}
                 startContent={(
@@ -695,18 +671,21 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                         aria-label={`Cari cepat (${SHORTCUT})`}
                         title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
                         onClick={openPalette}
-                        {...stylex.props(t.caption, sh.phoneSearch, sh.colorsFast, sh.ring)}
+                        {...stylex.props(sh.phoneSearch, sh.colorsFast, sh.ring)}
                       >
-                        <Search aria-hidden="true" {...stylex.props(sh.icon16)} />
-                        <span {...stylex.props(sh.hideMd)}>Cari atau tekan</span>
-                        <span {...stylex.props(sh.hideMd)}><Kbd keys="mod+k" /></span>
+                        <Search aria-hidden="true" {...stylex.props(sh.sz18)} />
+                        <span {...stylex.props(sh.hideTouch)}>Cari atau tekan</span>
+                        <span {...stylex.props(sh.hideTouch)}><Kbd keys="mod+k" /></span>
                       </button>
                     )}
-                    {phone && <StatusPill />}
+                    {/* Status koneksi di bilah atas (desktop dan ponsel): tidak pernah menggeser judul halaman saat muncul */}
+                    <StatusPill />
                     {/* Ponsel: slot actions halaman tetap terpasang tapi tersembunyi; di desktop slot ada di baris atas konten */}
                     {phone && <span ref={setActionsEl} {...stylex.props(sh.none)} />}
                     <span ref={setMobileActionsEl} {...stylex.props(sh.mobActions)} />
                     {/* Desktop: kanan atas hanya tombol tema lalu avatar; ruang di kirinya sengaja kosong */}
+                    {/* Alarm kritis: kapsul status di bilah atas, popover non-modal; tidak menggeser atau menutupi isi */}
+                    <CriticalAlarm />
                     <NotificationBell />
                     {phone ? <ThemeCycle /> : <ThemeToggle />}
                     <UserBlock />
@@ -717,6 +696,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             sideNav={(
               <SideNav
                 style={{ width: railed ? SIDE_RAIL : SIDE_OPEN }}
+                xstyle={sh.sideBar}
                 collapsible={{ isCollapsed: railed, onCollapsedChange: (v) => { if (!editing) setCollapsed(v) }, hasButton: false }}
               >
                 <NavSections />
@@ -729,8 +709,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
               {sub && <SubSwitch inset={!!bleed} />}
               {/* Revisi desktop: baris atas konten memegang status Live dan aksi halaman (dulu di topbar) */}
               {!phone && (
-                <div data-toprow {...stylex.props(sh.topRow, bleed ? sh.topRowBleed : sh.topRowGap, bleed && u.ruleB)}>
-                  <StatusPill />
+                <div data-toprow {...stylex.props(sh.topRow, bleed ? sh.topRowBleed : sh.topRowGap)}>
                   <span {...stylex.props(sh.grow)} />
                   <span ref={setActionsEl} data-actions {...stylex.props(sh.actions)} />
                 </div>
@@ -743,11 +722,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
         {!phoneEditing && <BottomNav />}
       </div>
 
-      {paletteMounted && (
-        <Suspense fallback={paletteOpen ? <PaletteFallback onText={(t) => { preQuery.current = t }} onClose={() => setPaletteOpen(false)} /> : null}>
-          <CommandPalette open={paletteOpen} onClose={() => { preQuery.current = ''; setPaletteOpen(false) }} initialQuery={() => preQuery.current} />
-        </Suspense>
-      )}
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </>
   )
 }
@@ -767,60 +742,60 @@ const sh = stylex.create({
   subtle: { color: c.subtle },
   err: { color: c.error },
   tab: { fontVariantNumeric: 'tabular-nums' },
-  minW0: { minWidth: 0 },
   grow: { flex: 1 },
   sz16: { width: '1rem', height: '1rem' },
-  sz20: { width: '1.25rem', height: '1.25rem' },
+  // Ikon navigasi/kontrol bilah: 20 px (inline 16)
+  sz18: { width: '1.25rem', height: '1.25rem' },
+  accent: { color: c.accent },
+  // Tombol ikon bundar 32 px (44 px di layar sentuh): tema, lonceng, cari ponsel
+  circle: { display: 'inline-flex', borderRadius: r.pill, overflow: 'hidden' },
+  // Bilah atas: pekat dengan garis rambut bawah; sidebar: permukaan pekat dengan garis rambut kanan
+  topBar: { backgroundColor: mat.barBg, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: mat.hairline },
+  sideBar: { backgroundColor: mat.barBg, borderRightWidth: 1, borderRightStyle: 'solid', borderRightColor: mat.hairline },
+  // Jumlah alarm: kapsul merah kecil, angka tabular
+  capsule: { display: 'inline-grid', placeItems: 'center', minWidth: 18, height: 18, boxSizing: 'border-box', paddingInline: 5, borderRadius: r.pill, backgroundColor: c.errorFill, color: c.onFill, fontSize: 11, lineHeight: '18px', fontWeight: 600, fontVariantNumeric: 'tabular-nums' },
   icon16: { width: '1rem', height: '1rem', flexShrink: 0 },
   hideSm: { display: { default: null, [bp.maxSm]: 'none' } },
-  hideMd: { display: { default: null, [bp.maxMd]: 'none' } },
+  // Petunjuk papan ketik: tidak di ponsel/tablet sentuh (tanpa papan ketik)
+  hideTouch: { display: { default: null, [bp.maxMd]: 'none', [bp.coarse]: 'none' } },
+  // Judul halaman ponsel: membungkus, tidak dipotong; sejajar talang konten
+  phoneTitle: { minWidth: 0, overflowWrap: 'break-word', paddingInlineStart: '0.5rem' },
   showSmOnly: { display: { default: null, [bp.sm]: 'none' } },
-  overlay: { position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', backgroundColor: 'color-mix(in oklab, var(--color-ink) 40%, transparent)', paddingInline: '1rem', paddingTop: '15vh' },
-  palBox: { width: '100%', maxWidth: '32rem', padding: '1rem' },
-  palInput: {
-    height: '2.5rem',
-    width: '100%',
-    borderRadius: r.ctl,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: c.borderStrong,
-    backgroundColor: c.bg,
-    paddingInline: '0.75rem',
-    color: c.fg,
-    minHeight: { default: null, [bp.coarse]: '2.75rem' },
-    '::placeholder': { color: c.subtle },
-  },
-  railBadge: { position: 'absolute', top: '-0.375rem', left: '0.75rem', minWidth: '1rem', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: '0.25rem', textAlign: 'center', lineHeight: '1rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
+  railBadge: { position: 'absolute', top: '-0.375rem', left: '0.75rem', boxShadow: '0 0 0 2px var(--color-bg)', minWidth: '1rem', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: '0.25rem', textAlign: 'center', lineHeight: '1rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
   count: { color: c.muted, fontVariantNumeric: 'tabular-nums' },
   brandBar: { boxSizing: 'border-box', display: 'flex', height: '3.25rem', flexShrink: 0, alignItems: 'center', paddingInline: '0.5rem' },
-  brandBtn: { display: 'inline-flex', minWidth: 0, cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', gap: '0.5rem', borderRadius: r.ctl, textAlign: 'left' },
-  brandHover: { backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surfaceAccent } } },
+  brandBtn: { display: 'inline-flex', minWidth: 0, cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', gap: '0.625rem', borderRadius: r.ctl, textAlign: 'left' },
+  brandHover: { backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: mat.fieldFill } } },
+  brandName: { fontSize: 'var(--text-body-lg)', lineHeight: '18px', fontWeight: 600, letterSpacing: '-0.01em', color: c.fg, whiteSpace: 'nowrap' },
+  brandSub: { fontSize: 'var(--text-caption)', lineHeight: '16px', color: c.muted, whiteSpace: 'nowrap' },
   brandDisabled: {},
   brandRail: { width: '2.5rem', height: '2.5rem', justifyContent: 'center' },
   brandOpen: { padding: '0.25rem', paddingRight: '0.5rem' },
-  logoBox: { position: 'relative', display: 'inline-flex', width: '2rem', height: '2rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center', color: c.accent },
-  logo: { width: '2rem', height: '2rem', transitionProperty: 'opacity', transitionDuration: motion.fast },
+  logoBox: { position: 'relative', display: 'inline-flex', width: '1.75rem', height: '1.75rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center', color: c.accent },
+  logo: { width: '1.75rem', height: '1.75rem', transitionProperty: 'opacity', transitionDuration: motion.fast },
   logoHide: { opacity: { default: null, [stylex.when.ancestor(':hover', brandMarker)]: { default: null, [bp.hover]: 0 }, [stylex.when.ancestor(':focus-visible', brandMarker)]: 0 } },
   panelIcon: { position: 'absolute', width: '1.25rem', height: '1.25rem', opacity: { default: 0, [stylex.when.ancestor(':hover', brandMarker)]: { default: 0, [bp.hover]: 1 }, [stylex.when.ancestor(':focus-visible', brandMarker)]: 1 }, transitionProperty: 'opacity', transitionDuration: motion.fast },
   brandText: { display: 'flex', minWidth: 0, flexDirection: 'column' },
+  // Kolom cari gaya iOS: isian abu lembut tanpa bingkai, sudut 10 px
   topSearch: {
     display: 'flex',
     height: '2.25rem',
-    width: '24rem',
+    width: '26rem',
     maxWidth: '100%',
     cursor: 'pointer',
     alignItems: 'center',
     gap: '0.5rem',
     borderRadius: r.ctl,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: { default: c.border, ':hover': { default: null, [bp.hover]: c.borderStrong } },
-    backgroundColor: c.surface,
-    paddingRight: '0.5rem',
-    paddingLeft: '0.625rem',
+    borderWidth: 0,
+    backgroundColor: mat.fieldFill,
+    paddingRight: '0.375rem',
+    paddingLeft: '0.75rem',
+    fontSize: 'var(--text-body)',
     color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
   },
-  searchText: { minWidth: 0, flex: 1, textAlign: 'left' },
+  // Placeholder utuh satu baris (tanpa potong kata); kolom 26rem cukup untuk teks dan Kbd
+  searchText: { flex: 1, textAlign: 'left', whiteSpace: 'nowrap' },
+  // Ponsel: lingkaran ikon seperti lonceng dan avatar; tablet (md+): kolom cari gaya iOS
   phoneSearch: {
     display: 'inline-flex',
     height: { default: '2rem', [bp.coarse]: '2.75rem' },
@@ -831,16 +806,16 @@ const sh = stylex.create({
     alignItems: 'center',
     justifyContent: { default: null, [bp.maxMd]: 'center' },
     gap: '0.5rem',
-    borderRadius: r.ctl,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: { default: c.border, ':hover': { default: null, [bp.hover]: c.borderStrong } },
-    backgroundColor: c.surface,
+    borderRadius: { default: r.ctl, [bp.maxMd]: r.pill },
+    borderWidth: 0,
+    fontSize: 'var(--text-body)',
+    backgroundColor: { default: mat.fieldFill, [bp.maxMd]: { default: 'transparent', ':active': mat.fieldFill } },
     paddingRight: { default: '0.5rem', [bp.maxMd]: 0 },
     paddingLeft: { default: '0.625rem', [bp.maxMd]: 0 },
     color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
   },
-  avatarBtn: { display: 'inline-flex', width: { default: '2rem', [bp.coarse]: '2.75rem' }, height: { default: '2rem', [bp.coarse]: '2.75rem' }, flexShrink: 0, cursor: 'pointer', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill },
+  // 32 px terlihat (cincin aktif pas di avatar); di layar sentuh area ketuk 44 px lewat ::after
+  avatarBtn: { position: 'relative', display: 'inline-flex', width: '2rem', height: '2rem', flexShrink: 0, cursor: 'pointer', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, marginInline: { default: null, [bp.coarse]: '0.375rem' }, '::after': { content: '""', position: 'absolute', inset: { default: 0, [bp.coarse]: '-0.375rem' } } },
   avatarOn: { boxShadow: '0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 0 2px var(--color-accent), 0 0 transparent' },
   avatarOff: { backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
   pill: {
@@ -860,7 +835,7 @@ const sh = stylex.create({
   pillErr: { color: { default: c.error, ':hover': { default: null, [bp.hover]: c.fg } } },
   rsv: { display: 'grid', '::after': { content: 'var(--rsv-label)', visibility: 'hidden', gridColumnStart: 1, gridRowStart: 1, display: { default: null, [bp.maxSm]: 'none' } } },
   cell: { gridColumnStart: 1, gridRowStart: 1 },
-  pop: { position: 'absolute', top: '100%', right: { default: 0, [bp.lg]: 'auto' }, left: { default: null, [bp.lg]: 0 }, zIndex: 40, marginTop: '0.5rem', width: '18rem', maxWidth: 'calc(100vw - 24px)', borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, padding: '1rem', color: c.fg, boxShadow: `0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 transparent, ${r.float}` },
+  pop: { position: 'absolute', top: '100%', right: 0, zIndex: 40, marginTop: '0.5rem', width: '18rem', maxWidth: 'calc(100vw - 24px)', borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, padding: '1rem', color: c.fg, boxShadow: `0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 transparent, ${r.float}` },
   popHead: { marginBottom: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', paddingBottom: '0.5rem' },
   desc: { marginBottom: '0.75rem', color: c.muted },
   dl: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
@@ -878,9 +853,9 @@ const sh = stylex.create({
   slotSub: { display: { default: null, [bp.maxLg]: 'flex' }, flexDirection: { default: null, [bp.maxLg]: 'column' } },
   slotFill: { display: 'flex', flexDirection: 'column' },
   slotBleed: { height: { default: '100%', [bp.print]: 'auto' }, paddingInline: { default: null, [bp.print]: 0 }, paddingTop: { default: null, [bp.print]: 0 }, paddingBottom: { default: null, [bp.print]: 0 } },
-  slotPad: { height: { default: null, [bp.print]: 'auto' }, paddingInline: { default: '1.25rem', [bp.sm]: '2rem', [bp.print]: 0 }, paddingTop: { default: '1rem', [bp.sm]: '1.5rem', [bp.print]: 0 }, paddingBottom: { default: '3rem', [bp.lg]: '2rem', [bp.print]: 0 } },
+  slotPad: { height: { default: null, [bp.print]: 'auto' }, paddingInline: { default: 'var(--split-x)', [bp.print]: 0 }, paddingTop: { default: '1rem', [bp.sm]: '1.5rem', [bp.print]: 0 }, paddingBottom: { default: '3rem', [bp.lg]: '2rem', [bp.print]: 0 } },
   topRow: { display: { default: 'flex', [bp.print]: 'none' }, minHeight: '2.5rem', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
-  topRowBleed: { flexShrink: 0, backgroundColor: c.bg, paddingInline: '0.75rem', paddingBlock: '0.25rem' },
+  topRowBleed: { flexShrink: 0, backgroundColor: 'var(--color-bg)', paddingInline: 'var(--split-x)', paddingBlock: '0.25rem' },
   topRowGap: { marginBottom: '1rem' },
   actions: { display: { default: 'flex', ':empty': 'none' }, flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
   fillWrap: { position: 'relative', minHeight: 0, flex: 1 },

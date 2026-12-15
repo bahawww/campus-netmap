@@ -1,8 +1,9 @@
-import { createHash, randomBytes } from 'node:crypto'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import { randomBytes } from 'node:crypto'
+import type { IncomingMessage } from 'node:http'
 import type { ServerPlugin } from './host.ts'
+import { json } from './http.ts'
 import { audit } from './audit.ts'
-import { reqUser, type Role, type User } from './auth.ts'
+import { reqUser, sha, type Role, type User } from './auth.ts'
 import { db } from './db.ts'
 
 // Token akses API per pengguna (dipakai MCP /mcp lewat header Authorization: Bearer).
@@ -32,7 +33,6 @@ export type Scope = 'read' | 'write'
 export interface TokenRow { id: number; name: string; prefix: string; scope: Scope; created: number; expires: number | null; last_used: number | null }
 export interface TokenUser extends User { scope: Scope; tokenId: number }
 
-const sha = (s: string) => createHash('sha256').update(s).digest('hex')
 const TOKEN_RE = /^nmt_[A-Za-z0-9_-]{43}$/
 
 export const canWrite = (u: TokenUser) => u.scope === 'write' && u.role !== 'viewer'
@@ -67,7 +67,6 @@ export const tokens = {
 /** Ambil token dari header Authorization: Bearer <token>. */
 export const bearerOf = (req: IncomingMessage) => /^Bearer\s+(\S+)\s*$/i.exec(req.headers.authorization ?? '')?.[1] ?? null
 
-const json = (res: ServerResponse, code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
 const body = (req: IncomingMessage) => new Promise<Record<string, unknown> | null>((done) => {
   let b = ''
   req.on('data', (c) => { if (b.length <= 2000) b += c; if (b.length > 2000) { b = ''; done(null) } })

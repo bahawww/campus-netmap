@@ -1,6 +1,6 @@
 // Alarm sebagai panel terbelah: kiri daftar alarm (akar penyebab diikuti alarm terdampak), kanan detail alarm terpilih
 // (perangkat, garis waktu, catatan, dampak, aksi). Seleksi hidup di URL: /alarm/:id.
-import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import * as stylex from '@stylexjs/stylex'
 import { ArrowRight, MapPin, MessageSquare, Send } from '../icons'
 import { alarmAction, type Alarm } from '../alarms'
@@ -25,6 +25,7 @@ import { useSplitNav } from '../splitNav'
 import { FMT, alarmStatusTone, dur, orderAlarms } from '../alarmView'
 import { alarmKindLabel } from '../labels'
 import { EmptyFigure } from '../components/EmptyFigure'
+import { usePhone } from '../shell/phone'
 
 // Titik status (L7/H9): penyebab utama yang terbuka merah, alarm terdampak (anak dari penyebab lain) kuning,
 // ditangani dan diredam tenang. Warna selalu didampingi label teks yang sama untuk pembaca layar.
@@ -34,22 +35,18 @@ const dotLabel = (a: Alarm) => (openChild(a) ? 'Terdampak' : alarmStatusTone(a).
 const statusText = (a: Alarm) => `${dotLabel(a)}${a.ack_by ? ` oleh ${a.ack_by}` : ''}`
 
 
-const pad = { default: '1rem', [bp.sm]: '1.5rem' }
+// Tepi isi sejajar dengan pita dan daftar (--split-x)
+const padBlock = { default: '1rem', [bp.sm]: '1.5rem' }
 const styles = stylex.create({
   noteForm: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
   noteBtns: { display: 'flex', gap: '0.5rem' },
-  detail: { marginInline: 'auto', display: 'flex', width: '100%', maxWidth: 960, flexDirection: 'column', gap: '1rem', padding: pad },
-  missing: { marginInline: 'auto', width: '100%', maxWidth: 960, padding: pad },
+  detail: { marginInline: 'auto', display: 'flex', width: '100%', maxWidth: 960, flexDirection: 'column', gap: '1rem', paddingInline: 'var(--split-x)', paddingBlock: padBlock },
+  missing: { marginInline: 'auto', width: '100%', maxWidth: 960, paddingInline: 'var(--split-x)', paddingBlock: padBlock },
   badge: { display: 'inline-flex', alignItems: 'center', gap: '0.5rem', color: c.muted },
   actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
   // tombol langsung di baris aksi mengisi baris di bawah sm (dulu max-sm:[&>button]:grow)
   grow: { flexGrow: { default: null, [bp.maxSm]: 1 } },
   icon: { width: '1rem', height: '1rem', flexShrink: 0 },
-  link: {
-    display: 'flex',
-    marginInlineStart: { default: null, ':first-child': '-0.75rem', [bp.maxSm]: '-0.75rem' },
-    flexBasis: { default: null, [bp.maxSm]: '100%' },
-  },
   durasi: { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: c.muted },
   steps: { display: 'flex', flexDirection: 'column' },
   step: {
@@ -59,14 +56,14 @@ const styles = stylex.create({
     gridTemplateColumns: '1rem minmax(0,1fr) auto',
     alignItems: 'center',
     columnGap: '0.75rem',
-    paddingBlock: '0.375rem',
+    paddingBlock: '0.5rem',
     '::before': { content: '""', position: 'absolute', top: '50%', bottom: 0, left: 'calc(.5rem - var(--rule-w) / 2)', width: 'var(--rule-w)', backgroundColor: c.hairline },
     '::after': { content: '""', position: 'absolute', top: 0, height: '50%', left: 'calc(.5rem - var(--rule-w) / 2)', width: 'var(--rule-w)', backgroundColor: c.hairline },
   },
   // first:/last: dulu varian CSS; di sini lewat indeks langkah
   stepFirst: { '::after': { display: 'none' } },
   stepLast: { '::before': { display: 'none' } },
-  dotCell: { position: 'relative', zIndex: 10, display: 'flex', justifyContent: 'center' },
+  dotCell: { position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'center' },
   stepLabel: { minWidth: 0, color: c.fg },
   time: { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: c.muted },
   dash: { color: c.subtle },
@@ -93,23 +90,25 @@ const styles = stylex.create({
     display: 'grid',
     gridTemplateColumns: 'minmax(0,9rem) minmax(0,1fr)',
     columnGap: '0.75rem',
-    paddingTop: { default: '0.625rem', ':nth-child(1)': 0 },
-    paddingBottom: { default: '0.625rem', ':nth-last-child(1)': 0 },
+    paddingTop: { default: '0.75rem', ':nth-child(1)': 0 },
+    paddingBottom: { default: '0.75rem', ':nth-last-child(1)': 0 },
   },
   dt: { color: c.muted },
   dd: { minWidth: 0, overflowWrap: 'break-word', color: c.fg },
   listEmpty: { paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
   listBox: { containerType: 'inline-size' },
   tg: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem' },
-  sendIcon: { width: '0.875rem', height: '0.875rem', flexShrink: 0 },
+  sendIcon: { width: '1rem', height: '1rem', flexShrink: 0 },
   opt: { display: 'grid', gridTemplateColumns: '1rem minmax(0,1fr) auto', alignItems: 'center', columnGap: '0.75rem' },
   optDot: { gridRow: 'span 3 / span 3', display: 'flex', alignItems: 'center', alignSelf: 'center' },
-  optTitle: { color: c.fg },
-  optMeta: { gridColumn: 'span 2 / span 2', display: 'flex', minWidth: 0, flexDirection: { default: 'column', '@container (width >= 24rem)': 'row' } },
-  metaA: { fontVariantNumeric: 'tabular-nums', flexShrink: { default: null, '@container (width >= 24rem)': 0 } },
+  optTitle: { minWidth: 0, overflowWrap: 'anywhere', color: c.fg },
+  // Kolom daftar split (~25rem) terlalu sempit untuk satu baris: dampak turun ke baris sendiri, jadi tidak ada baris yang diawali '·' yatim
+  optMeta: { gridColumn: 'span 2 / span 2', display: 'flex', minWidth: 0, flexWrap: 'wrap', flexDirection: { default: 'column', '@container (width >= 36rem)': 'row' } },
+  metaA: { fontVariantNumeric: 'tabular-nums', minWidth: 0 },
+  metaBWrap: { display: 'flex', minWidth: 0, alignItems: 'center' },
   metaB: { fontVariantNumeric: 'tabular-nums' },
-  sep: { marginInline: '0.375rem', display: { default: 'none', '@container (width >= 24rem)': 'inline' }, flexShrink: 0, color: c.subtle },
-  optNote: { gridColumn: 'span 2 / span 2', color: c.muted },
+  sep: { marginInline: '0.375rem', display: { default: 'none', '@container (width >= 36rem)': 'inline' }, flexShrink: 0, color: c.subtle },
+  optNote: { gridColumn: 'span 2 / span 2', minWidth: 0, overflowWrap: 'anywhere', color: c.muted },
 })
 
 function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }: {
@@ -125,10 +124,19 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
   const [noting, setNoting] = useState(false)
   const [draft, setDraft] = useState('')
   const pend = usePending((s) => s.ops.find((o) => o.target === `alarm:${a.id}`))
+  const phone = usePhone()
+  const root = useRef<HTMLDivElement>(null)
+  const actionsRef = useRef<HTMLDivElement>(null)
+  // Ponsel: detail menggantikan daftar, jadi fokus pindah ke judulnya (desktop j/k tetap di daftar)
+  useEffect(() => {
+    if (!phone) return
+    const h = root.current?.querySelector<HTMLElement>('h2')
+    if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }) }
+  }, [phone])
 
   const st = alarmStatusTone(a)
   const name = a.name || a.device
-  const kids = useMemo(() => all.filter((x) => x.parent === a.id), [all, a.id])
+  const kids = useMemo(() => all.filter((x) => isKid(x, a)), [all, a])
   const parent = a.parent ? all.find((x) => x.id === a.parent) : undefined
   const open = a.state !== 'resolved'
   const feature = data?.devices.features.find((f) => f.properties.id === a.device)?.properties
@@ -152,7 +160,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
   const steps: { key: string; label: string; at?: number; tone: Tone }[] = [
     { key: 'open', label: 'Alarm dibuka', at: a.opened, tone: 'error' },
     ...(a.escalations > 0 ? [{ key: 'esc', label: `Dieskalasi ke Telegram ${a.escalations}×`, tone: 'warning' as const }] : []),
-    ...(a.ack_at || a.state === 'ack' ? [{ key: 'ack', label: `Ditangani oleh ${a.ack_by ?? '-'}`, at: a.ack_at ?? undefined, tone: 'accent' as const }] : []),
+    ...(a.ack_at || a.state === 'ack' ? [{ key: 'ack', label: a.ack_by ? `Ditangani oleh ${a.ack_by}` : 'Ditangani', at: a.ack_at ?? undefined, tone: 'accent' as const }] : []),
     a.resolved_at
       ? { key: 'done', label: 'Selesai, perangkat kembali normal', at: a.resolved_at, tone: 'success' }
       : { key: 'now', label: `Masih berjalan ${dur(now - a.opened)}`, tone: 'neutral' },
@@ -178,16 +186,18 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
         placeholder="Tulis catatan penanganan (maks. 500 karakter)"
       />
       <div {...stylex.props(styles.noteBtns)}>
-        <Button label="Simpan" variant="primary" type="submit" />
-        <Button label="Batal" variant="secondary" onClick={() => setNoting(false)} />
+        {/* Aksen tetap satu di panel (Akui); simpan catatan = sekunder, batal = teks */}
+        <Button size="md" label="Simpan" variant="secondary" type="submit" />
+        <Button size="md" label="Batal" variant="ghost" onClick={() => setNoting(false)} />
       </div>
     </form>
   )
 
   return (
-    <div data-pending={pend?.status} {...stylex.props(styles.detail)}>
+    <div ref={root} data-pending={pend?.status} {...stylex.props(styles.detail)}>
       <PageHeader
         as="h2"
+        size="detail"
         title={name}
         badge={
           <span {...stylex.props(styles.badge, t.caption)}>
@@ -203,21 +213,25 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
       {!!a.suppressed && open && (
         <Banner
           status="warning"
-          title="Diredam oleh window maintenance"
+          title="Diredam oleh jendela pemeliharaan"
           description="Notifikasi Telegram tidak dikirim selama window aktif."
           endContent={<Button label="Kelola window" variant="secondary" onClick={onManageMaint} />}
         />
       )}
 
       {/* Satu baris aksi yang membungkus: utama dulu, navigasi keluar terakhir. Di bawah sm tombol mengisi barisnya dan tautan keluar turun ke barisnya sendiri, jadi tidak ada tombol yatim. */}
-      <div {...stylex.props(styles.actions)}>
+      <div ref={actionsRef} {...stylex.props(styles.actions)}>
         {edit && a.state === 'open' && (
-          // Satu-satunya aksen di panel: aksi utama alarm
-          <Button xstyle={styles.grow} label="Tangani" variant="primary" onClick={() => { alarmAction(a.id, 'ack'); toast.success(`Alarm ${name} ditangani.`); onDone() }} />
+          // Satu-satunya aksen di panel: aksi utama alarm. Tombolnya hilang sesudah diakui: fokus pindah ke aksi berikutnya, bukan <body>
+          <Button xstyle={styles.grow} size="md" label="Akui" variant="primary" onClick={() => {
+            alarmAction(a.id, 'ack'); toast.success(`Alarm ${name} ditangani.`); onDone()
+            requestAnimationFrame(() => actionsRef.current?.querySelector<HTMLElement>('button')?.focus())
+          }} />
         )}
         {edit && open && !noting && (
           <Button
             xstyle={styles.grow}
+            size="md"
             label={a.note ? 'Ubah catatan' : 'Tambah catatan'}
             variant="secondary"
             icon={<MessageSquare aria-hidden="true" {...stylex.props(styles.icon)} />}
@@ -225,12 +239,9 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
           />
         )}
         {kids.length > 0 && open && (
-          <Button xstyle={styles.grow} label="Sorot dampak" variant="secondary" icon={<MapPin aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={highlight} />
+          <Button xstyle={styles.grow} size="md" label="Sorot dampak" variant="secondary" icon={<MapPin aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={highlight} />
         )}
-        {/* -ms-3 = padding tombol ghost: teks segaris dengan tepi isi saat tautan memulai baris */}
-        <span {...stylex.props(styles.link)}>
-          <Button label="Buka perangkat" variant="ghost" endContent={<ArrowRight aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={() => navigate(devicePath(a.device))} />
-        </span>
+        <Button xstyle={styles.grow} size="md" label="Buka perangkat" variant="secondary" endContent={<ArrowRight aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={() => navigate(devicePath(a.device))} />
       </div>
 
       <Panel title="Garis waktu" meta={<span {...stylex.props(styles.durasi, t.caption)}>Durasi {dur((a.resolved_at ?? now) - a.opened)}</span>}>
@@ -245,7 +256,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
               <span {...stylex.props(styles.stepLabel, t.body)}>{s.label}</span>
               {s.at !== undefined
                 ? <time dateTime={new Date(s.at).toISOString()} {...stylex.props(styles.time, t.caption)}>{FMT(s.at)}</time>
-                : <span aria-hidden="true" {...stylex.props(styles.dash, t.caption)}>–</span>}
+                : <span aria-hidden="true" />}
             </li>
           ))}
         </ol>
@@ -272,7 +283,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
                   xstyle={styles.relRow}
                   lead={<StatusDot variant={dotOf(x)} label={dotLabel(x)} />}
                   title={x.name || x.device}
-                  meta={<Meta items={[statusText(x), FMT(x.opened)]} />}
+                  meta={<Meta wrapNarrow items={[statusText(x), FMT(x.opened)]} />}
                   trail={<span {...stylex.props(styles.rel, t.caption)}>{dur((x.resolved_at ?? now) - x.opened)}</span>}
                 />
               </li>
@@ -300,7 +311,11 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
   )
 }
 
-export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeader, listState, empty, loaded, listKey, onDone, onManageMaint, onClose }: {
+// Anak alarm terbuka = yang masih terbuka; alarm lama yang sudah selesai tetap membawa parent, tapi tidak lagi terdampak sekarang.
+// Alarm induk yang sudah selesai (riwayat) menampilkan semua anaknya saat itu.
+const isKid = (x: Alarm, p: Alarm) => x.parent === p.id && (p.resolved_at != null || x.resolved_at == null)
+
+export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeader, listState, empty, loaded, listKey, scrollKey, onDone, onManageMaint, onClose }: {
   rows: readonly Alarm[] // daftar tab ini setelah filter
   all: readonly Alarm[] // aktif + riwayat, untuk mencari induk dan anak
   selectedId: number | null
@@ -312,6 +327,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
   empty: ReactNode // daftar kosong
   loaded: boolean // data cukup untuk menyimpulkan alarm terpilih memang tidak ada
   listKey?: string // berganti saat filter berganti: daftar dipasang ulang dan memudar masuk
+  scrollKey?: string // berganti saat filter atau pencarian berganti: daftar digulir ke atas
   onDone: () => void
   onManageMaint: () => void
   onClose: () => void
@@ -333,12 +349,18 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
     detailRef,
   })
 
+  // Urutan berubah (mis. sesudah Akui): baris terpilih tetap terlihat di daftar
+  useEffect(() => {
+    if (selectedId === null) return
+    listRef.current?.querySelector<HTMLElement>(`[data-id="${selectedId}"]`)?.scrollIntoView({ block: 'nearest' })
+  }, [ids, selectedId])
+
   const list = listState ?? (ordered.length === 0 ? <div {...stylex.props(u.fadeIn, styles.listEmpty)}>{empty}</div> : (
     // fade-in: daftar memudar masuk saat menggantikan kerangka atau saat filter berganti (key)
     <div key={listKey} ref={listRef} role="listbox" aria-label="Daftar alarm" onKeyDown={nav.onKeyDown} {...stylex.props(u.fadeIn, styles.listBox)}>
       {ordered.map(({ alarm: a, child }, i) => {
         const id = String(a.id)
-        const n = all.filter((x) => x.parent === a.id).length
+        const n = all.filter((x) => isKid(x, a)).length
         const open = a.state === 'open' && !a.suppressed
         const lastChild = child && !ordered[i + 1]?.child
         const parent = child ? all.find((x) => x.id === a.parent) : undefined
@@ -368,20 +390,20 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
             {/* Anatomi D4 dengan satu beda: durasi hanya di baris judul, meta membentang di bawahnya supaya "3× Telegram" tidak terpotong */}
             <span {...stylex.props(styles.opt)}>
               <span {...stylex.props(styles.optDot)}><StatusDot variant={dotOf(a)} label={dotLabel(a)} /></span>
-              <span {...stylex.props(u.truncate, t.body, styles.optTitle, open && !child && fw.title)} title={a.name || a.device}>{a.name || a.device}</span>
+              <span {...stylex.props(t.body, styles.optTitle, open && !child && fw.title)}>{a.name || a.device}</span>
               <span {...stylex.props(styles.time, t.caption)}>{dur((a.resolved_at ?? now) - a.opened)}</span>
-              {/* Daftar < 24rem (1024px, ponsel): meta dua baris, status · waktu lalu dampak · eskalasi; daftar lebar: satu baris */}
+              {/* Daftar < 36rem (kolom split, ponsel): meta dua baris, status · waktu lalu dampak · eskalasi; daftar lebar: satu baris */}
               <span {...stylex.props(styles.optMeta)}>
                 <Meta xstyle={styles.metaA} items={[statusText(a), FMT(a.opened)]} />
                 {lastImpact && (
-                  <>
+                  <span {...stylex.props(styles.metaBWrap)}>
                     <span aria-hidden="true" {...stylex.props(styles.sep, t.caption)}>·</span>
                     <Meta xstyle={styles.metaB} items={impact} lastTitle={lastImpact} />
-                  </>
+                  </span>
                 )}
               </span>
               {child && <span {...stylex.props(u.srOnly)}>terdampak oleh {parent ? parent.name || parent.device : 'alarm induk'}</span>}
-              {a.note && <span {...stylex.props(styles.optNote, u.truncate, t.caption)} title={a.note}>{a.note}</span>}
+              {a.note && <span {...stylex.props(styles.optNote, t.caption)}>{a.note}</span>}
             </span>
           </SplitOption>
         )
@@ -391,6 +413,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
 
   return (
     <SplitPane
+      listKey={scrollKey}
       listLabel="Daftar alarm"
       detailLabel="Detail alarm"
       listHeader={listHeader}

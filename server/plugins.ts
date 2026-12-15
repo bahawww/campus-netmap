@@ -5,7 +5,6 @@ import { auth } from './auth.ts'
 import { backup } from './backup.ts'
 import { collab } from './collab.ts'
 import { diagnostics } from './console.ts'
-import { logs } from './logs.ts'
 import { maintenance } from './maintenance.ts'
 import { mcp } from './mcp.ts'
 import { monitor } from './monitor.ts'
@@ -23,4 +22,4 @@ import { vendors } from './vendors/index.ts'
 // mcp sebelum auth: /mcp memakai token Bearer sendiri (bukan cookie sesi), lihat server/mcp.ts. apiTokens sesudah auth (butuh sesi + cek Origin).
 // timeTravel sebelum monitor: /api/status/at harus ditangani sebelum prefiks /api/status milik monitor.
 // Dipakai oleh vite.config.ts (dev) dan server/index.ts (produksi, tanpa Vite).
-export const serverPlugins = (env: { NETMAP_USER?: string; NETMAP_PASS?: string }): ServerPlugin[] => [mcp(), auth(env), apiTokens(), collab(), timeTravel(), monitor(), alarms(), notifications(), logs(), diagnostics(), reports(), maintenance(), sla(), metrics(), vendors(), versions(), plans(), backup(), auditLog()]
+export const serverPlugins = (env: { NETMAP_USER?: string; NETMAP_PASS?: string }): ServerPlugin[] => [mcp(), auth(env), apiTokens(), collab(), timeTravel(), monitor(), alarms(), notifications(), diagnostics(), reports(), maintenance(), sla(), metrics(), vendors(), versions(), plans(), backup(), auditLog()]

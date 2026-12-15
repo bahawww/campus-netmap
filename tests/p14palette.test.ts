@@ -23,4 +23,13 @@ describe('P14: pencarian cepat', () => {
       expect(s).not.toMatch(/['"`][^'"`]*(Yjs|\(dummy\))[^'"`]*['"`]/)
     }
   })
+  it('Shell memuat CommandPalette secara statis tanpa PaletteFallback dan tanpa menarik modul editor', () => {
+    const shell = readFileSync(new URL('../src/shell/Shell.tsx', import.meta.url), 'utf8')
+    expect(shell).toContain("import CommandPalette from '../components/CommandPalette'")
+    expect(shell).not.toContain('PaletteFallback')
+    expect(shell).not.toContain("import('../components/CommandPalette')")
+    expect(src).not.toContain('../editorStore')
+    expect(src).not.toContain('../editorActions')
+    expect(src).not.toContain('../editorKeys')
+  })
 })

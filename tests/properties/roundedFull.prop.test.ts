@@ -14,8 +14,10 @@ const BIG = /(?:borderRadius|border-radius)\s*[:=]\s*['"`]?(?:\d{4,}(?:px)?|calc
 const isBig = (line: string) => BIG.test(line)
 
 describe('radius bundar', () => {
-  it('r.pill sama dengan rounded-full Tailwind v4', () => {
-    expect(r.pill).toBe('calc(infinity * 1px)')
+  // Aturan diganti (sistem radius satu): pil = token --radius-pill 980px ala Apple, didefinisikan sekali di tokens.css
+  it('r.pill = token --radius-pill (980px)', () => {
+    expect(r.pill).toBe('var(--radius-pill)')
+    expect(readFileSync(join(ROOT, 'src/formwork/tokens.css'), 'utf8')).toContain('--radius-pill: 980px;')
   })
 
   it('tidak ada radius bundar buatan sendiri di src', () => {

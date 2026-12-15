@@ -22,6 +22,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Table } from '@astryxdesign/core/Table'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { DeviceConsole } from '../components/DeviceConsole'
 import { usePhone } from '../shell/phone'
 import { toast } from '../toast'
@@ -31,7 +32,7 @@ import { type Tone } from '../formwork/styles'
 import { Panel } from '../components/Panel'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { StatStrip } from '../formwork/StatStrip'
-import { authed } from '../live'
+import { authed, useLiveDevices } from '../live'
 import { useMetrics } from '../metrics/client'
 import type { DeviceDetail as Detail, Health } from '../metrics/types'
 import { nearlyFull, portUsage } from '../ports'
@@ -41,7 +42,7 @@ import * as stylex from '@stylexjs/stylex'
 import { bp, c, r } from '../styles/app.stylex'
 import { t, fw, u as ut, withClass } from '../styles/ui'
 import { num, pct, unit } from '../format'
-import { alarmKindLabel, stripCopy } from '../labels'
+import { alarmKindLabel, STATUS_LABEL, stripCopy } from '../labels'
 import { EmptyFigure } from '../components/EmptyFigure'
 
 // Tautan untuk Button Astryx: tetap navigasi SPA dengan transisi tampilan
@@ -55,7 +56,7 @@ const styles = stylex.create({
   accent: { color: c.accent },
   num: { fontVariantNumeric: 'tabular-nums' },
   mono: { fontFamily: 'var(--font-mono)' },
-  mapBox: { position: 'relative', height: 220, overflow: 'hidden', borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.surface },
+  mapBox: { position: 'relative', height: 220, overflow: 'hidden', borderRadius: r.tile, borderWidth: 'var(--rule-w)', borderStyle: 'solid', borderColor: c.hairline, backgroundColor: c.surface },
   m3: { margin: '0.75rem' },
   full: { height: '100%', width: '100%' },
   noPos: { display: 'flex', height: '100%', alignItems: 'center', justifyContent: 'center', padding: '1rem', textAlign: 'center', color: c.muted },
@@ -63,7 +64,8 @@ const styles = stylex.create({
   alarmDesc: { display: 'flex', flexDirection: 'column', gap: '0.25rem' },
   whyMeta: { display: 'flex', flexDirection: 'column', alignItems: { default: 'flex-start', '@container (width >= 28rem)': 'flex-end' } },
   whyBody: { display: 'flex', flexDirection: 'column', gap: '0.75rem', paddingTop: '0.75rem' },
-  whyHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' },
+  // Ponsel: keterangan skala turun di bawah judul (bukan dua kolom sempit)
+  whyHead: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: '0.75rem', rowGap: '0.125rem' },
   list: { display: 'flex', flexDirection: 'column', gap: '0.75rem' },
   feat: {
     display: 'grid',
@@ -78,22 +80,23 @@ const styles = stylex.create({
   container: { containerType: 'inline-size' },
   table: { display: { default: 'none', '@container (width >= 36rem)': 'block' } },
   cards: { display: { default: null, '@container (width >= 36rem)': 'none' } },
-  cardList: { marginBlock: '-0.625rem' },
-  portRow: { paddingBlock: '0.625rem' },
+  cardList: { marginBlock: '-0.75rem' },
+  portRow: { paddingBlock: '0.75rem' },
   more: { paddingTop: '0.75rem' },
   recRow: { display: 'flex', alignItems: 'flex-start', gap: '0.75rem' },
-  recNum: { display: 'flex', width: '1.5rem', height: '1.5rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: r.chip, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, color: c.fg, fontVariantNumeric: 'tabular-nums' },
+  recNum: { display: 'flex', width: '1.5rem', height: '1.5rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, borderWidth: 'var(--rule-w)', borderStyle: 'solid', borderColor: c.borderStrong, color: c.fg, fontVariantNumeric: 'tabular-nums' },
   recBody: { display: 'flex', minWidth: 0, flexDirection: 'column' },
   skelWrap: { display: 'flex', flexDirection: 'column', gap: '1rem' },
   skelHead: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
-  skelGrid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 },
-  frame: { marginInline: 'auto', display: 'flex', width: '100%', maxWidth: 960, flexDirection: 'column', gap: '1rem', padding: { default: '1rem', [bp.sm]: '1.5rem' } },
-  titleRow: { display: 'inline-flex', minWidth: 0, alignItems: 'center', gap: '0.625rem' },
+  skelGrid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.75rem' },
+  // Tepi isi sejajar dengan pita dan daftar (--split-x), bukan 16/24 sendiri
+  frame: { marginInline: 'auto', display: 'flex', width: '100%', maxWidth: 960, flexDirection: 'column', gap: '1rem', paddingInline: 'var(--split-x)', paddingBlock: { default: '1rem', [bp.sm]: '1.5rem' } },
+  titleRow: { display: 'inline-flex', minWidth: 0, alignItems: 'center', gap: '0.5rem' },
   titleIcon: { width: '1.25rem', height: '1.25rem', flexShrink: 0 },
   titleName: { minWidth: 0, overflowWrap: 'break-word' },
   sub: { display: 'flex', minWidth: 0, flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem' },
-  ip: { display: 'inline-flex', flexShrink: 0, alignItems: 'center', gap: '0.25rem', borderRadius: r.ctl, backgroundColor: c.surface, paddingBlock: '0.125rem', paddingRight: '0.125rem', paddingLeft: '0.5rem', fontFamily: 'var(--font-mono)', color: c.fg },
-  subMeta: { flex: 1, flexWrap: { default: null, [bp.maxSm]: 'wrap' } },
+  ip: { display: 'inline-flex', flexShrink: 0, alignItems: 'center', gap: '0.25rem', borderRadius: r.ctl, backgroundColor: c.surface, paddingBlock: '0.25rem', paddingRight: '0.25rem', paddingLeft: '0.5rem', fontFamily: 'var(--font-mono)', color: c.fg },
+  subMeta: { flex: '1 1 12rem', minWidth: 0, color: c.muted },
   anomalyOk: { borderRadius: r.card, backgroundColor: c.surface, paddingInline: '1rem', paddingBlock: '0.75rem' },
 })
 
@@ -110,7 +113,7 @@ const PORT_STATUS: Record<Detail['ports']['rows'][number]['status'], { tone: Dev
   up: { tone: 'up', label: 'Normal' },
   down: { tone: 'down', label: 'Mati' },
   warning: { tone: 'warning', label: 'Peringatan' },
-  anomaly: { tone: 'warning', label: 'Anomali' },
+  anomaly: { tone: 'warning', label: 'Peringatan' },
 }
 
 const DOT: Record<DeviceStatusTone, 'success' | 'warning' | 'error' | 'neutral'> = {
@@ -222,7 +225,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
             xstyle={styles.m3}
             skeleton={
               <div role="status" aria-label="Memuat lokasi peta" {...stylex.props(styles.full)}>
-                <Skeleton height="100%" radius={2} />
+                <Skeleton height="100%" radius={3} />
                 <span {...stylex.props(ut.srOnly)}>Memuat lokasi peta…</span>
               </div>
             }
@@ -267,7 +270,7 @@ function PortSummary({ id, name }: { id: string; name: string }) {
   )
 }
 
-function ActiveAlarmBanner({ id }: { id: string }) {
+function ActiveAlarmBanner({ id, recovered, now }: { id: string; recovered: boolean; now: string }) {
   const alarms = useAlarms((s) => s.active)
   const role = useMe((s) => s.role)
   const alarm = alarms.find((a) => a.device === id && a.state !== 'resolved')
@@ -285,24 +288,29 @@ function ActiveAlarmBanner({ id }: { id: string }) {
 
   // Gagal ditampilkan inline di bawah status; toast + Coba lagi tetap dari watch() di alarms.ts
   const failed = pend?.status === 'failed'
-  const title = open ? 'Alarm terbuka' : alarm.suppressed ? 'Diredam pemeliharaan' : `Ditangani${alarm.ack_by ? ` oleh ${alarm.ack_by}` : ''}`
+  const by = alarm.ack_by ? ` oleh ${alarm.ack_by}` : ''
+  // Perangkat sudah Normal tapi alarm belum ditutup server: jangan tulis "Gangguan aktif (Mati)" di bawah judul Normal
+  const title = recovered ? 'Pulih, alarm belum ditutup' : open ? 'Alarm terbuka' : alarm.suppressed ? 'Diredam pemeliharaan' : `Ditangani${by}`
+  const desc = recovered
+    ? `Perangkat aktif kembali (${now}). Gangguan sebelumnya: ${alarmKindLabel(alarm.kind)}${open ? '' : alarm.suppressed ? ', diredam' : `, ditangani${by}`}.`
+    : alarm.note || `Gangguan aktif (${alarmKindLabel(alarm.kind)})`
 
   const actions = (
     <span {...stylex.props(styles.alarmActs)}>
-      {open && canEdit(role) && <Button size="sm" variant="primary" label="Tangani" onClick={handleAck} />}
-      <Button size="sm" variant="secondary" label="Buka di Alarm" href="/alarm" as={SpaLink} />
+      {open && canEdit(role) && <Button size="sm" variant="primary" label="Akui" onClick={handleAck} />}
+      <Button size="sm" variant="secondary" label="Buka di Alarm" href={`/alarm/${alarm.id}`} as={SpaLink} />
     </span>
   )
 
   return (
     <div role="region" data-pending={pend?.status} aria-label="Status alarm perangkat">
       <Banner
-        status={open ? 'error' : alarm.suppressed ? 'warning' : 'info'}
+        status={recovered ? 'info' : open ? 'error' : alarm.suppressed ? 'warning' : 'info'}
         collapsible={false}
         title={title}
         description={
           <span {...stylex.props(styles.alarmDesc)}>
-            <span>{alarm.note || `Gangguan aktif (${alarmKindLabel(alarm.kind)})`}</span>
+            <span>{desc}</span>
             {failed && <span {...stylex.props(styles.err)}>Gagal menandai ditangani: {pend?.error}</span>}
             {/* Ponsel: tombol di bawah teks; di samping, judulnya tinggal selebar beberapa huruf */}
             {phone && actions}
@@ -339,15 +347,15 @@ function Why({ d }: { d: Detail }) {
         height={200}
         marker={{ index: a.markerIndex, label: `Terdeteksi ${a.labels[a.markerIndex]}` }}
         series={[
-          { name: 'Nilai', values: a.series, tone: 'accent', label: `Nilai ${a.series[a.series.length - 1]} ${a.unit}` },
-          { name: 'Baseline', values: a.baselineSeries, tone: 'neutral', label: `Baseline ${a.baselineSeries[a.baselineSeries.length - 1]} ${a.unit}` },
+          { name: 'Nilai', values: a.series, tone: 'accent', label: `Nilai ${num(a.series[a.series.length - 1] ?? 0, 1)} ${a.unit}` },
+          { name: 'Baseline', values: a.baselineSeries, tone: 'neutral', label: `Baseline ${num(a.baselineSeries[a.baselineSeries.length - 1] ?? 0, 1)} ${a.unit}` },
         ]}
       />
       <div {...stylex.props(styles.whyBody, ut.ruleT)}>
         <div {...stylex.props(styles.whyHead, t.body)}>
           <span {...stylex.props(styles.fg)}>Kontribusi fitur ke skor</span>
           <span {...stylex.props(t.caption, styles.num, styles.muted)}>
-            Total {num(a.score, 2)}, skala 0 sampai {num(max, 2)}
+            Bar per fitur, skala 0–{num(max, 2)}
           </span>
         </div>
         <ul {...stylex.props(styles.list)}>
@@ -390,10 +398,10 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
         <div {...stylex.props(styles.metaWrap)}>
           <Meta xstyle={styles.num} items={[`${d.ports.total} port`, `${rows.length} ditampilkan`]} />
           {issueCount > 0 && (
-            <TabList role="tablist" aria-label="Saring antarmuka" value={filter} onChange={(v) => setFilter(v as 'all' | 'issue')} size="sm">
-              <Tab value="all" label="Semua" />
-              <Tab value="issue" label={`Bermasalah (${issueCount})`} />
-            </TabList>
+            <SegmentedControl label="Saring antarmuka" size="sm" value={filter} onChange={(v) => setFilter(v as 'all' | 'issue')}>
+              <SegmentedControlItem value="all" label="Semua" />
+              <SegmentedControlItem value="issue" label={`Bermasalah ${issueCount}`} />
+            </SegmentedControl>
           )}
         </div>
       }
@@ -513,9 +521,9 @@ function DetailSkeleton() {
         <Skeleton width={256} height={16} />
       </div>
       <div {...stylex.props(styles.skelGrid)}>
-        {[0, 1, 2, 3].map((i) => <Skeleton key={i} height={80} radius={0} index={i} />)}
+        {[0, 1, 2, 3].map((i) => <Skeleton key={i} height={80} radius={4} index={i} />)}
       </div>
-      <Skeleton height={192} radius={3} />
+      <Skeleton height={192} radius={4} />
       <div aria-label="Memuat tabel antarmuka" {...stylex.props(styles.skelHead)}>
         {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} height={28} index={i} />)}
       </div>
@@ -527,6 +535,7 @@ function DetailSkeleton() {
 export default function DeviceDetailPane({ id, onClose }: { id: string; onClose: () => void }) {
   const { d, missing, error, retry } = useDetail(id)
   const maint = useAlarms((s) => s.maint)
+  const ping = useLiveDevices()[id]
   const [copied, setCopied] = useState(false)
   // Konsol hanya untuk admin (server juga menolak selain admin)
   const admin = useMe((st) => st.role) === 'admin'
@@ -569,7 +578,9 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
   }
 
   const inMaint = maint.includes(id)
-  const statusTone: DeviceStatusTone = inMaint ? 'maintenance' : HEALTH_TONE[d.device.health]
+  // Status ping menang atas metrik (dummy): perangkat yang 'Mati' di daftar dan alarm tidak pernah 'Normal' di sini
+  const health: Health = ping ? (ping.status === 'down' ? 'down' : d.device.health === 'down' || d.device.health === 'unknown' ? 'online' : d.device.health) : d.device.health
+  const statusTone: DeviceStatusTone = inMaint ? 'maintenance' : HEALTH_TONE[health]
   const s = d.stats
 
   const copyIp = async () => {
@@ -597,6 +608,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
       )}
 
       <PageHeader
+        size="detail"
         title={
           <span {...stylex.props(styles.titleRow)}>
             <DeviceIcon type={d.device.type} xstyle={styles.titleIcon} />
@@ -620,18 +632,16 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
             ) : (
               <span {...stylex.props(t.caption)}>tanpa IP</span>
             )}
-            <Meta
-              // M7: lokasi boleh dua baris di ponsel (pindah utuh, bukan patah di tengah kata); H16: tanpa akhiran (salin)
-              wrapNarrow
-              xstyle={styles.subMeta}
-              items={[d.info.role, `${stripCopy(d.device.buildingName)} ${stripCopy(d.device.floorName)}`, stripCopy(d.device.room)]}
-            />
+            {/* Teks biasa yang membungkus per kata; titik pemisah menempel ke kata sebelumnya (nbsp) supaya baris baru tidak diawali '·'. H16: tanpa akhiran (salin) */}
+            <span {...stylex.props(t.caption, styles.subMeta)}>
+              {[d.info.role, `${stripCopy(d.device.buildingName)} ${stripCopy(d.device.floorName)}`, stripCopy(d.device.room)].filter(Boolean).join('\u00a0· ')}
+            </span>
           </span>
         }
         actions={toMap}
       />
 
-      <ActiveAlarmBanner id={id} />
+      <ActiveAlarmBanner id={id} recovered={!inMaint && (health === 'online' || health === 'warning')} now={STATUS_LABEL[HEALTH_TONE[health]]} />
 
       {admin && (
         <TabList role="tablist" aria-label="Bagian detail perangkat" value={tab} onChange={(v) => setTab(v as 'ringkasan' | 'konsol')}>
@@ -672,16 +682,17 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
           {
             id: 'up',
             label: 'Uptime',
-            value: d.device.health === 'down' || s.uptimeDays === 0 ? 'Mati' : `${s.uptimeDays} hari`,
-            tone: d.device.health === 'down' || s.uptimeDays === 0 ? 'negative' : 'positive',
+            value: health === 'down' || s.uptimeDays === 0 ? 'Mati' : `${num(s.uptimeDays)} hari`,
+            tone: health === 'down' || s.uptimeDays === 0 ? 'negative' : 'positive',
             note: s.uptimeDays ? `reboot terakhir ${s.lastReboot}` : 'sedang tidak merespons',
           },
         ]}
       />
 
+      {/* Perangkat mati: tidak ada pola untuk dinilai, jadi jangan tulis "Pola normal" di bawah status Mati */}
       {d.anomaly ? (
         <Why d={d} />
-      ) : (
+      ) : health !== 'down' && (
         <ListRow
           role="status"
           xstyle={styles.anomalyOk}
