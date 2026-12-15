@@ -385,7 +385,8 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
 export default function Alarms({ id }: { id?: string }) {
   const phone = usePhone()
   // Panel daftar baru lega untuk 'Terbuka 12' di xl (25,5rem); di bawahnya (tablet, desktop kecil, ponsel) kata saja
-  const segWords = phone || !useMedia('(min-width: 1280px)')
+  const roomy = useMedia('(min-width: 1280px)')
+  const segWords = phone || !roomy
   const active = useAlarms((s) => s.active)
   const ok = useAlarms((s) => s.ok)
   const now = useAlarms((s) => s.at)
