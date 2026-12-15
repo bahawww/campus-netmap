@@ -232,7 +232,7 @@ function Monitoring({ data }: { data: Data }) {
   const peakRtt = hours.reduce<HourPoint | null>((a, h) => (h.avg !== null && (!a || h.avg > a.avg!) ? h : a), null)
 
   const perBuilding = useMemo(
-    () => (ov?.buildings ?? []).filter((b) => b.total).sort((a, b) => RANKB[a.state] - RANKB[b.state] || b.issues - a.issues || a.name.localeCompare(b.name, 'id')),
+    () => (ov?.buildings ?? []).filter((b) => b.total).sort((a, b) => RANKB[a.state] - RANKB[b.state] || b.issues - a.issues || a.name.localeCompare(b.name, 'id', { numeric: true })),
     [ov],
   )
 

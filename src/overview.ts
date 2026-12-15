@@ -87,7 +87,7 @@ export function attentionList(buildings: Pick<Building, 'id' | 'name'>[], devs: 
       key: level === 'anomaly' ? score : level === 'latency' ? m?.latencyMs ?? 0 : 0,
     })
   }
-  rows.sort((a, b) => RANK[a.level] - RANK[b.level] || b.key - a.key || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+  rows.sort((a, b) => RANK[a.level] - RANK[b.level] || b.key - a.key || a.name.localeCompare(b.name, 'id', { numeric: true }) || a.id.localeCompare(b.id))
   return rows.map((r) => ({ id: r.id, name: r.name, building: r.building, level: r.level, detail: r.detail, href: r.href, action: r.action }))
 }
 

@@ -208,7 +208,7 @@ export default function Devices({ id }: { id?: string }) {
           return { id: b.id, name: b.name.trim(), total: c.total, down: c.down }
         })
         .filter((b) => b.total > 0)
-        .sort((a, b) => b.down - a.down || a.name.localeCompare(b.name)),
+        .sort((a, b) => b.down - a.down || a.name.localeCompare(b.name, 'id', { numeric: true })),
     [data, mapDevs, live],
   )
 
@@ -244,7 +244,7 @@ export default function Devices({ id }: { id?: string }) {
   const rows = filtered.sort((a, b) => {
     let cmp = 0
     if (sortBy === 'name') {
-      cmp = a.name.localeCompare(b.name)
+      cmp = a.name.localeCompare(b.name, 'id', { numeric: true })
     } else if (sortBy === 'status') {
       cmp = STATUS_RANK[a.statusTone] - STATUS_RANK[b.statusTone]
     } else if (sortBy === 'latency') {
@@ -258,7 +258,7 @@ export default function Devices({ id }: { id?: string }) {
     } else if (sortBy === 'port') {
       cmp = (a.portUse?.pct ?? -1) - (b.portUse?.pct ?? -1)
     }
-    return cmp !== 0 ? cmp * mult : a.name.localeCompare(b.name)
+    return cmp !== 0 ? cmp * mult : a.name.localeCompare(b.name, 'id', { numeric: true })
   })
 
   const warn = all.filter((d) => d.score !== null && d.score >= 0.8).length
