@@ -94,6 +94,8 @@ const s = stylex.create({
   cut: { opacity: 0.5 },
   dim: { opacity: 0.25 },
   dot: { position: 'absolute', insetBlockStart: -5, insetInlineEnd: -5, display: 'grid', placeItems: 'center', width: 18, height: 18, borderRadius: r.pill, backgroundColor: colorVars['--color-background-surface'] },
+  // Judul gedung terlipat: dua baris seimbang di dalam kartu, tanpa latar sendiri dan tanpa elipsis yang memotong kata
+  foldName: { maxWidth: '100%', fontSize: CAPTION, fontWeight: 600, textAlign: 'center', textWrap: 'balance', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' },
   name: { maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: CAPTION, fontWeight: 600, paddingInline: 2, backgroundColor: colorVars['--color-background-body'] },
   sub: { maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: MICRO, color: colorVars['--color-text-secondary'], paddingInline: 2, backgroundColor: colorVars['--color-background-body'] },
   ip: { fontFamily: 'var(--font-family-code)' },
@@ -125,7 +127,7 @@ const s = stylex.create({
   keySwatch: { display: 'inline-block', width: 8, height: 8, marginInlineEnd: 4, verticalAlign: 'middle', backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-text-secondary) 45%, transparent) 0 2px, transparent 2px 4px)', outlineWidth: 1, outlineStyle: 'solid', outlineColor: 'color-mix(in srgb, var(--color-text-secondary) 45%, transparent)' },
   barNone: { backgroundColor: colorVars['--color-border'] },
   limit: { position: 'absolute', insetInline: 0, borderTopWidth: 1, borderTopStyle: 'dashed', borderTopColor: colorVars['--color-text-secondary'] },
-  limitLabel: { position: 'absolute', insetInlineEnd: 0, bottom: 2, paddingInline: 4, fontSize: MICRO, fontStyle: 'normal', lineHeight: '14px', color: colorVars['--color-text-secondary'], backgroundColor: colorVars['--color-background-surface'], fontVariantNumeric: 'tabular-nums' },
+  limitLabel: { position: 'absolute', insetInlineEnd: 0, top: 2, paddingInline: 4, fontSize: MICRO, fontStyle: 'normal', lineHeight: '14px', color: colorVars['--color-text-secondary'], backgroundColor: colorVars['--color-background-surface'], fontVariantNumeric: 'tabular-nums' },
   axis: { display: 'flex', justifyContent: 'space-between', marginBlockStart: 4, fontSize: MICRO, color: colorVars['--color-text-secondary'], fontVariantNumeric: 'tabular-nums' },
   warn: { margin: 0, borderRadius: r.tile, paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], backgroundColor: 'color-mix(in srgb, var(--color-warning) 12%, transparent)', fontSize: CAPTION },
   warnDown: { backgroundColor: 'color-mix(in srgb, var(--color-error) 12%, transparent)' },
@@ -179,7 +181,7 @@ function FoldNode({ data }: NodeProps<Node<FoldData>>) {
       <Ports />
       {/* native: tile gedung terlipat di kanvas, bukan tombol aksi biasa */}
       <button type="button" {...stylex.props(s.folded)} aria-label={`Sorot ${data.title}: ${data.summary}${data.down ? `, ${data.down} mati` : ''}`} onClick={() => open(data.building)}>
-        <span {...stylex.props(s.name)}>{data.title}</span>
+        <span {...stylex.props(s.foldName)}>{data.title}</span>
         <span {...stylex.props(s.summary)}>{data.summary}</span>
         {data.down > 0 && <span {...stylex.props(s.badge)}>{data.down} mati</span>}
       </button>
@@ -251,7 +253,10 @@ function Camera({ at, focus, shape, box }: { at: Map<string, Placed>; focus?: st
     const zoom = Math.max(phone ? 0.75 : 0.85, Math.min(1, (el.clientWidth - 24) / width, (el.clientHeight - 70) / height))
     const f = focus ? at.get(focus) : undefined
     const cx = width * zoom > el.clientWidth - 24 && f ? f.x : left + width / 2
-    const y = f && (f.y + NODE_H) * zoom > el.clientHeight - 70 ? el.clientHeight / 2 - (f.y + BOX / 2) * zoom : 20
+    // Baris teratas mulai di bawah legenda (12 px jarak), supaya label simpul tidak tertutup pil legenda
+    const lg = el.querySelector<HTMLElement>('[data-topo-legend]')
+    const top = lg ? lg.offsetTop + lg.offsetHeight + 12 : 20
+    const y = f && (f.y + NODE_H) * zoom > el.clientHeight - top - 50 ? Math.max(top, el.clientHeight / 2 - (f.y + BOX / 2) * zoom) : top
     void rf.setViewport({ x: el.clientWidth / 2 - cx * zoom, y, zoom })
   }, [ready, shape, at, focus, box, phone, rf])
   return null
@@ -646,7 +651,7 @@ export default function TopologyTree({ data }: { data: Data }) {
               </ReactFlowProvider>
             </Act.Provider>
           )}
-          <div {...withClass('nm-material', stylex.props(mf.float, mf.pill, s.legend))}>
+          <div data-topo-legend {...stylex.props(mf.float, mf.pill, s.legend)}>
             {key('Kabel', null)}
             {wireless && key('Nirkabel baik', s.lineGood)}
             {wireless && key('Nirkabel waspada', s.lineWarn)}
