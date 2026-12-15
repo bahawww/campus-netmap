@@ -25,9 +25,7 @@ import {
 import { isOpen, useAlarms } from '../alarms'
 import { useMe } from '../collab'
 import { useDataStore } from '../dataStore'
-import { editorActions } from '../editorActions'
-import { actionKbd } from '../editorKeys'
-import { useEditor } from '../editorStore'
+import { getEditorPaletteActions, useEditRail } from '../shell/editRail'
 import { floorName } from '../dataUtil'
 import { alarmKindLabel, deviceTypeLabel, PAGES, STATUS_LABEL } from '../labels'
 import { effStatus, useLiveDevices, type St } from '../live'
@@ -108,6 +106,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
   const role = useMe((s) => s.role)
   const themeMode = useTheme((s) => s.mode)
   const cycleTheme = useTheme((s) => s.cycle)
+  const editing = useEditRail((s) => s.on || s.phone)
 
   const source = useMemo<SearchSource<PaletteItem>>(() => {
     const build = (query: string): PaletteItem[] => {
@@ -272,25 +271,24 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
       }
 
       // 6. Aksi editor (hanya saat mode edit; sama dengan menu klik-kanan, plus yang tidak bertanda menu)
-      if (useEditor.getState().editing) {
-        let n = 0
-        for (const a of editorActions()) {
-          if (!q && n >= 6) break
-          if (!a.surfaces.includes('palette') || !a.enabled() || !matches(q, [a.label, a.keywords, a.group])) continue
-          n++
-          add({
-            id: `editor:${a.id}`,
-            label: a.label,
-            group: 'Editor',
-            meta: a.group,
-            icon: icon(a.icon ?? MousePointer2),
-            shortcut: actionKbd(a),
-            run: () => {
-              close()
-              a.run()
-            },
-          })
-        }
+      void editing
+      let n = 0
+      for (const a of getEditorPaletteActions()) {
+        if (!q && n >= 6) break
+        if (!matches(q, [a.label, a.keywords, a.group])) continue
+        n++
+        add({
+          id: `editor:${a.id}`,
+          label: a.label,
+          group: 'Editor',
+          meta: a.group,
+          icon: icon(a.icon ?? MousePointer2),
+          shortcut: a.shortcut,
+          run: () => {
+            close()
+            a.run()
+          },
+        })
       }
 
       lastRef.current = out
@@ -301,7 +299,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
       bootstrap: () => build(seedRef.current),
       search: (query) => build(query),
     }
-  }, [alarms, cycleTheme, data, live, maint, role, themeMode])
+  }, [alarms, cycleTheme, data, editing, live, maint, role, themeMode])
 
   // Enter (dan klik) lewat onValueChange; Shift+Enter dicatat di input supaya bisa membuka halaman detail.
   const onValueChange = (value: string) => {

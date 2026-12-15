@@ -352,7 +352,7 @@
   --spacing-11: 2.75rem; --spacing-12: 3rem;
 }
 
-/* Palet perintah ditambatkan di atas (15vh, sama dengan PaletteFallback di Shell): kolom isian tidak melompat saat jumlah hasil berubah */
+/* Palet perintah ditambatkan di atas (15vh): kolom isian tidak melompat saat jumlah hasil berubah */
 .astryx-dialog[aria-label="Pencarian cepat"] { margin-block: 15vh auto; }
 
 /* Layar sentuh: semua ukuran kontrol Astryx 44 px (target sentuh WCAG 2.5.5). Dipasang di [data-astryx-theme], elemen yang sama

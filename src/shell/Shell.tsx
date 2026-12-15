@@ -1,5 +1,5 @@
 // Frame NetTwin di atas Astryx: AppShell + TopNav + SideNav, MobileNav otomatis di bawah lg. Revisi nav: logo (tombol ciut), judul, cari, tema, avatar di topbar; sidebar hanya menu.
-import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { Badge } from '@astryxdesign/core/Badge'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
@@ -54,29 +54,7 @@ import { usePhone } from './phone'
 import { NotificationBell } from './NotificationBell'
 import { BottomNav, isActive, subGroupFor, SubSwitch } from './BottomNav'
 import { CriticalAlarm } from './CriticalAlarm'
-
-// CommandPalette menarik yjs/editorStore: dimuat malas, di-prefetch saat idle dan saat Ctrl/Cmd+K pertama
-const loadPalette = () => import('../components/CommandPalette')
-const CommandPalette = lazy(loadPalette)
-// Selama chunk palette dimuat: kolom isian ringan berfokus, supaya ketikan tidak bocor ke pintasan peta/editor
-function PaletteFallback({ onText, onClose }: { onText: (t: string) => void; onClose: () => void }) {
-  return (
-    <div {...stylex.props(sh.overlay)}>
-      <div {...stylex.props(sh.palBox)}>
-        <input
-          // native: kolom isian fallback sementara, harus ringan selama chunk palette dimuat
-          autoFocus
-          type="search"
-          aria-label="Cari perangkat, gedung, ruangan, alarm, halaman, atau aksi"
-          placeholder="Cari halaman, perangkat, atau alarm"
-          onChange={(e) => onText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}
-          {...stylex.props(t.body, sh.palInput, sh.ring)}
-        />
-      </div>
-    </div>
-  )
-}
+import CommandPalette from '../components/CommandPalette'
 
 interface NavItem {
   href: string
@@ -598,17 +576,6 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   const phoneEditing = useEditRail((s) => s.phone) // editor ponsel punya navbar sendiri
   const railed = (onTwin ? twinCollapsed : collapsed) || editing
   const [paletteOpen, setPaletteOpen] = useState(false)
-  const preQuery = useRef('') // ketikan sebelum chunk palette siap; diteruskan ke palette
-  const [paletteMounted, setPaletteMounted] = useState(false) // chunk palette baru dipasang saat pertama dibuka
-
-  useEffect(() => {
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(() => void loadPalette())
-      return () => window.cancelIdleCallback(id)
-    }
-    const t = window.setTimeout(() => void loadPalette(), 1500)
-    return () => window.clearTimeout(t)
-  }, [])
 
   // Lebar konten berubah seketika (Astryx tidak men-tween lebar rail): MapLibre cukup diberi tahu sekali
   useEffect(() => {
@@ -638,8 +605,6 @@ export function ShellFrame({ children }: { children: ReactNode }) {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        void loadPalette()
-        setPaletteMounted(true)
         setPaletteOpen((v) => !v)
       }
     }
@@ -657,7 +622,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   }, [page])
 
   const last = normalizedCrumbs.length - 1
-  const openPalette = () => { setPaletteMounted(true); setPaletteOpen(true) }
+  const openPalette = () => setPaletteOpen(true)
   const fillTop = !!bleed && !phone
   return (
     <>
@@ -759,11 +724,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
         {!phoneEditing && <BottomNav />}
       </div>
 
-      {paletteMounted && (
-        <Suspense fallback={paletteOpen ? <PaletteFallback onText={(t) => { preQuery.current = t }} onClose={() => setPaletteOpen(false)} /> : null}>
-          <CommandPalette open={paletteOpen} onClose={() => { preQuery.current = ''; setPaletteOpen(false) }} initialQuery={() => preQuery.current} />
-        </Suspense>
-      )}
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
     </>
   )
 }
@@ -802,20 +763,6 @@ const sh = stylex.create({
   // Judul halaman ponsel: membungkus, tidak dipotong; sejajar talang konten
   phoneTitle: { minWidth: 0, overflowWrap: 'break-word', paddingInlineStart: '0.5rem' },
   showSmOnly: { display: { default: null, [bp.sm]: 'none' } },
-  overlay: { position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', backgroundColor: 'color-mix(in srgb, black 24%, transparent)', paddingInline: '1rem', paddingTop: '15vh' },
-  palBox: { width: '100%', maxWidth: '40rem', padding: '0.75rem', boxSizing: 'border-box', borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', borderColor: mat.hairline, backgroundColor: mat.card, boxShadow: mat.shadowFloat },
-  palInput: {
-    height: '2.5rem',
-    width: '100%',
-    boxSizing: 'border-box',
-    borderRadius: r.ctl,
-    borderWidth: 0,
-    backgroundColor: mat.fieldFill,
-    paddingInline: '0.75rem',
-    color: c.fg,
-    minHeight: { default: null, [bp.coarse]: '2.75rem' },
-    '::placeholder': { color: c.subtle },
-  },
   railBadge: { position: 'absolute', top: '-0.375rem', left: '0.75rem', boxShadow: '0 0 0 2px var(--color-bg)', minWidth: '1rem', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: '0.25rem', textAlign: 'center', lineHeight: '1rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
   count: { color: c.muted, fontVariantNumeric: 'tabular-nums' },
   brandBar: { boxSizing: 'border-box', display: 'flex', height: '3.25rem', flexShrink: 0, alignItems: 'center', paddingInline: '0.5rem' },

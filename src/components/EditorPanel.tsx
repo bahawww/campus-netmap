@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useEditRail } from '../shell/editRail'
+import '../editorPalette'
 import { createPortal } from 'react-dom'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { ChevronDown, ChevronUp, Layers, X } from '../icons'

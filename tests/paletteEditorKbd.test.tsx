@@ -21,6 +21,7 @@ vi.mock('../src/editorActions', async () => {
   return { editorActions: () => [{ ...fake, icon }] }
 })
 
+await import('../src/editorPalette')
 const { default: CommandPalette } = await import('../src/components/CommandPalette')
 const { ActionRow } = await import('../src/components/editor/kit')
 const { actionKbd } = await import('../src/editorKeys')
