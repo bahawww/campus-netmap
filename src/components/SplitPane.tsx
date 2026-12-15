@@ -333,7 +333,6 @@ const s = stylex.create({
     // Pilihan ala iOS: pil isian bersudut kontrol, tersisip 8 px dari tepi kolom (tanpa garis aksen kiri). Garis kiri 3 px
     // transparan dipertahankan supaya geometri siku pohon tetap.
     marginInline: '0.5rem',
-    borderRadius: r.ctl,
     borderLeftStyle: 'solid',
     borderLeftWidth: 3,
     borderLeftColor: 'transparent',
@@ -349,7 +348,8 @@ const s = stylex.create({
     outlineOffset: { default: null, ':focus-visible': -2 },
     outlineColor: { default: null, ':focus-visible': c.accent },
   },
-  optionOn: { backgroundColor: c.surfaceAccent },
+  // Sudut hanya pada baris terpilih: garis pemisah baris biasa tetap lurus (border bawah di elemen bersudut melengkung di ujungnya)
+  optionOn: { backgroundColor: c.surfaceAccent, borderRadius: r.ctl, borderBottomColor: 'transparent' },
   optionDrill: { position: 'relative', paddingRight: { default: null, [bp.maxLg]: 'calc(var(--split-x) + 1rem)' } },
   drill: { display: { default: 'block', [bp.lg]: 'none' }, position: 'absolute', insetInlineEnd: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: c.muted, pointerEvents: 'none' },
   optionOff: {
