@@ -48,7 +48,8 @@ export function Ticker({ value, children, className, xstyle }: { value: string |
 export function NumCell({ value, icon, className, xstyle }: { value: ReactNode; icon?: ReactNode; className?: string; xstyle?: stylex.StyleXStyles }) {
   return (
     <span {...withClass(className, stylex.props(s.num, xstyle))}>
-      <span data-slot="icon" {...stylex.props(s.numIcon)}>{icon}</span>
+      {/* Slot ikon hanya bila ada: slot kosong 16px menggeser garis dasar sel dari sel lain di baris yang sama */}
+      {icon && <span data-slot="icon" {...stylex.props(s.numIcon)}>{icon}</span>}
       <span>{value}</span>
     </span>
   )
