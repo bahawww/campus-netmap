@@ -214,7 +214,9 @@ const styles = stylex.create({
   mobTop: { pointerEvents: 'none', position: 'absolute', insetInline: '0.75rem', top: '0.75rem', zIndex: 6, display: 'flex', flexDirection: 'column', gap: '0.5rem' },
   mobTopTab: { right: { default: null, [bp.short]: 'calc(min(380px,55vw) + 12px)' } },
   auto: { pointerEvents: 'auto' },
-  pillBox: { pointerEvents: 'none', position: 'absolute', top: '0.75rem', zIndex: 6, display: 'flex', justifyContent: 'center', paddingInline: '0.75rem' },
+  // Rata kiri di samping panel: di tengah atas pil menutupi label gedung (GSG di tablet)
+  pillBox: { pointerEvents: 'none', position: 'absolute', top: '0.75rem', zIndex: 6, display: 'flex', justifyContent: 'flex-start', paddingInline: '0.75rem' },
+  pillBoxCenter: { justifyContent: 'center' }, // panel tersembunyi: pojok kiri dipakai tombol Panel
   insp: { pointerEvents: 'none', position: 'absolute', top: '0.75rem', right: '4rem', bottom: '9rem', zIndex: 6, display: 'flex', width: '20rem', flexDirection: 'column' },
   inspHidden: { display: 'none' },
   inspCard: { pointerEvents: 'auto', display: 'flex', maxHeight: '100%', minHeight: 0, flexDirection: 'column', overflow: 'hidden' },
@@ -701,6 +703,7 @@ function TwinBody() {
   useEffect(() => { if (editing && useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [editing])
   useEffect(() => () => { if (useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [])
   const replay = useReplay((s) => s.on)
+  const placing = usePinUi((s) => s.placing)
   const diffActive = useDiffStore((s) => !!s.active)
   const restoreLocked = useEditor((s) => s.locked) // terkunci = pemulihan tertunda; berubah bersamaan keluar mode edit, jadi tidak menambah render
   useEffect(() => { if (editing || view === 'topologi') { exitReplay(); usePinUi.getState().setPlacing(false) } }, [editing, view])
@@ -962,7 +965,7 @@ function TwinBody() {
   const edPad = inspHidden && !edPanel ? 12 : 320
   const padRight = edDesk ? (buildingId ? edPad + 56 : edPad - 12) : inspVisible ? 396 : 0 // kartu inspektor 320 + jarak 12 + pil lantai 64
   const showFollow = followId !== null && !!followed
-  const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
+  const showBottomDock = showFollow || editing || (sim && !editing) || (placing && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
 
   const mainEl = (
     <div key="main" ref={mainRef} {...stylex.props(styles.main)} style={{ viewTransitionName: 'netmap-map' }}>
@@ -1022,7 +1025,7 @@ function TwinBody() {
       )}
       {!mobile && !editing && !topo && (
         <>
-          <div {...stylex.props(styles.pillBox)} style={{ left: padLeft, right: inspVisible ? padRight : 64 }}>
+          <div {...stylex.props(styles.pillBox, side.hidden && styles.pillBoxCenter)} style={{ left: padLeft, right: inspVisible ? padRight : 64 }}>
             <TitlePill name={activeBuilding?.name ?? 'Semua gedung'} floor={activeFloor?.name.trim()} />
           </div>
           <div {...stylex.props(styles.insp, inspHidden && styles.inspHidden)}>

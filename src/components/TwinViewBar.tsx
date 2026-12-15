@@ -10,12 +10,13 @@ import { t, fw } from '../styles/ui'
 
 // Tombol kecil bersama (dipakai juga twin3dControls.tsx lewat salinan lokalnya)
 const styles = stylex.create({
+  // Pil sekunder, sama dengan aksi Kontrol 3D di atasnya
   btn: {
     height: r.ctlSmH,
-    borderRadius: r.ctl,
-    paddingInline: { default: '0.5rem', [bp.coarse]: '0.625rem' },
+    borderRadius: r.pill,
+    paddingInline: { default: '0.75rem', [bp.coarse]: '1rem' },
     color: c.fg,
-    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface2 } },
+    backgroundColor: { default: c.surface2, ':hover': { default: c.surface2, [bp.hover]: 'var(--fill-tertiary)' } },
     outlineStyle: { default: null, ':focus-visible': 'solid' },
     outlineWidth: { default: null, ':focus-visible': 2 },
     outlineColor: { default: null, ':focus-visible': c.accent },
