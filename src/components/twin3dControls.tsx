@@ -214,8 +214,8 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
   return (
     <div
       {...(mobile
-        ? withClass('nm-material', stylex.props(u.enter, t.caption, mf.float, styles.sheet))
-        : withClass(className ? `nm-material ${className}` : 'nm-material', stylex.props(t.caption, mf.float, styles.panel, xstyle)))}
+        ? stylex.props(u.enter, t.caption, mf.float, styles.sheet)
+        : withClass(className, stylex.props(t.caption, mf.float, styles.panel, xstyle)))}
       style={mobile ? undefined : style}
       role="group"
       aria-label="Kontrol 3D"

@@ -7,8 +7,9 @@ import { useEditor } from '../../editorStore'
 import { Copy, ListChecks, MoreHorizontal, RotateCw, Trash, X, type Icon } from '../../icons'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from '../../styles/app.stylex'
-import { fw, t, u, withClass } from '../../styles/ui'
+import { fw, t, u } from '../../styles/ui'
 import { ActionRow } from './kit'
+import { mf } from '../mapFloat'
 
 // Aksi pilihan yang paling sering dipakai; sumbernya registry (sama dengan menu klik-kanan)
 const QUICK: { id: string; label: string; icon: Icon; danger?: boolean }[] = [
@@ -36,7 +37,7 @@ export default function SelectionBar() {
 
   return (
     <div {...stylex.props(s.wrap)}>
-      <div role="region" aria-label="Pilihan" {...withClass('nm-map-float', stylex.props(u.enter, s.bar, t.caption))}>
+      <div role="region" aria-label="Pilihan" {...stylex.props(u.enter, mf.float, s.bar, t.caption)}>
         <div {...stylex.props(s.top)}>
           <span {...stylex.props(s.count)}><span {...stylex.props(s.badge, fw.title, t.caption)} title={`${ids.length} terpilih`}>{ids.length}<span {...stylex.props(u.srOnly)}> terpilih</span></span></span>
           {quick.map(({ id, label, icon: Ic, danger, act }) => (
