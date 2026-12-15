@@ -335,8 +335,8 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
           placeholder="Cari halaman, perangkat, atau alarm"
         />
       }
-      // Jari: petunjuk papan ketik tidak berguna; tanpa footer sama sekali supaya tidak ada strip kosong bergaris
-      footer={coarse ? undefined : (
+      // Jari: petunjuk papan ketik tidak berguna; fragmen kosong (undefined memunculkan footer bawaan Astryx)
+      footer={coarse ? <></> : (
         <CommandPaletteFooter>
           <span {...stylex.props(t.micro, s.hints)}>
             <span><Kbd keys="↑↓" /> pilih</span>

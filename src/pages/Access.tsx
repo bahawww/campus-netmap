@@ -776,10 +776,8 @@ export default function Access({ user }: { user?: string }) {
   const resetUserFilters = () => { setUserSearch(''); setUserRole('semua') }
 
   const disabledCount = users.filter((u) => u.disabled).length
-  const roleLabel = (r: Role) => {
-    // Setiap peran membawa angka (juga 0), supaya segmen seragam dan peran kosong terlihat tanpa diketuk
-    return usersState.status === 'ready' ? `${ROLE[r].label} ${users.filter((u) => u.role === r).length}` : ROLE[r].label
-  }
+  // Segmen = kata saja (seragam, muat utuh di kolom tablet 311px); jumlah per peran (juga 0) dibacakan lewat aria-label
+  const roleAria = (r: Role) => (usersState.status === 'ready' ? `${ROLE[r].label} ${users.filter((u) => u.role === r).length}` : ROLE[r].label)
   const usersHeader = (
     <>
       <div {...stylex.props(st.listHead)}>
@@ -803,11 +801,10 @@ export default function Access({ user }: { user?: string }) {
       {/* Kolom daftar sempit (tablet): kontrol bergulir mendatar, label + jumlah tetap utuh */}
       <div {...stylex.props(st.segScroll)}><div {...stylex.props(st.segMin)}>
       <SegmentedControl label="Filter peran pengguna" value={userRole} onChange={(v) => setUserRole(v as 'semua' | Role)} layout="fill">
-        {/* Total sudah di kop daftar ("7 dari 7"). Angka per peran tampil setelah daftar termuat (H24) dan hanya bila > 0,
-            supaya empat segmen muat utuh di kolom daftar tablet 311px */}
+        {/* Total sudah di kop daftar ("7 dari 7") dan di tab "Pengguna 7"; jumlah per peran di aria-label (H24: setelah termuat) */}
         <SegmentedControlItem value="semua" label="Semua" />
         {[...ROLES].reverse().map((r) => (
-          <SegmentedControlItem key={r} value={r} label={roleLabel(r)} />
+          <SegmentedControlItem key={r} value={r} label={ROLE[r].label} aria-label={roleAria(r)} />
         ))}
       </SegmentedControl>
       </div></div>
