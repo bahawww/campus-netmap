@@ -75,7 +75,6 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     }
     // Aturan pemilik: filter ponsel menyatu di halaman, tanpa lembar modal ber-scrim
     expect(src).not.toContain('BottomSheet')
-    expect(byName['src/pages/Logs.tsx'] ?? readFileSync(new URL('../src/pages/Logs.tsx', import.meta.url), 'utf8')).not.toContain('BottomSheet')
   })
 
   it('Devices dan Alarm berupa panel terbelah: /perangkat/:id dan /alarm/:id membuka halaman yang sama dengan item terpilih', () => {

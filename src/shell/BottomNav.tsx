@@ -14,13 +14,12 @@ const ITEMS: { href: string; label: string; icon: Icon; on: readonly string[] }[
   { href: '/', label: 'Ringkasan', icon: LayoutGrid, on: ['/'] },
   { href: '/pemantauan', label: 'Pemantauan', icon: Gauge, on: ['/pemantauan', '/laporan'] },
   { href: '/digital-twin', label: 'Digital twin', icon: MapIcon, on: ['/digital-twin'] },
-  { href: '/alarm', label: 'Alarm', icon: TriangleAlert, on: ['/alarm', '/log'] },
+  { href: '/alarm', label: 'Alarm', icon: TriangleAlert, on: ['/alarm'] },
   { href: '/perangkat', label: 'Perangkat', icon: Server, on: ['/perangkat'] },
 ]
 
 // Rute yang digabung di satu item navbar: sub-menu kecil menggantikan sidebar di ponsel
 const SUB_GROUPS: readonly { href: string; label: string }[][] = [
-  [{ href: '/alarm', label: 'Alarm' }, { href: '/log', label: 'Log' }],
   [{ href: '/pemantauan', label: 'Pemantauan' }, { href: '/laporan', label: 'Laporan' }],
 ]
 export const subGroupFor = (path: string) => SUB_GROUPS.find((g) => g.some((i) => isActive(path, i.href)))
@@ -58,7 +57,7 @@ export function BottomNav() {
   )
 }
 
-// Pilihan Alarm | Log dan Pemantauan | Laporan. Di luar rute gabungan tidak ada yang dirender.
+// Pilihan Pemantauan | Laporan. Di luar rute gabungan tidak ada yang dirender.
 // inset: halaman bleed tanpa padding, jadi sub-menu memberi jarak sendiri; halaman biasa sudah ber-padding
 export function SubSwitch({ inset }: { inset: boolean }) {
   const path = useRoute((s) => s.path)

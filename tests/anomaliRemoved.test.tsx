@@ -23,8 +23,8 @@ describe('Anomali tidak ada lagi di UI', () => {
     expect(screen.queryAllByRole('link', { name: /^Anomali/ })).toEqual([])
     sessionStorage.removeItem('fw.rail.narrow')
   })
-  it('halaman Alarm di ponsel tidak lagi punya sub-menu Alarm | Anomali (sekarang Alarm | Log)', () => {
-    expect(subGroupFor('/alarm')?.map((i) => i.label)).toEqual(['Alarm', 'Log'])
+  it('halaman Alarm di ponsel tidak lagi punya sub-menu Alarm | Anomali', () => {
+    expect(subGroupFor('/alarm')).toBeUndefined()
     useRoute.setState({ path: '/alarm' })
     const { container } = render(<SubSwitch inset={false} />)
     expect(container.textContent).not.toContain('Anomali')

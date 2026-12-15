@@ -8,7 +8,6 @@ import { json } from './http.ts'
 import { dataDir, db, meta, tx } from './db.ts'
 import { doc } from './doc.ts'
 import { pruneAudit } from './audit.ts'
-import { pruneLogs } from './logs.ts'
 import { isQuiet, pruneNotifications } from './notifications.ts'
 import { correlate, escalate, MAX_ESCALATIONS, onStatus } from './alarms.ts'
 import { releaseSuppressed, statusChange } from './maintenance.ts'
@@ -227,7 +226,6 @@ export function monitor(): ServerPlugin {
         db.prepare('DELETE FROM status_events WHERE seq <= (SELECT MAX(seq) FROM status_events) - ?').run(MAX_EVENTS)
         pruneAudit()
         pruneNotifications()
-        pruneLogs()
       }
       // Mode vendors: tiap putaran poll VendorHub menjadi satu putaran apply(). ok = UP, down = gagal (DOWN setelah 2 kali),
       // error/unmanaged = tidak diketahui (status dibuang, sama seperti perangkat yang tidak cocok di LibreNMS).

@@ -2,7 +2,7 @@
 // (peta, baris atas, panel terbelah tidak boleh menimpa sudut); di bawah lg sidebar tidak ada, jadi sudutnya siku.
 import { test, expect } from './fixtures'
 
-const PAGES = ['/', '/digital-twin', '/pemantauan', '/perangkat', '/alarm', '/laporan', '/log', '/akun', '/akses']
+const PAGES = ['/', '/digital-twin', '/pemantauan', '/perangkat', '/alarm', '/laporan', '/akun', '/akses']
 
 for (const path of PAGES) {
   test(`sudut area konten: ${path}`, async ({ page }) => {
