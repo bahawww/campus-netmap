@@ -200,6 +200,20 @@ function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled
   )
 }
 
+// Ponsel: logo dan nama aplikasi di kiri bilah atas (bukan nama halaman, yang sudah jadi judul h1 di halaman); ketuk = Ringkasan.
+// Nama hanya tampil bila ruang sisa di kiri cukup utuh (container query); bila bilah penuh (aksi halaman, kapsul alarm, layar 320 px)
+// tinggal logo, tidak pernah terpotong atau menimpa tombol. Nama tetap ada di aria-label.
+function PhoneBrand() {
+  return (
+    <div {...stylex.props(sh.phoneBrandBox)}>
+      <a href="/" onClick={spa} aria-label={`${PRODUCT_NAME}, ke Ringkasan`} {...stylex.props(sh.phoneBrand, sh.colorsFast, sh.ring)}>
+        <LogoMark xstyle={sh.phoneLogo} />
+        <span {...stylex.props(sh.phoneBrandName)}>{PRODUCT_NAME}</span>
+      </a>
+    </div>
+  )
+}
+
 // Cari di tengah topbar: satu tombol ke palette Ctrl K
 function TopSearch({ onOpen }: { onOpen: () => void }) {
   return (
@@ -639,7 +653,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 className="nm-material"
                 style={phone ? undefined : { padding: 0, paddingInlineEnd: 16 }}
                 heading={phone
-                  ? <span {...stylex.props(fw.title, t.body, sh.phoneTitle, sh.fg)}>{page ?? PRODUCT_NAME}</span>
+                  ? <PhoneBrand />
                   : <BrandToggle railed={railed} disabled={editing} onToggle={toggleRail} />}
                 centerContent={phone ? undefined : <TopSearch onOpen={openPalette} />}
                 startContent={(
@@ -759,7 +773,11 @@ const sh = stylex.create({
   // Petunjuk papan ketik: tidak di ponsel/tablet sentuh (tanpa papan ketik)
   hideTouch: { display: { default: null, [bp.maxMd]: 'none', [bp.coarse]: 'none' } },
   // Judul halaman ponsel: membungkus, tidak dipotong; sejajar talang konten
-  phoneTitle: { minWidth: 0, overflowWrap: 'break-word', paddingInlineStart: '0.5rem' },
+  // Lebar dasar 10rem (container tak punya lebar isi); mengecil mengikuti ruang sisa di kiri tombol kanan
+  phoneBrandBox: { width: '10rem', minWidth: 0, containerType: 'inline-size' },
+  phoneBrand: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem', borderRadius: r.ctl, paddingBlock: '0.25rem', paddingInlineStart: '0.5rem', paddingInlineEnd: '0.25rem', textDecoration: 'none', color: c.fg },
+  phoneLogo: { width: '1.5rem', height: '1.5rem', flexShrink: 0, color: c.accent },
+  phoneBrandName: { fontSize: 'var(--text-body)', lineHeight: '1.25rem', fontWeight: 600, letterSpacing: '-0.01em', whiteSpace: 'nowrap', display: { default: null, '@container (width < 9.5rem)': 'none' } },
   showSmOnly: { display: { default: null, [bp.sm]: 'none' } },
   railBadge: { position: 'absolute', top: '-0.375rem', left: '0.75rem', boxShadow: '0 0 0 2px var(--color-bg)', minWidth: '1rem', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: '0.25rem', textAlign: 'center', lineHeight: '1rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
   count: { color: c.muted, fontVariantNumeric: 'tabular-nums' },
