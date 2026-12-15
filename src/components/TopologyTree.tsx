@@ -115,8 +115,9 @@ const s = stylex.create({
   // Titik + kata, sama dengan DeviceStatus (bukan chip berwarna)
   state: { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: CAPTION, lineHeight: '24px', fontWeight: 400, color: c.muted },
   oneLine: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 },
-  cards: { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: spacingVars['--spacing-2'] },
-  card: { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], borderRadius: r.tile, backgroundColor: 'color-mix(in srgb, var(--color-text-primary) 4%, transparent)' },
+  // Ubin selebar isinya paling kecil (nilai satu baris, tidak dipotong); bila ketiganya tidak muat, ubin terakhir turun ke baris sendiri
+  cards: { display: 'flex', flexWrap: 'wrap', gap: spacingVars['--spacing-2'] },
+  card: { display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 'max-content', maxWidth: '100%', paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], borderRadius: r.tile, backgroundColor: 'color-mix(in srgb, var(--color-text-primary) 4%, transparent)' },
   // Nilai utuh, membungkus (maks. dua baris): 'Switch 12' tidak boleh terpotong jadi 'Switch…'
   // Satu baris per ubin supaya ketiga ubin setinggi; nilai utuh di title
   value: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, fontSize: 'var(--text-title)', lineHeight: 'var(--text-title--line-height)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' },
