@@ -29,6 +29,7 @@ import { FacetList, type FacetOption } from '../components/FacetList'
 import { usePhone } from '../shell/phone'
 import { retryData, useDataStore } from '../dataStore'
 import { countStatus, effStatus, useLiveDevices, type St } from '../live'
+import { isAnomalyWarn } from '../telemetry'
 import { refreshMetrics, useMetrics } from '../metrics/client'
 import { nearlyFull, portUsage, type PortUse } from '../ports'
 import { unit } from '../format'
@@ -174,7 +175,7 @@ export default function Devices({ id }: { id?: string }) {
           ? 'maintenance'
           : st === 'down'
             ? 'down'
-            : score !== null && score >= 0.8
+            : isAnomalyWarn(score)
               ? 'warning'
               : st === 'up'
                 ? 'up'
@@ -261,7 +262,7 @@ export default function Devices({ id }: { id?: string }) {
     return cmp !== 0 ? cmp * mult : a.name.localeCompare(b.name, 'id', { numeric: true })
   })
 
-  const warn = all.filter((d) => d.score !== null && d.score >= 0.8).length
+  const warn = all.filter((d) => isAnomalyWarn(d.score)).length
 
   const activeCount = (activeTypes.length ? 1 : 0) + (activeBuildings.length ? 1 : 0) + (portFilter !== 'all' ? 1 : 0)
   const phone = usePhone()

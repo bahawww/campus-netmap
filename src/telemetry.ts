@@ -163,6 +163,10 @@ export function buildTelemetrySnapshot(
   return { devices: devMap, links: linkMap, deviceUtil: devUtil, lnmsPorts, liveRtt }
 }
 
+/** Ambang skor anomali untuk status Peringatan; dipakai daftar Perangkat dan status telemetri peta/twin. */
+export const ANOMALY_WARN = 0.8
+export const isAnomalyWarn = (score: number | null | undefined): boolean => score != null && score >= ANOMALY_WARN
+
 /**
  * Status telemetri perangkat: melapis `warn` (degradasi, belum mati) di atas `effStatus`.
  * Tanpa data metrik (telemetry kosong & tidak ada RTT tinggi), hasilnya identik dengan `effStatus`.
@@ -173,8 +177,11 @@ export function deviceTelemetryStatus(
   telemetry: TelemetrySnapshot = EMPTY_TELEMETRY,
 ): DeviceTelemetryStatus {
   const base = effStatus(d, live)
-  if (base !== 'up' || d.sim) return base
+  if (base !== 'up') return base
   const m = telemetry.devices.get(d.id)
+  // Skor anomali berlaku juga untuk perangkat simulasi: aturan yang sama dengan daftar Perangkat (satu arti Peringatan)
+  if (isAnomalyWarn(m?.score)) return 'warn'
+  if (d.sim) return base
   if (m) {
     if (m.health === 'warning') return 'warn'
     if (m.latencyMs != null && Number.isFinite(m.latencyMs) && m.latencyMs >= WARN_LATENCY_MS) return 'warn'
