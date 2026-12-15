@@ -618,6 +618,9 @@ function cameraFrom(v: Partial<TwinViewState>) {
   return v.center ? { center: v.center, zoom: v.zoom, pitch: v.pitch, bearing: v.bearing } : undefined
 }
 
+// Gedung yang dipilih otomatis saat 'Edit peta' dibuka dari ringkasan kampus (null = pengguna sudah memilih gedung sendiri)
+let editAutoPick: string | null = null
+
 export default function DigitalTwin() {
   return (
     <Shell
@@ -667,7 +670,12 @@ function TwinBody() {
     if (wasEditing.current === editing) return
     wasEditing.current = editing
     if (editing) refocus('[data-editor-done] button', '[data-editor-done]')
-    else refocus(TWIN_FOCUS.edit, TWIN_FOCUS.search)
+    else {
+      // Masuk edit dari 'Semua gedung' memilih gedung pertama; Selesai mengembalikan ringkasan kampus, kecuali pengguna pindah gedung
+      if (editAutoPick && useMapStore.getState().buildingId === editAutoPick) useMapStore.getState().setBuilding('')
+      editAutoPick = null
+      refocus(TWIN_FOCUS.edit, TWIN_FOCUS.search)
+    }
   }, [editing])
   const live = useLiveDevices()
   const followId = useFollow((s) => s.id)
@@ -849,7 +857,8 @@ function TwinBody() {
   }
 
   const enterEdit = () => {
-    if (!buildingId && data.buildings[0]) useMapStore.getState().setBuilding(data.buildings[0].id)
+    editAutoPick = !buildingId && data.buildings[0] ? data.buildings[0].id : null
+    if (editAutoPick) useMapStore.getState().setBuilding(editAutoPick)
     side.setHidden(false)
     side.setSheet((s) => (s === 'peek' ? 'half' : s))
     setEditing(true)

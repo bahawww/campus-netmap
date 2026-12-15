@@ -212,7 +212,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
     focusMask: '#2C2C2E',
     sig: {
       normal: '#C7C7CC',
-      unknown: '#8E8E93',
+      unknown: '#6E6E73', // jauh lebih gelap dari Normal (grafit terang): legenda dan titik peta tidak tertukar di tema gelap
       maint: '#8A9BAD',
       warn: '#FF9F0A',
       down: '#FF453A',
