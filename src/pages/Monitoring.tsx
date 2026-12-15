@@ -1,6 +1,6 @@
 // Halaman /pemantauan: telemetri ping/RTT, dampak perangkat down, pola topologi, kejadian, dan integrasi LibreNMS.
 // Dibangun di atas primitif bersama dan token peran --color-* (PLAN.md §6, §10 Q3).
-import { usePhone } from '../shell/phone'
+import { useMedia, usePhone } from '../shell/phone'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Download, ExternalLink, MapPin } from '../icons'
 import { retryData, useDataStore, type Data } from '../dataStore'
@@ -120,6 +120,7 @@ const PATTERNS_SHOWN = 8 // pola bermasalah lebih dulu; pola normal sisanya di b
 
 const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 2 }
 
+const TONE_DOT: Record<Tone, 'success' | 'warning' | 'error' | 'neutral'> = { up: 'success', warning: 'warning', down: 'error', unknown: 'neutral', neutral: 'neutral' }
 const HEALTH_TONE: Record<Health, { tone: Tone; label: string }> = {
   // Kata status kanonis; nuansa (cabang terputus, sebagian mati) ada di h.detail / baris meta
   ok: { tone: 'up', label: STATUS_LABEL.up },
@@ -268,6 +269,7 @@ function Monitoring({ data }: { data: Data }) {
   }, [events, eventFilter])
 
   const phone = usePhone()
+  const narrow = useMedia('(width < 40rem)')
   const runExport = () => {
     setBusy(true)
     exportXlsx(data, live)
@@ -441,8 +443,9 @@ function Monitoring({ data }: { data: Data }) {
                       lead={<StatusDot variant="error" label="Mati" />}
                       title={d.name}
                       // Lokasi utuh, membungkus bila panjang (tidak dipotong)
-                      meta={[live[d.id] ? `Mati ${fmtAgo(live[d.id].since)} lalu` : 'Status manual', placeOf(d).join(' · ')].join(' · ')}
-                      trail={aff > 0 ? <><Ticker value={aff}>+{aff}</Ticker> terdampak</> : undefined}
+                      // Ponsel: "+N terdampak" masuk meta, supaya baris tidak sesak dan titik tetap sejajar nama
+                      meta={[live[d.id] ? `Mati ${fmtAgo(live[d.id].since)} lalu` : 'Status manual', narrow && aff > 0 ? `+${aff} terdampak` : '', placeOf(d).join(' · ')].filter(Boolean).join(' · ')}
+                      trail={aff > 0 && !narrow ? <><Ticker value={aff}>+{aff}</Ticker> terdampak</> : undefined}
                       href={devicePath(d.id)}
                       label={`Detail ${d.name}`}
                       after={
@@ -514,9 +517,11 @@ function Monitoring({ data }: { data: Data }) {
                         <GroupRow
                           key={p.id}
                           first={i === 0}
+                          // Pola yang sama dengan daftar lain di halaman: titik di depan, kata status abu-abu di belakang
+                          lead={<StatusDot variant={TONE_DOT[hb.tone]} label={hb.label} />}
                           title={KIND_NAME[p.kind]}
                           meta={[describe(p), h.detail].filter(Boolean).join(' · ')}
-                          trail={<StatusText tone={hb.tone} label={hb.label} />}
+                          trail={hb.label}
                         />
                       )
                     })}
