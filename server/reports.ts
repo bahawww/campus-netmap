@@ -60,7 +60,7 @@ async function telegram(text: string) {
   const token = process.env.NETMAP_TELEGRAM_TOKEN, chat = process.env.NETMAP_TELEGRAM_CHAT
   if (!token || !chat) return false
   try {
-    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: `NetTwin Kampus\n${text}` }) })
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: `Campus NetMap\n${text}` }) })
     return r.ok
   } catch { return false }
 }

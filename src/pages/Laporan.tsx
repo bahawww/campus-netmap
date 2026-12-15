@@ -671,7 +671,7 @@ export default function Laporan({ building }: { building?: string }) {
       <div {...stylex.props(styles.page, styles.inner, styles.pad)}>
         {/* Kop laporan khusus mode cetak */}
         <div {...stylex.props(u.ruleB, styles.printHead)}>
-          <p {...stylex.props(styles.printTitle, t.title, fw.title)}>Laporan SLA dan uptime NetTwin Kampus: {title}</p>
+          <p {...stylex.props(styles.printTitle, t.title, fw.title)}>Laporan SLA dan uptime Campus NetMap: {title}</p>
           <p {...stylex.props(t.caption, styles.printMeta)}>
             Periode {days} hari
             {rep ? ` (${fmtDate(rep.from)} s.d. ${fmtDate(rep.to)})` : ''}
@@ -775,7 +775,7 @@ export default function Laporan({ building }: { building?: string }) {
   )
 
   return (
-    <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Laporan', href: building ? `/laporan${search}` : undefined }, ...(building ? [{ label: selRow?.name ?? (building === CAMPUS ? 'Seluruh kampus' : building) }] : [])]} bleed="split">
+    <Shell crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Laporan', href: building ? `/laporan${search}` : undefined }, ...(building ? [{ label: selRow?.name ?? (building === CAMPUS ? 'Seluruh kampus' : building) }] : [])]} bleed="split">
       <SplitPane
         listLabel="Daftar laporan"
         detailLabel="Laporan"

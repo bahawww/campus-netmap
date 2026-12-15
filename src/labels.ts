@@ -2,7 +2,7 @@
 // Hanya untuk teks layar; ekspor, URL, dan nilai ke server tetap memakai nilai mentah.
 
 /** Nama produk tunggal: judul tab, logo, login, breadcrumb (L4). */
-export const PRODUCT_NAME = 'NetTwin Kampus'
+export const PRODUCT_NAME = 'Campus NetMap'
 
 /** Kampus di data ini. Data belum mengenal banyak kampus: pemilih kampus di sidebar hanya berisi satu pilihan. */
 export const CAMPUS = { short: 'Polines', name: 'Politeknik Negeri Semarang' } as const

@@ -117,7 +117,7 @@ export default function Account() {
   const hint = pw.pass && pw.pass.length < PW_MIN ? `Minimal ${PW_MIN} karakter. Sekarang ${pw.pass.length} karakter.` : undefined
 
   return (
-    <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akun saya' }]}>
+    <Shell crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Akun saya' }]}>
       <div {...stylex.props(st.page)}>
         <PageHeader title="Akun saya" subtitle="Profil, keamanan, dan tampilan akun Anda." />
 

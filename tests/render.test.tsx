@@ -82,11 +82,11 @@ describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
 })
 
 describe('P1 shell: header', () => {
-  it('breadcrumb mulai dari halaman (tanpa nama produk), judul tab memakai NetTwin Kampus', () => {
+  it('breadcrumb mulai dari halaman (tanpa nama produk), judul tab memakai Campus NetMap', () => {
     render(<Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm' }]}>isi</Shell>)
     const bc = screen.getByRole('navigation', { name: 'Breadcrumb' })
     expect(bc.textContent).toBe('Alarm')
-    expect(document.title).toBe('Alarm · NetTwin Kampus')
+    expect(document.title).toBe('Alarm · Campus NetMap')
   })
   it('H26: avatar membuka menu dengan Akun saya, Tema, dan Keluar', async () => {
     const { useMe } = await import('../src/collab')

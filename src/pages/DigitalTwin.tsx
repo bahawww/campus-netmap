@@ -624,7 +624,7 @@ let editAutoPick: string | null = null
 export default function DigitalTwin() {
   return (
     <Shell
-      crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Digital twin' }]}
+      crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Digital twin' }]}
       actions={<><PinSwitch /><ReplaySwitch /><SimSwitch /><ViewSwitch /></>}
       mobileActions={<><span {...stylex.props(styles.switchWide)}><ViewSwitch /></span><MapActionsMenu /></>}
       bleed

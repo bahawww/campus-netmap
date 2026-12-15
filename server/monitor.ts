@@ -66,7 +66,7 @@ function notify(line: string, log: (s: string) => void, chat = TG_CHAT) {
     const lines = outbox.get(chat)!
     outbox.delete(chat)
     const text = (lines.length > 30 ? [...lines.slice(0, 30), `… dan ${lines.length - 30} lainnya`] : lines).join('\n')
-    fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: `NetTwin Kampus\n${text}` }) })
+    fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: `Campus NetMap\n${text}` }) })
       .then((r) => { if (!r.ok) log(`netmap: Telegram ${r.status}`) }, (e) => log(`netmap: Telegram gagal: ${e}`))
   }, 30_000)
 }

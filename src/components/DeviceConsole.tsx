@@ -58,7 +58,7 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
       <section {...stylex.props(s.side)} aria-label="Diagnosis cepat">
         <div>
           <h2 {...stylex.props(s.h)}>Diagnosis cepat</h2>
-          <p {...stylex.props(s.hint)}>Perintah baca saja, dijalankan dari server NetTwin.</p>
+          <p {...stylex.props(s.hint)}>Perintah baca saja, dijalankan dari server Campus NetMap.</p>
         </div>
         <ul {...stylex.props(s.commands)}>
           {info?.commands.map((c) => (

@@ -54,14 +54,14 @@ describe('opsi A: sidebar berkelompok di desktop', () => {
     expect(screen.getByRole('link', { name: 'Perangkat, 4' }).textContent).toContain('4')
     useDataStore.setState({ data: null })
   })
-  it('revisi: satu kampus tanpa pemilih; logo di topbar dengan NetTwin Kampus dan Polines kecil', () => {
+  it('revisi: satu kampus tanpa pemilih; logo di topbar dengan Campus NetMap dan Polines kecil', () => {
     open()
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     expect(screen.queryByRole('button', { name: /^Kampus:/ })).toBeNull()
     expect(screen.queryByText('Satu-satunya kampus di data saat ini')).toBeNull()
     const banner = screen.getByRole('banner')
-    const brand = within(banner).getByRole('button', { name: 'NetTwin Kampus Polines, ciutkan sidebar' })
-    expect(brand.textContent).toBe('NetTwin KampusPolines')
+    const brand = within(banner).getByRole('button', { name: 'Campus NetMap Polines, ciutkan sidebar' })
+    expect(brand.textContent).toBe('Campus NetMapPolines')
     expect(brand.getAttribute('aria-expanded')).toBe('true')
     expect(brand.querySelector('svg path[d^="M29.6 5.4"]')).not.toBeNull() // logo Cermin Kembar
   })

@@ -81,7 +81,7 @@ describe('halaman server (login)', () => {
     expect(html).not.toContain('class="eye"')
     expect(html).not.toContain('topo-img')
     // Logo ditanam langsung (bukan /favicon.svg) supaya cache browser tidak menampilkan logo kubus lama
-    expect(html).toMatch(/<div class="brand"><svg class="brand-logo" viewBox="0 0 64 64" width="40" height="40" aria-hidden="true" focusable="false">[^]*?<\/svg><h1>NetTwin Kampus<\/h1>/)
+    expect(html).toMatch(/<div class="brand"><svg class="brand-logo" viewBox="0 0 64 64" width="40" height="40" aria-hidden="true" focusable="false">[^]*?<\/svg><h1>Campus NetMap<\/h1>/)
     expect(html).toContain('M29.6 5.4L29.6 58.6L7.75 46L7.75 18Z')
     expect(html).toContain('M34.4 5.4L56.25 18L56.25 46L34.4 58.6ZM39.86 45.3L50.79 39L50.79 25L39.86 18.7Z')
     expect(html).not.toContain('<img class="brand-logo"')
@@ -101,7 +101,7 @@ describe('halaman server (login)', () => {
     expect(html).not.toContain('backdrop-filter')
     // Atribut form & alert wajib tetap persis
     expect(html).toContain('toolname="login"')
-    expect(html).toContain('tooldescription="Sign in to NetTwin Kampus with username and password."')
+    expect(html).toContain('tooldescription="Sign in to Campus NetMap with username and password."')
     // Setelah galat: nama tetap terisi, fokus di kata sandi
     expect(html).toContain('name="user" autocomplete="username" required placeholder="mis. budi" value=""')
     expect(html).toContain('name="pass" type="password" autocomplete="current-password" autofocus required')

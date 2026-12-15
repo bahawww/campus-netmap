@@ -1,4 +1,4 @@
-// Frame NetTwin di atas Astryx: AppShell + TopNav + SideNav, MobileNav otomatis di bawah lg. Revisi nav: logo (tombol ciut), judul, cari, tema, avatar di topbar; sidebar hanya menu.
+// Frame Campus NetMap di atas Astryx: AppShell + TopNav + SideNav, MobileNav otomatis di bawah lg. Revisi nav: logo (tombol ciut), judul, cari, tema, avatar di topbar; sidebar hanya menu.
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { Badge } from '@astryxdesign/core/Badge'
@@ -218,7 +218,7 @@ function TopSearch({ onOpen }: { onOpen: () => void }) {
   )
 }
 
-// Logo NetTwin "Cermin Kembar": segi enam dibelah dua, kiri padat (gedung nyata), kanan garis (kembaran digital). Bentuknya sama dengan public/favicon.svg.
+// Logo Campus NetMap "Cermin Kembar": segi enam dibelah dua, kiri padat (gedung nyata), kanan garis (kembaran digital). Bentuknya sama dengan public/favicon.svg.
 function LogoMark({ xstyle }: { xstyle?: stylex.StyleXStyles }) {
   return (
     <svg viewBox="0 0 64 64" aria-hidden="true" {...stylex.props(xstyle)} fill="currentColor">
@@ -534,7 +534,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
   )
 }
 
-// Frame NetTwin, dipasang sekali di App untuk semua halaman ber-Shell
+// Frame Campus NetMap, dipasang sekali di App untuk semua halaman ber-Shell
 export function ShellFrame({ children }: { children: ReactNode }) {
   const [{ crumbs, bleed }, setPage] = useState<PageChrome>({ crumbs: [{ label: 'Jaringan kampus' }] })
   const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null)

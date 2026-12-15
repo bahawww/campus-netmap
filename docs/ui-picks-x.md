@@ -56,7 +56,7 @@
 
 ## Terminal web F (Konsol, tahap 1)
 - Tab "Konsol" di detail perangkat, admin saja (klien dan server). Perintah tetap: ping, ping uplink, traceroute, cek port 22/23/80/443, nama DNS balik; argv tanpa shell, IP dari data peta dan harus alamat IP sah, tiap jalankan masuk audit.
-- "Ping gateway/Traceroute ke core" di mockup diganti dengan yang benar-benar bisa dijalankan dari server NetTwin. Tidak ada shell, SSH, atau "Minta akses tulis".
+- "Ping gateway/Traceroute ke core" di mockup diganti dengan yang benar-benar bisa dijalankan dari server Campus NetMap. Tidak ada shell, SSH, atau "Minta akses tulis".
 - Traceroute memakai `tracepath` (tanpa raw socket; image memasang `iputils-tracepath`); bila tidak ada di server, keluaran mengatakannya.
 
 ## Laporan E

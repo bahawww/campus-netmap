@@ -891,14 +891,14 @@ export default function Access({ user }: { user?: string }) {
   )
 
   return (
-    <Shell crumbs={[{ label: 'NetTwin Kampus', href: '/' }, { label: 'Akses', href: user || adding ? `/akses${search}` : undefined }, ...(adding ? [{ label: 'Tambah pengguna' }] : user && onUsers ? [{ label: selUser?.name ?? user }] : [])]} bleed="split">
+    <Shell crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Akses', href: user || adding ? `/akses${search}` : undefined }, ...(adding ? [{ label: 'Tambah pengguna' }] : user && onUsers ? [{ label: selUser?.name ?? user }] : [])]} bleed="split">
       <div {...stylex.props(st.page)}>
         {/* Di layar sempit, saat detail pengguna terbuka, kop disembunyikan supaya detail (dengan tombol kembali) memenuhi layar */}
         <SplitBand hideNarrow={showDetail}>
           <PageHeader
             density="compact"
             title="Akses"
-            subtitle="Kelola siapa yang bisa masuk ke NetTwin dan apa yang boleh mereka ubah."
+            subtitle="Kelola siapa yang bisa masuk ke Campus NetMap dan apa yang boleh mereka ubah."
             // Tombol utama selalu tampil, juga di mobile dan saat daftar dimuat (M8); hanya hilang bila akun tidak berhak
             actions={usersState.status !== 'denied' && (
               <Button
