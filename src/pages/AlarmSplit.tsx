@@ -136,7 +136,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
 
   const st = alarmStatusTone(a)
   const name = a.name || a.device
-  const kids = useMemo(() => all.filter((x) => x.parent === a.id), [all, a.id])
+  const kids = useMemo(() => all.filter((x) => isKid(x, a)), [all, a])
   const parent = a.parent ? all.find((x) => x.id === a.parent) : undefined
   const open = a.state !== 'resolved'
   const feature = data?.devices.features.find((f) => f.properties.id === a.device)?.properties
@@ -283,7 +283,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
                   xstyle={styles.relRow}
                   lead={<StatusDot variant={dotOf(x)} label={dotLabel(x)} />}
                   title={x.name || x.device}
-                  meta={<Meta items={[statusText(x), FMT(x.opened)]} />}
+                  meta={<Meta wrapNarrow items={[statusText(x), FMT(x.opened)]} />}
                   trail={<span {...stylex.props(styles.rel, t.caption)}>{dur((x.resolved_at ?? now) - x.opened)}</span>}
                 />
               </li>
@@ -310,6 +310,10 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
     </div>
   )
 }
+
+// Anak alarm terbuka = yang masih terbuka; alarm lama yang sudah selesai tetap membawa parent, tapi tidak lagi terdampak sekarang.
+// Alarm induk yang sudah selesai (riwayat) menampilkan semua anaknya saat itu.
+const isKid = (x: Alarm, p: Alarm) => x.parent === p.id && (p.resolved_at != null || x.resolved_at == null)
 
 export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeader, listState, empty, loaded, listKey, onDone, onManageMaint, onClose }: {
   rows: readonly Alarm[] // daftar tab ini setelah filter
@@ -355,7 +359,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
     <div key={listKey} ref={listRef} role="listbox" aria-label="Daftar alarm" onKeyDown={nav.onKeyDown} {...stylex.props(u.fadeIn, styles.listBox)}>
       {ordered.map(({ alarm: a, child }, i) => {
         const id = String(a.id)
-        const n = all.filter((x) => x.parent === a.id).length
+        const n = all.filter((x) => isKid(x, a)).length
         const open = a.state === 'open' && !a.suppressed
         const lastChild = child && !ordered[i + 1]?.child
         const parent = child ? all.find((x) => x.id === a.parent) : undefined
