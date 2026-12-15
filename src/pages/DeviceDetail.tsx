@@ -64,7 +64,8 @@ const styles = stylex.create({
   alarmDesc: { display: 'flex', flexDirection: 'column', gap: '0.25rem' },
   whyMeta: { display: 'flex', flexDirection: 'column', alignItems: { default: 'flex-start', '@container (width >= 28rem)': 'flex-end' } },
   whyBody: { display: 'flex', flexDirection: 'column', gap: '0.75rem', paddingTop: '0.75rem' },
-  whyHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' },
+  // Ponsel: keterangan skala turun di bawah judul (bukan dua kolom sempit)
+  whyHead: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: '0.75rem', rowGap: '0.125rem' },
   list: { display: 'flex', flexDirection: 'column', gap: '0.75rem' },
   feat: {
     display: 'grid',
@@ -354,7 +355,7 @@ function Why({ d }: { d: Detail }) {
         <div {...stylex.props(styles.whyHead, t.body)}>
           <span {...stylex.props(styles.fg)}>Kontribusi fitur ke skor</span>
           <span {...stylex.props(t.caption, styles.num, styles.muted)}>
-            Total {num(a.score, 2)}, skala 0 sampai {num(max, 2)}
+            Bar per fitur, skala 0–{num(max, 2)}
           </span>
         </div>
         <ul {...stylex.props(styles.list)}>
