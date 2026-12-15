@@ -57,14 +57,18 @@ const LEVEL_DOT: Record<Level, { variant: 'error' | 'warning'; label: string }> 
 const MAX_ATTENTION = 6
 const arrow = <ArrowRight aria-hidden="true" {...stylex.props(s.icon)} />
 
+// Normal = merespons tanpa peringatan, sama dengan segmen Perangkat: normal + peringatan + mati = terpantau
+const warnOf = (ov: ReturnType<typeof useOverview>) => (ov ? ov.attention.filter((a) => a.level !== 'down').length : 0)
+const normalCounts = (ov: ReturnType<typeof useOverview>) => (ov ? { ...ov.counts, up: Math.max(0, ov.counts.up - warnOf(ov)) } : undefined)
+
 // Empat angka kepala: status live (normal, mati, peringatan) lalu isi digital twin dari denah (bukan telemetri)
 function OverviewKpis() {
   const ov = useOverview()
   const data = useDataStore((st) => st.data)
   const items = useMemo<Kpi[]>(() => {
-    const cn = ov?.counts
+    const cn = normalCounts(ov)
     const p = cn ? onlinePct(cn.up, cn.monitored) : null
-    const check = ov ? ov.attention.filter((a) => a.level !== 'down').length : 0
+    const check = warnOf(ov)
     const floors = data ? data.buildings.reduce((n, b) => n + b.floors.length, 0) : 0
     return [
       {
@@ -107,7 +111,7 @@ export function AttentionPanel({ className, xstyle }: { className?: string; xsty
   const alarmsOk = useAlarms((st) => st.ok)
   const dataErr = useDataStore((st) => st.error)
 
-  const c = ov?.counts
+  const c = normalCounts(ov)
   const attention = ov?.attention ?? []
   const [expanded, setExpanded] = useState(false)
   const shown = expanded ? attention : attention.slice(0, MAX_ATTENTION)

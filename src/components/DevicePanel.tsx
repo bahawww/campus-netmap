@@ -481,7 +481,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
         {/* Ringkasan status satu baris; chip "mati" menyaring daftar (dan peta) ke perangkat mati */}
         <div {...stylex.props(styles.summary, tx.caption)}>
-          <span>{enabled ? `${counts.up}/${counts.total} normal` : `${counts.total} perangkat · ping dimatikan`}</span>
+          <span>{enabled ? `${counts.up}/${counts.total} merespons` : `${counts.total} perangkat · ping dimatikan`}</span>
           <button
             type="button"
             // native: chip saring bergaya pil (toggle), bukan tombol aksi

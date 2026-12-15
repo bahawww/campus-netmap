@@ -211,7 +211,8 @@
   }
   .nm-band-tabs > .astryx-tab-list { margin-inline-start: calc(var(--spacing-3) * -1); }
   /* Satu bentuk kolom cari (resep bilah atas): isian tersier tanpa garis; garis aksen hanya saat fokus */
-  .astryx-text-input:has(> input[type=search]):not(:focus-within) { background-color: var(--fill-tertiary); border-color: transparent; }
+  .astryx-text-input:has(> input[type=search]) { background-color: var(--fill-tertiary); }
+  .astryx-text-input:has(> input[type=search]):not(:focus-within) { border-color: transparent; }
   /* Isi bar Peringatan = warna status Peringatan (titik status), di kedua tema */
   .astryx-progress-bar-fill[data-variant=warning] { background-color: var(--color-warning); }
   /* Pilihan peran: tombol radio di baris pertama label, bukan di tengah blok label + deskripsi */
