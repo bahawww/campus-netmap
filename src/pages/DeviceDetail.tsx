@@ -32,7 +32,7 @@ import { type Tone } from '../formwork/styles'
 import { Panel } from '../components/Panel'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { StatStrip } from '../formwork/StatStrip'
-import { authed } from '../live'
+import { authed, useLiveDevices } from '../live'
 import { useMetrics } from '../metrics/client'
 import type { DeviceDetail as Detail, Health } from '../metrics/types'
 import { nearlyFull, portUsage } from '../ports'
@@ -535,6 +535,7 @@ function DetailSkeleton() {
 export default function DeviceDetailPane({ id, onClose }: { id: string; onClose: () => void }) {
   const { d, missing, error, retry } = useDetail(id)
   const maint = useAlarms((s) => s.maint)
+  const ping = useLiveDevices()[id]
   const [copied, setCopied] = useState(false)
   // Konsol hanya untuk admin (server juga menolak selain admin)
   const admin = useMe((st) => st.role) === 'admin'
@@ -577,7 +578,9 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
   }
 
   const inMaint = maint.includes(id)
-  const statusTone: DeviceStatusTone = inMaint ? 'maintenance' : HEALTH_TONE[d.device.health]
+  // Status ping menang atas metrik (dummy): perangkat yang 'Mati' di daftar dan alarm tidak pernah 'Normal' di sini
+  const health: Health = ping ? (ping.status === 'down' ? 'down' : d.device.health === 'down' || d.device.health === 'unknown' ? 'online' : d.device.health) : d.device.health
+  const statusTone: DeviceStatusTone = inMaint ? 'maintenance' : HEALTH_TONE[health]
   const s = d.stats
 
   const copyIp = async () => {
@@ -638,7 +641,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
         actions={toMap}
       />
 
-      <ActiveAlarmBanner id={id} recovered={!inMaint && (d.device.health === 'online' || d.device.health === 'warning')} now={STATUS_LABEL[HEALTH_TONE[d.device.health]]} />
+      <ActiveAlarmBanner id={id} recovered={!inMaint && (health === 'online' || health === 'warning')} now={STATUS_LABEL[HEALTH_TONE[health]]} />
 
       {admin && (
         <TabList role="tablist" aria-label="Bagian detail perangkat" value={tab} onChange={(v) => setTab(v as 'ringkasan' | 'konsol')}>
@@ -679,8 +682,8 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
           {
             id: 'up',
             label: 'Uptime',
-            value: d.device.health === 'down' || s.uptimeDays === 0 ? 'Mati' : `${num(s.uptimeDays)} hari`,
-            tone: d.device.health === 'down' || s.uptimeDays === 0 ? 'negative' : 'positive',
+            value: health === 'down' || s.uptimeDays === 0 ? 'Mati' : `${num(s.uptimeDays)} hari`,
+            tone: health === 'down' || s.uptimeDays === 0 ? 'negative' : 'positive',
             note: s.uptimeDays ? `reboot terakhir ${s.lastReboot}` : 'sedang tidak merespons',
           },
         ]}
@@ -689,7 +692,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
       {/* Perangkat mati: tidak ada pola untuk dinilai, jadi jangan tulis "Pola normal" di bawah status Mati */}
       {d.anomaly ? (
         <Why d={d} />
-      ) : d.device.health !== 'down' && (
+      ) : health !== 'down' && (
         <ListRow
           role="status"
           xstyle={styles.anomalyOk}

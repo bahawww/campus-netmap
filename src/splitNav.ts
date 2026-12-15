@@ -79,9 +79,14 @@ export function useSplitNav({ ids, selectedId, onSelect, onOpen, onClear, listRe
     if (focus) { el.scrollIntoView({ block: 'nearest' }); return true }
     // Sinkron pilihan (mis. dibuka dari Ringkasan): 'nearest' menaruh baris tepat di bawah kepala daftar yang lengket.
     // Baris yang tidak terlihat (tertutup kepala atau di luar layar) ditengahkan; yang terlihat dibiarkan supaya daftar tidak melompat.
-    const r = el.getBoundingClientRect()
-    const hit = document.elementFromPoint(r.left + 8, r.top + r.height / 2)
-    if (!hit || !el.contains(hit)) el.scrollIntoView({ block: 'center' })
+    const hidden = () => { const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + 8, r.top + r.height / 2); return !hit || !el.contains(hit) }
+    if (!hidden()) return true
+    el.scrollIntoView({ block: 'center' })
+    // Baris berisi content-visibility:auto: tinggi baris di luar layar hanya taksiran, jadi setelah baris di sekitar target
+    // dirender posisinya bergeser. Ulangi beberapa bingkai sampai baris benar-benar terlihat.
+    let n = 0
+    const again = () => { if (++n > 4 || !el.isConnected) return; if (hidden()) el.scrollIntoView({ block: 'center' }); requestAnimationFrame(again) }
+    requestAnimationFrame(again)
     return true
   }, [listRef])
 
