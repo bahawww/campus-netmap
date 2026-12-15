@@ -384,6 +384,14 @@ function PaletteInput({ value, onText, onShift, placeholder }: { value: string; 
     synced.current = value
     ctx?.setSearch(value)
   }, [ctx, value])
+  // Hasil teratas aktif sejak buka dan tiap query baru (Astryx mengosongkan sorotan per query), jadi Enter langsung membuka hasil teratas
+  const results = ctx?.searchResults
+  const busy = ctx?.isBusy
+  const count = ctx?.selectableItems.length ?? 0
+  useEffect(() => {
+    const c = ctxRef.current
+    if (c && !busy && count > 0 && c.highlightedIndex < 0) c.setHighlightedIndex(0)
+  }, [results, busy, count])
   return (
     <CommandPaletteInput
       label="Cari perangkat, gedung, ruangan, alarm, halaman, atau aksi"
