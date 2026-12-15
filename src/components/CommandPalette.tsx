@@ -39,7 +39,7 @@ import DeviceIcon from './DeviceIcon'
 import { c } from '../styles/app.stylex'
 import { scrollInPane } from '../scrollInPane'
 import { useCoarsePointer } from '../splitNav'
-import { fw, t, u } from '../styles/ui'
+import { fw, t } from '../styles/ui'
 
 type Tone = 'success' | 'warning' | 'error' | 'accent' | 'neutral'
 
@@ -413,8 +413,8 @@ function PaletteRow({ item, isSelected }: { item: PaletteItem; isSelected: boole
     <div {...stylex.props(s.row, isSelected && s.rowSel)}>
       {a?.icon}
       <span {...stylex.props(s.col)}>
-        <span title={item.label} {...stylex.props(u.truncate, t.body, fw.title, s.fg)}>{item.label}</span>
-        {a?.meta && <span title={typeof a.meta === 'string' ? a.meta : undefined} {...stylex.props(u.truncate, t.caption, s.meta)}>{a.meta}</span>}
+        <span title={item.label} {...stylex.props(t.body, fw.title, s.fg, s.wrap)}>{item.label}</span>
+        {a?.meta && <span title={typeof a.meta === 'string' ? a.meta : undefined} {...stylex.props(t.caption, s.meta)}>{a.meta}</span>}
       </span>
       {a?.shortcut && <Kbd keys={a.shortcut} />}
       {a?.status && (
@@ -438,6 +438,8 @@ const s = stylex.create({
   rowSel: { color: c.fg },
   col: { display: 'flex', minWidth: 0, flex: 1, flexDirection: 'column' },
   fg: { color: c.fg },
-  meta: { color: c.muted, fontVariantNumeric: 'tabular-nums' },
+  wrap: { overflowWrap: 'anywhere' },
+  // Meta boleh dua baris: lokasi panjang tak dipotong di tengah kata
+  meta: { color: c.muted, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' },
   status: { display: 'flex', flexShrink: 0, alignItems: 'center', gap: '0.375rem', color: c.muted },
 })
