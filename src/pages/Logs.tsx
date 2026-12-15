@@ -81,7 +81,8 @@ function useLoad<T>(url: (() => string) | null, live: boolean, source = '') {
 }
 
 // Sumbu tanpa detik (jam.menit, plus tanggal bila bukan hari ini): tiga tanda, kiri-tengah-kanan
-const tick = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? hm.format(t) : `${day.format(t)} ${hm.format(t)}`)
+// Tanggal ditulis bila hari berganti dari tik sebelumnya (tik pertama: bila bukan hari ini)
+const tick = (t: number, prev?: number) => (new Date(t).toDateString() === new Date(prev ?? Date.now()).toDateString() ? hm.format(t) : `${day.format(t)} ${hm.format(t)}`)
 
 function Histogram({ buckets, total, from, to }: { buckets: Bucket[]; total: number; from: number; to: number }) {
   const max = Math.max(1, ...buckets.map((b) => b.error + b.warning + b.info))
@@ -101,7 +102,7 @@ function Histogram({ buckets, total, from, to }: { buckets: Bucket[]; total: num
           </span>
         ))}
       </div>
-      <div {...stylex.props(s.axis, ty.caption)} aria-hidden="true"><span>{tick(from)}</span><span>{tick((from + to) / 2)}</span><span>{tick(to)}</span></div>
+      <div {...stylex.props(s.axis, ty.caption)} aria-hidden="true"><span>{tick(from)}</span><span>{tick((from + to) / 2, from)}</span><span>{tick(to, (from + to) / 2)}</span></div>
     </figure>
   )
 }
@@ -213,6 +214,7 @@ export default function Logs() {
           subtitle="Syslog perangkat dan aktivitas pengguna di satu tempat."
           actions={<>
             <ToggleButton
+              className="nm-toggle-pill"
               label={liveOn ? 'Live aktif' : 'Live'}
               size={ctl}
               isPressed={liveOn}
@@ -255,7 +257,7 @@ export default function Logs() {
           )}
           <span {...stylex.props(s.keep)}>{at
             ? <Button size={ctl} variant="secondary" label={`Sekitar ${when(Number(at))}`} endContent={<X aria-hidden="true" size={16} />} onClick={() => setAt('')} />
-            : <DropdownMenu button={{ size: ctl, variant: 'secondary', label: span.label }} hasChevron items={RANGES.map((r) => ({ id: r.id, label: r.label, onClick: () => setRange(r.id) }))} />}</span>
+            : <DropdownMenu button={{ size: ctl, variant: 'secondary', label: span.label }} hasChevron items={RANGES.map((r) => ({ id: r.id, label: r.label, endContent: r.id === span.id ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setRange(r.id) }))} />}</span>
           {filtered && <Button size={ctl} variant="ghost" label="Bersihkan" onClick={clear} />}
           </div>
         </div>
@@ -273,7 +275,7 @@ export default function Logs() {
                     <EmptyState
                       icon={<EmptyFigure name="Terminal" label="Terminal: tidak ada log" wideOnly />}
                       title={filtered ? 'Tidak ada log yang cocok' : 'Tidak ada log pada rentang ini'}
-                      description={dev.data && !dev.data.receiver ? 'Penerima syslog belum dinyalakan (NETMAP_SYSLOG_PORT); yang tercatat hanya perangkat mati dan pulih.' : filtered ? 'Ubah tingkat, gedung, atau kata kunci.' : 'Coba rentang waktu yang lebih panjang.'}
+                      description={dev.data && !dev.data.receiver ? 'Penerima syslog belum aktif. Untuk sementara hanya perangkat mati dan pulih yang tercatat.' : filtered ? 'Ubah tingkat, gedung, atau kata kunci.' : 'Coba rentang waktu yang lebih panjang.'}
                       actions={emptyAction}
                     />
                   </div>
