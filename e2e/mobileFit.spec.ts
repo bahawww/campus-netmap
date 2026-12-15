@@ -6,6 +6,9 @@ const clipped = (s: string) => [...document.querySelectorAll(s)].flatMap((root) 
   [root, ...root.querySelectorAll('*')].filter((el) => {
     const r = el.getBoundingClientRect()
     if (!r.width || !(el as HTMLElement).innerText?.trim()) return false
+    // Baris chip filter (>3 segmen) digeser horizontal menurut spesifikasi: chip boleh keluar layar, teks di dalam chip tidak boleh terpotong
+    const inChips = el.closest('[data-chiprow]')
+    if (inChips) return el !== root && el.scrollWidth > el.clientWidth + 1
     return el.scrollWidth > el.clientWidth + 1 || r.right > innerWidth + 0.5 || r.left < -0.5
   }).map((el) => (el as HTMLElement).innerText.trim()))
 
