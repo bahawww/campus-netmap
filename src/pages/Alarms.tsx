@@ -32,6 +32,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { Table, pixel, proportional } from '@astryxdesign/core/Table'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { usePhone } from '../shell/phone'
 
 type AlarmTab = 'aktif' | 'riwayat' | 'maintenance'
 
@@ -382,6 +383,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
 }
 
 export default function Alarms({ id }: { id?: string }) {
+  const phone = usePhone()
   const active = useAlarms((s) => s.active)
   const ok = useAlarms((s) => s.ok)
   const now = useAlarms((s) => s.at)
@@ -577,7 +579,7 @@ export default function Alarms({ id }: { id?: string }) {
                       onChange={(v) => setQ(v)}
                       placeholder="Cari perangkat atau catatan"
                     />
-                    {/* Hitungan per status tetap tampil (Diredam 0 terlihat kosong); Semua tanpa angka karena sudah ada di 'N dari M' di atasnya */}
+                    {/* Hitungan per status tampil di layar lebar (Diredam 0 terlihat kosong); di ponsel kata saja supaya angka tiga digit tidak memotong label, hitungan tetap di aria-label. Semua tanpa angka karena sudah ada di 'N dari M' */}
                     <SegmentedControl label="Filter status alarm" size="sm" layout="fill" xstyle={styles.seg} value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
                       {([
                         ['semua', 'Semua', counts.semua],
@@ -585,7 +587,7 @@ export default function Alarms({ id }: { id?: string }) {
                         ['ack', 'Ditangani', ackCount],
                         ['suppressed', 'Diredam', mutedCount],
                       ] as const).map(([v, word, n]) => (
-                        <SegmentedControlItem key={v} value={v} label={v === 'semua' ? word : `${word} ${n}`} />
+                        <SegmentedControlItem key={v} value={v} label={v === 'semua' || phone ? word : `${word} ${n}`} aria-label={v === 'semua' ? word : `${word} ${n}`} />
                       ))}
                     </SegmentedControl>
                   </>

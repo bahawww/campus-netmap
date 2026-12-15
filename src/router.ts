@@ -50,7 +50,7 @@ function withPageTransition(go: () => void, toPath: string) {
     doc.querySelectorAll<HTMLElement>('[data-vt-page]').forEach((el, i) => { el.style.viewTransitionName = i === 0 ? n : '' })
     // navbar bawah ikut lapisan transisi supaya potret halaman tidak menimpanya
     const nav = doc.querySelector<HTMLElement>('[data-vt-bottomnav]')
-    if (nav) nav.style.viewTransitionName = n ? 'bottomnav' : ''
+    if (nav) { nav.style.viewTransitionName = n ? 'bottomnav' : ''; nav.toggleAttribute('data-vt-on', !!n) }
   }
   name('page')
   const t = doc.startViewTransition(() => { flushSync(go); name('page') })
