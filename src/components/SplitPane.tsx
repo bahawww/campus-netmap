@@ -350,7 +350,7 @@ const s = stylex.create({
   },
   // Sudut hanya pada baris terpilih: garis pemisah baris biasa tetap lurus (border bawah di elemen bersudut melengkung di ujungnya)
   optionOn: { backgroundColor: c.surfaceAccent, borderRadius: r.ctl, borderBottomColor: 'transparent' },
-  optionDrill: { position: 'relative', paddingRight: { default: null, [bp.maxLg]: 'calc(var(--split-x) + 1rem)' } },
+  optionDrill: { position: 'relative', paddingRight: { default: 'calc(var(--split-x) - 0.5rem)', [bp.maxLg]: 'calc(var(--split-x) + 1rem)' } },
   drill: { display: { default: 'block', [bp.lg]: 'none' }, position: 'absolute', insetInlineEnd: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: c.muted, pointerEvents: 'none' },
   optionOff: {
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
