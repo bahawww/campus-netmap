@@ -248,7 +248,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
   // Baris hilang seketika; Urungkan membuat ulang window dengan op baru
   const remove = (w: MaintWindow) => {
     const opId = maintAction({ remove: w.id })
-    const tid = toast.success(`Window "${w.title}" dihapus`, {
+    const tid = toast.success(`Jendela "${w.title}" dihapus`, {
       action: { label: 'Urungkan', onClick: () => { maintAction({ create: { title: w.title, scope: w.scope, target: w.target, start: w.start, end: w.end } }) } },
     })
     // Server menolak: toast Urungkan ditarik, tinggal toast gagal dengan Coba lagi
@@ -331,16 +331,16 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
     <div {...stylex.props(styles.col)}>
       <Panel
         title="Jadwal pemeliharaan"
-        subtitle="Selama jendela pemeliharaan aktif, alarm perangkat yang tercakup diredam dan notifikasi Telegram tidak dikirim"
+        subtitle="Selama jendela aktif, alarm perangkat tercakup diredam dan Telegram tidak dikirim."
         meta={<Meta xstyle={styles.tab} items={[`${activeCount} aktif`, `${scheduledCount} terjadwal`]} />}
       >
-        {failed.map((o) => <Banner key={o.id} status="error" title="Gagal memperbarui maintenance" description={o.error ?? ''} />)}
+        {failed.map((o) => <Banner key={o.id} status="error" title="Gagal memperbarui pemeliharaan" description={o.error ?? ''} />)}
         {rows.length === 0 ? (
           <EmptyState
             isCompact
             icon={<EmptyFigure name="Cabinet" label="Cabinet: belum ada jendela pemeliharaan" wideOnly />}
-            title="Tidak ada maintenance"
-            description="Window aktif dan terjadwal muncul di sini."
+            title="Belum ada jadwal pemeliharaan"
+            description="Jendela aktif dan terjadwal muncul di sini."
           />
         ) : (
           // D5: tabel hanya bila wadah >= 48rem; di bawahnya baris bertumpuk
@@ -540,9 +540,9 @@ export default function Alarms({ id }: { id?: string }) {
             <div role="status">
               <Banner
                 status="warning"
-                title="Window maintenance aktif"
+                title="Jendela pemeliharaan aktif"
                 description={`${activeMaintWindows.map((w) => `${w.title} (s.d. ${FMT(w.end)})`).join(', ')}${mutedCount > 0 ? `, ${mutedCount} alarm diredam` : ''}`}
-                endContent={<Button label="Kelola window" variant="secondary" onClick={() => onTab('maintenance')} />}
+                endContent={<Button label="Kelola jendela" variant="secondary" onClick={() => onTab('maintenance')} />}
               />
             </div>
           )}

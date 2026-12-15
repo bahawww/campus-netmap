@@ -63,7 +63,7 @@ const styles = stylex.create({
   // first:/last: dulu varian CSS; di sini lewat indeks langkah
   stepFirst: { '::after': { display: 'none' } },
   stepLast: { '::before': { display: 'none' } },
-  dotCell: { position: 'relative', zIndex: 10, display: 'flex', justifyContent: 'center' },
+  dotCell: { position: 'relative', zIndex: 1, display: 'flex', justifyContent: 'center' },
   stepLabel: { minWidth: 0, color: c.fg },
   time: { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: c.muted },
   dash: { color: c.subtle },
@@ -213,7 +213,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
       {!!a.suppressed && open && (
         <Banner
           status="warning"
-          title="Diredam oleh window maintenance"
+          title="Diredam oleh jendela pemeliharaan"
           description="Notifikasi Telegram tidak dikirim selama window aktif."
           endContent={<Button label="Kelola window" variant="secondary" onClick={onManageMaint} />}
         />
