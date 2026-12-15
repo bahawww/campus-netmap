@@ -777,8 +777,8 @@ export default function Access({ user }: { user?: string }) {
 
   const disabledCount = users.filter((u) => u.disabled).length
   const roleLabel = (r: Role) => {
-    const n = usersState.status === 'ready' ? users.filter((u) => u.role === r).length : 0
-    return n ? `${ROLE[r].label} ${n}` : ROLE[r].label
+    // Setiap peran membawa angka (juga 0), supaya segmen seragam dan peran kosong terlihat tanpa diketuk
+    return usersState.status === 'ready' ? `${ROLE[r].label} ${users.filter((u) => u.role === r).length}` : ROLE[r].label
   }
   const usersHeader = (
     <>

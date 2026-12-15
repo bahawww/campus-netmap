@@ -12,7 +12,7 @@ import { Copy } from '../icons'
 import { authed } from '../live'
 import { toast } from '../toast'
 import { dateTime } from '../format'
-import { c, r } from '../styles/app.stylex'
+import { bp, c, r } from '../styles/app.stylex'
 import { t, withClass } from '../styles/ui'
 
 interface Token { id: number; name: string; prefix: string; scope: 'read' | 'write'; created: number; expires: number | null; last_used: number | null }
@@ -130,7 +130,8 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
       {list && list.length === 0 && !fresh && <p {...stylex.props(t.caption, st.muted)}>Belum ada token aktif.</p>}
 
       <span {...stylex.props(st.form)}>
-        <TextInput label="Nama token" placeholder="mis. Asisten di laptop" description={`Maksimal ${NAME_MAX} karakter.`} value={name} onChange={setName} onEnter={() => void create()} width={240} status={nameErr ? { type: 'error', message: nameErr } : undefined} />
+        {/* Tanpa deskripsi: label 'Nama token' dan 'Masa berlaku' segaris; batas panjang muncul sebagai galat bila dilampaui */}
+        <span {...stylex.props(st.nameBox)}><TextInput label="Nama token" placeholder="mis. Asisten di laptop" value={name} onChange={setName} onEnter={() => void create()} width="100%" status={nameErr ? { type: 'error', message: nameErr } : undefined} /></span>
         <Selector label="Masa berlaku" variant="input" width={140} value={days} onChange={(v) => setDays(String(v))} options={DAYS} />
         {/* Sekunder: aksi utama halaman Akun tetap satu (form ganti kata sandi bisa terbuka bersamaan) */}
         <Button variant="secondary" label="Buat token" isDisabled={!name.trim() || !!nameErr || busy} onClick={() => void create()} />
@@ -146,7 +147,8 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
 const st = stylex.create({
   root: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '1rem' },
   head: { display: 'flex', alignItems: 'center', gap: '0.75rem' },
-  grow: { display: 'flex', minWidth: 0, flex: 1, flexDirection: 'column' },
+  grow: { display: 'flex', minWidth: 0, flex: 1, flexDirection: 'column', gap: '0.25rem' }, // sama dengan Row akun (labelCol)
+  nameBox: { flexBasis: { default: '100%', [bp.sm]: '15rem' }, minWidth: 0 },
   fg: { color: c.fg },
   muted: { color: c.muted },
   mono: { fontFamily: 'var(--font-mono)' },
