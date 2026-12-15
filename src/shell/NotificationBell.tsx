@@ -8,11 +8,11 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Timestamp } from '@astryxdesign/core/Timestamp'
 import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
-import { alarmAction, useAlarms } from '../alarms'
+import { alarmAction, isOpen, useAlarms } from '../alarms'
 import { useMe } from '../collab'
 import { AtSign, Bell, CheckCircle2, ChevronRight, TriangleAlert, Wrench } from '../icons'
 import { markRead, needsAction, notifTitle, snooze, startNotifications, useNotifications, type Notif } from '../notifications'
-import { navigate } from '../router'
+import { navigate, onLinkClick } from '../router'
 import { bp, r } from '../styles/app.stylex'
 import { usePhone } from './phone'
 
@@ -77,6 +77,7 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
   const active = useAlarms((st) => st.active)
   const [tab, setTab] = useState<Tab>('semua')
   const [help, setHelp] = useState(false)
+  const openAlarms = active.filter(isOpen).length
   const rows = items.filter((n) => inTab(n, tab))
   const todo = rows.filter((n) => needsAction(n, active))
   const past = rows.filter((n) => !needsAction(n, active))
@@ -95,6 +96,12 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
           {TABS.map((t) => <SegmentedControlItem key={t.value} value={t.value} label={t.label} />)}
         </SegmentedControl>
       </div>
+      {/* Alarm tidak lagi di navbar bawah ponsel; jalan pintas ke halaman Alarm selalu terlihat, tidak ikut menggulir */}
+      <a href="/alarm" onClick={(e) => { onLinkClick(e); onNavigate() }} {...stylex.props(s.allAlarms)}>
+        <TriangleAlert aria-hidden="true" {...stylex.props(s.icon, s.allIcon)} />
+        <span {...stylex.props(s.allText)}>Lihat semua alarm{openAlarms > 0 ? ` (${openAlarms} terbuka)` : ''}</span>
+        <ChevronRight aria-hidden="true" {...stylex.props(s.icon, s.allIcon)} />
+      </a>
       <div {...stylex.props(s.scroll, phone && s.scrollSheet)}>
         {!rows.length && <p {...stylex.props(s.empty)}>Belum ada notifikasi di sini.</p>}
         {todo.length > 0 && (
@@ -180,6 +187,14 @@ const s = stylex.create({
   head: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-1'] },
   h: { margin: 0, fontSize: 'var(--text-title)', lineHeight: 'var(--text-title--line-height)', fontWeight: 600, color: colorVars['--color-text-primary'], outlineStyle: 'none' },
   tabs: { paddingInline: spacingVars['--spacing-3'], paddingBottom: spacingVars['--spacing-2'] },
+  allAlarms: {
+    display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'], minHeight: 44, paddingInline: spacingVars['--spacing-3'], textDecoration: 'none',
+    borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'], color: colorVars['--color-accent'], fontWeight: 600, cursor: 'pointer',
+    backgroundColor: { default: 'transparent', ':hover': colorVars['--color-background-muted'] },
+    outlineColor: colorVars['--color-accent'], outlineOffset: -2,
+  },
+  allText: { flex: 1, minWidth: 0, overflowWrap: 'anywhere' },
+  allIcon: { marginTop: 0, color: 'inherit' },
   scroll: { overflowY: 'auto', maxHeight: 'min(440px, 60dvh)', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'] },
   scrollSheet: { flex: 1, minHeight: 0, maxHeight: 'none' },
   section: { margin: 0, paddingInline: spacingVars['--spacing-3'], paddingTop: spacingVars['--spacing-2'], paddingBottom: spacingVars['--spacing-1'], fontSize: 'var(--text-caption)', fontWeight: 600, color: colorVars['--color-text-secondary'] },

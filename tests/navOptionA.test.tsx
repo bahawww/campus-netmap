@@ -3,7 +3,7 @@
 // Opsi C khusus Digital twin: panel gedung, lantai, dan lapisan peta. Ponsel tetap memakai navigasi lama.
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
@@ -104,6 +104,18 @@ describe('ponsel: navigasi tetap seperti sebelumnya', () => {
     expect(screen.getByRole('button', { name: /^Cari cepat/ })).toBeTruthy()
     expect(screen.getAllByRole('button', { name: /Menu akun: Bahar/ })).toHaveLength(1)
     expect(screen.getByRole('navigation', { name: 'Navigasi utama ponsel' })).toBeTruthy()
+  })
+  it('navbar bawah ponsel empat item tanpa Alarm; panel lonceng punya tautan Lihat semua alarm ke /alarm', async () => {
+    const real = window.matchMedia.bind(window)
+    vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => (q === '(max-width: 1023.98px)' ? { ...real(q), matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} } as MediaQueryList : real(q)))
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    const nav = screen.getByRole('navigation', { name: 'Navigasi utama ponsel' })
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Ringkasan', 'Pemantauan', 'Digital twin', 'Perangkat'])
+    fireEvent.click(screen.getByRole('button', { name: /^Notifikasi/ }))
+    const link = await screen.findByRole('link', { name: /^Lihat semua alarm/ })
+    expect(link.getAttribute('href')).toBe('/alarm')
+    fireEvent.click(link)
+    expect(useRoute.getState().path).toBe('/alarm')
   })
   it('BottomNav dan SubSwitch tidak disentuh oleh perubahan ini', () => {
     const src = read('src/shell/BottomNav.tsx')
