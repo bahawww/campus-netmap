@@ -53,11 +53,13 @@ const s = stylex.create({
   headIcon: { width: '2rem', height: '2rem', flexShrink: 0 },
   root: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, backgroundColor: colorVars['--color-background-body'], color: colorVars['--color-text-primary'] },
   bar: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: spacingVars['--spacing-3'], rowGap: spacingVars['--spacing-2'], paddingInline: { default: spacingVars['--spacing-4'], [mq.phone]: spacingVars['--spacing-3'] }, paddingBlock: spacingVars['--spacing-2'], backgroundColor: colorVars['--color-background-surface'], borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colorVars['--color-border'] },
-  facts: { display: 'flex', flexWrap: 'wrap', columnGap: spacingVars['--spacing-3'], rowGap: 2, minWidth: 0, flexDirection: { default: 'row', [mq.phone]: 'column' }, alignSelf: { default: null, [mq.phone]: 'stretch' }, alignItems: { default: 'center', [mq.phone]: 'flex-start' } },
+  facts: { display: 'flex', flexWrap: { default: 'wrap', [mq.phone]: 'nowrap' }, columnGap: spacingVars['--spacing-3'], rowGap: 2, minWidth: 0, alignItems: 'center', whiteSpace: { default: null, [mq.phone]: 'nowrap' }, flexShrink: { default: null, [mq.phone]: 0 } },
+  // Ponsel: spotlight + fakta status dalam satu baris geser, supaya grafik tidak terdorong ke bawah lipatan
+  phoneRow: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-3'], width: '100%', overflowX: 'auto', scrollbarWidth: 'none' },
   sep: { width: 1, height: 14, backgroundColor: colorVars['--color-border'], display: { default: null, [mq.phone]: 'none' } },
   full: { width: '100%' },
   search: { width: { default: 264, [mq.phone]: '100%' } },
-  chip: { display: 'inline-flex', alignItems: 'center', gap: spacingVars['--spacing-1'], minHeight: 28, paddingInlineStart: spacingVars['--spacing-3'], paddingInlineEnd: 2, borderRadius: r.pill, backgroundColor: 'color-mix(in srgb, var(--color-accent) 12%, transparent)', color: colorVars['--color-text-primary'], fontSize: CAPTION, fontWeight: 600, minWidth: 0 },
+  chip: { display: 'inline-flex', flexShrink: 0, whiteSpace: 'nowrap', alignItems: 'center', gap: spacingVars['--spacing-1'], minHeight: 28, paddingInlineStart: spacingVars['--spacing-3'], paddingInlineEnd: 2, borderRadius: r.pill, backgroundColor: 'color-mix(in srgb, var(--color-accent) 12%, transparent)', color: colorVars['--color-text-primary'], fontSize: CAPTION, fontWeight: 600, minWidth: 0 },
   muted: { fontSize: CAPTION, color: colorVars['--color-text-secondary'], fontVariantNumeric: 'tabular-nums' },
   alert: { display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: CAPTION, fontWeight: 600, color: colorVars['--color-error'], fontVariantNumeric: 'tabular-nums' },
   alertDot: { width: 8, height: 8, borderRadius: r.pill, backgroundColor: colorVars['--color-error'] },
@@ -274,7 +276,7 @@ function ZoomButtons() {
 }
 
 // ---- Panel detail
-function Latency({ id, limit }: { id: string; limit?: number }) {
+function Latency({ id, limit, down }: { id: string; limit?: number; down?: boolean }) {
   const [rows, setRows] = useState<{ id: string; list: HourStat[] | null; hour: number }>()
   useEffect(() => {
     let live = true
@@ -290,11 +292,10 @@ function Latency({ id, limit }: { id: string; limit?: number }) {
   const top = Math.max(limit ?? 0, ...slots.map((r) => r?.avg ?? 0), 1) * 1.1
   const over = slots.filter((r) => r?.avg != null && limit && r.avg > limit).length
   const last = [...slots].reverse().find((r) => r?.avg != null)?.avg
-  const downNow = slots[23]?.up === 0
   const downHours = slots.filter((r) => r && r.up === 0).length
   return (
     <figure style={{ margin: 0 }}>
-      <figcaption {...stylex.props(s.muted)}>Latensi 24 jam{downNow ? ' · sekarang tidak merespons' : last != null ? ` · terakhir ${unit(last, 'ms')}` : ''}</figcaption>
+      <figcaption {...stylex.props(s.muted)}>Latensi 24 jam{down ? ' · sekarang tidak merespons' : last != null ? ` · terakhir ${unit(last, 'ms')}` : ''}</figcaption>
       <div {...stylex.props(s.chart)} role="img" aria-label={`Latensi per jam, 24 jam: ${over} jam di atas ambang, ${downHours} jam tidak merespons`}>
         {slots.map((r, i) => <span key={i} {...stylex.props(s.bar24, !r && s.barNone, !!r && r.up === 0 && s.barDown, !!limit && !!r?.avg && r.avg > limit && s.barOver)} style={{ height: !r ? 2 : r.up === 0 ? '100%' : `${((r.avg ?? 0) / top) * 100}%` }} />)}
         {limit ? <i {...stylex.props(s.limit)} style={{ bottom: `${(limit / top) * 100}%` }}><i {...stylex.props(s.limitLabel)}>ambang {unit(limit, 'ms')}</i></i> : null}
@@ -537,7 +538,7 @@ export default function TopologyTree({ data }: { data: Data }) {
         {tab === 'ringkasan' && (
           <>
             {stats}
-            <Latency id={selDev.id} limit={metrics.summary?.latencyTarget} />
+            <Latency id={selDev.id} limit={metrics.summary?.latencyTarget} down={dead} />
             {note && <p {...stylex.props(s.warn, tone === 'down' && s.warnDown)} role="status">{note}</p>}
             <dl {...stylex.props(s.dl)}>
               {row('IP', selDev.ip || 'tanpa IP')}
@@ -617,9 +618,11 @@ export default function TopologyTree({ data }: { data: Data }) {
               </SegmentedControl>
             </div>
             {search}
-            {spotChip || spotPick}
+            <div className="nm-scroll-fade-x" {...stylex.props(s.phoneRow)}>
+              {spotChip || spotPick}
+              {factRow}
+            </div>
             {basic}
-            {factRow}
           </>
         ) : (
           <>

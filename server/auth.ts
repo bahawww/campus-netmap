@@ -205,7 +205,7 @@ form.box .pw{position:relative;display:block}form.box .pw input{padding-right:11
 form.box .pw .reveal{position:absolute;right:4px;bottom:4px;min-height:36px;height:36px;margin:0;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--acc2);font-size:13px}
 form.box .pw .reveal:hover:not(:disabled){background:var(--hover)}
 form.box .pw-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:14px}form.box .pw-head label{margin-top:0}
-form.box .forgot{min-height:24px;margin:0;padding:2px 0;border:0;border-radius:4px;background:none;color:var(--acc2);font-size:12px}
+form.box .forgot{min-height:24px;margin:0;padding:2px 0;border:0;border-radius:4px;background:none;color:var(--acc2);font-size:13px}
 form.box .forgot:hover:not(:disabled){background:none;text-decoration:underline;text-underline-offset:3px}
 form.box .hint{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--chipadm);font-size:13px;color:var(--fg)}form.box .hint[hidden]{display:none}
 form.box label{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:14px}
@@ -242,6 +242,7 @@ details.more summary::-webkit-details-marker{display:none}details.more summary:h
 details.more .pop{position:absolute;right:0;z-index:5;margin-top:8px;width:276px;padding:14px;background:var(--pop);border-radius:14px;border:1px solid var(--line);box-shadow:var(--elev);display:flex;flex-direction:column;gap:10px;text-align:left}
 details.more .pop form{display:flex;gap:8px;margin:0}details.more .pop input{flex:1;min-width:0}
 @media(max-width:719.98px){main{padding:24px 16px 40px}main.login{padding:24px 16px calc(var(--sky)/6 + 24px)}form.box{max-width:400px;padding:28px 22px}form.box input,form.box button[type=submit]{min-height:48px}form.box .pw .reveal{height:40px;min-height:40px}.card{padding:20px 16px}.card.flush{overflow-x:auto}table{min-width:560px}details.more .pop{right:0}}
+@media(pointer:coarse){form.box .forgot{min-height:44px;margin:-10px 0;padding:10px 0}form.box .pw .reveal{height:44px;min-height:44px;bottom:2px}}
 @media(max-width:639.98px){main.login{place-items:start center;padding:48px 16px calc(var(--sky)/6 + 24px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.pulse-ring{opacity:.28;transform:none}}</style></head><body>${body}</body></html>`
 }

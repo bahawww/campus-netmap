@@ -41,7 +41,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { Table } from '@astryxdesign/core/Table'
 import { Text } from '@astryxdesign/core/Text'
-import { num, pct, unit, THIN_SP, NONE } from '../format'
+import { num, pct, relTime, unit, THIN_SP, NONE } from '../format'
 import { flatNote, hhmm } from '../availNote'
 import { Meta, Ticker } from '../components/Row'
 import { GroupList, GroupRow, KpiTiles, dash } from './dashUi'
@@ -581,7 +581,7 @@ function Monitoring({ data }: { data: Data }) {
                       lead={<StatusDot variant={up ? 'success' : 'error'} label={up ? 'Pulih' : 'Mati'} />}
                       title={`${e.name} ${up ? 'kembali normal' : 'tidak merespons'}`}
                       meta={d ? bName(d.building) : undefined}
-                      trail={<time dateTime={new Date(e.t).toISOString()} {...stylex.props(styles.time)}>{hhmm(e.t)}</time>}
+                      trail={<time dateTime={new Date(e.t).toISOString()} title={hhmm(e.t)} {...stylex.props(styles.time)}>{relTime(e.t)}</time>}
                       href={d ? devicePath(d.id) : undefined}
                     />
                   )

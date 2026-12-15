@@ -586,6 +586,22 @@ function SimPanel({ data }: { data: Data }) {
   )
 }
 
+// Mode taruh pin: bilah yang sama dengan Simulasi, supaya mode terlihat dan bisa dibatalkan (bukan tombol yang tampak mati)
+function PinPlaceBar() {
+  const placing = usePinUi((s) => s.placing), togglePlacing = usePinUi((s) => s.togglePlacing)
+  if (!placing) return null
+  return (
+    <div role="status" {...withClass('nm-material', stylex.props(u.enter, t.caption, mf.float, styles.simPanel))}>
+      <span aria-hidden="true" {...stylex.props(styles.simDot)} />
+      <span {...stylex.props(fw.title)}>Mode pin isu</span>
+      <span>Klik titik di peta untuk menaruh pin.</span>
+      <span {...stylex.props(styles.simTools)}>
+        <Button label="Batal" size="sm" variant="secondary" onClick={togglePlacing} />
+      </span>
+    </div>
+  )
+}
+
 // Pil judul di atas peta: gedung + lantai aktif (mode lihat; saat mengedit diganti bilah atas editor). Hanya label, tidak bisa diklik.
 function TitlePill({ name, floor }: { name: string; floor?: string }) {
   return (
@@ -992,6 +1008,7 @@ function TwinBody() {
           {editing && !mobile && <Suspense fallback={null}><Toolbar side="bottom" /><Hud /></Suspense>}
           {editing && mobile && edTab === null && <Suspense fallback={null}><SelectionBar /><Hud mobile /><Toolbar side="bottom" mobile /></Suspense>}
           {sim && !editing && <SimPanel data={data} />}
+          {!sim && !replay && !editing && <PinPlaceBar />}
           {replay && !editing && <ReplayBar />}
           {/* DiffBar memilih sendiri kapan tampil (banding aktif / pemulihan tertunda) supaya halaman ini tidak render ulang */}
           {!editing && <DiffBar data={data} />}

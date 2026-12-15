@@ -102,7 +102,7 @@ export function TwinViewBar({ onCapture, onGo }: {
       <div {...stylex.props(styles.wrap)}>
         <button
           type="button"
-          {...stylex.props(styles.btn, t.micro, fw.title)}
+          {...stylex.props(styles.btn, t.caption, fw.title)}
           onClick={onCopyLink}
           title="Salin URL lengkap tampilan 3D sekarang (gedung, lantai, mode, terurai, overlay, kamera)"
         >
@@ -111,7 +111,7 @@ export function TwinViewBar({ onCapture, onGo }: {
         {editable && !adding && (
           <button
             type="button"
-            {...stylex.props(styles.btn, t.micro, fw.title)}
+            {...stylex.props(styles.btn, t.caption, fw.title)}
             onClick={() => { setName(''); setAdding(true) }}
             title="Simpan tampilan sekarang sebagai preset bersama tim"
           >
@@ -130,20 +130,20 @@ export function TwinViewBar({ onCapture, onGo }: {
             placeholder={`Preset ${views.length + 1}`}
             aria-label="Nama preset tim"
             autoFocus
-            {...stylex.props(styles.input, t.micro)}
+            {...stylex.props(styles.input, t.caption)}
           />
-          <button type="submit" {...stylex.props(styles.btn, t.micro, fw.title)}>Simpan</button>
-          <button type="button" {...stylex.props(styles.btn, t.micro, fw.title)} onClick={() => setAdding(false)} aria-label="Batal simpan preset">×</button>
+          <button type="submit" {...stylex.props(styles.btn, t.caption, fw.title)}>Simpan</button>
+          <button type="button" {...stylex.props(styles.btn, t.caption, fw.title)} onClick={() => setAdding(false)} aria-label="Batal simpan preset">×</button>
         </form>
       )}
       {views.length > 0 && (
         <div {...stylex.props(styles.wrap)} role="group" aria-label="Preset tim">
-          <span {...stylex.props(t.micro, styles.muted)}>Tim:</span>
+          <span {...stylex.props(t.caption, styles.muted)}>Tim:</span>
           {views.map((v) => (
             <span key={v.id} {...stylex.props(styles.chip)}>
-              <button type="button" {...stylex.props(styles.btn, t.micro, fw.title)} onClick={() => onGo(v)} title={`Terapkan preset tim "${v.name}"`}>{v.name}</button>
+              <button type="button" {...stylex.props(styles.btn, t.caption, fw.title)} onClick={() => onGo(v)} title={`Terapkan preset tim "${v.name}"`}>{v.name}</button>
               {editable && (
-                <button type="button" {...stylex.props(styles.del, t.micro)} onClick={() => removeView(v.id)} aria-label={`Hapus preset ${v.name}`}>×</button>
+                <button type="button" {...stylex.props(styles.del, t.caption)} onClick={() => removeView(v.id)} aria-label={`Hapus preset ${v.name}`}>×</button>
               )}
             </span>
           ))}

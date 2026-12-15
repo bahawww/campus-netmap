@@ -218,7 +218,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
 
         {canEdit(role) && (
           <div {...stylex.props(s.sim, u.ruleT)}>
-            <div {...stylex.props(t.micro, fw.title, s.muted)}>Simulasi status</div>
+            <div {...stylex.props(t.caption, fw.title, s.muted)}>Simulasi status</div>
             <StatusSwitch dev={device} />
           </div>
         )}
@@ -330,7 +330,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
       )}
 
       <section {...stylex.props(u.ruleT, s.sect)}>
-        <h3 {...stylex.props(s.h3, t.micro, fw.title)}>Tersambung ({neighbors.length})</h3>
+        <h3 {...stylex.props(s.h3, t.caption, fw.title)}>Tersambung ({neighbors.length})</h3>
         {neighbors.length === 0 ? (
           <p {...stylex.props(kit.hint)}>Belum tersambung ke perangkat lain.</p>
         ) : (
