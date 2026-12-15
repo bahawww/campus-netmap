@@ -32,7 +32,7 @@ const s = stylex.create({
   page: { marginInline: 'auto', display: 'flex', maxWidth: 1440, flexDirection: 'column', gap: { default: '1.5rem', [bp.sm]: '2rem' } },
   split: { display: 'grid', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.lg]: 'minmax(0,1fr) minmax(0,24rem)' }, alignItems: 'flex-start', gap: { default: '1rem', [bp.sm]: '1.5rem' } },
   side: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '1rem', position: { default: null, [bp.lg]: 'sticky' }, top: { default: null, [bp.lg]: '1rem' } },
-  footRow: { display: 'flex', width: '100%', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
+  footEnd: { marginInlineStart: 'auto' },
 })
 
 // MapPanel (maplibre) dimuat terpisah dari chunk ringkasan; kerangka ini memakai tinggi yang sama supaya kartu tidak melompat
@@ -115,8 +115,8 @@ export function AttentionPanel({ className, xstyle }: { className?: string; xsty
   const sentence = c ? statusSentence(c, attention.length) : undefined
 
   const footer = (more > 0 || alarmsOk !== false) && c && attention.length > 0 ? (
-    <div {...stylex.props(s.footRow)}>
-      {more > 0 ? (
+    <>
+      {more > 0 && (
         <Button
           label={expanded ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${attention.length})`}
           variant="ghost"
@@ -125,9 +125,10 @@ export function AttentionPanel({ className, xstyle }: { className?: string; xsty
           aria-controls="perlu-perhatian-list"
           onClick={() => setExpanded((x) => !x)}
         />
-      ) : <span />}
-      {alarmsOk !== false && <Button label="Semua alarm" variant="ghost" size="sm" href="/alarm" as={RouterLink} endContent={arrow} />}
-    </div>
+      )}
+      {/* Langsung anak footer Panel supaya tombol ghost pertama ditarik ke tepi isi (nm-panel-foot); yang kedua rata kanan */}
+      {alarmsOk !== false && <Button label="Semua alarm" variant="ghost" size="sm" href="/alarm" as={RouterLink} endContent={arrow} xstyle={more > 0 ? s.footEnd : undefined} />}
+    </>
   ) : undefined
 
   return (
