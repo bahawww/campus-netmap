@@ -5,6 +5,11 @@ import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from './app.stylex'
 
 export const kit = stylex.create({
+  // Kolom cari: resep bilah atas (isian tersier tanpa garis, garis aksen saat fokus), satu bentuk cari di seluruh aplikasi
+  search: {
+    borderColor: { default: 'transparent', ':focus-visible': c.accent },
+    backgroundColor: 'var(--fill-tertiary)',
+  },
   // Isian native: token peran saja
   field: {
     minWidth: 0,

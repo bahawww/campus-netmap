@@ -172,8 +172,8 @@ const styles = stylex.create({
     borderRadius: r.ctl,
     borderWidth: 1,
     borderStyle: 'solid',
-    borderColor: c.border,
-    backgroundColor: c.bg,
+    borderColor: 'transparent', // bentuk cari bilah atas: isian tersier tanpa garis
+    backgroundColor: 'var(--fill-tertiary)',
     paddingInline: '0.5rem',
     outlineStyle: { default: null, ':focus-within': 'solid' },
     outlineWidth: { default: null, ':focus-within': 2 },

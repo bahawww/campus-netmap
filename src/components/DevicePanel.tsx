@@ -73,7 +73,7 @@ const styles = stylex.create({
     outlineWidth: { default: null, ':focus-visible': 2 },
     outlineColor: { default: null, ':focus-visible': c.accent },
   },
-  kbd: { pointerEvents: 'none', position: 'absolute', top: '50%', right: '0.5rem', translate: '0 -50%' },
+  kbd: { display: { default: null, '@media (pointer: coarse)': 'none' }, pointerEvents: 'none', position: 'absolute', top: '50%', right: '0.5rem', translate: '0 -50%' },
   collapse: { display: { default: 'inline-flex', '@media (width < 700px)': 'none' } },
   summary: { marginTop: '0.75rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', color: c.muted, fontVariantNumeric: 'tabular-nums' },
   down: {
@@ -354,7 +354,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               name="query"
               aria-label="Cari perangkat, IP, MAC, atau ruangan"
               {...webmcpParamProps('Search query matching device name, IP, MAC address, or room name.')}
-              {...stylex.props(kit.field, kit.input, styles.searchInput)}
+              {...stylex.props(kit.field, kit.input, kit.search, styles.searchInput)}
               type="search"
               placeholder="Cari perangkat, IP"
               aria-activedescendant={q && !inspecting && clampedIdx >= 0 ? `search-hit-${clampedIdx}` : undefined}
@@ -524,7 +524,8 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
         </div>
       )}
 
-      <div ref={bodyRef} {...withClass('nm-scroll-fade-y', stylex.props(styles.body))}>
+      {/* Detail perangkat tanpa pudar tepi: tombol utama 'Buka halaman perangkat' tidak boleh tampil bergradien di tepi bawah */}
+      <div ref={bodyRef} {...withClass(inspecting && selectedDevice ? undefined : 'nm-scroll-fade-y', stylex.props(styles.body))}>
         {inspecting && selectedDevice ? (
           <DeviceDetail
             device={selectedDevice}
