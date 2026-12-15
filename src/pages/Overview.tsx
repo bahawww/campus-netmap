@@ -30,8 +30,10 @@ const s = stylex.create({
   icon: { width: '1rem', height: '1rem', flexShrink: 0 },
   col3: { display: 'flex', flexDirection: 'column', gap: '0.75rem' },
   page: { marginInline: 'auto', display: 'flex', maxWidth: 1440, flexDirection: 'column', gap: { default: '1.5rem', [bp.sm]: '2rem' } },
-  split: { display: 'grid', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.lg]: 'minmax(0,1fr) minmax(0,24rem)' }, alignItems: 'flex-start', gap: { default: '1rem', [bp.sm]: '1.5rem' } },
+  split: { display: 'grid', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.lg]: 'minmax(0,1fr) minmax(0,24rem)' }, alignItems: 'flex-start', gap: { default: '0.75rem', [bp.sm]: '1.5rem' } },
   side: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '1rem', position: { default: null, [bp.lg]: 'sticky' }, top: { default: null, [bp.lg]: '1rem' } },
+  // Kaki kartu memotong ::after area sentuh: di ponsel tombol kompak diberi tinggi 44 sungguhan
+  footBtn: { minHeight: { default: null, [bp.maxLg]: '2.75rem' } },
   footEnd: { marginInlineStart: { default: null, '@media (min-width: 40rem)': 'auto' } }, // ponsel: kaki kartu space-between (tokens.css)
 })
 
@@ -125,13 +127,14 @@ export function AttentionPanel({ className, xstyle }: { className?: string; xsty
           label={expanded ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${attention.length})`}
           variant="ghost"
           size="sm"
+          xstyle={s.footBtn}
           aria-expanded={expanded}
           aria-controls="perlu-perhatian-list"
           onClick={() => setExpanded((x) => !x)}
         />
       )}
       {/* Langsung anak footer Panel supaya tombol ghost pertama ditarik ke tepi isi (nm-panel-foot); yang kedua rata kanan */}
-      {alarmsOk !== false && <Button label="Semua alarm" variant="ghost" size="sm" href="/alarm" as={RouterLink} endContent={arrow} xstyle={more > 0 ? s.footEnd : undefined} />}
+      {alarmsOk !== false && <Button label="Semua alarm" variant="ghost" size="sm" href="/alarm" as={RouterLink} endContent={arrow} xstyle={more > 0 ? [s.footBtn, s.footEnd] : s.footBtn} />}
     </>
   ) : undefined
 

@@ -20,6 +20,7 @@ import { bp, c, r } from '../styles/app.stylex'
 import { fw, t, u, withClass } from '../styles/ui'
 import { ListSkeleton, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { PageHeader } from '../components/PageHeader'
+import { SubSwitch } from '../shell/BottomNav'
 import { DayGrid, DayLegend } from '../components/DayGrid'
 import { ReportSchedule } from '../components/ReportSchedule'
 import { Panel } from '../components/Panel'
@@ -567,13 +568,16 @@ export default function Laporan({ building }: { building?: string }) {
     </SegmentedControl>
   )
   const band = (
-    <PageHeader
-      density="compact"
-      xstyle={styles.noPrintFlex}
-      title="Laporan"
-      subtitle={`SLA, uptime, dan ekspor dokumen jaringan kampus.${rep ? ` Target uptime ${pct(rep.target, 1)}.` : ''}`}
-      actions={periodSeg}
-    />
+    <>
+      <PageHeader
+        density="compact"
+        xstyle={styles.noPrintFlex}
+        title="Laporan"
+        subtitle={`SLA, uptime, dan ekspor dokumen jaringan kampus.${rep ? ` Target uptime ${pct(rep.target, 1)}.` : ''}`}
+        actions={periodSeg}
+      />
+      <SubSwitch />
+    </>
   )
 
   const listHeader = (

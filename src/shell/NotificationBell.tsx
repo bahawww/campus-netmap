@@ -16,6 +16,7 @@ import { markRead, needsAction, notifTitle, snooze, startNotifications, useNotif
 import { navigate, onLinkClick } from '../router'
 import { bp, r } from '../styles/app.stylex'
 import { usePhone } from './phone'
+import { ChipRow } from '../components/ChipRow'
 
 export const canAck = () => { const r = useMe.getState().role; return r === 'editor' || r === 'admin' }
 export const openMap = (n: Notif) => navigate(n.device ? `/digital-twin?node=${encodeURIComponent(n.device)}` : '/alarm')
@@ -27,8 +28,8 @@ const TABS: { value: Tab; label: string }[] = [{ value: 'semua', label: 'Semua' 
 const inTab = (n: Notif, t: Tab) => t === 'semua' || n.kind === t
 
 // Baris pertama membawa aksi lengkap; baris berikutnya hanya Akui (ketuk judul membuka peta), supaya popover bukan dinding pil
-function ActionRow({ n, onNavigate, phone, full }: { n: Notif; onNavigate: () => void; phone: boolean; full: boolean }) {
-  const size = phone ? 'lg' : 'sm'
+function ActionRow({ n, onNavigate, full }: { n: Notif; onNavigate: () => void; full: boolean }) {
+  const size = 'sm'
   const ack = canAck() && n.alarm_id !== null
   return (
     <li {...stylex.props(s.action)}>
@@ -102,9 +103,11 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
       </div>
       <div {...stylex.props(s.tabs)}>
         {/* Tanpa angka per tab: jumlah riwayat ('Alarm 18') bertabrakan dengan lencana alarm terbuka di menu samping */}
-        <SegmentedControl label="Jenis notifikasi" size={phone ? 'lg' : 'sm'} layout="fill" value={tab} onChange={(v) => setTab(v as Tab)}>
-          {TABS.map((t) => <SegmentedControlItem key={t.value} value={t.value} label={t.label} />)}
-        </SegmentedControl>
+        {phone ? <ChipRow label="Jenis notifikasi" value={tab} onChange={setTab} chips={TABS} /> : (
+          <SegmentedControl label="Jenis notifikasi" size="sm" layout="fill" value={tab} onChange={(v) => setTab(v as Tab)}>
+            {TABS.map((t) => <SegmentedControlItem key={t.value} value={t.value} label={t.label} />)}
+          </SegmentedControl>
+        )}
       </div>
       {!phone && allLink}
       <div {...stylex.props(s.scroll, phone && s.scrollSheet)}>
@@ -112,7 +115,7 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
         {todo.length > 0 && (
           <>
             <h3 {...stylex.props(s.section)}>Perlu tindakan</h3>
-            <ul {...stylex.props(s.list)}>{todo.map((n, i) => <ActionRow key={n.id} n={n} full={i === 0} phone={phone} onNavigate={onNavigate} />)}</ul>
+            <ul {...stylex.props(s.list)}>{todo.map((n, i) => <ActionRow key={n.id} n={n} full={i === 0} onNavigate={onNavigate} />)}</ul>
           </>
         )}
         {past.length > 0 && (
@@ -190,7 +193,7 @@ const s = stylex.create({
   },
   panel: { display: 'flex', flexDirection: 'column', minHeight: 0 },
   sheet: { height: '100%' },
-  head: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-1'] },
+  head: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-1'] },
   h: { margin: 0, fontSize: 'var(--text-title)', lineHeight: 'var(--text-title--line-height)', fontWeight: 600, color: colorVars['--color-text-primary'], outlineStyle: 'none' },
   tabs: { paddingInline: spacingVars['--spacing-3'], paddingBottom: spacingVars['--spacing-2'] },
   allAlarms: {
@@ -231,7 +234,7 @@ const s = stylex.create({
   dot: { display: 'inline-block', width: 6, height: 6, marginLeft: 6, borderRadius: 999, verticalAlign: 'middle', backgroundColor: colorVars['--color-accent'] },
   time: { flexShrink: 0, fontSize: 'var(--text-caption)', color: colorVars['--color-text-secondary'] },
   meta: { fontSize: 'var(--text-caption)', color: colorVars['--color-text-secondary'], overflowWrap: 'anywhere' },
-  buttons: { display: 'flex', flexWrap: 'wrap', gap: spacingVars['--spacing-1'], marginTop: spacingVars['--spacing-1'] },
+  buttons: { display: 'flex', flexWrap: 'wrap', gap: spacingVars['--spacing-2'], marginTop: spacingVars['--spacing-1'] },
   foot: { borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'], paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-1'] },
   channels: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: spacingVars['--spacing-3'], fontSize: 'var(--text-caption)', color: colorVars['--color-text-secondary'] },
   help: { margin: 0, paddingBottom: spacingVars['--spacing-2'], fontSize: 'var(--text-caption)', color: colorVars['--color-text-secondary'], overflowWrap: 'anywhere' },

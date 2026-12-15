@@ -25,6 +25,7 @@ import { ListRow } from '../components/Row'
 import { ListSkeleton, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { PanelSkeleton } from '../components/Skeletons'
 import { DataState } from '../components/DataState'
+import { ChipRow } from '../components/ChipRow'
 import { FacetList, type FacetOption } from '../components/FacetList'
 import { usePhone } from '../shell/phone'
 import { retryData, useDataStore } from '../dataStore'
@@ -350,7 +351,7 @@ export default function Devices({ id }: { id?: string }) {
         type="search"
         label="Cari hostname, IP, atau lokasi"
         isLabelHidden
-        startIcon={<Search aria-hidden="true" size={16} />}
+        startIcon={<Search aria-hidden="true" size={phone ? 20 : 16} />}
         hasClear
         enterKeyHint="search"
         placeholder="Cari hostname, IP, atau lokasi"
@@ -358,11 +359,21 @@ export default function Devices({ id }: { id?: string }) {
         onChange={setQ}
         onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() } }}
       />
-      <SegmentedControl label="Saring status" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm" layout="fill" xstyle={styles.seg}>
-        {segments.map((v) => (
-          <SegmentedControlItem key={v} value={v} label={v === 'all' ? FILTER_LABEL[v] : `${FILTER_LABEL[v]} ${statusCount[v]}`} />
-        ))}
-      </SegmentedControl>
+      {phone ? (
+        // Ponsel: 4-5 status > 3 segmen, jadi baris chip yang digeser; hitungan jadi teks di dalam chip
+        <ChipRow
+          label="Saring status"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          chips={segments.map((v) => ({ value: v, label: v === 'all' ? FILTER_LABEL[v] : `${FILTER_LABEL[v]} ${statusCount[v]}` }))}
+        />
+      ) : (
+        <SegmentedControl label="Saring status" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm" layout="fill" xstyle={styles.seg}>
+          {segments.map((v) => (
+            <SegmentedControlItem key={v} value={v} label={v === 'all' ? FILTER_LABEL[v] : `${FILTER_LABEL[v]} ${statusCount[v]}`} />
+          ))}
+        </SegmentedControl>
+      )}
       <div {...stylex.props(styles.chips)}>
         {phone ? (
           <Button ref={filterBtn} size="md" variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} aria-expanded={sheetOpen} aria-controls="perangkat-filter" icon={<SlidersHorizontal aria-hidden="true" size={16} />} onClick={() => setSheetOpen(!sheetOpen)} />
@@ -457,7 +468,7 @@ export default function Devices({ id }: { id?: string }) {
   ) : (
     <div ref={listRef} role="listbox" aria-label="Daftar perangkat" onKeyDown={nav.onKeyDown} {...stylex.props(u.fadeIn)}>
       {rows.map((d) => (
-        <SplitOption key={d.id} id={d.id} href={hrefOf(d.id)} selected={d.id === id} tabbable={d.id === nav.tabbableId}>
+        <SplitOption key={d.id} id={d.id} href={hrefOf(d.id)} selected={d.id === id} tabbable={d.id === nav.tabbableId} twoLine>
           <ListRow
             lead={<DeviceIcon type={d.type} />}
             title={d.name}

@@ -1,4 +1,4 @@
-// Mengunci angka spesifikasi UI ponsel: navbar bawah 64 + inset aman, indikator aktif 56 x 32, ikon 24, label >= 12 (>= 11 di < 360),
+// Mengunci angka spesifikasi UI ponsel: navbar bawah 64 + inset aman, indikator aktif 56 x 32, ikon 24, label >= 12 di semua lebar ("Pemantauan" 12 px muat di sel 80 px pada 320),
 // header 56, satu H1 per halaman, dan tidak ada isi yang tertutup navbar. Angka dibaca dari DOM sungguhan (isMobile + hasTouch).
 import { test, expect } from './fixtures'
 
@@ -55,7 +55,7 @@ for (const width of [320, 375, 414]) {
       expect(m.hasOn, `item aktif ${at}`).toBe(!['/alarm', '/akses', '/akun'].includes(route)) // Alarm lewat lonceng; Akses dan Akun lewat avatar
       expect([m.indW, m.indH], `indikator 56x32 ${at}`).toEqual([56, 32])
       expect([m.svgW, m.svgH], `ikon 24 ${at}`).toEqual([24, 24])
-      for (const px of m.labelPx) expect(px, `label ${at}`).toBeGreaterThanOrEqual(width < 360 ? 11 : 12)
+      for (const px of m.labelPx) expect(px, `label ${at}`).toBeGreaterThanOrEqual(12)
       expect(m.labelClipped, `label utuh ${at}`).toBe(0)
       expect(m.headerH, `header 56 ${at}`).toBe(56)
       expect(m.h1, `satu H1 ${at}`).toBe(1)

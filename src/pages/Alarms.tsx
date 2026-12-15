@@ -10,6 +10,7 @@ import * as stylex from '@stylexjs/stylex'
 import { bp, c } from '../styles/app.stylex'
 import { fw, t, u, withClass } from '../styles/ui'
 import { PageHeader } from '../components/PageHeader'
+import { ChipRow } from '../components/ChipRow'
 import { ListRow, Meta, Ticker } from '../components/Row'
 import { ListSkeleton, SplitBand } from '../components/SplitPane'
 import { DataState } from '../components/DataState'
@@ -497,6 +498,13 @@ export default function Alarms({ id }: { id?: string }) {
     else setTab(t)
   }
 
+  const triageOptions = [
+    ['semua', 'Semua', counts.semua],
+    ['open', 'Terbuka', openRootCount],
+    ['ack', 'Ditangani', ackCount],
+    ['suppressed', 'Diredam', mutedCount],
+  ] as const
+
   const split = {
     all,
     selectedId,
@@ -584,16 +592,21 @@ export default function Alarms({ id }: { id?: string }) {
                       placeholder="Cari perangkat atau catatan"
                     />
                     {/* Hitungan per status tampil di layar lebar (Diredam 0 terlihat kosong); di ponsel kata saja supaya angka tiga digit tidak memotong label, hitungan tetap di aria-label. Semua tanpa angka karena sudah ada di 'N dari M' */}
-                    <SegmentedControl label="Filter status alarm" size="sm" layout="fill" xstyle={styles.seg} value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
-                      {([
-                        ['semua', 'Semua', counts.semua],
-                        ['open', 'Terbuka', openRootCount],
-                        ['ack', 'Ditangani', ackCount],
-                        ['suppressed', 'Diredam', mutedCount],
-                      ] as const).map(([v, word, n]) => (
-                        <SegmentedControlItem key={v} value={v} label={v === 'semua' || segWords ? word : `${word} ${n}`} aria-label={v === 'semua' ? word : `${word} ${n}`} />
-                      ))}
-                    </SegmentedControl>
+                    {phone ? (
+                      // Ponsel: 4 filter > 3 segmen, jadi baris chip yang digeser; hitungan jadi teks di dalam chip
+                      <ChipRow
+                        label="Filter status alarm"
+                        value={statusFilter}
+                        onChange={setStatusFilter}
+                        chips={triageOptions.map(([v, word, n]) => ({ value: v, label: v === 'semua' ? word : `${word} ${n}` }))}
+                      />
+                    ) : (
+                      <SegmentedControl label="Filter status alarm" size="sm" layout="fill" xstyle={styles.seg} value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
+                        {triageOptions.map(([v, word, n]) => (
+                          <SegmentedControlItem key={v} value={v} label={v === 'semua' || segWords ? word : `${word} ${n}`} aria-label={v === 'semua' ? word : `${word} ${n}`} />
+                        ))}
+                      </SegmentedControl>
+                    )}
                   </>
                 }
                 listState={

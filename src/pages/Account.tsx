@@ -136,7 +136,7 @@ export default function Account() {
           <Section title="Keamanan">
             <Row label="Kata sandi" desc="Terpasang. Menggantinya mengeluarkan semua sesi.">
               <span ref={gantiRef} data-pending={sending ? 'pending' : undefined}>
-                <Button variant="secondary" label={open ? 'Tutup' : 'Ganti'} aria-expanded={open} aria-controls="ganti-sandi" onClick={() => (open ? closeForm() : openForm())} />
+                <Button variant="secondary" label={open ? 'Tutup' : 'Ganti'} xstyle={st.hit} aria-expanded={open} aria-controls="ganti-sandi" onClick={() => (open ? closeForm() : openForm())} />
               </span>
             </Row>
             {/* Selalu terpasang (tool WebMCP change_password); tersembunyi sampai dibuka */}
@@ -158,8 +158,8 @@ export default function Account() {
                 {errs.form && <Banner status="error" title={errs.form} />}
                 <div {...stylex.props(st.actions)}>
                   {/* Aktif hanya bila ketiga isian valid (H25) */}
-                  <Button type="submit" variant="primary" label="Ganti kata sandi" isDisabled={!pwValid} />
-                  <Button variant="ghost" label="Batal" onClick={closeForm} />
+                  <Button type="submit" variant="primary" label="Ganti kata sandi" xstyle={st.primary} isDisabled={!pwValid} />
+                  <Button variant="ghost" label="Batal" xstyle={st.hit} onClick={closeForm} />
                 </div>
               </form>
             </div>
@@ -175,7 +175,7 @@ export default function Account() {
               <span {...stylex.props(st.locked, t.body)}><Lock aria-hidden="true" size={16} {...stylex.props(st.noShrink)} /><span {...stylex.props(st.mono)}>@{username || '…'}</span></span>
             </Row>
             <Row label="Peran dan izin" desc={role ? `${ROLE[role].label}, ${allowed} dari ${PERMS.length} izin. Diubah oleh admin di halaman Akses.` : 'Diubah oleh admin di halaman Akses.'}>
-              <Button variant="secondary" label={permsOpen ? 'Sembunyikan' : 'Lihat izin'} aria-expanded={permsOpen} onClick={() => setPermsOpen((v) => !v)} />
+              <Button variant="secondary" xstyle={st.hit} label={permsOpen ? 'Sembunyikan' : 'Lihat izin'} aria-expanded={permsOpen} onClick={() => setPermsOpen((v) => !v)} />
             </Row>
             {permsOpen && (
               <ul {...stylex.props(st.perms)}>
@@ -197,7 +197,7 @@ export default function Account() {
                   <span {...stylex.props(t.body, st.fg)}>Kelola pengguna dan peran</span>
                   <span {...stylex.props(t.caption, st.muted)}>Tambah akun, ubah peran, dan lihat log aktivitas.</span>
                 </span>
-                <ChevronRight aria-hidden="true" size={16} {...stylex.props(st.noShrink, st.muted)} />
+                <ChevronRight aria-hidden="true" size={20} {...stylex.props(st.noShrink, st.muted)} />
               </a>
             )}
           </Section>
@@ -258,6 +258,8 @@ function Row({ label, desc, block, children }: { label?: string; desc?: string; 
 }
 
 const st = stylex.create({
+  hit: { minHeight: { default: null, [bp.coarse]: '2.75rem' } },
+  primary: { minHeight: { default: null, [mq.phone]: '3rem' } },
   skel: { display: 'inline-flex', overflow: 'hidden', borderRadius: r.pill },
   page: { display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%' },
   // Ponsel: kontrol Astryx setinggi 44px walau pointer tidak terdeteksi kasar (target sentuh WCAG 2.5.5)
@@ -279,7 +281,7 @@ const st = stylex.create({
   noShrink: { flexShrink: 0 },
   okIcon: { color: c.success },
   form: { display: 'flex', maxWidth: '28rem', flexDirection: 'column', gap: '1rem' },
-  actions: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
+  actions: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }, // jarak antar tombol >= 8
   // Tanpa display: atribut hidden harus tetap menyembunyikannya
   pwPanel: { paddingBlock: '1rem', paddingInlineEnd: '1rem', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: c.hairline },
   section: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
@@ -301,7 +303,7 @@ const st = stylex.create({
     justifyContent: 'space-between',
     columnGap: '1rem',
     rowGap: '0.5rem',
-    minHeight: '3rem',
+    minHeight: { default: '3rem', [mq.phone]: '3.5rem' },
     paddingBlock: '0.75rem',
     paddingInlineEnd: '1rem',
     borderTopWidth: { default: 1, ':first-child': 0 },

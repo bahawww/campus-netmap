@@ -184,7 +184,7 @@ export function SplitEmpty({ figure, label, title, description }: { figure: Figu
 // Baris daftar: tautan sungguhan (bisa dibuka di tab baru) berperan option. Tabindex berjalan (roving) dari useSplitNav;
 // content-visibility membuat daftar panjang (500 alarm) murah tanpa virtualisasi, dan fokus/gulir tetap bekerja.
 // tree: anak di bawah induk (mis. alarm terdampak), siku garis rambut di indentasi 20px. Lead baris = titik 8px rata kiri.
-export function SplitOption({ id, href, selected, tabbable, rule, pending, tree, children, className, xstyle }: {
+export function SplitOption({ id, href, selected, tabbable, rule, pending, tree, twoLine, children, className, xstyle }: {
   id: string
   href: string
   selected: boolean
@@ -192,6 +192,7 @@ export function SplitOption({ id, href, selected, tabbable, rule, pending, tree,
   rule?: stylex.StyleXStyles // warna garis kiri saat tidak terpilih (mis. status alarm)
   pending?: string // status op tertunda (data-pending): garis putus = belum dikonfirmasi server
   tree?: 'mid' | 'last'
+  twoLine?: boolean // judul + meta: baris ponsel min 72 (satu baris min 56)
   children: ReactNode
   className?: string
   xstyle?: stylex.StyleXStyles
@@ -213,12 +214,13 @@ export function SplitOption({ id, href, selected, tabbable, rule, pending, tree,
         // tepi isi = --split-x + 1px di kotak padding setelah garis kiri 3px); garis datar 12px berhenti ~4px sebelum titik anak (indentasi 20px).
         tree ? [tree === 'mid' ? u.treeMid : u.treeLast, s.optionTree] : s.optionFlat, // isi mulai tepat di --split-x setelah garis kiri 3px
         s.optionDrill,
+        twoLine && s.optionTwo,
         xstyle,
       ))}
     >
       {children}
       {/* Layar sempit: baris membuka halaman detail, jadi diberi chevron seperti daftar iOS (Akun) */}
-      <ChevronRight aria-hidden="true" size={16} {...stylex.props(s.drill)} />
+      <ChevronRight aria-hidden="true" size={20} {...stylex.props(s.drill)} />
     </a>
   )
 }
@@ -342,14 +344,14 @@ const s = stylex.create({
   hint: { display: 'flex', alignItems: 'center', gap: '0.375rem' },
   option: {
     display: 'block',
-    minHeight: '2.75rem',
+    minHeight: { default: '2.75rem', [bp.maxLg]: '3.5rem' },
     // Pilihan ala iOS: pil isian bersudut kontrol, tersisip 8 px dari tepi kolom (tanpa garis aksen kiri). Garis kiri 3 px
     // transparan dipertahankan supaya geometri siku pohon tetap.
     marginInline: '0.5rem',
     borderLeftStyle: 'solid',
     borderLeftWidth: 3,
     borderLeftColor: 'transparent',
-    paddingBlock: '0.625rem',
+    paddingBlock: { default: '0.625rem', [bp.maxLg]: '0.75rem' },
     paddingRight: 'calc(var(--split-x) - 0.5rem)',
     transitionProperty: 'background-color',
     transitionDuration: motion.fast,
@@ -363,8 +365,9 @@ const s = stylex.create({
   },
   // Sudut hanya pada baris terpilih: garis pemisah baris biasa tetap lurus (border bawah di elemen bersudut melengkung di ujungnya)
   optionOn: { backgroundColor: c.surfaceAccent, borderRadius: r.ctl, borderBottomColor: 'transparent' },
-  optionDrill: { position: 'relative', paddingRight: { default: 'calc(var(--split-x) - 0.5rem)', [bp.maxLg]: 'calc(var(--split-x) + 1rem)' } },
-  drill: { display: { default: 'block', [bp.lg]: 'none' }, position: 'absolute', insetInlineEnd: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: c.muted, pointerEvents: 'none' },
+  optionDrill: { position: 'relative', paddingRight: { default: 'calc(var(--split-x) - 0.5rem)', [bp.maxLg]: 'calc(var(--split-x) + 1.25rem)' } },
+  optionTwo: { minHeight: { default: null, [bp.maxLg]: '4.5rem' } },
+  drill: { display: { default: 'block', [bp.lg]: 'none' }, position: 'absolute', insetInlineEnd: '0.5rem', top: '50%', transform: 'translateY(-50%)', color: c.muted, pointerEvents: 'none' },
   optionOff: {
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
   },

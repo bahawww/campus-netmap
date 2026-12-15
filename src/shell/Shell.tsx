@@ -265,6 +265,7 @@ const menu = stylex.create({
     backgroundColor: { default: null, ':hover': colorVars['--color-background-muted'] },
     outlineColor: colorVars['--color-accent'],
   },
+  ico: { width: { default: '1rem', [bp.maxLg]: '1.5rem' }, height: { default: '1rem', [bp.maxLg]: '1.5rem' }, flexShrink: 0 },
   theme: { justifyContent: 'space-between', backgroundColor: 'transparent' },
   rule: { borderWidth: 0, borderTopWidth: 1, borderTopStyle: 'solid', borderColor: colorVars['--color-border'], marginBlock: spacingVars['--spacing-1'], marginInline: 0 },
 })
@@ -302,8 +303,8 @@ function UserBlock() {
             {roleLabel && <Badge label={roleLabel} />}
           </div>
           <hr {...stylex.props(menu.rule)} />
-          {link('/akun', 'Akun saya', <UserRound aria-hidden="true" {...stylex.props(sh.sz16)} />)}
-          {role === 'admin' && link('/akses', 'Akses', <Users aria-hidden="true" {...stylex.props(sh.sz16)} />)}
+          {link('/akun', 'Akun saya', <UserRound aria-hidden="true" {...stylex.props(menu.ico)} />)}
+          {role === 'admin' && link('/akses', 'Akses', <Users aria-hidden="true" {...stylex.props(menu.ico)} />)}
           <div {...stylex.props(menu.item, menu.theme)}>
             <span>Tema</span>
             <SegmentedControl label="Tema" value={mode} onChange={(m) => setMode(m as ThemeMode)} size="sm">
@@ -314,7 +315,7 @@ function UserBlock() {
             </SegmentedControl>
           </div>
           <hr {...stylex.props(menu.rule)} />
-          <a href="/logout" {...stylex.props(menu.item)}><LogOut aria-hidden="true" {...stylex.props(sh.sz16)} />Keluar</a>
+          <a href="/logout" {...stylex.props(menu.item)}><LogOut aria-hidden="true" {...stylex.props(menu.ico)} />Keluar</a>
         </div>
       )}
     >
@@ -757,10 +758,10 @@ const sh = stylex.create({
   hideTouch: { display: { default: null, [bp.maxMd]: 'none', [bp.coarse]: 'none' } },
   // Judul halaman ponsel: membungkus, tidak dipotong; sejajar talang konten
   // Lebar dasar 10rem (container tak punya lebar isi); mengecil mengikuti ruang sisa di kiri tombol kanan
-  phoneBrandBox: { width: '12rem', flexShrink: 1, minWidth: 0, containerType: 'inline-size' },
+  phoneBrandBox: { flex: '1 1 0%', minWidth: 0, containerType: 'inline-size' },
   phoneBrand: { display: 'inline-flex', alignItems: 'center', gap: '0.5rem', boxSizing: 'border-box', minHeight: '2.75rem', minWidth: '2.75rem', maxWidth: '100%', borderRadius: r.ctl, paddingInlineStart: 0, paddingInlineEnd: '0.25rem', textDecoration: 'none', color: c.fg },
   phoneLogo: { width: '1.75rem', height: '1.75rem', flexShrink: 0, color: c.accent },
-  phoneBrandName: { fontSize: '1.0625rem', lineHeight: '1.375rem', fontWeight: 600, letterSpacing: '-0.01em', whiteSpace: 'nowrap', display: { default: null, '@container (width < 12rem)': 'none' } },
+  phoneBrandName: { fontSize: '1.0625rem', lineHeight: '1.375rem', fontWeight: 600, letterSpacing: '-0.01em', whiteSpace: 'nowrap', display: { default: null, '@container (width < 10.5rem)': 'none' } },
   showSmOnly: { display: { default: null, [bp.sm]: 'none' } },
   railBadge: { position: 'absolute', top: '-0.375rem', left: '0.75rem', boxShadow: '0 0 0 2px var(--color-bg)', minWidth: '1rem', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: '0.25rem', textAlign: 'center', lineHeight: '1rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
   count: { color: c.muted, fontVariantNumeric: 'tabular-nums' },

@@ -71,7 +71,7 @@ const styles = stylex.create({
   underlineHover: { textDecorationLine: { default: null, ':hover': { default: null, [bp.hover]: 'underline' } } },
   // Kontrol segmen tidak boleh menyusut: label terpilih ("24 jam") terpotong bila wadahnya menyempit
   range: { display: 'flex', flexShrink: 0 },
-  grid: { display: 'grid', alignItems: 'stretch', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' }, gap: { default: '1rem', [bp.sm]: '1.5rem' } },
+  grid: { display: 'grid', alignItems: 'stretch', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' }, gap: { default: '0.75rem', [bp.sm]: '1.5rem' } },
   span7: { gridColumn: { default: null, [bp.xl]: 'span 7 / span 7' } },
   span5: { gridColumn: { default: null, [bp.xl]: 'span 5 / span 5' } },
 })

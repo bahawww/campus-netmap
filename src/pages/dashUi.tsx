@@ -155,7 +155,7 @@ const g = stylex.create({
     display: 'flex',
     minWidth: 0,
     flex: 1,
-    minHeight: '2.75rem',
+    minHeight: { default: '2.75rem', [bp.maxLg]: '3.5rem' }, // ponsel: baris daftar min 56
     alignItems: 'center',
     gap: '0.75rem',
     borderRadius: r.ctl,
@@ -181,5 +181,5 @@ const g = stylex.create({
   title: { color: c.fg, overflowWrap: 'anywhere' },
   meta: { color: c.muted, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' },
   trail: { flexShrink: 0, textAlign: 'right', color: c.muted, fontVariantNumeric: 'tabular-nums' },
-  chev: { flexShrink: 0, color: c.subtle },
+  chev: { flexShrink: 0, color: c.subtle, width: { default: null, [bp.maxLg]: '1.25rem' }, height: { default: null, [bp.maxLg]: '1.25rem' } },
 })

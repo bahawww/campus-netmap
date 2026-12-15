@@ -84,7 +84,7 @@
   --material-filter: saturate(180%) blur(24px);
   --bar-bg: var(--color-background-surface);
   /* Indikator tab aktif: aksen 14% (terang) / 22% (gelap) */
-  --nav-ind: color-mix(in srgb, var(--color-accent) light-dark(14%, 22%), transparent);
+  --nav-ind: light-dark(color-mix(in srgb, var(--color-accent) 14%, transparent), color-mix(in srgb, var(--color-accent) 22%, transparent));
   --bar-blur: var(--material-filter);
 
   /* Isian netral ala iOS: trek kontrol bersegmen, kolom cari, tombol sekunder */
@@ -412,7 +412,14 @@
   .astryx-text-input > input { align-self: stretch; height: auto; margin-block: -1px; }
 }
 /* Panel ponsel (lonceng) di layar lebar tanpa pointer kasar: kontrol md 44, lg 48 */
-.nm-phone-ctl { --size-element-md: 44px; --size-element-lg: 48px; }
+.nm-phone-ctl { --size-element-sm: 36px; --size-element-md: 44px; --size-element-lg: 48px; }
+/* Ponsel tanpa pointer kasar: tombol Astryx di panel ponsel tetap berarea sentuh 46 (sama dengan aturan coarse di bawah) */
+@media (width < 64rem) {
+  .nm-phone-ctl .astryx-button { position: relative; }
+  .nm-phone-ctl .astryx-button::after { content: ""; position: absolute; inset: min(0px, calc((100% - 46px) / 2)) min(0px, calc((100% - 46px) / 2)); }
+}
+/* Pegangan lembar bawah Astryx: 32x4 radius 2, jarak atas 8 (spesifikasi ponsel) */
+.astryx-bottom-sheet-handle { width: 32px; height: 4px; border-radius: 2px; margin: 8px auto 0; }
 /* Layar sentuh: radio dan kotak centang memenuhi seluruh baris Astryx (.astryx-item), jadi seluruh baris jadi target, bukan kotak 24 px */
 @media (pointer: coarse) {
   .astryx-item div:has(> input[type="radio"], > input[type="checkbox"]) { position: static; }

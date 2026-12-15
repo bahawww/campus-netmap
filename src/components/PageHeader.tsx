@@ -4,7 +4,7 @@ import * as stylex from '@stylexjs/stylex'
 import { bp, c } from '../styles/app.stylex'
 import { fw, t, withClass } from '../styles/ui'
 
-// Header halaman kanonis: judul 28 (30 di ponsel/tablet), subjudul 14 sekunder yang membungkus (tidak pernah dipotong), aksi rata kanan
+// Header halaman kanonis: judul 28 (24/32 di bawah lg), subjudul 14/20 sekunder (maks 2 baris di bawah lg), aksi rata kanan
 // (turun ke bawah judul di layar sempit). Ukuran judul tidak ikut level semantik: h1/h2 hanya struktur, size='detail' = judul panel detail 20.
 // Breadcrumb tetap di Shell (topbar).
 export function PageHeader({
@@ -33,14 +33,14 @@ export function PageHeader({
   return (
     <header {...withClass(className, stylex.props(s.header, compact ? s.headerCompact : s.headerRoomy, xstyle))}>
       {/* Blok judul mengisi sisa baris (basis 16rem): subjudul panjang membungkus di bawah judul, aksi tetap di kanan sampai wadah terlalu sempit */}
-      <div {...stylex.props(s.titles, compact ? s.titlesCompact : s.titlesRoomy)}>
+      <div {...stylex.props(s.titles, compact ? s.titlesCompact : s.titlesRoomy, !compact && s.titlesPhone)}>
         {badge ? (
           <div {...stylex.props(s.badge)}>
             {heading}
             {badge}
           </div>
         ) : heading}
-        {subtitle && <div {...stylex.props(t.body, s.sub)}>{subtitle}</div>}
+        {subtitle && <div {...stylex.props(t.body, t.secondary, s.sub)}>{subtitle}</div>}
       </div>
       {/* Pita ringkas di bawah sm: aksi turun selebar penuh dan isinya merentang (D8: kontrol segmen selebar penuh) */}
       {actions && <div {...withClass(compact && 'nm-fill-kids', stylex.props(s.actions, compact && s.actionsCompact))}>{actions}</div>}
@@ -56,8 +56,18 @@ const s = stylex.create({
   titles: { display: 'flex', minWidth: 0, flex: '1 1 16rem', flexDirection: 'column' },
   titlesCompact: { gap: 0 },
   titlesRoomy: { gap: '0.25rem' },
+  // Ponsel sempit: judul boleh menyusut ke 10rem supaya satu aksi muat di sebelahnya; banyak aksi (lebar penuh) turun ke baris bawah
+  titlesPhone: { flexBasis: { default: null, [bp.maxSm]: 0 }, minWidth: { default: 0, [bp.maxSm]: '10rem' } },
   badge: { display: 'flex', minWidth: 0, flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem' },
-  sub: { color: c.muted, overflowWrap: 'break-word' },
+  // Ponsel/tablet (< lg): subjudul 14/20, maksimal 2 baris
+  sub: {
+    color: c.muted,
+    overflowWrap: 'break-word',
+    display: { default: null, [bp.maxLg]: '-webkit-box' },
+    WebkitLineClamp: { default: null, [bp.maxLg]: 2 },
+    WebkitBoxOrient: { default: null, [bp.maxLg]: 'vertical' },
+    overflow: { default: null, [bp.maxLg]: 'hidden' },
+  },
   actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
   actionsCompact: { flexBasis: { default: null, [bp.maxSm]: '100%' } },
 })
