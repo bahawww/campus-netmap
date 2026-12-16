@@ -2,6 +2,7 @@
 // selama sorot aktif, panel detail bertab (ponsel: panel sebaris di bawah kanvas, tanpa scrim). Mode simulasi: klik perangkat atau kabel untuk
 // menganggapnya mati. Jumlah klien tidak digambar: belum ada sumber datanya.
 import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { BaseEdge, EdgeLabelRenderer, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { Button } from '@astryxdesign/core/Button'
@@ -313,7 +314,8 @@ function Latency({ id, limit, down }: { id: string; limit?: number; down?: boole
   )
 }
 
-export default function TopologyTree({ data }: { data: Data }) {
+// overlay: kontrol melayang milik halaman (alat Digital twin), dipasang di pojok kanvas, bukan di bilah
+export default function TopologyTree({ data, overlay }: { data: Data; overlay?: ReactNode }) {
   const phone = usePhone()
   const live = useLiveDevices()
   const liveOk = useLive((l) => l.ok)
@@ -651,6 +653,7 @@ export default function TopologyTree({ data }: { data: Data }) {
               </ReactFlowProvider>
             </Act.Provider>
           )}
+          {overlay}
           <div data-topo-legend {...stylex.props(mf.float, mf.pill, s.legend)}>
             {key('Kabel', null)}
             {wireless && key('Nirkabel baik', s.lineGood)}

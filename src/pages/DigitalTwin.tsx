@@ -87,6 +87,12 @@ const styles = stylex.create({
   // Ponsel: tombol 44 px di tumpukan kontrol peta (kanan bawah); area sentuh sudah 44, jadi ::after pelebar dimatikan agar tidak menimpa tetangga (jarak 8)
   ctlPhone: { width: '2.75rem', height: '2.75rem', borderWidth: 1, color: c.fg, '::after': { content: 'none' } },
   ctlPhoneOn: { color: c.accent },
+  // Desktop: alat peta melayang di kanan atas, sebaris dengan kontrol kamera (kapsul 40 px); tanpa bilah alat di atas peta
+  ctlFloat: { width: '2.5rem', height: '2.5rem', borderWidth: 1, color: c.fg },
+  tools: { pointerEvents: 'none', position: 'absolute', top: '0.75rem', right: '4rem', zIndex: 6, display: { default: 'none', [bp.lg]: 'flex' }, alignItems: 'center', gap: '0.5rem' },
+  toolsFull: { pointerEvents: 'auto', display: { default: 'none', [bp.xl]: 'contents' } },
+  toolsCompact: { pointerEvents: 'auto', display: { default: 'contents', [bp.xl]: 'none' } },
+  toolsAuto: { pointerEvents: 'auto', display: 'contents' },
   ctlHost: { position: 'absolute', right: '1rem', bottom: '1rem', zIndex: 6, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.5rem' },
   menu: { position: 'fixed', zIndex: 60, display: 'flex', width: '13rem', flexDirection: 'column', gap: '0.25rem', borderRadius: r.tile, padding: '0.25rem' },
   item: {
@@ -230,8 +236,8 @@ const styles = stylex.create({
   auto: { pointerEvents: 'auto' },
   // Rata kiri di samping panel: di tengah atas pil menutupi label gedung (GSG di tablet)
   pillBox: { pointerEvents: 'none', position: 'absolute', top: '0.75rem', zIndex: 6, display: 'flex', justifyContent: 'flex-start', paddingInline: '0.75rem' },
-  pillBoxCenter: { justifyContent: 'center' }, // panel tersembunyi: pojok kiri dipakai tombol Panel
-  insp: { pointerEvents: 'none', position: 'absolute', top: '0.75rem', right: '4rem', bottom: '9rem', zIndex: 6, display: 'flex', width: '20rem', flexDirection: 'column' },
+  pillBoxCenter: { justifyContent: { default: null, '@media (width >= 96rem)': 'center' } }, // panel tersembunyi: pojok kiri dipakai tombol Panel
+  insp: { pointerEvents: 'none', position: 'absolute', top: { default: '0.75rem', [bp.lg]: '4rem' }, right: '4rem', bottom: '9rem', zIndex: 6, display: 'flex', width: '20rem', flexDirection: 'column' },
   inspHidden: { display: 'none' },
   inspCard: { pointerEvents: 'auto', display: 'flex', maxHeight: '100%', minHeight: 0, flexDirection: 'column', overflow: 'hidden' },
   inspScroll: { minHeight: 0, flex: 1, overflowX: 'hidden', overflowY: 'auto', padding: '1rem' },
@@ -431,7 +437,7 @@ function ReplaySwitch() {
 }
 
 // Menu overflow mobile (< lg): pindahkan Putar ulang & Simulasi (dan ganti tampilan di < sm) ke popover agar header 390px lega tanpa scroll horizontal.
-function MapActionsMenu({ phone = false }: { phone?: boolean }) {
+function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; float?: boolean }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -535,8 +541,8 @@ function MapActionsMenu({ phone = false }: { phone?: boolean }) {
           if (r) setAt(phone ? { top: Math.max(8, Math.min(r.top, window.innerHeight - 248)), right: window.innerWidth - r.left + 8 } : { top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) })
           setOpen((v) => !v)
         }}
-        {...(phone
-          ? withClass('nm-material nm-float-hover', stylex.props(styles.menuBtn, mf.float, mf.press, styles.ctlPhone, (sim || replayOn || placing) && styles.ctlPhoneOn))
+        {...(phone || float
+          ? withClass('nm-material nm-float-hover', stylex.props(styles.menuBtn, mf.float, mf.press, phone ? styles.ctlPhone : styles.ctlFloat, (sim || replayOn || placing) && styles.ctlPhoneOn))
           : stylex.props(styles.menuBtn, sim || replayOn || placing ? styles.menuBtnOn : styles.menuBtnOff))}
       >
         <MoreHorizontal aria-hidden="true" size={20} {...stylex.props(styles.icon20)} />
@@ -668,7 +674,6 @@ export default function DigitalTwin() {
   return (
     <Shell
       crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Digital twin' }]}
-      actions={<><PinSwitch /><ReplaySwitch /><SimSwitch /><ViewSwitch /></>}
       mobileActions={phone ? undefined : <><span {...stylex.props(styles.switchWide)}><ViewSwitch /></span><MapActionsMenu /></>}
       bleed
     >
@@ -1021,6 +1026,15 @@ function TwinBody() {
   const showFollow = followId !== null && !!followed
   const showBottomDock = showFollow || editing || (sim && !editing) || (placing && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
 
+  // Alat peta melayang (desktop): di peta di kanan atas kiri kontrol kamera; di Topologi masuk ke kanvasnya, di bawah bilah topologi
+  const toolsEl = !mobile && !editing && (
+    <div role="group" aria-label="Alat peta" {...withClass('nm-map-tools', stylex.props(styles.tools))}>
+      <span {...stylex.props(styles.toolsCompact)}><MapActionsMenu float /></span>
+      <span {...stylex.props(styles.toolsFull)}><PinSwitch /><ReplaySwitch /><SimSwitch /></span>
+      <span {...stylex.props(styles.toolsAuto)}><ViewSwitch /></span>
+    </div>
+  )
+
   const mainEl = (
     <div key="main" ref={mainRef} {...stylex.props(styles.main)} style={{ viewTransitionName: 'netmap-map' }}>
       {!editing && <ConnectionStatus />}
@@ -1037,7 +1051,7 @@ function TwinBody() {
       {topo && (
         <div {...stylex.props(styles.topo)} style={{ left: padLeft }}>
           <Suspense fallback={<div {...stylex.props(styles.topoFallback)}><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
-            <Topology data={data} />
+            <Topology data={data} overlay={toolsEl || undefined} />
           </Suspense>
         </div>
       )}
@@ -1045,6 +1059,7 @@ function TwinBody() {
       {side.hidden && !mobile && !editing && !topo && (
         <span data-twin="panel-open" {...stylex.props(styles.panelBtn)}><Button label="Panel" variant="secondary" size="md" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }}><span>Panel</span>{downCount > 0 && <span {...stylex.props(t.micro, fw.title, styles.badge)}><span aria-hidden="true" {...stylex.props(styles.badgeDot)} />{downCount} mati</span>}</Button></span>
       )}
+      {!topo && toolsEl}
       {showBottomDock && (
         <div
           ref={edDesk ? setDockEl : undefined}

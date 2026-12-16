@@ -31,4 +31,9 @@ describe('shell menyatu', () => {
     const nav = s.slice(s.indexOf('function NavSections'), s.indexOf('function BrandToggle'))
     expect(nav).not.toMatch(/onClick=\{spa\}/)
   })
+  it('twin tanpa bilah alat di atas peta: alat melayang di peta, bukan actions Shell', () => {
+    const tw = read('src/pages/DigitalTwin.tsx')
+    expect(tw.slice(tw.indexOf('export default function DigitalTwin'), tw.indexOf('function TwinBody'))).not.toMatch(/\bactions=/)
+    expect(tw).toMatch(/withClass\('nm-map-tools'/)
+  })
 })
