@@ -104,6 +104,8 @@ const refitMap = () => window.dispatchEvent(new Event('resize')) // MapLibre per
 
 // Pintasan lewat router SPA; SideNavItem/Breadcrumb meneruskan MouseEvent dari tautan yang sama
 const spa = (e: ReactMouseEvent) => onLinkClick(e as ReactMouseEvent<HTMLAnchorElement>)
+// Item sidebar: klik pointer melepas fokus link, supaya tombol pintas halaman berikutnya (j/k, /) tidak menyalakan cincin fokus di item aktif; Enter papan ketik (detail 0) tetap fokus
+const navClick = (e: ReactMouseEvent) => { spa(e); if (e.detail > 0) (e.currentTarget as HTMLElement).blur() }
 
 // Item navigasi: ikon satu kolom. Alarm: jumlah alarm terbuka (merah), juga di atas ikon saat rail. Perangkat: jumlah perangkat (abu).
 function NavSections() {
@@ -148,12 +150,12 @@ function NavSections() {
                 endContent={n > 0
                   ? <span {...stylex.props(sh.capsule)}>{badge}</span>
                   : count > 0 ? <span {...stylex.props(t.caption, sh.count)}>{count}</span> : undefined}
-                onClick={spa}
+                onClick={navClick}
               />
             )
           })}
           {gi === NAV_GROUPS.length - 1 && role === 'admin' && (
-            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" {...stylex.props(sh.sz18)} />} selectedIcon={<Users aria-hidden="true" {...stylex.props(sh.sz18, sh.accent)} />} isSelected={isActive(path, '/akses')} onClick={spa} />
+            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" {...stylex.props(sh.sz18)} />} selectedIcon={<Users aria-hidden="true" {...stylex.props(sh.sz18, sh.accent)} />} isSelected={isActive(path, '/akses')} onClick={navClick} />
           )}
           {gi === NAV_GROUPS.length - 1 && role === null && (
             <div aria-hidden="true" inert {...stylex.props(sh.hidden)}>

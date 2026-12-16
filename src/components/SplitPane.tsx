@@ -208,7 +208,7 @@ export function SplitOption({ id, href, selected, tabbable, rule, pending, tree,
       onClick={(e) => onLinkClick(e)}
       {...withClass(className, stylex.props(
         s.option,
-        s.ruleB,
+        s.optionRule,
         selected ? s.optionOn : [s.optionOff, rule],
         // Siku: garis tegak tepat di bawah pusat titik lead induk (isi mulai di --split-x, titik 8px rata kiri: pusat +4px dari
         // tepi isi = --split-x + 1px di kotak padding setelah garis kiri 3px); garis datar 12px berhenti ~4px sebelum titik anak (indentasi 20px).
@@ -342,6 +342,14 @@ const s = stylex.create({
   muted: { color: c.muted },
   desc: { maxWidth: '24rem' },
   hint: { display: 'flex', alignItems: 'center', gap: '0.375rem' },
+  // Pemisah baris = gradien selebar garis rambut, mulai sejajar teks (--split-x) dan berhenti di tepi baris; border akan mulai di tepi pil.
+  // Baris terakhir tanpa garis (tidak dobel dengan tepi bawah/navbar). Longhand saja: shorthand background dibuang StyleX.
+  optionRule: {
+    backgroundImage: { default: 'linear-gradient(var(--rule-color), var(--rule-color))', ':last-of-type': 'none' },
+    backgroundRepeat: 'no-repeat',
+    backgroundSize: 'calc(100% - var(--split-x) + 0.5rem) var(--rule-w)',
+    backgroundPosition: 'right bottom',
+  },
   option: {
     display: 'block',
     minHeight: { default: '2.75rem', [bp.maxLg]: '3.5rem' },
@@ -364,7 +372,7 @@ const s = stylex.create({
     outlineColor: { default: null, ':focus-visible': c.accent },
   },
   // Sudut hanya pada baris terpilih: garis pemisah baris biasa tetap lurus (border bawah di elemen bersudut melengkung di ujungnya)
-  optionOn: { backgroundColor: c.surfaceAccent, borderRadius: r.ctl, borderBottomColor: 'transparent' },
+  optionOn: { backgroundColor: c.surfaceAccent, borderRadius: r.ctl, backgroundImage: 'none' },
   optionDrill: { position: 'relative', paddingRight: { default: 'calc(var(--split-x) - 0.5rem)', [bp.maxLg]: 'calc(var(--split-x) + 1.25rem)' } },
   optionTwo: { minHeight: { default: null, [bp.maxLg]: '4.5rem' } },
   drill: { display: { default: 'block', [bp.lg]: 'none' }, position: 'absolute', insetInlineEnd: '0.5rem', top: '50%', transform: 'translateY(-50%)', color: c.muted, pointerEvents: 'none' },

@@ -109,6 +109,19 @@ const styles = stylex.create({
   // Nama gedung terpilih membungkus, tidak dipotong
   chipLabel: { display: 'inline-block', whiteSpace: 'normal', textAlign: 'start', overflowWrap: 'anywhere' },
   sort: { marginInlineStart: 'auto', flexShrink: 0 },
+  // Ponsel: Filter dan chip status satu baris; tombol Filter terpaku di awal, chip menggeser di sisanya
+  phoneRow: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'] },
+  filterBtn: { flexShrink: 0 },
+  // Chip menembus ke tepi layar (padding mengembalikan margin negatif ChipRow); pudar kanan supaya chip terpotong tidak terpotong keras
+  chipScroll: {
+    flexGrow: 1,
+    minWidth: 0,
+    marginInlineEnd: 'calc(var(--split-x) * -1)',
+    paddingInlineEnd: 'var(--split-x)',
+    overflow: 'hidden',
+    WebkitMaskImage: 'linear-gradient(to right, black calc(100% - 24px), transparent)',
+    maskImage: 'linear-gradient(to right, black calc(100% - 24px), transparent)',
+  },
   // Segmen status selebar isinya (tidak pernah memotong "Peringatan 3"); bila lebih lebar dari daftar, digeser horizontal
   seg: { width: '100%', fontVariantNumeric: 'tabular-nums' },
   popover: { padding: spacingVars['--spacing-2'] },
@@ -361,12 +374,19 @@ export default function Devices({ id }: { id?: string }) {
       />
       {phone ? (
         // Ponsel: 4-5 status > 3 segmen, jadi baris chip yang digeser; hitungan jadi teks di dalam chip
-        <ChipRow
-          label="Saring status"
-          value={statusFilter}
-          onChange={setStatusFilter}
-          chips={segments.map((v) => ({ value: v, label: v === 'all' ? FILTER_LABEL[v] : `${FILTER_LABEL[v]} ${statusCount[v]}` }))}
-        />
+        <div {...stylex.props(styles.phoneRow)}>
+          <span {...stylex.props(styles.filterBtn)}>
+            <Button ref={filterBtn} size="md" variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} aria-expanded={sheetOpen} aria-controls="perangkat-filter" icon={<SlidersHorizontal aria-hidden="true" size={16} />} onClick={() => setSheetOpen(!sheetOpen)} />
+          </span>
+          <div {...stylex.props(styles.chipScroll)}>
+            <ChipRow
+              label="Saring status"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              chips={segments.map((v) => ({ value: v, label: v === 'all' ? FILTER_LABEL[v] : `${FILTER_LABEL[v]} ${statusCount[v]}` }))}
+            />
+          </div>
+        </div>
       ) : (
         <SegmentedControl label="Saring status" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm" layout="fill" xstyle={styles.seg}>
           {segments.map((v) => (
@@ -374,10 +394,9 @@ export default function Devices({ id }: { id?: string }) {
           ))}
         </SegmentedControl>
       )}
-      <div {...stylex.props(styles.chips)}>
-        {phone ? (
-          <Button ref={filterBtn} size="md" variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} aria-expanded={sheetOpen} aria-controls="perangkat-filter" icon={<SlidersHorizontal aria-hidden="true" size={16} />} onClick={() => setSheetOpen(!sheetOpen)} />
-        ) : (
+      {/* Ponsel tanpa saringan aktif: tanpa wadah kosong supaya tidak menambah celah header */}
+      {(!phone || activeCount > 0) && <div {...stylex.props(styles.chips)}>
+        {!phone && (
           facets.map((f) => (
             <span key={f.key} {...stylex.props(styles.chip)}>
               <Popover
@@ -403,7 +422,7 @@ export default function Devices({ id }: { id?: string }) {
             <IconButton size="md" variant="ghost" label={`Hapus saringan ${f.key}`} icon={<X aria-hidden="true" size={16} />} onClick={() => f.set([])} />
           </span>
         ))}
-      </div>
+      </div>}
       {!phone && (
         <div {...stylex.props(styles.actions)}>
           {portCheckbox}
