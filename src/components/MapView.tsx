@@ -1031,6 +1031,21 @@ export default function MapView({
     now()
     return () => { m.off('moveend', apply) }
   }, [padLeft, padRight])
+  // Area peta berubah ukuran (lembar editor ponsel buka/tutup, jendela diubah): isi peta tetap di tempat, tepi kiri-atas jadi jangkar.
+  // MapLibre bawaannya menjaga pusat, jadi isi melompat setengah selisih ukuran. Saat kamera sedang beranimasi biarkan (jangan potong terbang).
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!m || !mapLoaded) return
+    const el = m.getContainer()
+    let w = el.clientWidth, h = el.clientHeight
+    const onResize = () => {
+      const dw = el.clientWidth - w, dh = el.clientHeight - h
+      w = el.clientWidth; h = el.clientHeight
+      if ((dw || dh) && !m.isMoving()) m.panBy([dw / 2, dh / 2], { duration: 0 })
+    }
+    m.on('resize', onResize)
+    return () => { m.off('resize', onResize) }
+  }, [mapLoaded])
   // Tekan di objek terpilih lalu seret = pindah. Mouse (tombol kiri tanpa Shift) dan satu jari di layar sentuh memakai jalur yang sama.
   const onMouseDown = (e: MapLayerMouseEvent) => { if (e.originalEvent.button === 0 && !e.originalEvent.shiftKey) startGrab(e) }
   // Pilih banyak: ketuk menambah/mengurangi pilihan, tidak menyeret (sama seperti Shift menonaktifkan seret mouse)

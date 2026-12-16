@@ -42,4 +42,7 @@ describe('shell menyatu', () => {
     expect(block(tw, 'panelBtn')).not.toMatch(/position: 'absolute'/)
     expect(tw).not.toMatch(/pillBoxCenter/)
   })
+  it('area peta berubah ukuran (lembar editor ponsel) tidak menggeser isi peta', () => {
+    expect(read('src/components/MapView.tsx')).toMatch(/m\.panBy\(\[dw \/ 2, dh \/ 2\], \{ duration: 0 \}\)/)
+  })
 })
