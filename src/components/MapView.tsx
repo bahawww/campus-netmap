@@ -1016,7 +1016,12 @@ export default function MapView({
   useEffect(() => {
     const m = mapRef.current?.getMap()
     if (!m) return
-    const apply = () => m.easeTo({ padding: { left: padLeft, top: 0, right: padRight, bottom: 0 }, duration: 0 })
+    // Panel buka/tutup tidak boleh menggeser peta: pusat baru = titik yang sekarang berada di tengah area terlihat yang baru
+    const apply = () => {
+      const el = m.getContainer()
+      const at = m.unproject([(padLeft + el.clientWidth - padRight) / 2, el.clientHeight / 2])
+      m.jumpTo({ center: at, padding: { left: padLeft, top: 0, right: padRight, bottom: 0 } })
+    }
     // easeTo dengan durasi 0 memotong animasi yang sedang jalan (mis. masuk 3D: pitch + fitBounds), jadi tunggu sampai diam
     const now = () => { if (!m.isMoving()) apply(); else m.once('moveend', apply) }
     // Tekan perangkat yang belum terpilih memilihnya → inspektor buka → padding berubah → peta bergeser ~200 px di bawah kursor

@@ -454,4 +454,6 @@
 .nm-map-tools .astryx-toggle-button.nm-pill { min-height: 40px; border: 1px solid var(--hairline); background: var(--color-background-surface); box-shadow: var(--shadow-2); }
 @media (hover: hover) { .nm-map-tools .astryx-toggle-button.nm-pill:not(:disabled):hover { background: var(--color-surface-2); } }
 .nm-map-tools .astryx-toggle-button.nm-pill[aria-pressed=true] { background: linear-gradient(var(--nav-ind), var(--nav-ind)) var(--color-background-surface); }
+.nm-map-tools .astryx-button { min-height: 40px; border: 1px solid var(--hairline); background: var(--color-background-surface); }
+@media (hover: hover) { .nm-map-tools .astryx-button:not(:disabled):hover { background: var(--color-surface-2); } }
 .nm-map-tools .nm-seg36 { display: inline-flex; padding: 1px; border: 1px solid var(--hairline); border-radius: 999px; background: var(--color-background-surface); box-shadow: var(--shadow-2); }

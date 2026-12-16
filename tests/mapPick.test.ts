@@ -51,6 +51,8 @@ vi.mock('react-map-gl/maplibre', () => {
     isStyleLoaded: () => true,
     loaded: () => false, // scan label tepi (MapView) menunggu idle; harness tidak pernah idle
     easeTo: mapMock.easeTo,
+    jumpTo: mapMock.easeTo, // padding panel memakai jumpTo; dicatat bersama easeTo
+    unproject: () => ({ lng: 110.4341, lat: -7.0531 }),
     flyTo: vi.fn(),
     fitBounds: vi.fn(),
     getCenter: () => ({ lng: 110.4341, lat: -7.0531 }),

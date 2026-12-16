@@ -205,7 +205,7 @@ const styles = stylex.create({
   main: { position: 'relative', minHeight: 0, minWidth: 0, flex: 1, overflow: 'hidden' },
   topo: { position: 'absolute', top: 0, bottom: 0, right: 0, zIndex: 5 },
   topoFallback: { position: 'absolute', inset: 0, backgroundColor: c.bg, padding: '1.5rem', paddingTop: '4rem' },
-  panelBtn: { display: 'inline-flex', position: 'absolute', top: '0.75rem', left: '0.75rem', zIndex: 6, boxShadow: r.float },
+  panelBtn: { display: 'inline-flex', pointerEvents: 'auto', borderRadius: r.pill, boxShadow: r.float },
   dock: { pointerEvents: 'none', position: 'absolute', bottom: '0.75rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem', right: 0, zIndex: 6 },
   // ponsel: 16 di atas navbar; kanan disisakan untuk tumpukan kontrol peta (44 + jarak 16 + 8), kiri untuk tombol atribusi 44 + 12
   dockMobile: { bottom: { default: '0.75rem', [MOBILE]: '1rem' }, paddingRight: { default: null, [MOBILE]: 'calc(1rem + 2.75rem + 0.5rem)' }, paddingLeft: { default: null, [MOBILE]: '3.5rem' } },
@@ -235,8 +235,7 @@ const styles = stylex.create({
   mobTopTab: { right: { default: null, [bp.short]: 'calc(min(380px,55vw) + 12px)' } },
   auto: { pointerEvents: 'auto' },
   // Rata kiri di samping panel: di tengah atas pil menutupi label gedung (GSG di tablet)
-  pillBox: { pointerEvents: 'none', position: 'absolute', top: '0.75rem', zIndex: 6, display: 'flex', justifyContent: 'flex-start', paddingInline: '0.75rem' },
-  pillBoxCenter: { justifyContent: { default: null, '@media (width >= 96rem)': 'center' } }, // panel tersembunyi: pojok kiri dipakai tombol Panel
+  pillBox: { pointerEvents: 'none', position: 'absolute', top: '0.75rem', zIndex: 6, display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'flex-start', paddingInline: '0.75rem' },
   insp: { pointerEvents: 'none', position: 'absolute', top: { default: '0.75rem', [bp.lg]: '4rem' }, right: '4rem', bottom: '9rem', zIndex: 6, display: 'flex', width: '20rem', flexDirection: 'column' },
   inspHidden: { display: 'none' },
   inspCard: { pointerEvents: 'auto', display: 'flex', maxHeight: '100%', minHeight: 0, flexDirection: 'column', overflow: 'hidden' },
@@ -1056,9 +1055,6 @@ function TwinBody() {
         </div>
       )}
       {edDesk && <Suspense fallback={null}><EditorPanel mobile={false} lapisanHidden={side.hidden} propsHidden={inspHidden} narrow={narrow} /></Suspense>}
-      {side.hidden && !mobile && !editing && !topo && (
-        <span data-twin="panel-open" {...stylex.props(styles.panelBtn)}><Button label="Panel" variant="secondary" size="md" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }}><span>Panel</span>{downCount > 0 && <span {...stylex.props(t.micro, fw.title, styles.badge)}><span aria-hidden="true" {...stylex.props(styles.badgeDot)} />{downCount} mati</span>}</Button></span>
-      )}
       {!topo && toolsEl}
       {showBottomDock && (
         <div
@@ -1100,7 +1096,9 @@ function TwinBody() {
       )}
       {!mobile && !editing && !topo && (
         <>
-          <div {...stylex.props(styles.pillBox, side.hidden && styles.pillBoxCenter)} style={{ left: padLeft, right: inspVisible ? padRight : 64 }}>
+          {/* Panel tersembunyi: tombol Panel dan pil judul satu baris, tidak saling menimpa */}
+          <div {...stylex.props(styles.pillBox)} style={{ left: padLeft, right: inspVisible ? padRight : 64 }}>
+            {side.hidden && <span data-twin="panel-open" {...withClass('nm-map-tools', stylex.props(styles.panelBtn))}><Button label="Panel" variant="secondary" size="md" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }}><span>Panel</span>{downCount > 0 && <span {...stylex.props(t.micro, fw.title, styles.badge)}><span aria-hidden="true" {...stylex.props(styles.badgeDot)} />{downCount} mati</span>}</Button></span>}
             <TitlePill name={activeBuilding?.name ?? 'Semua gedung'} floor={activeFloor?.name.trim()} />
           </div>
           <div {...stylex.props(styles.insp, inspHidden && styles.inspHidden)}>
