@@ -211,7 +211,7 @@
     .nm-panel-foot:not(:has(> :not([data-variant]))) { justify-content: space-between; } /* hanya kaki berisi tombol saja */
     .nm-panel-foot > [data-variant=ghost]:is([data-size=sm], [data-size=md], [data-size=lg]) { margin-inline-start: -0.75rem; }
   }
-  .nm-band-tabs > .astryx-tab-list { margin-inline-start: calc(var(--spacing-3) * -1); }
+  .nm-band-tabs > .astryx-tab-list { margin-inline-start: -14px; }
   /* Satu bentuk kolom cari (resep bilah atas): isian tersier tanpa garis; garis aksen hanya saat fokus */
   .astryx-text-input:has(> input[type=search]) { background-color: var(--fill-tertiary); }
   .astryx-text-input:has(> input[type=search]):not(:focus-within) { border-color: transparent; }
@@ -353,7 +353,14 @@
 }
 
 /* M3 tab-glide: garis bawah tab Astryx diluncurkan oleh src/components/Glide.tsx (WAAPI transform pada
-   .astryx-tab-indicator bawaan). Tidak ada gaya bawaan yang ditimpa. */
+   .astryx-tab-indicator bawaan). Indikator digambar ulang sebagai pil aksen lembut di belakang label (bukan garis bawah). */
+.astryx-tab-list { gap: 2px; }
+.astryx-tab-list .astryx-tab { min-height: 40px; padding-inline: 14px; isolation: isolate; border-radius: 999px; font-weight: 500; }
+.astryx-tab-list .astryx-tab[aria-selected=true], .astryx-tab-list .astryx-tab[aria-current=true] { color: var(--color-accent); font-weight: 600; }
+.astryx-tab-list .astryx-tab .astryx-tab-indicator {
+  position: absolute; inset: 4px 0; z-index: -1; height: auto; width: auto;
+  border: 0; border-radius: 999px; background: var(--nav-ind);
+}
 
 /* Radius Astryx dipetakan ke token app: Card/Section = kartu 18, kontrol = 10, jempol bersegmen = 8 (10 - sisipan 2). */
 [data-astryx-theme] { --radius-container: var(--radius-card); --radius-element: var(--radius-ctl); --radius-inner: calc(var(--radius-ctl) - 2px); }
@@ -444,3 +451,7 @@
   .x1k6wstc { font-size: 11px; }
   }
 }
+
+/* Tombol alat bilah Twin (Pin isu, Putar ulang, Simulasi): kapsul berisi netral, sama tinggi dengan kontrol bersegmen; aktif = pil aksen lembut */
+.astryx-toggle-button.nm-pill { min-height: 36px; padding-inline: 16px; font-size: 14px; border-radius: 999px; background: var(--fill-tertiary); }
+.astryx-toggle-button.nm-pill[aria-pressed=true] { background: var(--nav-ind); color: var(--color-accent); }

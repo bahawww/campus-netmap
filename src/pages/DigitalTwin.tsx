@@ -351,7 +351,7 @@ function ViewSwitch() {
   }
   return (
     <span onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()}>
-      <SegmentedControl label="Tampilan" size="sm" value={view} isDisabled={!ready} disabledMessage={NOT_READY_TIP} onChange={(v) => onChange(v as 'peta' | 'topologi')}>
+      <SegmentedControl label="Tampilan" size="md" value={view} isDisabled={!ready} disabledMessage={NOT_READY_TIP} onChange={(v) => onChange(v as 'peta' | 'topologi')}>
         <SegmentedControlItem value="peta" label="Peta" />
         <SegmentedControlItem value="topologi" label="Topologi" />
       </SegmentedControl>
@@ -391,7 +391,7 @@ function SimSwitch() {
   const ready = useMapReady()
   if (editing) return null
   return (
-    <span data-twin="sim" {...stylex.props(styles.contents)}><ToggleButton label="Simulasi" size="sm" isPressed={sim} isDisabled={!ready} tooltip={ready ? 'Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta' : NOT_READY_TIP} icon={<FlaskConical aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} /></span>
+    <span data-twin="sim" {...stylex.props(styles.contents)}><ToggleButton className="nm-pill" label="Simulasi" size="sm" isPressed={sim} isDisabled={!ready} tooltip={ready ? 'Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta' : NOT_READY_TIP} icon={<FlaskConical aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} /></span>
   )
 }
 
@@ -407,7 +407,7 @@ function PinSwitch() {
   const topo = useTopoView()
   if (editing || topo || !canEdit(role)) return null
   return (
-    <ToggleButton label="Pin isu" size="sm" isPressed={placing} isDisabled={!ready} tooltip={ready ? 'Klik titik di peta 2D/3D untuk menaruh pin isu bersama' : NOT_READY_TIP} icon={<MapPin aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }} />
+    <ToggleButton className="nm-pill" label="Pin isu" size="sm" isPressed={placing} isDisabled={!ready} tooltip={ready ? 'Klik titik di peta 2D/3D untuk menaruh pin isu bersama' : NOT_READY_TIP} icon={<MapPin aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }} />
   )
 }
 
@@ -423,7 +423,7 @@ function ReplaySwitch() {
   const topo = useTopoView()
   if (editing || topo) return null
   return (
-    <span data-twin="replay" {...stylex.props(styles.contents)}><ToggleButton label="Putar ulang" size="sm" isPressed={on} isDisabled={!ready} tooltip={ready ? 'Lihat status perangkat pada waktu lampau' : NOT_READY_TIP} icon={<History aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} /></span>
+    <span data-twin="replay" {...stylex.props(styles.contents)}><ToggleButton className="nm-pill" label="Putar ulang" size="sm" isPressed={on} isDisabled={!ready} tooltip={ready ? 'Lihat status perangkat pada waktu lampau' : NOT_READY_TIP} icon={<History aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} /></span>
   )
 }
 
