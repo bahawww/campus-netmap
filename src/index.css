@@ -96,9 +96,9 @@ form:tool-form-active {
   body:has(dialog[open]) [data-toast-id]:has([data-sticky]) { display: none; }
 }
 
-/* Ponsel: halaman panel terbelah berdaftar pendek tetap satu warna sampai bawah layar */
+/* Ponsel: halaman panel terbelah berdaftar pendek tetap satu warna (permukaan panel) sampai bawah layar */
 @media (max-width: 1023.98px) {
-  .astryx-layout-content:has([data-split]) { background-color: var(--color-bg); }
+  .astryx-layout-content:has([data-split]), .astryx-app-shell [role='main']:has([data-split]) { background-color: var(--color-surface); }
 }
 
 /* Permukaan halaman: chrome (bilah atas, sidebar, sudut di luar area konten) = warna bilah; area konten = latar halaman
@@ -106,12 +106,8 @@ form:tool-form-active {
 .astryx-app-shell { background-color: var(--bar-bg); }
 .astryx-app-shell [role='main'] { background-color: var(--color-bg); }
 
-/* Sudut area konten (docs/ui-radius.md): AppShell hanya membulatkan latar di belakang main, jadi halaman penuh (peta, panel terbelah) dan isi yang digulir menutupinya. main sendiri yang dibulatkan supaya memotong isinya. lg = sidebar inline, sama dengan AppShell. */
-@media screen and (min-width: 1024px) {
-  .astryx-app-shell [role='main'] {
-    border-start-start-radius: var(--radius-page);
-  }
-}
+/* Area konten menempel rata ke chrome (bilah atas + sidebar) dengan garis rambut saja, gaya Mail/Finder: tanpa sudut membulat di pojok kiri atas
+   (sudut itu dulu membuat dua tepi berimpit: garis sidebar lalu lengkung konten). */
 
 /* Judul ala Apple: heading >= 20px semibold dengan tracking -0.02em. Ukuran judul halaman dari PageHeader (--text-page, tokens.css). */
 .astryx-heading:is(h1, h2) { letter-spacing: -0.02em; }

@@ -54,7 +54,7 @@ export function PageHeader({
 const s = stylex.create({
   heading: { minWidth: 0, overflowWrap: 'break-word' },
   header: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between' },
-  headerCompact: { alignItems: 'center', columnGap: '1rem', rowGap: '0.5rem' },
+  headerCompact: { alignItems: 'center', columnGap: '2rem', rowGap: '0.5rem' },
   headerRoomy: { alignItems: 'flex-end', gap: '0.75rem' },
   titles: { display: 'flex', minWidth: 0, flex: '1 1 16rem', flexDirection: 'column' },
   titlesCompact: { gap: 0 },

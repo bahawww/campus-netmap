@@ -59,7 +59,8 @@ const styles = stylex.create({
   page: { display: 'flex', flexDirection: 'column', gap: { default: '1.5rem', [bp.sm]: '2rem' }, maxWidth: 1440, marginInline: 'auto', color: c.fg },
   shrink0: { flexShrink: 0 },
   // Ponsel: SubSwitch di y yang sama dengan pita Laporan (jarak 12 ke judul dan ke isi, bukan 24)
-  subTight: { marginBlock: { default: '-0.75rem', [bp.sm]: 0 } },
+  // lg+: SubSwitch tersembunyi, bungkusnya ikut hilang supaya tidak menambah gap 2rem di kolom page
+  subTight: { marginBlock: { default: '-0.75rem', [bp.sm]: 0 }, display: { default: 'block', [bp.lg]: 'none' } },
   muted: { color: c.muted },
   tabular: { fontVariantNumeric: 'tabular-nums' },
   grow: { minWidth: 0, flex: 1 },

@@ -17,7 +17,6 @@ import {
   Wrench,
 } from '../icons'
 import { Badge } from '@astryxdesign/core/Badge'
-import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { FormLayout } from '@astryxdesign/core/FormLayout'
@@ -926,21 +925,22 @@ export default function Access({ user }: { user?: string }) {
           />
 
           {!bothDenied && failed24h > 0 && (
-            <div role="status">
-              <Banner
-                status="warning"
-                title={`${failed24h} percobaan masuk gagal dalam 24 jam terakhir.`}
-                endContent={<Button variant="secondary" label="Lihat di log" xstyle={st.hit} onClick={() => { setAksi('gagal'); setTab('log') }} />}
-              />
+            <div role="status" {...stylex.props(st.warn)}>
+              <AlertTriangle aria-hidden="true" size={18} {...stylex.props(st.warnIcon, st.noShrink)} />
+              <span {...stylex.props(t.body, st.fg, st.warnText)}>{failed24h} percobaan masuk gagal dalam 24 jam terakhir.</span>
+              <Button variant="secondary" label="Lihat di log" xstyle={st.hit} onClick={() => { setAksi('gagal'); setTab('log') }} />
             </div>
           )}
 
           {!bothDenied && (
-            <TabList value={tab} onChange={(v) => setTab(v as AccessTab)} role="tablist">
+            // Sama dengan Alarm: TabList dibungkus gulir supaya pil tab duduk di talang isi (inset -14px hanya untuk anak langsung pita)
+            <div {...stylex.props(st.tabScroll)}>
+            <TabList value={tab} onChange={(v) => setTab(v as AccessTab)} role="tablist" xstyle={st.tabs}>
               <Tab value="pengguna" xstyle={st.tab} label="Pengguna" endContent={usersState.status === 'ready' ? <span {...stylex.props(st.tabular, st.muted)}>{users.length}</span> : undefined} />
               <Tab value="peran" xstyle={st.tab} label="Peran" />
               <Tab value="log" xstyle={st.tab} label="Log aktivitas" />
             </TabList>
+            </div>
           )}
         </SplitBand>
 
@@ -1155,6 +1155,12 @@ const st = stylex.create({
   hit: { minHeight: { default: null, [bp.coarse]: '2.75rem' } },
   // Ponsel: tombol primer 48 tinggi
   primary: { minHeight: { default: null, [mq.phone]: '3rem' } },
+  // Peringatan netral: isi tersier + garis rambut, hanya ikon kuning; ponsel membungkus tombol di bawah teks
+  warn: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem 0.75rem', padding: '0.625rem 0.75rem', borderRadius: r.tile, backgroundColor: 'var(--fill-tertiary)', borderWidth: 1, borderStyle: 'solid', borderColor: c.hairline },
+  warnIcon: { color: 'var(--color-warning)' },
+  warnText: { flex: '1 1 14rem', minWidth: 0 },
+  tabScroll: { marginInline: '-0.25rem', overflowX: 'auto', paddingInline: '0.25rem', scrollbarWidth: 'none' },
+  tabs: { width: 'max-content', minWidth: '100%', '--spacing-3': { default: null, [bp.maxSm]: '4px' } },
   tab: { minHeight: { default: null, [mq.phone]: '2.75rem' } },
   segScroll: { overflowX: 'auto', scrollbarWidth: 'none', minWidth: 0, paddingBlock: { default: null, [mq.phone]: '0.25rem' } },
   segMin: { minWidth: 'max-content' },

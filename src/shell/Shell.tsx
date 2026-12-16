@@ -273,7 +273,6 @@ const menu = stylex.create({
 // Menu akun (Dropdown R): popover tertambat (juga di ponsel), bukan menu, supaya baris tema bisa berupa tiga tombol ikon.
 function UserBlock() {
   const { name, username, role } = useMe()
-  const active = useRoute((s) => isActive(s.path, '/akun') || isActive(s.path, '/akses'))
   const mode = useTheme((s) => s.mode)
   const setMode = useTheme((s) => s.setMode)
   const [open, setOpen] = useState(false)
@@ -324,7 +323,7 @@ function UserBlock() {
         type="button"
         aria-label={label}
         title={label}
-        {...stylex.props(sh.avatarBtn, sh.colorsFast, sh.ring, active ? sh.avatarOn : sh.avatarOff)}
+        {...stylex.props(sh.avatarBtn, sh.colorsFast, sh.ring, sh.avatarOff)}
       >
         <Avatar name={name} seed={username || name} size="sm" />
       </button>
@@ -635,7 +634,8 @@ export function ShellFrame({ children }: { children: ReactNode }) {
               <TopNav
                 label="Navigasi utama"
                 xstyle={sh.topBar}
-                className="nm-material"
+                // Vibrancy hanya di ponsel (isi bergulir di bawah bilah); desktop pekat supaya bilah atas = sidebar (satu warna chrome)
+                className={phone ? 'nm-material' : undefined}
                 style={phone ? { height: 'calc(56px + env(safe-area-inset-top))', minHeight: 'calc(56px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 0, paddingInline: tiny ? 12 : 16 } : { padding: 0, paddingInlineEnd: 16 }}
                 heading={phone
                   ? <PhoneBrand />
@@ -819,7 +819,6 @@ const sh = stylex.create({
   },
   // 32 px terlihat (cincin aktif pas di avatar); di layar sentuh area ketuk 44 px lewat ::after
   avatarBtn: { position: 'relative', display: 'inline-flex', width: { default: '2rem', [bp.maxLg]: '2.75rem' }, height: { default: '2rem', [bp.maxLg]: '2.75rem' }, flexShrink: 0, cursor: 'pointer', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, marginInline: { default: null, [bp.coarse]: '0.375rem', [bp.maxLg]: 0 }, '::after': { content: '""', position: 'absolute', inset: { default: 0, [bp.coarse]: '-0.375rem', [bp.maxLg]: 0 } } },
-  avatarOn: { boxShadow: '0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 0 2px var(--color-accent), 0 0 transparent' },
   avatarOff: { backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
   pill: {
     display: 'inline-flex',
@@ -848,7 +847,8 @@ const sh = stylex.create({
   popFoot: { marginTop: '0.75rem', paddingTop: '0.75rem' },
   root: { display: 'flex', height: '100dvh', flexDirection: 'column' },
   rootFill: { minHeight: 0, flex: 1 },
-  crumbRow: { display: 'flex', minWidth: 0, alignItems: 'center', gap: '0.5rem' },
+  // Judul halaman segaris dengan h1 isi: tepi sidebar + talang konten (--split-x)
+  crumbRow: { display: 'flex', minWidth: 0, alignItems: 'center', gap: '0.5rem', paddingInlineStart: { default: null, [bp.lg]: 'calc(var(--split-x) - 1rem)' } },
   crumbs: { display: { default: 'none', [bp.lg]: 'block' }, minWidth: 0 },
   end: { display: 'flex', flexShrink: 0, alignItems: 'center', gap: '0.5rem' },
   mobActions: { display: { default: 'flex', ':empty': 'none', [bp.lg]: 'none' }, alignItems: 'center', gap: '0.5rem' },
@@ -858,7 +858,8 @@ const sh = stylex.create({
   slotBleed: { height: { default: '100%', [bp.print]: 'auto' }, paddingInline: { default: null, [bp.print]: 0 }, paddingTop: { default: null, [bp.print]: 0 }, paddingBottom: { default: null, [bp.print]: 0 } },
   slotPad: { height: { default: null, [bp.print]: 'auto' }, paddingInline: { default: 'var(--split-x)', [bp.print]: 0 }, paddingTop: { default: '1rem', [bp.sm]: '1.5rem', [bp.print]: 0 }, paddingBottom: { default: '3rem', [bp.lg]: '2rem', [bp.print]: 0 } },
   topRow: { display: { default: 'flex', [bp.print]: 'none' }, minHeight: '2.5rem', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
-  topRowBleed: { flexShrink: 0, backgroundColor: 'var(--color-bg)', paddingInline: 'var(--split-x)', paddingBlock: '0.25rem' },
+  // Bilah alat halaman penuh (twin): warna chrome + garis rambut, menyatu dengan bilah atas, bukan pita hitam
+  topRowBleed: { flexShrink: 0, backgroundColor: mat.barBg, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: mat.hairline, paddingInline: 'var(--split-x)', paddingBlock: '0.375rem' },
   topRowGap: { marginBottom: '1rem' },
   actions: { display: { default: 'flex', ':empty': 'none' }, flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
   fillWrap: { position: 'relative', minHeight: 0, flex: 1 },

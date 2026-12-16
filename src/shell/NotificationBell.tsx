@@ -185,11 +185,11 @@ const s = stylex.create({
   bell: { position: 'relative', display: 'inline-flex' },
   // Lingkaran 32 px (44 px di layar sentuh), sama dengan tombol tema dan avatar
   circle: { display: 'inline-flex', borderRadius: r.pill, overflow: 'hidden' },
-  // Kapsul merah kecil di pojok kanan atas, di luar lingkaran supaya tidak menutupi lonceng
+  // Kapsul ala iOS berpangkal di pojok kanan atas glif dan tumbuh ke kanan (99+ tidak menutupi lonceng); cincin warna bilah = efek terpotong dari glif
   badge: {
-    position: 'absolute', top: { default: -3, [bp.coarse]: 2, [bp.maxLg]: 2 }, right: { default: -5, [bp.coarse]: 0, [bp.maxLg]: 0 }, minWidth: 16, height: 16, boxSizing: 'border-box', paddingInline: 4, borderRadius: r.pill, fontSize: 11, lineHeight: '16px', textAlign: 'center',
+    position: 'absolute', top: { default: 2, [bp.coarse]: 6, [bp.maxLg]: 6 }, left: 'calc(50% + 1px)', minWidth: 16, height: 16, boxSizing: 'border-box', paddingInline: 4, borderRadius: r.pill, fontSize: 10, lineHeight: '16px', textAlign: 'center',
     fontWeight: 600, fontVariantNumeric: 'tabular-nums', pointerEvents: 'none', backgroundColor: 'var(--color-error-fill)', color: 'var(--color-on-fill)',
-    boxShadow: '0 0 0 2px var(--color-bg)',
+    boxShadow: '0 0 0 2px var(--bar-bg, var(--color-bg))',
   },
   panel: { display: 'flex', flexDirection: 'column', minHeight: 0 },
   sheet: { height: '100%' },

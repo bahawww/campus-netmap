@@ -223,6 +223,8 @@
   @media (width < 40rem) { .nm-fill-kids > * { flex: 1; } }
   /* Baris atas desktop tanpa aksi halaman: buang, jangan sisakan celah kosong (status koneksi dan alarm kritis ada di bilah atas) */
   [data-toprow]:has(> [data-actions]:empty) { display: none; }
+  /* Cincin fokus item sidebar di dalam bentuk item (bukan kotak kedua berjarak di luarnya) */
+  .astryx-side-nav-item { --focus-outline-offset: -2px; }
   .nm-divide-rule > :not(:first-child) { border-top: var(--rule-w) solid var(--rule-color); }
   .nm-scroll-fade-x {
     overflow-x: auto;

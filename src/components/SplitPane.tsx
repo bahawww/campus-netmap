@@ -325,7 +325,7 @@ const s = stylex.create({
   band: {
     display: 'flex',
     flexShrink: 0,
-    backgroundColor: c.bg,
+    backgroundColor: colorVars['--color-background-surface'],
     flexDirection: 'column',
     gap: '0.75rem',
     borderBottomWidth: { default: 'var(--rule-w)', [bp.print]: 0 },
