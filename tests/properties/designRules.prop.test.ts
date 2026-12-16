@@ -1,0 +1,68 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+// Penjaga docs/design-rules.md: ukuran dan varian kontrol selalu eksplisit, tanpa lg, pemberitahuan lewat Notice
+const files = (readdirSync('src', { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx') && !f.endsWith('AstryxSmoke.tsx')).map((f) => `src/${f}`)
+const SIZED = ['Button', 'IconButton', 'ToggleButton', 'SegmentedControl', 'Selector', 'TextInput']
+
+// Tag JSX pembuka beserta atributnya (bisa banyak baris); kurung kurawal bersarang dilewati supaya `>` di dalam ekspresi tidak memotong
+function tags(src: string, name: string) {
+  const out: { attrs: string; line: number }[] = []
+  const re = new RegExp(`<${name}(?=[\\s/>])`, 'g')
+  let m: RegExpExecArray | null
+  while ((m = re.exec(src))) {
+    let i = m.index + m[0].length, depth = 0
+    for (; i < src.length; i++) {
+      const ch = src[i]
+      if (ch === '{') depth++
+      else if (ch === '}') depth--
+      else if (ch === '>' && depth === 0) break
+    }
+    out.push({ attrs: src.slice(m.index + m[0].length, i), line: src.slice(0, m.index).split('\n').length })
+  }
+  return out
+}
+const topAttr = (attrs: string, key: string) => {
+  let depth = 0
+  for (let i = 0; i < attrs.length; i++) {
+    const ch = attrs[i]
+    if (ch === '{') depth++
+    else if (ch === '}') depth--
+    else if (depth === 0 && attrs.startsWith(`${key}=`, i) && /\s/.test(attrs[i - 1] ?? ' ')) return attrs.slice(i + key.length + 1, i + key.length + 40)
+  }
+  return null
+}
+
+describe('aturan desain', () => {
+  it('kontrol Astryx selalu punya size eksplisit, bukan lg', () => {
+    const bad: string[] = []
+    for (const f of files) {
+      const src = readFileSync(f, 'utf8')
+      for (const name of SIZED) for (const { attrs, line } of tags(src, name)) {
+        if (/\{\.\.\./.test(attrs)) continue // props diteruskan: ukuran ditentukan pemanggil
+        const v = topAttr(attrs, 'size')
+        if (v === null) bad.push(`${f}:${line} <${name}> tanpa size`)
+        else if (/^["'{]*'?lg/.test(v) || /^"lg"/.test(v)) bad.push(`${f}:${line} <${name}> size lg`)
+      }
+    }
+    if (bad.length) console.log(bad.join("\n"))
+    expect(bad).toEqual([])
+  })
+  it('Button selalu punya variant eksplisit', () => {
+    const bad: string[] = []
+    for (const f of files) {
+      const src = readFileSync(f, 'utf8')
+      for (const { attrs, line } of tags(src, 'Button')) {
+        if (/\{\.\.\./.test(attrs)) continue
+        if (topAttr(attrs, 'variant') === null) bad.push(`${f}:${line}`)
+      }
+    }
+    if (bad.length) console.log(bad.join("\n"))
+    expect(bad).toEqual([])
+  })
+  it('pemberitahuan inline memakai Notice, bukan Banner Astryx', () => {
+    const bad = files.filter((f) => /<Banner(?=[\s/>])/.test(readFileSync(f, 'utf8')))
+    if (bad.length) console.log(bad.join("\n"))
+    expect(bad).toEqual([])
+  })
+})
