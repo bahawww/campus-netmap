@@ -217,7 +217,7 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
 }
 
 const s = stylex.create({
-  col: { display: 'flex', flexDirection: 'column', gap: '0.375rem' },
+  col: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
   status: { marginTop: '0.5rem', color: c.muted },
   fold: { marginTop: '0.5rem' },
   warn: { marginLeft: '0.25rem', flexShrink: 0, color: c.error },

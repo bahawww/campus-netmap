@@ -107,7 +107,6 @@ const styles = stylex.create({
   pad: { paddingInline: 'var(--split-x)', paddingBlock: { default: '1rem', [bp.sm]: '1.5rem' } },
   // Rata kiri di talang --split-x seperti detail Perangkat; maxWidth tetap agar baris tidak terlalu panjang
   page: { width: '100%', maxWidth: 960 },
-  periodRow: { paddingBlockStart: '0.75rem' },
   wrap: { containerType: 'inline-size', width: '100%' },
   inner: { display: 'flex', flexDirection: 'column', gap: '1rem' },
   printHead: { display: { default: 'none', [bp.print]: 'block' }, paddingBottom: '0.75rem' },
@@ -582,11 +581,10 @@ export default function Laporan({ building }: { building?: string }) {
         xstyle={styles.noPrintFlex}
         title="Laporan"
         subtitle={`SLA, uptime, dan ekspor dokumen jaringan kampus.${rep ? ` Target uptime ${pct(rep.target, 1)}.` : ''}`}
-        actions={wide ? periodSeg : undefined}
+        actions={periodSeg}
       />
       {/* Ponsel: sub-menu (navigasi) dulu, periode di bawahnya, keduanya selebar penuh dengan jarak 12px */}
       <SubSwitch />
-      {!wide && <div {...stylex.props(styles.periodRow)}>{periodSeg}</div>}
     </>
   )
 

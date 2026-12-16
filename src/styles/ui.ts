@@ -57,7 +57,7 @@ export const u = stylex.create({
     '::after': { ...treeLine, top: '50%', width: 'var(--tree-w, 8px)', height: 'var(--rule-w)' },
   },
   // Pemisah · sebagai teks semu (ikut terpotong elipsis, tidak dibacakan)
-  metaSep: { '::before': { content: "'·' / ''", marginInline: '0.375rem', color: 'var(--color-text-secondary)' } },
+  metaSep: { '::before': { content: "'·' / ''", marginInline: '0.25rem', color: 'var(--color-text-secondary)' } },
   srOnly: { position: 'absolute', width: 1, height: 1, padding: 0, margin: -1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap', borderWidth: 0 },
   truncate: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
 })

@@ -1,11 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type Ref } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { Kbd } from '@astryxdesign/core/Kbd'
 import { ArrowLeft, ChevronRight } from '../icons'
 import { durations, easings, prefersReducedMotion } from '../formwork/motionTokens'
 import { onLinkClick } from '../router'
 import * as stylex from '@stylexjs/stylex'
-import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { bp, c, motion, r } from '../styles/app.stylex'
 import { t, fw, u, withClass } from '../styles/ui'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
@@ -184,7 +183,7 @@ export function SplitEmpty({ figure, label, title, description }: { figure: Figu
 // Baris daftar: tautan sungguhan (bisa dibuka di tab baru) berperan option. Tabindex berjalan (roving) dari useSplitNav;
 // content-visibility membuat daftar panjang (500 alarm) murah tanpa virtualisasi, dan fokus/gulir tetap bekerja.
 // tree: anak di bawah induk (mis. alarm terdampak), siku garis rambut di indentasi 20px. Lead baris = titik 8px rata kiri.
-export function SplitOption({ id, href, selected, tabbable, rule, pending, tree, twoLine, children, className, xstyle }: {
+export function SplitOption({ id, href, selected, tabbable, rule, pending, tree, twoLine, lead, children, className, xstyle }: {
   id: string
   href: string
   selected: boolean
@@ -192,6 +191,7 @@ export function SplitOption({ id, href, selected, tabbable, rule, pending, tree,
   rule?: stylex.StyleXStyles // warna garis kiri saat tidak terpilih (mis. status alarm)
   pending?: string // status op tertunda (data-pending): garis putus = belum dikonfirmasi server
   tree?: 'mid' | 'last'
+  lead?: string // lebar elemen lead (ikon/titik/avatar + jarak) sebelum teks judul: pemisah baris mulai di tepi teks, bukan tepi lead
   twoLine?: boolean // judul + meta: baris ponsel min 72 (satu baris min 56)
   children: ReactNode
   className?: string
@@ -205,6 +205,7 @@ export function SplitOption({ id, href, selected, tabbable, rule, pending, tree,
       role="option"
       aria-selected={selected}
       tabIndex={tabbable ? 0 : -1}
+      style={lead ? ({ '--row-lead': lead } as CSSProperties) : undefined}
       onClick={(e) => onLinkClick(e)}
       {...withClass(className, stylex.props(
         s.option,
@@ -248,7 +249,7 @@ const s = stylex.create({
     width: '100%',
     minWidth: 0,
     flexDirection: 'column',
-    backgroundColor: colorVars['--color-background-surface'],
+    backgroundColor: 'var(--split-bg)',
     height: { default: null, [bp.lg]: '100%', [bp.print]: 'auto' },
   },
   cols: {
@@ -317,15 +318,15 @@ const s = stylex.create({
     position: 'sticky',
     top: 0,
     zIndex: 10,
-    backgroundColor: colorVars['--color-background-surface'],
+    backgroundColor: 'var(--split-bg)',
     padding: '0.5rem',
     display: { default: null, [bp.lg]: 'none', [bp.print]: 'none' },
   },
-  // Pita = latar halaman (sama dengan Alarm/Akses yang memasang SplitBand di luar SplitPane): sudut main terlihat, kolom di bawahnya kartu
+  // Pita, kolom, dan tombol kembali satu permukaan halaman terbelah (--split-bg): tanpa pita dua warna
   band: {
     display: 'flex',
     flexShrink: 0,
-    backgroundColor: colorVars['--color-background-surface'],
+    backgroundColor: 'var(--split-bg)',
     flexDirection: 'column',
     gap: '0.75rem',
     borderBottomWidth: { default: 'var(--rule-w)', [bp.print]: 0 },
@@ -341,13 +342,13 @@ const s = stylex.create({
   fg: { color: c.fg },
   muted: { color: c.muted },
   desc: { maxWidth: '24rem' },
-  hint: { display: 'flex', alignItems: 'center', gap: '0.375rem' },
-  // Pemisah baris = gradien selebar garis rambut, mulai sejajar teks (--split-x) dan berhenti di tepi baris; border akan mulai di tepi pil.
+  hint: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
+  // Pemisah baris = gradien selebar garis rambut, mulai sejajar TEKS (--split-x + --row-lead: lebar ikon/titik/avatar + jarak, diisi tiap daftar) dan berhenti di tepi baris; border akan mulai di tepi pil.
   // Baris terakhir tanpa garis (tidak dobel dengan tepi bawah/navbar). Longhand saja: shorthand background dibuang StyleX.
   optionRule: {
     backgroundImage: { default: 'linear-gradient(var(--rule-color), var(--rule-color))', ':last-of-type': 'none' },
     backgroundRepeat: 'no-repeat',
-    backgroundSize: 'calc(100% - var(--split-x) + 0.5rem) var(--rule-w)',
+    backgroundSize: 'calc(100% - var(--split-x) + 0.5rem - var(--row-lead, 0px)) var(--rule-w)',
     backgroundPosition: 'right bottom',
   },
   option: {
@@ -357,9 +358,10 @@ const s = stylex.create({
     // transparan dipertahankan supaya geometri siku pohon tetap.
     marginInline: '0.5rem',
     borderLeftStyle: 'solid',
-    borderLeftWidth: 3,
+    '--opt-bl': '3px',
+    borderLeftWidth: 'var(--opt-bl)',
     borderLeftColor: 'transparent',
-    paddingBlock: { default: '0.625rem', [bp.maxLg]: '0.75rem' },
+    paddingBlock: { default: '0.5rem', [bp.maxLg]: '0.75rem' },
     paddingRight: 'calc(var(--split-x) - 0.5rem)',
     transitionProperty: 'background-color',
     transitionDuration: motion.fast,
@@ -377,12 +379,12 @@ const s = stylex.create({
   optionTwo: { minHeight: { default: null, [bp.maxLg]: '4.5rem' } },
   drill: { display: { default: 'block', [bp.lg]: 'none' }, position: 'absolute', insetInlineEnd: '0.5rem', top: '50%', transform: 'translateY(-50%)', color: c.muted, pointerEvents: 'none' },
   optionOff: {
-    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
+    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: 'var(--fill-tertiary)' } },
   },
   // Siku: garis tegak tepat di bawah pusat titik lead induk (isi mulai di --split-x, titik 8px rata kiri: pusat +4px dari
   // tepi isi = --split-x + 1px di kotak padding setelah garis kiri 3px); garis datar 12px berhenti ~4px sebelum titik anak (indentasi 20px).
-  optionTree: { paddingLeft: 'calc(var(--split-x) + 17px - 0.5rem)', '--tree-w': '12px', '--tree-x': 'calc(var(--split-x) + 1px - 0.5rem - var(--rule-w) / 2)' },
-  optionFlat: { paddingLeft: 'calc(var(--split-x) - 3px - 0.5rem)' },
+  optionTree: { paddingLeft: 'calc(var(--split-x) + 20px - var(--opt-bl) - 0.5rem)', '--tree-w': '12px', '--tree-x': 'calc(var(--split-x) + 1px - 0.5rem - var(--rule-w) / 2)' },
+  optionFlat: { paddingLeft: 'calc(var(--split-x) - var(--opt-bl) - 0.5rem)' },
   skel: { display: 'flex', flexDirection: 'column' },
   skelRow: { display: 'flex', flexDirection: 'column', gap: '0.5rem', paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
 })

@@ -98,7 +98,7 @@ form:tool-form-active {
 
 /* Ponsel: halaman panel terbelah berdaftar pendek tetap satu warna (permukaan panel) sampai bawah layar */
 @media (max-width: 1023.98px) {
-  .astryx-layout-content:has([data-split]), .astryx-app-shell [role='main']:has([data-split]) { background-color: var(--color-surface); }
+  .astryx-layout-content:has([data-split]), .astryx-app-shell [role='main']:has([data-split]) { background-color: var(--split-bg); }
 }
 
 /* Permukaan halaman: chrome (bilah atas, sidebar, sudut di luar area konten) = warna bilah; area konten = latar halaman

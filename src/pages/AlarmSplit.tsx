@@ -105,7 +105,7 @@ const styles = stylex.create({
   metaA: { fontVariantNumeric: 'tabular-nums', minWidth: 0 },
   metaBWrap: { display: 'flex', minWidth: 0, alignItems: 'center' },
   metaB: { fontVariantNumeric: 'tabular-nums' },
-  sep: { marginInline: '0.375rem', display: { default: 'none', '@container (width >= 36rem)': 'inline' }, flexShrink: 0, color: c.subtle },
+  sep: { marginInline: '0.25rem', display: { default: 'none', '@container (width >= 36rem)': 'inline' }, flexShrink: 0, color: c.subtle },
   optNote: { gridColumn: 'span 2 / span 2', minWidth: 0, overflowWrap: 'anywhere', color: c.muted },
 })
 
@@ -392,6 +392,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
             pending={ops.find((o) => o.target === `alarm:${a.id}`)?.status}
             tree={child ? (lastChild ? 'last' : 'mid') : undefined}
             twoLine
+            lead={child ? 'calc(1.75rem + 20px)' : '1.75rem'} // titik 1rem + jarak 0,75rem; anak masuk 20px
           >
             {/* Anatomi D4 dengan satu beda: durasi hanya di baris judul, meta membentang di bawahnya supaya "3× Telegram" tidak terpotong */}
             <span {...stylex.props(styles.opt)}>

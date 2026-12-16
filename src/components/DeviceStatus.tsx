@@ -11,7 +11,7 @@ const STATUS: Record<DeviceStatusTone, string> = STATUS_LABEL
 const DOT: Record<DeviceStatusTone, 'success' | 'warning' | 'error' | 'neutral'> = { up: 'success', warning: 'warning', down: 'error', unknown: 'neutral', maintenance: 'neutral' }
 
 const styles = stylex.create({
-  root: { display: 'inline-flex', flexShrink: 0, alignItems: 'center', gap: '0.375rem', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: c.fg },
+  root: { display: 'inline-flex', flexShrink: 0, alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: c.fg },
 })
 
 export function DeviceStatus({ tone, label, className, xstyle }: { tone: DeviceStatusTone; label?: string; className?: string; xstyle?: stylex.StyleXStyles }) {

@@ -8,13 +8,13 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 
 const styles = stylex.create({
   root: { display: 'flex', flexDirection: 'column', gap: '0.25rem' },
-  modeRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.375rem' },
+  modeRow: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.25rem' },
   muted: { color: c.muted },
-  legend: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.625rem', rowGap: '0.25rem', color: c.muted },
-  grad: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontVariantNumeric: 'tabular-nums' },
+  legend: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.5rem', rowGap: '0.25rem', color: c.muted },
+  grad: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontVariantNumeric: 'tabular-nums' },
   bar: { display: 'inline-block', height: '0.5rem', width: '4rem', borderRadius: r.chip },
   item: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem' },
-  dot: { display: 'inline-block', width: '0.625rem', height: '0.625rem', flexShrink: 0, borderRadius: r.pill },
+  dot: { display: 'inline-block', width: '0.5rem', height: '0.5rem', flexShrink: 0, borderRadius: r.pill },
 })
 
 // Pemilih mode warna-per-properti (Status / Utilisasi / Latensi / Jenis) + legenda ringkas.

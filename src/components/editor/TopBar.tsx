@@ -280,7 +280,7 @@ const s = stylex.create({
     position: 'relative', display: 'grid', flexShrink: 0, cursor: 'pointer', placeItems: 'center', borderRadius: r.pill,
     width: { default: '1.75rem', [bp.coarse]: '2.75rem' }, height: { default: '1.75rem', [bp.coarse]: '2.75rem' },
     boxShadow: '0 0 0 2px var(--color-bg)',
-    marginInlineEnd: { default: null, ':not(:last-child)': '-0.375rem' },
+    marginInlineEnd: { default: null, ':not(:last-child)': '-0.5rem' },
     outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 },
     outlineOffset: { default: null, ':focus-visible': 2 }, outlineColor: { default: null, ':focus-visible': c.accent },
   },

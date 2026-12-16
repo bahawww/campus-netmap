@@ -19,7 +19,7 @@ const NO_PINS: SpatialPin[] = []
 const styles = stylex.create({
   root: { marginTop: '1rem', paddingTop: '0.75rem' },
   head: { marginBottom: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
-  title: { display: 'flex', alignItems: 'center', gap: '0.375rem', color: c.muted },
+  title: { display: 'flex', alignItems: 'center', gap: '0.5rem', color: c.muted },
   icon: { width: 14, height: 14, flexShrink: 0 },
   tools: { display: 'flex', alignItems: 'center', gap: '0.25rem' },
   placing: {
@@ -29,13 +29,13 @@ const styles = stylex.create({
     borderStyle: 'solid',
     borderColor: 'color-mix(in oklab, var(--color-warning) 40%, transparent)',
     backgroundColor: c.surfaceWarning,
-    paddingInline: '0.625rem',
-    paddingBlock: '0.375rem',
+    paddingInline: '0.75rem',
+    paddingBlock: '0.5rem',
     color: c.warning,
   },
   // Bekas space-y-1 / space-y-1.5: margin bawah semua anak kecuali yang terakhir (':nth-last-child(1)', bukan ':last-child')
   gap1: { marginBlockEnd: { default: '0.25rem', ':nth-last-child(1)': 0 } },
-  gap15: { marginBlockEnd: { default: '0.375rem', ':nth-last-child(1)': 0 } },
+  gap15: { marginBlockEnd: { default: '0.5rem', ':nth-last-child(1)': 0 } },
   card: { borderRadius: r.ctl },
   cardSel: { backgroundColor: c.surface, boxShadow: '0 0 0 1px var(--color-border)' },
   itemBtn: { display: 'block', width: '100%', textAlign: 'left' },
@@ -46,9 +46,9 @@ const styles = stylex.create({
   nameResolved: { textDecorationLine: 'line-through', opacity: 0.7 },
   check: { width: 14, height: 14, flexShrink: 0, color: c.muted },
   sub: { marginLeft: '1rem', fontVariantNumeric: 'tabular-nums' },
-  detail: { paddingInline: '0.625rem', paddingTop: '0.125rem', paddingBottom: '0.5rem' },
+  detail: { paddingInline: '0.75rem', paddingTop: '0.125rem', paddingBottom: '0.5rem' },
   note: { margin: 0, lineHeight: 1.375, overflowWrap: 'break-word', color: c.fg },
-  actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.375rem' },
+  actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
 })
 
 // Daftar pin isu spasial di panel samping: klik = terbang ke posisi + pulihkan sudut 3D.

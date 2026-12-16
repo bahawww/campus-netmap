@@ -35,7 +35,7 @@ export function ToolButton({ icon: Ic, label, kbd, active = false, hasVariants, 
         {...stylex.props(s.btn, k.colors, k.ring, mobile ? s.mobile : s.desk, active ? s.on : s.off)}
       >
         <Ic {...stylex.props(k.i20)} aria-hidden />
-        {showKbd && <span aria-hidden {...stylex.props(s.kbd, active ? s.kbdOn : s.kbdOff)} style={{ fontSize: 9 }}>{kbd}</span>}
+        {showKbd && <span aria-hidden {...stylex.props(s.kbd, active ? s.kbdOn : s.kbdOff)} style={{ fontSize: 'var(--text-micro)' }}>{kbd}</span>}
         {hasVariants && <span aria-hidden {...stylex.props(s.tri)} />}
       </button>
   )

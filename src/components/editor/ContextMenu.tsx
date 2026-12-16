@@ -322,12 +322,12 @@ const sheet = stylex.create({
   root: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-2'], padding: spacingVars['--spacing-3'] },
   head: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'] },
   who: { display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 },
-  name: { fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: colorVars['--color-text-primary'] },
-  type: { fontSize: 12, color: colorVars['--color-text-secondary'] },
+  name: { fontWeight: 'var(--font-weight-title)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: colorVars['--color-text-primary'] },
+  type: { fontSize: 'var(--text-caption)', color: colorVars['--color-text-secondary'] },
   quick: { display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '1fr', gap: spacingVars['--spacing-2'] },
   tile: {
     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: spacingVars['--spacing-1'], minHeight: 56, justifyContent: 'center',
-    fontSize: 12, color: colorVars['--color-text-primary'], backgroundColor: colorVars['--color-background-muted'], borderWidth: 0, borderRadius: radiusVars['--radius-element'],
+    fontSize: 'var(--text-caption)', color: colorVars['--color-text-primary'], backgroundColor: colorVars['--color-background-muted'], borderWidth: 0, borderRadius: radiusVars['--radius-element'],
   },
 })
 

@@ -110,7 +110,7 @@ const s = stylex.create({
     outlineOffset: { default: null, ':focus-within': 1 }, outlineColor: { default: null, ':focus-within': c.accent },
   },
   off: { opacity: 0.5 },
-  label: { minWidth: { default: 26, [bp.coarse]: '2.75rem' }, flexShrink: 0, touchAction: { default: 'none', [bp.coarse]: 'auto' }, paddingInline: '0.375rem', textAlign: 'center', color: c.muted, userSelect: 'none' },
+  label: { minWidth: { default: 26, [bp.coarse]: '2.75rem' }, flexShrink: 0, touchAction: { default: 'none', [bp.coarse]: 'auto' }, paddingInline: '0.5rem', textAlign: 'center', color: c.muted, userSelect: 'none' },
   scrub: { cursor: 'ew-resize' },
   gap: { width: '0.5rem', flexShrink: 0 },
   input: { height: '100%', minWidth: 0, flex: 1, backgroundColor: 'transparent', color: c.fg, outlineStyle: 'none' },

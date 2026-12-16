@@ -70,7 +70,7 @@ const s = stylex.create({
     borderRadius: r.ctl, textAlign: 'left',
   },
   head: { marginBottom: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
-  action: { display: 'flex', alignItems: 'center', gap: '0.25rem', fontWeight: 400, color: c.muted },
+  action: { display: 'flex', alignItems: 'center', gap: '0.25rem', fontWeight: 'var(--font-weight-body)', color: c.muted },
   body: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
   bodyOpen: { paddingTop: '0.5rem' },
 })

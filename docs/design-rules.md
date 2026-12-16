@@ -42,25 +42,26 @@ Aturan yang bisa dicek mesin dijaga oleh `tests/properties/designRules.prop.test
 
 - Aksen biru hanya untuk: tombol primer, keadaan terpilih (tab, item nav, baris), tautan, cincin fokus.
 - Warna status (merah/kuning/hijau) hanya untuk titik status, ikon status, angka hitungan, dan garis data. Tidak untuk latar pita atau kartu.
-- Permukaan: chrome (bilah atas, sidebar) = `--bar-bg`; halaman = `--color-bg`; kartu dan panel terbelah = `--color-surface`. Pemisah = garis rambut, bukan beda warna.
+- Permukaan: chrome (bilah atas, sidebar) = `--bar-bg`; halaman = `--color-bg`; kartu = `--color-surface`; halaman terbelah = `--split-bg` (terang: putih seperti Mail; gelap: hitam halaman, sama dengan dasbor). Pemisah = garis rambut, bukan beda warna.
+- Garis: satu warna (`--hairline` = `--rule-color` = border tema) dan satu tebal (1 px) untuk bilah, sidebar, daftar, dan kartu.
 - Tanpa hex/rgb di komponen (dijaga `tests/shim.test.ts`).
 
 ## 5. Tipe
 
-- Ukuran hanya dari skala `t.*` (`src/styles/ui.ts`): `micro`, `caption`, `body`, `secondary`, `bodyLg`, `title`, `detail`, `page`, `value`.
-- Ketebalan hanya `fw.body`, `fw.title`, `fw.figure`. Angka yang berbaris memakai `tabular-nums`.
+- Ukuran hanya dari skala `t.*` (`src/styles/ui.ts`) atau `var(--text-*)`, tanpa angka lepas (dijaga tes; kecuali dokumen PDF di `report.ts`): `micro`, `caption`, `body`, `secondary`, `bodyLg`, `title`, `detail`, `page`, `value`.
+- Ketebalan hanya `fw.body`, `fw.title`, `fw.figure` (atau `var(--font-weight-*)`). Angka yang berbaris memakai `tabular-nums`.
 - Judul halaman = `PageHeader`. Satu h1 per halaman. Subjudul tidak pernah dipotong elipsis.
 - Status di bilah atas (alarm kritis) dan chip hitungan: isi netral, hanya titik dan angka berwarna status.
 
 ## 6. Jarak dan tata letak
 
-- Kelipatan 4 px. Jarak umum: 4, 8, 12, 16, 24, 32.
+- Kelipatan 4 px (dijaga tes). Jarak umum: 4, 8, 12, 16, 24, 32. 1-2 px hanya koreksi optik.
 - Talang isi = `--split-x` (16 ponsel, 32 desktop). Judul bilah atas, h1, kepala daftar, dan isi baris mulai di talang yang sama.
 - Kepala halaman: judul dan deskripsi kiri, aksi kanan, sejajar baris judul. Di ponsel aksi utama turun di bawah, penuh lebar.
 - Ritme vertikal: judul ke subjudul 0; kepala halaman ke isi 24 px desktop, 16 px ponsel; di pita halaman terbelah 16 px.
 - Isi pane detail rata kiri di talang (`--split-x`), lebar maksimal 960, tidak di tengah.
 - Ubin KPI di semua halaman lewat `KpiTiles` (kartu putih/abu gelap + garis rambut), tidak ada gaya ubin kedua.
-- Pemisah baris daftar mulai di talang teks; baris terakhir tanpa garis.
+- Pemisah baris daftar mulai di tepi teks judul baris (`SplitOption lead` = lebar ikon/titik/avatar + jarak); baris terakhir tanpa garis.
 
 ## 7. Bentuk
 

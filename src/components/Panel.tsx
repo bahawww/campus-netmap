@@ -83,7 +83,7 @@ export function Panel({
 }
 
 const s = stylex.create({
-  status: { display: 'inline-flex', minWidth: 0, flexShrink: 0, alignItems: 'center', gap: '0.375rem' },
+  status: { display: 'inline-flex', minWidth: 0, flexShrink: 0, alignItems: 'center', gap: '0.5rem' },
   container: { containerType: 'inline-size' },
   root: { display: 'flex', minWidth: 0, flexDirection: 'column' },
   // Kartu mengisi tinggi baris grid (bayangan + radius di pembungkus); footer menempel ke dasar kartu

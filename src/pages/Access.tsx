@@ -854,7 +854,7 @@ export default function Access({ user }: { user?: string }) {
         {filteredUsers.map((u) => {
           const op = userOp(u.username)
           return (
-            <SplitOption key={u.username} id={u.username} href={hrefOf(u.username)} selected={u.username === user && !adding} tabbable={u.username === nav.tabbableId} pending={op?.status}>
+            <SplitOption key={u.username} id={u.username} href={hrefOf(u.username)} selected={u.username === user && !adding} tabbable={u.username === nav.tabbableId} pending={op?.status} lead="2.75rem">
               <ListRow
                 as="span"
                 leadWidth="2rem"

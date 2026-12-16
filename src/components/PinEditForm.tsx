@@ -8,10 +8,10 @@ import { t } from '../styles/ui'
 
 const styles = stylex.create({
   // Bekas space-y-1.5: margin bawah semua anak kecuali yang terakhir (':nth-last-child(1)', bukan ':last-child')
-  gap: { marginBlockEnd: { default: '0.375rem', ':nth-last-child(1)': 0 } },
+  gap: { marginBlockEnd: { default: '0.5rem', ':nth-last-child(1)': 0 } },
   field: { paddingBlock: '0.25rem' },
   area: { resize: 'none' },
-  actions: { display: 'flex', alignItems: 'center', gap: '0.375rem', paddingTop: '0.125rem' },
+  actions: { display: 'flex', alignItems: 'center', gap: '0.5rem', paddingTop: '0.125rem' },
 })
 
 /** Form edit judul dan catatan untuk pin isu yang sudah ada (khusus editor/admin). */

@@ -77,4 +77,28 @@ describe('aturan desain', () => {
   it('tombol kapsul di semua lebar: tidak ada penimpaan radius tombol di CSS', () => {
     for (const f of ['src/styles/astryx-pins.css', 'src/formwork/tokens.css', 'src/index.css']) expect(readFileSync(f, 'utf8'), f).not.toMatch(/\.astryx-button[^{]*\{[^}]*--radius-element:\s*\d/)
   })
+  // §5: ukuran dan ketebalan huruf hanya dari skala (t.* / fw.* atau var(--text-*) / var(--font-weight-*)), bukan angka lepas
+  it('tidak ada fontSize/fontWeight angka lepas di gaya app', () => {
+    // report.ts = dokumen PDF/Excel (satuan pt jsPDF), bukan gaya layar
+    const all = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && f !== 'report.ts').map((f) => `src/${f}`)
+    const bad: string[] = []
+    for (const f of all) readFileSync(f, 'utf8').split('\n').forEach((ln, i) => {
+      if (/font(Size|Weight):\s*(\{[^}]*?)?['"]?\d/.test(ln)) bad.push(`${f}:${i + 1}`)
+    })
+    if (bad.length) console.log(bad.join('\n'))
+    expect(bad).toEqual([])
+  })
+  // §6: jarak (padding/margin/gap) kelipatan 4 px; 1-2 px hanya untuk koreksi optik garis
+  it('jarak kelipatan 4 px', () => {
+    const all = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => `src/${f}`)
+    const bad: string[] = []
+    for (const f of all) readFileSync(f, 'utf8').split('\n').forEach((ln, i) => {
+      for (const m of ln.matchAll(/(?:padding|margin|gap|rowGap|columnGap)\w*\s*:\s*([^,}]+)/g)) for (const v of m[1].matchAll(/(-?\d*\.?\d+)(rem|px)\b/g)) {
+        const px = Math.abs(parseFloat(v[1]) * (v[2] === 'rem' ? 16 : 1))
+        if (px % 4 !== 0 && px > 2) bad.push(`${f}:${i + 1} ${v[0]}`)
+      }
+    })
+    if (bad.length) console.log(bad.join('\n'))
+    expect(bad).toEqual([])
+  })
 })

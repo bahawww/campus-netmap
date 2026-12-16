@@ -168,7 +168,7 @@ const s = stylex.create({
   dockDesk: { minWidth: 0, flexWrap: { default: 'wrap', '@media (width < 700px)': 'nowrap' } },
   optMobile: {
     display: 'flex', width: { default: '100%', [bp.short]: 'auto' }, minWidth: 0, scrollSnapType: 'x proximity', alignItems: 'center', gap: '0.5rem',
-    overflowX: 'auto', paddingInline: '0.5rem', paddingBlock: '0.375rem', scrollbarWidth: 'none',
+    overflowX: 'auto', paddingInline: '0.5rem', paddingBlock: '0.5rem', scrollbarWidth: 'none',
     maxWidth: { default: null, [bp.short]: '55%' },
     borderColor: c.border,
     borderBottomWidth: { default: 1, [bp.short]: 0 },
@@ -178,12 +178,12 @@ const s = stylex.create({
   },
   optDesk: { display: 'flex', minWidth: 0, alignItems: 'center', gap: '0.5rem' },
   optWide: {
-    flexBasis: '100%', paddingTop: '0.375rem', borderColor: c.border, borderTopWidth: 1, borderTopStyle: 'solid',
+    flexBasis: '100%', paddingTop: '0.5rem', borderColor: c.border, borderTopWidth: 1, borderTopStyle: 'solid',
     overflowX: { default: null, '@media (width < 700px)': 'auto' },
   },
   optNarrow: {
     flexBasis: { default: null, '@container (width < 699px)': '100%', '@media (width < 700px)': '100%' },
-    paddingTop: { default: null, '@container (width < 699px)': '0.375rem' },
+    paddingTop: { default: null, '@container (width < 699px)': '0.5rem' },
     paddingLeft: { default: null, '@container (width >= 700px)': '0.5rem' },
     marginLeft: { default: null, '@container (width >= 700px)': '0.25rem' },
     borderColor: c.border,

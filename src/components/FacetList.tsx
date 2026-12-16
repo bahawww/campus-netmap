@@ -18,7 +18,7 @@ export interface FacetOption {
 const styles = stylex.create({
   root: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-2'] },
   list: { display: 'flex', flexDirection: 'column', maxHeight: 260, overflowY: 'auto' },
-  group: { fontSize: 11, color: colorVars['--color-text-secondary'], paddingBlock: spacingVars['--spacing-1'], paddingInline: spacingVars['--spacing-2'] },
+  group: { fontSize: 'var(--text-micro)', color: colorVars['--color-text-secondary'], paddingBlock: spacingVars['--spacing-1'], paddingInline: spacingVars['--spacing-2'] },
   row: {
     display: 'flex',
     alignItems: 'center',
@@ -36,7 +36,7 @@ const styles = stylex.create({
       [stylex.when.ancestor(':focus-within')]: 1,
       '@media (pointer: coarse)': 1,
     },
-    fontSize: 12,
+    fontSize: 'var(--text-micro)',
     color: colorVars['--color-accent'],
     backgroundColor: 'transparent',
     borderWidth: 0,
@@ -44,9 +44,9 @@ const styles = stylex.create({
     paddingInline: spacingVars['--spacing-1'],
     alignSelf: { default: null, '@media (pointer: coarse)': 'stretch' }, // setinggi baris 44px di layar sentuh
   },
-  count: { fontSize: 12, fontVariantNumeric: 'tabular-nums', color: colorVars['--color-text-secondary'], whiteSpace: 'nowrap' },
+  count: { fontSize: 'var(--text-micro)', fontVariantNumeric: 'tabular-nums', color: colorVars['--color-text-secondary'], whiteSpace: 'nowrap' },
   down: { color: colorVars['--color-error'], marginInlineEnd: spacingVars['--spacing-1'] },
-  foot: { fontSize: 11, color: colorVars['--color-text-secondary'], display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacingVars['--spacing-1'] },
+  foot: { fontSize: 'var(--text-micro)', color: colorVars['--color-text-secondary'], display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacingVars['--spacing-1'] },
   keys: { display: { default: 'inline', '@media (pointer: coarse)': 'none' }, whiteSpace: 'nowrap' },
 })
 

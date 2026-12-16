@@ -141,7 +141,7 @@ const styles = stylex.create({
   mono: { fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap' },
   // Meta baris: IP lalu gedung · lantai; lokasi panjang turun ke baris kedua utuh, tidak dipotong
   meta: { color: c.muted, overflowWrap: 'anywhere' },
-  dot: { marginInline: '0.375rem', color: c.subtle },
+  dot: { marginInline: '0.25rem', color: c.subtle },
   err: { color: c.error },
 })
 
@@ -488,7 +488,7 @@ export default function Devices({ id }: { id?: string }) {
   ) : (
     <div ref={listRef} role="listbox" aria-label="Daftar perangkat" onKeyDown={nav.onKeyDown} {...stylex.props(u.fadeIn)}>
       {rows.map((d) => (
-        <SplitOption key={d.id} id={d.id} href={hrefOf(d.id)} selected={d.id === id} tabbable={d.id === nav.tabbableId} twoLine>
+        <SplitOption key={d.id} id={d.id} href={hrefOf(d.id)} selected={d.id === id} tabbable={d.id === nav.tabbableId} twoLine lead="1.75rem">
           <ListRow
             lead={<DeviceIcon type={d.type} />}
             title={d.name}

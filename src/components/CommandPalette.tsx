@@ -437,5 +437,5 @@ const s = stylex.create({
   wrap: { overflowWrap: 'anywhere' },
   // Meta boleh dua baris: lokasi panjang tak dipotong di tengah kata
   meta: { color: c.muted, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' },
-  status: { display: 'flex', flexShrink: 0, alignItems: 'center', gap: '0.375rem', color: c.muted },
+  status: { display: 'flex', flexShrink: 0, alignItems: 'center', gap: '0.25rem', color: c.muted },
 })

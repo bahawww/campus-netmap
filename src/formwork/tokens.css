@@ -113,21 +113,19 @@
   --z-toast: 60;
 
   /* Garis rambut struktur (PLAN D9). Nama --rule-*, bukan --hairline-* (namespace itu milik figur Hairline).
-     Warna = teks tema yang ditipiskan (tembus pandang), bukan abu-abu padat: satu garis tetap terbaca tipis di atas
-     setiap permukaan (latar halaman, kartu Astryx, kolom daftar) karena kontrasnya ikut permukaan di bawahnya.
-     .dark ada di elemen yang sama (html), jadi color-mix membaca --fw-fg tema aktif. */
+     Satu garis untuk seluruh app (docs/design-rules.md §4): warna = --hairline (sama dengan border tema Astryx), tebal 1px di semua layar,
+     supaya garis bilah atas, sidebar, daftar, dan kartu tidak lagi tiga abu berbeda. */
   --rule-w: 1px;
-  --rule-color: color-mix(in oklab, var(--color-text-primary) 12%, transparent);
+  --rule-color: var(--hairline);
   /* Inset kiri panel terbelah: pita (h1), kepala daftar, dan isi baris mulai di x yang sama, sama dengan talang konten
      Shell (px-5, sm:px-8) supaya h1 halaman terbelah dan bukan terbelah tidak melompat saat berpindah menu */
   --split-x: 1rem;
+  /* Permukaan halaman terbelah: terang = permukaan putih (gaya Mail); gelap = hitam halaman, sama dengan Ringkasan/Pemantauan,
+     supaya latar halaman gelap satu warna di semua menu dan kartu abu gelap tetap terbaca sebagai kartu */
+  --split-bg: light-dark(var(--color-surface), var(--color-bg));
 }
 @media (min-width: 40rem) {
   :root { --split-x: 2rem; }
-}
-/* Layar 2x: garis 0.5px (satu piksel perangkat), sedikit lebih pekat supaya tetap terbaca */
-@media (min-resolution: 2dppx) {
-  :root { --rule-w: 0.5px; --rule-color: color-mix(in oklab, var(--color-text-primary) 20%, transparent); }
 }
 
 /* ---- Blur: satu-satunya file yang boleh memakai backdrop-filter (tests/shim.test.ts). ----

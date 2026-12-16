@@ -92,6 +92,6 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
 
 const s = stylex.create({
   muted: { color: c.muted },
-  mix: { marginLeft: '0.25rem', fontWeight: 400 },
+  mix: { marginLeft: '0.25rem', fontWeight: 'var(--font-weight-body)' },
   seg: { marginBlock: '0.25rem' },
 })

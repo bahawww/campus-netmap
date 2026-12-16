@@ -109,7 +109,7 @@ export function ListRow({ lead, leadWidth = '1rem', title, titleText, emphasis, 
 const s = stylex.create({
   meta: { display: 'flex', minWidth: 0, alignItems: 'center', color: c.muted },
   minW0: { minWidth: 0 },
-  dot: { marginInline: '0.375rem', flexShrink: 0, color: c.subtle },
+  dot: { marginInline: '0.25rem', flexShrink: 0, color: c.subtle },
   item: { flexShrink: 0, whiteSpace: 'nowrap' },
   narrowItem: { flexShrink: { default: 0, [bp.maxSm]: 1 }, whiteSpace: { default: 'nowrap', [bp.maxSm]: 'normal' } },
   // Titik mewarisi white-space dari Meta (Tailwind lama: hanya shrink di ponsel), jadi tanpa nowrap

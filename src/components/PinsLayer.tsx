@@ -21,20 +21,20 @@ const POPUP_CLS = 'nm-popup'
 const styles = stylex.create({
   // Bekas space-y-*: margin bawah semua anak kecuali yang terakhir (':nth-last-child(1)', bukan ':last-child')
   gap2: { marginBlockEnd: { default: '0.5rem', ':nth-last-child(1)': 0 } },
-  gap15: { marginBlockEnd: { default: '0.375rem', ':nth-last-child(1)': 0 } },
+  gap15: { marginBlockEnd: { default: '0.5rem', ':nth-last-child(1)': 0 } },
   form: { paddingRight: '1rem' },
   field: { paddingBlock: '0.25rem' },
   area: { resize: 'none' },
   muted: { color: c.muted },
   fg: { color: c.fg },
-  actions: { display: 'flex', alignItems: 'center', gap: '0.375rem', paddingTop: '0.125rem' },
-  line: { display: 'flex', alignItems: 'center', gap: '0.375rem' },
+  actions: { display: 'flex', alignItems: 'center', gap: '0.5rem', paddingTop: '0.125rem' },
+  line: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
   dot: { width: 8, height: 8, flexShrink: 0, borderRadius: r.pill, backgroundColor: c.warning },
   dotResolved: { backgroundColor: c.muted },
   name: { minWidth: 0 },
   note: { margin: 0, lineHeight: 1.375, overflowWrap: 'break-word' },
   num: { fontVariantNumeric: 'tabular-nums' },
-  rowActions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.375rem', paddingTop: '0.25rem' },
+  rowActions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', paddingTop: '0.25rem' },
 })
 
 interface PinsLayerProps {

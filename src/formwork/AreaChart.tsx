@@ -12,12 +12,12 @@ const styles = stylex.create({
   tip: { borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, paddingInline: '0.75rem', paddingBlock: '0.5rem', color: c.fg, boxShadow: r.float },
   tipTitle: { marginBottom: '0.25rem', fontVariantNumeric: 'tabular-nums' },
   tipRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', color: c.muted },
-  keyItem: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem' },
+  keyItem: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem' },
   swatch: { height: '0.125rem', width: '0.75rem', borderRadius: r.pill },
   tipVal: { fontVariantNumeric: 'tabular-nums', color: c.fg },
-  fig: { margin: 0, display: 'flex', flexDirection: 'column', gap: '0.375rem' },
+  fig: { margin: 0, display: 'flex', flexDirection: 'column', gap: '0.25rem' },
   legend: { display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: '1rem', rowGap: '0.25rem', color: c.muted },
-  legendItem: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontVariantNumeric: 'tabular-nums' },
+  legendItem: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontVariantNumeric: 'tabular-nums' },
   noShrink: { flexShrink: 0 },
   plot: { position: 'relative' },
   // fill: grafik mengisi sisa tinggi kartu yang diregangkan grid (tinggi = minimum); lapisan absolut supaya ukurannya tidak ikut mendorong kartu
@@ -69,7 +69,7 @@ const seriesColor = (tone: SeriesTone | undefined, index: number) => (tone ? TON
 const seriesDash = (index: number) => (index === 0 ? undefined : EXTRA_DASH[(index - 1) % EXTRA_DASH.length])
 const isNum = (v: number | null | undefined): v is number => v !== null && v !== undefined && !Number.isNaN(v)
 const lastNum = (values: readonly (number | null)[]) => [...values].reverse().find(isNum)
-const tick = { fill: 'var(--color-muted)', fontSize: 12 }
+const tick = { fill: 'var(--color-muted)', fontSize: 'var(--text-micro)' }
 const activeDot = { r: 3, strokeWidth: 1.5, stroke: 'var(--color-bg)' }
 
 export function AreaChart({
@@ -159,7 +159,7 @@ export function AreaChart({
             <YAxis tickLine={false} axisLine={false} tick={tick} tickMargin={4} domain={yDomain} ticks={ticks} tickFormatter={(v: number) => (wholeTicks ? v.toLocaleString('id-ID', { maximumFractionDigits: 0 }) : fmt(v))} width={44} allowDataOverflow />
             {hasData && <Tooltip content={Tip} cursor={{ stroke: 'var(--color-border-strong)', strokeWidth: 1, strokeOpacity: 0.6 }} />}
             {marker && marker.index >= 0 && marker.index < labels.length && (
-              <ReferenceLine x={labels[marker.index]} stroke="var(--color-error)" strokeDasharray="2 2" label={{ value: marker.label, position: 'insideTopRight', fill: 'var(--color-error)', fontSize: 12 }} />
+              <ReferenceLine x={labels[marker.index]} stroke="var(--color-error)" strokeDasharray="2 2" label={{ value: marker.label, position: 'insideTopRight', fill: 'var(--color-error)', fontSize: 'var(--text-micro)' }} />
             )}
             {series.map((s, si) =>
               si === 0 ? (
