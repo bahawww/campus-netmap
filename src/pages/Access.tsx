@@ -40,6 +40,7 @@ import { StatusText } from '../components/Panel'
 import { ListSkeleton, SplitBand, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
 import { ListRow, Meta } from '../components/Row'
 import { PageHeader } from '../components/PageHeader'
+import { Notice } from '../components/Notice'
 import { TableSkeleton } from '../components/Skeletons'
 import { toast } from '../toast'
 import type { Tone } from '../formwork/styles'
@@ -326,15 +327,15 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
         <form key={`${shownRole}:${roleOp?.id ?? ''}:${roleOp?.status ?? ''}`} onSubmit={submitRole} data-pending={roleOp?.status} {...stylex.props(st.col3)} {...webmcpFormProps({ name: 'admin_set_user_role', description: "Change a user's role (viewer, editor, admin)." })}>
           {hidden('role')}
           <RolePicker defaultValue={shownRole} label={`Peran ${u.username}`} />
-          <Button type="submit" variant="secondary" label="Simpan peran" xstyle={[st.selfStart, st.hit]} />
+          <Button type="submit" size="sm" variant="secondary" label="Simpan peran" xstyle={[st.selfStart, st.hit]} />
           {roleOp?.status === 'failed' && <p role="alert" {...stylex.props(t.caption, st.err)}>{roleOp.error}</p>}
         </form>
       </SettingRow>
       <SettingRow title="Kata sandi" desc="Atur kata sandi baru lalu berikan ke pemilik akun. Semua sesinya langsung berakhir.">
         <form onSubmit={submitReset} {...stylex.props(st.formMd)} {...webmcpFormProps({ name: 'admin_reset_user_password', description: "Reset a user's password." })}>
           {hidden('pass')}
-          <PasswordInput label="Kata sandi baru" name="pass" description="Minimal 8 karakter." generate autoComplete="new-password" error={passErr} />
-          <Button type="submit" variant="secondary" label="Reset kata sandi" xstyle={[st.selfStart, st.hit]} />
+          <PasswordInput size="sm" label="Kata sandi baru" name="pass" description="Minimal 8 karakter." generate autoComplete="new-password" error={passErr} />
+          <Button type="submit" size="sm" variant="secondary" label="Reset kata sandi" xstyle={[st.selfStart, st.hit]} />
         </form>
       </SettingRow>
       <SettingRow
@@ -344,7 +345,7 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
         <form onSubmit={submit} {...stylex.props(st.formRow)} {...webmcpFormProps({ name: 'admin_toggle_user_status', description: 'Enable or disable a user account.' })}>
           {hidden(u.disabled ? 'enable' : 'disable')}
           <StatusText tone={u.disabled ? 'neutral' : 'up'} label={u.disabled ? 'Nonaktif' : 'Aktif'} />
-          <Button type="submit" variant="secondary" label={u.disabled ? 'Aktifkan akun' : 'Nonaktifkan akun'} isDisabled={self} xstyle={st.hit} />
+          <Button type="submit" size="sm" variant="secondary" label={u.disabled ? 'Aktifkan akun' : 'Nonaktifkan akun'} isDisabled={self} xstyle={st.hit} />
         </form>
       </SettingRow>
       <SettingRow title="Hapus pengguna" danger desc="Menghapus akun secara permanen. Tidak bisa dibatalkan.">
@@ -362,12 +363,12 @@ function UserManage({ u, self, onDone }: { u: AuditUser; self: boolean; onDone: 
             >
               <p {...stylex.props(t.body, st.fg)}>Hapus pengguna <span {...stylex.props(st.mono)}>@{u.username}</span>? Tidak bisa dibatalkan. Sesi pengguna ini ikut berakhir.</p>
               <span {...stylex.props(st.formRow)}>
-                <Button variant="destructive" label="Ya, hapus" xstyle={st.hit} onClick={() => { setConfirmDelete(false); deleteRef.current?.requestSubmit() }} />
-                <span data-batal><Button variant="ghost" label="Batal" xstyle={st.hit} onClick={cancelConfirm} /></span>
+                <Button size="sm" variant="destructive" label="Ya, hapus" xstyle={st.hit} onClick={() => { setConfirmDelete(false); deleteRef.current?.requestSubmit() }} />
+                <span data-batal><Button size="sm" variant="ghost" label="Batal" xstyle={st.hit} onClick={cancelConfirm} /></span>
               </span>
             </div>
           ) : (
-            <Button variant="secondary" label="Hapus pengguna" isDisabled={self} xstyle={[st.selfStart, st.err, st.hit]} onClick={openConfirm} />
+            <Button size="sm" variant="secondary" label="Hapus pengguna" isDisabled={self} xstyle={[st.selfStart, st.err, st.hit]} onClick={openConfirm} />
           )}
           </div>
         </form>
@@ -411,6 +412,7 @@ export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onC
         <FormLayout>
           <TextInput
             label="Nama tampil"
+            size="md"
             htmlName="name"
            
             value={name}
@@ -421,6 +423,7 @@ export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onC
           />
           <TextInput
             label="Username"
+            size="md"
             htmlName="username"
            
             value={username}
@@ -432,11 +435,11 @@ export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onC
             onChange={(v) => { touched.current = true; setUsername(v) }}
           />
           <RolePicker defaultValue="editor" label="Peran pengguna baru" />
-          <PasswordInput label="Kata sandi awal" name="pass" description="Minimal 8 karakter. Buat acak menyalin kata sandi ke clipboard." generate autoComplete="new-password" error={errs.pass} />
+          <PasswordInput size="md" label="Kata sandi awal" name="pass" description="Minimal 8 karakter. Buat acak menyalin kata sandi ke clipboard." generate autoComplete="new-password" error={errs.pass} />
         </FormLayout>
         <div {...stylex.props(ux.ruleT, st.addFoot)}>
-          <Button type="submit" variant="primary" label="Tambah pengguna" xstyle={st.primary} />
-          <Button variant="ghost" label="Batal" xstyle={st.hit} onClick={onCancel} />
+          <Button type="submit" size="md" variant="primary" label="Tambah pengguna" xstyle={st.primary} />
+          <Button size="md" variant="ghost" label="Batal" xstyle={st.hit} onClick={onCancel} />
         </div>
       </form>
     </section>
@@ -492,7 +495,7 @@ function UserDetail({ u, self, now, log, onDone }: { u: AuditUser; self: boolean
       <Panel
         title="Aktivitas terbaru"
         subtitle="Dari log audit: masuk, perubahan akun, alarm, dan edit peta oleh pengguna ini."
-        meta={<Button variant="ghost" label="Lihat di log" xstyle={st.hit} endContent={<ArrowRight aria-hidden="true" size={16} {...stylex.props(st.noShrink)} />} href={`/akses?tab=log&aktor=${encodeURIComponent(u.username)}`} onClick={(e) => onLinkClick(e)} />}
+        meta={<Button size="sm" variant="ghost" label="Lihat di log" xstyle={st.hit} endContent={<ArrowRight aria-hidden="true" size={16} {...stylex.props(st.noShrink)} />} href={`/akses?tab=log&aktor=${encodeURIComponent(u.username)}`} onClick={(e) => onLinkClick(e)} />}
       >
         {log.status === 'loading' ? (
           <ListSkeleton rows={3} label="Memuat aktivitas pengguna" />
@@ -791,6 +794,7 @@ export default function Access({ user }: { user?: string }) {
       </div>
       <TextInput
         type="search"
+        size="sm"
         label="Cari pengguna"
         isLabelHidden
         placeholder="Cari pengguna…"
@@ -810,7 +814,7 @@ export default function Access({ user }: { user?: string }) {
           chips={[{ value: 'semua', label: 'Semua' }, ...[...ROLES].reverse().map((r) => ({ value: r as 'semua' | Role, label: ROLE[r].label, ariaLabel: roleAria(r) }))]}
         />
       ) : (
-      <SegmentedControl label="Filter peran pengguna" value={userRole} onChange={(v) => setUserRole(v as 'semua' | Role)} layout="fill">
+      <SegmentedControl size="sm" label="Filter peran pengguna" value={userRole} onChange={(v) => setUserRole(v as 'semua' | Role)} layout="fill">
         {/* Total sudah di kop daftar ("7 dari 7") dan di tab "Pengguna 7"; jumlah per peran di aria-label (H24: setelah termuat) */}
         <SegmentedControlItem value="semua" label="Semua" />
         {[...ROLES].reverse().map((r) => (
@@ -842,7 +846,7 @@ export default function Access({ user }: { user?: string }) {
           isCompact
           title={users.length ? 'Pengguna tidak ditemukan' : 'Belum ada pengguna'}
           description={users.length ? 'Ubah kata kunci pencarian atau filter peran.' : 'Tambahkan akun lewat tombol Tambah pengguna.'}
-          actions={users.length ? <Button variant="secondary" label="Reset filter" xstyle={st.hit} onClick={resetUserFilters} /> : undefined}
+          actions={users.length ? <Button size="sm" variant="secondary" label="Reset filter" xstyle={st.hit} onClick={resetUserFilters} /> : undefined}
         />
       </div>
     ) : (
@@ -889,7 +893,7 @@ export default function Access({ user }: { user?: string }) {
         <EmptyState icon={<EmptyFigure name="Query" label="Query: pengguna tidak ditemukan" page />}
           title="Pengguna tidak ditemukan"
           description={`Tidak ada akun dengan username ${user}. Mungkin sudah dihapus.`}
-          actions={<Button variant="secondary" label="Kembali ke daftar pengguna" xstyle={st.hit} onClick={closeDetail} />}
+          actions={<Button size="md" variant="secondary" label="Kembali ke daftar pengguna" xstyle={st.hit} onClick={closeDetail} />}
         />
       ) : usersState.status === 'loading' ? (
         <ListSkeleton rows={4} label="Memuat detail pengguna" />
@@ -913,6 +917,7 @@ export default function Access({ user }: { user?: string }) {
             // Tombol utama selalu tampil, juga di mobile dan saat daftar dimuat (M8); hanya hilang bila akun tidak berhak
             actions={usersState.status !== 'denied' && (
               <Button
+                size="md"
                 variant={adding ? 'secondary' : 'primary'}
                 xstyle={st.primary}
                 label="Tambah pengguna"
@@ -925,11 +930,11 @@ export default function Access({ user }: { user?: string }) {
           />
 
           {!bothDenied && failed24h > 0 && (
-            <div role="status" {...stylex.props(st.warn)}>
-              <AlertTriangle aria-hidden="true" size={18} {...stylex.props(st.warnIcon, st.noShrink)} />
-              <span {...stylex.props(t.body, st.fg, st.warnText)}>{failed24h} percobaan masuk gagal dalam 24 jam terakhir.</span>
-              <Button variant="secondary" label="Lihat di log" xstyle={st.hit} onClick={() => { setAksi('gagal'); setTab('log') }} />
-            </div>
+            <Notice
+              status="warning"
+              title={`${failed24h} percobaan masuk gagal dalam 24 jam terakhir.`}
+              action={<Button size="sm" variant="secondary" label="Lihat di log" xstyle={st.hit} onClick={() => { setAksi('gagal'); setTab('log') }} />}
+            />
           )}
 
           {!bothDenied && (
@@ -950,7 +955,7 @@ export default function Access({ user }: { user?: string }) {
               icon={<EmptyFigure name="Padlock" label="Padlock: akses terbatas untuk admin" page />}
               title="Akses terbatas untuk admin"
               description="Daftar pengguna dan log audit keamanan hanya dapat dibuka oleh akun dengan peran Admin. Hubungi administrator jaringan bila memerlukan akses."
-              actions={<Button href="/" variant="secondary" label="Kembali ke Ringkasan" onClick={(e) => onLinkClick(e)} />}
+              actions={<Button size="md" href="/" variant="secondary" label="Kembali ke Ringkasan" onClick={(e) => onLinkClick(e)} />}
             />
           </div>
         ) : (
@@ -1031,8 +1036,8 @@ export default function Access({ user }: { user?: string }) {
                             </span>
                           )}
                           <Button
+                            size="sm"
                             variant="secondary"
-                           
                             label="Ekspor CSV log audit"
                             xstyle={st.hit}
                             icon={<Download aria-hidden="true" size={16} {...stylex.props(st.noShrink)} />}
@@ -1070,7 +1075,7 @@ export default function Access({ user }: { user?: string }) {
                                 options={ACTION_OPTIONS}
                                 hasSearch
                                 searchPlaceholder="Cari aksi…"
-                               
+                                size="sm"
                                 width="100%"
                               />
                             </div>
@@ -1082,7 +1087,7 @@ export default function Access({ user }: { user?: string }) {
                                 options={[{ value: '', label: 'Semua aktor' }, ...actorOptions.map((a) => ({ value: a, label: a }))]}
                                 hasSearch
                                 searchPlaceholder="Cari aktor…"
-                               
+                                size="sm"
                                 width="100%"
                               />
                             </div>
@@ -1091,7 +1096,7 @@ export default function Access({ user }: { user?: string }) {
                                 <TextInput
                                   type="search"
                                   label="Cari log audit"
-                                 
+                                  size="sm"
                                   placeholder="Cari aktor, aksi, target, atau detail…"
                                   value={cari}
                                   onChange={setCari}
@@ -1099,7 +1104,7 @@ export default function Access({ user }: { user?: string }) {
                                 />
                               </div>
                               {hasAuditFilter && (
-                                <Button variant="ghost" label="Reset" xstyle={st.hit} icon={<RotateCcw aria-hidden="true" size={16} {...stylex.props(st.noShrink)} />} onClick={resetAuditFilters} />
+                                <Button size="sm" variant="ghost" label="Reset" xstyle={st.hit} icon={<RotateCcw aria-hidden="true" size={16} {...stylex.props(st.noShrink)} />} onClick={resetAuditFilters} />
                               )}
                             </div>
                           </div>
@@ -1113,7 +1118,7 @@ export default function Access({ user }: { user?: string }) {
                                   ? 'Ubah filter aksi, aktor, atau kata kunci pencarian untuk melihat entri lain.'
                                   : 'Aktivitas login, perubahan akun, alarm, dan edit peta akan muncul di sini.'
                               }
-                              actions={hasAuditFilter ? <Button variant="secondary" label="Reset filter" xstyle={st.hit} onClick={resetAuditFilters} /> : undefined}
+                              actions={hasAuditFilter ? <Button size="sm" variant="secondary" label="Reset filter" xstyle={st.hit} onClick={resetAuditFilters} /> : undefined}
                             />
                           ) : (
                             <div {...stylex.props(ux.fadeIn)}>
@@ -1129,7 +1134,7 @@ export default function Access({ user }: { user?: string }) {
 
                           {logState.hasMore && (
                             <div {...stylex.props(st.more)}>
-                              <Button variant="secondary" label="Muat log lebih lama" xstyle={st.hit} isLoading={logState.loadingMore} onClick={() => void loadMoreLog()} />
+                              <Button size="sm" variant="secondary" label="Muat log lebih lama" xstyle={st.hit} isLoading={logState.loadingMore} onClick={() => void loadMoreLog()} />
                             </div>
                           )}
                         </div>
@@ -1156,9 +1161,6 @@ const st = stylex.create({
   // Ponsel: tombol primer 48 tinggi
   primary: { minHeight: { default: null, [mq.phone]: '3rem' } },
   // Peringatan netral: isi tersier + garis rambut, hanya ikon kuning; ponsel membungkus tombol di bawah teks
-  warn: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem 0.75rem', padding: '0.625rem 0.75rem', borderRadius: r.tile, backgroundColor: 'var(--fill-tertiary)', borderWidth: 1, borderStyle: 'solid', borderColor: c.hairline },
-  warnIcon: { color: 'var(--color-warning)' },
-  warnText: { flex: '1 1 14rem', minWidth: 0 },
   tabScroll: { marginInline: '-0.25rem', overflowX: 'auto', paddingInline: '0.25rem', scrollbarWidth: 'none' },
   tabs: { width: 'max-content', minWidth: '100%', '--spacing-3': { default: null, [bp.maxSm]: '4px' } },
   tab: { minHeight: { default: null, [mq.phone]: '2.75rem' } },

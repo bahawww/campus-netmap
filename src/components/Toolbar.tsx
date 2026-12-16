@@ -19,18 +19,18 @@ const SHAPE_TOOLS: Tool[] = ['rect', 'poly', 'brect', 'bpoly']
 const DEVICE_SHORT: Partial<Record<DeviceType, string>> = { ap: 'AP' }
 
 // Opsi tangga baru: bentuk (bawaan Otomatis: dipilih dari ukuran jejak), lantai tujuan (lantai di antaranya ikut), landai. Tujuan "Otomatis" = lantai di atas (atau di bawah kalau ini lantai teratas).
-function StairOptions({ mobile = false }: { mobile?: boolean }) {
+function StairOptions() {
   const ed = useEditorStable()
   const level = useMapStore((s) => s.level)
   const floors = useDataStore((s) => s.data?.buildings.find((b) => b.id === useMapStore.getState().buildingId)?.floors ?? NO_FLOORS)
   const auto = [level + 1, level - 1].map((l) => floors.find((f) => f.level === l)).find(Boolean) // lantai yang dipakai bila tujuan otomatis
   return (
     <>
-      <Selector label="Bentuk tangga (T = ganti)" isLabelHidden size={mobile ? 'md' : 'sm'} variant="input" width={150} value={ed.stairKind} onChange={(v) => ed.setStairKind(v as StairPref)} options={SHAPES.map(([k, t]) => ({ value: k, label: `Tangga ${t.toLowerCase()}` }))} />
+      <Selector label="Bentuk tangga (T = ganti)" isLabelHidden size="sm" variant="input" width={150} value={ed.stairKind} onChange={(v) => ed.setStairKind(v as StairPref)} options={SHAPES.map(([k, t]) => ({ value: k, label: `Tangga ${t.toLowerCase()}` }))} />
       <Selector
         label="Lantai tujuan tangga"
         isLabelHidden
-        size={mobile ? 'md' : 'sm'}
+        size="sm"
         variant="input"
         width={200}
         value={ed.stairTo === null ? 'auto' : String(ed.stairTo)}
@@ -56,7 +56,7 @@ function ToolOptions({ lockAction, bmode, mobile = false }: { lockAction?: Edito
   } else if (ed.tool === 'device') {
     body = <OptionSegment label="Jenis perangkat" size="sm" mobile={mobile} value={ed.deviceType} onChange={(v) => ed.setTool('device', v as DeviceType)} options={DEVICES().map(([t, label, icon, n]) => ({ value: t, label: DEVICE_SHORT[t] ?? label, icon, kbd: n }))} />
   } else if (ed.tool === 'stair') {
-    body = <StairOptions mobile={mobile} />
+    body = <StairOptions />
     wide = true
   } else if (ed.tool === 'door') {
     body = <NumScrub label="Lebar" ariaLabel="Lebar pintu baru" unit="m" value={ed.doorWidth} step={0.1} min={0.4} digits={1} onCommit={ed.setDoorWidth} />

@@ -4,7 +4,7 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type AnchorHTMLAttributes } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, Search, SlidersHorizontal, X } from '../icons'
 import { useAlarms } from '../alarms'
-import { Banner } from '@astryxdesign/core/Banner'
+import { Notice } from '../components/Notice'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
@@ -336,7 +336,7 @@ export default function Devices({ id }: { id?: string }) {
   // Satu kontrol urut untuk desktop dan panel filter ponsel (di ponsel tampil sebagai pil netral seperti chip filter)
   const sortMenu = (
     <DropdownMenu
-      button={{ size: 'md', variant: phone ? 'secondary' : 'ghost', label: `Urut: ${SORT_LABEL[sortBy]}, ${sortDir === 'asc' ? 'naik' : 'turun'}`, icon: sortArrow, children: SORT_LABEL[sortBy] }}
+      button={{ size: 'sm', variant: phone ? 'secondary' : 'ghost', label: `Urut: ${SORT_LABEL[sortBy]}, ${sortDir === 'asc' ? 'naik' : 'turun'}`, icon: sortArrow, children: SORT_LABEL[sortBy] }}
       alignment={phone ? 'start' : 'end'}
       items={[
         ...SORT_VALS.map((k) => ({ id: k, label: SORT_LABEL[k], endContent: k === sortBy ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSort(k) })),
@@ -348,7 +348,7 @@ export default function Devices({ id }: { id?: string }) {
   )
   // "Tanpa data" hanya muncul bila memang ada, supaya segmen tetap muat
   const segments = STATUS_VALS.filter((v) => v !== 'none' || statusCount.none > 0 || statusFilter === 'none')
-  const portCheckbox = <CheckboxInput label="Port hampir penuh" value={portFilter === 'full'} onChange={(on) => setPortFilter(on ? 'full' : 'all')} />
+  const portCheckbox = <CheckboxInput size="sm" label="Port hampir penuh" value={portFilter === 'full'} onChange={(on) => setPortFilter(on ? 'full' : 'all')} />
 
   const listHeader = (
     <div {...stylex.props(styles.header)}>
@@ -361,6 +361,7 @@ export default function Devices({ id }: { id?: string }) {
         )}
       </div>
       <TextInput
+        size="sm"
         type="search"
         label="Cari hostname, IP, atau lokasi"
         isLabelHidden
@@ -376,7 +377,7 @@ export default function Devices({ id }: { id?: string }) {
         // Ponsel: 4-5 status > 3 segmen, jadi baris chip yang digeser; hitungan jadi teks di dalam chip
         <div {...stylex.props(styles.phoneRow)}>
           <span {...stylex.props(styles.filterBtn)}>
-            <Button ref={filterBtn} size="md" variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} aria-expanded={sheetOpen} aria-controls="perangkat-filter" icon={<SlidersHorizontal aria-hidden="true" size={16} />} onClick={() => setSheetOpen(!sheetOpen)} />
+            <Button ref={filterBtn} size="sm" variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} aria-expanded={sheetOpen} aria-controls="perangkat-filter" icon={<SlidersHorizontal aria-hidden="true" size={16} />} onClick={() => setSheetOpen(!sheetOpen)} />
           </span>
           <div {...stylex.props(styles.chipScroll)}>
             <ChipRow
@@ -406,7 +407,7 @@ export default function Devices({ id }: { id?: string }) {
                 width={320}
                 content={<div {...stylex.props(styles.popover)}><FacetList label={f.key} options={f.options} selected={f.selected} onChange={f.set} /></div>}
               >
-                <Button size="md" variant="secondary" label={chipText(f)} endContent={<ChevronDown aria-hidden="true" size={16} />}>
+                <Button size="sm" variant="secondary" label={chipText(f)} endContent={<ChevronDown aria-hidden="true" size={16} />}>
                   <span {...stylex.props(styles.chipLabel)}>{chipText(f)}</span>
                 </Button>
               </Popover>
@@ -415,11 +416,11 @@ export default function Devices({ id }: { id?: string }) {
           ))
         )}
         {/* Hanya bila 2+ saringan aktif: satu saringan sudah punya tombol hapusnya sendiri (×, Semua, hapus pencarian) */}
-        {!phone && activeCount + (statusFilter !== 'all' ? 1 : 0) + (kw ? 1 : 0) >= 2 && <Button size="md" variant="ghost" label="Reset filter" onClick={resetFilters} />}
+        {!phone && activeCount + (statusFilter !== 'all' ? 1 : 0) + (kw ? 1 : 0) >= 2 && <Button size="sm" variant="ghost" label="Reset filter" onClick={resetFilters} />}
         {phone && facets.filter((f) => f.selected.length).map((f) => (
           <span key={f.key} {...stylex.props(styles.chip)}>
             <span {...stylex.props(styles.chipLabel)}>{chipText(f)}</span>
-            <IconButton size="md" variant="ghost" label={`Hapus saringan ${f.key}`} icon={<X aria-hidden="true" size={16} />} onClick={() => f.set([])} />
+            <IconButton size="sm" variant="ghost" label={`Hapus saringan ${f.key}`} icon={<X aria-hidden="true" size={16} />} onClick={() => f.set([])} />
           </span>
         ))}
       </div>}
@@ -435,7 +436,7 @@ export default function Devices({ id }: { id?: string }) {
         <div id="perangkat-filter" role="region" aria-label="Filter perangkat" {...stylex.props(styles.sheet)}>
             <div {...stylex.props(styles.sheetHead)}>
               <span {...stylex.props(t.body, fw.title, styles.titleText)}>Filter</span>
-              <Button size="md" variant="ghost" label="Reset filter" onClick={resetFilters} />
+              <Button size="sm" variant="ghost" label="Reset filter" onClick={resetFilters} />
             </div>
             <div>
               <p {...stylex.props(t.caption, styles.label)}>Jenis</p>
@@ -451,7 +452,7 @@ export default function Devices({ id }: { id?: string }) {
             </div>
             {portCheckbox}
             {/* Saringan langsung berlaku (FacetList): tombol ini hanya menutup panel */}
-            <Button size="md" variant="primary" label="Selesai" onClick={closeSheet} />
+            <Button size="sm" variant="primary" label="Selesai" onClick={closeSheet} />
         </div>
       )}
     </div>
@@ -530,21 +531,19 @@ export default function Devices({ id }: { id?: string }) {
         listHeader={
           <>
             {dataErr && data && (
-              <Banner
+              <Notice
                 status="error"
-                collapsible={false}
                 title="Gagal memuat data perangkat"
                 description={dataErr}
-                endContent={<Button size="sm" variant="secondary" label="Muat ulang" onClick={() => void useDataStore.getState().load()} />}
+                action={<Button size="sm" variant="secondary" label="Muat ulang" onClick={() => void useDataStore.getState().load()} />}
               />
             )}
             {metricsErr && !devs && (
-              <Banner
+              <Notice
                 status="warning"
-                collapsible={false}
                 title="Metrik perangkat belum tersedia"
                 description={`Latensi dan skor anomali gagal dimuat (${metricsErr}). Status ping live tetap tampil.`}
-                endContent={<Button size="sm" variant="secondary" label="Coba lagi" onClick={() => void refreshMetrics()} />}
+                action={<Button size="sm" variant="secondary" label="Coba lagi" onClick={() => void refreshMetrics()} />}
               />
             )}
             {listHeader}

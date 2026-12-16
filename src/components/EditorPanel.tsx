@@ -84,8 +84,8 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
         <div onPointerDown={startDrag} {...stylex.props(s.sheetHead)}>
           <span aria-hidden="true" {...stylex.props(s.grip)} />
           <h2 {...stylex.props(s.sheetTitle, t.body, fw.title)}>{title}</h2>
-          <span {...stylex.props(s.hideShort)}><IconButton label={full ? 'Perkecil panel' : 'Perbesar panel'} variant="ghost" size="md" icon={full ? <ChevronDown aria-hidden="true" size={20} {...stylex.props(s.noShrink)} /> : <ChevronUp aria-hidden="true" size={20} {...stylex.props(s.noShrink)} />} onClick={() => setFull((f) => !f)} /></span>
-          <IconButton label="Tutup panel" variant="ghost" size="md" icon={<X aria-hidden="true" size={20} {...stylex.props(s.noShrink)} />} onClick={() => setTab(null)} />
+          <span {...stylex.props(s.hideShort)}><IconButton label={full ? 'Perkecil panel' : 'Perbesar panel'} variant="ghost" size="sm" icon={full ? <ChevronDown aria-hidden="true" size={20} {...stylex.props(s.noShrink)} /> : <ChevronUp aria-hidden="true" size={20} {...stylex.props(s.noShrink)} />} onClick={() => setFull((f) => !f)} /></span>
+          <IconButton label="Tutup panel" variant="ghost" size="sm" icon={<X aria-hidden="true" size={20} {...stylex.props(s.noShrink)} />} onClick={() => setTab(null)} />
         </div>
         <div {...stylex.props(s.sheetBody, tab === 'properti' ? s.px1 : s.px4)}>{body}</div>
       </section>

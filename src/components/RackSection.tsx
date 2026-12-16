@@ -77,6 +77,7 @@ function IntBoundField({
 
   return (
     <TextInput
+      size="sm"
       label={label}
       htmlName={name}
       inputMode="numeric"

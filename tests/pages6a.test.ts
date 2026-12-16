@@ -70,7 +70,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
       expect(src).toContain(`useQueryState`)
       expect(src).toContain(key)
     }
-    for (const sym of ['DeviceStatus', 'DeviceIcon', 'TextInput', 'FacetList', 'EmptyState', 'Banner']) {
+    for (const sym of ['DeviceStatus', 'DeviceIcon', 'TextInput', 'FacetList', 'EmptyState', 'Notice']) {
       expect(src).toContain(sym)
     }
     // Aturan pemilik: filter ponsel menyatu di halaman, tanpa lembar modal ber-scrim
@@ -96,7 +96,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     const src = byName['src/pages/DeviceDetail.tsx']
     expect(src).toContain('selectedId: null')
     expect(src).toContain('inspecting: false')
-    for (const sym of ['Table', 'DeviceStatus', 'Button', 'EmptyState', 'Banner', 'Skeleton']) {
+    for (const sym of ['Table', 'DeviceStatus', 'Button', 'EmptyState', 'Notice', 'Skeleton']) {
       expect(src).toContain(sym)
     }
   })

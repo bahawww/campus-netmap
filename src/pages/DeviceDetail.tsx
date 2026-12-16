@@ -13,7 +13,7 @@ import MapView from '../components/MapView'
 import { DeviceStatus, type DeviceStatusTone } from '../components/DeviceStatus'
 import { PageHeader } from '../components/PageHeader'
 import { ListRow, Meta } from '../components/Row'
-import { Banner } from '@astryxdesign/core/Banner'
+import { Notice } from '../components/Notice'
 import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { IconButton } from '@astryxdesign/core/IconButton'
@@ -24,14 +24,13 @@ import { Table } from '@astryxdesign/core/Table'
 import { Tab, TabList } from '@astryxdesign/core/TabList'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { DeviceConsole } from '../components/DeviceConsole'
-import { usePhone } from '../shell/phone'
 import { toast } from '../toast'
 import { retryData, useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
 import { type Tone } from '../formwork/styles'
 import { Panel } from '../components/Panel'
 import { ProgressBar } from '@astryxdesign/core/ProgressBar'
-import { StatStrip } from '../formwork/StatStrip'
+import { KpiTiles, type Kpi } from './dashUi'
 import { authed, useLiveDevices } from '../live'
 import { useMetrics } from '../metrics/client'
 import type { DeviceDetail as Detail, Health } from '../metrics/types'
@@ -90,12 +89,12 @@ const styles = stylex.create({
   skelHead: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
   skelGrid: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.75rem' },
   // Tepi isi sejajar dengan pita dan daftar (--split-x), bukan 16/24 sendiri
-  frame: { marginInline: 'auto', display: 'flex', width: '100%', maxWidth: 960, flexDirection: 'column', gap: '1rem', paddingInline: 'var(--split-x)', paddingBlock: { default: '1rem', [bp.sm]: '1.5rem' } },
+  frame: { display: 'flex', width: '100%', maxWidth: 960, flexDirection: 'column', gap: '1rem', paddingInline: 'var(--split-x)', paddingBlock: { default: '1rem', [bp.sm]: '1.5rem' } },
   titleRow: { display: 'inline-flex', minWidth: 0, alignItems: 'center', gap: '0.5rem' },
   titleIcon: { width: '1.25rem', height: '1.25rem', flexShrink: 0 },
   titleName: { minWidth: 0, overflowWrap: 'break-word' },
   sub: { display: 'flex', minWidth: 0, flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem' },
-  ip: { display: 'inline-flex', flexShrink: 0, alignItems: 'center', gap: '0.25rem', borderRadius: r.ctl, backgroundColor: c.surface, paddingBlock: '0.25rem', paddingRight: '0.25rem', paddingLeft: '0.5rem', fontFamily: 'var(--font-mono)', color: c.fg },
+  ip: { display: 'inline-flex', flexShrink: 0, alignItems: 'center', gap: '0.25rem', paddingBlock: '0.25rem', paddingRight: '0.25rem', paddingLeft: 0, fontFamily: 'var(--font-mono)', color: c.fg },
   subMeta: { flex: '1 1 12rem', minWidth: 0, color: c.muted },
   anomalyOk: { borderRadius: r.card, backgroundColor: c.surface, paddingInline: '1rem', paddingBlock: '0.75rem' },
 })
@@ -274,7 +273,6 @@ function ActiveAlarmBanner({ id, recovered, now }: { id: string; recovered: bool
   const alarms = useAlarms((s) => s.active)
   const role = useMe((s) => s.role)
   const alarm = alarms.find((a) => a.device === id && a.state !== 'resolved')
-  const phone = usePhone()
   const pend = usePending((s) => s.ops.find((o) => o.target === `alarm:${alarm?.id}`))
   if (!alarm) return null
 
@@ -297,26 +295,23 @@ function ActiveAlarmBanner({ id, recovered, now }: { id: string; recovered: bool
 
   const actions = (
     <span {...stylex.props(styles.alarmActs)}>
-      {open && canEdit(role) && <Button size="sm" variant="primary" label="Akui" onClick={handleAck} />}
+      {open && canEdit(role) && <Button size="sm" variant="secondary" label="Akui" onClick={handleAck} />}
       <Button size="sm" variant="secondary" label="Buka di Alarm" href={`/alarm/${alarm.id}`} as={SpaLink} />
     </span>
   )
 
   return (
     <div role="region" data-pending={pend?.status} aria-label="Status alarm perangkat">
-      <Banner
+      <Notice
         status={recovered ? 'info' : open ? 'error' : alarm.suppressed ? 'warning' : 'info'}
-        collapsible={false}
         title={title}
         description={
           <span {...stylex.props(styles.alarmDesc)}>
             <span>{desc}</span>
             {failed && <span {...stylex.props(styles.err)}>Gagal menandai ditangani: {pend?.error}</span>}
-            {/* Ponsel: tombol di bawah teks; di samping, judulnya tinggal selebar beberapa huruf */}
-            {phone && actions}
           </span>
         }
-        endContent={phone ? undefined : actions}
+        action={actions}
       />
     </div>
   )
@@ -543,7 +538,8 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
   const tab = admin ? tabParam : 'ringkasan'
 
   const mapHref = `/digital-twin?node=${encodeURIComponent(id)}`
-  const toMap = <Button size="md" variant="secondary" icon={<MapIcon aria-hidden="true" size={16} />} label="Lihat di peta" href={mapHref} as={SpaLink} />
+  // Aksi di header panel detail = tier panel (sm)
+  const toMap = <Button size="sm" variant="secondary" icon={<MapIcon aria-hidden="true" size={16} />} label="Lihat di peta" href={mapHref} as={SpaLink} />
 
   // Padding dan lebar maksimum panel (styles.frame); di layar lebar konten tidak melar sampai tepi
 
@@ -553,7 +549,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
         <EmptyState icon={<EmptyFigure name="Query" label="Query: perangkat tidak ditemukan" page />}
           title="Perangkat tidak ditemukan"
           description={`Tidak ada perangkat dengan ID ${id} di peta. Mungkin sudah dihapus atau diganti namanya.`}
-          actions={<Button variant="secondary" label="Kembali ke daftar perangkat" onClick={onClose} />}
+          actions={<Button size="md" variant="secondary" label="Kembali ke daftar perangkat" onClick={onClose} />}
         />
       </div>
     )
@@ -563,12 +559,11 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
     return (
       <div {...stylex.props(styles.frame)}>
         {error ? (
-          <Banner
+          <Notice
             status="error"
-            collapsible={false}
-            title="Gagal memuat detail perangkat"
+                title="Gagal memuat detail perangkat"
             description={`Server tidak merespons (${error}).`}
-            endContent={<Button size="sm" variant="secondary" label="Coba lagi" onClick={retry} />}
+            action={<Button size="sm" variant="secondary" label="Coba lagi" onClick={retry} />}
           />
         ) : (
           <DetailSkeleton />
@@ -582,6 +577,27 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
   const health: Health = ping ? (ping.status === 'down' ? 'down' : d.device.health === 'down' || d.device.health === 'unknown' ? 'online' : d.device.health) : d.device.health
   const statusTone: DeviceStatusTone = inMaint ? 'maintenance' : HEALTH_TONE[health]
   const s = d.stats
+
+  // Ubin sama dengan halaman lain (KpiTiles); selisih tren dilipat ke catatan supaya tidak hilang
+  const withDelta = (delta: string | undefined, note: string) => (delta ? `${delta} · ${note}` : note)
+  const kpis: Kpi[] = [
+    { id: 'cpu', label: 'CPU', value: pct(s.cpu, 0), tone: s.cpuDelta > 10 ? 'warn' : 'neutral', note: withDelta(sign(s.cpuDelta, (n) => pct(n, 0)), `rata-rata 7 hari ${pct(s.cpuAvg7d, 0)}`) },
+    { id: 'mem', label: 'Memori', value: pct(s.mem, 0), note: withDelta(sign(s.memDelta, (n) => pct(n, 0)), `dari ${unit(s.memTotalGb, 'GB', 0)}`) },
+    {
+      id: 'lat',
+      label: 'Latensi ke core',
+      value: d.device.latencyMs === null ? 'timeout' : unit(s.latency, 'ms', 1),
+      tone: d.device.latencyMs === null || s.latencyDelta > 5 ? 'warn' : 'neutral',
+      note: withDelta(d.device.latencyMs === null ? undefined : sign(s.latencyDelta, (n) => unit(n, 'ms', 1)), `baseline ${unit(s.baseline, 'ms', 1)}`),
+    },
+    {
+      id: 'up',
+      label: 'Uptime',
+      value: health === 'down' || s.uptimeDays === 0 ? 'Mati' : `${num(s.uptimeDays)} hari`,
+      tone: health === 'down' || s.uptimeDays === 0 ? 'down' : 'up',
+      note: s.uptimeDays ? `reboot terakhir ${s.lastReboot}` : 'sedang tidak merespons',
+    },
+  ]
 
   const copyIp = async () => {
     if (!d.device.ip) return
@@ -598,12 +614,11 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
   return (
     <div {...stylex.props(styles.frame, ut.fadeIn)}>
       {error && (
-        <Banner
+        <Notice
           status="warning"
-          collapsible={false}
-          title="Sinkronisasi terbaru gagal"
+            title="Sinkronisasi terbaru gagal"
           description={`Menampilkan data terakhir (${error}).`}
-          endContent={<Button size="sm" variant="secondary" label="Coba lagi" onClick={retry} />}
+          action={<Button size="sm" variant="secondary" label="Coba lagi" onClick={retry} />}
         />
       )}
 
@@ -638,6 +653,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
             </span>
           </span>
         }
+        stack
         actions={toMap}
       />
 
@@ -651,43 +667,8 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
       )}
 
       {tab === 'konsol' ? <DeviceConsole key={id} id={id} name={d.device.name} /> : (<>
-      <StatStrip
-        fit
-        label={`Ringkasan ${d.device.name}`}
-        items={[
-          {
-            id: 'cpu',
-            label: 'CPU',
-            value: pct(s.cpu, 0),
-            delta: sign(s.cpuDelta, (n) => pct(n, 0)),
-            tone: s.cpuDelta > 10 ? 'negative' : 'neutral',
-            note: `rata-rata 7 hari ${pct(s.cpuAvg7d, 0)}`,
-          },
-          {
-            id: 'mem',
-            label: 'Memori',
-            value: pct(s.mem, 0),
-            delta: sign(s.memDelta, (n) => pct(n, 0)),
-            tone: 'neutral',
-            note: `dari ${unit(s.memTotalGb, 'GB', 0)}`,
-          },
-          {
-            id: 'lat',
-            label: 'Latensi ke core',
-            value: d.device.latencyMs === null ? 'timeout' : unit(s.latency, 'ms', 1),
-            delta: d.device.latencyMs === null ? undefined : sign(s.latencyDelta, (n) => unit(n, 'ms', 1)),
-            tone: d.device.latencyMs === null || s.latencyDelta > 5 ? 'negative' : 'neutral',
-            note: `baseline ${unit(s.baseline, 'ms', 1)}`,
-          },
-          {
-            id: 'up',
-            label: 'Uptime',
-            value: health === 'down' || s.uptimeDays === 0 ? 'Mati' : `${num(s.uptimeDays)} hari`,
-            tone: health === 'down' || s.uptimeDays === 0 ? 'negative' : 'positive',
-            note: s.uptimeDays ? `reboot terakhir ${s.lastReboot}` : 'sedang tidak merespons',
-          },
-        ]}
-      />
+      <KpiTiles label={`Ringkasan ${d.device.name}`} items={kpis} />
+
 
       {/* Perangkat mati: tidak ada pola untuk dinilai, jadi jangan tulis "Pola normal" di bawah status Mati */}
       {d.anomaly ? (

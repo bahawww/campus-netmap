@@ -22,7 +22,7 @@ import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { usePending } from '../pending'
 import { useShallow } from 'zustand/react/shallow'
 import { Button } from '@astryxdesign/core/Button'
-import { Banner } from '@astryxdesign/core/Banner'
+import { Notice } from '../components/Notice'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { FormLayout } from '@astryxdesign/core/FormLayout'
@@ -166,10 +166,11 @@ function MaintForm() {
 
   return (
     <form noValidate {...stylex.props(styles.col)} onSubmit={submit}>
-      {failed.map((o) => <Banner key={o.id} status="error" title="Jadwal ditolak server" description={o.error ?? ''} />)}
+      {failed.map((o) => <Notice key={o.id} status="error" title="Jadwal ditolak server" description={o.error ?? ''} />)}
 
       <FormLayout>
         <TextInput
+          size="sm"
           label="Judul"
           isRequired
           value={f.title}
@@ -182,6 +183,7 @@ function MaintForm() {
         />
 
         <Selector
+          size="sm"
           label="Cakupan"
           isRequired
           value={f.scope}
@@ -194,6 +196,7 @@ function MaintForm() {
 
         {f.scope !== 'all' && (
           <Selector
+            size="sm"
             label="Target"
             isRequired
             hasSearch={opts.length > 8}
@@ -209,6 +212,7 @@ function MaintForm() {
         )}
 
         <DateTimeInput
+          size="sm"
           label="Mulai"
           isRequired
           value={f.start as ISODateTimeString}
@@ -220,6 +224,7 @@ function MaintForm() {
         />
 
         <DateTimeInput
+          size="sm"
           label="Selesai"
           isRequired
           value={f.end as ISODateTimeString}
@@ -232,7 +237,7 @@ function MaintForm() {
       </FormLayout>
 
       <div {...stylex.props(styles.end)}>
-        <Button label="Jadwalkan" variant="primary" type="submit" />
+        <Button size="sm" label="Jadwalkan" variant="primary" type="submit" />
       </div>
     </form>
   )
@@ -335,7 +340,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
         subtitle="Selama jendela aktif, alarm perangkat tercakup diredam dan Telegram tidak dikirim."
         meta={<Meta xstyle={styles.tab} items={[`${activeCount} aktif`, `${scheduledCount} terjadwal`]} />}
       >
-        {failed.map((o) => <Banner key={o.id} status="error" title="Gagal memperbarui pemeliharaan" description={o.error ?? ''} />)}
+        {failed.map((o) => <Notice key={o.id} status="error" title="Gagal memperbarui pemeliharaan" description={o.error ?? ''} />)}
         {rows.length === 0 ? (
           <EmptyState
             isCompact
@@ -546,14 +551,12 @@ export default function Alarms({ id }: { id?: string }) {
           />
 
           {tab === 'aktif' && activeMaintWindows.length > 0 && (
-            <div role="status">
-              <Banner
+            <Notice
                 status="warning"
                 title="Jendela pemeliharaan aktif"
                 description={`${activeMaintWindows.map((w) => `${w.title} (s.d. ${FMT(w.end)})`).join(', ')}${mutedCount > 0 ? `, ${mutedCount} alarm diredam` : ''}`}
-                endContent={<Button label="Kelola jendela" variant="secondary" onClick={() => onTab('maintenance')} />}
+                action={<Button size="sm" label="Kelola jendela" variant="secondary" onClick={() => onTab('maintenance')} />}
               />
-            </div>
           )}
 
           {/* Di bawah sm ketiga tab muat tanpa gulir: token jarak tab (padding dan inset garis) dirapatkan lokal */}
@@ -582,6 +585,7 @@ export default function Alarms({ id }: { id?: string }) {
                       <span {...stylex.props(t.caption, styles.count)}><Ticker value={filteredActive.length} /> dari {active.length}</span>
                     </div>
                     <TextInput
+                      size="sm"
                       type="search"
                       label="Cari alarm"
                       isLabelHidden
@@ -623,7 +627,7 @@ export default function Alarms({ id }: { id?: string }) {
                       isCompact
                       title="Tidak ada alarm yang cocok"
                       description="Coba ubah filter status atau kata kunci pencarian."
-                      actions={<Button label="Reset filter" variant="secondary" onClick={() => { setStatusFilter('semua'); setQ('') }} />}
+                      actions={<Button size="sm" label="Reset filter" variant="secondary" onClick={() => { setStatusFilter('semua'); setQ('') }} />}
                     />
                   ) : (
                     <EmptyState
@@ -631,7 +635,7 @@ export default function Alarms({ id }: { id?: string }) {
                       icon={<EmptyFigure name="Router" label="Router: antena mengikuti penunjuk" />}
                       title="Tidak ada alarm aktif"
                       description="Semua perangkat yang dipantau saat ini beroperasi normal."
-                      actions={<Button label="Lihat riwayat" variant="secondary" onClick={() => setTab('riwayat')} />}
+                      actions={<Button size="sm" label="Lihat riwayat" variant="secondary" onClick={() => setTab('riwayat')} />}
                     />
                   )
                 }
@@ -651,6 +655,7 @@ export default function Alarms({ id }: { id?: string }) {
                       <span {...stylex.props(t.caption, styles.count)}>100 terakhir</span>
                     </div>
                     <TextInput
+                      size="sm"
                       type="search"
                       label="Cari riwayat alarm"
                       isLabelHidden
@@ -674,7 +679,7 @@ export default function Alarms({ id }: { id?: string }) {
                       isCompact
                       title="Tidak ada riwayat yang cocok"
                       description="Coba ubah kata kunci pencarian."
-                      actions={<Button label="Bersihkan pencarian" variant="secondary" onClick={() => setQ('')} />}
+                      actions={<Button size="sm" label="Bersihkan pencarian" variant="secondary" onClick={() => setQ('')} />}
                     />
                   ) : (
                     <EmptyState icon={<EmptyFigure name="Drawer" label="Drawer: belum ada riwayat" />} isCompact title="Belum ada riwayat" description="Alarm yang sudah selesai akan tercatat di sini." />

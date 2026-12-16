@@ -9,12 +9,13 @@ Aturan yang bisa dicek mesin dijaga oleh `tests/properties/designRules.prop.test
 | Tingkat | `size` | Tinggi | Dipakai di |
 |---|---|---|---|
 | Halaman | `md` | 32 px (44 px di layar sentuh) | Aksi kepala halaman, pita/tab halaman, bilah alat di atas isi, isian formulir halaman dan dialog, kaki dialog, tombol di keadaan kosong/galat halaman |
-| Panel | `sm` | 28 px (44 px di layar sentuh) | Di dalam kartu, panel samping, kepala daftar, baris daftar/tabel, properti editor, popover, menu |
+| Panel | `sm` | 28 px (44 px di layar sentuh) | Di dalam kartu, panel samping, kepala daftar, baris daftar/tabel, kepala panel detail (pane kanan halaman terbelah), properti editor, popover, menu |
 
 - Satu baris = satu tingkat. Tombol, segmen, selector, dan isian yang berdampingan memakai `size` yang sama.
 - `size` selalu ditulis eksplisit pada `Button`, `IconButton`, `ToggleButton`, `SegmentedControl`, `Selector`, `TextInput`. Bawaan komponen tidak dipakai, supaya ukuran tidak berubah diam-diam.
 - `lg` tidak dipakai. Tombol utama ponsel (48 px) lewat gaya halaman yang ada, bukan `lg`.
-- Kontrol peta (kapsul mengambang di atas peta, bilah twin) adalah keluarga sendiri: 36 px, kapsul, material peta.
+- Kontrol peta (kapsul mengambang di atas peta, bilah alat twin termasuk segmen Peta/Topologi) adalah keluarga sendiri: 36 px, kapsul, material peta.
+- Layar sentuh (`pointer: coarse`): semua kontrol, tab, dan segmen 44 px (`tokens.css`), tanpa penyesuaian per halaman.
 
 ## 2. Varian tombol: satu arti per varian
 
@@ -26,7 +27,8 @@ Aturan yang bisa dicek mesin dijaga oleh `tests/properties/designRules.prop.test
 | `destructive` | Konfirmasi akhir yang menghapus atau mencabut | Hanya di langkah konfirmasi, bukan tombol pemicu pertama |
 
 - `variant` selalu ditulis eksplisit pada `Button`.
-- Semua tombol kapsul (tema). Lebar mengikuti isi; tombol penuh lebar hanya di ponsel untuk aksi utama.
+- Semua tombol kapsul (tema). Lebar mengikuti isi. Penuh lebar hanya untuk: aksi utama di ponsel, dan satu-satunya aksi di kaki panel.
+- Ponsel: paling banyak dua tombol sama lebar per baris; aksi ketiga pindah ke kepala sebagai `ghost`, tidak menggantung sendiri.
 - Ikon di tombol berteks: di kiri label, ukuran bawaan komponen. Tombol ikon saja wajib `label` (aksesibilitas) dan tooltip.
 
 ## 3. Pemberitahuan
@@ -47,13 +49,17 @@ Aturan yang bisa dicek mesin dijaga oleh `tests/properties/designRules.prop.test
 
 - Ukuran hanya dari skala `t.*` (`src/styles/ui.ts`): `micro`, `caption`, `body`, `secondary`, `bodyLg`, `title`, `detail`, `page`, `value`.
 - Ketebalan hanya `fw.body`, `fw.title`, `fw.figure`. Angka yang berbaris memakai `tabular-nums`.
-- Judul halaman = `PageHeader`. Satu h1 per halaman.
+- Judul halaman = `PageHeader`. Satu h1 per halaman. Subjudul tidak pernah dipotong elipsis.
+- Status di bilah atas (alarm kritis) dan chip hitungan: isi netral, hanya titik dan angka berwarna status.
 
 ## 6. Jarak dan tata letak
 
 - Kelipatan 4 px. Jarak umum: 4, 8, 12, 16, 24, 32.
 - Talang isi = `--split-x` (16 ponsel, 32 desktop). Judul bilah atas, h1, kepala daftar, dan isi baris mulai di talang yang sama.
 - Kepala halaman: judul dan deskripsi kiri, aksi kanan, sejajar baris judul. Di ponsel aksi utama turun di bawah, penuh lebar.
+- Ritme vertikal: judul ke subjudul 0; kepala halaman ke isi 24 px desktop, 16 px ponsel; di pita halaman terbelah 16 px.
+- Isi pane detail rata kiri di talang (`--split-x`), lebar maksimal 960, tidak di tengah.
+- Ubin KPI di semua halaman lewat `KpiTiles` (kartu putih/abu gelap + garis rambut), tidak ada gaya ubin kedua.
 - Pemisah baris daftar mulai di talang teks; baris terakhir tanpa garis.
 
 ## 7. Bentuk

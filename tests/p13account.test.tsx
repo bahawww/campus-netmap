@@ -38,8 +38,8 @@ describe('P13: Akun', () => {
       expect(s).not.toContain('Password diganti')
     }
   })
-  it('L10: isian kata sandi memakai ukuran standar', () => {
-    expect(readFileSync(resolve(process.cwd(), 'src/account/PasswordInput.tsx'), 'utf8')).toContain('size="md"')
+  it('L10: isian kata sandi memakai ukuran dari pemanggil (aturan tingkat, docs/design-rules.md)', () => {
+    expect(readFileSync(resolve(process.cwd(), 'src/account/PasswordInput.tsx'), 'utf8')).toContain('size={size}')
   })
 })
 

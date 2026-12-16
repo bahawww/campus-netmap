@@ -82,7 +82,7 @@ export default function HistoryPanel() {
       <div {...stylex.props(kit.row)}>
         {/* native: isian panel editor (kit.field) */}
         <input {...stylex.props(kit.field, kit.input)} aria-label="Nama versi" value={label} placeholder="Nama versi (mis. sebelum bimbingan)" onChange={(e) => setLabel(e.target.value)} />
-        <Button label="Simpan versi" variant="secondary" size="md" onClick={() => { saveVersion(label.trim() || 'Manual'); setLabel('') }} />
+        <Button label="Simpan versi" variant="secondary" size="sm" onClick={() => { saveVersion(label.trim() || 'Manual'); setLabel('') }} />
       </div>
       {msg && <p {...stylex.props(kit.hint)}>{msg}</p>}
       {diffError && <p {...stylex.props(kit.hint)} role="alert">{diffError}</p>}
@@ -116,7 +116,7 @@ export default function HistoryPanel() {
         {list === null && <li role="status" aria-label="Memuat versi…" {...stylex.props(s.li)}><Skeleton width="100%" height={36} xstyle={s.skelGap} /><Skeleton width="100%" height={36} xstyle={s.skelGap} /></li>}
         {list?.length === 0 && failedSaves.length === 0 && (
           <li {...stylex.props(s.li)}>
-            <EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada versi" />} title="Belum ada versi" description="Versi otomatis dibuat tiap ±5 menit ada perubahan." actions={<Button label="Simpan versi" variant="secondary" size="md" onClick={() => saveVersion('Manual')} />} />
+            <EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada versi" />} title="Belum ada versi" description="Versi otomatis dibuat tiap ±5 menit ada perubahan." actions={<Button label="Simpan versi" variant="secondary" size="sm" onClick={() => saveVersion('Manual')} />} />
           </li>
         )}
         {failedSaves.map((o) => (

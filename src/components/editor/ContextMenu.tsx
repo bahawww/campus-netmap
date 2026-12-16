@@ -344,12 +344,12 @@ function Sheet({ kind, onClose }: { kind: MenuKind; onClose: () => void }) {
     <BottomSheet isOpen onOpenChange={(v) => !v && onClose()} label="Aksi editor" height="62dvh">
       <div {...stylex.props(sheet.root)}>
         <div {...stylex.props(sheet.head)}>
-          {open ? <IconButton label="Kembali" variant="ghost" icon={<ChevronLeft aria-hidden="true" size={16} />} onClick={() => setSubId(null)} /> : target?.tone && <StatusIcon tone={target.tone} />}
+          {open ? <IconButton label="Kembali" variant="ghost" size="sm" icon={<ChevronLeft aria-hidden="true" size={16} />} onClick={() => setSubId(null)} /> : target?.tone && <StatusIcon tone={target.tone} />}
           <span {...stylex.props(sheet.who)}>
             <span {...stylex.props(sheet.name)}>{open?.label ?? target?.name ?? 'Kanvas'}</span>
             {!open && target && <span {...stylex.props(sheet.type)}>{target.type}{target.tone === 'down' ? ' · Mati' : target.tone === 'up' ? ' · Normal' : ''}</span>}
           </span>
-          <IconButton label="Tutup" variant="ghost" icon={<X aria-hidden="true" size={16} />} onClick={onClose} />
+          <IconButton label="Tutup" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} />} onClick={onClose} />
         </div>
         {quick.length > 0 && (
           <div {...stylex.props(sheet.quick)}>

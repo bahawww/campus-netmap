@@ -294,7 +294,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         {hl?.kind === 'impact' && hl.source === device.id && (
           <div {...stylex.props(s.impact, t.caption, s.gap15)}>
             <span>Memutus {Math.max(0, hl.devices.length - 1)} perangkat · {hl.links.length} kabel</span>
-            <Button label="Hapus" variant="destructive" size="sm" onClick={() => setHl(null)} />
+            <Button label="Hapus" variant="ghost" size="sm" onClick={() => setHl(null)} />
           </div>
         )}
         {pathOpen && (

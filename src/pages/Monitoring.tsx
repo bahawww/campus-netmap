@@ -33,7 +33,7 @@ import { ErrorState } from '../components/ErrorState'
 import { DataState } from '../components/DataState'
 import { toast } from '../toast'
 import { Panel, RouterLink, StatusText, type Tone } from '../components/Panel'
-import { Banner } from '@astryxdesign/core/Banner'
+import { Notice } from '../components/Notice'
 import { Button } from '@astryxdesign/core/Button'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
@@ -56,11 +56,11 @@ import { bp, c } from '../styles/app.stylex'
 import { fw, t, u, withClass } from '../styles/ui'
 
 const styles = stylex.create({
-  page: { display: 'flex', flexDirection: 'column', gap: { default: '1.5rem', [bp.sm]: '2rem' }, maxWidth: 1440, marginInline: 'auto', color: c.fg },
+  page: { display: 'flex', flexDirection: 'column', gap: { default: '1rem', [bp.sm]: '1.5rem' }, maxWidth: 1440, marginInline: 'auto', color: c.fg },
   shrink0: { flexShrink: 0 },
   // Ponsel: SubSwitch di y yang sama dengan pita Laporan (jarak 12 ke judul dan ke isi, bukan 24)
   // lg+: SubSwitch tersembunyi, bungkusnya ikut hilang supaya tidak menambah gap 2rem di kolom page
-  subTight: { marginBlock: { default: '-0.75rem', [bp.sm]: 0 }, display: { default: 'block', [bp.lg]: 'none' } },
+  subTight: { marginBlock: { default: '-0.25rem', [bp.sm]: 0 }, display: { default: 'block', [bp.lg]: 'none' } },
   muted: { color: c.muted },
   tabular: { fontVariantNumeric: 'tabular-nums' },
   grow: { minWidth: 0, flex: 1 },
@@ -351,7 +351,7 @@ function Monitoring({ data }: { data: Data }) {
 
         {staleMsg && (
           <div role="alert">
-            <Banner status="warning" title={staleMsg} />
+            <Notice status="warning" title={staleMsg} />
           </div>
         )}
 
@@ -365,7 +365,7 @@ function Monitoring({ data }: { data: Data }) {
             title={mode === 'avail' ? 'Ketersediaan jaringan' : 'Latensi jaringan'}
             subtitle={mode === 'avail' ? 'Persen hasil ping normal per jam, 24 jam terakhir' : 'Rata-rata RTT (ms) per jam, 24 jam terakhir'}
             meta={
-              <SegmentedControl value={mode} onChange={(v) => setMode(v as ChartMode)} label="Mode grafik telemetri">
+              <SegmentedControl value={mode} onChange={(v) => setMode(v as ChartMode)} label="Mode grafik telemetri" size="sm">
                 <SegmentedControlItem value="avail" label="Ketersediaan" />
                 <SegmentedControlItem value="rtt" label="Latensi" />
               </SegmentedControl>
@@ -456,7 +456,7 @@ function Monitoring({ data }: { data: Data }) {
                         <IconButton
                           label={`Buka ${d.name} di peta`}
                           variant="ghost"
-                          size="md"
+                          size="sm"
                           icon={<MapPin aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />}
                           onClick={() => openMap(d)}
                         />
@@ -542,6 +542,7 @@ function Monitoring({ data }: { data: Data }) {
             meta={
               <SegmentedControl
                 label="Filter kejadian"
+                size="sm"
                 value={eventFilter}
                 onChange={(v) => setEventFilter(v as EventFilter)}
               >

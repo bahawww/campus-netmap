@@ -29,7 +29,8 @@ const s = stylex.create({
   mapBox: { height: { default: '360px', [bp.sm]: '460px', [bp.lg]: '560px' } },
   icon: { width: '1rem', height: '1rem', flexShrink: 0 },
   col3: { display: 'flex', flexDirection: 'column', gap: '0.75rem' },
-  page: { marginInline: 'auto', display: 'flex', maxWidth: 1440, flexDirection: 'column', gap: { default: '1.5rem', [bp.sm]: '2rem' } },
+  // Jarak header-isi dan antarbagian satu ritme: 16 ponsel, 24 desktop
+  page: { marginInline: 'auto', display: 'flex', maxWidth: 1440, flexDirection: 'column', gap: { default: '1rem', [bp.sm]: '1.5rem' } },
   split: { display: 'grid', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.lg]: 'minmax(0,1fr) minmax(0,24rem)' }, alignItems: 'flex-start', gap: { default: '0.75rem', [bp.sm]: '1.5rem' } },
   side: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '1rem', position: { default: null, [bp.lg]: 'sticky' }, top: { default: null, [bp.lg]: '1rem' } },
   // Kaki kartu memotong ::after area sentuh: di ponsel tombol kompak diberi tinggi 44 sungguhan

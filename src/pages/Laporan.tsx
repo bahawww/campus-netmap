@@ -105,7 +105,9 @@ const styles = stylex.create({
   periodSel: { width: { default: null, [bp.sm]: '12rem' } },
   // Tepi isi segaris dengan pita dan daftar (--split-x)
   pad: { paddingInline: 'var(--split-x)', paddingBlock: { default: '1rem', [bp.sm]: '1.5rem' } },
-  page: { marginInline: 'auto', width: '100%', maxWidth: 960 },
+  // Rata kiri di talang --split-x seperti detail Perangkat; maxWidth tetap agar baris tidak terlalu panjang
+  page: { width: '100%', maxWidth: 960 },
+  periodRow: { paddingBlockStart: '0.75rem' },
   wrap: { containerType: 'inline-size', width: '100%' },
   inner: { display: 'flex', flexDirection: 'column', gap: '1rem' },
   printHead: { display: { default: 'none', [bp.print]: 'block' }, paddingBottom: '0.75rem' },
@@ -567,7 +569,7 @@ export default function Laporan({ building }: { building?: string }) {
 
   // Pita halaman (satu-satunya h1) di atas daftar dan detail; periode 7/30 hari di kanan pita
   const periodSeg = (
-    <SegmentedControl label="Periode laporan" layout="fill" xstyle={styles.periodSel} value={days} onChange={(v) => setDays(v as Days)}>
+    <SegmentedControl label="Periode laporan" size="md" layout="fill" xstyle={styles.periodSel} value={days} onChange={(v) => setDays(v as Days)}>
       <SegmentedControlItem value="7" label="7 hari" />
       <SegmentedControlItem value="30" label="30 hari" />
     </SegmentedControl>
@@ -580,9 +582,11 @@ export default function Laporan({ building }: { building?: string }) {
         xstyle={styles.noPrintFlex}
         title="Laporan"
         subtitle={`SLA, uptime, dan ekspor dokumen jaringan kampus.${rep ? ` Target uptime ${pct(rep.target, 1)}.` : ''}`}
-        actions={periodSeg}
+        actions={wide ? periodSeg : undefined}
       />
+      {/* Ponsel: sub-menu (navigasi) dulu, periode di bawahnya, keduanya selebar penuh dengan jarak 12px */}
       <SubSwitch />
+      {!wide && <div {...stylex.props(styles.periodRow)}>{periodSeg}</div>}
     </>
   )
 
@@ -673,7 +677,7 @@ export default function Laporan({ building }: { building?: string }) {
       <EmptyState icon={<EmptyFigure name="Query" label="Query: gedung tidak ditemukan" page />}
         title="Gedung tidak ditemukan"
         description={`Tidak ada data pemantauan untuk "${effective}" dalam ${days} hari terakhir.`}
-        actions={<Button variant="secondary" label="Kembali ke daftar laporan" onClick={closeDetail} />}
+        actions={<Button variant="secondary" size="md" label="Kembali ke daftar laporan" onClick={closeDetail} />}
       />
     </div>
   ) : (
@@ -699,10 +703,10 @@ export default function Laporan({ building }: { building?: string }) {
           actions={
             // Satu lokasi ekspor (H22): "Ke pusat ekspor" hanya membawa ke bagian di bawah
             <>
-            <Button variant="secondary" label="Kirim terjadwal" icon={<Send aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />} onClick={() => { setScheduling(true); requestAnimationFrame(() => scrollInPane(document.getElementById('kirim-terjadwal'), 'center')) }} />
+            <Button variant="secondary" size="sm" label="Kirim terjadwal" icon={<Send aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />} onClick={() => { setScheduling(true); requestAnimationFrame(() => scrollInPane(document.getElementById('kirim-terjadwal'), 'center')) }} />
             <Button
               variant="secondary"
-             
+              size="sm"
               label="Ke pusat ekspor"
               icon={<Download aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />}
               onClick={() => scrollInPane(document.getElementById('ekspor'), 'start')}
@@ -768,7 +772,7 @@ export default function Laporan({ building }: { building?: string }) {
                     <Button
                       xstyle={styles.full}
                       variant="secondary"
-                     
+                      size="sm"
                       label={item.actionLabel}
                       isLoading={isBusy}
                       isDisabled={item.disabled || (busy !== null && !isBusy)}

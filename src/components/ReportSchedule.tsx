@@ -55,21 +55,21 @@ export function ReportSchedule({ isOpen, onOpenChange }: { isOpen: boolean; onOp
           </div>
         </div>
         <span {...stylex.props(s.btn)}>
-          <Button xstyle={s.full} variant="secondary" label={isOpen ? 'Tutup' : 'Atur jadwal'} aria-expanded={isOpen} aria-controls="jadwal-laporan" onClick={() => onOpenChange(!isOpen)} />
+          <Button xstyle={s.full} variant="secondary" size="sm" label={isOpen ? 'Tutup' : 'Atur jadwal'} aria-expanded={isOpen} aria-controls="jadwal-laporan" onClick={() => onOpenChange(!isOpen)} />
         </span>
       </div>
       {isOpen && (
         <div id="jadwal-laporan" role="group" aria-label="Kirim terjadwal" {...stylex.props(s.editor)}>
           <p {...stylex.props(t.caption, s.muted)}>Ringkasan SLA kampus (uptime, gedung di bawah target, insiden) dikirim ke chat Telegram notifikasi.</p>
-          <SegmentedControl label="Jadwal kirim" value={freq} onChange={(v) => setFreq(v as Freq)} isDisabled={!canEdit}>
+          <SegmentedControl size="sm" label="Jadwal kirim" value={freq} onChange={(v) => setFreq(v as Freq)} isDisabled={!canEdit}>
             <SegmentedControlItem value="off" label="Nonaktif" />
             <SegmentedControlItem value="weekly" label="Mingguan" />
             <SegmentedControlItem value="monthly" label="Bulanan" />
           </SegmentedControl>
           <p {...stylex.props(t.caption, s.muted)}>{freq === 'off' ? 'Tidak ada kiriman.' : `${WHEN[freq]} WIB.`} {plan && !plan.telegram && 'Telegram belum diatur di server, jadi jadwal tersimpan tetapi belum terkirim.'} {!canEdit && 'Hanya editor yang bisa mengubah jadwal.'}</p>
           <div {...stylex.props(s.actions)}>
-            <Button variant="primary" label="Simpan jadwal" isLoading={busy} isDisabled={!canEdit} onClick={() => void save()} />
-            <Button variant="ghost" label="Batal" onClick={() => onOpenChange(false)} />
+            <Button variant="primary" size="sm" label="Simpan jadwal" isLoading={busy} isDisabled={!canEdit} onClick={() => void save()} />
+            <Button variant="ghost" size="sm" label="Batal" onClick={() => onOpenChange(false)} />
           </div>
         </div>
       )}

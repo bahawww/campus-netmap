@@ -36,7 +36,7 @@ export function PageHeader({
   return (
     <header {...withClass(className, stylex.props(s.header, compact ? s.headerCompact : s.headerRoomy, stack && s.headerStack, xstyle))}>
       {/* Blok judul mengisi sisa baris (basis 16rem): subjudul panjang membungkus di bawah judul, aksi tetap di kanan sampai wadah terlalu sempit */}
-      <div {...stylex.props(s.titles, compact ? s.titlesCompact : s.titlesRoomy, !compact && s.titlesPhone, stack && s.titlesStack)}>
+      <div {...stylex.props(s.titles, !compact && s.titlesPhone)}>
         {badge ? (
           <div {...stylex.props(s.badge)}>
             {heading}
@@ -56,24 +56,15 @@ const s = stylex.create({
   header: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between' },
   headerCompact: { alignItems: 'center', columnGap: '2rem', rowGap: '0.5rem' },
   headerRoomy: { alignItems: 'flex-end', gap: '0.75rem' },
-  titles: { display: 'flex', minWidth: 0, flex: '1 1 16rem', flexDirection: 'column' },
-  titlesCompact: { gap: 0 },
+  // Satu jarak judul-subjudul (0) di semua varian: baseline subjudul sama di tiap halaman
+  titles: { display: 'flex', minWidth: 0, flex: '1 1 16rem', flexDirection: 'column', gap: 0 },
   headerStack: { rowGap: { default: null, [bp.maxSm]: '0.5rem' } },
-  titlesStack: { gap: { default: null, [bp.maxSm]: 0 } },
   subReserve: { minHeight: { default: null, [bp.maxLg]: '2.5rem' } }, // 2 baris x 20
-  titlesRoomy: { gap: '0.25rem' },
   // Ponsel sempit: judul boleh menyusut ke 10rem supaya satu aksi muat di sebelahnya; banyak aksi (lebar penuh) turun ke baris bawah
   titlesPhone: { flexBasis: { default: null, [bp.maxSm]: 0 }, minWidth: { default: 0, [bp.maxSm]: '10rem' } },
   badge: { display: 'flex', minWidth: 0, flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem' },
-  // Ponsel/tablet (< lg): subjudul 14/20, maksimal 2 baris
-  sub: {
-    color: c.muted,
-    overflowWrap: 'break-word',
-    display: { default: null, [bp.maxLg]: '-webkit-box' },
-    WebkitLineClamp: { default: null, [bp.maxLg]: 2 },
-    WebkitBoxOrient: { default: null, [bp.maxLg]: 'vertical' },
-    overflow: { default: null, [bp.maxLg]: 'hidden' },
-  },
+  // Subjudul selalu utuh (membungkus, tanpa elipsis): teks yang terpotong menyembunyikan kata (docs/design-rules.md §5)
+  sub: { color: c.muted, overflowWrap: 'break-word' },
   actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
   actionsCompact: { flexBasis: { default: null, [bp.maxSm]: '100%' } },
 })

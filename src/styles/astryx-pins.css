@@ -176,9 +176,4 @@
   }
 }
 
-/* Ponsel: tombol biasa radius 12 (pil tinggal untuk chip/segmen/badge/kapsul); tema netmap memasang pil per varian */
-@layer components {
-  @media (width < 64rem) {
-    .astryx-button[data-variant] { --radius-element: 12px; }
-  }
-}
+/* Tombol tetap kapsul di semua lebar (docs/design-rules.md §7); radius 12 ponsel lama dicabut supaya desktop dan ponsel satu bentuk */

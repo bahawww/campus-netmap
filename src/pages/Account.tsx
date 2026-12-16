@@ -4,7 +4,6 @@ import * as stylex from '@stylexjs/stylex'
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { Check, ChevronRight, Lock, LogOut, Minus, Monitor, Moon, Sun } from '../icons'
-import { Banner } from '@astryxdesign/core/Banner'
 import { Badge } from '@astryxdesign/core/Badge'
 import { Button } from '@astryxdesign/core/Button'
 import { FormLayout } from '@astryxdesign/core/FormLayout'
@@ -13,6 +12,7 @@ import { authed } from '../live'
 import Shell from '../shell/Shell'
 import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { PageHeader } from '../components/PageHeader'
+import { Notice } from '../components/Notice'
 import { usePhone } from '../shell/phone'
 import { useTheme, type ThemeMode } from '../theme'
 import { bp, c, mq, r } from '../styles/app.stylex'
@@ -136,7 +136,7 @@ export default function Account() {
           <Section title="Keamanan">
             <Row label="Kata sandi" desc="Terpasang. Menggantinya mengeluarkan semua sesi.">
               <span ref={gantiRef} data-pending={sending ? 'pending' : undefined}>
-                <Button variant="secondary" label={open ? 'Tutup' : 'Ganti'} xstyle={st.hit} aria-expanded={open} aria-controls="ganti-sandi" onClick={() => (open ? closeForm() : openForm())} />
+                <Button size="sm" variant="secondary" label={open ? 'Tutup' : 'Ganti'} xstyle={st.hit} aria-expanded={open} aria-controls="ganti-sandi" onClick={() => (open ? closeForm() : openForm())} />
               </span>
             </Row>
             {/* Selalu terpasang (tool WebMCP change_password); tersembunyi sampai dibuka */}
@@ -151,15 +151,15 @@ export default function Account() {
               <form key={formKey} ref={formRef} onSubmit={changePassword} {...stylex.props(st.form)} {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}>
                 <p {...stylex.props(t.caption, st.muted)}>Setelah diganti, semua sesi akun ini keluar, termasuk {phone ? 'ponsel' : 'perangkat'} ini. Anda masuk lagi dengan kata sandi baru.</p>
                 <FormLayout>
-                  <PasswordInput label="Kata sandi sekarang" name="old" autoComplete="current-password" defaultValue={draft?.old} error={errs.old} onValue={(v) => setPw((p) => ({ ...p, old: v }))} />
-                  <PasswordInput label="Kata sandi baru" name="pass" autoComplete="new-password" defaultValue={draft?.pass} error={errs.pass ?? hint} onValue={(v) => setPw((p) => ({ ...p, pass: v }))} />
-                  <PasswordInput label="Ulangi kata sandi baru" name="confirm" description="Harus sama dengan kata sandi baru." autoComplete="new-password" defaultValue={draft?.confirm} error={errs.confirm} onValue={(v) => setPw((p) => ({ ...p, confirm: v }))} />
+                  <PasswordInput size="md" label="Kata sandi sekarang" name="old" autoComplete="current-password" defaultValue={draft?.old} error={errs.old} onValue={(v) => setPw((p) => ({ ...p, old: v }))} />
+                  <PasswordInput size="md" label="Kata sandi baru" name="pass" autoComplete="new-password" defaultValue={draft?.pass} error={errs.pass ?? hint} onValue={(v) => setPw((p) => ({ ...p, pass: v }))} />
+                  <PasswordInput size="md" label="Ulangi kata sandi baru" name="confirm" description="Harus sama dengan kata sandi baru." autoComplete="new-password" defaultValue={draft?.confirm} error={errs.confirm} onValue={(v) => setPw((p) => ({ ...p, confirm: v }))} />
                 </FormLayout>
-                {errs.form && <Banner status="error" title={errs.form} />}
+                {errs.form && <Notice status="error" title={errs.form} />}
                 <div {...stylex.props(st.actions)}>
                   {/* Aktif hanya bila ketiga isian valid (H25) */}
-                  <Button type="submit" variant="primary" label="Ganti kata sandi" xstyle={st.primary} isDisabled={!pwValid} />
-                  <Button variant="ghost" label="Batal" xstyle={st.hit} onClick={closeForm} />
+                  <Button type="submit" size="md" variant="primary" label="Ganti kata sandi" xstyle={st.primary} isDisabled={!pwValid} />
+                  <Button size="md" variant="ghost" label="Batal" xstyle={st.hit} onClick={closeForm} />
                 </div>
               </form>
             </div>
@@ -175,7 +175,7 @@ export default function Account() {
               <span {...stylex.props(st.locked, t.body)}><Lock aria-hidden="true" size={16} {...stylex.props(st.noShrink)} /><span {...stylex.props(st.mono)}>@{username || '…'}</span></span>
             </Row>
             <Row label="Peran dan izin" desc={role ? `${ROLE[role].label}, ${allowed} dari ${PERMS.length} izin. Diubah oleh admin di halaman Akses.` : 'Diubah oleh admin di halaman Akses.'}>
-              <Button variant="secondary" xstyle={st.hit} label={permsOpen ? 'Sembunyikan' : 'Lihat izin'} aria-expanded={permsOpen} onClick={() => setPermsOpen((v) => !v)} />
+              <Button size="sm" variant="secondary" xstyle={st.hit} label={permsOpen ? 'Sembunyikan' : 'Lihat izin'} aria-expanded={permsOpen} onClick={() => setPermsOpen((v) => !v)} />
             </Row>
             {permsOpen && (
               <ul {...stylex.props(st.perms)}>
@@ -204,7 +204,7 @@ export default function Account() {
 
           <Section title="Tampilan">
             <Row label="Tema" desc={{ system: 'Mengikuti pengaturan perangkat.', light: 'Selalu terang.', dark: 'Selalu gelap.' }[theme]}>
-              <SegmentedControl label="Tema" value={theme} onChange={(v) => setTheme(v as ThemeMode)}>
+              <SegmentedControl size="sm" label="Tema" value={theme} onChange={(v) => setTheme(v as ThemeMode)}>
                 <SegmentedControlItem value="light" label="Terang" icon={<Sun aria-hidden="true" size={16} />} />
                 <SegmentedControlItem value="dark" label="Gelap" icon={<Moon aria-hidden="true" size={16} />} />
                 <SegmentedControlItem value="system" label="Sistem" icon={<Monitor aria-hidden="true" size={16} />} />
@@ -261,7 +261,8 @@ const st = stylex.create({
   hit: { minHeight: { default: null, [bp.coarse]: '2.75rem' } },
   primary: { minHeight: { default: null, [mq.phone]: '3rem' } },
   skel: { display: 'inline-flex', overflow: 'hidden', borderRadius: r.pill },
-  page: { display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '100%' },
+  // Header-isi 16 ponsel, 24 desktop (ritme halaman)
+  page: { display: 'flex', flexDirection: 'column', gap: { default: '1rem', [bp.sm]: '1.5rem' }, width: '100%' },
   // Ponsel: kontrol Astryx setinggi 44px walau pointer tidak terdeteksi kasar (target sentuh WCAG 2.5.5)
 
   groups: { display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: 720, width: '100%' },

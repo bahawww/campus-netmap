@@ -136,6 +136,9 @@ export function ConfirmAction({
     }
   }
 
+  // lg tidak dipakai; konfirmasi satu tingkat dengan pemicunya
+  const tier = size === 'lg' ? 'md' : size
+
   if (!isOpen) {
     if (controlled) return null
     const trigger = iconOnly && icon
@@ -145,7 +148,7 @@ export function ConfirmAction({
           label={label ?? confirmText}
           icon={icon}
           variant={iconVariant === 'map' ? 'secondary' : iconVariant}
-          size={size}
+          size={tier}
           tooltip={title}
           isDisabled={disabled || loading}
           onClick={arm}
@@ -156,7 +159,7 @@ export function ConfirmAction({
           ref={triggerRef}
           label={label ?? ''}
           variant={variant ? VARIANT[variant] : danger ? 'destructive' : 'secondary'}
-          size={size}
+          size={tier}
           icon={icon}
           tooltip={title}
           isDisabled={disabled}
@@ -167,7 +170,7 @@ export function ConfirmAction({
     return <span {...withClass(cx(className, triggerClassName), stylex.props(s.trigger, xstyle, triggerXstyle))}>{trigger}</span>
   }
 
-  const actionSize = size === 'lg' ? 'md' : 'sm'
+  const actionSize = tier
 
   return (
     <div

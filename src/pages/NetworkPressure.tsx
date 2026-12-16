@@ -106,7 +106,7 @@ export function RangeControl({ block = false }: { block?: boolean }) {
   }
 
   return (
-    <SegmentedControl value={urlRange} onChange={(v) => onChange(v as Range)} label="Rentang waktu" layout={block ? 'fill' : 'hug'}>
+    <SegmentedControl value={urlRange} onChange={(v) => onChange(v as Range)} label="Rentang waktu" size="sm" layout={block ? 'fill' : 'hug'}>
       {RANGE_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}
     </SegmentedControl>
   )
@@ -144,7 +144,7 @@ export function ThroughputCard({ className, xstyle }: { className?: string; xsty
       }
     >
       <span {...stylex.props(styles.range)}>
-        <SegmentedControl label="Arah trafik" value={dir} onChange={(v) => setDir(v as 'both' | 'in' | 'out')}>
+        <SegmentedControl size="sm" label="Arah trafik" value={dir} onChange={(v) => setDir(v as 'both' | 'in' | 'out')}>
           <SegmentedControlItem value="both" label="Keduanya" />
           <SegmentedControlItem value="in" label="Unduh" />
           <SegmentedControlItem value="out" label="Unggah" />
@@ -226,7 +226,7 @@ export function InfraPressureCard({ className, xstyle }: { className?: string; x
       }
     >
       {/* Penyaring dalam kartu = kontrol bersegmen (sama dengan filter kartu lain); jumlah ikut ukuran label */}
-      <span {...stylex.props(styles.range)}><SegmentedControl label="Kategori tekanan infrastruktur" value={tab} onChange={(v) => setTab(v as InfraTab)} layout="hug">
+      <span {...stylex.props(styles.range)}><SegmentedControl size="sm" label="Kategori tekanan infrastruktur" value={tab} onChange={(v) => setTab(v as InfraTab)} layout="hug">
         <SegmentedControlItem value="link" label="Link" />
         <SegmentedControlItem value="port" label={cap && cap.tight.length > 0 ? `Port ${num(cap.tight.length)}` : 'Port'} />
         <SegmentedControlItem value="spof" label={risks && risks.length > 0 ? `SPOF ${num(risks.length)}` : 'SPOF'} />

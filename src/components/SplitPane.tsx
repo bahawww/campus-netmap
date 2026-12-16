@@ -143,7 +143,7 @@ export function SplitPane({
           {...stylex.props(s.detail, !showDetail && s.detailHidden)}
         >
           <div {...stylex.props(s.back, s.ruleB)}>
-            <Button label={backLabel} variant="ghost" icon={<ArrowLeft aria-hidden="true" size={16} />} onClick={onBack} />
+            <Button label={backLabel} variant="ghost" size="md" icon={<ArrowLeft aria-hidden="true" size={16} />} onClick={onBack} />
           </div>
           {detail}
           <div aria-hidden="true" {...stylex.props(s.spacer)} />

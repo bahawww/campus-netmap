@@ -556,6 +556,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       actions={(
                         <AstryxButton
                           size="sm"
+                          variant="secondary"
                           label={statusFilter === 'down' ? 'Tampilkan semua status' : 'Reset pencarian'}
                           onClick={() => {
                             if (statusFilter === 'down') setStatusFilter('all')
@@ -673,7 +674,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                             <AstryxEmptyState icon={<EmptyFigure name="Hub" label="Hub: tidak ada perangkat mati" wideOnly />}
                               isCompact
                               title={downCount === 0 ? 'Tidak ada perangkat mati' : 'Tidak ada perangkat mati untuk filter ini'}
-                              actions={<AstryxButton size="sm" label="Tampilkan semua" onClick={() => setStatusFilter('all')} />}
+                              actions={<AstryxButton size="sm" variant="secondary" label="Tampilkan semua" onClick={() => setStatusFilter('all')} />}
                             />
                           ) : (
                             <div>

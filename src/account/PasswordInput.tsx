@@ -27,6 +27,7 @@ export function PasswordInput({
   generate = false,
   autoComplete,
   error,
+  size,
   onValue,
 }: {
   label: string
@@ -36,6 +37,7 @@ export function PasswordInput({
   generate?: boolean
   autoComplete?: string
   error?: string
+  size: 'sm' | 'md'
   onValue?: (v: string) => void
 }) {
   const [value, setValue] = useState(defaultValue)
@@ -72,7 +74,7 @@ export function PasswordInput({
           label={label}
           description={description}
           htmlName={name}
-          size="md"
+          size={size}
           type={shown ? 'text' : 'password'}
           value={value}
           onChange={(v) => { setValue(v); onValue?.(v) }}
@@ -92,7 +94,7 @@ export function PasswordInput({
           />
         </span>
       </div>
-      {generate && <span {...stylex.props(styles.gen)} style={{ marginTop: top }}><Button variant="secondary" label="Buat acak" icon={<Sparkles aria-hidden="true" />} onClick={fill} /></span>}
+      {generate && <span {...stylex.props(styles.gen)} style={{ marginTop: top }}><Button size={size} variant="secondary" label="Buat acak" icon={<Sparkles aria-hidden="true" />} onClick={fill} /></span>}
     </div>
   )
 }

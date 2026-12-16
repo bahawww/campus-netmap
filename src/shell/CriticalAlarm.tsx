@@ -99,7 +99,7 @@ export function CriticalAlarm() {
 
 const s = stylex.create({
   ring: { outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 }, outlineColor: { default: null, ':focus-visible': c.accent }, outlineOffset: { default: null, ':focus-visible': 2 } },
-  // Tinggi kontrol bilah atas (32, 44 di layar sentuh lewat token); isian merah lembut, teks merah tebal: terbaca sebagai status, bukan tombol aksi
+  // Tinggi kontrol bilah atas (32, 44 di layar sentuh lewat token); isian netral (warna status bukan latar), hanya titik dan hitungan yang merah
   capsule: {
     position: 'relative',
     display: 'inline-flex',
@@ -113,8 +113,8 @@ const s = stylex.create({
     paddingInline: { default: '0.75rem', [bp.maxLg]: '0.5rem' },
     borderWidth: 0,
     borderRadius: r.pill,
-    backgroundColor: { default: c.surfaceError, ':hover': { default: null, [bp.hover]: 'color-mix(in oklab, var(--color-error) 16%, var(--color-background-surface))' } },
-    color: c.error,
+    backgroundColor: { default: 'var(--fill-tertiary)', ':hover': { default: null, [bp.hover]: 'color-mix(in oklab, var(--color-text-primary) 12%, transparent)' } },
+    color: c.fg,
     fontSize: { default: 'var(--text-caption)', [bp.maxLg]: '0.75rem' },
     lineHeight: { default: 'var(--text-caption--line-height)', [bp.maxLg]: '1rem' },
     fontWeight: 'var(--font-weight-title)',
@@ -127,9 +127,9 @@ const s = stylex.create({
     '::after': { content: '""', position: 'absolute', insetInline: { default: 0, [bp.maxLg]: 'min(0px, calc((100% - 44px) / 2))' }, insetBlock: { default: 0, [bp.coarse]: '-0.375rem', [bp.maxLg]: 'min(0px, calc((100% - 44px) / 2))' } },
   },
   dot: { width: 8, height: 8, flexShrink: 0, borderRadius: r.pill, backgroundColor: c.error },
-  count: { fontVariantNumeric: 'tabular-nums' },
+  count: { fontVariantNumeric: 'tabular-nums', color: c.error },
   // Teks utuh, bukan elipsis: kata "alarm kritis" mulai sm, judul alarm mulai xl (lebar bilah cukup)
-  word: { display: { default: 'none', [bp.sm]: 'inline' }, marginInlineStart: '-0.25rem' },
+  word: { display: { default: 'none', [bp.sm]: 'inline' }, marginInlineStart: '-0.25rem', color: c.error },
   which: { display: { default: 'none', [bp.xl]: 'inline' }, color: c.fg, fontWeight: 'var(--font-weight-body)' },
   sep: { marginInlineEnd: '0.5rem', color: c.muted },
   panel: { display: 'flex', flexDirection: 'column', gap: '0.25rem', padding: '0.5rem', color: c.fg },

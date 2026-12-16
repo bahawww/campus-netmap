@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as stylex from '@stylexjs/stylex'
 import { Badge } from '@astryxdesign/core/Badge'
-import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
+import { Notice } from '../components/Notice'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Selector } from '@astryxdesign/core/Selector'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -86,19 +86,15 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
             {list === null ? 'Memuat token…' : list.length ? `${list.length} token aktif${used ? `, terakhir dipakai ${date(used.last_used!)} oleh ${used.name}` : ''}.` : 'Untuk aplikasi atau asisten otomatis yang membaca atau mengubah peta atas nama Anda.'}
           </span>
         </span>
-        <Button variant="secondary" label={open ? 'Tutup' : 'Kelola'} xstyle={st.hit} aria-expanded={open} onClick={() => setOpen((v) => !v)} />
+        <Button size="sm" variant="secondary" label={open ? 'Tutup' : 'Kelola'} xstyle={st.hit} aria-expanded={open} onClick={() => setOpen((v) => !v)} />
       </div>
       {open && <>
       {fresh && (
-        <Banner
+        <Notice
           status="success"
           title={`Token ${fresh.name} dibuat. Salin sekarang: token ini tidak akan ditampilkan lagi.`}
-          description={
-            <span {...stylex.props(st.fresh)}>
-              <code {...stylex.props(st.code, t.caption)}>{fresh.token}</code>
-              <Button variant="secondary" label="Salin" xstyle={st.hit} icon={<Copy aria-hidden="true" />} onClick={() => void copy(fresh.token)} />
-            </span>
-          }
+          description={<code {...stylex.props(st.code, t.caption)}>{fresh.token}</code>}
+          action={<Button size="sm" variant="secondary" label="Salin" xstyle={st.hit} icon={<Copy aria-hidden="true" />} onClick={() => void copy(fresh.token)} />}
         />
       )}
 
@@ -117,11 +113,11 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
               </span>
               {confirm === tk.id ? (
                 <span role="group" aria-label={`Cabut token ${tk.name}?`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setConfirm(null) } }} {...stylex.props(st.actions)}>
-                  <Button variant="destructive" label="Yakin cabut?" xstyle={st.hit} onClick={() => void revoke(tk)} />
-                  <Button variant="ghost" label="Batal" xstyle={st.hit} onClick={() => setConfirm(null)} />
+                  <Button size="sm" variant="destructive" label="Yakin cabut?" xstyle={st.hit} onClick={() => void revoke(tk)} />
+                  <Button size="sm" variant="ghost" label="Batal" xstyle={st.hit} onClick={() => setConfirm(null)} />
                 </span>
               ) : (
-                <Button variant="secondary" label="Cabut" xstyle={st.hit} onClick={() => void revoke(tk)} />
+                <Button size="sm" variant="secondary" label="Cabut" xstyle={st.hit} onClick={() => void revoke(tk)} />
               )}
             </li>
           ))}
@@ -131,10 +127,10 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
 
       <span {...stylex.props(st.form)}>
         {/* Tanpa deskripsi: label 'Nama token' dan 'Masa berlaku' segaris; batas panjang muncul sebagai galat bila dilampaui */}
-        <span {...stylex.props(st.nameBox)}><TextInput label="Nama token" placeholder="mis. Asisten di laptop" value={name} onChange={setName} onEnter={() => void create()} width="100%" status={nameErr ? { type: 'error', message: nameErr } : undefined} /></span>
-        <Selector label="Masa berlaku" variant="input" width={140} value={days} onChange={(v) => setDays(String(v))} options={DAYS} />
+        <span {...stylex.props(st.nameBox)}><TextInput size="sm" label="Nama token" placeholder="mis. Asisten di laptop" value={name} onChange={setName} onEnter={() => void create()} width="100%" status={nameErr ? { type: 'error', message: nameErr } : undefined} /></span>
+        <Selector size="sm" label="Masa berlaku" variant="input" width={140} value={days} onChange={(v) => setDays(String(v))} options={DAYS} />
         {/* Sekunder: aksi utama halaman Akun tetap satu (form ganti kata sandi bisa terbuka bersamaan) */}
-        <Button variant="secondary" label="Buat token" xstyle={st.hit} isDisabled={!name.trim() || !!nameErr || busy} onClick={() => void create()} />
+        <Button size="sm" variant="secondary" label="Buat token" xstyle={st.hit} isDisabled={!name.trim() || !!nameErr || busy} onClick={() => void create()} />
       </span>
       {viewer
         ? <p {...stylex.props(t.caption, st.muted)}>Peran viewer: token hanya bisa membaca peta.</p>
@@ -153,7 +149,6 @@ const st = stylex.create({
   fg: { color: c.fg },
   muted: { color: c.muted },
   mono: { fontFamily: 'var(--font-mono)' },
-  fresh: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem' },
   code: { minWidth: 0, wordBreak: 'break-all', borderRadius: r.chip, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.surface, paddingInline: '0.5rem', paddingBlock: '0.25rem', fontFamily: 'var(--font-mono)', color: c.fg },
   list: { display: 'flex', flexDirection: 'column' },
   // Lebar dasar 16rem: di ponsel tombol Cabut turun ke bawah teks, nama dan lencana tidak terpotong

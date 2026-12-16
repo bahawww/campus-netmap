@@ -99,7 +99,7 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
     <div {...withClass(phone && 'nm-phone-ctl', stylex.props(s.panel, phone && s.sheet))}>
       <div {...stylex.props(s.head)}>
         <h2 ref={heading} tabIndex={-1} {...stylex.props(s.h)}>Notifikasi</h2>
-        <Button size={phone ? 'md' : 'sm'} variant="ghost" label="Tandai semua dibaca" isDisabled={!items.some((n) => !n.read)} onClick={() => markRead('all')} />
+        <Button size="sm" variant="ghost" label="Tandai semua dibaca" isDisabled={!items.some((n) => !n.read)} onClick={() => markRead('all')} />
       </div>
       <div {...stylex.props(s.tabs)}>
         {/* Tanpa angka per tab: jumlah riwayat ('Alarm 18') bertabrakan dengan lencana alarm terbuka di menu samping */}

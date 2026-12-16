@@ -65,4 +65,16 @@ describe('aturan desain', () => {
     if (bad.length) console.log(bad.join("\n"))
     expect(bad).toEqual([])
   })
+  it('status di bilah atas tidak memakai warna status sebagai latar', () => {
+    expect(readFileSync('src/shell/CriticalAlarm.tsx', 'utf8')).not.toMatch(/backgroundColor:\s*c\.surfaceError/)
+  })
+  it('subjudul halaman tidak dipotong elipsis', () => {
+    expect(readFileSync('src/components/PageHeader.tsx', 'utf8')).not.toMatch(/WebkitLineClamp/)
+  })
+  it('isi pane detail rata kiri di talang, tidak di tengah', () => {
+    for (const f of ['src/pages/AlarmSplit.tsx', 'src/pages/DeviceDetail.tsx']) expect(readFileSync(f, 'utf8'), f).not.toMatch(/(detail|frame): \{ marginInline: 'auto'/)
+  })
+  it('tombol kapsul di semua lebar: tidak ada penimpaan radius tombol di CSS', () => {
+    for (const f of ['src/styles/astryx-pins.css', 'src/formwork/tokens.css', 'src/index.css']) expect(readFileSync(f, 'utf8'), f).not.toMatch(/\.astryx-button[^{]*\{[^}]*--radius-element:\s*\d/)
+  })
 })

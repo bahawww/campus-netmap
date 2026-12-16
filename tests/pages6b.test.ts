@@ -56,7 +56,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
     expect(src).toContain('<Table')
     expect(src).toContain('<StatusDot')
     expect(src).toContain('<EmptyState')
-    expect(src).toContain('<Banner')
+    expect(src).toContain('<Notice')
     expect(src).toContain('label="Pemeliharaan"')
     expect(src).not.toMatch(/\bAck\b|label="Maintenance"/)
   })

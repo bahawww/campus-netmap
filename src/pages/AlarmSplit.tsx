@@ -11,7 +11,7 @@ import { Panel } from '../components/Panel'
 import { ListRow, Meta } from '../components/Row'
 import type { Tone } from '../formwork/styles'
 import { Button } from '@astryxdesign/core/Button'
-import { Banner } from '@astryxdesign/core/Banner'
+import { Notice } from '../components/Notice'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { TextInput } from '@astryxdesign/core/TextInput'
@@ -40,14 +40,12 @@ const padBlock = { default: '1rem', [bp.sm]: '1.5rem' }
 const styles = stylex.create({
   noteForm: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
   noteBtns: { display: 'flex', gap: '0.5rem' },
-  detail: { marginInline: 'auto', display: 'flex', width: '100%', maxWidth: 960, flexDirection: 'column', gap: '1rem', paddingInline: 'var(--split-x)', paddingBlock: padBlock },
-  missing: { marginInline: 'auto', width: '100%', maxWidth: 960, paddingInline: 'var(--split-x)', paddingBlock: padBlock },
+  detail: { display: 'flex', width: '100%', maxWidth: 960, flexDirection: 'column', gap: '1rem', paddingInline: 'var(--split-x)', paddingBlock: padBlock },
+  missing: { width: '100%', maxWidth: 960, paddingInline: 'var(--split-x)', paddingBlock: padBlock },
   badge: { display: 'inline-flex', alignItems: 'center', gap: '0.5rem', color: c.muted },
-  actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
-  // tombol langsung di baris aksi mengisi baris di bawah sm (dulu max-sm:[&>button]:grow)
-  grow: { flexGrow: { default: null, [bp.maxSm]: 1 } },
+  // Ponsel: dua kolom sama lebar (Akui + catatan) supaya tidak ada tombol yatim; sm ke atas: baris biasa
+  actions: { display: 'grid', gap: '0.5rem', gridTemplateColumns: { default: 'repeat(2, minmax(0, 1fr))', [bp.sm]: 'repeat(2, max-content)' } },
   icon: { width: '1rem', height: '1rem', flexShrink: 0 },
-  durasi: { whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: c.muted },
   steps: { display: 'flex', flexDirection: 'column' },
   step: {
     position: 'relative',
@@ -178,6 +176,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
       }}
     >
       <TextInput
+        size="sm"
         label={`Catatan alarm ${name}`}
         isLabelHidden
         hasAutoFocus
@@ -187,8 +186,8 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
       />
       <div {...stylex.props(styles.noteBtns)}>
         {/* Aksen tetap satu di panel (Akui); simpan catatan = sekunder, batal = teks */}
-        <Button size="md" label="Simpan" variant="secondary" type="submit" />
-        <Button size="md" label="Batal" variant="ghost" onClick={() => setNoting(false)} />
+        <Button size="sm" label="Simpan" variant="secondary" type="submit" />
+        <Button size="sm" label="Batal" variant="ghost" onClick={() => setNoting(false)} />
       </div>
     </form>
   )
@@ -206,45 +205,51 @@ function AlarmDetail({ alarm: a, all, edit, now, search, onDone, onManageMaint }
           </span>
         }
         subtitle={`Alarm #${a.id} · ${alarmKindLabel(a.kind)}`}
+        actions={
+          <>
+            {kids.length > 0 && open && (
+              <Button size="sm" label="Sorot dampak" variant="ghost" icon={<MapPin aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={highlight} />
+            )}
+            <Button size="sm" label="Buka perangkat" variant="ghost" endContent={<ArrowRight aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={() => navigate(devicePath(a.device))} />
+          </>
+        }
       />
 
-      {failed && <Banner status="error" title="Aksi alarm gagal" description={failed} />}
+      {failed && <Notice status="error" title="Aksi alarm gagal" description={failed} />}
 
       {!!a.suppressed && open && (
-        <Banner
+        <Notice
           status="warning"
           title="Diredam oleh jendela pemeliharaan"
           description="Notifikasi Telegram tidak dikirim selama window aktif."
-          endContent={<Button label="Kelola window" variant="secondary" onClick={onManageMaint} />}
+          action={<Button size="sm" label="Kelola window" variant="secondary" onClick={onManageMaint} />}
         />
       )}
 
-      {/* Satu baris aksi yang membungkus: utama dulu, navigasi keluar terakhir. Di bawah sm tombol mengisi barisnya dan tautan keluar turun ke barisnya sendiri, jadi tidak ada tombol yatim. */}
-      <div ref={actionsRef} {...stylex.props(styles.actions)}>
-        {edit && a.state === 'open' && (
-          // Satu-satunya aksen di panel: aksi utama alarm. Tombolnya hilang sesudah diakui: fokus pindah ke aksi berikutnya, bukan <body>
-          <Button xstyle={styles.grow} size="md" label="Akui" variant="primary" onClick={() => {
-            alarmAction(a.id, 'ack'); toast.success(`Alarm ${name} ditangani.`); onDone()
-            requestAnimationFrame(() => actionsRef.current?.querySelector<HTMLElement>('button')?.focus())
-          }} />
-        )}
-        {edit && open && !noting && (
-          <Button
-            xstyle={styles.grow}
-            size="md"
-            label={a.note ? 'Ubah catatan' : 'Tambah catatan'}
-            variant="secondary"
-            icon={<MessageSquare aria-hidden="true" {...stylex.props(styles.icon)} />}
-            onClick={() => { setNoting(true); setDraft(a.note ?? '') }}
-          />
-        )}
-        {kids.length > 0 && open && (
-          <Button xstyle={styles.grow} size="md" label="Sorot dampak" variant="secondary" icon={<MapPin aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={highlight} />
-        )}
-        <Button xstyle={styles.grow} size="md" label="Buka perangkat" variant="secondary" endContent={<ArrowRight aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={() => navigate(devicePath(a.device))} />
-      </div>
+      {/* Aksi mengubah alarm (Akui, catatan) satu baris dua kolom; navigasi keluar (Sorot dampak, Buka perangkat) di kepala sebagai ghost, jadi tidak ada tombol yatim di ponsel. */}
+      {edit && open && (a.state === 'open' || !noting) && (
+        <div ref={actionsRef} {...stylex.props(styles.actions)}>
+          {a.state === 'open' && (
+            // Satu-satunya aksen di panel: aksi utama alarm. Tombolnya hilang sesudah diakui: fokus pindah ke aksi berikutnya, bukan <body>
+            <Button size="sm" label="Akui" variant="primary" onClick={() => {
+              alarmAction(a.id, 'ack'); toast.success(`Alarm ${name} ditangani.`); onDone()
+              requestAnimationFrame(() => (actionsRef.current ?? root.current)?.querySelector<HTMLElement>('button')?.focus())
+            }} />
+          )}
+          {!noting && (
+            <Button
+              size="sm"
+              label={a.note ? 'Ubah catatan' : 'Tambah catatan'}
+              variant="secondary"
+              icon={<MessageSquare aria-hidden="true" {...stylex.props(styles.icon)} />}
+              onClick={() => { setNoting(true); setDraft(a.note ?? '') }}
+            />
+          )}
+        </div>
+      )}
 
-      <Panel title="Garis waktu" meta={<span {...stylex.props(styles.durasi, t.caption)}>Durasi {dur((a.resolved_at ?? now) - a.opened)}</span>}>
+      {/* Durasi sebagai subjudul: kepala semua panel detail satu struktur (judul + subjudul, jarak 4px) */}
+      <Panel title="Garis waktu" subtitle={`Durasi ${dur((a.resolved_at ?? now) - a.opened)}`}>
         {/* Rel garis rambut lewat pusat titik: tiap langkah menggambar separuh atas (::after) dan separuh bawah (::before) */}
         <ol {...stylex.props(styles.steps)}>
           {steps.map((s, i) => (
@@ -433,7 +438,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
               <EmptyState icon={<EmptyFigure name="Query" label="Query: alarm tidak ditemukan" page />}
                 title="Alarm tidak ditemukan"
                 description={`Alarm #${selectedId} tidak ada di daftar aktif maupun 100 riwayat terakhir.`}
-                actions={<Button label="Kembali ke daftar alarm" variant="secondary" onClick={onClose} />}
+                actions={<Button size="md" label="Kembali ke daftar alarm" variant="secondary" onClick={onClose} />}
               />
             ) : (
               <ListSkeleton rows={4} label="Memuat detail alarm" />

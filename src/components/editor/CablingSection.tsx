@@ -61,11 +61,11 @@ export default function CablingSection({ ctx }: { ctx: EditorCtx }) {
         <Fold icon={Cable} label={`Ubah ${links.length} kabel`}>
             <SegmentedControl label="Jenis semua kabel terpilih" value={kind ?? ''} onChange={(k) => setLinksKind(ids, k as LinkKind)} size="sm" layout="fill">{KIND_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}</SegmentedControl>
             <div {...stylex.props(kit.tools)}>
-              <Button xstyle={s.toolsItem} label="Lurus" variant="secondary" size="md" onClick={() => routeLinks(ids, 'straight')} />
-              <Button xstyle={s.toolsItem} label="Siku otomatis" variant="secondary" size="md" onClick={() => routeLinks(ids, 'orth')} />
-              <Button xstyle={s.toolsItem} label="Lewat koridor" variant="secondary" size="md" onClick={() => runAutoRoute(ids)} />
+              <Button xstyle={s.toolsItem} label="Lurus" variant="secondary" size="sm" onClick={() => routeLinks(ids, 'straight')} />
+              <Button xstyle={s.toolsItem} label="Siku otomatis" variant="secondary" size="sm" onClick={() => routeLinks(ids, 'orth')} />
+              <Button xstyle={s.toolsItem} label="Lewat koridor" variant="secondary" size="sm" onClick={() => runAutoRoute(ids)} />
             </div>
-            <Button xstyle={s.coarse} label={`Isi port kosong (${fillN})`} variant="secondary" size="md" isDisabled={!fillN} tooltip="Port bebas terkecil di switch/perangkat yang jumlah portnya diisi" onClick={() => fillLinkPorts(ids)} />
+            <Button xstyle={s.coarse} label={`Isi port kosong (${fillN})`} variant="secondary" size="sm" isDisabled={!fillN} tooltip="Port bebas terkecil di switch/perangkat yang jumlah portnya diisi" onClick={() => fillLinkPorts(ids)} />
         </Fold>
       )}
     </>

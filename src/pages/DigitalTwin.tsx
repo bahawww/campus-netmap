@@ -148,9 +148,12 @@ const styles = stylex.create({
   grabPeek: { minHeight: '3.5rem', justifyContent: 'center', gap: '0.25rem', paddingBlock: '0.5rem' },
   grabOpen: { position: 'relative', height: '2.75rem', alignItems: 'center', justifyContent: 'center' },
   handle: { marginInline: 'auto', marginTop: { default: null, [MOBILE]: '0.5rem' }, height: 4, width: 32, borderRadius: 2, backgroundColor: c.borderStrong },
+  // Astryx IconButton md berpojok persegi; kapsul/lingkaran seperti kontrol peta di sebelahnya
+  capsule: { borderRadius: r.pill },
   peekRow: { display: 'flex', width: '100%', alignItems: 'center', gap: '0.5rem' },
   peekName: { minWidth: 0, flex: 1, color: c.fg, overflowWrap: 'break-word' },
-  badge: { display: 'inline-flex', alignItems: 'center', gap: '0.5rem', borderRadius: r.pill, backgroundColor: c.surfaceError, paddingInline: '0.75rem', paddingBlock: '0.125rem', color: c.error, fontVariantNumeric: 'tabular-nums' },
+  // Status hanya lewat titik dan angka merah; latar netral (design-rules §4)
+  badge: { display: 'inline-flex', alignItems: 'center', gap: '0.5rem', borderRadius: r.pill, backgroundColor: 'var(--fill-tertiary)', paddingInline: '0.75rem', paddingBlock: '0.125rem', color: c.error, fontVariantNumeric: 'tabular-nums' },
   badgeDot: { width: 6, height: 6, borderRadius: r.pill, backgroundColor: c.error },
   noShrink: { flexShrink: 0 },
   // Tombol ubah tinggi lembar: terlihat (bukan hanya saat fokus), 44 px di kanan baris pegangan
@@ -350,7 +353,7 @@ function ViewSwitch() {
     setView(next)
   }
   return (
-    <span onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()}>
+    <span className="nm-seg36" onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()}>
       <SegmentedControl label="Tampilan" size="md" value={view} isDisabled={!ready} disabledMessage={NOT_READY_TIP} onChange={(v) => onChange(v as 'peta' | 'topologi')}>
         <SegmentedControlItem value="peta" label="Peta" />
         <SegmentedControlItem value="topologi" label="Topologi" />
@@ -391,7 +394,7 @@ function SimSwitch() {
   const ready = useMapReady()
   if (editing) return null
   return (
-    <span data-twin="sim" {...stylex.props(styles.contents)}><ToggleButton className="nm-pill" label="Simulasi" size="sm" isPressed={sim} isDisabled={!ready} tooltip={ready ? 'Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta' : NOT_READY_TIP} icon={<FlaskConical aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} /></span>
+    <span data-twin="sim" {...stylex.props(styles.contents)}><ToggleButton className="nm-pill" label="Simulasi" size="md" isPressed={sim} isDisabled={!ready} tooltip={ready ? 'Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta' : NOT_READY_TIP} icon={<FlaskConical aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} /></span>
   )
 }
 
@@ -407,7 +410,7 @@ function PinSwitch() {
   const topo = useTopoView()
   if (editing || topo || !canEdit(role)) return null
   return (
-    <ToggleButton className="nm-pill" label="Pin isu" size="sm" isPressed={placing} isDisabled={!ready} tooltip={ready ? 'Klik titik di peta 2D/3D untuk menaruh pin isu bersama' : NOT_READY_TIP} icon={<MapPin aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }} />
+    <ToggleButton className="nm-pill" label="Pin isu" size="md" isPressed={placing} isDisabled={!ready} tooltip={ready ? 'Klik titik di peta 2D/3D untuk menaruh pin isu bersama' : NOT_READY_TIP} icon={<MapPin aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }} />
   )
 }
 
@@ -423,7 +426,7 @@ function ReplaySwitch() {
   const topo = useTopoView()
   if (editing || topo) return null
   return (
-    <span data-twin="replay" {...stylex.props(styles.contents)}><ToggleButton className="nm-pill" label="Putar ulang" size="sm" isPressed={on} isDisabled={!ready} tooltip={ready ? 'Lihat status perangkat pada waktu lampau' : NOT_READY_TIP} icon={<History aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} /></span>
+    <span data-twin="replay" {...stylex.props(styles.contents)}><ToggleButton className="nm-pill" label="Putar ulang" size="md" isPressed={on} isDisabled={!ready} tooltip={ready ? 'Lihat status perangkat pada waktu lampau' : NOT_READY_TIP} icon={<History aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} /></span>
   )
 }
 
@@ -892,7 +895,7 @@ function TwinBody() {
           icon={<EmptyFigure name="Terrain" label="Terrain: belum ada gedung" page />}
           title="Belum ada gedung"
           description="Buat gedung pertama, lalu gambar ruangan dan pasang perangkat di mode edit."
-          actions={<Button label="Buat gedung" variant="primary" onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))} />}
+          actions={<Button label="Buat gedung" variant="primary" size="md" onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))} />}
         />
       </div>
     )
@@ -964,7 +967,7 @@ function TwinBody() {
               <span {...stylex.props(fw.title, styles.peekName)}>{peekLabel}</span>
               {downCount > 0 && <span {...stylex.props(t.caption, fw.title, styles.badge, styles.noShrink)}><span aria-hidden="true" {...stylex.props(styles.badgeDot)} />{downCount} mati</span>}
               {!editing && canEdit(role) && (
-                <IconButton label="Edit peta" variant="secondary" size="md" icon={<PencilRuler aria-hidden="true" {...stylex.props(styles.icon)} />} onPointerDown={(e) => e.stopPropagation()} onPointerEnter={() => void loadEditor()} onClick={enterEdit} />
+                <IconButton label="Edit peta" variant="secondary" size="md" xstyle={styles.capsule} icon={<PencilRuler aria-hidden="true" {...stylex.props(styles.icon)} />} onPointerDown={(e) => e.stopPropagation()} onPointerEnter={() => void loadEditor()} onClick={enterEdit} />
               )}
               <IconButton label="Perluas panel" variant="ghost" size="md" icon={<ChevronUp aria-hidden="true" {...stylex.props(styles.icon)} />} onPointerDown={(e) => e.stopPropagation()} onClick={cycleSheetFocus} />
             </div>
