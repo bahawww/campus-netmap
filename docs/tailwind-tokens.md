@@ -1,6 +1,6 @@
 # Token Tailwind
 
-Berkas `app/globals.css` memuat tema Tailwind v4 untuk Campus NetMap. Skala bawaan Tailwind (warna, ukuran teks, radius, bayangan, ketebalan, titik putus, animasi) dibuang dengan `--*-*: initial`, sehingga hanya token app yang punya kelas. Kelas seperti `bg-red-500`, `text-sm`, `rounded-lg`, dan `shadow-md` tidak menghasilkan CSS apa pun. Nilai lepas lewat tanda kurung siku (`p-[13px]`) tetap bisa ditulis oleh Tailwind, jadi tes penjaga di Fase 2 langkah 4 yang menolaknya.
+Berkas `app/globals.css` (diimpor terakhir oleh `app/globals.ts`) memuat tema Tailwind v4 untuk Campus NetMap. Skala bawaan Tailwind (warna, ukuran teks, radius, bayangan, ketebalan, titik putus, animasi) dibuang dengan `--*-*: initial`, sehingga hanya token app yang punya kelas. Kelas seperti `bg-red-500`, `text-sm`, `rounded-lg`, dan `shadow-md` tidak menghasilkan CSS apa pun. Nilai lepas lewat tanda kurung siku (`p-[13px]`) tetap bisa ditulis oleh Tailwind, jadi tes penjaga di Fase 2 langkah 4 yang menolaknya.
 
 Mode gelap memakai kelas `.dark` di `<html>` (`src/theme.ts`). Kelas itu hanya mengubah `color-scheme`; nilai warna ditulis dengan `light-dark()`, jadi satu variabel berlaku untuk kedua mode. Varian `dark:` tetap tersedia untuk kasus yang memang berbeda struktur.
 
@@ -124,3 +124,17 @@ Aturan CSS yang menargetkan kelas Astryx (`.astryx-*`, `.nm-pill`, `.nm-map-tool
 ## Nilai yang dipindahkan dari Astryx
 
 Variabel berikut tidak ada di `tokens.css` karena berasal dari tema Astryx (`themes/netmap/netmap.css`, blok akar). Nilainya disalin apa adanya ke `app/globals.css` supaya `tokens.css` tetap bisa dibaca tanpa Astryx: `--color-background-surface`, `--color-background-body`, `--color-text-primary`, `--color-text-secondary`, `--color-text-disabled`, `--color-icon-secondary`, `--color-accent`, `--color-on-accent`, `--color-success`, `--color-warning`, `--color-error`, `--color-neutral`, `--color-border`. Enam warna data kategori (`--color-data-categorical-blue/orange/purple/green/teal/red`) diambil dari hasil build Astryx core 0.7.17; nilainya sama di kedua mode. Variabel `--map-ground`, `--sig-*`, dan `--sev-*` tetap dipasang oleh `src/theme.ts` dari `src/mapPalette.ts` (satu-satunya sumber hex peta); `globals.css` hanya membacanya.
+
+## Pemasangan, urutan layer, dan tabrakan nama (Fase 2)
+
+Tailwind dipasang tanpa preflight (preflight milik sendiri, `src/styles/preflight.css`, tetap sampai Fase 4): `app/globals.css` mengimpor `tailwindcss/theme.css` ke layer `theme` dan `tailwindcss/utilities.css` ke layer `utilities` dengan `source(none)`, lalu `@source` hanya `src/` dan `app/`. Urutan layer satu-satunya, di `src/layers.css`:
+
+`reset, theme, base, astryx-base, astryx-theme, components, stylex, utilities`
+
+Utilitas Tailwind ada di layer paling akhir, jadi pada elemen yang masih campuran selama Fase 3 kelas Tailwind menang atas `astryx-*`, `components`, dan `stylex`. Kelas `nm-*` lama di `tokens.css` juga ada di layer `utilities`; `globals.css` diimpor paling akhir supaya utilitas Tailwind menang seri (spesifisitas sama).
+
+Tabrakan nama yang diperiksa (setiap `--color-*`, `--spacing*`, `--radius*`, `--font*`, `--text*`, `--shadow*`, `--ease*` dari `@theme` terhadap `tokens.css`, `netmap.css`, `index.css`): semuanya bernilai sama dengan definisi lama (diperiksa otomatis oleh `tests/tailwind/globalsCss.test.ts`), jadi tidak ada piksel yang berubah. Karena `@theme` ada di layer `theme` (paling bawah), definisi lama (tak-berlayer atau `astryx-theme`) menang; nilai Tailwind baru dipakai setelah Fase 4 menghapusnya.
+
+Mode gelap: kelas `.dark` di `<html>` bekerja seperti sebelumnya. Skop `.dark` yang bersarang (mis. `<div class="dark">` di halaman terang) dulu tidak membalik warna: lightningcss menulis `light-dark()` sebagai `var(--lightningcss-light/-dark)` yang diselesaikan di elemen tempat variabel dideklarasikan (`:root`), jadi `bg-surface` membeku terang. Perbaikan: semua variabel warna dan bayangan (primitif + isi `@theme`) dideklarasikan ulang di `@layer base { :root, .dark { ... } }`. Tes penjaga membandingkan blok itu dengan `@theme`.
+
+Tambahan untuk primitif baru (nilai sama dengan tema Astryx, tidak mengubah tampilan sampai dipakai): `bg-background-muted` / `border-border-emphasized`, `animate-spin`, `animate-pulse` (+ `@keyframes spin`, `pulse`), `duration-standard` (220 ms), `leading-relaxed` (1.625). Kueri kontainer (`@container`, `@md:`) sudah bawaan Tailwind v4, tanpa varian tambahan.

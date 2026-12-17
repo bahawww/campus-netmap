@@ -3,7 +3,12 @@
    Aturannya: skala bawaan Tailwind dibuang, hanya token app yang punya utilitas, sehingga nilai di luar sistem tidak bisa ditulis.
    Peta nama lama ke kelas baru: docs/tailwind-tokens.md. Mode gelap = kelas .dark di <html> (src/theme.ts) -> color-scheme -> light-dark(). */
 
-@import "tailwindcss";
+/* Tanpa preflight (milik sendiri: src/styles/preflight.css, dicabut di Fase 4). Dua berkas Tailwind diimpor satu per satu ke layer
+   yang sudah dideklarasikan src/layers.css. source(none) + @source: hanya src/ dan app/ yang dipindai, bukan docs/.scratch/.worktrees. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "../src";
+@source "./";
 
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant coarse (@media (pointer: coarse));
@@ -113,6 +118,9 @@
   --color-neutral: light-dark(#7676801F, #7676803D);
   --color-border: light-dark(#00000014, #FFFFFF1A);
   --color-disabled: var(--color-text-disabled);
+  /* Dari tema Astryx (netmap.css), nilai sama; dipakai Tailwind sebagai bg-background-muted / border-border-emphasized */
+  --color-background-muted: light-dark(#F5F5F7, #1C1C1E);
+  --color-border-emphasized: light-dark(#D2D2D7, #424245);
 
   /* ---- Tipe (skala t.* di src/styles/ui.ts) ---- */
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "Segoe UI Variable", Roboto, system-ui, sans-serif;
@@ -165,6 +173,13 @@
   /* ---- Gerak ---- */
   --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-out: var(--motion-ease-out);
+
+  /* ---- Animasi dan tinggi baris (nilai bawaan Tailwind; kunci @keyframes di bawah) ---- */
+  --animate-spin: spin 1s linear infinite;
+  --animate-pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --leading-relaxed: 1.625;
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: 0.5; } }
 }
 
 /* Nilai mentah dan variabel bantu. Di @layer base supaya kalah oleh utilitas; nama sama dengan tokens.css. */
@@ -172,42 +187,9 @@
   :root {
     color-scheme: light;
 
-    /* Primitif dari tema Astryx netmap (themes/netmap/netmap.css, blok akar). Astryx dibuang di akhir migrasi; nilainya hidup di sini. */
-    --color-background-surface: light-dark(#FFFFFF, #1C1C1E);
-    --color-background-body: light-dark(#F5F5F7, #000000);
-    --color-text-primary: light-dark(#1D1D1F, #F5F5F7);
-    --color-text-secondary: light-dark(#67676C, #A1A1A6);
-    --color-text-disabled: light-dark(#939398, #525255);
-    --color-icon-secondary: light-dark(#86868B, #8E8E93);
-    /* Warna data kategori (build Astryx core 0.7.17), sama di terang dan gelap */
-    --color-data-categorical-blue: #0171e3;
-    --color-data-categorical-orange: #eb6e00;
-    --color-data-categorical-purple: #6b1efd;
-    --color-data-categorical-green: #0b991f;
-    --color-data-categorical-teal: #08a3a3;
-    --color-data-categorical-red: #f5394f;
-
-    /* Elevasi lama: nama dipertahankan untuk style inline dan kit (var(--elev-float)) */
-    --shadow-sm: var(--shadow-1);
-    --elev-float: var(--shadow-2);
-    --elev-modal: var(--shadow-3);
-
-    /* Garis rambut: satu warna transparan, terbaca di atas halaman maupun kartu */
-    --hairline: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
-
     /* Material vibrancy (hanya chrome). Tanpa dukungan backdrop-filter: padat (lihat nm-material). */
-    --material-bg: light-dark(rgba(255, 255, 255, 0.82), rgba(28, 28, 30, 0.82));
-    --material-solid: var(--color-background-surface);
     --material-filter: saturate(180%) blur(24px);
-    --bar-bg: var(--color-background-surface);
-    --nav-ind: light-dark(color-mix(in srgb, var(--color-accent) 14%, transparent), color-mix(in srgb, var(--color-accent) 22%, transparent));
     --bar-blur: var(--material-filter);
-
-    /* Isian netral ala iOS */
-    --fill-tertiary: rgba(118, 118, 128, 0.12);
-    --seg-track: var(--fill-tertiary);
-    --seg-thumb: light-dark(rgba(255, 255, 255, 1), rgba(99, 99, 102, 1));
-    --fill-secondary-btn: light-dark(rgba(232, 232, 237, 1), rgba(44, 44, 46, 1));
 
     --dur-standard: 220ms;
     --motion-dur-fast: 120ms;
@@ -228,10 +210,8 @@
 
     /* Garis rambut struktur: satu warna, satu tebal di semua layar (docs/design-rules.md §4) */
     --rule-w: 1px;
-    --rule-color: var(--hairline);
     /* Talang kiri halaman: h1, kepala daftar, dan isi baris mulai di x yang sama */
     --split-x: 1rem;
-    --split-bg: light-dark(var(--color-surface), var(--color-bg));
 
     /* Ritme ponsel (SPEC): jarak section 24, jarak kartu 12, padding kartu 16 */
     --nm-gap-section: 1.5rem;
@@ -262,6 +242,110 @@
   }
 }
 
+/* Skop gelap bersarang: bawaan lightningcss memasang light-dark() lewat variabel --lightningcss-light/-dark yang diselesaikan di elemen
+   TEMPAT variabel dideklarasikan. Variabel warna hanya di :root jadi membeku terang walau <div class="dark"> ada di dalam halaman terang
+   (token lama di src/formwork/tokens.css, tak-berlayer, juga begitu). Mendeklarasikan ulang di .dark membuat tiap skop gelap menyelesaikannya
+   sendiri. Nilai sama dengan @theme di atas dan primitif; tests/tailwind/globalsCss.test.ts menjaga keduanya tetap serupa. */
+@layer base {
+  :root, .dark {
+    --color-background-surface: light-dark(#FFFFFF, #1C1C1E);
+    --color-background-body: light-dark(#F5F5F7, #000000);
+    --color-text-primary: light-dark(#1D1D1F, #F5F5F7);
+    --color-text-secondary: light-dark(#67676C, #A1A1A6);
+    --color-text-disabled: light-dark(#939398, #525255);
+    --color-icon-secondary: light-dark(#86868B, #8E8E93);
+    --color-data-categorical-blue: #0171e3;
+    --color-data-categorical-orange: #eb6e00;
+    --color-data-categorical-purple: #6b1efd;
+    --color-data-categorical-green: #0b991f;
+    --color-data-categorical-teal: #08a3a3;
+    --color-data-categorical-red: #f5394f;
+    --hairline: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
+    --material-bg: light-dark(rgba(255, 255, 255, 0.82), rgba(28, 28, 30, 0.82));
+    --material-solid: var(--color-background-surface);
+    --bar-bg: var(--color-background-surface);
+    --nav-ind: light-dark(color-mix(in srgb, var(--color-accent) 14%, transparent), color-mix(in srgb, var(--color-accent) 22%, transparent));
+    --fill-tertiary: rgba(118, 118, 128, 0.12);
+    --seg-track: var(--fill-tertiary);
+    --seg-thumb: light-dark(rgba(255, 255, 255, 1), rgba(99, 99, 102, 1));
+    --fill-secondary-btn: light-dark(rgba(232, 232, 237, 1), rgba(44, 44, 46, 1));
+    --split-bg: light-dark(var(--color-surface), var(--color-bg));
+    --rule-color: var(--hairline);
+    --shadow-sm: var(--shadow-1);
+    --elev-float: var(--shadow-2);
+    --elev-modal: var(--shadow-3);
+    --color-bg: var(--color-background-body);
+    --color-surface: var(--color-background-surface);
+    --color-surface-2: color-mix(in oklab, var(--color-text-primary) 8%, var(--color-background-surface));
+    --color-fg: var(--color-text-primary);
+    --color-muted: var(--color-text-secondary);
+    --color-subtle: var(--color-text-secondary);
+    --color-border-strong: var(--color-icon-secondary);
+    --color-surface-accent: color-mix(in oklab, var(--color-accent) 10%, var(--color-background-surface));
+    --color-surface-success: color-mix(in oklab, var(--color-success) 10%, var(--color-background-surface));
+    --color-surface-warning: color-mix(in oklab, var(--color-warning) 10%, var(--color-background-surface));
+    --color-surface-error: color-mix(in oklab, var(--color-error) 10%, var(--color-background-surface));
+    --color-accent-fill: var(--color-accent);
+    --color-error-fill: var(--color-error);
+    --color-success-fill: var(--color-success);
+    --color-warning-fill: var(--color-warning);
+    --color-on-fill: var(--color-on-accent);
+    --color-cta: var(--color-accent);
+    --color-cta-hover: color-mix(in oklab, var(--color-accent) 86%, var(--color-text-primary));
+    --color-on-cta: var(--color-on-accent);
+    --color-ink: light-dark(var(--color-text-primary), var(--color-background-surface));
+    --color-on-ink: light-dark(var(--color-background-surface), var(--color-text-primary));
+    --color-hairline: var(--hairline);
+    --color-chart-1: var(--color-data-categorical-blue);
+    --color-chart-2: var(--color-data-categorical-orange);
+    --color-chart-3: var(--color-data-categorical-purple);
+    --color-chart-4: var(--color-data-categorical-green);
+    --color-chart-5: var(--color-data-categorical-teal);
+    --color-chart-neutral: var(--color-icon-secondary);
+    --color-chart-critical: var(--color-data-categorical-red);
+    --color-chart-warning: var(--color-data-categorical-orange);
+    --color-map-ground: var(--map-ground);
+    --color-sig-normal: var(--sig-normal);
+    --color-sig-unknown: var(--sig-unknown);
+    --color-sig-maint: var(--sig-maint);
+    --color-sig-warn: var(--sig-warn);
+    --color-sig-down: var(--sig-down);
+    --color-sig-select: var(--sig-select);
+    --color-status-normal: var(--color-success);
+    --color-status-warning: var(--color-warning);
+    --color-status-down: var(--color-error);
+    --color-status-unknown: var(--sig-unknown);
+    --color-sev-critical: var(--sev-critical);
+    --color-sev-high: var(--sev-high);
+    --color-sev-medium: var(--sev-medium);
+    --color-sev-low: var(--sev-low);
+    --color-sev-info: var(--sev-info);
+    --color-badge-neutral-bg: color-mix(in oklab, var(--color-text-primary) 8%, var(--color-background-surface));
+    --color-badge-neutral-fg: var(--color-text-secondary);
+    --color-bar: var(--bar-bg);
+    --color-split: var(--split-bg);
+    --color-fill-tertiary: var(--fill-tertiary);
+    --color-fill-secondary-btn: var(--fill-secondary-btn);
+    --color-seg-thumb: var(--seg-thumb);
+    --color-nav-ind: var(--nav-ind);
+    --color-accent: light-dark(#0066CC, #0A84FF);
+    --color-on-accent: #FFFFFF;
+    --color-success: light-dark(#1F7A35, #30D158);
+    --color-warning: light-dark(#B25000, #FF9F0A);
+    --color-error: light-dark(#D70015, #FF453A);
+    --color-neutral: light-dark(#7676801F, #7676803D);
+    --color-border: light-dark(#00000014, #FFFFFF1A);
+    --color-disabled: var(--color-text-disabled);
+    --color-background-muted: light-dark(#F5F5F7, #1C1C1E);
+    --color-border-emphasized: light-dark(#D2D2D7, #424245);
+    --shadow-1: 0 1px 2px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0)), 0 1px 1px light-dark(rgba(0, 0, 0, 0.02), rgba(0, 0, 0, 0));
+    --shadow-2: 0 4px 16px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.24));
+    --shadow-3: 0 12px 40px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.5));
+    --shadow-float: var(--shadow-2);
+    --shadow-modal: var(--shadow-3);
+  }
+}
+
 /* ---- Utilitas tinggi kontrol dan lapisan z (nilai dari variabel di atas) ---- */
 @utility h-ctl { height: var(--size-element-md); }
 @utility h-ctl-sm { height: var(--size-element-sm); }
@@ -280,6 +364,7 @@
 @utility duration-swap { transition-duration: var(--motion-dur-swap); }
 @utility duration-glide { transition-duration: var(--motion-dur-glide); }
 @utility duration-base { transition-duration: var(--motion-dur-base); }
+@utility duration-standard { transition-duration: var(--dur-standard); }
 
 /* ---- Utilitas dari u.* di src/styles/app.stylex.ts ---- */
 @keyframes fw-enter { from { opacity: 0; transform: translateY(var(--motion-enter-y)); } }
