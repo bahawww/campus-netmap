@@ -8,7 +8,7 @@ import type { FloorPlan } from './types'
 // Mode "geser denah": seret di peta memindahkan gambar, bukan memilih/menggeser objek
 export const usePlan = create<{ adjust: boolean; setAdjust: (adjust: boolean) => void }>((set) => ({ adjust: false, setAdjust: (adjust) => set({ adjust }) }))
 
-export const planUrl = (p: FloorPlan) => `${import.meta.env.BASE_URL}api/plans/${p.file}`
+export const planUrl = (p: FloorPlan) => `/api/plans/${p.file}`
 
 // Empat sudut untuk sumber gambar MapLibre: kiri-atas, kanan-atas, kanan-bawah, kiri-bawah. rot = derajat searah jarum jam.
 export function planCorners(p: FloorPlan): [Pt, Pt, Pt, Pt] {
@@ -67,7 +67,7 @@ export async function uploadPlan(file: File): Promise<{ file: string; ratio: num
   const blob = (q: string, quality?: number) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Gagal mengubah gambar'))), q, quality))
   let b = await blob('image/png')
   if (b.size > 8 * 1024 * 1024) b = await blob('image/jpeg', 0.85)
-  const res = await fetch(`${import.meta.env.BASE_URL}api/plans`, { method: 'POST', body: b, headers: { 'content-type': b.type } })
+  const res = await fetch('/api/plans', { method: 'POST', body: b, headers: { 'content-type': b.type } })
   if (!res.ok) throw new Error(`Unggah gagal (${res.status})`)
   const { id } = (await res.json()) as { id: string }
   return { file: id, ratio: c.height / c.width }

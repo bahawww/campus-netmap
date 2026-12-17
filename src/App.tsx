@@ -37,8 +37,6 @@ function page<P extends object>(load: () => Promise<{ default: ComponentType<P> 
 }
 const DigitalTwin = page(() => import('./screens/DigitalTwin'))
 const Overview = page(() => import('./screens/Overview'))
-// Halaman cek fondasi Astryx: hanya dev, jadi di-tree-shake dari build produksi
-const AstryxSmoke = import.meta.env.DEV ? lazy(() => import('./screens/AstryxSmoke')) : null
 const Devices = page(() => import('./screens/Devices'))
 const Access = page(() => import('./screens/Access'))
 const Account = page(() => import('./screens/Account'))
@@ -81,8 +79,7 @@ export default function App() {
   const fallback = <Shell crumbs={[{ label: 'Jaringan kampus' }]}><PanelSkeleton /></Shell>
   const routes = (
     <Suspense fallback={fallback}>
-      {AstryxSmoke && path === '/__astryx' ? <AstryxSmoke />
-        : path === '/' ? <Overview />
+      {path === '/' ? <Overview />
         : path === '/digital-twin' ? <DigitalTwin />
         : path === '/perangkat' || detail ? <Devices id={detail ? decodeURIComponent(detail[1]) : undefined} />
         : path === '/akses' || userDetail ? <Access user={userDetail ? decodeURIComponent(userDetail[1]) : undefined} />
@@ -103,8 +100,8 @@ export default function App() {
     <Theme theme={themes[defaultThemeSlug]} mode={mode}>
     {/* Katalog id-ID menerjemahkan string bawaan Astryx (Wajib, tanggal, dialog) */}
     <InternationalizationProvider locale="id-ID" messages={{ 'id-ID': idID }}>
-    {/* Chrome (sidebar, topbar, palette) dipasang sekali; halaman hanya mengganti isi. Halaman cek Astryx tanpa frame. */}
-    {path === '/__astryx' ? routes : <ShellFrame>{routes}</ShellFrame>}
+    {/* Chrome (sidebar, topbar, palette) dipasang sekali; halaman hanya mengganti isi. */}
+    <ShellFrame>{routes}</ShellFrame>
     <LayerProvider toast={{ maxVisible: MAX_VISIBLE, inset: phone ? { bottom: 64 } : undefined }}>
       <Toaster />
     </LayerProvider>

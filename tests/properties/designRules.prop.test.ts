@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 // Penjaga docs/design-rules.md: ukuran dan varian kontrol selalu eksplisit, tanpa lg, pemberitahuan lewat Notice
-const files = (readdirSync('src', { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx') && !f.endsWith('AstryxSmoke.tsx')).map((f) => `src/${f}`)
+const files = (readdirSync('src', { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx')).map((f) => `src/${f}`)
 const SIZED = ['Button', 'IconButton', 'ToggleButton', 'SegmentedControl', 'Selector', 'TextInput']
 
 // Tag JSX pembuka beserta atributnya (bisa banyak baris); kurung kurawal bersarang dilewati supaya `>` di dalam ekspresi tidak memotong

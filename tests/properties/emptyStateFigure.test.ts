@@ -22,7 +22,7 @@ function openTags(src: string, name: RegExp): string[] {
 }
 
 describe('empty state punya figur Hairline', () => {
-  const files = walk('src').filter((f) => !f.endsWith('AstryxSmoke.tsx'))
+  const files = walk('src')
   const tags = files.flatMap((f) => openTags(readFileSync(f, 'utf8'), /<(?:Astryx)?EmptyState(?=[\s/>])/g).map((t) => [f, t] as const))
 
   it('ada empty state yang dipindai', () => expect(tags.length).toBeGreaterThan(30))
