@@ -61,9 +61,12 @@ describe('CommandPalette: kontrak keyboard', () => {
     await waitFor(() => expect(screen.getByRole('option', { name: /SW-LANTAI-1/ })).toBeTruthy())
     expect(screen.queryByRole('option', { name: /AP-LOBBY/ })).toBeNull()
 
-    // Panah memindahkan sorotan: aria-activedescendant harus menunjuk ke baris yang benar.
-    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    // Hasil teratas langsung disorot; panah memindahkan sorotan dan aria-activedescendant harus menunjuk ke baris yang benar.
     const sw = screen.getByRole('option', { name: /SW-LANTAI-1/ })
+    await waitFor(() => expect(input.getAttribute('aria-activedescendant')).toBe(sw.id))
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    await waitFor(() => expect(input.getAttribute('aria-activedescendant')).not.toBe(sw.id))
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
     await waitFor(() => expect(input.getAttribute('aria-activedescendant')).toBe(sw.id))
 
     fireEvent.keyDown(input, { key: 'Enter' })
@@ -76,7 +79,7 @@ describe('CommandPalette: kontrak keyboard', () => {
 
     fireEvent.keyDown(input, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
-    expect(document.activeElement).toBe(trigger)
+    await waitFor(() => expect(document.activeElement).toBe(trigger))
   })
 
   it('pencarian tanpa hasil menampilkan figur Query dan kalimat bantuan', async () => {
