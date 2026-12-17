@@ -3,8 +3,9 @@
 import { Fragment, useState, type ButtonHTMLAttributes, type CSSProperties, type ElementType, type HTMLAttributes, type ReactNode } from 'react'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c } from '../styles/app.stylex'
-import { t, fw, u, withClass } from '../styles/ui'
+import { t, u, withClass } from '../styles/ui'
 import { num } from '../format'
+import { cn } from '../ui/cn'
 
 // Meta baris: item dipisah titik tengah. Item falsy dibuang; semua item tidak menyusut kecuali yang terakhir,
 // yang terpotong dengan title (lastTitle, atau teksnya sendiri bila string). Pemisah sebelum item terakhir adalah teks semu
@@ -23,8 +24,8 @@ export function Meta({ items, lastTitle, wrapNarrow, className, xstyle }: { item
           </span>
         ) : (
           <Fragment key={i}>
-            {i > 0 && <span aria-hidden="true" {...stylex.props(s.dot, wrapNarrow && s.narrowDot)}>·</span>}
-            <span {...stylex.props(s.item, wrapNarrow && s.narrowItem)}>{item}</span>
+            {i > 0 && <span aria-hidden="true" className={cn('mx-1 text-subtle', !wrapNarrow && 'shrink-0', wrapNarrow && 'shrink-0 max-sm:shrink')}>·</span>}
+            <span className={cn(!wrapNarrow && 'shrink-0 whitespace-nowrap', wrapNarrow && 'shrink-0 whitespace-nowrap max-sm:shrink max-sm:whitespace-normal')}>{item}</span>
           </Fragment>
         )
       })}
@@ -48,9 +49,9 @@ export function Ticker({ value, children, className, xstyle }: { value: string |
 export function NumCell({ value, icon, className, xstyle }: { value: ReactNode; icon?: ReactNode; className?: string; xstyle?: stylex.StyleXStyles }) {
   return (
     <span {...withClass(className, stylex.props(s.num, xstyle))}>
-      <span data-slot="icon" {...stylex.props(s.numIcon)}>{icon}</span>
+      <span data-slot="icon" className="inline-flex w-4 h-4 shrink-0 items-center justify-center">{icon}</span>
       {/* Garis dasar kotak = garis dasar angka (bukan dasar slot ikon kosong), jadi sejajar dengan sel teks di baris yang sama */}
-      <span {...stylex.props(s.numVal)}>{value}</span>
+      <span className="self-baseline">{value}</span>
     </span>
   )
 }
@@ -86,10 +87,10 @@ export function ListRow({ lead, leadWidth = '1rem', title, titleText, emphasis, 
       {...withClass(className, sp)}
       style={{ ...sp.style, ...(hasLead ? { '--lead': leadWidth } : null), ...style } as CSSProperties}
     >
-      {hasLead && <span {...stylex.props(s.lead)}>{lead}</span>}
-      <span {...stylex.props(s.body)}>
+      {hasLead && <span className="flex min-w-0 items-center">{lead}</span>}
+      <span className="flex min-w-0 flex-col">
         <span
-          {...stylex.props(u.truncate, t.body, s.fg, emphasis && fw.title)}
+          className={cn('truncate text-body text-fg', emphasis && 'font-title')}
           title={titleText ?? (typeof title === 'string' ? title : undefined)}
         >
           {title}
@@ -97,9 +98,9 @@ export function ListRow({ lead, leadWidth = '1rem', title, titleText, emphasis, 
         {meta}
       </span>
       {hasTrail && (
-        <span {...stylex.props(s.trail)}>
-          {present(trail) && <span {...stylex.props(t.body, s.fg)}>{trail}</span>}
-          {present(trailSub) && <span {...stylex.props(t.caption, s.muted)}>{trailSub}</span>}
+        <span className="flex flex-col items-end whitespace-nowrap tabular-nums">
+          {present(trail) && <span className="text-body text-fg">{trail}</span>}
+          {present(trailSub) && <span className="text-caption text-muted">{trailSub}</span>}
         </span>
       )}
     </As>
@@ -107,27 +108,27 @@ export function ListRow({ lead, leadWidth = '1rem', title, titleText, emphasis, 
 }
 
 const s = stylex.create({
+  // TODO(tw): call:arg:Identifier
   meta: { display: 'flex', minWidth: 0, alignItems: 'center', color: c.muted },
+  // TODO(tw): call:conflict:overflow/whiteSpace
   minW0: { minWidth: 0 },
-  dot: { marginInline: '0.25rem', flexShrink: 0, color: c.subtle },
-  item: { flexShrink: 0, whiteSpace: 'nowrap' },
-  narrowItem: { flexShrink: { default: 0, [bp.maxSm]: 1 }, whiteSpace: { default: 'nowrap', [bp.maxSm]: 'normal' } },
   // Titik mewarisi white-space dari Meta (Tailwind lama: hanya shrink di ponsel), jadi tanpa nowrap
-  narrowDot: { flexShrink: { default: 0, [bp.maxSm]: 1 } },
+  // TODO(tw): call:conflict:overflow/whiteSpace
   narrowLast: { whiteSpace: { default: 'nowrap', [bp.maxSm]: 'normal' } },
+  // TODO(tw): call:arg:Identifier
   ticker: { display: 'inline-block', fontVariantNumeric: 'tabular-nums' },
+  // TODO(tw): call:arg:Identifier
   num: { display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.25rem', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
-  numVal: { alignSelf: 'baseline' },
-  numIcon: { display: 'inline-flex', width: '1rem', height: '1rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
+  // TODO(tw): call:arg:Identifier
   row: { display: 'grid', alignItems: 'center', columnGap: '0.75rem' },
+  // TODO(tw): value:gridTemplateColumns:var(--lead) minmax(0,1fr) auto
   colsLeadTrail: { gridTemplateColumns: 'var(--lead) minmax(0,1fr) auto' },
+  // TODO(tw): value:gridTemplateColumns:var(--lead) minmax(0,1fr)
   colsLead: { gridTemplateColumns: 'var(--lead) minmax(0,1fr)' },
+  // TODO(tw): value:gridTemplateColumns:minmax(0,1fr) auto
   colsTrail: { gridTemplateColumns: 'minmax(0,1fr) auto' },
+  // TODO(tw): value:gridTemplateColumns:minmax(0,1fr)
   colsOnly: { gridTemplateColumns: 'minmax(0,1fr)' },
+  // TODO(tw): call:arg:Identifier
   tree: { paddingLeft: '1.25rem' },
-  lead: { display: 'flex', minWidth: 0, alignItems: 'center' },
-  body: { display: 'flex', minWidth: 0, flexDirection: 'column' },
-  fg: { color: c.fg },
-  muted: { color: c.muted },
-  trail: { display: 'flex', flexDirection: 'column', alignItems: 'flex-end', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
 })

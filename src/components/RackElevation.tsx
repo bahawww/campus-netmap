@@ -5,11 +5,12 @@ import { portUsage } from '../ports'
 import { DEFAULT_RACK_U, findRackGroup, rackFaceOf, type RackFace, type RackSlot } from '../rack'
 import type { DeviceProps, Link } from '../types'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c, motion, r } from '../styles/app.stylex'
-import { t, fw, u } from '../styles/ui'
+import { c, r } from '../styles/app.stylex'
+import { t, fw } from '../styles/ui'
 import { kit } from '../styles/kit'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import DeviceIcon from './DeviceIcon'
+import { cn } from '../ui/cn'
 
 export interface RackElevationProps {
   building: string
@@ -47,96 +48,34 @@ function assignLanes(slots: RackSlot[]): PlacedLane[] {
 }
 
 const styles = stylex.create({
+  // TODO(tw): xstyle
   gap2: { marginBlockEnd: { default: '0.5rem', ':nth-last-child(1)': 0 } },
-  gap1: { marginBlockEnd: { default: '0.25rem', ':nth-last-child(1)': 0 } },
-  head: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
-  title: { display: 'flex', minWidth: 0, alignItems: 'center', gap: '0.5rem' },
-  icon: { width: '1rem', height: '1rem', flexShrink: 0, color: c.muted },
-  strong: { color: c.fg },
-  muted: { color: c.muted },
-  num: { fontVariantNumeric: 'tabular-nums' },
-  alert: {
-    borderRadius: r.card,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: 'color-mix(in oklab, var(--color-error) 40%, transparent)',
-    backgroundColor: c.surfaceError,
-    paddingInline: '0.75rem',
-    paddingBlock: '0.5rem',
-    color: c.error,
-  },
-  problem: { display: 'flex', alignItems: 'flex-start', gap: '0.5rem' },
+  // TODO(tw): off-grid:marginTop:0.125rem
   warnIcon: { marginTop: '0.125rem', width: '0.875rem', height: '0.875rem', flexShrink: 0 },
-  frame: { maxHeight: '24rem', overflowY: 'auto', borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.surface },
+  // TODO(tw): value:gridTemplateColumns:2.25rem 1fr
   body: { display: 'grid', gridTemplateColumns: '2.25rem 1fr' },
+  // TODO(tw): property:borderRightStyle
   rail: { borderRightWidth: 1, borderRightStyle: 'solid', borderColor: c.border, backgroundColor: 'color-mix(in oklab, var(--color-bg) 60%, transparent)', userSelect: 'none' },
+  // TODO(tw): property:borderBottomStyle
   railCell: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: 'color-mix(in oklab, var(--color-border) 50%, transparent)', paddingRight: '0.5rem', lineHeight: 1, fontVariantNumeric: 'tabular-nums', color: c.muted },
+  // TODO(tw): call:entry:property:borderBottomStyle
   railBad: { backgroundColor: c.surfaceError, color: c.error },
-  slots: { position: 'relative' },
-  lines: { pointerEvents: 'none', position: 'absolute', inset: 0 },
+  // TODO(tw): property:borderBottomStyle
   line: { borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: 'color-mix(in oklab, var(--color-border) 40%, transparent)' },
+  // TODO(tw): call:entry:property:borderBottomStyle
   lineBad: { backgroundColor: 'color-mix(in oklab, var(--color-surface-error) 40%, transparent)' },
-  dev: {
-    position: 'absolute',
-    display: 'flex',
-    cursor: 'pointer',
-    alignItems: 'center',
-    gap: '0.5rem',
-    overflow: 'hidden',
-    borderRadius: r.chip,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    paddingInline: '0.5rem',
-    textAlign: 'left',
-    transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke',
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    zIndex: { default: null, ':focus-visible': 20 },
-    outlineStyle: { default: null, ':focus-visible': 'solid' },
-    outlineWidth: { default: null, ':focus-visible': 2 },
-    outlineColor: { default: null, ':focus-visible': c.accent },
-  },
-  devBad: { borderColor: c.error, backgroundColor: c.surfaceError, color: c.error },
-  devSel: { zIndex: 10, borderColor: c.accent, backgroundColor: c.surfaceAccent, color: c.fg, boxShadow: '0 0 0 1px var(--color-accent)' },
-  devIdle: {
-    borderColor: c.borderStrong,
-    backgroundColor: { default: c.bg, ':hover': { default: null, [bp.hover]: c.surface2 } },
-    color: c.fg,
-  },
+  // TODO(tw): call:arg:computed
   led: { width: '0.5rem', height: '0.5rem', flexShrink: 0, borderRadius: r.pill },
+  // TODO(tw): used-outside-props
   ledUp: { backgroundColor: c.success },
+  // TODO(tw): used-outside-props
   ledDown: { backgroundColor: c.error },
+  // TODO(tw): used-outside-props
   ledNone: { backgroundColor: c.neutral },
+  // TODO(tw): xstyle
   devIcon: { width: '0.75rem', height: '0.75rem' },
+  // TODO(tw): value:lineHeight:1.25
   devName: { minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', lineHeight: 1.25 },
-  shrink: { flexShrink: 0 },
-  over: { color: c.error },
-  unplacedLabel: { color: c.muted },
-  wrap: { display: 'flex', flexWrap: 'wrap', gap: '0.25rem' },
-  chipBtn: {
-    display: 'inline-flex',
-    cursor: 'pointer',
-    alignItems: 'center',
-    gap: '0.5rem',
-    borderRadius: r.pill,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    paddingInline: '0.5rem',
-    paddingBlock: '0.25rem',
-    transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke',
-    transitionDuration: motion.fast,
-    transitionTimingFunction: 'cubic-bezier(0.4, 0, 0.2, 1)',
-    outlineStyle: { default: null, ':focus-visible': 'solid' },
-    outlineWidth: { default: null, ':focus-visible': 2 },
-    outlineColor: { default: null, ':focus-visible': c.accent },
-  },
-  chipSel: { borderColor: c.accent, backgroundColor: c.surfaceAccent, color: c.fg },
-  chipIdle: {
-    borderColor: c.border,
-    backgroundColor: { default: c.bg, ':hover': { default: null, [bp.hover]: c.surface } },
-    color: c.fg,
-  },
-  chipName: { maxWidth: '9rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
 })
 
 const LED_CLS = {
@@ -180,13 +119,13 @@ export default function RackElevation({ building, rack, devices, links, selected
   const ROW_PX = 20
 
   return (
-    <div {...stylex.props(t.caption)} aria-label={`Elevasi rak ${group.rack}`}>
-      <div {...stylex.props(styles.head, styles.gap2)}>
-        <div {...stylex.props(styles.title)}>
-          <Server aria-hidden="true" {...stylex.props(styles.icon)} />
-          <strong {...stylex.props(u.truncate, fw.title, styles.strong)}>Rak {group.rack}</strong>
+    <div className="text-caption" aria-label={`Elevasi rak ${group.rack}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2 last:mb-0">
+        <div className="flex min-w-0 items-center gap-2">
+          <Server aria-hidden="true" className="w-4 h-4 shrink-0 text-muted" />
+          <strong className="truncate font-title text-fg">Rak {group.rack}</strong>
         </div>
-        <span {...stylex.props(t.micro, styles.muted, styles.num)}>
+        <span className="text-micro text-muted tabular-nums">
           {usedU.size}/{group.maxU}U · {group.devices.length} perangkat
         </span>
       </div>
@@ -197,9 +136,9 @@ export default function RackElevation({ building, rack, devices, links, selected
       </SegmentedControl>
 
       {hasProblems && (
-        <div role="alert" {...stylex.props(styles.alert, t.micro, styles.gap2)}>
+        <div role="alert" className="rounded-card border border-error/40 bg-surface-error px-3 py-2 text-error text-micro mb-2 last:mb-0">
           {group.overlaps.map((ov) => (
-            <div key={`${ov.face}-${ov.a.id}-${ov.b.id}`} {...stylex.props(styles.problem, styles.gap1)}>
+            <div key={`${ov.face}-${ov.a.id}-${ov.b.id}`} className="flex items-start gap-2 mb-1 last:mb-0">
               <AlertTriangle aria-hidden="true" {...stylex.props(styles.warnIcon)} />
               <span>
                 Tumpang-tindih ({ov.face === 'rear' ? 'belakang' : 'depan'}) {ov.fromU === ov.toU ? `${ov.fromU}U` : `${ov.fromU}U–${ov.toU}U`}: {ov.a.name} &amp; {ov.b.name}
@@ -207,7 +146,7 @@ export default function RackElevation({ building, rack, devices, links, selected
             </div>
           ))}
           {group.overflows.map((hi) => (
-            <div key={hi.dev.id} {...stylex.props(styles.problem, styles.gap1)}>
+            <div key={hi.dev.id} className="flex items-start gap-2 mb-1 last:mb-0">
               <AlertTriangle aria-hidden="true" {...stylex.props(styles.warnIcon)} />
               <span>
                 Melebihi {hi.maxU}U: {hi.dev.name} ({hi.uPos}U–{hi.uTop}U)
@@ -217,7 +156,7 @@ export default function RackElevation({ building, rack, devices, links, selected
         </div>
       )}
 
-      <div {...stylex.props(styles.frame, styles.gap2)}>
+      <div className="max-h-96 overflow-y-auto rounded-ctl border border-border bg-surface mb-2 last:mb-0">
         <div {...stylex.props(styles.body)} style={{ height: `${displayMaxU * ROW_PX}px` }}>
           {/* Rel nomor U (atas = displayMaxU, bawah = 1U) */}
           <div {...stylex.props(styles.rail)} aria-hidden="true">
@@ -233,9 +172,9 @@ export default function RackElevation({ building, rack, devices, links, selected
           </div>
 
           {/* Ruang slot 1U–42U */}
-          <div {...stylex.props(styles.slots)}>
+          <div className="relative">
             {/* Garis latar slot U */}
-            <div {...stylex.props(styles.lines)} aria-hidden="true">
+            <div className="pointer-events-none absolute inset-0" aria-hidden="true">
               {uList.map((u) => (
                 <div
                   key={u}
@@ -273,7 +212,7 @@ export default function RackElevation({ building, rack, devices, links, selected
                     left: `calc(${leftPct}% + 2px)`,
                     width: `calc(${widthPct}% - 4px)`,
                   }}
-                  {...stylex.props(styles.dev, bad ? styles.devBad : selected ? styles.devSel : styles.devIdle)}
+                  className={cn('absolute flex cursor-pointer items-center gap-2 overflow-hidden rounded-chip border px-2 text-left transition-colors duration-fast ease-out focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-accent', bad && 'border-error bg-surface-error text-error', !bad && selected && 'z-10 border-accent bg-surface-accent text-fg ring-1 ring-accent', !bad && !selected && 'border-border-strong bg-bg text-fg hover:bg-surface-2')}
                   onClick={() => onSelect(slot.dev)}
                 >
                   <span
@@ -286,11 +225,11 @@ export default function RackElevation({ building, rack, devices, links, selected
                     {slot.dev.name}
                   </span>
                   {portLabel && (
-                    <span {...stylex.props(styles.shrink, t.micro, styles.num, pUse.over ? styles.over : styles.muted)}>
+                    <span className={cn('shrink-0 text-micro tabular-nums', pUse.over ? 'text-error' : 'text-muted')}>
                       {portLabel}
                     </span>
                   )}
-                  <span {...stylex.props(styles.shrink, t.micro, styles.muted, styles.num)}>
+                  <span className="shrink-0 text-micro text-muted tabular-nums">
                     {uSpan}
                   </span>
                 </button>
@@ -301,11 +240,11 @@ export default function RackElevation({ building, rack, devices, links, selected
       </div>
 
       {group.unplaced.length > 0 && (
-        <div {...stylex.props(styles.gap2)}>
-          <div {...stylex.props(t.micro, fw.title, styles.unplacedLabel, styles.gap1)}>
+        <div className="mb-2 last:mb-0">
+          <div className="text-micro font-title text-muted mb-1 last:mb-0">
             Belum ditempatkan di U ({group.unplaced.length})
           </div>
-          <div {...stylex.props(styles.wrap)}>
+          <div className="flex flex-wrap gap-1">
             {group.unplaced.map((d) => {
               const st = effStatus(d, live)
               const selected = selectedId === d.id
@@ -316,11 +255,11 @@ export default function RackElevation({ building, rack, devices, links, selected
                   // native: chip perangkat (tile)
                   data-rack-device={d.id}
                   aria-current={selected ? 'true' : undefined}
-                  {...stylex.props(styles.chipBtn, t.micro, selected ? styles.chipSel : styles.chipIdle)}
+                  className={cn('inline-flex cursor-pointer items-center gap-2 rounded-pill border px-2 py-1 transition-colors duration-fast focus-visible:outline-2 focus-visible:outline-accent text-micro', selected ? 'border-accent bg-surface-accent text-fg' : 'border-border bg-bg text-fg hover:bg-surface')}
                   onClick={() => onSelect(d)}
                 >
                   <span data-led={st} aria-hidden="true" {...stylex.props(styles.led, LED_CLS[st])} />
-                  <span {...stylex.props(styles.chipName, fw.title)}>{d.name}</span>
+                  <span className="max-w-36 overflow-hidden text-ellipsis whitespace-nowrap font-title">{d.name}</span>
                 </button>
               )
             })}

@@ -12,7 +12,7 @@ import { Fold } from './editor/kit/Fold'
 import PinsSection from './PinsSection'
 import * as stylex from '@stylexjs/stylex'
 import { bp, c, motion, r } from '../styles/app.stylex'
-import { t as tx, fw, u, withClass } from '../styles/ui'
+import { t as tx, fw, u } from '../styles/ui'
 import { kit } from '../styles/kit'
 import DeviceIcon from './DeviceIcon'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
@@ -26,32 +26,53 @@ import { DeviceStatus } from './DeviceStatus'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { floorLabel, floorName as floorNameOf } from '../dataUtil'
 import { TWIN_FOCUS, refocus } from './refocus'
+import { cn } from '../ui/cn'
 
 const TR = 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke'
 const focusRing = { default: null, ':focus-visible': 'solid' } as const
 
 const styles = stylex.create({
+  // TODO(tw): off-grid:paddingInline:0.125rem
   mark: { borderRadius: r.chip, backgroundColor: c.surfaceWarning, paddingInline: '0.125rem', color: c.fg },
   // space-y-N Tailwind: margin bawah di semua anak kecuali yang terakhir
+  // TODO(tw): used-outside-props
   gap1: { marginBlockEnd: { default: '0.25rem', ':nth-last-child(1)': 0 } },
+  // TODO(tw): off-grid:marginBlockEnd:0.125rem
   gapHalf: { marginBlockEnd: { default: '0.125rem', ':nth-last-child(1)': 0 } },
+  // TODO(tw): used-outside-props
   rowBtn: { display: 'block', width: '100%', textAlign: 'left' },
+  // TODO(tw): used-outside-props
   kbdOn: { backgroundColor: c.surfaceAccent, boxShadow: '0 0 0 2px var(--color-accent)' },
+  // TODO(tw): used-outside-props
   kbdOnIdle: { backgroundColor: { default: c.surfaceAccent, ':hover': { default: null, [bp.hover]: c.surface } }, boxShadow: '0 0 0 2px var(--color-accent)' },
+  // TODO(tw): used-outside-props
   rowTop: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
+  // TODO(tw): used-outside-props
   rowName: { minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   // Meta (IP · gedung · lantai) membungkus ke baris kedua, tidak memotong kata
+  // TODO(tw): used-outside-props
   rowSub: { marginLeft: '1.5rem', overflowWrap: 'anywhere' },
+  // TODO(tw): used-outside-props
   mono: { fontFamily: 'var(--font-mono)' },
+  // TODO(tw): used-outside-props
   muted: { color: c.muted },
+  // TODO(tw): used-outside-props
   num: { fontVariantNumeric: 'tabular-nums' },
+  // TODO(tw): used-outside-props
   root: { display: 'flex', minHeight: 0, flex: 1, flexDirection: 'column', backgroundColor: 'transparent', color: c.fg },
+  // TODO(tw): used-outside-props
   top: { flex: 'none', paddingInline: '1rem', paddingTop: '1rem', paddingBottom: '0.75rem' },
+  // TODO(tw): used-outside-props
   topHidden: { display: 'none' },
+  // TODO(tw): used-outside-props
   searchRow: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
+  // TODO(tw): used-outside-props
   form: { position: 'relative', minWidth: 0, flex: 1 },
+  // TODO(tw): off-grid:left:0.625rem
   searchIcon: { pointerEvents: 'none', position: 'absolute', top: '50%', left: '0.625rem', width: '1rem', height: '1rem', translate: '0 -50%', color: c.subtle },
+  // TODO(tw): pseudo-element:::-webkit-search-cancel-button
   searchInput: { paddingInline: '2rem', '::-webkit-search-cancel-button': { appearance: 'none' } },
+  // TODO(tw): dynamic-value:outlineStyle
   clear: {
     position: 'absolute',
     top: '50%',
@@ -73,9 +94,13 @@ const styles = stylex.create({
     outlineWidth: { default: null, ':focus-visible': 2 },
     outlineColor: { default: null, ':focus-visible': c.accent },
   },
+  // TODO(tw): property:translate
   kbd: { display: { default: null, '@media (pointer: coarse)': 'none' }, pointerEvents: 'none', position: 'absolute', top: '50%', right: '0.5rem', translate: '0 -50%' },
+  // TODO(tw): used-outside-props
   collapse: { display: { default: 'inline-flex', '@media (width < 700px)': 'none' } },
+  // TODO(tw): used-outside-props
   summary: { marginTop: '0.75rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', color: c.muted, fontVariantNumeric: 'tabular-nums' },
+  // TODO(tw): dynamic-value:outlineStyle
   down: {
     display: 'inline-flex',
     cursor: 'pointer',
@@ -95,35 +120,64 @@ const styles = stylex.create({
     outlineOffset: { default: null, ':focus-visible': 2 },
     minHeight: { default: null, [bp.coarse]: '2.75rem' },
   },
+  // TODO(tw): value:borderColor:var(--color-border-error)
   downOn: { borderColor: 'var(--color-border-error)', backgroundColor: c.surfaceError, color: c.error },
+  // TODO(tw): used-outside-props
   downOff: { borderColor: c.border, color: c.fg, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
+  // TODO(tw): used-outside-props
   dot: { width: '0.5rem', height: '0.5rem', borderRadius: r.pill },
+  // TODO(tw): used-outside-props
   dotOn: { backgroundColor: c.errorFill },
+  // TODO(tw): used-outside-props
   dotOff: { backgroundColor: c.neutral },
+  // TODO(tw): used-outside-props
   banner: { marginTop: '0.5rem', borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', paddingInline: '0.75rem', paddingBlock: '0.5rem' },
+  // TODO(tw): value:borderColor:var(--color-border-error)
   bannerErr: { borderColor: 'var(--color-border-error)', backgroundColor: c.surfaceError, color: c.error },
+  // TODO(tw): value:borderColor:var(--color-border-warning)
   bannerWarn: { borderColor: 'var(--color-border-warning)', backgroundColor: c.surfaceWarning, color: c.warning },
+  // TODO(tw): used-outside-props
   tools: { display: 'flex', flex: 'none', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', backgroundColor: c.surface, paddingInline: '1rem', paddingBlock: '0.5rem' },
+  // TODO(tw): off-grid:paddingBlock:0.125rem
   tag: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem', borderRadius: r.pill, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, paddingInline: '0.5rem', paddingBlock: '0.125rem', color: c.fg, fontVariantNumeric: 'tabular-nums' },
+  // TODO(tw): used-outside-props
   tagX: { cursor: 'pointer', borderRadius: r.pill, padding: '0.125rem', color: c.accent, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surfaceAccent } } },
+  // TODO(tw): used-outside-props
   icon: { width: '1rem', height: '1rem', flexShrink: 0 },
+  // TODO(tw): used-outside-props
   body: { minHeight: 0, flex: 1, overflowX: 'hidden', overflowY: 'auto', padding: '1rem' },
+  // TODO(tw): used-outside-props
   types: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
   // Chip saring = pil (sama dengan chip '14 mati' dan Spotlight); cincin fokus dari checkbox tersembunyi
+  // TODO(tw): condition::has(:focus-visible)
   chip: { borderRadius: r.pill, outline: { default: null, ':has(:focus-visible)': '2px solid var(--color-accent)' }, outlineOffset: '2px' },
+  // TODO(tw): used-outside-props
   typesTight: { marginBottom: '0.75rem' },
+  // TODO(tw): used-outside-props
   typesLoose: { marginBlock: '0.75rem' },
+  // TODO(tw): used-outside-props
   dim: { opacity: 0.3 },
+  // TODO(tw): used-outside-props
   hintTop: { marginBottom: '0.5rem' },
+  // TODO(tw): used-outside-props
   hintSec: { marginTop: '1rem', marginBottom: '0.5rem' },
+  // TODO(tw): used-outside-props
   more: { display: 'inline-flex', marginTop: '0.5rem' },
+  // TODO(tw): used-outside-props
   h2: { marginBottom: '0.5rem', color: c.fg },
+  // TODO(tw): used-outside-props
   attn: { marginBottom: '1rem' },
+  // TODO(tw): used-outside-props
   buildings: { overflow: 'hidden', borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', borderColor: c.hairline },
+  // TODO(tw): used-outside-props
   block: { display: 'block' },
+  // TODO(tw): used-outside-props
   trunc: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  // TODO(tw): used-outside-props
   barTrack: { marginTop: '0.5rem', display: 'flex', height: '0.25rem', overflow: 'hidden', borderRadius: r.pill, backgroundColor: c.surface2 },
+  // TODO(tw): used-outside-props
   bar: { height: '100%', backgroundColor: c.error },
+  // TODO(tw): dynamic-value:outlineStyle
   back: {
     marginLeft: '-0.25rem',
     display: 'flex',
@@ -143,12 +197,18 @@ const styles = stylex.create({
     outlineWidth: { default: null, ':focus-visible': 2 },
     outlineColor: { default: null, ':focus-visible': c.accent },
   },
+  // TODO(tw): used-outside-props
   backName: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  // TODO(tw): used-outside-props
   backFloor: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: c.muted },
+  // TODO(tw): value:maxHeight:45%
   layers: { maxHeight: '45%', flex: 'none', overflowY: 'auto', paddingInline: '0.75rem', paddingBlock: '0.25rem' },
+  // TODO(tw): used-outside-props
   edit: { flex: 'none', paddingInline: '1rem', paddingBlock: '0.75rem' },
   // Lembar ponsel: Lapisan + Edit peta ikut digulir bersama daftar, supaya lembar setengah memberi ruang ke isi
+  // TODO(tw): used-outside-props
   footInline: { marginInline: '-1rem', maxHeight: 'none', overflowY: 'visible' },
+  // TODO(tw): used-outside-props
   footTop: { marginTop: '1rem' },
 })
 
@@ -195,9 +255,9 @@ interface DevicePanelProps {
 function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, gap, onSelect }: { d: DeviceProps; id?: string; selected: boolean; kbdActive?: boolean; down: boolean; name: ReactNode; line2: ReactNode; extra?: ReactNode; gap: 'gap1' | 'gapHalf'; onSelect: () => void }) {
   return (
     <button id={id} type="button" data-dev-row={d.id} /* native: baris daftar */ {...stylex.props(kit.item, selected ? kit.itemOn : kit.itemOff, styles.rowBtn, kbdActive && (selected ? styles.kbdOn : styles.kbdOnIdle), styles[gap])} onClick={() => { onSelect(); refocus(TWIN_FOCUS.row(d.id), '[data-insp-title]') }}>
-      <span {...stylex.props(styles.rowTop, fw.title)}>
+      <span className="flex items-center gap-2 font-title">
         <DeviceIcon type={d.type} />
-        <span {...stylex.props(styles.rowName)}>{name}</span>
+        <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{name}</span>
         {down && <DeviceStatus tone="down" />}
       </span>
       <small {...stylex.props(kit.sub, styles.rowSub)}>{line2}</small>
@@ -319,20 +379,20 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
         </Fold>
       </div>
       {canEdit(role) && onEnterEdit && (
-        <div data-twin="edit" {...stylex.props(styles.edit, u.ruleT, sheet && styles.footInline)}>
-          <Button label="Edit peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" {...stylex.props(styles.icon)} />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={onEnterEdit} width="100%" />
+        <div data-twin="edit" className={cn('flex-none px-4 py-3 rule-t', sheet && '-mx-4 max-h-none overflow-y-visible')}>
+          <Button label="Edit peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" className="w-4 h-4 shrink-0" />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={onEnterEdit} width="100%" />
         </div>
       )}
     </>
   )
 
   return (
-    <aside aria-label="Panel perangkat dan eksplorasi" {...stylex.props(styles.root)}>
+    <aside aria-label="Panel perangkat dan eksplorasi" className="flex min-h-0 flex-1 flex-col bg-transparent text-fg">
       {/* Lembar ponsel + inspektor: cari dan ringkasan disembunyikan supaya detail dapat seluruh tinggi lembar (Kembali memunculkannya lagi) */}
-      <div {...stylex.props(u.ruleB, styles.top, inspecting && styles.topHidden)}>
-        <div {...stylex.props(styles.searchRow)}>
+      <div className={cn('rule-b flex-none px-4 pt-4 pb-3', inspecting && 'hidden')}>
+        <div className="flex items-center gap-2">
           <form
-            {...stylex.props(styles.form)}
+            className="relative min-w-0 flex-1"
             onSubmit={(e) => {
               e.preventDefault()
               const fd = new FormData(e.currentTarget)
@@ -403,21 +463,21 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                 aria-label="Bersihkan pencarian"
                 onClick={() => { setQuery(''); setActiveIdx(0); if (inspecting) closeInspector() }}
               >
-                <X aria-hidden="true" {...stylex.props(styles.icon)} />
+                <X aria-hidden="true" className="w-4 h-4 shrink-0" />
               </button>
             ) : (
               <kbd {...stylex.props(kit.kbd, styles.kbd)}>/</kbd>
             )}
           </form>
           {onCollapse && (
-            <span data-twin="panel-close" {...stylex.props(styles.collapse)}><IconButton label="Sembunyikan panel" tooltip="Sembunyikan panel (Ctrl+\)" variant="ghost" size="sm" icon={<PanelLeftClose aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={onCollapse} /></span>
+            <span data-twin="panel-close" className="inline-flex phone:hidden"><IconButton label="Sembunyikan panel" tooltip="Sembunyikan panel (Ctrl+\)" variant="ghost" size="sm" icon={<PanelLeftClose aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={onCollapse} /></span>
           )}
         </div>
 
         {/* Declarative WebMCP forms for status filter & device detail lookup (sr-only, synced with UI state).
             tabIndex -1: tak terlihat, jadi di luar urutan Tab; agen tetap mengirimnya lewat WebMCP */}
         <form
-          {...stylex.props(u.srOnly)}
+          className="sr-only"
           onSubmit={(e) => {
             e.preventDefault()
             const st = String(new FormData(e.currentTarget).get('status') ?? 'all')
@@ -445,7 +505,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
         </form>
 
         <form
-          {...stylex.props(u.srOnly)}
+          className="sr-only"
           onSubmit={(e) => {
             e.preventDefault()
             const id = String(new FormData(e.currentTarget).get('deviceId') ?? '')
@@ -480,7 +540,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
         </form>
 
         {/* Ringkasan status satu baris; chip "mati" menyaring daftar (dan peta) ke perangkat mati */}
-        <div {...stylex.props(styles.summary, tx.caption)}>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-muted tabular-nums text-caption">
           <span>{enabled ? `${counts.up}/${counts.total} merespons` : `${counts.total} perangkat · ping dimatikan`}</span>
           <button
             type="button"
@@ -490,7 +550,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             onClick={() => { if (inspecting) closeInspector(); toggleDownOnly() }}
             {...stylex.props(styles.down, fw.title, statusFilter === 'down' ? styles.downOn : styles.downOff)}
           >
-            <span aria-hidden="true" {...stylex.props(styles.dot, downCount > 0 ? styles.dotOn : styles.dotOff)} />
+            <span aria-hidden="true" className={cn('w-2 h-2 rounded-pill', downCount > 0 ? 'bg-error-fill' : 'bg-neutral')} />
             {downCount} mati
           </button>
         </div>
@@ -504,20 +564,20 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
       </div>
 
       {toolsActive && (
-        <div {...stylex.props(styles.tools, u.ruleB, tx.caption)}>
+        <div className="flex flex-none flex-wrap items-center gap-2 bg-surface px-4 py-2 rule-b text-caption">
           {view === 'peta' && showCoverage && (
             <span {...stylex.props(styles.tag, fw.title)}>
               <span>Coverage WiFi · {wallDb} dB</span>
-              <button type="button" /* native: bagian chip */ {...stylex.props(styles.tagX)} title="Tutup coverage WiFi" aria-label="Tutup coverage WiFi" onClick={() => setCoverage(false)}>
-                <X aria-hidden="true" {...stylex.props(styles.icon)} />
+              <button type="button" /* native: bagian chip */ className="cursor-pointer rounded-pill p-0.5 text-accent hover:bg-surface-accent" title="Tutup coverage WiFi" aria-label="Tutup coverage WiFi" onClick={() => setCoverage(false)}>
+                <X aria-hidden="true" className="w-4 h-4 shrink-0" />
               </button>
             </span>
           )}
           {hl && (
             <span {...stylex.props(styles.tag, fw.title)}>
               <span>{hl.kind === 'path' ? 'Jalur' : 'Dampak'} ({hl.devices.length})</span>
-              <button type="button" {...stylex.props(styles.tagX)} title="Hapus sorotan" aria-label="Hapus sorotan" onClick={() => setHl(null)}>
-                <X aria-hidden="true" {...stylex.props(styles.icon)} />
+              <button type="button" className="cursor-pointer rounded-pill p-0.5 text-accent hover:bg-surface-accent" title="Hapus sorotan" aria-label="Hapus sorotan" onClick={() => setHl(null)}>
+                <X aria-hidden="true" className="w-4 h-4 shrink-0" />
               </button>
             </span>
           )}
@@ -525,7 +585,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
       )}
 
       {/* Detail perangkat tanpa pudar tepi: tombol utama 'Buka halaman perangkat' tidak boleh tampil bergradien di tepi bawah */}
-      <div ref={bodyRef} {...withClass(inspecting && selectedDevice ? undefined : 'nm-scroll-fade-y', stylex.props(styles.body))}>
+      <div ref={bodyRef} className={cn(inspecting && selectedDevice ? undefined : 'nm-scroll-fade-y', 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4')}>
         {inspecting && selectedDevice ? (
           <DeviceDetail
             device={selectedDevice}
@@ -539,11 +599,11 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               {q ? (
                 <>
                   {/* Chip tipe hanya bila ada yang bisa disaring: di ponsel sentuh 2 baris 44px mendorong judul kosong keluar lembar setengah (126px). Sama di tampilan mati dan lantai */}
-                  {TYPES.some((t) => searchTypeCounts[t] > 0) && <div {...stylex.props(styles.types, styles.typesTight)}>
+                  {TYPES.some((t) => searchTypeCounts[t] > 0) && <div className="flex flex-wrap gap-2 mb-3">
                     {TYPES.filter((t) => searchTypeCounts[t] > 0 || !types[t]).map((t) => (
                       <label key={t} {...stylex.props(kit.chip, styles.chip, styles.num)}>
-                        <input type="checkbox" {...stylex.props(u.srOnly)} checked={types[t]} onChange={() => toggleType(t)} />
-                        <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span {...stylex.props(styles.muted)}>{searchTypeCounts[t]}</span>
+                        <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
+                        <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span className="text-muted">{searchTypeCounts[t]}</span>
                       </label>
                     ))}
                   </div>}
@@ -584,7 +644,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                                   down={isDown(d)}
                                   gap="gap1"
                                   name={highlightText(d.name, q)}
-                                  line2={<><span {...stylex.props(styles.mono)}>{d.ip ? highlightText(d.ip, q) : '—'}</span> · {floorName(d)}</>}
+                                  line2={<><span className="font-mono">{d.ip ? highlightText(d.ip, q) : '—'}</span> · {floorName(d)}</>}
                                   extra={extra && (
                                     <small {...stylex.props(kit.sub, styles.rowSub, styles.muted)}>
                                       {extra.field}: {highlightText(extra.value, q)}
@@ -596,7 +656,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                             })}
                           </div>
                           {!showAll && list.length > 100 && (
-                            <span {...stylex.props(styles.more)}><Button label={`Tampilkan semua (${list.length})`} variant="secondary" size="sm" onClick={() => setShowAll(true)} width="100%" /></span>
+                            <span className="inline-flex mt-2"><Button label={`Tampilkan semua (${list.length})`} variant="secondary" size="sm" onClick={() => setShowAll(true)} width="100%" /></span>
                           )}
                         </>
                       )}
@@ -612,10 +672,10 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                                   key={r.id}
                                   id={`search-hit-${hitIdx}`}
                                   type="button"
-                                  {...stylex.props(kit.item, kit.itemOff, styles.rowBtn, kbdActive && styles.kbdOnIdle, styles.gap1)}
+                                  className={cn('text-body cursor-pointer rounded-ctl px-3 py-2 transition-colors duration-fast ease-out text-fg block w-full text-left mb-1 last:mb-0', !kbdActive && 'hover:bg-surface', kbdActive && 'bg-surface-accent ring-2 ring-accent hover:bg-surface')}
                                   onClick={() => { setBuilding(r.building); setLevel(r.level); if (view !== 'peta') setView('peta') }}
                                 >
-                                  <span {...stylex.props(styles.trunc, fw.title)}>
+                                  <span className="block overflow-hidden text-ellipsis whitespace-nowrap font-title">
                                     {r.code ? <>{highlightText(r.code, q)} · </> : null}
                                     {r.name ? highlightText(r.name, q) : '(tanpa nama)'}
                                   </span>
@@ -632,7 +692,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               ) : (
                 <>
                   <form
-                    {...stylex.props(u.srOnly)}
+                    className="sr-only"
                     onSubmit={(e) => {
                       e.preventDefault()
                       const bId = String(new FormData(e.currentTarget).get('buildingId') ?? '')
@@ -646,7 +706,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                   >
                     <select
                       name="buildingId"
-                      {...stylex.props(kit.field, kit.input, kit.select, tx.body, fw.title)}
+                      className="min-w-0 w-full rounded-pill border border-border-strong bg-bg text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 h-ctl px-3 cursor-pointer text-body font-title"
                       value={buildingId}
                       onChange={(e) => setBuilding(e.target.value)}
                       aria-label="Pilih gedung"
@@ -662,10 +722,10 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                     <>
                       {statusFilter === 'down' ? (
                         <>
-                          {downCount > 0 && <div {...stylex.props(styles.types, styles.typesLoose)}>
+                          {downCount > 0 && <div className="flex flex-wrap gap-2 my-3">
                             {TYPES.map((t) => (
                               <label key={t} {...stylex.props(kit.chip, styles.chip)}>
-                                <input type="checkbox" {...stylex.props(u.srOnly)} checked={types[t]} onChange={() => toggleType(t)} />
+                                <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
                                 <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]}
                               </label>
                             ))}
@@ -679,7 +739,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                           ) : (
                             <div>
                               {overviewDownList.map((d) => (
-                                <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down gap="gapHalf" name={d.name} line2={<><span {...stylex.props(styles.mono)}>{d.ip || '—'}</span> · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
+                                <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down gap="gapHalf" name={d.name} line2={<><span className="font-mono">{d.ip || '—'}</span> · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
                               ))}
                             </div>
                           )}
@@ -688,17 +748,17 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                         <>
                           {overviewDownList.length > 0 && (
                             <>
-                              <h2 {...stylex.props(styles.h2, tx.caption, fw.title)}>Perlu perhatian</h2>
-                              <div {...stylex.props(styles.attn)}>
+                              <h2 className="mb-2 text-fg text-caption font-title">Perlu perhatian</h2>
+                              <div className="mb-4">
                                 {overviewDownList.slice(0, 8).map((d) => (
-                                  <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down gap="gapHalf" name={d.name} line2={<><span {...stylex.props(styles.mono)}>{d.ip || '—'}</span> · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
+                                  <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down gap="gapHalf" name={d.name} line2={<><span className="font-mono">{d.ip || '—'}</span> · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
                                 ))}
                               </div>
                             </>
                           )}
-                          <h2 {...stylex.props(styles.h2, tx.caption, fw.title)}>Gedung</h2>
+                          <h2 className="mb-2 text-fg text-caption font-title">Gedung</h2>
                           {/* Baris dipisah garis tipis (hasDividers); bar status hanya untuk gedung yang punya perangkat mati */}
-                          <div {...stylex.props(styles.buildings)}>
+                          <div className="overflow-hidden rounded-tile border border-hairline">
                             <List hasDividers edge="padded">
                               {buildings.map((b) => {
                                 const ds = allProps.filter((d) => d.building === b.id)
@@ -706,15 +766,15 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                                 return (
                                   <ListItem
                                     key={b.id}
-                                    label={<span {...stylex.props(styles.trunc, fw.title)}>{b.name}</span>}
+                                    label={<span className="block overflow-hidden text-ellipsis whitespace-nowrap font-title">{b.name}</span>}
                                     onClick={() => setBuilding(b.id)}
                                     endContent={down > 0 ? <DeviceStatus tone="down" label={`${down} mati`} /> : undefined}
                                     description={
-                                      <span {...stylex.props(styles.block)}>
-                                        <span {...stylex.props(styles.block, tx.caption, styles.muted, styles.num)}>{b.floors.length} lantai, {total} perangkat{none > 0 ? `, ${none} tidak dipantau` : ''}</span>
+                                      <span className="block">
+                                        <span className="block text-caption text-muted tabular-nums">{b.floors.length} lantai, {total} perangkat{none > 0 ? `, ${none} tidak dipantau` : ''}</span>
                                         {down > 0 && (
-                                          <span {...stylex.props(styles.barTrack)} role="img" aria-label={`${down} mati dari ${total} perangkat`}>
-                                            <span {...stylex.props(styles.bar)} style={{ width: `${(down / total) * 100}%` }} />
+                                          <span className="mt-2 flex h-1 overflow-hidden rounded-pill bg-surface-2" role="img" aria-label={`${down} mati dari ${total} perangkat`}>
+                                            <span className="h-full bg-error" style={{ width: `${(down / total) * 100}%` }} />
                                           </span>
                                         )}
                                       </span>
@@ -725,11 +785,11 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                             </List>
                           </div>
                           <p {...stylex.props(kit.hint, styles.hintSec)} id="jenis-peta">Jenis perangkat di peta</p>
-                          <div {...stylex.props(styles.types)} role="group" aria-labelledby="jenis-peta">
+                          <div className="flex flex-wrap gap-2" role="group" aria-labelledby="jenis-peta">
                             {TYPES.map((t) => (
                               <label key={t} {...stylex.props(kit.chip, styles.chip, styles.num)}>
-                                <input type="checkbox" {...stylex.props(u.srOnly)} checked={types[t]} onChange={() => toggleType(t)} />
-                                <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span {...stylex.props(styles.muted)}>{allProps.filter((d) => d.type === t).length}</span>
+                                <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
+                                <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span className="text-muted">{allProps.filter((d) => d.type === t).length}</span>
                               </label>
                             ))}
                           </div>
@@ -746,16 +806,16 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                         title="Kembali ke semua gedung"
                         onClick={() => setBuilding('')}
                       >
-                        <ChevronLeft aria-hidden="true" {...stylex.props(styles.icon, styles.muted)} />
-                        <span {...stylex.props(styles.backName, fw.title)}>{building.name}</span>
-                        <span {...stylex.props(styles.backFloor, tx.caption)}>· {activeFloorLabel}</span>
+                        <ChevronLeft aria-hidden="true" className="w-4 h-4 shrink-0 text-muted" />
+                        <span className="overflow-hidden text-ellipsis whitespace-nowrap font-title">{building.name}</span>
+                        <span className="overflow-hidden text-ellipsis whitespace-nowrap text-muted text-caption">· {activeFloorLabel}</span>
                       </button>
 
-                      {TYPES.some((t) => floorCounts[t] > 0) && <div {...stylex.props(styles.types, styles.typesLoose)}>
+                      {TYPES.some((t) => floorCounts[t] > 0) && <div className="flex flex-wrap gap-2 my-3">
                         {TYPES.filter((t) => floorCounts[t] > 0 || !types[t]).map((t) => (
                           <label key={t} {...stylex.props(kit.chip, styles.chip, styles.num)}>
-                            <input type="checkbox" {...stylex.props(u.srOnly)} checked={types[t]} onChange={() => toggleType(t)} />
-                            <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span {...stylex.props(styles.muted)}>{floorCounts[t]}</span>
+                            <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
+                            <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span className="text-muted">{floorCounts[t]}</span>
                           </label>
                         ))}
                       </div>}
@@ -772,10 +832,10 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       ) : (
                         <div>
                           {(showAll ? list : list.slice(0, 100)).map((d) => (
-                            <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down={isDown(d)} gap="gapHalf" name={d.name} line2={<><span {...stylex.props(styles.mono)}>{d.ip || '—'}</span>{d.room ? ` · ${d.room}` : ''}</>} onSelect={() => select(d.id, d.level, d.building)} />
+                            <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down={isDown(d)} gap="gapHalf" name={d.name} line2={<><span className="font-mono">{d.ip || '—'}</span>{d.room ? ` · ${d.room}` : ''}</>} onSelect={() => select(d.id, d.level, d.building)} />
                           ))}
                           {!showAll && list.length > 100 && (
-                            <span {...stylex.props(styles.more)}><Button label={`Tampilkan semua (${list.length})`} variant="secondary" size="sm" onClick={() => setShowAll(true)} width="100%" /></span>
+                            <span className="inline-flex mt-2"><Button label={`Tampilkan semua (${list.length})`} variant="secondary" size="sm" onClick={() => setShowAll(true)} width="100%" /></span>
                           )}
                         </div>
                       )}

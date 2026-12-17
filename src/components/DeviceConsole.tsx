@@ -12,6 +12,7 @@ import { authed } from '../live'
 import { ROLE } from '../account/roles'
 import { mq } from '../styles/app.stylex'
 import { unit } from '../format'
+import { cn } from '../ui/cn'
 
 interface Command { id: string; label: string; line: string }
 interface Info { ip: string; commands: Command[]; history: { t: number; user: string; detail: string }[] }
@@ -51,34 +52,34 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
     void load()
   }
 
-  if (error) return <p role="alert" {...stylex.props(s.alert)}>Konsol tidak bisa dibuka: {error}</p>
+  if (error) return <p role="alert" className="m-0 text-error">Konsol tidak bisa dibuka: {error}</p>
 
   return (
     <div {...stylex.props(s.grid)}>
-      <section {...stylex.props(s.side)} aria-label="Diagnosis cepat">
+      <section className="flex flex-col gap-3 min-w-0" aria-label="Diagnosis cepat">
         <div>
-          <h2 {...stylex.props(s.h)}>Diagnosis cepat</h2>
-          <p {...stylex.props(s.hint)}>Perintah baca saja, dijalankan dari server Campus NetMap.</p>
+          <h2 className="text-body-lg m-0 font-title text-fg">Diagnosis cepat</h2>
+          <p className="text-micro m-0 text-muted">Perintah baca saja, dijalankan dari server Campus NetMap.</p>
         </div>
-        <ul {...stylex.props(s.commands)}>
+        <ul className="m-0 p-0 list-none flex flex-col gap-1 overflow-x-auto phone:flex-row">
           {info?.commands.map((c) => (
-            <li key={c.id} {...stylex.props(s.item)}>
+            <li key={c.id} className="shrink-0">
               <button type="button" disabled={busy} onClick={() => void run(c)} {...stylex.props(s.command)}>
                 <Play aria-hidden="true" {...stylex.props(s.play)} />
-                <span {...stylex.props(s.commandText)}>
-                  <span {...stylex.props(s.label)}>{c.label}</span>
-                  <span {...stylex.props(s.line)}>{c.line}</span>
+                <span className="flex flex-col min-w-0">
+                  <span className="text-caption phone:whitespace-nowrap">{c.label}</span>
+                  <span className="text-micro block font-mono text-muted overflow-hidden text-ellipsis whitespace-nowrap min-w-0 phone:hidden">{c.line}</span>
                 </span>
               </button>
             </li>
           ))}
         </ul>
-        {info && !info.commands.length && <p {...stylex.props(s.hint)}>Perangkat ini belum punya alamat IP yang sah.</p>}
+        {info && !info.commands.length && <p className="text-micro m-0 text-muted">Perangkat ini belum punya alamat IP yang sah.</p>}
         {!!info?.history.length && (
-          <div {...stylex.props(s.history)}>
-            <h3 {...stylex.props(s.h3)}>Perintah tadi</h3>
-            <ul {...stylex.props(s.past)}>
-              {info.history.map((h, i) => <li key={i} {...stylex.props(s.pastRow)}><span {...stylex.props(s.time)}>{hm(h.t)}</span><span {...stylex.props(s.line)}>{h.detail}</span><span {...stylex.props(s.time)}>{h.user}</span></li>)}
+          <div className="flex flex-col gap-1 phone:hidden">
+            <h3 className="text-micro m-0 font-title text-muted">Perintah tadi</h3>
+            <ul className="m-0 p-0 list-none">
+              {info.history.map((h, i) => <li key={i} {...stylex.props(s.pastRow)}><span className="text-micro text-muted tabular-nums">{hm(h.t)}</span><span className="text-micro block font-mono text-muted overflow-hidden text-ellipsis whitespace-nowrap min-w-0 phone:hidden">{h.detail}</span><span className="text-micro text-muted tabular-nums">{h.user}</span></li>)}
             </ul>
           </div>
         )}
@@ -88,17 +89,17 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
       <Theme theme={themes[defaultThemeSlug]} mode="dark">
       <section {...stylex.props(s.term)} aria-label={`Keluaran konsol ${name}`}>
         <header {...stylex.props(s.termHead)}>
-          <span {...stylex.props(s.termName)}>{name} · {info?.ip || 'tanpa IP'}</span>
+          <span className="text-micro flex-1 min-w-0 font-mono overflow-hidden text-ellipsis whitespace-nowrap">{name} · {info?.ip || 'tanpa IP'}</span>
           <Badge label="Baca saja" />
           {entries.length > 0 && <Button size="sm" variant="ghost" label="Bersihkan" isDisabled={busy} onClick={() => setEntries([])} />}
         </header>
         <div ref={screen} role="log" aria-live="polite" aria-busy={busy} tabIndex={0} {...stylex.props(s.screen)}>
-          {!entries.length && <p {...stylex.props(s.dim)}>Pilih perintah untuk melihat keluarannya di sini.</p>}
+          {!entries.length && <p className="m-0 text-muted">Pilih perintah untuk melihat keluarannya di sini.</p>}
           {entries.map((e) => (
             <div key={e.key}>
-              <p {...stylex.props(s.prompt)}>$ {e.line}</p>
-              <pre {...stylex.props(s.out, e.ok === false && s.bad, e.ok === null && s.dim)}>{e.output}</pre>
-              {e.ms !== undefined && <p {...stylex.props(s.dim)}>{e.ok ? 'selesai' : 'gagal'} dalam {unit(e.ms / 1000, 'detik', 1)}</p>}
+              <p className="m-0 text-accent font-title wrap-anywhere">$ {e.line}</p>
+              <pre className={cn(!(e.ok === null) && 'm-0', 'font-mono whitespace-pre-wrap wrap-anywhere', e.ok === false && !(e.ok === null) && 'text-error', e.ok === null && 'm-0 text-muted')}>{e.output}</pre>
+              {e.ms !== undefined && <p className="m-0 text-muted">{e.ok ? 'selesai' : 'gagal'} dalam {unit(e.ms / 1000, 'detik', 1)}</p>}
             </div>
           ))}
         </div>
@@ -113,15 +114,10 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
 
 const MONO = 'var(--font-mono)'
 const s = stylex.create({
+  // TODO(tw): value:gridTemplateColumns:minmax(220px, 260px) minmax(0, 1fr)
   grid: { display: 'grid', gap: spacingVars['--spacing-3'], gridTemplateColumns: { default: 'minmax(220px, 260px) minmax(0, 1fr)', [mq.phone]: 'minmax(0, 1fr)' }, alignItems: 'start' },
-  alert: { margin: 0, color: 'var(--color-error)' },
-  side: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-3'], minWidth: 0 },
-  h: { margin: 0, fontSize: 'var(--text-body-lg)', fontWeight: 'var(--font-weight-title)', color: colorVars['--color-text-primary'] },
-  h3: { margin: 0, fontSize: 'var(--text-micro)', fontWeight: 'var(--font-weight-title)', color: colorVars['--color-text-secondary'] },
-  hint: { margin: 0, fontSize: 'var(--text-micro)', color: colorVars['--color-text-secondary'] },
   // Ponsel: perintah jadi chip yang digulir ke samping, keluaran memakai lebar penuh
-  commands: { margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: { default: 'column', [mq.phone]: 'row' }, gap: spacingVars['--spacing-1'], overflowX: 'auto' },
-  item: { flexShrink: 0 },
+  // TODO(tw): condition::hover:not(:disabled)
   command: {
     display: 'flex', width: '100%', gap: spacingVars['--spacing-2'], alignItems: 'center', textAlign: 'left', font: 'inherit', cursor: { default: 'pointer', ':disabled': 'default' },
     minHeight: 44, paddingBlock: spacingVars['--spacing-1'], paddingInline: spacingVars['--spacing-2'], color: colorVars['--color-text-primary'],
@@ -129,21 +125,16 @@ const s = stylex.create({
     backgroundColor: { default: colorVars['--color-background-surface'], ':hover:not(:disabled)': colorVars['--color-background-muted'] },
     opacity: { default: 1, ':disabled': 0.55 }, outlineColor: colorVars['--color-accent'],
   },
+  // TODO(tw): off-grid:width:14
   play: { width: 14, height: 14, flexShrink: 0, color: colorVars['--color-accent'] },
-  commandText: { display: 'flex', flexDirection: 'column', minWidth: 0 },
-  label: { fontSize: 'var(--text-caption)', whiteSpace: { default: null, [mq.phone]: 'nowrap' } },
-  line: { display: { default: 'block', [mq.phone]: 'none' }, fontFamily: MONO, fontSize: 'var(--text-micro)', color: colorVars['--color-text-secondary'], overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 },
-  history: { display: { default: 'flex', [mq.phone]: 'none' }, flexDirection: 'column', gap: spacingVars['--spacing-1'] },
-  past: { margin: 0, padding: 0, listStyle: 'none' },
+  // TODO(tw): value:gridTemplateColumns:auto minmax(0, 1fr) auto
   pastRow: { display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', gap: spacingVars['--spacing-2'], alignItems: 'baseline', paddingBlock: 2 },
-  time: { fontSize: 'var(--text-micro)', color: colorVars['--color-text-secondary'], fontVariantNumeric: 'tabular-nums' },
+  // TODO(tw): property:colorScheme
   term: { display: 'flex', flexDirection: 'column', minWidth: 0, borderRadius: radiusVars['--radius-container'], overflow: 'hidden', borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-body'], color: colorVars['--color-text-primary'], colorScheme: 'dark' },
+  // TODO(tw): property:borderBottomStyle
   termHead: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'], borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colorVars['--color-border'] },
-  termName: { flex: 1, minWidth: 0, fontFamily: MONO, fontSize: 'var(--text-micro)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  // TODO(tw): value:lineHeight:1.6
   screen: { height: { default: 420, [mq.phone]: '50dvh' }, overflow: 'auto', padding: spacingVars['--spacing-3'], fontFamily: MONO, fontSize: 'var(--text-micro)', lineHeight: 1.6, outlineColor: colorVars['--color-accent'], outlineOffset: -2 },
-  prompt: { margin: 0, color: colorVars['--color-accent'], fontWeight: 'var(--font-weight-title)', overflowWrap: 'anywhere' },
-  out: { margin: 0, fontFamily: MONO, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
-  bad: { color: 'var(--color-error)' },
-  dim: { margin: 0, color: colorVars['--color-text-secondary'] },
+  // TODO(tw): property:borderTopStyle
   foot: { paddingBlock: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'], borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'], fontSize: 'var(--text-micro)', color: colorVars['--color-text-secondary'] },
 })

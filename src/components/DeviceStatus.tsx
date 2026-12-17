@@ -1,7 +1,6 @@
 import * as stylex from '@stylexjs/stylex'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { c } from '../styles/app.stylex'
-import { t, withClass } from '../styles/ui'
+import { StatusDot } from '../ui'
+import { cn } from '../ui/cn'
 import { STATUS_LABEL } from '../labels'
 
 export type DeviceStatusTone = 'up' | 'down' | 'warning' | 'unknown' | 'maintenance'
@@ -10,14 +9,11 @@ export type DeviceStatusTone = 'up' | 'down' | 'warning' | 'unknown' | 'maintena
 const STATUS: Record<DeviceStatusTone, string> = STATUS_LABEL
 const DOT: Record<DeviceStatusTone, 'success' | 'warning' | 'error' | 'neutral'> = { up: 'success', warning: 'warning', down: 'error', unknown: 'neutral', maintenance: 'neutral' }
 
-const styles = stylex.create({
-  root: { display: 'inline-flex', flexShrink: 0, alignItems: 'center', gap: '0.5rem', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', color: c.fg },
-})
-
-export function DeviceStatus({ tone, label, className, xstyle }: { tone: DeviceStatusTone; label?: string; className?: string; xstyle?: stylex.StyleXStyles }) {
+export function DeviceStatus({ tone, label, className, xstyle }: { tone: DeviceStatusTone; label?: string; className?: string; xstyle?: stylex.StyleXStyles /* transisi Fase 4: hapus xstyle */ }) {
   const word = label ?? STATUS[tone]
+  const sx = stylex.props(xstyle)
   return (
-    <span {...withClass(className, stylex.props(styles.root, t.caption, xstyle))}>
+    <span className={cn('inline-flex shrink-0 items-center gap-2 whitespace-nowrap tabular-nums text-fg text-caption', className, sx.className)} style={sx.style}>
       <StatusDot variant={DOT[tone]} label={word} />
       <span aria-hidden="true">{word}</span>
     </span>

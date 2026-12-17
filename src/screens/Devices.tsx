@@ -15,9 +15,7 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
 import * as stylex from '@stylexjs/stylex'
-import { c } from '../styles/app.stylex'
 import { STATUS_LABEL as STATUS } from '../labels'
-import { t, fw, u } from '../styles/ui'
 import DeviceIcon from '../components/DeviceIcon'
 import { DeviceStatus, type DeviceStatusTone } from '../components/DeviceStatus'
 import { PageHeader } from '../components/PageHeader'
@@ -103,16 +101,10 @@ interface DeviceRow {
 }
 
 const styles = stylex.create({
-  header: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-2'] },
-  chips: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacingVars['--spacing-1'] },
-  chip: { display: 'inline-flex', alignItems: 'center', gap: spacingVars['--spacing-1'], maxWidth: '100%' },
   // Nama gedung terpilih membungkus, tidak dipotong
-  chipLabel: { display: 'inline-block', whiteSpace: 'normal', textAlign: 'start', overflowWrap: 'anywhere' },
-  sort: { marginInlineStart: 'auto', flexShrink: 0 },
   // Ponsel: Filter dan chip status satu baris; tombol Filter terpaku di awal, chip menggeser di sisanya
-  phoneRow: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'] },
-  filterBtn: { flexShrink: 0 },
   // Chip menembus ke tepi layar (padding mengembalikan margin negatif ChipRow); pudar kanan supaya chip terpotong tidak terpotong keras
+  // TODO(tw): value:marginInlineEnd:calc(var(--split-x) * -1)
   chipScroll: {
     flexGrow: 1,
     minWidth: 0,
@@ -123,26 +115,17 @@ const styles = stylex.create({
     maskImage: 'linear-gradient(to right, black calc(100% - 24px), transparent)',
   },
   // Segmen status selebar isinya (tidak pernah memotong "Peringatan 3"); bila lebih lebar dari daftar, digeser horizontal
+  // TODO(tw): xstyle
   seg: { width: '100%', fontVariantNumeric: 'tabular-nums' },
-  popover: { padding: spacingVars['--spacing-2'] },
   // Panel filter ponsel: menyatu di kepala daftar (bukan lembar modal), dipisah garis rambut
+  // TODO(tw): value:borderTopWidth:var(--rule-w)
   sheet: {
     display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-4'], paddingBlock: spacingVars['--spacing-3'],
     borderTopWidth: 'var(--rule-w)', borderTopStyle: 'solid', borderTopColor: 'var(--rule-color)',
   },
-  sheetHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
-  label: { color: c.muted, marginBlockEnd: spacingVars['--spacing-2'] },
-  titleRow: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' },
-  titleText: { color: c.fg },
-  count: { fontVariantNumeric: 'tabular-nums', color: c.muted },
-  actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
+  // TODO(tw): xstyle
   state: { marginInline: 'var(--split-x)', marginBlock: '0.75rem' },
-  pad: { paddingInline: 'var(--split-x)', paddingBlock: '0.75rem' },
-  mono: { fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap' },
   // Meta baris: IP lalu gedung · lantai; lokasi panjang turun ke baris kedua utuh, tidak dipotong
-  meta: { color: c.muted, overflowWrap: 'anywhere' },
-  dot: { marginInline: '0.25rem', color: c.subtle },
-  err: { color: c.error },
 })
 
 export default function Devices({ id }: { id?: string }) {
@@ -351,11 +334,11 @@ export default function Devices({ id }: { id?: string }) {
   const portCheckbox = <CheckboxInput size="sm" label="Port hampir penuh" value={portFilter === 'full'} onChange={(on) => setPortFilter(on ? 'full' : 'all')} />
 
   const listHeader = (
-    <div {...stylex.props(styles.header)}>
-      <div {...stylex.props(styles.titleRow)}>
-        <span {...stylex.props(t.body, fw.title, styles.titleText)}>Daftar perangkat</span>
+    <div className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-body font-title text-fg">Daftar perangkat</span>
         {data && (
-          <span {...stylex.props(styles.count, t.caption)}>
+          <span className="tabular-nums text-muted text-caption">
             {rows.length} dari {all.length}
           </span>
         )}
@@ -375,8 +358,8 @@ export default function Devices({ id }: { id?: string }) {
       />
       {phone ? (
         // Ponsel: 4-5 status > 3 segmen, jadi baris chip yang digeser; hitungan jadi teks di dalam chip
-        <div {...stylex.props(styles.phoneRow)}>
-          <span {...stylex.props(styles.filterBtn)}>
+        <div className="flex items-center gap-2">
+          <span className="shrink-0">
             <Button ref={filterBtn} size="sm" variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} aria-expanded={sheetOpen} aria-controls="perangkat-filter" icon={<SlidersHorizontal aria-hidden="true" size={16} />} onClick={() => setSheetOpen(!sheetOpen)} />
           </span>
           <div {...stylex.props(styles.chipScroll)}>
@@ -396,19 +379,19 @@ export default function Devices({ id }: { id?: string }) {
         </SegmentedControl>
       )}
       {/* Ponsel tanpa saringan aktif: tanpa wadah kosong supaya tidak menambah celah header */}
-      {(!phone || activeCount > 0) && <div {...stylex.props(styles.chips)}>
+      {(!phone || activeCount > 0) && <div className="flex flex-wrap items-center gap-1">
         {!phone && (
           facets.map((f) => (
-            <span key={f.key} {...stylex.props(styles.chip)}>
+            <span key={f.key} className="inline-flex items-center gap-1 max-w-full">
               <Popover
                 label={`Saring ${f.key.toLowerCase()}`}
                 placement="below"
                 alignment="start"
                 width={320}
-                content={<div {...stylex.props(styles.popover)}><FacetList label={f.key} options={f.options} selected={f.selected} onChange={f.set} /></div>}
+                content={<div className="p-2"><FacetList label={f.key} options={f.options} selected={f.selected} onChange={f.set} /></div>}
               >
                 <Button size="sm" variant="secondary" label={chipText(f)} endContent={<ChevronDown aria-hidden="true" size={16} />}>
-                  <span {...stylex.props(styles.chipLabel)}>{chipText(f)}</span>
+                  <span className="inline-block whitespace-normal text-start wrap-anywhere">{chipText(f)}</span>
                 </Button>
               </Popover>
               {f.selected.length > 0 && removeButton(f.key, () => f.set([]))}
@@ -418,36 +401,36 @@ export default function Devices({ id }: { id?: string }) {
         {/* Hanya bila 2+ saringan aktif: satu saringan sudah punya tombol hapusnya sendiri (×, Semua, hapus pencarian) */}
         {!phone && activeCount + (statusFilter !== 'all' ? 1 : 0) + (kw ? 1 : 0) >= 2 && <Button size="sm" variant="ghost" label="Reset filter" onClick={resetFilters} />}
         {phone && facets.filter((f) => f.selected.length).map((f) => (
-          <span key={f.key} {...stylex.props(styles.chip)}>
-            <span {...stylex.props(styles.chipLabel)}>{chipText(f)}</span>
+          <span key={f.key} className="inline-flex items-center gap-1 max-w-full">
+            <span className="inline-block whitespace-normal text-start wrap-anywhere">{chipText(f)}</span>
             <IconButton size="sm" variant="ghost" label={`Hapus saringan ${f.key}`} icon={<X aria-hidden="true" size={16} />} onClick={() => f.set([])} />
           </span>
         ))}
       </div>}
       {!phone && (
-        <div {...stylex.props(styles.actions)}>
+        <div className="flex flex-wrap items-center gap-2">
           {portCheckbox}
-          <span {...stylex.props(styles.sort)}>
+          <span className="ms-auto shrink-0">
             {sortMenu}
           </span>
         </div>
       )}
       {phone && sheetOpen && (
         <div id="perangkat-filter" role="region" aria-label="Filter perangkat" {...stylex.props(styles.sheet)}>
-            <div {...stylex.props(styles.sheetHead)}>
-              <span {...stylex.props(t.body, fw.title, styles.titleText)}>Filter</span>
+            <div className="flex items-center justify-between">
+              <span className="text-body font-title text-fg">Filter</span>
               <Button size="sm" variant="ghost" label="Reset filter" onClick={resetFilters} />
             </div>
             <div>
-              <p {...stylex.props(t.caption, styles.label)}>Jenis</p>
+              <p className="text-caption text-muted mb-2">Jenis</p>
               <FacetList inline label="Jenis" options={typeOptions} selected={activeTypes} onChange={(v) => setTypeFilter(v.join(','))} />
             </div>
             <div>
-              <p {...stylex.props(t.caption, styles.label)}>Gedung</p>
+              <p className="text-caption text-muted mb-2">Gedung</p>
               <FacetList inline label="Gedung" options={buildingOptions} selected={activeBuildings} onChange={(v) => setBuildingFilter(v.join(','))} />
             </div>
             <div>
-              <p {...stylex.props(t.caption, styles.label)}>Urutkan</p>
+              <p className="text-caption text-muted mb-2">Urutkan</p>
               {sortMenu}
             </div>
             {portCheckbox}
@@ -468,7 +451,7 @@ export default function Devices({ id }: { id?: string }) {
       skeleton={<ListSkeleton label="Memuat daftar perangkat" />}
     />
   ) : !all.length ? (
-    <div {...stylex.props(styles.pad)}>
+    <div className="px-split py-3">
       <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />}
         isCompact
         title="Belum ada perangkat"
@@ -477,7 +460,7 @@ export default function Devices({ id }: { id?: string }) {
       />
     </div>
   ) : !rows.length ? (
-    <div {...stylex.props(styles.pad)}>
+    <div className="px-split py-3">
       <EmptyState icon={<EmptyFigure name="Sieve" label="Sieve: filter tanpa hasil" />}
         isCompact
         title="Tidak ada perangkat yang cocok"
@@ -486,7 +469,7 @@ export default function Devices({ id }: { id?: string }) {
       />
     </div>
   ) : (
-    <div ref={listRef} role="listbox" aria-label="Daftar perangkat" onKeyDown={nav.onKeyDown} {...stylex.props(u.fadeIn)}>
+    <div ref={listRef} role="listbox" aria-label="Daftar perangkat" onKeyDown={nav.onKeyDown} className="fade-in">
       {rows.map((d) => (
         <SplitOption key={d.id} id={d.id} href={hrefOf(d.id)} selected={d.id === id} tabbable={d.id === nav.tabbableId} twoLine lead="1.75rem">
           <ListRow
@@ -494,16 +477,16 @@ export default function Devices({ id }: { id?: string }) {
             title={d.name}
             emphasis={d.st === 'down'}
             meta={
-              <span {...stylex.props(t.caption, styles.meta)}>
-                <span {...stylex.props(styles.mono)}>{d.ip || 'tanpa IP'}</span>
-                <span aria-hidden="true" {...stylex.props(styles.dot)}>·</span>
+              <span className="text-caption text-muted wrap-anywhere">
+                <span className="font-mono whitespace-nowrap">{d.ip || 'tanpa IP'}</span>
+                <span aria-hidden="true" className="mx-1 text-subtle">·</span>
                 {d.buildingName}
-                {d.floorName && <><span aria-hidden="true" {...stylex.props(styles.dot)}>·</span>{d.floorName}</>}
+                {d.floorName && <><span aria-hidden="true" className="mx-1 text-subtle">·</span>{d.floorName}</>}
               </span>
             }
             trail={<DeviceStatus tone={d.statusTone} />}
             trailSub={
-              d.st === 'down' ? <span {...stylex.props(styles.err)}>timeout</span>
+              d.st === 'down' ? <span className="text-error">timeout</span>
                 : d.latencyMs !== undefined && d.latencyMs !== null ? unit(d.latencyMs, 'ms', 1)
                   : undefined
             }
