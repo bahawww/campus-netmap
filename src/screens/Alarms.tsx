@@ -6,9 +6,6 @@ import { canEdit, useMe } from '../collab'
 import { navigate, useQueryState, useRoute, writeQueryParam } from '../router'
 import Shell from '../shell/Shell'
 import { Panel } from '../components/Panel'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c } from '../styles/app.stylex'
-import { fw, t, u, withClass } from '../styles/ui'
 import { PageHeader } from '../components/PageHeader'
 import { ChipRow } from '../components/ChipRow'
 import { ListRow, Meta, Ticker } from '../components/Row'
@@ -18,22 +15,13 @@ import { toast, useToastStore } from '../toast'
 import { FMT } from '../alarmView'
 import { AlarmSplit } from './AlarmSplit'
 import { ALARM_BUCKET_HINT, alarmCounts, matchesTriage, type TriageFilter } from '../alarmCounts'
-import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { usePending } from '../pending'
 import { useShallow } from 'zustand/react/shallow'
-import { Button } from '@astryxdesign/core/Button'
 import { Notice } from '../components/Notice'
-import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from '../components/EmptyFigure'
-import { FormLayout } from '@astryxdesign/core/FormLayout'
-import { DateTimeInput, type ISODateTimeString } from '@astryxdesign/core/DateTimeInput'
-import { Selector } from '@astryxdesign/core/Selector'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { Tab, TabList } from '@astryxdesign/core/TabList'
-import { Table, pixel, proportional } from '@astryxdesign/core/Table'
-import { TextInput } from '@astryxdesign/core/TextInput'
 import { useMedia, usePhone } from '../shell/phone'
+import { Button, DateTimeInput, EmptyState, FormLayout, pixel, proportional, SegmentedControl, SegmentedControlItem, Selector, Skeleton, StatusDot, Tab, Table, TabList, TextInput, type ISODateTimeString } from '../ui'
+import { cn } from '../ui/cn'
 
 type AlarmTab = 'aktif' | 'riwayat' | 'maintenance'
 
@@ -42,50 +30,6 @@ const TRIAGE_FILTERS: readonly TriageFilter[] = ['semua', 'open', 'ack', 'suppre
 const MAX_MAINT_MS = 7 * 24 * 3_600_000
 
 const SCOPE: Record<MaintWindow['scope'], string> = { device: 'Perangkat', building: 'Gedung', all: 'Semua' }
-
-const styles = stylex.create({
-  col: { display: 'flex', flexDirection: 'column', gap: '1rem' },
-  end: { display: 'flex', justifyContent: 'flex-end' },
-  fg: { color: c.fg },
-  muted: { color: c.muted },
-  time: { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', color: c.muted },
-  state: { display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.5rem', color: c.fg },
-  tab: { fontVariantNumeric: 'tabular-nums' },
-  // D5: tabel hanya bila wadah >= 48rem (@3xl)
-  box: { containerType: 'inline-size' },
-  wide: { display: { default: 'none', '@container (width >= 48rem)': 'block' } },
-  narrow: { display: { default: 'flex', '@container (width >= 48rem)': 'none' }, flexDirection: 'column' },
-  li: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.75rem',
-    paddingTop: { default: '0.75rem', ':nth-child(1)': 0 },
-    paddingBottom: { default: '0.75rem', ':nth-last-child(1)': 0 },
-  },
-  grow: { minWidth: 0, flex: 1 },
-  page: { display: 'flex', minHeight: 0, flexDirection: 'column', height: { default: null, [bp.lg]: '100%' } },
-  scroll: { marginInline: '-0.25rem', overflowX: 'auto', paddingInline: '0.25rem', scrollbarWidth: 'none' },
-  // Di bawah sm token jarak tab dirapatkan lokal (--spacing-3 Astryx)
-  tabs: { width: 'max-content', minWidth: '100%', '--spacing-3': { default: null, [bp.maxSm]: '4px' } },
-  hidden: { visibility: 'hidden' },
-  panel: { minHeight: 0, flex: 1 },
-  full: { height: '100%' },
-  head: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem' },
-  count: { fontVariantNumeric: 'tabular-nums', color: c.muted },
-  // Segmen selebar labelnya (hitungan tidak pernah dipotong); lebih lebar dari daftar = digeser horizontal
-  seg: { width: '100%', fontVariantNumeric: 'tabular-nums' },
-  dataState: { marginInline: 'var(--split-x)', marginBlock: '0.75rem' },
-  maint: {
-    height: '100%',
-    overflowY: 'auto',
-    paddingInline: 'var(--split-x)',
-    paddingTop: { default: '1rem', [bp.sm]: '1.5rem' },
-    paddingBottom: { default: '1.5rem', [bp.sm]: '2rem' },
-  },
-  maintIn: { marginInline: 'auto', maxWidth: 1440 },
-  // Subjudul di luar PageHeader: PageHeader ringkas memotong subjudul di dua baris, padahal kalimatnya harus utuh
-  form: { maxWidth: '40rem' },
-})
 
 function toLocal(t: number) {
   const d = new Date(t - new Date(t).getTimezoneOffset() * 60_000)
@@ -165,7 +109,7 @@ function MaintForm() {
   const status = (msg?: string) => (msg ? { type: 'error' as const, message: msg } : undefined)
 
   return (
-    <form noValidate {...stylex.props(styles.col)} onSubmit={submit}>
+    <form noValidate className="flex flex-col gap-4" onSubmit={submit}>
       {failed.map((o) => <Notice key={o.id} status="error" title="Jadwal ditolak server" description={o.error ?? ''} />)}
 
       <FormLayout>
@@ -236,7 +180,7 @@ function MaintForm() {
         />
       </FormLayout>
 
-      <div {...stylex.props(styles.end)}>
+      <div className="flex justify-end">
         <Button size="sm" label="Jadwalkan" variant="primary" type="submit" />
       </div>
     </form>
@@ -278,7 +222,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       key: 'title',
       header: 'Judul',
       width: proportional(2),
-      renderCell: (w: MaintWindow) => <span data-pending={ops.find((o) => o.target === `maint:${w.id}`)?.status} {...stylex.props(fw.title, styles.fg)}>{w.title}</span>,
+      renderCell: (w: MaintWindow) => <span data-pending={ops.find((o) => o.target === `maint:${w.id}`)?.status} className="font-title text-fg">{w.title}</span>,
     },
     {
       key: 'scope',
@@ -286,8 +230,8 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       width: proportional(2),
       renderCell: (w: MaintWindow) => (
         <span>
-          <span {...stylex.props(styles.muted)}>{SCOPE[w.scope]}</span>
-          {w.scope !== 'all' && <span {...stylex.props(styles.fg)}>: {targetName(w)}</span>}
+          <span className="text-muted">{SCOPE[w.scope]}</span>
+          {w.scope !== 'all' && <span className="text-fg">: {targetName(w)}</span>}
         </span>
       ),
     },
@@ -295,13 +239,13 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       key: 'start',
       header: 'Mulai',
       width: pixel(128),
-      renderCell: (w: MaintWindow) => <time dateTime={new Date(w.start).toISOString()} {...stylex.props(t.caption, styles.time)}>{FMT(w.start)}</time>,
+      renderCell: (w: MaintWindow) => <time dateTime={new Date(w.start).toISOString()} className="text-caption tabular-nums whitespace-nowrap text-muted">{FMT(w.start)}</time>,
     },
     {
       key: 'end',
       header: 'Selesai',
       width: pixel(128),
-      renderCell: (w: MaintWindow) => <time dateTime={new Date(w.end).toISOString()} {...stylex.props(t.caption, styles.time)}>{FMT(w.end)}</time>,
+      renderCell: (w: MaintWindow) => <time dateTime={new Date(w.end).toISOString()} className="text-caption tabular-nums whitespace-nowrap text-muted">{FMT(w.end)}</time>,
     },
     {
       key: 'status',
@@ -310,10 +254,10 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
       renderCell: (w: MaintWindow) => {
         const live = w.start <= now
         return (
-          <span {...stylex.props(styles.state, t.caption)}>
+          <span className="inline-flex flex-wrap items-center gap-x-2 text-fg text-caption">
             <StatusDot variant={live ? 'warning' : 'neutral'} label={live ? 'Aktif' : 'Terjadwal'} />
             {live ? 'Aktif' : 'Terjadwal'}
-            {w.created_by && <span {...stylex.props(styles.muted)}>oleh {w.created_by}</span>}
+            {w.created_by && <span className="text-muted">oleh {w.created_by}</span>}
           </span>
         )
       },
@@ -334,11 +278,11 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
   const scheduledCount = windows.length - activeCount
 
   return (
-    <div {...stylex.props(styles.col)}>
+    <div className="flex flex-col gap-4">
       <Panel
         title="Jadwal pemeliharaan"
         subtitle="Selama jendela aktif, alarm perangkat tercakup diredam dan Telegram tidak dikirim."
-        meta={<Meta xstyle={styles.tab} items={[`${activeCount} aktif`, `${scheduledCount} terjadwal`]} />}
+        meta={<Meta className="tabular-nums" items={[`${activeCount} aktif`, `${scheduledCount} terjadwal`]} />}
       >
         {failed.map((o) => <Notice key={o.id} status="error" title="Gagal memperbarui pemeliharaan" description={o.error ?? ''} />)}
         {rows.length === 0 ? (
@@ -350,23 +294,23 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
           />
         ) : (
           // D5: tabel hanya bila wadah >= 48rem; di bawahnya baris bertumpuk
-          <div {...stylex.props(styles.box)}>
-            <div {...stylex.props(styles.wide)}>
+          <div className="@container">
+            <div className="hidden @3xl:block">
               <Table data={rows} columns={columns} idKey={(w) => String(w.id)} />
             </div>
-            <ul {...withClass('nm-divide-rule', stylex.props(styles.narrow))}>
+            <ul className="nm-divide-rule flex flex-col @3xl:hidden">
               {rows.map((w) => {
                 const live = w.start <= now
                 return (
-                  <li key={w.id} data-pending={ops.find((o) => o.target === `maint:${w.id}`)?.status} {...stylex.props(styles.li)}>
+                  <li key={w.id} data-pending={ops.find((o) => o.target === `maint:${w.id}`)?.status} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                     <ListRow
-                      xstyle={styles.grow}
+                      className="min-w-0 flex-1"
                       lead={<StatusDot variant={live ? 'warning' : 'neutral'} label={live ? 'Aktif' : 'Terjadwal'} />}
                       title={w.title}
                       meta={
                         <>
                           <Meta items={[live ? 'Aktif' : 'Terjadwal', w.scope === 'all' ? SCOPE.all : `${SCOPE[w.scope]}: ${targetName(w)}`, w.created_by && `oleh ${w.created_by}`]} />
-                          <Meta xstyle={styles.tab} items={[`${FMT(w.start)} s.d. ${FMT(w.end)}`]} />
+                          <Meta className="tabular-nums" items={[`${FMT(w.start)} s.d. ${FMT(w.end)}`]} />
                         </>
                       }
                     />
@@ -381,7 +325,7 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
 
       {edit && (
         <Panel title="Buat jendela pemeliharaan" subtitle="Durasi maksimal 7 hari">
-          <div {...stylex.props(styles.form)}><MaintForm /></div>
+          <div className="max-w-160"><MaintForm /></div>
         </Panel>
       )}
     </div>
@@ -524,7 +468,7 @@ export default function Alarms({ id }: { id?: string }) {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: selectedId !== null ? `/alarm${search}` : undefined }, ...(selectedId !== null ? [{ label: `Alarm #${selectedId}` }] : [])]} bleed="split">
-      <div {...stylex.props(styles.page)}>
+      <div className="flex min-h-0 flex-col lg:h-full">
         {/* Pita di luar SplitPane agar TabList tetap terpasang lintas tab (garis tab meluncur). Layar sempit dengan detail terbuka: seluruh tinggi untuk detail. */}
         <SplitBand hideNarrow={selectedId !== null}>
           <PageHeader
@@ -561,8 +505,8 @@ export default function Alarms({ id }: { id?: string }) {
 
           {/* Di bawah sm ketiga tab muat tanpa gulir: token jarak tab (padding dan inset garis) dirapatkan lokal */}
           {/* M4: bila tab tetap tidak muat (layar sempit), tab bisa digeser horizontal, tidak terpotong */}
-          <div {...stylex.props(styles.scroll)}>
-          <TabList role="tablist" aria-label="Tampilan alarm" value={tab} onChange={(v) => onTab(v as AlarmTab)} xstyle={[styles.tabs, tabsReady ? u.fadeIn : styles.hidden]}>
+          <div className="-mx-1 overflow-x-auto px-1 scrollbar-none">
+          <TabList role="tablist" aria-label="Tampilan alarm" value={tab} onChange={(v) => onTab(v as AlarmTab)} className={cn('w-max min-w-full', tabsReady ? 'fade-in' : 'invisible')}>
             <Tab value="aktif" panelId="alarm-tabpanel" label="Aktif" endContent={counts.semua > 0 ? <Ticker value={counts.semua} /> : undefined} />
             <Tab value="riwayat" panelId="alarm-tabpanel" label="Riwayat" endContent={!doneLoading && done.length > 0 ? <Ticker value={done.length} /> : undefined} />
             <Tab value="maintenance" panelId="alarm-tabpanel" label="Pemeliharaan" endContent={windows.length > 0 ? <Ticker value={windows.length} /> : undefined} />
@@ -570,9 +514,9 @@ export default function Alarms({ id }: { id?: string }) {
           </div>
         </SplitBand>
 
-        <div role="tabpanel" id="alarm-tabpanel" aria-label={TAB_LABEL[tab]} {...stylex.props(styles.panel)}>
+        <div role="tabpanel" id="alarm-tabpanel" aria-label={TAB_LABEL[tab]} className="min-h-0 flex-1">
           {tab === 'aktif' && (
-            <div {...stylex.props(styles.full)}>
+            <div className="h-full">
               <AlarmSplit
                 {...split}
                 rows={filteredActive}
@@ -580,9 +524,9 @@ export default function Alarms({ id }: { id?: string }) {
                 scrollKey={`${statusFilter}|${q}`}
                 listHeader={
                   <>
-                    <div {...stylex.props(styles.head)}>
-                      <span {...stylex.props(t.body, fw.title, styles.fg)}>Alarm aktif</span>
-                      <span {...stylex.props(t.caption, styles.count)}><Ticker value={filteredActive.length} /> dari {active.length}</span>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-body font-title text-fg">Alarm aktif</span>
+                      <span className="text-caption tabular-nums text-muted"><Ticker value={filteredActive.length} /> dari {active.length}</span>
                     </div>
                     <TextInput
                       size="sm"
@@ -605,7 +549,7 @@ export default function Alarms({ id }: { id?: string }) {
                         chips={triageOptions.map(([v, word, n]) => ({ value: v, label: v === 'semua' ? word : `${word} ${n}` }))}
                       />
                     ) : (
-                      <SegmentedControl label="Filter status alarm" size="sm" layout="fill" xstyle={styles.seg} value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
+                      <SegmentedControl label="Filter status alarm" size="sm" layout="fill" className="w-full tabular-nums" value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
                         {triageOptions.map(([v, word, n]) => (
                           <SegmentedControlItem key={v} value={v} label={v === 'semua' || segWords ? word : `${word} ${n}`} aria-label={v === 'semua' ? word : `${word} ${n}`} />
                         ))}
@@ -618,7 +562,7 @@ export default function Alarms({ id }: { id?: string }) {
                   (!initTried && now === 0) || (doneLoading && done.length === 0 && tabsWait) ? (
                     <ListSkeleton label="Memuat daftar alarm aktif…" />
                   ) : !ok && now === 0 ? (
-                    <DataState label="alarm aktif" loading={false} error="Server tidak merespons permintaan /api/alarms" onRetry={() => void refreshAlarms()} xstyle={styles.dataState} skeleton={null} />
+                    <DataState label="alarm aktif" loading={false} error="Server tidak merespons permintaan /api/alarms" onRetry={() => void refreshAlarms()} className="mx-split my-3" skeleton={null} />
                   ) : null
                 }
                 empty={
@@ -644,15 +588,15 @@ export default function Alarms({ id }: { id?: string }) {
           )}
 
           {tab === 'riwayat' && (
-            <div {...stylex.props(styles.full)}>
+            <div className="h-full">
               <AlarmSplit
                 {...split}
                 rows={filteredDone}
                 listHeader={
                   <>
-                    <div {...stylex.props(styles.head)}>
-                      <span {...stylex.props(t.body, fw.title, styles.fg)}>Riwayat alarm</span>
-                      <span {...stylex.props(t.caption, styles.count)}>100 terakhir</span>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-body font-title text-fg">Riwayat alarm</span>
+                      <span className="text-caption tabular-nums text-muted">100 terakhir</span>
                     </div>
                     <TextInput
                       size="sm"
@@ -670,7 +614,7 @@ export default function Alarms({ id }: { id?: string }) {
                 listState={
                   // Satu pola galat/batas waktu (DataState): kerangka tidak menunggu tanpa akhir
                   doneLoading || doneError ? (
-                    <DataState label="riwayat alarm" loading={doneLoading} error={doneError} onRetry={() => void loadDone()} xstyle={styles.dataState} skeleton={<ListSkeleton label="Memuat riwayat alarm…" />} />
+                    <DataState label="riwayat alarm" loading={doneLoading} error={doneError} onRetry={() => void loadDone()} className="mx-split my-3" skeleton={<ListSkeleton label="Memuat riwayat alarm…" />} />
                   ) : null
                 }
                 empty={
@@ -690,8 +634,8 @@ export default function Alarms({ id }: { id?: string }) {
           )}
 
           {tab === 'maintenance' && (
-            <div {...stylex.props(styles.maint)}>
-              <div {...stylex.props(styles.maintIn)}><MaintenanceTab edit={edit} now={now} /></div>
+            <div className="h-full overflow-y-auto px-split pt-4 pb-6 sm:pt-6 sm:pb-8">
+              <div className="mx-auto max-w-360"><MaintenanceTab edit={edit} now={now} /></div>
             </div>
           )}
         </div>

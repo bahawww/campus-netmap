@@ -34,87 +34,18 @@ import { DataState } from '../components/DataState'
 import { toast } from '../toast'
 import { Panel, RouterLink, StatusText, type Tone } from '../components/Panel'
 import { Notice } from '../components/Notice'
-import { Button } from '@astryxdesign/core/Button'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { Skeleton } from '@astryxdesign/core/Skeleton'
-import { Table } from '@astryxdesign/core/Table'
-import { Text } from '@astryxdesign/core/Text'
 import { num, pct, relTime, unit, THIN_SP, NONE } from '../format'
 import { flatNote, hhmm } from '../availNote'
 import { Meta, Ticker } from '../components/Row'
-import { GroupList, GroupRow, KpiTiles, dash } from './dashUi'
+import { GroupList, GroupRow, KpiTiles } from './dashUi'
 import { STATE_LABEL, type BState } from '../overview'
 import { STATUS_LABEL } from '../labels'
 import { useOverview } from '../overviewHooks'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { enterDelay } from '../formwork/styles'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c } from '../styles/app.stylex'
-import { fw, t, u, withClass } from '../styles/ui'
-
-const styles = stylex.create({
-  page: { display: 'flex', flexDirection: 'column', gap: { default: '1rem', [bp.sm]: '1.5rem' }, maxWidth: 1440, marginInline: 'auto', color: c.fg },
-  shrink0: { flexShrink: 0 },
-  // Ponsel: SubSwitch di y yang sama dengan pita Laporan (jarak 12 ke judul dan ke isi, bukan 24)
-  // lg+: SubSwitch tersembunyi, bungkusnya ikut hilang supaya tidak menambah gap 2rem di kolom page
-  subTight: { marginBlock: { default: '-0.25rem', [bp.sm]: 0 }, display: { default: 'block', [bp.lg]: 'none' } },
-  muted: { color: c.muted },
-  tabular: { fontVariantNumeric: 'tabular-nums' },
-  grow: { minWidth: 0, flex: 1 },
-  col: { display: 'flex', flexDirection: 'column' },
-  grid: { display: 'grid', alignItems: 'stretch', gap: { default: '0.75rem', [bp.sm]: '1.5rem' }, gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.xl]: 'repeat(12, minmax(0, 1fr))' } },
-  span7: { gridColumn: { default: null, [bp.xl]: 'span 7 / span 7' } },
-  span5: { gridColumn: { default: null, [bp.xl]: 'span 5 / span 5' } },
-  chart: { display: 'flex', flexDirection: 'column', flexGrow: 1, gap: '0.5rem' }, // grafik mengisi kartu setinggi tetangganya
-  wide: { display: { default: 'none', '@container (width >= 48rem)': 'block' } },
-  narrow: { display: { default: 'flex', '@container (width >= 48rem)': 'none' }, flexDirection: 'column' },
-  cell: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  time: { fontVariantNumeric: 'tabular-nums', color: c.subtle },
-  scroll: { maxHeight: '20rem', overflowY: 'auto' },
-  alertItem: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '0.75rem',
-    paddingTop: { default: '0.75rem', ':first-child': 0 },
-    paddingBottom: { default: '0.75rem', ':nth-last-child(1)': 0 },
-  },
-  alertMain: { display: 'flex', minWidth: 0, flex: 1, alignItems: 'flex-start', gap: '0.75rem' },
-  alertName: { overflowWrap: 'anywhere', color: c.fg },
-  wrap: { minWidth: 0, overflowWrap: 'anywhere' },
-  stack3: { display: 'flex', flexDirection: 'column', gap: '0.75rem' },
-  h3: { marginBottom: '0.5rem', color: c.fg },
-  unmatched: { maxHeight: '9rem', overflowY: 'auto' },
-  unmatchedItem: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', minHeight: '2.75rem', paddingBlock: '0.5rem' },
-  mono: { flexShrink: 0, fontFamily: 'var(--font-mono)', color: c.muted },
-  // Garis rambut di atas setiap baris; clip-path memangkas 1px teratas sehingga baris pertama tiap kolom tanpa garis
-  bldGrid: {
-    display: 'grid',
-    columnGap: '1.5rem',
-    clipPath: 'inset(1px 0 0 0)',
-    marginTop: -1,
-    marginInline: '-0.5rem', // inset sama dengan GroupList: titik dan garis segaris dengan daftar lain di halaman
-    gridTemplateColumns: {
-      default: 'repeat(1, minmax(0, 1fr))',
-      '@container (32rem <= width < 56rem)': 'repeat(2, minmax(0, 1fr))',
-      '@container (width >= 56rem)': 'repeat(3, minmax(0, 1fr))',
-    },
-  },
-  foot: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem', paddingTop: '0.75rem', color: c.subtle },
-  footLink: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.25rem',
-    minHeight: { default: null, [bp.maxLg]: '2.75rem' },
-    color: c.accent,
-    textDecorationLine: { default: null, ':hover': { default: null, [bp.hover]: 'underline' } },
-  },
-  loading: { marginInline: 'auto', width: '100%', maxWidth: '28rem' },
-})
+import { u } from '../styles/ui'
+import { cn } from '../ui/cn'
+import { Button, EmptyState, IconButton, SegmentedControl, SegmentedControlItem, Skeleton, StatusDot, Table, Text } from '../ui'
 
 type ChartMode = 'avail' | 'rtt'
 type EventFilter = 'semua' | 'down' | 'up'
@@ -288,7 +219,7 @@ function Monitoring({ data }: { data: Data }) {
       variant="secondary"
       size="md"
       isLoading={busy}
-      icon={<Download aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />}
+      icon={<Download aria-hidden="true" size={16} className="shrink-0" />}
       onClick={runExport}
     />
   )
@@ -339,7 +270,7 @@ function Monitoring({ data }: { data: Data }) {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]} >
-      <div {...stylex.props(styles.page, t.body)}>
+      <div className="flex flex-col gap-4 max-w-360 mx-auto text-fg sm:gap-6 text-body">
         {/* Satu aksi sekunder per area: tautan ke alarm dan perangkat ada di kartu masing-masing, bukan di header */}
         <PageHeader
           title="Pemantauan telemetri"
@@ -347,7 +278,7 @@ function Monitoring({ data }: { data: Data }) {
           stack
           actions={exportBtn} // sejajar judul; di ponsel melipat ke baris di bawah judul bila sempit
         />
-        <div {...stylex.props(styles.subTight)}><SubSwitch /></div>
+        <div className="-my-1 block sm:my-0 lg:hidden"><SubSwitch /></div>
 
         {staleMsg && (
           <div role="alert">
@@ -359,9 +290,9 @@ function Monitoring({ data }: { data: Data }) {
         <KpiTiles items={stats4} label="Ringkasan telemetri" />
 
         {/* Baris 1: Grafik telemetri 7 col + Perangkat down berdampak 5 col, berdampingan baru di xl (D8) */}
-        <div {...stylex.props(styles.grid)}>
+        <div className="grid items-stretch gap-3 grid-cols-1 sm:gap-6 xl:grid-cols-12">
           <Panel
-            xstyle={[dash.card, styles.span7] as unknown as stylex.StyleXStyles}
+            className="rounded-card shadow-1 xl:col-span-7"
             title={mode === 'avail' ? 'Ketersediaan jaringan' : 'Latensi jaringan'}
             subtitle={mode === 'avail' ? 'Persen hasil ping normal per jam, 24 jam terakhir' : 'Rata-rata RTT (ms) per jam, 24 jam terakhir'}
             meta={
@@ -372,7 +303,7 @@ function Monitoring({ data }: { data: Data }) {
             }
             footer={
               <Meta
-                xstyle={styles.tabular}
+                className="tabular-nums"
                 items={[
                   mode === 'avail'
                     ? (worst ? `Terendah ${pctOf(worst.up / worst.n)} pukul ${hhmm(worst.t)}` : 'Belum ada data')
@@ -391,7 +322,7 @@ function Monitoring({ data }: { data: Data }) {
                 onRetry={() => { loadTelemetry() }}
               />
             ) : (
-              <div {...stylex.props(styles.chart, u.fadeIn)}>
+              <div className="flex flex-col grow gap-2 fade-in">
                 {flat && <Text type="supporting" color="secondary" hasTabularNumbers>{flat}</Text>}
                 <AreaChart
                   fill
@@ -414,7 +345,7 @@ function Monitoring({ data }: { data: Data }) {
           </Panel>
 
           <Panel
-            xstyle={[dash.card, styles.span5] as unknown as stylex.StyleXStyles}
+            className="rounded-card shadow-1 xl:col-span-5"
             title="Perangkat tidak merespons"
             subtitle="Diurutkan menurut jumlah perangkat terdampak"
             meta={<Text type="supporting" color="secondary" hasTabularNumbers><Ticker value={downDevices.length} /> mati</Text>}
@@ -425,7 +356,7 @@ function Monitoring({ data }: { data: Data }) {
                 size="sm"
                 href="/alarm"
                 as={RouterLink}
-                endContent={<ArrowRight aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />}
+                endContent={<ArrowRight aria-hidden="true" size={16} className="shrink-0" />}
               />
             }
           >
@@ -457,7 +388,7 @@ function Monitoring({ data }: { data: Data }) {
                           label={`Buka ${d.name} di peta`}
                           variant="ghost"
                           size="sm"
-                          icon={<MapPin aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />}
+                          icon={<MapPin aria-hidden="true" size={16} className="shrink-0" />}
                           onClick={() => openMap(d)}
                         />
                       }
@@ -470,9 +401,9 @@ function Monitoring({ data }: { data: Data }) {
         </div>
 
         {/* Baris 2: Pola topologi 6 col + Kejadian terbaru 6 col (selalu seimbang tanpa sel yatim) */}
-        <div {...stylex.props(styles.grid)}>
+        <div className="grid items-stretch gap-3 grid-cols-1 sm:gap-6 xl:grid-cols-12">
           <Panel
-            xstyle={[dash.card, styles.span7] as unknown as stylex.StyleXStyles}
+            className="rounded-card shadow-1 xl:col-span-7"
             footer={
               patterns.length > PATTERNS_SHOWN ? (
                 <Button
@@ -494,14 +425,14 @@ function Monitoring({ data }: { data: Data }) {
             ) : (
               <>
                 {/* Tabel hanya bila panel >= 48rem (D5); di bawahnya baris daftar supaya kolom tidak membungkus tak rata */}
-                <div {...stylex.props(styles.wide)}>
+                <div className="hidden @3xl:block">
                   <Table
                     data={shownPatterns}
                     idKey={({ p }) => p.id}
                     density="compact"
                     columns={[
                       { key: 'pola', header: 'Pola', renderCell: ({ p }) => <Text type="body" weight="semibold">{KIND_NAME[p.kind]}</Text> },
-                      { key: 'anggota', header: 'Anggota', renderCell: ({ p }) => <span {...stylex.props(styles.cell, t.caption, styles.muted)} title={describe(p)}>{describe(p)}</span> },
+                      { key: 'anggota', header: 'Anggota', renderCell: ({ p }) => <span className="block overflow-hidden text-ellipsis whitespace-nowrap text-caption text-muted" title={describe(p)}>{describe(p)}</span> },
                       {
                         key: 'kesehatan',
                         header: 'Kesehatan',
@@ -513,7 +444,7 @@ function Monitoring({ data }: { data: Data }) {
                     ]}
                   />
                 </div>
-                <div {...stylex.props(styles.narrow)}>
+                <div className="flex flex-col @3xl:hidden">
                   <GroupList label="Daftar pola topologi">
                     {shownPatterns.map(({ p, h }, i) => {
                       const hb = HEALTH_TONE[h.health]
@@ -536,7 +467,7 @@ function Monitoring({ data }: { data: Data }) {
           </Panel>
 
           <Panel
-            xstyle={[dash.card, styles.span5] as unknown as stylex.StyleXStyles}
+            className="rounded-card shadow-1 xl:col-span-5"
             title="Kejadian status terbaru"
             subtitle="30 kejadian terakhir sesi server ini"
             meta={
@@ -565,7 +496,7 @@ function Monitoring({ data }: { data: Data }) {
                     />
                   )}
                   {events.length > 0 && (
-                    <Button label="Ekspor CSV" size="sm" variant="ghost" icon={<Download aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />} onClick={() => exportEventsCsv(events)} />
+                    <Button label="Ekspor CSV" size="sm" variant="ghost" icon={<Download aria-hidden="true" size={16} className="shrink-0" />} onClick={() => exportEventsCsv(events)} />
                   )}
                 </>
               ) : undefined
@@ -587,12 +518,12 @@ function Monitoring({ data }: { data: Data }) {
                     <GroupRow
                       key={`${e.t}-${e.id}-${i}`}
                       first={i === 0}
-                      xstyle={extra && u.enter}
+                      xstyle={extra && u.enter} // transisi Fase 4: hapus xstyle (GroupRow di dashUi.tsx belum punya className)
                       style={extra ? enterDelay(i - EVENTS_SHOWN) : undefined}
                       lead={<StatusDot variant={up ? 'success' : 'error'} label={up ? 'Pulih' : 'Mati'} />}
                       title={`${e.name} ${up ? 'kembali normal' : 'tidak merespons'}`}
                       meta={d ? bName(d.building) : undefined}
-                      trail={<time dateTime={new Date(e.t).toISOString()} title={hhmm(e.t)} {...stylex.props(styles.time)}>{relTime(e.t)}</time>}
+                      trail={<time dateTime={new Date(e.t).toISOString()} title={hhmm(e.t)} className="tabular-nums text-subtle">{relTime(e.t)}</time>}
                       href={d ? devicePath(d.id) : undefined}
                     />
                   )
@@ -604,9 +535,9 @@ function Monitoring({ data }: { data: Data }) {
 
         {/* Baris 3 (kondisional LibreNMS): Alert 7 col + Pencocokan 5 col */}
         {L && (
-          <div {...stylex.props(styles.grid)}>
+          <div className="grid items-stretch gap-3 grid-cols-1 sm:gap-6 xl:grid-cols-12">
             <Panel
-              xstyle={[dash.card, styles.span7] as unknown as stylex.StyleXStyles}
+              className="rounded-card shadow-1 xl:col-span-7"
               title="Alert LibreNMS"
               subtitle={`${num(lAlerts.length)} alert aktif dari server LibreNMS`}
               meta={
@@ -617,24 +548,24 @@ function Monitoring({ data }: { data: Data }) {
                   href={`${L.url}/alerts`}
                   target="_blank"
                   rel="noreferrer"
-                  icon={<ExternalLink aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />}
+                  icon={<ExternalLink aria-hidden="true" size={16} className="shrink-0" />}
                 />
               }
             >
               {!lAlerts.length ? (
                 <EmptyState icon={<EmptyFigure name="Dish" label="Dish: tidak ada alert LibreNMS" />} isCompact title="Tidak ada alert LibreNMS" description="Semua rule alert pada server LibreNMS berada dalam keadaan normal." />
               ) : (
-                <div tabIndex={0} role="region" aria-label="Daftar alert LibreNMS" {...stylex.props(styles.scroll)}>
-                  <ul {...withClass('nm-divide-rule', stylex.props(styles.col))}>
+                <div tabIndex={0} role="region" aria-label="Daftar alert LibreNMS" className="max-h-80 overflow-y-auto">
+                  <ul className={cn('nm-divide-rule', 'flex flex-col')}>
                     {lAlerts.map((a) => {
                       const d = a.netmap ? devs.find((x) => x.id === a.netmap) : undefined
                       return (
-                        <li key={a.id} {...stylex.props(styles.alertItem)}>
-                          <div {...stylex.props(styles.alertMain)}>
+                        <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 pt-3 pb-3 first:pt-0 last:pb-0">
+                          <div className="flex min-w-0 flex-1 items-start gap-3">
                             <StatusText tone={SEV_TONE[a.severity] ?? 'neutral'} label={SEV_LABEL[a.severity] ?? a.severity} />
-                            <div {...stylex.props(styles.grow)}>
-                              <div {...stylex.props(styles.alertName, fw.title)}>{a.name}</div>
-                              <div {...stylex.props(styles.wrap, t.caption, styles.muted)}>
+                            <div className="min-w-0 flex-1">
+                              <div className="wrap-anywhere text-fg font-title">{a.name}</div>
+                              <div className="min-w-0 wrap-anywhere text-caption text-muted">
                                 {d?.name ?? a.hostname}{d ? '' : ' (belum di peta)'}, {a.timestamp}
                               </div>
                             </div>
@@ -649,7 +580,7 @@ function Monitoring({ data }: { data: Data }) {
             </Panel>
 
             <Panel
-              xstyle={[dash.card, styles.span5] as unknown as stylex.StyleXStyles}
+              className="rounded-card shadow-1 xl:col-span-5"
               title="Pencocokan LibreNMS"
               subtitle="Dicocokkan lewat kolom LibreNMS, IP, atau sysName/hostname"
               meta={<Text type="supporting" color="secondary" hasTabularNumbers>{num(lMatched)} dari {num(devs.length)} cocok</Text>}
@@ -657,15 +588,15 @@ function Monitoring({ data }: { data: Data }) {
               {!L.unmatchedLnms.length && !L.unmatchedNet.length ? (
                 <EmptyState icon={<EmptyFigure name="Patch" label="Patch: semua perangkat cocok" />} isCompact title="Semua perangkat cocok" description="Seluruh perangkat peta dan LibreNMS telah terhubung." />
               ) : (
-                <div {...stylex.props(styles.stack3)}>
+                <div className="flex flex-col gap-3">
                   {L.unmatchedLnms.length > 0 && (
                     <div>
-                      <h3 {...stylex.props(styles.h3, t.caption, fw.title)}>Di LibreNMS, belum di peta ({num(L.unmatchedLnms.length)})</h3>
-                      <ul {...withClass('nm-divide-rule', stylex.props(styles.unmatched))}>
+                      <h3 className="mb-2 text-fg text-caption font-title">Di LibreNMS, belum di peta ({num(L.unmatchedLnms.length)})</h3>
+                      <ul className={cn('nm-divide-rule', 'max-h-36 overflow-y-auto')}>
                         {L.unmatchedLnms.map((d) => (
-                          <li key={d.device_id} {...stylex.props(styles.unmatchedItem)}>
-                            <span {...stylex.props(styles.wrap, t.caption)}>{d.sysName || d.hostname}</span>
-                            <span {...stylex.props(styles.mono, t.caption)}>{d.ip ?? NONE}</span>
+                          <li key={d.device_id} className="flex items-center justify-between gap-2 min-h-11 py-2">
+                            <span className="min-w-0 wrap-anywhere text-caption">{d.sysName || d.hostname}</span>
+                            <span className="shrink-0 font-mono text-muted text-caption">{d.ip ?? NONE}</span>
                           </li>
                         ))}
                       </ul>
@@ -673,14 +604,14 @@ function Monitoring({ data }: { data: Data }) {
                   )}
                   {L.unmatchedNet.length > 0 && (
                     <div>
-                      <h3 {...stylex.props(styles.h3, t.caption, fw.title)}>Di peta, belum ada di LibreNMS ({num(L.unmatchedNet.length)})</h3>
-                      <ul {...withClass('nm-divide-rule', stylex.props(styles.unmatched))}>
+                      <h3 className="mb-2 text-fg text-caption font-title">Di peta, belum ada di LibreNMS ({num(L.unmatchedNet.length)})</h3>
+                      <ul className={cn('nm-divide-rule', 'max-h-36 overflow-y-auto')}>
                         {L.unmatchedNet.map((id) => {
                           const d = devs.find((x) => x.id === id)
                           return d ? (
-                            <li key={id} {...stylex.props(styles.unmatchedItem)}>
-                              <span {...stylex.props(styles.wrap, t.caption)}>{d.name}</span>
-                              <span {...stylex.props(styles.mono, t.caption)}>{d.ip || 'tanpa IP'}</span>
+                            <li key={id} className="flex items-center justify-between gap-2 min-h-11 py-2">
+                              <span className="min-w-0 wrap-anywhere text-caption">{d.name}</span>
+                              <span className="shrink-0 font-mono text-muted text-caption">{d.ip || 'tanpa IP'}</span>
                             </li>
                           ) : null
                         })}
@@ -698,7 +629,7 @@ function Monitoring({ data }: { data: Data }) {
 
         {/* Baris bawah penuh: Ringkasan per gedung (tanpa sel bento yatim) */}
         <Panel
-          xstyle={dash.card}
+          className="rounded-card shadow-1"
           title="Status per gedung"
           subtitle="Klik gedung untuk membuka fokus area pada peta Digital Twin"
           meta={<Button label="Tabel perangkat" variant="secondary" size="sm" href="/perangkat" as={RouterLink} />}
@@ -706,7 +637,7 @@ function Monitoring({ data }: { data: Data }) {
           {!perBuilding.length ? (
             <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />} isCompact title="Belum ada perangkat" description="Tambahkan gedung dan perangkat pada peta Digital Twin." />
           ) : (
-            <ul aria-label="Status per gedung" {...stylex.props(styles.bldGrid)}>
+            <ul aria-label="Status per gedung" className="-mx-2 -mt-px grid grid-cols-1 gap-x-6 @lg:grid-cols-2 @4xl:grid-cols-3" style={{ clipPath: 'inset(1px 0 0 0)' }}>
               {perBuilding.map((b) => (
                 <GroupRow
                   key={b.id}
@@ -721,7 +652,7 @@ function Monitoring({ data }: { data: Data }) {
           )}
         </Panel>
 
-        <p {...stylex.props(u.ruleT, styles.foot, t.caption)}>
+        <p className="rule-t flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 text-subtle text-caption">
           <span>
             Sumber status: {SOURCE_NAME[source]}
             {seen && source !== 'server' ? `, data terakhir ${fmtAgo(seen)} lalu` : ''}. Status diperbarui tiap 10 dtk, telemetri tiap 30 dtk.
@@ -731,10 +662,10 @@ function Monitoring({ data }: { data: Data }) {
               href={L.url}
               target="_blank"
               rel="noreferrer"
-              {...stylex.props(styles.footLink, fw.title)}
+              className="inline-flex items-center gap-1 text-accent max-lg:min-h-11 hover:underline font-title"
             >
               Buka dashboard LibreNMS
-              <ExternalLink aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />
+              <ExternalLink aria-hidden="true" size={16} className="shrink-0" />
             </a>
           )}
         </p>
@@ -751,20 +682,20 @@ export default function MonitoringPage() {
   // H18: judul halaman tetap tampil selama memuat; blok data memakai DataState (batas 10 dtk, Coba lagi)
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]}>
-      <div {...stylex.props(styles.page, t.body)}>
+      <div className="flex flex-col gap-4 max-w-360 mx-auto text-fg sm:gap-6 text-body">
         <PageHeader
           title="Pemantauan telemetri"
           subtitle="Telemetri ping/RTT per jam, pola kesehatan topologi, dan sinkronisasi NMS."
           stack
-          actions={<Button label="Ekspor Excel" variant="secondary" size="md" isDisabled icon={<Download aria-hidden="true" size={16} {...stylex.props(styles.shrink0)} />} />}
+          actions={<Button label="Ekspor Excel" variant="secondary" size="md" isDisabled icon={<Download aria-hidden="true" size={16} className="shrink-0" />} />}
         />
-        <div {...stylex.props(styles.subTight)}><SubSwitch /></div>
+        <div className="-my-1 block sm:my-0 lg:hidden"><SubSwitch /></div>
         <DataState
           label="data perangkat"
           loading
           error={error}
           onRetry={retryData}
-          xstyle={styles.loading}
+          className="mx-auto w-full max-w-112"
           skeleton={<MonitoringSkeleton />}
         />
       </div>
