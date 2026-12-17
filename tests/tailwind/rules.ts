@@ -8,7 +8,8 @@ export interface Rule { id: number; title: string; check(files: SourceFile[]): s
 /** Nilai arbitrer yang diizinkan persis (token utuh). Kosong: belum ada kebutuhan. */
 export const ARBITRARY_ALLOW: string[] = []
 /** Kelas jarak pecahan yang diizinkan (koreksi optik 1-2 px). Kosong: tidak ada yang lolos. */
-export const OPTICAL_ALLOW: string[] = []
+// 2 px koreksi optik (design-rules §6): lintasan SegmentedControl (padding 2px Astryx lama) dan jarak judul-deskripsi Notice (0.125rem lama)
+export const OPTICAL_ALLOW: string[] = ['p-0.5', 'gap-0.5']
 
 // Warna tema (docs/design-rules.md §4 dan token Tailwind netmap).
 const COLOR_EXACT = new Set([

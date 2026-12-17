@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { textOn } from '../src/ui'
+import { textOn } from '../src/textOn'
 
 // Kontras WCAG antara dua warna hex 6 digit
 const lum = (h: string) => [0, 2, 4].map((i) => { const c = parseInt(h.slice(1 + i, 3 + i), 16) / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0)

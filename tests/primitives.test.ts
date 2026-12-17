@@ -4,15 +4,14 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { durations } from '../src/formwork/motionTokens'
 import { ConfirmAction } from '../src/components/ConfirmAction'
-import { cx } from '../src/ui'
+import { cx } from '../src/cx'
 import * as formworkStyles from '../src/formwork/styles'
-import * as legacyUi from '../src/ui'
 
 // src/components/ui/ sudah dihapus (M10a): cakupan pindah ke bridgeFiles dan primitif baru di src/components/
 
 const bridgeFiles = [
   ['src/formwork/styles.ts', readFileSync(new URL('../src/formwork/styles.ts', import.meta.url), 'utf8')],
-  ['src/ui.ts', readFileSync(new URL('../src/ui.ts', import.meta.url), 'utf8')],
+  ['src/textOn.ts', readFileSync(new URL('../src/textOn.ts', import.meta.url), 'utf8')],
   ['src/cx.ts', readFileSync(new URL('../src/cx.ts', import.meta.url), 'utf8')],
   ['src/toast.tsx', readFileSync(new URL('../src/toast.tsx', import.meta.url), 'utf8')],
   ['src/components/PageHeader.tsx', readFileSync(new URL('../src/components/PageHeader.tsx', import.meta.url), 'utf8')],
@@ -26,10 +25,9 @@ const ALL_PRIMITIVE_FILES = [
   ...bridgeFiles,
 ]
 
-describe('kontrak kelas isian native & helper jembatan (src/ui.ts)', () => {
+describe('kontrak kelas isian native & helper jembatan (src/cx.ts)', () => {
   it('cx membuang nilai falsy dan menggabungkan kelas dengan spasi', () => {
     expect(cx('a', false, null, undefined, 0, 'b')).toBe('a b')
-    expect(legacyUi.cx).toBe(cx)
   })
 })
 
@@ -42,7 +40,7 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
     ['kelas slop (backdrop-blur/rounded-2xl/shadow-xs/shadow-2xl/transition-all)', /\b(?:backdrop-blur|rounded-2xl|shadow-xs|shadow-2xl|transition-all)\b/],
   ]
 
-  it('tidak ada kelas/token terlarang di src/components/ui/*, formwork/styles.ts, src/ui.ts, src/cx.ts, src/toast.tsx, dan primitif yang dipindah ke src/components/', () => {
+  it('tidak ada kelas/token terlarang di src/components/ui/*, formwork/styles.ts, src/textOn.ts, src/cx.ts, src/toast.tsx, dan primitif yang dipindah ke src/components/', () => {
     const hits: string[] = []
     for (const [file, src] of ALL_PRIMITIVE_FILES) {
       const codeOnly = src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')

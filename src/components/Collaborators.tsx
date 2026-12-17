@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex'
 import { Marker } from 'react-map-gl/maplibre'
 import { usePeers } from '../collab'
 import { useMapStore } from '../store'
-import { textOn } from '../ui'
+import { textOn } from '../textOn'
 import { r } from '../styles/app.stylex'
 import { fw, t } from '../styles/ui'
 

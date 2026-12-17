@@ -13,7 +13,8 @@ const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => {
   const p = join(dir, f)
   return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx|css)$/.test(f) ? [p] : []
 })
-const SRC = walk('src').map((p) => [p, readFileSync(p, 'utf8')] as const)
+// src/ui/ (primitif Tailwind) dijaga tests/tailwind dengan token radius tema baru
+const SRC = walk('src').filter((p) => !p.startsWith('src/ui/')).map((p) => [p, readFileSync(p, 'utf8')] as const)
 const TOKEN = /(?<![\w-])rounded(?:-[\w[\]./%-]*)?(?!\w)/g
 const isComment = (line: string) => /^\s*(\/\/|\/\*|\*)/.test(line)
 const INTERACTIVE = /<(button|a|input|select)[\s>]|\b(buttonCls|iconButtonCls)\b/

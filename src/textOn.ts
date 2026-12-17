@@ -1,8 +1,3 @@
-// Helper jembatan: cx untuk kelas global nm-*, textOn untuk warna teks di atas warna bebas pengguna.
-import { cx } from './cx'
-
-export { cx }
-
 // Warna teks yang terbaca di atas warna latar bebas (warna pengguna): hitam atau putih, mana yang kontrasnya lebih tinggi (luminans relatif WCAG)
 export const textOn = (hex: string) => {
   const m = /^#([0-9a-f]{6})$/i.exec(hex)

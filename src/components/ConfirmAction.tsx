@@ -4,7 +4,7 @@ import { IconButton } from '@astryxdesign/core/IconButton'
 import * as stylex from '@stylexjs/stylex'
 import { c, r } from '../styles/app.stylex'
 import { t, fw, u, withClass } from '../styles/ui'
-import { cx } from '../ui'
+import { cx } from '../cx'
 
 export interface ConfirmActionProps {
   /** Teks tombol pemicu (juga aria-label bila iconOnly). Opsional bila mode terkontrol (`open`). */
