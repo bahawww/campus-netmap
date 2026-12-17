@@ -107,7 +107,8 @@ describe('ListRow', () => {
     const { container } = render(<ListRow lead={<i />} leadWidth="5rem" title="Switch 7" trail="12 ms" trailSub="latensi" />)
     const row = container.firstElementChild as HTMLElement
     const bare = render(<ListRow title="Bare" />).container.firstElementChild
-    expect(row.className).not.toBe(bare?.className) // kolom lead + trail berbeda dari kolom tunggal
+    expect(row.style.gridTemplateColumns).not.toBe((bare as HTMLElement).style.gridTemplateColumns) // kolom lead + trail berbeda dari kolom tunggal
+    expect(row.style.gridTemplateColumns).toBe('var(--lead) minmax(0,1fr) auto')
     expect(row.style.getPropertyValue('--lead')).toBe('5rem')
     expect(screen.getByText('Switch 7').getAttribute('title')).toBe('Switch 7')
     expect(screen.getByText('latensi')).toBeTruthy()

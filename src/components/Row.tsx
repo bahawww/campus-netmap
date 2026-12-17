@@ -2,8 +2,6 @@
 // supaya badge, judul, dan angka di satu daftar mulai di x yang sama.
 import { Fragment, useState, type ButtonHTMLAttributes, type CSSProperties, type ElementType, type HTMLAttributes, type ReactNode } from 'react'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c } from '../styles/app.stylex'
-import { t, u, withClass } from '../styles/ui'
 import { num } from '../format'
 import { cn } from '../ui/cn'
 
@@ -11,15 +9,16 @@ import { cn } from '../ui/cn'
 // yang terpotong dengan title (lastTitle, atau teksnya sendiri bila string). Pemisah sebelum item terakhir adalah teks semu
 // (meta-sep) di dalam elemen yang terpotong: bila baris terlalu sempit, item dan titiknya hilang bersama, tanpa · menggantung.
 // wrapNarrow: di ponsel (< 40rem) item boleh menyusut dan berganti baris (lokasi perangkat dua baris, M7).
-export function Meta({ items, lastTitle, wrapNarrow, className, xstyle }: { items: readonly ReactNode[]; lastTitle?: string; wrapNarrow?: boolean; className?: string; xstyle?: stylex.StyleXStyles }) {
+export function Meta({ items, lastTitle, wrapNarrow, className, xstyle }: { items: readonly ReactNode[]; lastTitle?: string; wrapNarrow?: boolean; className?: string; xstyle?: stylex.StyleXStyles /* transisi Fase 4: hapus xstyle */ }) {
+  const sx = stylex.props(xstyle)
   // Angka 0 sengaja ikut dibuang (pola `n && '…'`): meta "0 alarm" tidak berguna di baris
   const shown = items.filter((x) => x !== null && x !== undefined && x !== false && x !== '' && x !== 0)
   return (
-    <span {...withClass(className, stylex.props(s.meta, t.caption, xstyle))}>
+    <span className={cn('flex min-w-0 items-center text-muted text-caption', className, sx.className)} style={sx.style}>
       {shown.map((item, i) => {
         const last = i === shown.length - 1
         return last ? (
-          <span key={i} {...stylex.props(s.minW0, u.truncate, i > 0 && u.metaSep, wrapNarrow && s.narrowLast)} title={lastTitle ?? (typeof item === 'string' ? item : undefined)}>
+          <span key={i} className={cn('min-w-0 truncate', i > 0 && 'meta-sep', wrapNarrow && 'max-sm:whitespace-normal')} title={lastTitle ?? (typeof item === 'string' ? item : undefined)}>
             {item}
           </span>
         ) : (
@@ -37,18 +36,19 @@ export function Meta({ items, lastTitle, wrapNarrow, className, xstyle }: { item
 // Render pertama tanpa tick, begitu pula data pertama yang menggantikan placeholder ('-'/'—'): animasi hanya saat nilai berganti.
 // Angka (number) tampil dengan format id-ID (1446 -> 1.446); string tampil apa adanya.
 const PLACEHOLDER = new Set(['', '-', '—'])
-export function Ticker({ value, children, className, xstyle }: { value: string | number; children?: ReactNode; className?: string; xstyle?: stylex.StyleXStyles }) {
+export function Ticker({ value, children, className }: { value: string | number; children?: ReactNode; className?: string }) {
   const key = String(value)
   const [prev, setPrev] = useState(key)
   const [changed, setChanged] = useState(false)
   if (prev !== key) { setPrev(key); if (!PLACEHOLDER.has(prev)) setChanged(true) }
-  return <span key={key} {...withClass(className, stylex.props(changed && u.tick, s.ticker, xstyle))}>{children ?? (typeof value === 'number' ? num(value) : value)}</span>
+  return <span key={key} className={cn(changed && 'tick', 'inline-block tabular-nums', className)}>{children ?? (typeof value === 'number' ? num(value) : value)}</span>
 }
 
 // Sel angka (D5): slot ikon 16px selalu ada di KIRI angka, jadi digit sejajar walau sebagian baris tanpa ikon.
-export function NumCell({ value, icon, className, xstyle }: { value: ReactNode; icon?: ReactNode; className?: string; xstyle?: stylex.StyleXStyles }) {
+export function NumCell({ value, icon, className, xstyle }: { value: ReactNode; icon?: ReactNode; className?: string; xstyle?: stylex.StyleXStyles /* transisi Fase 4: hapus xstyle */ }) {
+  const sx = stylex.props(xstyle)
   return (
-    <span {...withClass(className, stylex.props(s.num, xstyle))}>
+    <span className={cn('inline-flex items-center justify-end gap-1 whitespace-nowrap tabular-nums', className, sx.className)} style={sx.style}>
       <span data-slot="icon" className="inline-flex w-4 h-4 shrink-0 items-center justify-center">{icon}</span>
       {/* Garis dasar kotak = garis dasar angka (bukan dasar slot ikon kosong), jadi sejajar dengan sel teks di baris yang sama */}
       <span className="self-baseline">{value}</span>
@@ -69,7 +69,7 @@ type RowProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & Pick<ButtonHTMLAttr
   tree?: 'mid' | 'last' // anak di bawah induk: siku garis rambut + indentasi 20px
   as?: ElementType
   href?: string
-  xstyle?: stylex.StyleXStyles
+  xstyle?: stylex.StyleXStyles // transisi Fase 4: hapus xstyle
 }
 
 // Baris daftar: grid [lead | judul+meta | trail]. Judul terpotong satu baris di elemen teksnya sendiri.
@@ -77,15 +77,13 @@ export function ListRow({ lead, leadWidth = '1rem', title, titleText, emphasis, 
   const present = (x: ReactNode) => x !== undefined && x !== null && x !== false && x !== ''
   const hasLead = present(lead)
   const hasTrail = present(trail) || present(trailSub)
-  const cols = hasLead
-    ? (hasTrail ? s.colsLeadTrail : s.colsLead)
-    : (hasTrail ? s.colsTrail : s.colsOnly)
-  const sp = stylex.props(s.row, cols, tree && (tree === 'mid' ? u.treeMid : u.treeLast), tree && s.tree, xstyle)
+  const cols = [hasLead && 'var(--lead)', 'minmax(0,1fr)', hasTrail && 'auto'].filter(Boolean).join(' ')
+  const sx = stylex.props(xstyle)
   return (
     <As
       {...rest}
-      {...withClass(className, sp)}
-      style={{ ...sp.style, ...(hasLead ? { '--lead': leadWidth } : null), ...style } as CSSProperties}
+      className={cn('grid items-center gap-x-3', tree && (tree === 'mid' ? 'tree-mid' : 'tree-last'), tree && 'pl-5', className, sx.className)}
+      style={{ gridTemplateColumns: cols, ...sx.style, ...(hasLead ? { '--lead': leadWidth } : null), ...style } as CSSProperties}
     >
       {hasLead && <span className="flex min-w-0 items-center">{lead}</span>}
       <span className="flex min-w-0 flex-col">
@@ -107,28 +105,3 @@ export function ListRow({ lead, leadWidth = '1rem', title, titleText, emphasis, 
   )
 }
 
-const s = stylex.create({
-  // TODO(tw): call:arg:Identifier
-  meta: { display: 'flex', minWidth: 0, alignItems: 'center', color: c.muted },
-  // TODO(tw): call:conflict:overflow/whiteSpace
-  minW0: { minWidth: 0 },
-  // Titik mewarisi white-space dari Meta (Tailwind lama: hanya shrink di ponsel), jadi tanpa nowrap
-  // TODO(tw): call:conflict:overflow/whiteSpace
-  narrowLast: { whiteSpace: { default: 'nowrap', [bp.maxSm]: 'normal' } },
-  // TODO(tw): call:arg:Identifier
-  ticker: { display: 'inline-block', fontVariantNumeric: 'tabular-nums' },
-  // TODO(tw): call:arg:Identifier
-  num: { display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.25rem', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' },
-  // TODO(tw): call:arg:Identifier
-  row: { display: 'grid', alignItems: 'center', columnGap: '0.75rem' },
-  // TODO(tw): value:gridTemplateColumns:var(--lead) minmax(0,1fr) auto
-  colsLeadTrail: { gridTemplateColumns: 'var(--lead) minmax(0,1fr) auto' },
-  // TODO(tw): value:gridTemplateColumns:var(--lead) minmax(0,1fr)
-  colsLead: { gridTemplateColumns: 'var(--lead) minmax(0,1fr)' },
-  // TODO(tw): value:gridTemplateColumns:minmax(0,1fr) auto
-  colsTrail: { gridTemplateColumns: 'minmax(0,1fr) auto' },
-  // TODO(tw): value:gridTemplateColumns:minmax(0,1fr)
-  colsOnly: { gridTemplateColumns: 'minmax(0,1fr)' },
-  // TODO(tw): call:arg:Identifier
-  tree: { paddingLeft: '1.25rem' },
-})

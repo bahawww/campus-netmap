@@ -1,18 +1,13 @@
 // Konsol (Terminal web F, tahap 1): tombol diagnosis baca saja di kiri, keluaran di panel gelap. Tidak ada input bebas maupun shell.
 import { useEffect, useRef, useState } from 'react'
-import { Badge } from '@astryxdesign/core/Badge'
-import { Theme } from '@astryxdesign/core/theme'
-import { defaultThemeSlug, themes } from '../astryx-themes'
-import { Button } from '@astryxdesign/core/Button'
-import { radiusVars, spacingVars, colorVars } from '@astryxdesign/core/theme/tokens.stylex'
-import * as stylex from '@stylexjs/stylex'
+import { Badge, Button } from '../ui'
 import { useMe } from '../collab'
 import { Play } from '../icons'
 import { authed } from '../live'
 import { ROLE } from '../account/roles'
-import { mq } from '../styles/app.stylex'
 import { unit } from '../format'
 import { cn } from '../ui/cn'
+import './DeviceConsole.css'
 
 interface Command { id: string; label: string; line: string }
 interface Info { ip: string; commands: Command[]; history: { t: number; user: string; detail: string }[] }
@@ -55,7 +50,7 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
   if (error) return <p role="alert" className="m-0 text-error">Konsol tidak bisa dibuka: {error}</p>
 
   return (
-    <div {...stylex.props(s.grid)}>
+    <div className="nm-console-grid grid items-start gap-3">
       <section className="flex flex-col gap-3 min-w-0" aria-label="Diagnosis cepat">
         <div>
           <h2 className="text-body-lg m-0 font-title text-fg">Diagnosis cepat</h2>
@@ -64,8 +59,8 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
         <ul className="m-0 p-0 list-none flex flex-col gap-1 overflow-x-auto phone:flex-row">
           {info?.commands.map((c) => (
             <li key={c.id} className="shrink-0">
-              <button type="button" disabled={busy} onClick={() => void run(c)} {...stylex.props(s.command)}>
-                <Play aria-hidden="true" {...stylex.props(s.play)} />
+              <button type="button" disabled={busy} onClick={() => void run(c)} className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-ctl border border-border bg-surface px-2 py-1 text-left text-fg outline-accent enabled:hover:bg-background-muted disabled:cursor-default disabled:opacity-55">
+                <Play aria-hidden="true" size={14} className="shrink-0 text-accent" />
                 <span className="flex flex-col min-w-0">
                   <span className="text-caption phone:whitespace-nowrap">{c.label}</span>
                   <span className="text-micro block font-mono text-muted overflow-hidden text-ellipsis whitespace-nowrap min-w-0 phone:hidden">{c.line}</span>
@@ -79,21 +74,20 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
           <div className="flex flex-col gap-1 phone:hidden">
             <h3 className="text-micro m-0 font-title text-muted">Perintah tadi</h3>
             <ul className="m-0 p-0 list-none">
-              {info.history.map((h, i) => <li key={i} {...stylex.props(s.pastRow)}><span className="text-micro text-muted tabular-nums">{hm(h.t)}</span><span className="text-micro block font-mono text-muted overflow-hidden text-ellipsis whitespace-nowrap min-w-0 phone:hidden">{h.detail}</span><span className="text-micro text-muted tabular-nums">{h.user}</span></li>)}
+              {info.history.map((h, i) => <li key={i} className="grid items-baseline gap-2" style={{ gridTemplateColumns: 'auto minmax(0, 1fr) auto', paddingBlock: 2 }}><span className="text-micro text-muted tabular-nums">{hm(h.t)}</span><span className="text-micro block font-mono text-muted overflow-hidden text-ellipsis whitespace-nowrap min-w-0 phone:hidden">{h.detail}</span><span className="text-micro text-muted tabular-nums">{h.user}</span></li>)}
             </ul>
           </div>
         )}
       </section>
 
       {/* Panel terminal selalu gelap, di tema apa pun: tema Astryx bersarang bermode dark */}
-      <Theme theme={themes[defaultThemeSlug]} mode="dark">
-      <section {...stylex.props(s.term)} aria-label={`Keluaran konsol ${name}`}>
-        <header {...stylex.props(s.termHead)}>
+      <section className="dark flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-bg text-fg" aria-label={`Keluaran konsol ${name}`}>
+        <header className="flex items-center gap-2 border-b border-border px-3 py-2">
           <span className="text-micro flex-1 min-w-0 font-mono overflow-hidden text-ellipsis whitespace-nowrap">{name} · {info?.ip || 'tanpa IP'}</span>
           <Badge label="Baca saja" />
           {entries.length > 0 && <Button size="sm" variant="ghost" label="Bersihkan" isDisabled={busy} onClick={() => setEntries([])} />}
         </header>
-        <div ref={screen} role="log" aria-live="polite" aria-busy={busy} tabIndex={0} {...stylex.props(s.screen)}>
+        <div ref={screen} role="log" aria-live="polite" aria-busy={busy} tabIndex={0} className="nm-console-screen overflow-auto p-3 font-mono outline-accent -outline-offset-2">
           {!entries.length && <p className="m-0 text-muted">Pilih perintah untuk melihat keluarannya di sini.</p>}
           {entries.map((e) => (
             <div key={e.key}>
@@ -103,38 +97,11 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
             </div>
           ))}
         </div>
-        <footer {...stylex.props(s.foot)}>
+        <footer className="border-t border-border px-3 py-2 text-micro text-muted">
           Sesi milik {me.name} ({me.role ? ROLE[me.role].label : ''}) · semua perintah masuk log audit · Mulai {hm(started)} · {entries.length} perintah
         </footer>
       </section>
-      </Theme>
     </div>
   )
 }
 
-const MONO = 'var(--font-mono)'
-const s = stylex.create({
-  // TODO(tw): value:gridTemplateColumns:minmax(220px, 260px) minmax(0, 1fr)
-  grid: { display: 'grid', gap: spacingVars['--spacing-3'], gridTemplateColumns: { default: 'minmax(220px, 260px) minmax(0, 1fr)', [mq.phone]: 'minmax(0, 1fr)' }, alignItems: 'start' },
-  // Ponsel: perintah jadi chip yang digulir ke samping, keluaran memakai lebar penuh
-  // TODO(tw): condition::hover:not(:disabled)
-  command: {
-    display: 'flex', width: '100%', gap: spacingVars['--spacing-2'], alignItems: 'center', textAlign: 'left', font: 'inherit', cursor: { default: 'pointer', ':disabled': 'default' },
-    minHeight: 44, paddingBlock: spacingVars['--spacing-1'], paddingInline: spacingVars['--spacing-2'], color: colorVars['--color-text-primary'],
-    borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], borderRadius: radiusVars['--radius-element'],
-    backgroundColor: { default: colorVars['--color-background-surface'], ':hover:not(:disabled)': colorVars['--color-background-muted'] },
-    opacity: { default: 1, ':disabled': 0.55 }, outlineColor: colorVars['--color-accent'],
-  },
-  // TODO(tw): off-grid:width:14
-  play: { width: 14, height: 14, flexShrink: 0, color: colorVars['--color-accent'] },
-  // TODO(tw): value:gridTemplateColumns:auto minmax(0, 1fr) auto
-  pastRow: { display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr) auto', gap: spacingVars['--spacing-2'], alignItems: 'baseline', paddingBlock: 2 },
-  // TODO(tw): property:colorScheme
-  term: { display: 'flex', flexDirection: 'column', minWidth: 0, borderRadius: radiusVars['--radius-container'], overflow: 'hidden', borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-body'], color: colorVars['--color-text-primary'], colorScheme: 'dark' },
-  // TODO(tw): property:borderBottomStyle
-  termHead: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'], paddingBlock: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'], borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colorVars['--color-border'] },
-  // TODO(tw): value:lineHeight:1.6
-  screen: { height: { default: 420, [mq.phone]: '50dvh' }, overflow: 'auto', padding: spacingVars['--spacing-3'], fontFamily: MONO, fontSize: 'var(--text-micro)', lineHeight: 1.6, outlineColor: colorVars['--color-accent'], outlineOffset: -2 },
-  // TODO(tw): property:borderTopStyle
-  foot: { paddingBlock: spacingVars['--spacing-2'], paddingInline: spacingVars['--spacing-3'], borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'], fontSize: 'var(--text-micro)', color: colorVars['--color-text-secondary'] },
-})

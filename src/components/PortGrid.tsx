@@ -4,57 +4,9 @@ import { useDataStore } from '../dataStore'
 import type { DeviceProps, Link } from '../types'
 import { portConflict } from '../links'
 import { poeUsage } from '../poe'
-import { Selector } from '@astryxdesign/core/Selector'
-import { TextInput } from '@astryxdesign/core/TextInput'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c, motion, r } from '../styles/app.stylex'
-import { t, fw } from '../styles/ui'
+import { Selector, TextInput } from '../ui'
 import { pct, unit } from '../format'
 import { cn } from '../ui/cn'
-
-const styles = stylex.create({
-  // TODO(tw): value:gridTemplateColumns:repeat(auto-fill,minmax(28px,1fr))
-  grid: { marginTop: '0.25rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(28px,1fr))', gap: '0.25rem' },
-  // TODO(tw): property:filter
-  port: {
-    position: 'relative',
-    minHeight: { default: '1.75rem', [bp.coarse]: '2.75rem' },
-    cursor: 'pointer',
-    borderRadius: r.ctl,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    paddingBlock: '0.25rem',
-    transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke',
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    filter: { default: null, ':hover': { default: null, [bp.hover]: 'brightness(95%)' } },
-    outlineStyle: { default: null, ':focus-visible': 'solid' },
-    outlineWidth: { default: null, ':focus-visible': 2 },
-    outlineColor: { default: null, ':focus-visible': c.accent },
-  },
-  // TODO(tw): used-outside-props
-  portClash: { borderColor: c.error, backgroundColor: c.surfaceError, color: c.error },
-  // TODO(tw): used-outside-props
-  portUsed: { borderColor: 'color-mix(in oklab, var(--color-success) 50%, transparent)', backgroundColor: c.surfaceSuccess, color: c.success },
-  // TODO(tw): used-outside-props
-  portEmpty: { borderColor: c.border, backgroundColor: c.surface, color: c.muted },
-  // TODO(tw): call:arg:Identifier
-  portSel: { outlineStyle: 'solid', outlineWidth: 2, outlineColor: c.accent },
-  // TODO(tw): value:lineHeight:1
-  vlan: { display: 'block', lineHeight: 1, color: c.muted, fontStyle: 'normal' },
-  // TODO(tw): property:borderTopStyle
-  poe: { marginTop: '0.5rem', borderColor: c.border, borderTopWidth: 1, borderTopStyle: 'solid', paddingTop: '0.5rem' },
-  // TODO(tw): off-grid:height:0.375rem
-  track: { marginTop: '0.25rem', height: '0.375rem', width: '100%', overflow: 'hidden', borderRadius: r.pill, backgroundColor: c.surface },
-  // TODO(tw): value:transitionProperty:width
-  bar: { height: '100%', borderRadius: r.pill, transitionProperty: 'width', transitionDuration: motion.fast, transitionTimingFunction: motion.ease },
-  // TODO(tw): call:entry:value:transitionProperty:width
-  barOver: { backgroundColor: c.errorFill },
-  // TODO(tw): call:entry:value:transitionProperty:width
-  barWarn: { backgroundColor: c.warningFill },
-  // TODO(tw): call:entry:value:transitionProperty:width
-  barOk: { backgroundColor: c.successFill },
-})
 
 // Panel port: kotak per port (hijau = terpakai, merah = bentrok/lebih dari satu kabel, abu = kosong). Klik port untuk lihat/ubah VLAN, catatan, dan memasang kabel.
 const num = (s?: string) => { const m = /(\d+)\s*$/.exec(s ?? ''); return m ? Number(m[1]) : null }
@@ -93,10 +45,10 @@ export default function PortGrid({ dev, links, names, devices, editable }: { dev
           </small>
         )}
       </div>
-      <div {...stylex.props(styles.grid)}>
+      <div className="mt-1 grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(28px,1fr))' }}>
         {Array.from({ length: total }, (_, i) => i + 1).map((n) => {
           const ls = byPort.get(n) ?? []
-          const cls = clash(ls) ? styles.portClash : ls.length ? styles.portUsed : styles.portEmpty
+          const cls = clash(ls) ? 'border-error bg-surface-error text-error' : ls.length ? 'border-success/50 bg-surface-success text-success' : 'border-border bg-surface text-muted'
           const v = dev.portInfo?.[String(n)]?.vlan
           return (
             <button
@@ -104,11 +56,11 @@ export default function PortGrid({ dev, links, names, devices, editable }: { dev
               type="button"
               // native: petak port (tile)
               aria-pressed={sel === n}
-              {...stylex.props(styles.port, t.micro, fw.title, cls, sel === n && styles.portSel)}
+              className={cn('relative min-h-7 cursor-pointer rounded-ctl border py-1 text-micro font-title transition-colors duration-fast ease-out hover:brightness-95 focus-visible:outline-2 focus-visible:outline-accent coarse:min-h-11', cls, sel === n && 'outline-2 outline-accent')}
               onClick={() => setSel(sel === n ? null : n)}
               title={ls.length ? ls.map((l) => `→ ${names[side(l).peer] ?? side(l).peer} (${(l.a === dev.id ? l.portB : l.portA) || '?'})`).join('\n') : 'kosong'}
             >
-              {n}{v ? <i {...stylex.props(t.micro, styles.vlan)}>{v}</i> : null}
+              {n}{v ? <i className="block text-micro leading-none text-muted not-italic">{v}</i> : null}
             </button>
           )
         })}
@@ -136,7 +88,7 @@ export default function PortGrid({ dev, links, names, devices, editable }: { dev
         </div>
       )}
       {showPoe && poe && (
-        <div {...stylex.props(styles.poe)}>
+        <div className="mt-2 border-t border-border pt-2">
           <div className="flex flex-wrap items-center justify-between gap-1">
             <strong className="font-title text-fg">PoE</strong>
             <small className={cn('tabular-nums', poe.over && 'text-error', !poe.over && poe.warn && 'text-warning', !poe.over && !poe.warn && 'text-muted')}>
@@ -146,10 +98,10 @@ export default function PortGrid({ dev, links, names, devices, editable }: { dev
             </small>
           </div>
           {poe.budget !== null && (
-            <div {...stylex.props(styles.track)} role="progressbar" aria-label="Pemakaian PoE" aria-valuenow={Math.round(poe.used)} aria-valuemin={0} aria-valuemax={poe.budget}>
+            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-pill bg-surface" role="progressbar" aria-label="Pemakaian PoE" aria-valuenow={Math.round(poe.used)} aria-valuemin={0} aria-valuemax={poe.budget}>
               <div
-                {...stylex.props(styles.bar, poe.over ? styles.barOver : poe.warn ? styles.barWarn : styles.barOk)}
-                style={{ width: `${Math.min(100, poe.pct ?? 0)}%` }}
+                className={cn('h-full rounded-pill duration-fast ease-out', poe.over ? 'bg-error-fill' : poe.warn ? 'bg-warning-fill' : 'bg-success-fill')}
+                style={{ width: `${Math.min(100, poe.pct ?? 0)}%`, transitionProperty: 'width' }}
               />
             </div>
           )}

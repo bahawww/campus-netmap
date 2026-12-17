@@ -25,9 +25,11 @@ export default function DeviceIcon({ type, className, xstyle, label }: { type: s
   const sr = label === false ? null : (label ?? TYPE_LABEL[type] ?? TYPE_LABEL.other)
   const g = GLYPH[type] ?? GLYPH.other
   const sx = stylex.props(xstyle)
+  // Ukuran bawaan hanya bila pemanggil tidak memberi ukuran sendiri: utilitas Tailwind menang atas xstyle StyleX (src/layers.css)
+  const sized = !!xstyle || /(?:^|\s)(?:w|h|size)-/.test(className ?? '')
   return (
     <>
-      <svg viewBox="0 0 16 16" aria-hidden="true" className={cn('inline-block w-4 h-4 shrink-0 text-muted', className, sx.className)} style={sx.style} fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round">
+      <svg viewBox="0 0 16 16" aria-hidden="true" className={cn('inline-block shrink-0 text-muted', !sized && 'w-4 h-4', className, sx.className)} style={sx.style} fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round">
         {g.box}
         <path d={g.pic} data-pictogram="" />
       </svg>

@@ -5,16 +5,7 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState, type AnchorHTMLAt
 import { ArrowDown, ArrowUp, ChevronDown, Search, SlidersHorizontal, X } from '../icons'
 import { useAlarms } from '../alarms'
 import { Notice } from '../components/Notice'
-import { Button } from '@astryxdesign/core/Button'
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
-import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import { DropdownMenu } from '@astryxdesign/core/DropdownMenu'
-import { Popover } from '@astryxdesign/core/Popover'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { TextInput } from '@astryxdesign/core/TextInput'
-import { spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
-import * as stylex from '@stylexjs/stylex'
+import { Button, CheckboxInput, DropdownMenu, EmptyState, IconButton, Popover, SegmentedControl, SegmentedControlItem, TextInput } from '../ui'
 import { STATUS_LABEL as STATUS } from '../labels'
 import DeviceIcon from '../components/DeviceIcon'
 import { DeviceStatus, type DeviceStatusTone } from '../components/DeviceStatus'
@@ -100,33 +91,11 @@ interface DeviceRow {
   portUse?: PortUse
 }
 
-const styles = stylex.create({
-  // Nama gedung terpilih membungkus, tidak dipotong
-  // Ponsel: Filter dan chip status satu baris; tombol Filter terpaku di awal, chip menggeser di sisanya
-  // Chip menembus ke tepi layar (padding mengembalikan margin negatif ChipRow); pudar kanan supaya chip terpotong tidak terpotong keras
-  // TODO(tw): value:marginInlineEnd:calc(var(--split-x) * -1)
-  chipScroll: {
-    flexGrow: 1,
-    minWidth: 0,
-    marginInlineEnd: 'calc(var(--split-x) * -1)',
-    paddingInlineEnd: 'var(--split-x)',
-    overflow: 'hidden',
-    WebkitMaskImage: 'linear-gradient(to right, black calc(100% - 24px), transparent)',
-    maskImage: 'linear-gradient(to right, black calc(100% - 24px), transparent)',
-  },
-  // Segmen status selebar isinya (tidak pernah memotong "Peringatan 3"); bila lebih lebar dari daftar, digeser horizontal
-  // TODO(tw): xstyle
-  seg: { width: '100%', fontVariantNumeric: 'tabular-nums' },
-  // Panel filter ponsel: menyatu di kepala daftar (bukan lembar modal), dipisah garis rambut
-  // TODO(tw): value:borderTopWidth:var(--rule-w)
-  sheet: {
-    display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-4'], paddingBlock: spacingVars['--spacing-3'],
-    borderTopWidth: 'var(--rule-w)', borderTopStyle: 'solid', borderTopColor: 'var(--rule-color)',
-  },
-  // TODO(tw): xstyle
-  state: { marginInline: 'var(--split-x)', marginBlock: '0.75rem' },
-  // Meta baris: IP lalu gedung · lantai; lokasi panjang turun ke baris kedua utuh, tidak dipotong
-})
+// Ponsel: chip status menembus ke tepi layar dengan pudar kanan supaya chip terpotong tidak terpotong keras
+const CHIP_FADE = {
+  WebkitMaskImage: 'linear-gradient(to right, black calc(100% - 24px), transparent)',
+  maskImage: 'linear-gradient(to right, black calc(100% - 24px), transparent)',
+}
 
 export default function Devices({ id }: { id?: string }) {
   const devs = useMetrics((s) => s.devices)
@@ -321,6 +290,7 @@ export default function Devices({ id }: { id?: string }) {
     <DropdownMenu
       button={{ size: 'sm', variant: phone ? 'secondary' : 'ghost', label: `Urut: ${SORT_LABEL[sortBy]}, ${sortDir === 'asc' ? 'naik' : 'turun'}`, icon: sortArrow, children: SORT_LABEL[sortBy] }}
       alignment={phone ? 'start' : 'end'}
+      hasChevron
       items={[
         ...SORT_VALS.map((k) => ({ id: k, label: SORT_LABEL[k], endContent: k === sortBy ? <span aria-label="dipakai">✓</span> : undefined, onClick: () => setSort(k) })),
         { type: 'divider' as const },
@@ -362,7 +332,7 @@ export default function Devices({ id }: { id?: string }) {
           <span className="shrink-0">
             <Button ref={filterBtn} size="sm" variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} aria-expanded={sheetOpen} aria-controls="perangkat-filter" icon={<SlidersHorizontal aria-hidden="true" size={16} />} onClick={() => setSheetOpen(!sheetOpen)} />
           </span>
-          <div {...stylex.props(styles.chipScroll)}>
+          <div className="-me-split min-w-0 grow overflow-hidden pe-split" style={CHIP_FADE}>
             <ChipRow
               label="Saring status"
               value={statusFilter}
@@ -372,7 +342,7 @@ export default function Devices({ id }: { id?: string }) {
           </div>
         </div>
       ) : (
-        <SegmentedControl label="Saring status" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm" layout="fill" xstyle={styles.seg}>
+        <SegmentedControl label="Saring status" value={statusFilter} onChange={(v) => setStatusFilter(v as StatusFilter)} size="sm" layout="fill" className="w-full tabular-nums">
           {segments.map((v) => (
             <SegmentedControlItem key={v} value={v} label={v === 'all' ? FILTER_LABEL[v] : `${FILTER_LABEL[v]} ${statusCount[v]}`} />
           ))}
@@ -390,9 +360,7 @@ export default function Devices({ id }: { id?: string }) {
                 width={320}
                 content={<div className="p-2"><FacetList label={f.key} options={f.options} selected={f.selected} onChange={f.set} /></div>}
               >
-                <Button size="sm" variant="secondary" label={chipText(f)} endContent={<ChevronDown aria-hidden="true" size={16} />}>
-                  <span className="inline-block whitespace-normal text-start wrap-anywhere">{chipText(f)}</span>
-                </Button>
+                <Button size="sm" variant="secondary" label={chipText(f)} endContent={<ChevronDown aria-hidden="true" size={16} />} />
               </Popover>
               {f.selected.length > 0 && removeButton(f.key, () => f.set([]))}
             </span>
@@ -416,7 +384,7 @@ export default function Devices({ id }: { id?: string }) {
         </div>
       )}
       {phone && sheetOpen && (
-        <div id="perangkat-filter" role="region" aria-label="Filter perangkat" {...stylex.props(styles.sheet)}>
+        <div id="perangkat-filter" role="region" aria-label="Filter perangkat" className="flex flex-col gap-4 py-3 rule-t">
             <div className="flex items-center justify-between">
               <span className="text-body font-title text-fg">Filter</span>
               <Button size="sm" variant="ghost" label="Reset filter" onClick={resetFilters} />
@@ -447,7 +415,7 @@ export default function Devices({ id }: { id?: string }) {
       loading
       error={dataErr}
       onRetry={retryData}
-      xstyle={styles.state}
+      className="mx-split my-3"
       skeleton={<ListSkeleton label="Memuat daftar perangkat" />}
     />
   ) : !all.length ? (

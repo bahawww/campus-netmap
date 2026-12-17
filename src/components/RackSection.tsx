@@ -19,31 +19,16 @@ import {
   type RackFace,
 } from '../rack'
 import type { DeviceProps, Devices, RoomProps } from '../types'
-import * as stylex from '@stylexjs/stylex'
-import { c } from '../styles/app.stylex'
-import { t } from '../styles/ui'
-import { kit } from '../styles/kit'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { TextInput } from '@astryxdesign/core/TextInput'
+import { EmptyState, SegmentedControl, SegmentedControlItem, TextInput } from '../ui'
 import type { RackElevationProps } from './RackElevation'
-import { EmptyState as AstryxEmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from './EmptyFigure'
-
-const styles = stylex.create({
-  // TODO(tw): call:arg:CallExpression
-  section: { marginTop: '0.5rem' },
-  // space-y-2 Tailwind: margin bawah di semua anak kecuali yang terakhir
-  // TODO(tw): xstyle
-  gap2: { marginBlockEnd: { default: '0.5rem', ':nth-last-child(1)': 0 } },
-  // TODO(tw): property:borderTopStyle
-  rule: { borderColor: c.border, borderTopWidth: 1, borderTopStyle: 'solid', paddingTop: '0.5rem' },
-})
+import './RackSection.css'
 
 const RackElevation = lazy(() => import('./RackElevation'))
 
 export function LazyRackElevation(props: RackElevationProps) {
   return (
-    <Suspense fallback={<p {...stylex.props(kit.hint)}>Memuat elevasi rak…</p>}>
+    <Suspense fallback={<p className="text-caption leading-relaxed text-muted">Memuat elevasi rak…</p>}>
       <RackElevation {...props} />
     </Suspense>
   )
@@ -115,8 +100,8 @@ export function DeviceRackEditor({
   const datalistId = `racks-${p.building}`
 
   return (
-    <details {...stylex.props(stylex.defaultMarker(), styles.section, t.caption)} open={Boolean(rName)}>
-      <summary {...stylex.props(kit.summary)}>
+    <details className="mt-2 text-caption" open={Boolean(rName)}>
+      <summary className="nm-summary flex cursor-pointer list-none items-center gap-2 text-body font-title text-muted transition-colors duration-fast ease-out select-none hover:text-fg">
         <span>Rak{rName ? ` · ${formatRackSummary(p)}` : ''}</span>
         {hasErr && <AlertTriangle aria-hidden="true" className="ml-1 w-4 h-4 shrink-0 text-error" />}
       </summary>
@@ -179,7 +164,7 @@ export function DeviceRackEditor({
         </div>
 
         {rName && (
-          <div {...stylex.props(styles.rule)}>
+          <div className="border-t border-border pt-2">
             <LazyRackElevation
               building={p.building}
               rack={rName}
@@ -224,18 +209,18 @@ export function RoomRackSection({
   const hasErr = roomRacks.some((r) => r.overlaps.length > 0 || r.overflows.length > 0)
 
   return (
-    <details {...stylex.props(stylex.defaultMarker(), styles.section, t.caption)} open>
-      <summary {...stylex.props(kit.summary)}>
+    <details className="mt-2 text-caption" open>
+      <summary className="nm-summary flex cursor-pointer list-none items-center gap-2 text-body font-title text-muted transition-colors duration-fast ease-out select-none hover:text-fg">
         <span>Rak{roomRacks.length > 0 ? ` · ${roomRacks.length} rak` : ''}</span>
         {hasErr && <AlertTriangle aria-hidden="true" className="ml-1 w-4 h-4 shrink-0 text-error" />}
       </summary>
       <div className="pt-1">
         {roomRacks.length === 0 ? (
-          <AstryxEmptyState isCompact icon={<EmptyFigure name="Cabinet" label="Cabinet: rak kosong" />} title="Belum ada rak" description="Belum ada perangkat dengan nama rak di ruangan ini. Pilih perangkat lalu isi bagian Rak." />
+          <EmptyState isCompact icon={<EmptyFigure name="Cabinet" label="Cabinet: rak kosong" />} title="Belum ada rak" description="Belum ada perangkat dengan nama rak di ruangan ini. Pilih perangkat lalu isi bagian Rak." />
         ) : (
           <>
             {roomRacks.length > 1 && (
-              <SegmentedControl label="Pilih rak" size="sm" xstyle={styles.gap2} value={activeRack?.key ?? ''} onChange={setChosen}>
+              <SegmentedControl label="Pilih rak" size="sm" className="mb-2 last:mb-0" value={activeRack?.key ?? ''} onChange={setChosen}>
                 {roomRacks.map((r) => <SegmentedControlItem key={r.key} value={r.key} label={r.rack} />)}
               </SegmentedControl>
             )}

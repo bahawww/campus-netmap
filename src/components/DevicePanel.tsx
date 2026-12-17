@@ -10,207 +10,20 @@ import DeviceDetail from './DeviceDetail'
 import { MapDisplay } from './Insights'
 import { Fold } from './editor/kit/Fold'
 import PinsSection from './PinsSection'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c, motion, r } from '../styles/app.stylex'
-import { t as tx, fw, u } from '../styles/ui'
-import { kit } from '../styles/kit'
 import DeviceIcon from './DeviceIcon'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
-import { Button } from '@astryxdesign/core/Button'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import { EmptyState as AstryxEmptyState } from '@astryxdesign/core/EmptyState'
-import { Button as AstryxButton } from '@astryxdesign/core/Button'
+import { Button, EmptyState, IconButton, List, ListItem } from '../ui'
 import { EmptyFigure } from './EmptyFigure'
 import { DeviceStatus } from './DeviceStatus'
-import { List, ListItem } from '@astryxdesign/core/List'
 import { floorLabel, floorName as floorNameOf } from '../dataUtil'
 import { TWIN_FOCUS, refocus } from './refocus'
 import { cn } from '../ui/cn'
 
-const TR = 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke'
-const focusRing = { default: null, ':focus-visible': 'solid' } as const
-
-const styles = stylex.create({
-  // TODO(tw): off-grid:paddingInline:0.125rem
-  mark: { borderRadius: r.chip, backgroundColor: c.surfaceWarning, paddingInline: '0.125rem', color: c.fg },
-  // space-y-N Tailwind: margin bawah di semua anak kecuali yang terakhir
-  // TODO(tw): used-outside-props
-  gap1: { marginBlockEnd: { default: '0.25rem', ':nth-last-child(1)': 0 } },
-  // TODO(tw): off-grid:marginBlockEnd:0.125rem
-  gapHalf: { marginBlockEnd: { default: '0.125rem', ':nth-last-child(1)': 0 } },
-  // TODO(tw): used-outside-props
-  rowBtn: { display: 'block', width: '100%', textAlign: 'left' },
-  // TODO(tw): used-outside-props
-  kbdOn: { backgroundColor: c.surfaceAccent, boxShadow: '0 0 0 2px var(--color-accent)' },
-  // TODO(tw): used-outside-props
-  kbdOnIdle: { backgroundColor: { default: c.surfaceAccent, ':hover': { default: null, [bp.hover]: c.surface } }, boxShadow: '0 0 0 2px var(--color-accent)' },
-  // TODO(tw): used-outside-props
-  rowTop: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
-  // TODO(tw): used-outside-props
-  rowName: { minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  // Meta (IP · gedung · lantai) membungkus ke baris kedua, tidak memotong kata
-  // TODO(tw): used-outside-props
-  rowSub: { marginLeft: '1.5rem', overflowWrap: 'anywhere' },
-  // TODO(tw): used-outside-props
-  mono: { fontFamily: 'var(--font-mono)' },
-  // TODO(tw): used-outside-props
-  muted: { color: c.muted },
-  // TODO(tw): used-outside-props
-  num: { fontVariantNumeric: 'tabular-nums' },
-  // TODO(tw): used-outside-props
-  root: { display: 'flex', minHeight: 0, flex: 1, flexDirection: 'column', backgroundColor: 'transparent', color: c.fg },
-  // TODO(tw): used-outside-props
-  top: { flex: 'none', paddingInline: '1rem', paddingTop: '1rem', paddingBottom: '0.75rem' },
-  // TODO(tw): used-outside-props
-  topHidden: { display: 'none' },
-  // TODO(tw): used-outside-props
-  searchRow: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
-  // TODO(tw): used-outside-props
-  form: { position: 'relative', minWidth: 0, flex: 1 },
-  // TODO(tw): off-grid:left:0.625rem
-  searchIcon: { pointerEvents: 'none', position: 'absolute', top: '50%', left: '0.625rem', width: '1rem', height: '1rem', translate: '0 -50%', color: c.subtle },
-  // TODO(tw): pseudo-element:::-webkit-search-cancel-button
-  searchInput: { paddingInline: '2rem', '::-webkit-search-cancel-button': { appearance: 'none' } },
-  // TODO(tw): dynamic-value:outlineStyle
-  clear: {
-    position: 'absolute',
-    top: '50%',
-    right: { default: '0.5rem', [bp.coarse]: 0 },
-    display: 'flex',
-    width: { default: '1.5rem', [bp.coarse]: '2.75rem' },
-    height: { default: '1.5rem', [bp.coarse]: '2.75rem' },
-    translate: '0 -50%',
-    cursor: 'pointer',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: r.pill,
-    color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
-    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
-    transitionProperty: TR,
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    outlineStyle: focusRing,
-    outlineWidth: { default: null, ':focus-visible': 2 },
-    outlineColor: { default: null, ':focus-visible': c.accent },
-  },
-  // TODO(tw): property:translate
-  kbd: { display: { default: null, '@media (pointer: coarse)': 'none' }, pointerEvents: 'none', position: 'absolute', top: '50%', right: '0.5rem', translate: '0 -50%' },
-  // TODO(tw): used-outside-props
-  collapse: { display: { default: 'inline-flex', '@media (width < 700px)': 'none' } },
-  // TODO(tw): used-outside-props
-  summary: { marginTop: '0.75rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', color: c.muted, fontVariantNumeric: 'tabular-nums' },
-  // TODO(tw): dynamic-value:outlineStyle
-  down: {
-    display: 'inline-flex',
-    cursor: 'pointer',
-    alignItems: 'center',
-    gap: '0.5rem',
-    borderRadius: r.pill,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    paddingInline: '0.75rem',
-    paddingBlock: '0.25rem',
-    transitionProperty: TR,
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    outlineStyle: focusRing,
-    outlineWidth: { default: null, ':focus-visible': 2 },
-    outlineColor: { default: null, ':focus-visible': c.accent },
-    outlineOffset: { default: null, ':focus-visible': 2 },
-    minHeight: { default: null, [bp.coarse]: '2.75rem' },
-  },
-  // TODO(tw): value:borderColor:var(--color-border-error)
-  downOn: { borderColor: 'var(--color-border-error)', backgroundColor: c.surfaceError, color: c.error },
-  // TODO(tw): used-outside-props
-  downOff: { borderColor: c.border, color: c.fg, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
-  // TODO(tw): used-outside-props
-  dot: { width: '0.5rem', height: '0.5rem', borderRadius: r.pill },
-  // TODO(tw): used-outside-props
-  dotOn: { backgroundColor: c.errorFill },
-  // TODO(tw): used-outside-props
-  dotOff: { backgroundColor: c.neutral },
-  // TODO(tw): used-outside-props
-  banner: { marginTop: '0.5rem', borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', paddingInline: '0.75rem', paddingBlock: '0.5rem' },
-  // TODO(tw): value:borderColor:var(--color-border-error)
-  bannerErr: { borderColor: 'var(--color-border-error)', backgroundColor: c.surfaceError, color: c.error },
-  // TODO(tw): value:borderColor:var(--color-border-warning)
-  bannerWarn: { borderColor: 'var(--color-border-warning)', backgroundColor: c.surfaceWarning, color: c.warning },
-  // TODO(tw): used-outside-props
-  tools: { display: 'flex', flex: 'none', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', backgroundColor: c.surface, paddingInline: '1rem', paddingBlock: '0.5rem' },
-  // TODO(tw): off-grid:paddingBlock:0.125rem
-  tag: { display: 'inline-flex', alignItems: 'center', gap: '0.25rem', borderRadius: r.pill, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, paddingInline: '0.5rem', paddingBlock: '0.125rem', color: c.fg, fontVariantNumeric: 'tabular-nums' },
-  // TODO(tw): used-outside-props
-  tagX: { cursor: 'pointer', borderRadius: r.pill, padding: '0.125rem', color: c.accent, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surfaceAccent } } },
-  // TODO(tw): used-outside-props
-  icon: { width: '1rem', height: '1rem', flexShrink: 0 },
-  // TODO(tw): used-outside-props
-  body: { minHeight: 0, flex: 1, overflowX: 'hidden', overflowY: 'auto', padding: '1rem' },
-  // TODO(tw): used-outside-props
-  types: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
-  // Chip saring = pil (sama dengan chip '14 mati' dan Spotlight); cincin fokus dari checkbox tersembunyi
-  // TODO(tw): condition::has(:focus-visible)
-  chip: { borderRadius: r.pill, outline: { default: null, ':has(:focus-visible)': '2px solid var(--color-accent)' }, outlineOffset: '2px' },
-  // TODO(tw): used-outside-props
-  typesTight: { marginBottom: '0.75rem' },
-  // TODO(tw): used-outside-props
-  typesLoose: { marginBlock: '0.75rem' },
-  // TODO(tw): used-outside-props
-  dim: { opacity: 0.3 },
-  // TODO(tw): used-outside-props
-  hintTop: { marginBottom: '0.5rem' },
-  // TODO(tw): used-outside-props
-  hintSec: { marginTop: '1rem', marginBottom: '0.5rem' },
-  // TODO(tw): used-outside-props
-  more: { display: 'inline-flex', marginTop: '0.5rem' },
-  // TODO(tw): used-outside-props
-  h2: { marginBottom: '0.5rem', color: c.fg },
-  // TODO(tw): used-outside-props
-  attn: { marginBottom: '1rem' },
-  // TODO(tw): used-outside-props
-  buildings: { overflow: 'hidden', borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', borderColor: c.hairline },
-  // TODO(tw): used-outside-props
-  block: { display: 'block' },
-  // TODO(tw): used-outside-props
-  trunc: { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  // TODO(tw): used-outside-props
-  barTrack: { marginTop: '0.5rem', display: 'flex', height: '0.25rem', overflow: 'hidden', borderRadius: r.pill, backgroundColor: c.surface2 },
-  // TODO(tw): used-outside-props
-  bar: { height: '100%', backgroundColor: c.error },
-  // TODO(tw): dynamic-value:outlineStyle
-  back: {
-    marginLeft: '-0.25rem',
-    display: 'flex',
-    width: '100%',
-    cursor: 'pointer',
-    alignItems: 'center',
-    gap: '0.25rem',
-    borderRadius: r.pill,
-    paddingInline: '0.25rem',
-    paddingBlock: '0.25rem',
-    textAlign: 'left',
-    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
-    transitionProperty: TR,
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    outlineStyle: focusRing,
-    outlineWidth: { default: null, ':focus-visible': 2 },
-    outlineColor: { default: null, ':focus-visible': c.accent },
-  },
-  // TODO(tw): used-outside-props
-  backName: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  // TODO(tw): used-outside-props
-  backFloor: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: c.muted },
-  // TODO(tw): value:maxHeight:45%
-  layers: { maxHeight: '45%', flex: 'none', overflowY: 'auto', paddingInline: '0.75rem', paddingBlock: '0.25rem' },
-  // TODO(tw): used-outside-props
-  edit: { flex: 'none', paddingInline: '1rem', paddingBlock: '0.75rem' },
-  // Lembar ponsel: Lapisan + Edit peta ikut digulir bersama daftar, supaya lembar setengah memberi ruang ke isi
-  // TODO(tw): used-outside-props
-  footInline: { marginInline: '-1rem', maxHeight: 'none', overflowY: 'visible' },
-  // TODO(tw): used-outside-props
-  footTop: { marginTop: '1rem' },
-})
+// Chip saring = pil (sama dengan chip '14 mati' dan Spotlight); cincin fokus dari checkbox tersembunyi
+const CHIP = 'text-caption inline-flex cursor-pointer items-center gap-2 rounded-pill border border-border bg-bg px-3 py-1 font-title text-fg tabular-nums transition-colors duration-fast ease-out has-checked:border-accent/40 has-checked:bg-surface-accent has-checked:text-accent hover:bg-surface has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent'
+// kit.field + kit.input + kit.search + isi 2rem untuk ikon dan tombol hapus
+const SEARCH = 'min-w-0 w-full rounded-pill border border-transparent bg-fill-tertiary text-fg transition-colors duration-fast ease-out focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent placeholder:text-subtle motion-reduce:transition-none coarse:min-h-11 text-body h-ctl px-8'
 
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
 const TYPES = Object.keys(LABEL) as DeviceType[]
@@ -224,7 +37,7 @@ function highlightText(text: string, q: string): ReactNode {
   return (
     <>
       {text.slice(0, idx)}
-      <mark {...stylex.props(styles.mark)}>{text.slice(idx, idx + q.length)}</mark>
+      <mark className="rounded-chip bg-surface-warning text-fg" style={{ paddingInline: '0.125rem' }}>{text.slice(idx, idx + q.length)}</mark>
       {text.slice(idx + q.length)}
     </>
   )
@@ -252,15 +65,15 @@ interface DevicePanelProps {
 }
 
 // Baris perangkat di daftar pencarian, daftar lantai, dan ringkasan "down". id/kbdActive hanya dipakai hasil pencarian (navigasi keyboard).
-function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, gap, onSelect }: { d: DeviceProps; id?: string; selected: boolean; kbdActive?: boolean; down: boolean; name: ReactNode; line2: ReactNode; extra?: ReactNode; gap: 'gap1' | 'gapHalf'; onSelect: () => void }) {
+function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, onSelect }: { d: DeviceProps; id?: string; selected: boolean; kbdActive?: boolean; down: boolean; name: ReactNode; line2: ReactNode; extra?: ReactNode; onSelect: () => void }) {
   return (
-    <button id={id} type="button" data-dev-row={d.id} /* native: baris daftar */ {...stylex.props(kit.item, selected ? kit.itemOn : kit.itemOff, styles.rowBtn, kbdActive && (selected ? styles.kbdOn : styles.kbdOnIdle), styles[gap])} onClick={() => { onSelect(); refocus(TWIN_FOCUS.row(d.id), '[data-insp-title]') }}>
+    <button id={id} type="button" data-dev-row={d.id} /* native: baris daftar */ className={cn('block w-full cursor-pointer rounded-ctl px-3 py-2 text-left text-body transition-colors duration-fast ease-out', kbdActive ? (selected ? 'bg-surface-accent text-accent ring-2 ring-accent' : 'bg-surface-accent text-fg ring-2 ring-accent hover:bg-surface') : selected ? 'bg-surface-accent text-accent ring-1 ring-accent/30' : 'text-fg hover:bg-surface')} onClick={() => { onSelect(); refocus(TWIN_FOCUS.row(d.id), '[data-insp-title]') }}>
       <span className="flex items-center gap-2 font-title">
         <DeviceIcon type={d.type} />
         <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{name}</span>
         {down && <DeviceStatus tone="down" />}
       </span>
-      <small {...stylex.props(kit.sub, styles.rowSub)}>{line2}</small>
+      <small className="ml-6 block text-caption text-muted wrap-anywhere" style={{ marginTop: '0.125rem' }}>{line2}</small>
       {extra}
     </button>
   )
@@ -373,7 +186,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
   const footer = (
     <>
       {/* Lapisan, pewarnaan, sumber status: dilipat supaya daftar tetap jadi isi utama */}
-      <div {...stylex.props(styles.layers, u.ruleT, sheet && [styles.footInline, styles.footTop])}>
+      <div className={cn('flex-none px-3 py-1 rule-t', sheet ? '-mx-4 mt-4 overflow-y-visible' : 'overflow-y-auto')} style={sheet ? undefined : { maxHeight: '45%' }}>
         <Fold icon={Layers} label="Lapisan peta">
           <MapDisplay data={data} />
         </Fold>
@@ -407,14 +220,14 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               autoSubmit: true,
             })}
           >
-            <Search {...stylex.props(styles.searchIcon)} aria-hidden="true" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-subtle" aria-hidden="true" />
             <input
               // native: pencarian dengan petunjuk /, navigasi panah, dan parameter WebMCP
               ref={searchRef}
               name="query"
               aria-label="Cari perangkat, IP, MAC, atau ruangan"
               {...webmcpParamProps('Search query matching device name, IP, MAC address, or room name.')}
-              {...stylex.props(kit.field, kit.input, kit.search, styles.searchInput)}
+              className={SEARCH}
               type="search"
               placeholder="Cari perangkat, IP"
               aria-activedescendant={q && !inspecting && clampedIdx >= 0 ? `search-hit-${clampedIdx}` : undefined}
@@ -458,7 +271,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
               <button
                 type="button"
                 // native: tombol hapus di dalam kolom pencarian
-                {...stylex.props(styles.clear)}
+                className="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-pill text-muted transition-colors duration-fast ease-out hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-accent coarse:right-0 coarse:h-11 coarse:w-11"
                 title="Bersihkan pencarian"
                 aria-label="Bersihkan pencarian"
                 onClick={() => { setQuery(''); setActiveIdx(0); if (inspecting) closeInspector() }}
@@ -466,7 +279,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                 <X aria-hidden="true" className="w-4 h-4 shrink-0" />
               </button>
             ) : (
-              <kbd {...stylex.props(kit.kbd, styles.kbd)}>/</kbd>
+              <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded-chip border border-border bg-surface px-2 py-px font-mono text-micro whitespace-nowrap text-fg coarse:hidden">/</kbd>
             )}
           </form>
           {onCollapse && (
@@ -548,16 +361,16 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             aria-pressed={statusFilter === 'down'}
             title={statusFilter === 'down' ? 'Tampilkan semua perangkat' : 'Tampilkan hanya perangkat mati'}
             onClick={() => { if (inspecting) closeInspector(); toggleDownOnly() }}
-            {...stylex.props(styles.down, fw.title, statusFilter === 'down' ? styles.downOn : styles.downOff)}
+            className={cn('inline-flex cursor-pointer items-center gap-2 rounded-pill border px-3 py-1 font-title transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent coarse:min-h-11', statusFilter === 'down' ? 'border-field-border-error bg-surface-error text-error' : 'border-border text-fg hover:bg-surface')}
           >
             <span aria-hidden="true" className={cn('w-2 h-2 rounded-pill', downCount > 0 ? 'bg-error-fill' : 'bg-neutral')} />
             {downCount} mati
           </button>
         </div>
         {!ok ? (
-          <p {...stylex.props(styles.banner, styles.bannerErr, tx.caption)}>Server pemantau tidak merespons.</p>
+          <p className="mt-2 rounded-tile border border-field-border-error bg-surface-error px-3 py-2 text-caption text-error">Server pemantau tidak merespons.</p>
         ) : enabled && stale && (
-          <p {...stylex.props(styles.banner, styles.bannerWarn, tx.caption)}>
+          <p className="mt-2 rounded-tile border bg-surface-warning px-3 py-2 text-caption text-warning" style={{ borderColor: 'var(--color-border-warning)' }}>
             {source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}{seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status yang tampil adalah status terakhir yang diterima.
           </p>
         )}
@@ -566,7 +379,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
       {toolsActive && (
         <div className="flex flex-none flex-wrap items-center gap-2 bg-surface px-4 py-2 rule-b text-caption">
           {view === 'peta' && showCoverage && (
-            <span {...stylex.props(styles.tag, fw.title)}>
+            <span className="inline-flex items-center gap-1 rounded-pill border border-border bg-bg px-2 font-title text-fg tabular-nums" style={{ paddingBlock: '0.125rem' }}>
               <span>Coverage WiFi · {wallDb} dB</span>
               <button type="button" /* native: bagian chip */ className="cursor-pointer rounded-pill p-0.5 text-accent hover:bg-surface-accent" title="Tutup coverage WiFi" aria-label="Tutup coverage WiFi" onClick={() => setCoverage(false)}>
                 <X aria-hidden="true" className="w-4 h-4 shrink-0" />
@@ -574,7 +387,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
             </span>
           )}
           {hl && (
-            <span {...stylex.props(styles.tag, fw.title)}>
+            <span className="inline-flex items-center gap-1 rounded-pill border border-border bg-bg px-2 font-title text-fg tabular-nums" style={{ paddingBlock: '0.125rem' }}>
               <span>{hl.kind === 'path' ? 'Jalur' : 'Dampak'} ({hl.devices.length})</span>
               <button type="button" className="cursor-pointer rounded-pill p-0.5 text-accent hover:bg-surface-accent" title="Hapus sorotan" aria-label="Hapus sorotan" onClick={() => setHl(null)}>
                 <X aria-hidden="true" className="w-4 h-4 shrink-0" />
@@ -601,20 +414,20 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                   {/* Chip tipe hanya bila ada yang bisa disaring: di ponsel sentuh 2 baris 44px mendorong judul kosong keluar lembar setengah (126px). Sama di tampilan mati dan lantai */}
                   {TYPES.some((t) => searchTypeCounts[t] > 0) && <div className="flex flex-wrap gap-2 mb-3">
                     {TYPES.filter((t) => searchTypeCounts[t] > 0 || !types[t]).map((t) => (
-                      <label key={t} {...stylex.props(kit.chip, styles.chip, styles.num)}>
+                      <label key={t} className={CHIP}>
                         <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
-                        <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span className="text-muted">{searchTypeCounts[t]}</span>
+                        <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-muted">{searchTypeCounts[t]}</span>
                       </label>
                     ))}
                   </div>}
 
                   {!list.length && !rooms.length ? (
-                    <AstryxEmptyState icon={<EmptyFigure name="Sieve" label="Sieve: filter tanpa hasil" wideOnly />}
+                    <EmptyState icon={<EmptyFigure name="Sieve" label="Sieve: filter tanpa hasil" wideOnly />}
                       isCompact
                       title="Tidak ada perangkat atau ruangan yang cocok"
                       description="Coba ubah kata kunci pencarian atau reset filter status."
                       actions={(
-                        <AstryxButton
+                        <Button
                           size="sm"
                           variant="secondary"
                           label={statusFilter === 'down' ? 'Tampilkan semua status' : 'Reset pencarian'}
@@ -629,8 +442,8 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                     <>
                       {list.length > 0 && (
                         <>
-                          <p {...stylex.props(kit.hint, styles.hintTop, styles.num)}>Perangkat ({list.length})</p>
-                          <div>
+                          <p className="mb-2 text-caption leading-relaxed text-muted tabular-nums">Perangkat ({list.length})</p>
+                          <div className="flex flex-col gap-1">
                             {(showAll ? list : list.slice(0, 100)).map((d, i) => {
                               const extra = extraMatch(d, q)
                               const kbdActive = i === clampedIdx
@@ -642,11 +455,10 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                                   selected={d.id === selectedId}
                                   kbdActive={kbdActive}
                                   down={isDown(d)}
-                                  gap="gap1"
                                   name={highlightText(d.name, q)}
                                   line2={<><span className="font-mono">{d.ip ? highlightText(d.ip, q) : '—'}</span> · {floorName(d)}</>}
                                   extra={extra && (
-                                    <small {...stylex.props(kit.sub, styles.rowSub, styles.muted)}>
+                                    <small className="ml-6 block text-caption text-muted wrap-anywhere" style={{ marginTop: '0.125rem' }}>
                                       {extra.field}: {highlightText(extra.value, q)}
                                     </small>
                                   )}
@@ -662,7 +474,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       )}
                       {rooms.length > 0 && (
                         <>
-                          <p {...stylex.props(kit.hint, styles.hintSec, styles.num)}>Ruangan ({rooms.length})</p>
+                          <p className="mt-4 mb-2 text-caption leading-relaxed text-muted tabular-nums">Ruangan ({rooms.length})</p>
                           <div>
                             {rooms.map((r, j) => {
                               const hitIdx = list.length + j
@@ -679,7 +491,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                                     {r.code ? <>{highlightText(r.code, q)} · </> : null}
                                     {r.name ? highlightText(r.name, q) : '(tanpa nama)'}
                                   </span>
-                                  <small {...stylex.props(kit.sub, styles.trunc)}>{floorName(r)}{r.use ? <> · {highlightText(r.use, q)}</> : null}</small>
+                                  <small className="block truncate text-caption text-muted" style={{ marginTop: '0.125rem' }}>{floorName(r)}{r.use ? <> · {highlightText(r.use, q)}</> : null}</small>
                                 </button>
                               )
                             })}
@@ -724,22 +536,22 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                         <>
                           {downCount > 0 && <div className="flex flex-wrap gap-2 my-3">
                             {TYPES.map((t) => (
-                              <label key={t} {...stylex.props(kit.chip, styles.chip)}>
+                              <label key={t} className={CHIP}>
                                 <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
-                                <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]}
+                                <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]}
                               </label>
                             ))}
                           </div>}
                           {overviewDownList.length === 0 ? (
-                            <AstryxEmptyState icon={<EmptyFigure name="Hub" label="Hub: tidak ada perangkat mati" wideOnly />}
+                            <EmptyState icon={<EmptyFigure name="Hub" label="Hub: tidak ada perangkat mati" wideOnly />}
                               isCompact
                               title={downCount === 0 ? 'Tidak ada perangkat mati' : 'Tidak ada perangkat mati untuk filter ini'}
-                              actions={<AstryxButton size="sm" variant="secondary" label="Tampilkan semua" onClick={() => setStatusFilter('all')} />}
+                              actions={<Button size="sm" variant="secondary" label="Tampilkan semua" onClick={() => setStatusFilter('all')} />}
                             />
                           ) : (
-                            <div>
+                            <div className="flex flex-col gap-0.5">
                               {overviewDownList.map((d) => (
-                                <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down gap="gapHalf" name={d.name} line2={<><span className="font-mono">{d.ip || '—'}</span> · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
+                                <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down name={d.name} line2={<><span className="font-mono">{d.ip || '—'}</span> · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
                               ))}
                             </div>
                           )}
@@ -749,9 +561,9 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                           {overviewDownList.length > 0 && (
                             <>
                               <h2 className="mb-2 text-fg text-caption font-title">Perlu perhatian</h2>
-                              <div className="mb-4">
+                              <div className="mb-4 flex flex-col gap-0.5">
                                 {overviewDownList.slice(0, 8).map((d) => (
-                                  <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down gap="gapHalf" name={d.name} line2={<><span className="font-mono">{d.ip || '—'}</span> · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
+                                  <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down name={d.name} line2={<><span className="font-mono">{d.ip || '—'}</span> · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
                                 ))}
                               </div>
                             </>
@@ -784,12 +596,12 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                               })}
                             </List>
                           </div>
-                          <p {...stylex.props(kit.hint, styles.hintSec)} id="jenis-peta">Jenis perangkat di peta</p>
+                          <p className="mt-4 mb-2 text-caption leading-relaxed text-muted" id="jenis-peta">Jenis perangkat di peta</p>
                           <div className="flex flex-wrap gap-2" role="group" aria-labelledby="jenis-peta">
                             {TYPES.map((t) => (
-                              <label key={t} {...stylex.props(kit.chip, styles.chip, styles.num)}>
+                              <label key={t} className={CHIP}>
                                 <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
-                                <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span className="text-muted">{allProps.filter((d) => d.type === t).length}</span>
+                                <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-muted">{allProps.filter((d) => d.type === t).length}</span>
                               </label>
                             ))}
                           </div>
@@ -802,7 +614,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       <button
                         type="button"
                         // native: baris gedung aktif (ikon + dua teks terpotong), bukan tombol aksi
-                        {...stylex.props(styles.back)}
+                        className="-ml-1 flex w-full cursor-pointer items-center gap-1 rounded-pill p-1 text-left transition-colors duration-fast ease-out hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent"
                         title="Kembali ke semua gedung"
                         onClick={() => setBuilding('')}
                       >
@@ -813,16 +625,16 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
 
                       {TYPES.some((t) => floorCounts[t] > 0) && <div className="flex flex-wrap gap-2 my-3">
                         {TYPES.filter((t) => floorCounts[t] > 0 || !types[t]).map((t) => (
-                          <label key={t} {...stylex.props(kit.chip, styles.chip, styles.num)}>
+                          <label key={t} className={CHIP}>
                             <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
-                            <DeviceIcon type={t} label={false} xstyle={!types[t] ? styles.dim : undefined} /> {LABEL[t]} <span className="text-muted">{floorCounts[t]}</span>
+                            <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-muted">{floorCounts[t]}</span>
                           </label>
                         ))}
                       </div>}
 
-                      <p {...stylex.props(kit.hint, styles.hintTop, styles.num)}>Perangkat di {activeFloorLabel} ({list.length})</p>
+                      <p className="mb-2 text-caption leading-relaxed text-muted tabular-nums">Perangkat di {activeFloorLabel} ({list.length})</p>
                       {list.length === 0 ? (
-                        <AstryxEmptyState
+                        <EmptyState
                           isCompact
                           icon={<EmptyFigure name="Elevator" label="Elevator: lantai ini kosong" surface="var(--color-bg)" wideOnly />}
                           title="Tidak ada perangkat di lantai ini"
@@ -832,7 +644,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
                       ) : (
                         <div>
                           {(showAll ? list : list.slice(0, 100)).map((d) => (
-                            <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down={isDown(d)} gap="gapHalf" name={d.name} line2={<><span className="font-mono">{d.ip || '—'}</span>{d.room ? ` · ${d.room}` : ''}</>} onSelect={() => select(d.id, d.level, d.building)} />
+                            <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down={isDown(d)} name={d.name} line2={<><span className="font-mono">{d.ip || '—'}</span>{d.room ? ` · ${d.room}` : ''}</>} onSelect={() => select(d.id, d.level, d.building)} />
                           ))}
                           {!showAll && list.length > 100 && (
                             <span className="inline-flex mt-2"><Button label={`Tampilkan semua (${list.length})`} variant="secondary" size="sm" onClick={() => setShowAll(true)} width="100%" /></span>

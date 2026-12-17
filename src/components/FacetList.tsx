@@ -1,10 +1,7 @@
 // Daftar faset multi-pilih (Dropdown R): cari, kelompok Dipilih/Lainnya, centang, jumlah mati, "Hanya ini".
 // Berlaku langsung; dipakai di popover chip (desktop) dan di panel filter menyatu (ponsel).
 import { useState, type KeyboardEvent } from 'react'
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
-import { TextInput } from '@astryxdesign/core/TextInput'
-import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
-import * as stylex from '@stylexjs/stylex'
+import { CheckboxInput, TextInput } from '../ui'
 import { Search } from '../icons'
 
 export interface FacetOption {
@@ -14,36 +11,6 @@ export interface FacetOption {
   total?: number
   down?: number
 }
-
-const styles = stylex.create({
-  // TODO(tw): call:arg:CallExpression
-  row: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: spacingVars['--spacing-2'],
-    minHeight: { default: 32, '@media (pointer: coarse)': 44 },
-    paddingInline: spacingVars['--spacing-2'],
-    borderRadius: radiusVars['--radius-inner'],
-    backgroundColor: { default: null, ':hover': colorVars['--color-background-muted'] },
-  },
-  // 'Access point' satu baris; popover melebar mengikuti label
-  // TODO(tw): condition:dinamis:opacity
-  only: {
-    opacity: {
-      default: 0,
-      [stylex.when.ancestor(':hover')]: 1,
-      [stylex.when.ancestor(':focus-within')]: 1,
-      '@media (pointer: coarse)': 1,
-    },
-    fontSize: 'var(--text-micro)',
-    color: colorVars['--color-accent'],
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    cursor: 'pointer',
-    paddingInline: spacingVars['--spacing-1'],
-    alignSelf: { default: null, '@media (pointer: coarse)': 'stretch' }, // setinggi baris 44px di layar sentuh
-  },
-})
 
 // inline: di dalam panel (bukan popover) tanpa kaki petunjuk; panel sendiri yang menjelaskan cara menutup
 export function FacetList({ label, options, selected, onChange, inline = false }: { label: string; options: FacetOption[]; selected: string[]; onChange: (next: string[]) => void; inline?: boolean }) {
@@ -88,7 +55,7 @@ export function FacetList({ label, options, selected, onChange, inline = false }
               const toggle = (checked: boolean) => onChange(checked ? [...selected, o.value] : selected.filter((v) => v !== o.value))
               return (
                 // Seluruh baris (44px di layar sentuh) ikut mencentang, bukan hanya kotak dan label 24px; tombol di dalamnya tetap bekerja sendiri
-                <div key={o.value} {...stylex.props(styles.row, stylex.defaultMarker())}
+                <div key={o.value} className="group flex min-h-8 items-center gap-2 rounded-inset px-2 hover:bg-background-muted coarse:min-h-11"
                   onClick={(e) => { if (!disabled && !(e.target as Element).closest('button,input,label')) toggle(!on) }}>
                   <div className="flex-1 min-w-max whitespace-nowrap">
                     <CheckboxInput
@@ -100,7 +67,7 @@ export function FacetList({ label, options, selected, onChange, inline = false }
                     />
                   </div>
                   {(o.total ?? 0) > 0 && (
-                    <button type="button" {...stylex.props(styles.only)} aria-label={`Hanya ${o.label}`} onClick={() => onChange([o.value])}>
+                    <button type="button" className="cursor-pointer border-0 bg-transparent px-1 text-micro text-accent opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 coarse:self-stretch coarse:opacity-100" aria-label={`Hanya ${o.label}`} onClick={() => onChange([o.value])}>
                       Hanya ini
                     </button>
                   )}

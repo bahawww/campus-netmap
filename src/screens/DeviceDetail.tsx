@@ -14,22 +14,12 @@ import { DeviceStatus, type DeviceStatusTone } from '../components/DeviceStatus'
 import { PageHeader } from '../components/PageHeader'
 import { ListRow, Meta } from '../components/Row'
 import { Notice } from '../components/Notice'
-import { Button } from '@astryxdesign/core/Button'
-import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
-import { Skeleton } from '@astryxdesign/core/Skeleton'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { Table } from '@astryxdesign/core/Table'
-import { Tab, TabList } from '@astryxdesign/core/TabList'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { DeviceConsole } from '../components/DeviceConsole'
 import { toast } from '../toast'
 import { retryData, useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
 import { type Tone } from '../formwork/styles'
 import { Panel } from '../components/Panel'
-import { ProgressBar } from '@astryxdesign/core/ProgressBar'
 import { KpiTiles, type Kpi } from './dashUi'
 import { authed, useLiveDevices } from '../live'
 import { useMetrics } from '../metrics/client'
@@ -37,56 +27,14 @@ import type { DeviceDetail as Detail, Health } from '../metrics/types'
 import { nearlyFull, portUsage } from '../ports'
 import { onLinkClick, useQueryState } from '../router'
 import { useMapStore } from '../store'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c, r } from '../styles/app.stylex'
-import { t } from '../styles/ui'
 import { num, pct, unit } from '../format'
 import { alarmKindLabel, STATUS_LABEL, stripCopy } from '../labels'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { cn } from '../ui/cn'
+import { Button, EmptyState, IconButton, MetadataList, MetadataListItem, ProgressBar, SegmentedControl, SegmentedControlItem, Skeleton, StatusDot, Tab, TabList, Table } from '../ui'
+import './DeviceDetail.css'
 
 // Tautan untuk Button Astryx: tetap navigasi SPA dengan transisi tampilan
-const styles = stylex.create({
-  // TODO(tw): xstyle
-  num: { fontVariantNumeric: 'tabular-nums' },
-  // TODO(tw): value:borderWidth:var(--rule-w)
-  mapBox: { position: 'relative', height: 220, overflow: 'hidden', borderRadius: r.tile, borderWidth: 'var(--rule-w)', borderStyle: 'solid', borderColor: c.hairline, backgroundColor: c.surface },
-  // TODO(tw): xstyle
-  m3: { margin: '0.75rem' },
-  // TODO(tw): condition:@container (width >= 28rem)
-  whyMeta: { display: 'flex', flexDirection: 'column', alignItems: { default: 'flex-start', '@container (width >= 28rem)': 'flex-end' } },
-  // Ponsel: keterangan skala turun di bawah judul (bukan dua kolom sempit)
-  // TODO(tw): off-grid:rowGap:0.125rem
-  whyHead: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: '0.75rem', rowGap: '0.125rem' },
-  // TODO(tw): value:gridTemplateColumns:minmax(0,14rem) 1fr 3rem
-  feat: {
-    display: 'grid',
-    gridTemplateColumns: { default: 'minmax(0,14rem) 1fr 3rem', [bp.maxSm]: '1fr 3rem' },
-    alignItems: 'center',
-    columnGap: { default: '1rem', [bp.maxSm]: '0.75rem' },
-    rowGap: { default: '1rem', [bp.maxSm]: '0.25rem' },
-  },
-  // TODO(tw): value:gridColumn:span 2 / span 2
-  featBar: { order: { default: null, [bp.maxSm]: 3 }, gridColumn: { default: null, [bp.maxSm]: 'span 2 / span 2' } },
-  // TODO(tw): property:containerType
-  container: { containerType: 'inline-size' },
-  // TODO(tw): condition:@container (width >= 36rem)
-  table: { display: { default: 'none', '@container (width >= 36rem)': 'block' } },
-  // TODO(tw): condition:@container (width >= 36rem)
-  cards: { display: { default: null, '@container (width >= 36rem)': 'none' } },
-  // TODO(tw): xstyle
-  portRow: { paddingBlock: '0.75rem' },
-  // TODO(tw): value:borderWidth:var(--rule-w)
-  recNum: { display: 'flex', width: '1.5rem', height: '1.5rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, borderWidth: 'var(--rule-w)', borderStyle: 'solid', borderColor: c.borderStrong, color: c.fg, fontVariantNumeric: 'tabular-nums' },
-  // Tepi isi sejajar dengan pita dan daftar (--split-x), bukan 16/24 sendiri
-  // TODO(tw): xstyle
-  titleIcon: { width: '1.25rem', height: '1.25rem', flexShrink: 0 },
-  // TODO(tw): value:flex:1 1 12rem
-  subMeta: { flex: '1 1 12rem', minWidth: 0, color: c.muted },
-  // TODO(tw): xstyle
-  anomalyOk: { borderRadius: r.card, backgroundColor: c.surface, paddingInline: '1rem', paddingBlock: '0.75rem' },
-})
-
 const SpaLink = (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} onClick={(e) => onLinkClick(e, { transition: true })} />
 
 const HEALTH_TONE: Record<Health, DeviceStatusTone> = {
@@ -200,7 +148,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
       }
     >
       <div
-        {...stylex.props(styles.mapBox)}
+        className="relative h-55 overflow-hidden rounded-tile border border-hairline bg-surface"
         style={{ viewTransitionName: 'netmap-map' }}
       >
         {!data || !settled ? (
@@ -209,7 +157,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
             loading
             error={dataErr}
             onRetry={retryData}
-            xstyle={styles.m3}
+            className="m-3"
             skeleton={
               <div role="status" aria-label="Memuat lokasi peta" className="h-full w-full">
                 <Skeleton height="100%" radius={3} />
@@ -315,7 +263,7 @@ function Why({ d }: { d: Detail }) {
       title="Kenapa perangkat ini ditandai?"
       subtitle={a.detail}
       meta={
-        <span {...stylex.props(styles.whyMeta)}>
+        <span className="flex flex-col items-start @md:items-end">
           <span className={cn('text-value font-figure tabular-nums', tone === 'error' ? 'text-error' : 'text-warning')}>
             {num(a.score, 2)}
           </span>
@@ -335,7 +283,7 @@ function Why({ d }: { d: Detail }) {
         ]}
       />
       <div className="flex flex-col gap-3 pt-3 rule-t">
-        <div {...stylex.props(styles.whyHead, t.body)}>
+        <div className="flex flex-wrap items-baseline justify-between gap-0.5 gap-x-3 text-body">
           <span className="text-fg">Kontribusi fitur ke skor</span>
           <span className="text-caption tabular-nums text-muted">
             Bar per fitur, skala 0–{num(max, 2)}
@@ -343,9 +291,9 @@ function Why({ d }: { d: Detail }) {
         </div>
         <ul className="flex flex-col gap-3">
           {a.features.map((f, i) => (
-            <li key={f.name} {...stylex.props(styles.feat, t.body)}>
+            <li key={f.name} className="nm-feat grid items-center gap-4 text-body max-sm:gap-x-3 max-sm:gap-y-1">
               <span className="truncate text-fg">{f.name}</span>
-              <span {...stylex.props(styles.featBar)}>
+              <span className="max-sm:order-3 max-sm:col-span-2">
                 <ProgressBar value={(f.value / (max <= 0.5 ? 0.5 : max)) * 100} variant={i === 0 ? 'accent' : 'neutral'} label={`Kontribusi ${f.name}`} isLabelHidden />
               </span>
               <span className={cn('text-right tabular-nums', i === 0 ? 'text-accent' : 'text-fg')}>
@@ -379,7 +327,7 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
       subtitle="Data utilisasi dan error per antarmuka perangkat"
       meta={
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Meta xstyle={styles.num} items={[`${d.ports.total} port`, `${rows.length} ditampilkan`]} />
+          <Meta className="tabular-nums" items={[`${d.ports.total} port`, `${rows.length} ditampilkan`]} />
           {issueCount > 0 && (
             <SegmentedControl label="Saring antarmuka" size="sm" value={filter} onChange={(v) => setFilter(v as 'all' | 'issue')}>
               <SegmentedControlItem value="all" label="Semua" />
@@ -390,8 +338,8 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
       }
     >
       {/* Tabel hanya bila wadah >= 36rem (DT2); di bawahnya baris kartu, tanpa gulir horizontal */}
-      <div {...stylex.props(styles.container)}>
-      <div role="region" aria-label="Tabel antarmuka dan port" {...stylex.props(styles.table)}>
+      <div className="@container">
+      <div role="region" aria-label="Tabel antarmuka dan port" className="hidden @xl:block">
         <Table
           data={rows}
           idKey="name"
@@ -417,14 +365,14 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
           ]}
         />
       </div>
-      <div {...stylex.props(styles.cards)}>
+      <div className="@xl:hidden">
         {rows.length ? (
           <ul aria-label="Daftar antarmuka dan port" className={cn('nm-divide-rule', '-my-3')}>
             {rows.map((p) => (
               <ListRow
                 key={p.name}
                 as="li"
-                xstyle={styles.portRow}
+                className="py-3"
                 lead={<StatusDot variant={DOT[PORT_STATUS[p.status].tone]} label={PORT_STATUS[p.status].label} />}
                 title={p.name}
                 meta={
@@ -478,7 +426,7 @@ function Recommendations({ d, className }: { d: Detail; className?: string }) {
             <li key={r.title} className="flex items-start gap-3">
               <span
                 aria-hidden="true"
-                {...stylex.props(styles.recNum, t.caption)}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-pill border border-border-strong text-caption text-fg tabular-nums"
               >
                 {i + 1}
               </span>
@@ -529,7 +477,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
   // Aksi di header panel detail = tier panel (sm)
   const toMap = <Button size="sm" variant="secondary" icon={<MapIcon aria-hidden="true" size={16} />} label="Lihat di peta" href={mapHref} as={SpaLink} />
 
-  // Padding dan lebar maksimum panel (styles.frame); di layar lebar konten tidak melar sampai tepi
+  // Padding dan lebar maksimum panel; di layar lebar konten tidak melar sampai tepi
 
   if (missing) {
     return (
@@ -614,7 +562,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
         size="detail"
         title={
           <span className="inline-flex min-w-0 items-center gap-2">
-            <DeviceIcon type={d.device.type} xstyle={styles.titleIcon} />
+            <DeviceIcon type={d.device.type} className="w-5 h-5 shrink-0" />
             <span className="min-w-0 wrap-break-word">{d.device.name}</span>
           </span>
         }
@@ -636,7 +584,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
               <span className="text-caption">tanpa IP</span>
             )}
             {/* Teks biasa yang membungkus per kata; titik pemisah menempel ke kata sebelumnya (nbsp) supaya baris baru tidak diawali '·'. H16: tanpa akhiran (salin) */}
-            <span {...stylex.props(t.caption, styles.subMeta)}>
+            <span className="min-w-0 shrink grow basis-48 text-caption text-muted">
               {[d.info.role, `${stripCopy(d.device.buildingName)} ${stripCopy(d.device.floorName)}`, stripCopy(d.device.room)].filter(Boolean).join('\u00a0· ')}
             </span>
           </span>
@@ -664,7 +612,7 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
       ) : health !== 'down' && (
         <ListRow
           role="status"
-          xstyle={styles.anomalyOk}
+          className="rounded-card bg-surface px-4 py-3"
           lead={<StatusDot variant="success" label="Pola normal" />}
           title={`Tidak ada anomali di atas ambang ${num(0.8, 2)}`}
           meta={<Meta items={['Pola normal', 'Pemantauan trafik, latensi, dan pola klien aktif']} />}
