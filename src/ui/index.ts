@@ -33,3 +33,5 @@ export { CommandPalette, CommandPaletteFooter, CommandPaletteInput, useCommandPa
 export { LayerProvider, type LayerProviderProps } from './Layer'
 export { useToast, type ToastOptions } from './Toast'
 export { strings as overlayStrings } from './i18n'
+export { Kbd } from './Kbd'
+export { ProgressBar, type ProgressBarVariant } from './ProgressBar'

@@ -1,52 +1,113 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
-import { Badge, EmptyState, Notice, Skeleton, StatusDot } from '../../src/ui/index'
+import { Badge, EmptyState, Kbd, Notice, ProgressBar, Skeleton, StatusDot } from '../../src/ui/index'
 
 afterEach(cleanup)
 
 describe('Badge', () => {
-  it('netral bawaan', () => {
+  it('netral bawaan: isian abu, kapsul, title = label', () => {
     render(<Badge label="Baca saja" />)
-    const b = screen.getByText('Baca saja')
-    expect(b.className).toContain('bg-badge-neutral-bg')
+    const b = screen.getByText('Baca saja').parentElement!
+    expect(b.className).toContain('bg-pill-neutral')
     expect(b.className).toContain('rounded-pill')
+    expect(b.getAttribute('title')).toBe('Baca saja')
   })
   it.each([
-    ['info', 'bg-surface-accent'],
-    ['success', 'bg-surface-success'],
-    ['warning', 'bg-surface-warning'],
-    ['error', 'bg-surface-error'],
-  ] as const)('variant %s', (variant, cls) => {
+    ['info', 'bg-pill-info'],
+    ['success', 'bg-pill-success'],
+    ['warning', 'bg-pill-warning'],
+    ['error', 'bg-pill-error'],
+  ] as const)('variant %s: isian penuh, teks on-pill', (variant, cls) => {
     render(<Badge label="x" variant={variant} />)
-    expect(screen.getByText('x').className).toContain(cls)
+    const b = screen.getByText('x').parentElement!
+    expect(b.className).toContain(cls)
+    expect(b.className).toContain('text-on-pill')
+  })
+  it('ikon di kiri label', () => {
+    render(<Badge label="Offline" icon={<svg data-testid="i" />} />)
+    const b = screen.getByText('Offline').parentElement!
+    expect(b.firstElementChild!.querySelector('[data-testid="i"]')).toBeTruthy()
   })
 })
 
 describe('StatusDot', () => {
   it.each([
-    ['success', 'bg-status-normal'],
+    ['success', 'bg-dot-success'],
     ['error', 'bg-status-down'],
     ['warning', 'bg-status-warning'],
-    ['neutral', 'bg-status-unknown'],
+    ['neutral', 'bg-border-strong'],
+    ['info', 'bg-cta'],
   ] as const)('variant %s', (variant, cls) => {
     render(<StatusDot variant={variant} label={`s-${variant}`} />)
     const d = screen.getByRole('img', { name: `s-${variant}` })
     expect(d.className).toContain(cls)
-    expect(d.className).toContain('rounded-pill')
+    expect(d.className).toContain('rounded-full')
+    expect(d.className).toContain('size-2')
   })
 })
 
 describe('Skeleton', () => {
-  it('tersembunyi dari pembaca layar; ukuran dan radius dari prop', () => {
-    const { container } = render(<Skeleton width="67%" height={16} radius={0} />)
+  it('tersembunyi dari pembaca layar; ukuran dari prop; radius = tangga Astryx', () => {
+    const { container, rerender } = render(<Skeleton width="67%" height={16} radius={2} />)
     const s = container.firstElementChild as HTMLElement
     expect(s.getAttribute('aria-hidden')).toBe('true')
     expect(s.style.width).toBe('67%')
     expect(s.style.height).toBe('16px')
-    expect(s.style.borderRadius).toBe('0px')
+    expect(s.className).toContain('rounded-ctl')
     expect(s.className).toContain('motion-reduce:animate-none')
-    expect(s.className).not.toContain('rounded-ctl')
+    rerender(<Skeleton height={8} radius={0} />)
+    expect((container.firstElementChild as HTMLElement).className).toContain('rounded-none')
+    rerender(<Skeleton height={8} />)
+    expect((container.firstElementChild as HTMLElement).className).toContain('rounded-card')
+  })
+  it('index menunda denyut', () => {
+    const { container } = render(<Skeleton height={8} index={2} />)
+    expect((container.firstElementChild as HTMLElement).style.animationDelay).toBe('1200ms')
+  })
+})
+
+describe('Kbd', () => {
+  it('satu tombol: cap huruf besar, nama bacaan', () => {
+    render(<Kbd keys="j" />)
+    expect(screen.getByRole('img', { name: 'J' }).textContent).toBe('J')
+  })
+  it('kombinasi dipecah per cap; Enter = ↵, Esc dinamai Escape', () => {
+    const { container, rerender } = render(<Kbd keys="Shift+Enter" />)
+    expect(screen.getByRole('img', { name: 'Shift + Enter' })).toBeTruthy()
+    expect(Array.from(container.querySelectorAll('kbd')).map((k) => k.textContent)).toEqual(['Shift', '↵'])
+    rerender(<Kbd keys="Esc" />)
+    expect(screen.getByRole('img', { name: 'Escape' })).toBeTruthy()
+  })
+  it('mod = Ctrl di non-Apple; "↑↓" tetap satu cap', () => {
+    const { container, rerender } = render(<Kbd keys="mod+k" />)
+    expect(Array.from(container.querySelectorAll('kbd')).map((k) => k.textContent)).toEqual(['Ctrl', 'K'])
+    rerender(<Kbd keys="↑↓" />)
+    expect(container.querySelectorAll('kbd')).toHaveLength(1)
+  })
+})
+
+describe('ProgressBar', () => {
+  it('role progressbar, nama dari label, nilai dijepit 0..100', () => {
+    const { rerender } = render(<ProgressBar value={60} variant="neutral" label="Utilisasi" isLabelHidden />)
+    const p = screen.getByRole('progressbar', { name: 'Utilisasi' })
+    expect(p.getAttribute('aria-valuenow')).toBe('60')
+    expect(p.getAttribute('aria-valuemin')).toBe('0')
+    expect(p.getAttribute('aria-valuemax')).toBe('100')
+    expect((p.firstElementChild as HTMLElement).style.transform).toBe('translateX(-40%)')
+    rerender(<ProgressBar value={140} label="Utilisasi" />)
+    expect(p.getAttribute('aria-valuenow')).toBe('100')
+    rerender(<ProgressBar value={-5} label="Utilisasi" />)
+    expect(p.getAttribute('aria-valuenow')).toBe('0')
+  })
+  it.each([
+    ['accent', 'bg-cta'],
+    ['neutral', 'bg-bar-neutral'],
+    ['warning', 'bg-status-warning'],
+    ['error', 'bg-bar-error'],
+  ] as const)('variant %s', (variant, cls) => {
+    render(<ProgressBar value={10} variant={variant} label="x" />)
+    expect(screen.getByRole('progressbar').firstElementChild!.className).toContain(cls)
   })
 })
 
