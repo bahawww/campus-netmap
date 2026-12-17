@@ -22,7 +22,7 @@ describe('Button', () => {
   it.each([
     ['primary', 'bg-cta'],
     ['secondary', 'bg-fill-secondary-btn'],
-    ['ghost', 'hover:bg-fill-tertiary'],
+    ['ghost', 'text-fg'],
     ['destructive', 'bg-status-down'],
   ] as const)('variant %s', (variant, cls) => {
     render(<Button label="x" variant={variant} size="sm" />)
@@ -37,14 +37,19 @@ describe('Button', () => {
     expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByRole('button'))
     expect(onClick).toHaveBeenCalledTimes(1)
-    rerender(<Button label="x" variant="secondary" size="sm" isLoading />)
-    expect(screen.getByRole('button').getAttribute('aria-busy')).toBe('true')
-    expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(true)
+    // Memuat (Astryx): tetap di urutan Tab, aria-disabled + aria-busy, klik tidak diteruskan, label tetap di DOM (lebar tetap)
+    rerender(<Button label="x" variant="secondary" size="sm" isLoading onClick={onClick} />)
+    const l = screen.getByRole('button')
+    expect(l.getAttribute('aria-busy')).toBe('true')
+    expect(l.getAttribute('aria-disabled')).toBe('true')
+    expect(l.textContent).toBe('x')
+    fireEvent.click(l)
+    expect(onClick).toHaveBeenCalledTimes(1)
   })
   it('ikon di kiri label, endContent di kanan', () => {
     render(<Button label="Cari" variant="secondary" size="sm" icon={icon} endContent={<i data-testid="end" />} />)
-    const kids = Array.from(screen.getByRole('button').children).map((c) => c.getAttribute('data-testid') ?? c.tagName)
-    expect(kids).toEqual(['ic', 'SPAN', 'end'])
+    const kids = Array.from(screen.getByRole('button').children).map((c) => c.querySelector('[data-testid]')?.getAttribute('data-testid') ?? c.textContent)
+    expect(kids).toEqual(['ic', 'Cari', 'end'])
   })
   it('type bawaan button, submit diteruskan', () => {
     const { rerender } = render(<Button label="x" variant="primary" size="md" />)
@@ -66,6 +71,26 @@ describe('Button', () => {
   it('width inline', () => {
     render(<Button label="x" variant="primary" size="md" width="100%" />)
     expect(screen.getByRole('button').style.width).toBe('100%')
+  })
+})
+
+describe('Button keadaan', () => {
+  it('focusable papan ketik; disabled keluar dari urutan fokus', () => {
+    const { rerender } = render(<Button label="Simpan" variant="primary" size="md" />)
+    const b = screen.getByRole('button')
+    b.focus()
+    expect(document.activeElement).toBe(b)
+    rerender(<Button label="Simpan" variant="primary" size="md" isDisabled />)
+    expect(b.className).toContain('disabled:opacity-50')
+    expect((b as HTMLButtonElement).disabled).toBe(true)
+  })
+  it('isIconOnly: label jadi aria-label', () => {
+    render(<Button label="Tambah" variant="ghost" size="sm" icon={icon} isIconOnly />)
+    expect(screen.getByRole('button', { name: 'Tambah' }).textContent).toBe('')
+  })
+  it('tautan disabled keluar dari urutan Tab', () => {
+    render(<Button label="Buka" variant="secondary" size="sm" href="/x" isDisabled />)
+    expect(screen.getByText('Buka').closest('a')!.getAttribute('tabindex')).toBe('-1')
   })
 })
 
@@ -98,7 +123,7 @@ describe('ToggleButton', () => {
     expect(on).toHaveBeenCalledWith(true)
     rerender(<ToggleButton label="Label kabel" size="sm" isPressed onPressedChange={on} />)
     expect(b.getAttribute('aria-pressed')).toBe('true')
-    expect(b.className).toContain('text-cta')
+    expect(b.className).toContain('bg-pressed')
     fireEvent.click(b)
     expect(on).toHaveBeenLastCalledWith(false)
   })
@@ -117,6 +142,24 @@ const seg = (value: string, onChange: (v: string) => void, size: 'sm' | 'md' = '
     <SegmentedControlItem value="60" label="60x" />
   </SegmentedControl>
 )
+
+describe('ToggleButton keadaan', () => {
+  it('memuat: aria-busy, klik tidak mengubah, label tetap ada; isIconOnly = aria-label', () => {
+    const on = vi.fn()
+    const { rerender } = render(<ToggleButton label="Putar ulang" size="sm" isPressed={false} onPressedChange={on} isLoading />)
+    const b = screen.getByRole('button')
+    expect(b.getAttribute('aria-busy')).toBe('true')
+    fireEvent.click(b)
+    expect(on).not.toHaveBeenCalled()
+    rerender(<ToggleButton label="Lantai" size="sm" isPressed={false} onPressedChange={on} isIconOnly icon={icon} />)
+    expect(screen.getByRole('button', { name: 'Lantai' }).textContent).toBe('')
+  })
+  it('lebar tetap: salinan tebal tak terlihat ada di DOM', () => {
+    render(<ToggleButton label="Lantai" size="sm" isPressed={false} onPressedChange={() => {}} />)
+    expect(screen.getAllByText('Lantai')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Lantai' })).toBeTruthy()
+  })
+})
 
 describe('SegmentedControl', () => {
   it('grup berlabel, satu pilihan, ukuran', () => {
@@ -156,6 +199,29 @@ describe('SegmentedControl', () => {
     expect(screen.getByRole('radiogroup').className).toContain('w-full')
     expect(screen.getByRole('radio', { name: 'Terang' }).textContent).toBe('')
     expect((screen.getByRole('radio', { name: 'Gelap' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('SegmentedControl item', () => {
+  it('item disabled tidak memilih; segmen kembali ke nilai kontrol', () => {
+    const on = vi.fn()
+    render(
+      <SegmentedControl label="Mode" size="sm" value="a" onChange={on}>
+        <SegmentedControlItem value="a" label="A" />
+        <SegmentedControlItem value="b" label="B" isDisabled />
+      </SegmentedControl>,
+    )
+    expect((screen.getByRole('radio', { name: 'B' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('radio', { name: 'B' }))
+    expect(on).not.toHaveBeenCalled()
+  })
+  it('layout fill: item tumbuh; hug: tidak', () => {
+    const { rerender } = render(
+      <SegmentedControl label="Mode" size="sm" value="a" onChange={() => {}} layout="fill"><SegmentedControlItem value="a" label="A" /></SegmentedControl>,
+    )
+    expect(screen.getByRole('radio').className).toContain('grow')
+    rerender(<SegmentedControl label="Mode" size="sm" value="a" onChange={() => {}}><SegmentedControlItem value="a" label="A" /></SegmentedControl>)
+    expect(screen.getByRole('radio').className).not.toContain('grow')
   })
 })
 
