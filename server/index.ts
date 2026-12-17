@@ -57,7 +57,21 @@ const host: ServerHost = {
   middlewares, httpServer,
   config: { root, publicDir: resolve(root, 'public'), build: { outDir: 'dist' }, logger: { info: (s: string) => console.log(s), warn: (s: string) => console.warn(s), error: (s: string) => console.error(s) } },
 }
-for (const p of [...serverPlugins(process.env), assets()]) p.install(host)
+for (const p of serverPlugins(process.env as { NETMAP_USER?: string; NETMAP_PASS?: string })) p.install(host)
+
+// Next.js (spike Fase 0): hanya /spike dan /_next/* (+ /__nextjs_* dev) ke Next; sisanya tetap assets() + dist/.
+// Next disiapkan malas pada permintaan pertama ke jalurnya, jadi start server (dan tes yang men-spawn-nya) tidak menunggu Next.
+// Next memasang listener 'upgrade' sendiri pada httpServer saat permintaan pertama itu (jadi setelah /collab dan auth) dan
+// hanya menanggapi HMR (/_next/hmr); /collab tidak terganggu (diverifikasi, lihat laporan Fase 0).
+let nextHandler: Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>> | undefined
+const getNext = () => nextHandler ??= (async () => {
+  const next = ((await import('next')) as unknown as { default: typeof import('next/dist/server/next.js').default }).default // nodenext melihat CJS next sebagai namespace
+  const app = next({ dev: process.env.NODE_ENV !== 'production', dir: root, hostname: HOST, port: PORT })
+  await app.prepare()
+  return app.getRequestHandler()
+})()
+host.middlewares.use((req, res, next) => /^\/(_next|__nextjs_[\w-]+|spike)(\/|\?|$)/.test(req.url ?? '') ? getNext().then((h) => h(req, res)) : next())
+assets().install(host)
 // Detak: CLI import menolak jalan selama server hidup (dokumen di memori server akan menimpa hasil import)
 const beat = () => meta.set('heartbeat', String(Date.now()))
 beat(); setInterval(beat, 30_000).unref()

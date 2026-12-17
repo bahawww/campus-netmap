@@ -6,7 +6,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+RUN npm run build && npx next build
 
 FROM node:22-alpine
 WORKDIR /app
@@ -15,6 +15,8 @@ ENV NODE_ENV=production NETMAP_DATA=/data PORT=5173 NODE_OPTIONS="--disable-warn
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
+COPY --from=build /app/.next ./.next
+COPY next.config.ts ./
 COPY server ./server
 COPY scripts/probe.mjs scripts/stair-data-fix.mjs ./scripts/
 COPY public/data ./public/data

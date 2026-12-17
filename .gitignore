@@ -39,3 +39,6 @@ graphify-out
 # Pratinjau HTML yang ditulis ulang editor tema Astryx (theme editor show); tidak dipakai build
 /themes/*/preview.html
 /themes/*/sheet*.html
+.next
+next-env.d.ts
+.netmap-data-*

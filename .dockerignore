@@ -15,3 +15,5 @@ blob-report
 .worktrees
 .scratch
 graphify-out
+.next
+.netmap-data-*
