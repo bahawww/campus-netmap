@@ -6,12 +6,13 @@ Project memory lives in the vault: /home/bahar/vault
 2. Vault rules: /home/bahar/vault/conventions.md (3 KB per note, one fact one home, INDEX row for every note, CHANGELOG row for machine changes).
 3. This checkout is the static-data deployment (port 5173). The v1.0 upgrade line lives in /opt/campus-netmap-beta; do not mix the two checkouts.
 4. Never serve /opt/campus-netmap/graphify-out/ over HTTP.
+5. `next dev` (`npm run dev`) must not leave changes in this file. If `git status` shows AGENTS.md modified after a dev run, discard that change before committing.
 
 <!-- ASTRYX:START -->
 Astryx v0.7.17 · 174 components
 CLI: run every command as `npx astryx <cmd>` (shown below as `astryx ...`).
 
-SETUP (once, in app entry e.g. main.tsx) — without these, components render unstyled:
+SETUP (once, in `src/index.css`, which `app/globals.ts` imports) — without these, components render unstyled:
   import "@astryxdesign/core/reset.css";
   import "@astryxdesign/core/astryx.css";
 

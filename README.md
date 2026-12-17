@@ -5,7 +5,7 @@ Pendekatannya meniru peta indoor Changi Airport (lihat [docs/ANALISIS-CHANGI.md]
 
 ## Stack
 
-- React + TypeScript + Vite
+- React 19 + TypeScript, dibangun dan disajikan oleh Next.js 16 (App Router, Turbopack). Gaya: StyleX + Astryx; Tailwind v4 sudah disiapkan, belum diimpor
 - MapLibre GL JS lewat `react-map-gl/maplibre` (render peta WebGL)
 - Zustand (state: lantai aktif, perangkat terpilih, filter)
 - Yjs (kolaborasi realtime), server Node mandiri dengan SQLite (`node:sqlite`)
@@ -22,6 +22,17 @@ npm install
 npm run dev
 npm test
 ```
+
+`npm run dev` menjalankan `node server/index.ts` dalam mode dev Next (HMR lewat `/_next/*`). Bila host tidak punya Node 22.18+, jalankan di container `node:22-alpine`, sama dengan stage build di `Dockerfile`. Origin lain yang dipakai untuk membuka dev server (mis. `map.louvre.my.id`) harus ada di `allowedDevOrigins` di `next.config.ts`.
+
+Build produksi lokal:
+
+```bash
+npm run build
+npm run start
+```
+
+`npm run build` menjalankan `next build` dan menghasilkan `.next/`. `npm run start` butuh `.next/` yang sudah ada.
 
 Produksi (Docker):
 
