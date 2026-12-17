@@ -196,7 +196,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
   return (
     <div className="fade-in">
       <div className="hidden @3xl:block print:block">
-        <Table data={rows} idKey={(r) => r.id} columns={columns} density="compact" plugins={{ sort: sortPlugin }} />
+        <Table className="-mx-4" data={rows} idKey={(r) => r.id} columns={columns} density="compact" plugins={{ sort: sortPlugin }} />
       </div>
 
       <ul aria-label={label} className="nm-divide-rule flex flex-col @3xl:hidden print:hidden">
