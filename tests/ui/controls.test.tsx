@@ -250,14 +250,15 @@ describe('TextInput', () => {
   it('hasClear mengosongkan; onEnter; htmlName; disabled', () => {
     const on = vi.fn()
     const enter = vi.fn()
-    render(<TextInput label="Q" size="sm" value="abc" onChange={on} hasClear onEnter={enter} htmlName="q" disabled />)
-    fireEvent.click(screen.getByRole('button', { name: 'Hapus isian' }))
+    const { rerender } = render(<TextInput label="Q" size="sm" value="abc" onChange={on} hasClear onEnter={enter} htmlName="q" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus Q' }))
     expect(on).toHaveBeenCalledWith('')
     const i = screen.getByLabelText('Q') as HTMLInputElement
     fireEvent.keyDown(i, { key: 'Enter' })
     expect(enter).toHaveBeenCalledTimes(1)
     expect(i.name).toBe('q')
-    expect(i.disabled).toBe(true)
+    rerender(<TextInput label="Q" size="sm" value="abc" onChange={on} hasClear isDisabled />)
+    expect((screen.getByLabelText('Q') as HTMLInputElement).disabled).toBe(true)
   })
 })
 
