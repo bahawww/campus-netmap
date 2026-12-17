@@ -4,6 +4,7 @@
 import { existsSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
+import type { Duplex } from 'node:stream'
 import type { ServerHost } from './host.ts'
 import { db, meta } from './db.ts'
 import { serverPlugins } from './plugins.ts'
@@ -59,13 +60,15 @@ for (const p of serverPlugins(process.env as { NETMAP_USER?: string; NETMAP_PASS
 
 // Next.js: handler terakhir untuk semua yang tidak ditangani plugin (halaman, /_next/*, public/).
 // Disiapkan malas pada permintaan pertama, jadi start server (dan tes yang men-spawn-nya) tidak menunggu Next.
-// Next memasang listener 'upgrade' sendiri pada httpServer saat prepare() (jadi setelah /collab dan auth) dan
-// hanya menanggapi HMR (/_next/hmr); /collab tidak terganggu.
+// Next memasang listener 'upgrade' pada permintaan pertama. Rute catch-all app/[[...slug]] cocok dengan /collab, dan
+// listener Next menutup soket (socket.end()) untuk jalur yang cocok rute, jadi WebSocket /collab ikut mati. Karena itu
+// listener Next hanya diteruskan untuk /_next/* (HMR) lewat httpServer tiruan.
+const nextUpgrades = { on: (ev: 'upgrade', fn: (req: IncomingMessage, socket: Duplex, head: Buffer) => void) => httpServer.on(ev, (req, socket, head) => { if (req.url?.startsWith('/_next/')) fn(req, socket, head) }) }
 let nextHandler: Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>> | undefined
 function getNext() {
   return nextHandler ??= (async () => {
     const next = ((await import('next')) as unknown as { default: typeof import('next/dist/server/next.js').default }).default // nodenext melihat CJS next sebagai namespace
-    const app = next({ dev: process.env.NODE_ENV !== 'production', dir: root, hostname: HOST, port: PORT })
+    const app = next({ dev: process.env.NODE_ENV !== 'production', dir: root, hostname: HOST, port: PORT, httpServer: nextUpgrades as never })
     await app.prepare()
     return app.getRequestHandler()
   })()
