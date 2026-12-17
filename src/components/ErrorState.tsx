@@ -23,7 +23,7 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      {...withClass(cn('enter text-caption flex items-start gap-3 rounded-card border border-error/40 bg-surface-error px-4 py-3 text-error', className), stylex.props(xstyle))}
+      {...withClass(cn('enter text-caption flex items-start gap-3 rounded-card border border-error-fill/40 bg-surface-error px-4 py-3 text-error-fill', className), stylex.props(xstyle))}
     >
       <AlertTriangle className="relative top-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">

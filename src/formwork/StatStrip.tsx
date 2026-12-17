@@ -7,7 +7,7 @@ import { Ticker } from '../components/Row'
 import { cn } from '../ui/cn'
 
 
-const DELTA_TONE: Record<'positive' | 'negative' | 'neutral', string> = { positive: 'text-success', negative: 'text-error', neutral: 'text-muted' }
+const DELTA_TONE: Record<'positive' | 'negative' | 'neutral', string> = { positive: 'text-success-fill', negative: 'text-error-fill', neutral: 'text-muted' }
 
 export type DeltaTone = 'positive' | 'negative' | 'neutral'
 // Delta KPI (H16): arah panah mengikuti tanda angka (+ naik, - turun), warna mengikuti baik atau buruk (tone).

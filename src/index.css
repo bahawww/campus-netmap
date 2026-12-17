@@ -104,3 +104,5 @@
 .nm-rsv::after { content: var(--rsv-label); visibility: hidden; grid-column-start: 1; grid-row-start: 1; }
 @media (max-width: 39.99rem) { .nm-rsv::after { display: none; } }
 @container (width < 11rem) { .nm-brand-name { display: none; } }
+.nm-hover-muted:hover { background-color: var(--color-background-muted); }
+.nm-nav-ind { background-color: var(--nav-ind); }

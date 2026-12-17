@@ -6,7 +6,7 @@ export const STATUS_TONES = { up: 'check', warning: 'triangle', down: 'octagon',
 export type StatusTone = keyof typeof STATUS_TONES
 
 const TONE: Record<StatusTone, string> = {
-  up: 'text-success', warning: 'text-warning', down: 'text-error', unknown: 'text-disabled', maintenance: 'text-disabled',
+  up: 'text-success-fill', warning: 'text-warning-fill-fill', down: 'text-error-fill', unknown: 'text-disabled', maintenance: 'text-disabled',
 }
 const BASE = 'inline-block shrink-0'
 

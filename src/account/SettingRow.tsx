@@ -8,7 +8,7 @@ export function SettingRow({ title, desc, danger = false, className, children }:
     <section className={cn('@container py-5 first:pt-0 last:pb-0', className)}>
       <div className="flex flex-col gap-3 @2xl:flex-row @2xl:gap-8">
         <div className="flex flex-col gap-1 @2xl:w-64 @2xl:shrink-0">
-          <h3 className={cn('text-body font-title', danger ? 'text-error' : 'text-fg')}>{title}</h3>
+          <h3 className={cn('text-body font-title', danger ? 'text-error-fill' : 'text-fg')}>{title}</h3>
           {desc && <p className="text-caption text-muted">{desc}</p>}
         </div>
         <div className="min-w-0 @2xl:flex-1">{children}</div>

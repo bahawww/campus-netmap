@@ -63,7 +63,7 @@ export function CriticalAlarm() {
         hasAutoFocus={false}
         content={open && (
           <div data-sticky className="flex flex-col gap-1 p-2 text-fg">
-            <div className="flex items-center gap-2 text-caption font-title text-error"><TriangleAlert aria-hidden="true" className="size-4 shrink-0" />{heading}</div>
+            <div className="flex items-center gap-2 text-caption font-title text-error-fill"><TriangleAlert aria-hidden="true" className="size-4 shrink-0" />{heading}</div>
             <div ref={titleRef} tabIndex={-1} className="text-title font-title wrap-anywhere outline-none">{notifTitle(top)}</div>
             {meta(top) && <div className="text-caption wrap-anywhere text-muted tabular-nums">{meta(top)}</div>}
             {n > 1 && <div className="text-caption wrap-anywhere text-muted tabular-nums">Juga: {others}</div>}
@@ -81,11 +81,11 @@ export function CriticalAlarm() {
           data-critical
           aria-label={`${heading}: ${notifTitle(top)}. Buka rincian`}
           style={{ WebkitTapHighlightColor: 'transparent' }}
-          className="nm-hit box-border inline-flex h-8 coarse:min-h-11 min-w-8 shrink-0 cursor-pointer items-center gap-2 rounded-pill border-0 bg-fill-tertiary px-3 text-caption font-title whitespace-nowrap text-fg transition-colors duration-base ease-out hover:bg-fg/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-lg:h-6 max-lg:min-w-6 max-lg:px-2 max-lg:text-micro"
+          className="nm-hit box-border inline-flex h-8 coarse:min-h-11 min-w-8 shrink-0 cursor-pointer items-center gap-2 rounded-pill border-0 bg-fill-tertiary px-3 text-caption font-title whitespace-nowrap text-fg transition-colors duration-base ease-out hover:bg-fg/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta max-lg:h-6 max-lg:min-w-6 max-lg:px-2 max-lg:text-micro"
         >
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-pill bg-error" />
-          <span className="tabular-nums text-error">{n}</span>
-          <span aria-hidden="true" className="-ms-1 hidden text-error sm:inline">alarm kritis</span>
+          <span aria-hidden="true" className="size-2 shrink-0 rounded-pill bg-error-fill" />
+          <span className="tabular-nums text-error-fill">{n}</span>
+          <span aria-hidden="true" className="-ms-1 hidden text-error-fill sm:inline">alarm kritis</span>
           <span aria-hidden="true" className="hidden font-body text-fg xl:inline"><span className="me-2 text-muted">·</span>{notifTitle(top)}</span>
         </button>
       </Popover>

@@ -65,7 +65,7 @@ const matches = (q: string, fields: (string | undefined)[]) => {
   return tokens.every((t) => hay.includes(t))
 }
 
-const icon = (I: Icon, err = false) => <I aria-hidden="true" className={cn('size-4 shrink-0', err ? 'text-error' : 'text-muted')} />
+const icon = (I: Icon, err = false) => <I aria-hidden="true" className={cn('size-4 shrink-0', err ? 'text-error-fill' : 'text-muted')} />
 
 // Pesan kosong satu kalimat dengan figur Query; palet tidak punya slot aksi di sini.
 const EMPTY_TEXT = (

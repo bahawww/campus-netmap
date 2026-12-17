@@ -15,7 +15,7 @@ export function AppShell({ topNav, sideNav, mobile, children }: { topNav: ReactN
       <a
         href={`#${MAIN_ID}`}
         data-testid="skip-to-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-toast focus-visible:rounded-ctl focus-visible:bg-surface focus-visible:px-3 focus-visible:py-2 focus-visible:font-title focus-visible:text-accent"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-toast focus-visible:rounded-ctl focus-visible:bg-surface focus-visible:px-3 focus-visible:py-2 focus-visible:font-title focus-visible:text-cta"
         onClick={(e) => { e.preventDefault(); document.getElementById(MAIN_ID)?.focus() }}
       >
         Lewati ke konten
@@ -112,7 +112,7 @@ export function SideNavItem({ href, label, icon, selectedIcon, isSelected, endCo
         isSelected && 'bg-fill-tertiary font-ctl',
       )}
     >
-      <span className={cn('relative flex size-5 shrink-0', isSelected && 'text-accent')}>{isSelected && selectedIcon ? selectedIcon : icon}</span>
+      <span className={cn('relative flex size-5 shrink-0', isSelected && 'text-cta')}>{isSelected && selectedIcon ? selectedIcon : icon}</span>
       <span className={isCollapsed ? 'sr-only' : 'min-w-0 flex-1 truncate'}>{label}</span>
       {!isCollapsed && endContent && <span className="flex shrink-0 items-center">{endContent}</span>}
     </a>

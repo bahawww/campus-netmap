@@ -22,7 +22,7 @@ export const subGroupFor = (path: string) => SUB_GROUPS.find((g) => g.some((i) =
 export function BottomNav() {
   const path = useRoute((s) => s.path)
   return (
-    <nav aria-label="Navigasi utama ponsel" data-vt-bottomnav style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} className="nm-material relative z-7 flex-none border-t border-border bg-bar lg:hidden">
+    <nav aria-label="Navigasi utama ponsel" data-vt-bottomnav style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} className="nm-material relative z-7 flex-none border-t border-hairline bg-bar lg:hidden">
       {/* Layar pendek (ponsel miring): ringkas tanpa label, sama dengan predikat max-height:500px editor */}
       <ul className="m-0 grid h-16 list-none grid-cols-4 p-0 short:h-14">
         {ITEMS.map(({ href, label, icon: Ic, on }) => {
@@ -34,9 +34,9 @@ export function BottomNav() {
                 onClick={(e) => onLinkClick(e)}
                 aria-current={active ? 'page' : undefined}
                 style={{ WebkitTapHighlightColor: 'transparent' }}
-                className={cn('relative flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-start gap-1 pt-2 pb-1 text-caption font-title no-underline transition-colors duration-150 select-none ease-out focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent motion-reduce:transition-none short:justify-center short:pt-0 short:pb-0', active ? 'text-accent' : 'text-muted active:text-fg')}
+                className={cn('relative flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-start gap-1 pt-2 pb-1 text-caption font-title no-underline transition-colors duration-150 select-none ease-out focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-cta motion-reduce:transition-none short:justify-center short:pt-0 short:pb-0', active ? 'text-cta' : 'text-muted active:text-fg')}
               >
-                <span className={cn('relative grid h-8 w-14 flex-none place-items-center rounded-pill bg-transparent transition-colors duration-150 ease-out motion-reduce:transition-none', active && 'bg-nav-ind')}>
+                <span className={cn('relative grid h-8 w-14 flex-none place-items-center rounded-pill bg-transparent transition-colors duration-150 ease-out motion-reduce:transition-none', active && 'nm-nav-ind')}>
                   <Ic aria-hidden="true" className="size-6" />
                 </span>
                 <span className="max-w-full text-center whitespace-nowrap short:sr-only">{label}</span>
@@ -65,7 +65,7 @@ export function SubSwitch() {
               href={item.href}
               onClick={(e) => onLinkClick(e, { transition: false })}
               aria-current={active ? 'page' : undefined}
-              className={cn('nm-hit flex h-9 coarse:min-h-11 items-center justify-center rounded-pill px-3 text-secondary font-title no-underline transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', active ? 'bg-seg-thumb text-fg shadow-1' : 'text-muted hover:text-fg')}
+              className={cn('nm-hit flex h-9 coarse:min-h-11 items-center justify-center rounded-pill px-3 text-secondary font-title no-underline transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta', active ? 'bg-seg-thumb text-fg shadow-1' : 'text-muted hover:text-fg')}
             >
               {item.label}
             </a>

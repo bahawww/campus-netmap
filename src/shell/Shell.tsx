@@ -124,7 +124,7 @@ function NavSections() {
                   </span>
                 )}
                 selectedIcon={(
-                  <span className="relative inline-flex text-accent">
+                  <span className="relative inline-flex text-cta">
                     <Icon aria-hidden="true" className="size-5" />
                     {isCollapsed && n > 0 && (
                       <span aria-hidden="true" className="absolute -top-1.5 left-3 min-w-4 rounded-pill bg-error-fill px-1 text-center text-micro leading-4 text-on-fill tabular-nums ring-2 ring-bg">{badge}</span>
@@ -141,7 +141,7 @@ function NavSections() {
             )
           })}
           {gi === NAV_GROUPS.length - 1 && role === 'admin' && (
-            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} selectedIcon={<Users aria-hidden="true" className="size-5 text-accent" />} isSelected={isActive(path, '/akses')} onClick={navClick} />
+            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} selectedIcon={<Users aria-hidden="true" className="size-5 text-cta" />} isSelected={isActive(path, '/akses')} onClick={navClick} />
           )}
           {gi === NAV_GROUPS.length - 1 && role === null && (
             <div aria-hidden="true" inert className="invisible">
@@ -172,7 +172,7 @@ function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled
           onClick={onToggle}
           className={cn('group inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-ctl border-0 bg-transparent text-left disabled:cursor-default', COLORS, RING, !disabled && 'hover:bg-fill-tertiary', railed ? 'size-10 justify-center' : 'p-1 pr-2')}
         >
-          <span className="relative inline-flex size-7 shrink-0 items-center justify-center text-accent">
+          <span className="relative inline-flex size-7 shrink-0 items-center justify-center text-cta">
             <LogoMark className={cn('size-7 transition-opacity duration-fast', !disabled && 'group-hover:opacity-0 group-focus-visible:opacity-0')} />
             {!disabled && <Panel aria-hidden="true" className="absolute size-5 opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-visible:opacity-100" />}
           </span>
@@ -195,7 +195,7 @@ function PhoneBrand() {
   return (
     <div className="@container me-2 w-screen min-w-0 shrink grow-0">
       <a href="/" onClick={spa} aria-label={`${PRODUCT_NAME}, ke Ringkasan`} className={cn('box-border inline-flex min-h-11 min-w-11 max-w-full items-center gap-2 rounded-ctl pr-1 pl-0 text-fg no-underline', COLORS, RING)}>
-        <LogoMark className="size-7 shrink-0 text-accent" />
+        <LogoMark className="size-7 shrink-0 text-cta" />
         <span className="nm-brand-name text-title font-title whitespace-nowrap">{PRODUCT_NAME}</span>
       </a>
     </div>
@@ -233,11 +233,11 @@ function LogoMark({ className }: { className?: string }) {
 // Akun di topbar kanan: avatar saja, tautan ke halaman Akun saya (profil, kata sandi, keluar) di dalam app.
 // H26: avatar membuka menu akun (Akun saya, Akses untuk admin, Tema, Keluar), juga jalan ke Akses dan Akun di ponsel (M1)
 const THEME_ORDER: ThemeMode[] = ['light', 'dark', 'system']
-const RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+const RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta'
 const COLORS = 'transition-colors duration-fast ease-out'
-const MENU_ITEM = 'flex min-h-8 items-center gap-2 rounded-ctl px-2 text-fg no-underline outline-accent hover:bg-background-muted coarse:min-h-11 max-lg:min-h-12 max-lg:text-body-lg'
+const MENU_ITEM = 'flex min-h-8 items-center gap-2 rounded-ctl px-2 text-fg no-underline outline-cta nm-hover-muted coarse:min-h-11 max-lg:min-h-12 max-lg:text-body-lg'
 const MENU_ICO = 'size-4 shrink-0 max-lg:size-6'
-const MENU_RULE = 'm-0 my-1 border-0 border-t border-border'
+const MENU_RULE = 'm-0 my-1 border-0 border-t border-hairline'
 
 // Menu akun (Dropdown R): popover tertambat (juga di ponsel), bukan menu, supaya baris tema bisa berupa tiga tombol ikon.
 function UserBlock() {
@@ -397,7 +397,7 @@ function StatusPill() {
         aria-label={`Status koneksi: ${label}. Klik untuk rincian`}
         title={`Status: ${label}`}
         onClick={() => setOpen((v) => !v)}
-        className={cn('inline-flex h-8 coarse:min-h-11 cursor-pointer items-center gap-2 rounded-ctl border-0 bg-transparent px-2 text-caption whitespace-nowrap max-lg:h-11 max-lg:min-h-11 max-lg:min-w-11 max-sm:justify-center', tone === 'error' ? 'text-error hover:text-fg' : 'text-muted hover:text-fg', COLORS, RING)}
+        className={cn('inline-flex h-8 coarse:min-h-11 cursor-pointer items-center gap-2 rounded-ctl border-0 bg-transparent px-2 text-caption whitespace-nowrap max-lg:h-11 max-lg:min-h-11 max-lg:min-w-11 max-sm:justify-center', tone === 'error' ? 'text-error-fill hover:text-fg' : 'text-muted hover:text-fg', COLORS, RING)}
       >
         <span className={cn('inline-flex', pending && 'invisible')}><StatusDot variant={tone} label={label} /></span>
         {/* Selama sumber belum diketahui, lebar dicadangkan untuk label kunjungan terakhir (::after tanpa teks DOM), jadi topbar tidak bergeser dan tidak ada celah sesudahnya */}
@@ -412,7 +412,7 @@ function StatusPill() {
         <div
           role="dialog"
           aria-label="Rincian status koneksi"
-          className="pop absolute top-full right-0 z-popover mt-2 w-72 rounded-tile border border-border bg-bg p-4 text-body text-fg shadow-float"
+          className="pop absolute top-full right-0 z-popover mt-2 w-72 rounded-tile border border-hairline bg-bg p-4 text-body text-fg shadow-float"
           style={{ maxWidth: 'calc(100vw - 24px)' }}
         >
           <div className="rule-b mb-3 flex items-center justify-between gap-2 pb-2">
@@ -427,11 +427,11 @@ function StatusPill() {
             </div>
             <div className="flex items-start justify-between gap-3">
               <dt className="shrink-0 text-muted">Metrik</dt>
-              <dd className={cn('min-w-0 text-right tabular-nums', metricsErr ? 'text-error' : 'text-fg')}>{metricsDetail}</dd>
+              <dd className={cn('min-w-0 text-right tabular-nums', metricsErr ? 'text-error-fill' : 'text-fg')}>{metricsDetail}</dd>
             </div>
             <div className="flex items-start justify-between gap-3">
               <dt className="shrink-0 text-muted">Sinkronisasi tim</dt>
-              <dd className={cn('min-w-0 text-right', collabStatus === 'offline' ? 'text-error' : 'text-fg')}>{collabDetail}</dd>
+              <dd className={cn('min-w-0 text-right', collabStatus === 'offline' ? 'text-error-fill' : 'text-fg')}>{collabDetail}</dd>
             </div>
           </dl>
           <div className="rule-t mt-3 pt-3">

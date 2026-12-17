@@ -28,7 +28,7 @@ function ActionRow({ n, onNavigate, full }: { n: Notif; onNavigate: () => void; 
   const ack = canAck() && n.alarm_id !== null
   return (
     <li className="flex gap-2 px-3 py-2">
-      <TriangleAlert aria-hidden="true" className={cn(ICON, 'text-error')} />
+      <TriangleAlert aria-hidden="true" className={cn(ICON, 'text-error-fill')} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex items-baseline justify-between gap-2">
           <span className={cn('min-w-0 wrap-anywhere text-fg', !n.read && 'font-title')}>{notifTitle(n)}</span>
@@ -54,11 +54,11 @@ function PastRow({ n, onNavigate }: { n: Notif; onNavigate: () => void }) {
   return (
     <li>
       {/* native: baris daftar notifikasi, bukan tombol aksi */}
-      <button type="button" style={{ font: 'inherit' }} className="flex min-h-0 w-full max-lg:min-h-12 cursor-pointer gap-2 rounded-ctl border-0 bg-transparent px-3 py-2 text-left hover:bg-background-muted -outline-offset-2 outline-accent" onClick={() => { markRead([n.id]); if (n.device) { onNavigate(); openMap(n) } }}>
-        <I aria-hidden="true" className={cn(ICON, recovered && 'text-success')} />
+      <button type="button" style={{ font: 'inherit' }} className="flex min-h-0 w-full max-lg:min-h-12 cursor-pointer gap-2 rounded-ctl border-0 bg-transparent px-3 py-2 text-left nm-hover-muted -outline-offset-2 outline-cta" onClick={() => { markRead([n.id]); if (n.device) { onNavigate(); openMap(n) } }}>
+        <I aria-hidden="true" className={cn(ICON, recovered && 'text-success-fill')} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-baseline justify-between gap-2">
-            <span className={cn('min-w-0 wrap-anywhere text-fg', !n.read && 'font-title')}>{notifTitle(n)}{!n.read && <span className="inline-block rounded-pill bg-accent align-middle" style={{ width: 6, height: 6, marginInlineStart: 'calc(var(--spacing) * 1.5)' }} />}</span>
+            <span className={cn('min-w-0 wrap-anywhere text-fg', !n.read && 'font-title')}>{notifTitle(n)}{!n.read && <span className="inline-block rounded-pill bg-cta align-middle" style={{ width: 6, height: 6, marginInlineStart: 'calc(var(--spacing) * 1.5)' }} />}</span>
             <span className="shrink-0 text-caption text-muted"><Timestamp value={n.t / 1000} format="relative" isLive hasTooltip={false} /></span>
           </span>
           {meta(n) && <span className="text-caption wrap-anywhere text-muted">{meta(n)}{n.snoozed ? ' · ditunda' : ''}</span>}
@@ -83,10 +83,10 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
   useEffect(() => { if (!phone) heading.current?.focus() }, [phone])
   // Alarm tidak lagi di navbar bawah ponsel; jalan pintas ke halaman Alarm selalu terlihat. Ponsel: aksi lengket di dasar sheet
   const allLink = (
-      <a href="/alarm" onClick={(e) => { onLinkClick(e); onNavigate() }} className={cn('flex min-h-11 cursor-pointer items-center gap-2 border-t border-border px-3 font-title text-accent no-underline hover:bg-background-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent', phone && 'min-h-12 bg-surface text-body-lg')} style={phone ? { paddingBottom: 'calc(env(safe-area-inset-bottom) + 0.5rem)' } : undefined}>
-        <TriangleAlert aria-hidden="true" className={cn(ICON_FLAT, 'text-inherit')} />
+      <a href="/alarm" onClick={(e) => { onLinkClick(e); onNavigate() }} className={cn('flex min-h-11 cursor-pointer items-center gap-2 border-t border-hairline px-3 font-title text-cta no-underline nm-hover-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cta', phone && 'min-h-12 bg-surface text-body-lg')} style={phone ? { paddingBottom: 'calc(env(safe-area-inset-bottom) + 0.5rem)' } : undefined}>
+        <TriangleAlert aria-hidden="true" className={cn(ICON_FLAT, 'text-current')} />
         <span className="min-w-0 flex-1 wrap-anywhere">Lihat semua alarm{openAlarms > 0 ? ` (${openAlarms} terbuka)` : ''}</span>
-        <ChevronRight aria-hidden="true" className={cn(ICON_FLAT, 'text-inherit')} />
+        <ChevronRight aria-hidden="true" className={cn(ICON_FLAT, 'text-current')} />
       </a>
   )
   return (
@@ -105,7 +105,7 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
         )}
       </div>
       {!phone && allLink}
-      <div className={cn('overflow-y-auto border-t border-border', phone ? 'min-h-0 flex-1' : 'max-h-110')} style={phone ? undefined : { maxHeight: 'min(440px, 60dvh)' }}>
+      <div className={cn('overflow-y-auto border-t border-hairline', phone ? 'min-h-0 flex-1' : 'max-h-110')} style={phone ? undefined : { maxHeight: 'min(440px, 60dvh)' }}>
         {!rows.length && <p className="m-0 p-6 text-center text-muted">Belum ada notifikasi di sini.</p>}
         {todo.length > 0 && (
           <>
@@ -121,9 +121,9 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
         )}
       </div>
       {channels && (
-        <div className="border-t border-border px-3 py-1">
+        <div className="border-t border-hairline px-3 py-1">
           {/* native: satu baris grup ala iOS (judul, ringkasan, chevron) yang membuka keterangan pengaturan di tempat */}
-          <button type="button" style={{ font: 'inherit' }} aria-expanded={help} onClick={() => setHelp((v) => !v)} className="flex min-h-11 max-lg:min-h-12 w-full cursor-pointer items-center gap-2 rounded-ctl border-0 bg-transparent py-2 text-left -outline-offset-2 outline-accent">
+          <button type="button" style={{ font: 'inherit' }} aria-expanded={help} onClick={() => setHelp((v) => !v)} className="flex min-h-11 max-lg:min-h-12 w-full cursor-pointer items-center gap-2 rounded-ctl border-0 bg-transparent py-2 text-left -outline-offset-2 outline-cta">
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="min-w-0 wrap-anywhere text-fg">Kanal & jam tenang</span>
               <span className="text-caption wrap-anywhere text-muted">

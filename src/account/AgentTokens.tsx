@@ -85,7 +85,7 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
         <Notice
           status="success"
           title={`Token ${fresh.name} dibuat. Salin sekarang: token ini tidak akan ditampilkan lagi.`}
-          description={<code className="min-w-0 break-all rounded-chip border border-border bg-surface px-2 py-1 font-mono text-fg text-caption">{fresh.token}</code>}
+          description={<code className="min-w-0 break-all rounded-chip border border-hairline bg-surface px-2 py-1 font-mono text-fg text-caption">{fresh.token}</code>}
           action={<Button size="sm" variant="secondary" label="Salin" className="coarse:min-h-11" icon={<Copy aria-hidden="true" />} onClick={() => void copy(fresh.token)} />}
         />
       )}
