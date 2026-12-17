@@ -102,7 +102,7 @@ Hanya `src/shell/Shell.tsx`.
 
 ## Token tema baru (blok "F2-W6" di `app/globals.css`)
 
-`--font-weight-tab` (500: label tab, `dt` MetadataList, inisial Avatar; di luar skala body/title/figure tetapi Astryx memakainya), `--spacing-tab` (14 px), `--color-avatar-fill` (isian avatar: 12% terang, 24% gelap), `--color-tab-fill` (= `--nav-ind`), utilitas `type-body`, `type-supporting`, `type-large`, `type-heading-detail`, `no-scrollbar`. Nama `type-*` dipilih supaya lolos aturan warna `tests/tailwind` (`text-supporting` akan ditolak).
+`--font-weight-ctl` (500: label tab, `dt` MetadataList, inisial Avatar; di luar skala body/title/figure tetapi Astryx memakainya), `--spacing-tab` (14 px), `--color-avatar-fill` (isian avatar: 12% terang, 24% gelap), `--color-tab-fill` (= `--nav-ind`), utilitas `type-body`, `type-supporting`, `type-large`, `type-heading-detail`, `no-scrollbar`. Nama `type-*` dipilih supaya lolos aturan warna `tests/tailwind` (`text-supporting` akan ditolak).
 
 ## Halaman paritas dan pengukuran
 

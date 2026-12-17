@@ -20,7 +20,7 @@ export function Kbd({ keys, className }: { keys: string; className?: string }) {
   return (
     <span role="img" aria-label={caps.map((c) => c[1]).join(' + ')} className={cn('inline-flex items-center gap-1', className)}>
       {caps.map(([glyph], i) => (
-        <kbd key={i} aria-hidden="true" className="flex h-5 min-h-5 min-w-5 items-center justify-center rounded-inset border-b-2 border-bar-track bg-fill-ctl px-1 font-sans text-seg max-lg:coarse:text-secondary font-ctl text-fg">{glyph}</kbd>
+        <kbd key={i} aria-hidden="true" className="flex h-5 min-h-5 min-w-5 items-center justify-center rounded-inset border-b-2 border-bar-track bg-fill-ctl px-1 font-sans text-hint max-lg:coarse:text-secondary font-ctl text-fg">{glyph}</kbd>
       ))}
     </span>
   )

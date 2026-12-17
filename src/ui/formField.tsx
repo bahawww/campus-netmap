@@ -6,7 +6,7 @@ import type { ControlSize } from './control'
 export type FieldStatus = { type: 'error'; message: string }
 
 // Astryx: label 14/600 (16/24 di layar sentuh), deskripsi 12 (14 di sentuh), blok status menempel di bawah kontrol.
-export const LABEL = 'flex items-center gap-1 text-secondary font-title text-fg coarse:text-coarse'
+export const LABEL = 'flex items-center gap-1 text-secondary font-title text-fg coarse:text-touch'
 export const HINT = 'text-hint text-muted coarse:text-secondary'
 
 export function FieldLabel({ id, htmlFor, as: Tag = 'label', hidden, required, children }: { id?: string; htmlFor?: string; as?: 'label' | 'span'; hidden?: boolean; required?: boolean; children: ReactNode }) {

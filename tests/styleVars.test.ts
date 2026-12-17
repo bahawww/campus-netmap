@@ -22,7 +22,8 @@ const DECL = /(?:^|[\s{;(,'"`])(--[a-zA-Z0-9-]+)\s*['"`]?\s*:/g
 const defined = new Set<string>()
 for (const f of [...srcFiles, ...astryxCss]) for (const m of read(f).matchAll(DECL)) defined.add(m[1])
 // Dipasang saat runtime lewat style.setProperty / atribut style, atau sengaja memakai fallback var(--x, nilai)
-const RUNTIME = /^--(?:sig|sev)-|^--(?:i|pop-origin|tree-x|tree-w|fade-[lrtb]|color-data-categorical-[a-z]+)$/
+// --radix-*: dipasang Radix di elemen konten saat runtime
+const RUNTIME = /^--(?:sig|sev|radix)-|^--(?:i|pop-origin|tree-x|tree-w|fade-[lrtb]|color-data-categorical-[a-z]+)$/
 for (const f of srcFiles) for (const m of read(f).matchAll(/setProperty\(\s*['"`](--[a-zA-Z0-9-]+)/g)) defined.add(m[1])
 
 const refs = new Map<string, string>()
