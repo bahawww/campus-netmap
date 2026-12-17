@@ -1,0 +1,9 @@
+/* Pelanggaran aturan 14: skala bawaan tidak direset, spacing 5px, ukuran/ketebalan/radius di luar daftar */
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@theme {
+  --spacing: 5px;
+  --text-xs: 12px;
+  --font-weight-bold: 700;
+  --radius-md: 6px;
+}

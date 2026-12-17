@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// dihapus di Fase 4, pengganti: tidak ada, khusus ToggleButton Astryx; ToggleButton baru dijaga tests/ui/
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'

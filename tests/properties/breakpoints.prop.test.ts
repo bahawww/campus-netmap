@@ -1,3 +1,4 @@
+// dihapus di Fase 4, pengganti: tests/tailwind/designSystem.test.ts aturan 14 (breakpoint direset di @theme)
 // Titik putus StyleX (bp di src/styles/app.stylex.ts) harus sama persis dengan varian Tailwind lama yang digantikannya:
 // sm 40rem, md 48rem, lg 64rem, xl 80rem; max-* = kebalikan tepat (tidak ada lebar yang cocok dua-duanya atau tidak sama sekali).
 // Mengganti sm: dengan mq.phone (700 px) menggeser tata letak di 640-700 px tanpa error, jadi angkanya dikunci di sini.

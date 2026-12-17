@@ -1,3 +1,4 @@
+// dihapus di Fase 4, pengganti: tests/tailwind/designSystem.test.ts aturan 15
 // Setiap var(--x) di src harus punya definisi. Salah ketik nama token (var(--color-mutted)) tidak error di CSS: properti
 // diam-diam jatuh ke nilai awal (transparan/hitam). Pindah Tailwind -> StyleX menulis ulang ratusan referensi token,
 // jadi tes ini menjaga setiap nama tetap nyata.

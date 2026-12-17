@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// dihapus di Fase 4, pengganti: tests/ui/ (Toast src/ui)
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 

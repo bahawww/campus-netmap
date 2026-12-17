@@ -1,3 +1,4 @@
+// dihapus di Fase 4, pengganti: tests/tailwind/designSystem.test.ts aturan 3, 12 dan tests/ui/ (Toast)
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'

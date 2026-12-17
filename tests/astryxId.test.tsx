@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// dihapus di Fase 4, pengganti: tests/ui/ (label wajib "Wajib" pada TextInput src/ui)
 // Bukti string bawaan Astryx tampil Bahasa Indonesia lewat provider id-ID, bukan Inggris.
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'

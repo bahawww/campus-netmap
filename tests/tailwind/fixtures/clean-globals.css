@@ -1,0 +1,16 @@
+/* Contoh bersih aturan 11 dan 14: varian dark standar dan @theme tertutup */
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@theme static {
+  --color-*: initial;
+  --text-*: initial;
+  --font-weight-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --breakpoint-*: initial;
+  --spacing: 4px;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --font-weight-title: 600;
+  --radius-card: 18px;
+}

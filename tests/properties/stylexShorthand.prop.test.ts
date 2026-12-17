@@ -1,3 +1,4 @@
+// dihapus di Fase 4, pengganti: tidak ada, shorthand yang dibuang hanya masalah kompilator StyleX
 // Regresi swarm Tailwind -> StyleX: compiler StyleX (0.19) diam-diam MEMBUANG beberapa shorthand (border, borderTop,
 // background, animation, ...): tidak ada kelas, tidak ada error, garis rambut/latar hilang. Tes ini
 // (1) menanyakan compiler sungguhan shorthand mana yang dibuang, sehingga daftar ikut benar saat StyleX di-upgrade, dan

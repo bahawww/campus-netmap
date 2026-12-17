@@ -1,3 +1,4 @@
+// dihapus di Fase 4, pengganti: tests/tailwind/designSystem.test.ts aturan 10
 // Layar sentuh: kontrol sm 44 / md 44 / lg 48; segmen SegmentedControl punya kotak 44 (jempol 40, trek 44). Dulu tiap pemanggil memasang kelas nm-coarse-kids; kini satu aturan
 // global di tokens.css: --size-element-* = 44px di [data-astryx-theme] (pointer: coarse) dan tinggi segmen = ukuran - 4 px.
 import { readFileSync, readdirSync, statSync } from 'node:fs'
