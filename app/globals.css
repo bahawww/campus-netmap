@@ -165,6 +165,18 @@
   /* ---- Gerak ---- */
   --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-out: var(--motion-ease-out);
+
+  /* ---- F2-W2: token yang belum ada, diukur dari kontrol Astryx (parity Button/ToggleButton/Segmented/Skeleton) ---- */
+  --font-weight-ctl: 500;
+  --color-on-error-muted: light-dark(#760005, #f5b4ab);
+  --text-touch: 16px;
+  --text-touch--line-height: 24px;
+  --color-btn-hover: light-dark(#DCDCE1, #3A3A3C);
+  --color-wash: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05));
+  --animate-spin: spin 1s linear infinite;
+  --animate-pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: 0.5; } }
 }
 
 /* Nilai mentah dan variabel bantu. Di @layer base supaya kalah oleh utilitas; nama sama dengan tokens.css. */
@@ -259,6 +271,20 @@
   /* Layar sentuh: semua ukuran kontrol 44 px (target sentuh WCAG 2.5.5), lg 48 */
   @media (pointer: coarse) {
     :root { --size-element-sm: 44px; --size-element-md: 44px; --size-element-lg: 48px; }
+  }
+}
+
+/* F2-W2: gerak kontrol Astryx. Hover = lapisan 5% (hitam terang, putih gelap) di atas isian; tekan = skala 0,98; 125 ms. */
+@utility ctl-motion {
+  transition-property: background-image, background-color, color, opacity, transform;
+  transition-duration: 125ms;
+  transition-timing-function: var(--ease-standard);
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+}
+@utility ctl-wash {
+  &:not(:disabled, [aria-disabled='true']) {
+    @media (hover: hover) { &:hover { background-image: linear-gradient(var(--color-wash), var(--color-wash)); } }
+    &:active { transform: scale(0.98); }
   }
 }
 
