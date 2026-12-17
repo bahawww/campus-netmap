@@ -70,6 +70,9 @@ describe('keluaran build', () => {
 describe('tema vs token lama', () => {
   const theme = decls(block(globals, '@theme static'), /^--(color|shadow)-/)
   const nested = decls(block(globals, '  :root, .dark'), /./)
+  it('satu blok @theme static saja (tes sinkron di bawah membaca blok pertama; token baru masuk bagian yang ada, bukan blok baru)', () => {
+    expect(globals.match(/^@theme\b/gm)).toHaveLength(1)
+  })
   it('setiap warna dan bayangan @theme dideklarasikan ulang di skop :root, .dark dengan nilai sama', () => {
     expect(theme.size).toBeGreaterThan(50)
     for (const [k, v] of theme) expect(nested.get(k), k).toBe(v)

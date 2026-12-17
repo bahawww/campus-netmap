@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from '../icons'
 import { strings } from './i18n'
@@ -50,7 +50,10 @@ function Item({ entry, onHide }: { entry: ToastEntry; onHide: (key: number) => v
 }
 
 export function ToastViewport({ items, onHide, insetBottom }: { items: ToastEntry[]; onHide: (key: number) => void; insetBottom: number }) {
-  if (typeof document === 'undefined') return null
+  // Portal hanya setelah mount: cabang typeof document membuat HTML klien beda dari server saat hidrasi (galat React 418)
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  if (!mounted) return null
   return createPortal(
     <div role="region" aria-label={strings.toastRegion} style={{ marginBottom: insetBottom }} className="pointer-events-none fixed right-4 ui-toast-bottom left-4 z-toast flex flex-col items-end gap-2 wide:left-auto wide:w-100">
       {items.map((e) => <div key={e.key} className="w-full"><Item entry={e} onHide={onHide} /></div>)}

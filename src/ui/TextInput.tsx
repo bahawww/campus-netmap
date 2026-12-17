@@ -64,7 +64,7 @@ export function TextInput({ label, size, value, onChange, isLabelHidden, descrip
             onKeyDown?.(e)
             if (e.key === 'Enter' && onEnter && !e.nativeEvent.isComposing) onEnter()
           }}
-          className={cn('h-5 coarse:h-full min-w-0 flex-1 bg-transparent text-secondary text-fg outline-none placeholder:text-subtle disabled:cursor-not-allowed coarse:text-coarse', controlClassName)}
+          className={cn('h-5 coarse:h-full min-w-0 flex-1 bg-transparent text-secondary text-fg outline-none placeholder:text-subtle disabled:cursor-not-allowed coarse:text-touch', controlClassName)}
         />
         {hasClear && value && !isDisabled && (
           <button type="button" aria-label={`Hapus ${label}`} onClick={() => onChange('')} className={cn('flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-pill text-border-strong hover:bg-fill-tertiary', FOCUS)}>

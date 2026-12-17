@@ -45,6 +45,16 @@
   --spacing-section: 1.5rem;
   --spacing-card: 0.75rem;
   --spacing-pad: 1rem;
+  /* Sisipan samping daftar pilihan Astryx (4 atas/bawah, 5 samping) dan padding horizontal Tab (12 + 2) */
+  --spacing-list: 5px;
+  --spacing-tab: 14px;
+  /* Blok status "menempel" di bawah kontrol: separuh tinggi kontrol (tumpang) dan separuh + 8 (padding atas) */
+  --spacing-half-sm: 14px;
+  --spacing-half-md: 16px;
+  --spacing-half-coarse: 22px;
+  --spacing-attach-sm: 22px;
+  --spacing-attach-md: 24px;
+  --spacing-attach-coarse: 30px;
 
   /* ---- Titik putus: persis bp.* di src/styles/app.stylex.ts (sm: / max-sm: dst.) ---- */
   --breakpoint-sm: 40rem;
@@ -122,12 +132,46 @@
   --color-background-muted: light-dark(#F5F5F7, #1C1C1E);
   --color-border-emphasized: light-dark(#D2D2D7, #424245);
 
+  /* ---- Warna kontrol (diukur dari Astryx netmap; parity Button/Segmented/Badge/Skeleton/ProgressBar) ---- */
+  --color-on-error-muted: light-dark(#760005, #f5b4ab);
+  --color-btn-hover: light-dark(#DCDCE1, #3A3A3C);
+  --color-wash: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05));
+  --color-pressed: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
+  --color-seg-fg: light-dark(#5f5f63, #acacaf);
+  --color-bar-track: light-dark(#D2D2D7, #424245);
+  --color-bar-neutral: light-dark(#67676C, #B9B9B9);
+  --color-bar-error: light-dark(#C20010, #F7665C);
+  --color-dot-success: light-dark(#248A3D, #30D158);
+  --color-skeleton: light-dark(#d4d4d4, #474749);
+  --color-fill-ctl: light-dark(rgba(118, 118, 128, 0.12), rgba(118, 118, 128, 0.24));
+  /* Badge Astryx = isian penuh, bukan tint: pill-* isian, on-pill teks di atasnya */
+  --color-pill-neutral: light-dark(#E2E2E2, #303030);
+  --color-on-pill-neutral: light-dark(#1B1B1B, #D4D4D4);
+  --color-pill-info: light-dark(#0074E2, #6D9CFE);
+  --color-pill-success: light-dark(#248A3D, #30D158);
+  --color-pill-warning: light-dark(#B25000, #FF9F0A);
+  --color-pill-error: light-dark(#D70015, #FF453A);
+  --color-on-pill: light-dark(#FFFFFF, #111112);
+  /* Formulir */
+  --color-field-border: light-dark(#D2D2D7, #424245);
+  --color-field-border-error: light-dark(#E9B9B3, #F7665C);
+  --color-field-disabled: light-dark(#F5F5F7, #1C1C1E);
+  --color-error-muted: light-dark(#D700151F, #FF453A29);
+  /* Data/tampilan: isian Avatar; indikator Tab terpilih = aksen 14% terang, 22% gelap (= --nav-ind) */
+  --color-avatar-fill: light-dark(rgba(118, 118, 128, 0.12), rgba(118, 118, 128, 0.24));
+  --color-tab-fill: var(--nav-ind);
+  /* Overlay: latar toast putih / #2C2C2E (.astryx-toast, beda dari permukaan #1C1C1E); scrim dialog dan lembar bawah = hitam 50% */
+  --color-raised: light-dark(#FFFFFF, #2C2C2E);
+  --color-scrim: rgb(0 0 0 / 0.5);
+
   /* ---- Tipe (skala t.* di src/styles/ui.ts) ---- */
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "Segoe UI Variable", Roboto, system-ui, sans-serif;
   --font-mono: "SF Mono", "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-weight-body: 400;
   --font-weight-title: 600;
   --font-weight-figure: 700;
+  /* Kontrol Astryx: tombol, segmen, label tab, kolom MetadataList, inisial Avatar, opsi terpilih (medium) */
+  --font-weight-ctl: 500;
   --text-micro: 11px;
   --text-micro--line-height: 14px;
   --text-caption: 13px;
@@ -153,6 +197,12 @@
   --text-wall--letter-spacing: -0.025em;
   --text-secondary: 14px;
   --text-secondary--line-height: 20px;
+  /* 12/20: petunjuk dan deskripsi field, label segmen, Badge (Astryx supporting) */
+  --text-hint: 12px;
+  --text-hint--line-height: 20px;
+  /* 16/24: teks kontrol di layar sentuh (Astryx menaikkannya supaya iOS tidak memperbesar halaman); di luar skala 15/22, ikut paritas */
+  --text-touch: 16px;
+  --text-touch--line-height: 24px;
 
   /* ---- Radius (docs/ui-radius.md). rounded-full dan rounded-none tetap ada (bukan skala tema) ---- */
   --radius-chip: 4px;
@@ -162,6 +212,7 @@
   --radius-card: 18px;
   --radius-frame: var(--radius-card);
   --radius-pill: 980px;
+  --radius-check: 8px;
 
   /* ---- Bayangan ---- */
   --shadow-1: 0 1px 2px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0)), 0 1px 1px light-dark(rgba(0, 0, 0, 0.02), rgba(0, 0, 0, 0));
@@ -169,21 +220,19 @@
   --shadow-3: 0 12px 40px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.5));
   --shadow-float: var(--shadow-2);
   --shadow-modal: var(--shadow-3);
+  --shadow-field-focus: inset 0 0 0 2px light-dark(rgba(0, 113, 227, 0.12), rgba(10, 132, 255, 0.24));
 
   /* ---- Gerak ---- */
   --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-out: var(--motion-ease-out);
 
-  /* ---- F2-W2: token yang belum ada, diukur dari kontrol Astryx (parity Button/ToggleButton/Segmented/Skeleton) ---- */
-  --font-weight-ctl: 500;
-  --color-on-error-muted: light-dark(#760005, #f5b4ab);
-  --text-touch: 16px;
-  --text-touch--line-height: 24px;
-  --color-btn-hover: light-dark(#DCDCE1, #3A3A3C);
-  --color-wash: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05));
+  /* ---- Animasi dan tinggi baris (kunci @keyframes di bawah) ---- */
   --animate-spin: spin 1s linear infinite;
+  --animate-pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   --animate-skeleton: skeleton 0.4s linear infinite alternate;
+  --leading-relaxed: 1.625;
   @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 50% { opacity: 0.5; } }
   /* Denyut Skeleton Astryx: 10 anak tangga opasitas 0,25 ke 0,925 */
   @keyframes skeleton {
     0% { opacity: 0.25; }
@@ -207,54 +256,9 @@
     90% { opacity: 0.925; }
     100% { opacity: 0.925; }
   }
-  --text-seg: 12px;
-  --text-seg--line-height: 20px;
-  --color-seg-fg: light-dark(#5f5f63, #acacaf);
-  --color-pressed: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
-  --color-bar-track: light-dark(#D2D2D7, #424245);
-  --color-bar-neutral: light-dark(#67676C, #B9B9B9);
-  --color-bar-error: light-dark(#C20010, #F7665C);
-  --color-dot-success: light-dark(#248A3D, #30D158);
-  --color-skeleton: light-dark(#d4d4d4, #474749);
-  --color-fill-ctl: light-dark(rgba(118, 118, 128, 0.12), rgba(118, 118, 128, 0.24));
-  /* Badge Astryx = isian penuh, bukan tint: pill-* isian, on-pill teks di atasnya */
-  --color-pill-neutral: light-dark(#E2E2E2, #303030);
-  --color-on-pill-neutral: light-dark(#1B1B1B, #D4D4D4);
-  --color-pill-info: light-dark(#0074E2, #6D9CFE);
-  --color-pill-success: light-dark(#248A3D, #30D158);
-  --color-pill-warning: light-dark(#B25000, #FF9F0A);
-  --color-pill-error: light-dark(#D70015, #FF453A);
-  --color-on-pill: light-dark(#FFFFFF, #111112);
+
 }
 
-/* ---- F2-W3: token kontrol formulir (nilai Astryx netmap yang belum punya nama di atas) ---- */
-@theme static {
-  --color-field-border: light-dark(#D2D2D7, #424245);
-  --color-field-border-error: light-dark(#E9B9B3, #F7665C);
-  --color-field-disabled: light-dark(#F5F5F7, #1C1C1E);
-  --color-error-muted: light-dark(#D700151F, #FF453A29);
-  --shadow-field-focus: inset 0 0 0 2px light-dark(rgba(0, 113, 227, 0.12), rgba(10, 132, 255, 0.24));
-  /* Teks 12 px petunjuk/deskripsi field, dan 16/24 layar sentuh (Astryx menaikkan teks kontrol di coarse) */
-  --spacing-list: 5px; /* sisipan samping daftar pilihan Astryx (4 atas/bawah, 5 samping) */
-  --radius-check: 8px;
-  --text-hint: 12px;
-  --text-hint--line-height: 20px;
-  --text-coarse: 16px;
-  --text-coarse--line-height: 24px;
-  /* Blok status "menempel" di bawah kontrol: separuh tinggi kontrol (tumpang) dan separuh + 8 (padding atas) */
-  --spacing-half-sm: 14px;
-  --spacing-half-md: 16px;
-  --spacing-half-coarse: 22px;
-  --spacing-attach-sm: 22px;
-  --spacing-attach-md: 24px;
-  --spacing-attach-coarse: 30px;
-  /* ---- Animasi dan tinggi baris (nilai bawaan Tailwind; kunci @keyframes di bawah) ---- */
-  --animate-spin: spin 1s linear infinite;
-  --animate-pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  --leading-relaxed: 1.625;
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @keyframes pulse { 50% { opacity: 0.5; } }
-}
 
 /* Nilai mentah dan variabel bantu. Di @layer base supaya kalah oleh utilitas; nama sama dengan tokens.css. */
 @layer base {
@@ -316,7 +320,7 @@
   }
 }
 
-/* F2-W2: gerak kontrol Astryx. Hover = lapisan 5% (hitam terang, putih gelap) di atas isian; tekan = skala 0,98; 125 ms. */
+/* Gerak kontrol Astryx. Hover = lapisan 5% (hitam terang, putih gelap) di atas isian; tekan = skala 0,98; 125 ms. */
 @utility ctl-motion {
   transition-property: background-image, background-color, color, opacity, transform;
   transition-duration: 125ms;
@@ -327,6 +331,9 @@
   &:not(:disabled, [aria-disabled='true']) {
     @media (hover: hover) { &:hover { background-image: linear-gradient(var(--color-wash), var(--color-wash)); } }
     &:active { transform: scale(0.98); }
+  }
+}
+
 /* Skop gelap bersarang: bawaan lightningcss memasang light-dark() lewat variabel --lightningcss-light/-dark yang diselesaikan di elemen
    TEMPAT variabel dideklarasikan. Variabel warna hanya di :root jadi membeku terang walau <div class="dark"> ada di dalam halaman terang
    (token lama di src/formwork/tokens.css, tak-berlayer, juga begitu). Mendeklarasikan ulang di .dark membuat tiap skop gelap menyelesaikannya
@@ -428,6 +435,33 @@
     --shadow-3: 0 12px 40px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.5));
     --shadow-float: var(--shadow-2);
     --shadow-modal: var(--shadow-3);
+    --color-on-error-muted: light-dark(#760005, #f5b4ab);
+    --color-btn-hover: light-dark(#DCDCE1, #3A3A3C);
+    --color-wash: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05));
+    --color-pressed: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
+    --color-seg-fg: light-dark(#5f5f63, #acacaf);
+    --color-bar-track: light-dark(#D2D2D7, #424245);
+    --color-bar-neutral: light-dark(#67676C, #B9B9B9);
+    --color-bar-error: light-dark(#C20010, #F7665C);
+    --color-dot-success: light-dark(#248A3D, #30D158);
+    --color-skeleton: light-dark(#d4d4d4, #474749);
+    --color-fill-ctl: light-dark(rgba(118, 118, 128, 0.12), rgba(118, 118, 128, 0.24));
+    --color-pill-neutral: light-dark(#E2E2E2, #303030);
+    --color-on-pill-neutral: light-dark(#1B1B1B, #D4D4D4);
+    --color-pill-info: light-dark(#0074E2, #6D9CFE);
+    --color-pill-success: light-dark(#248A3D, #30D158);
+    --color-pill-warning: light-dark(#B25000, #FF9F0A);
+    --color-pill-error: light-dark(#D70015, #FF453A);
+    --color-on-pill: light-dark(#FFFFFF, #111112);
+    --color-field-border: light-dark(#D2D2D7, #424245);
+    --color-field-border-error: light-dark(#E9B9B3, #F7665C);
+    --color-field-disabled: light-dark(#F5F5F7, #1C1C1E);
+    --color-error-muted: light-dark(#D700151F, #FF453A29);
+    --color-avatar-fill: light-dark(rgba(118, 118, 128, 0.12), rgba(118, 118, 128, 0.24));
+    --color-tab-fill: var(--nav-ind);
+    --color-raised: light-dark(#FFFFFF, #2C2C2E);
+    --color-scrim: rgb(0 0 0 / 0.5);
+    --shadow-field-focus: inset 0 0 0 2px light-dark(rgba(0, 113, 227, 0.12), rgba(10, 132, 255, 0.24));
   }
 }
 
@@ -623,16 +657,6 @@
   [data-glide-ready] [role=option][aria-selected=true] { background-color: transparent; }
 }
 
-/* ---- F2-W6 (primitif data/tampilan): token yang belum ada di tema; nilai persis dari Astryx 0.7.17 ---- */
-@theme static {
-  /* Ketebalan label tab, nama kolom MetadataList, inisial Avatar (Astryx medium) */
-  --font-weight-tab: 500;
-  /* Padding horizontal Tab Astryx: 12 + 2 */
-  --color-avatar-fill: light-dark(rgba(118, 118, 128, 0.12), rgba(118, 118, 128, 0.24));
-  /* Indikator Tab terpilih: aksen 14% terang, 22% gelap (= --nav-ind) */
-  --color-tab-fill: var(--nav-ind);
-  --spacing-tab: 14px;
-}
 /* Skala tipe komponen Astryx: 14/20 (body), 12/20 (supporting), 17/24 (large). Di layar sentuh < 1024 px tema netmap menaikkannya
    (@media (width < 1024px) and (pointer: coarse) di themes/netmap): 16/24, 14/20, 19/28. Beda dari text-body (15/22 di bawah lg, berdasarkan lebar saja).
    Nama `type-*` supaya lolos aturan warna tests/tailwind. */
@@ -643,14 +667,6 @@
 @utility type-large { font-size: 17px; line-height: 24px; @media (width < 1024px) and (pointer: coarse) { font-size: 19px; line-height: 28px; } }
 /* Gulir tanpa batang (daftar tab) */
 @utility no-scrollbar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-/* ---- F2-W4: token dan gerak untuk primitif overlay (src/ui/{Popover,DropdownMenu,Dialog,BottomSheet,CommandPalette,Toast}) ---- */
-@theme static {
-  /* Latar toast: putih / #2C2C2E (tema netmap Astryx, .astryx-toast), beda dari permukaan #1C1C1E di mode gelap */
-  --color-raised: light-dark(#FFFFFF, #2C2C2E);
-  /* Scrim dialog dan lembar bawah (Astryx: hitam 50%) */
-  --color-scrim: rgb(0 0 0 / 0.5);
-  /* Layar sentuh: Astryx menaikkan overlay (toast, menu, palet) ke 16/24 supaya iOS tidak memperbesar halaman; di luar skala tipe 15/22, ikut paritas */
-}
 @keyframes ui-out { to { opacity: 0; } }
 @keyframes ui-sheet-in { from { transform: translateY(100%); } }
 @keyframes ui-sheet-out { to { transform: translateY(100%); } }
@@ -684,6 +700,7 @@
 /* Variabel runtime Radix (jangkar/asal transformasi); dibaca di CSS supaya tes styleVars tidak melihatnya sebagai token app */
 @utility ui-origin-popover { transform-origin: var(--radix-popover-content-transform-origin); }
 @utility ui-origin-menu { transform-origin: var(--radix-dropdown-menu-content-transform-origin); min-width: var(--radix-dropdown-menu-trigger-width); }
+@utility ui-w-select-trigger { width: var(--radix-select-trigger-width); }
 @utility touch-type {
   @media (pointer: coarse) { font-size: var(--text-touch); line-height: var(--text-touch--line-height); }
 }
@@ -702,12 +719,13 @@
 @utility ui-sheet-out {
   animation: ui-sheet-out var(--motion-dur-base) var(--motion-ease-out) forwards;
   @media (prefers-reduced-motion: reduce) { animation: none; }
-/* F2-W3: kolom cari tanpa tombol hapus bawaan peramban (TextInput menggambar sendiri) */
+}
+/* Kolom cari tanpa tombol hapus bawaan peramban (TextInput menggambar sendiri) */
 @layer base {
   input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { appearance: none; }
 }
 
-/* F2-W3: opsi Selector terpilih (Radix memberi data-state=checked): isian tersier + tebal ctl, seperti Astryx */
+/* Opsi Selector terpilih (Radix memberi data-state=checked): isian tersier + tebal ctl, seperti Astryx */
 @layer components {
   .nm-sel-item[data-state="checked"] { background-color: var(--fill-tertiary); font-weight: var(--font-weight-ctl); }
 }
