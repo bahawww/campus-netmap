@@ -1,28 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pause, Play } from '../icons'
 import { authed, useReplay, type LiveState } from '../live'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { Button } from '@astryxdesign/core/Button'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import * as stylex from '@stylexjs/stylex'
-import { c } from '../styles/app.stylex'
-import { t as ty, withClass } from '../styles/ui'
-import { mf } from './mapFloat'
 import { dateTime } from '../format'
 import { TWIN_FOCUS, refocus } from './refocus'
 import { cn } from '../ui/cn'
+import { SegmentedControl, SegmentedControlItem, Button, IconButton } from '../ui'
 
 // Putar ulang status peta dari /api/status/at (status_events di server). Status historis ditaruh di useReplay (src/live.ts)
 // sehingga warna peta mengikuti waktu yang dipilih; status live tidak menimpa selama mode ini aktif.
 type Range = { oldest: number | null; now: number; marks: { t: number; status: 'up' | 'down' }[] }
 type Speed = '1' | '10' | '60'
 const DEBOUNCE_MS = 250, STEP_MS = 1000
-const styles = stylex.create({
-  // TODO(tw): value:width:min(720px,100%)
-  root: { pointerEvents: 'auto', display: 'flex', width: 'min(720px,100%)', flexDirection: 'column', gap: '0.5rem', paddingInline: '1rem', paddingBlock: '0.75rem', color: c.fg },
-  // TODO(tw): off-grid:height:0.375rem
-  marks: { pointerEvents: 'none', position: 'absolute', left: 0, right: 0, bottom: 0, height: '0.375rem' },
-})
 const fmt = (t: number) => dateTime(t, { dateStyle: 'medium', timeStyle: 'medium' })
 
 export default function ReplayBar() {
@@ -77,7 +65,7 @@ export default function ReplayBar() {
   const shown = useReplay((s) => s.t)
 
   return (
-    <div role="region" aria-label="Putar ulang status" {...withClass('nm-material', stylex.props(mf.float, styles.root, ty.caption))}>
+    <div role="region" aria-label="Putar ulang status" className="nm-material pointer-events-auto flex w-full max-w-180 flex-col gap-2 rounded-card border border-hairline px-4 py-3 text-caption text-fg shadow-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="font-title text-accent">Putar ulang</span>
         <span aria-live="polite" className="tabular-nums">{shown !== null ? <>Menampilkan <strong className="font-title">{fmt(shown)}</strong></> : range && !range.oldest ? 'Belum ada riwayat status.' : 'Memuat riwayat…'}</span>
@@ -94,7 +82,7 @@ export default function ReplayBar() {
       {range?.oldest ? (
         <div className="relative pb-2">
           <input type="range" aria-label="Waktu" aria-valuetext={fmt(t)} className="w-full cursor-pointer accent-accent" min={min} max={max} step={1000} value={t} onChange={(e) => { setPlaying(false); setT(Number(e.target.value)) }} />
-          <div aria-hidden="true" {...stylex.props(styles.marks)}>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5">
             {range.marks.map((m, i) => <span key={i} className={cn('absolute h-full w-px', m.status === 'down' ? 'bg-error-fill' : 'bg-success-fill')} style={{ left: `${((m.t - min) / span) * 100}%` }} />)}
           </div>
           <div className="flex justify-between text-muted tabular-nums text-micro"><span>{fmt(min)}</span><span>{fmt(max)}</span></div>

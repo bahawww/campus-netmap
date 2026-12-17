@@ -1,123 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMapStore } from '../store'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { SlidersHorizontal, X } from '../icons'
 import { TelemetryControls } from './TelemetryControls'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c, motion, r } from '../styles/app.stylex'
-import { t, fw, u, withClass } from '../styles/ui'
-import { mf } from './mapFloat'
 import { refocus } from './refocus'
 import { BOOKMARK_MAX, VIEW_MODES, type CamBookmark, type TwinViewState, type ViewMode } from './twin3d'
 import { DEFAULT_SECTION, type SectionAxis, type SectionState } from './twin3dSection'
 import { TwinViewBar } from './TwinViewBar'
 import { EXPLODE_MAX } from '../links'
 import { cn } from '../ui/cn'
+import { SegmentedControl, SegmentedControlItem } from '../ui'
 
 const MOBILE_MQ = '(max-width: 700px)'
 const isMobileViewport = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(MOBILE_MQ).matches
 
-const outline = {
-  outlineStyle: { default: null, ':focus-visible': 'solid' },
-  outlineWidth: { default: null, ':focus-visible': 2 },
-  outlineColor: { default: null, ':focus-visible': c.accent },
-} as const
-// Satu objek per properti: bg/warna tombol aktif (onBtn) dan hover-nya digabung di sini
-const styles = stylex.create({
-  // Aksi = pil sekunder (isian netral, radius pil), bukan teks polos
-  // TODO(tw): spread
-  btn: {
-    height: r.ctlSmH,
-    borderRadius: r.pill,
-    paddingInline: { default: '0.75rem', [bp.coarse]: '1rem' },
-    color: c.fg,
-    backgroundColor: { default: c.surface2, ':hover': { default: c.surface2, [bp.hover]: 'var(--fill-tertiary)' } },
-    ...outline,
-    opacity: { default: null, ':disabled': 0.4 },
-  },
-  // Meniru urutan CSS Tailwind lama: warna teks tetap c.fg (text-bg kalah) dan hover tetap surface2; w-6 menang, px-0 kalah dari px-2
-  // TODO(tw): call:entry:spread
-  onBtn: { color: c.accent, backgroundColor: { default: c.surfaceAccent, ':hover': { default: c.surfaceAccent, [bp.hover]: c.surfaceAccent } } },
-  // TODO(tw): value:minWidth:var(--size-element-sm)
-  axisBtn: { minWidth: r.ctlSmH, textAlign: 'center' },
-  // TODO(tw): spread
-  open: {
-    display: 'inline-flex',
-    height: '2.5rem',
-    minHeight: { default: null, [bp.coarse]: '2.75rem' },
-    cursor: 'pointer',
-    alignItems: 'center',
-    gap: '0.5rem',
-    paddingInline: '0.75rem',
-    color: c.fg,
-    transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke',
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    ...outline,
-  },
-  // TODO(tw): call:arg:ArrayExpression
-  openActive: { borderColor: c.accent },
-  // TODO(tw): used-outside-props
-  openMobile: { position: 'absolute', zIndex: 6, top: '0.75rem', left: '0.75rem' },
-  // TODO(tw): used-outside-props
-  openMobileTop: { top: '11.25rem', left: '9.75rem' },
-  // TODO(tw): used-outside-props
-  openDesktop: { position: 'absolute', zIndex: 2 },
-  // TODO(tw): value:maxHeight:min(65dvh,100% - 1rem)
-  sheet: {
-    position: 'absolute',
-    insetInline: '0.5rem',
-    bottom: '0.5rem',
-    zIndex: 10,
-    display: 'flex',
-    maxHeight: 'min(65dvh,100% - 1rem)',
-    flexDirection: 'column',
-    gap: '0.5rem',
-    overflowY: 'auto',
-    padding: '0.75rem',
-    color: c.fg,
-  },
-  // TODO(tw): value:maxHeight:calc(100% - 7.5rem)
-  panel: {
-    position: 'absolute',
-    zIndex: 2,
-    display: 'flex',
-    maxHeight: 'calc(100% - 7.5rem)',
-    maxWidth: 'calc(100% - 5rem)',
-    flexDirection: 'column',
-    gap: '0.5rem',
-    overflowY: 'auto',
-    padding: '0.75rem',
-    color: c.fg,
-  },
-  // TODO(tw): spread
-  close: {
-    display: 'inline-flex',
-    width: r.ctlSmH,
-    height: r.ctlSmH,
-    flexShrink: 0,
-    cursor: 'pointer',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: r.pill,
-    color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.fg } },
-    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface2 } },
-    ...outline,
-  },
-  // TODO(tw): unreferenced
-  closeIcon: { width: 16, height: 16 },
-  // TODO(tw): value:minWidth:var(--size-element-sm)
-  del: {
-    height: r.ctlSmH,
-    minWidth: { default: null, [bp.coarse]: r.ctlSmH },
-    paddingInline: { default: '0.25rem', [bp.coarse]: '0.5rem' },
-    color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.error } },
-  },
-  // TODO(tw): property:borderTopStyle
-  section: { display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.5rem' },
-  // TODO(tw): property:borderTopStyle
-  tele: { borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.5rem' },
-})
+// Aksi = pil sekunder (isian netral, radius pil), bukan teks polos. Aktif: warna dan latar aksen (hover tetap)
+const BTN = 'h-ctl-sm rounded-pill px-3 coarse:px-4 text-caption font-title focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40'
+const btn = (on?: boolean) => cn(BTN, on ? 'text-accent bg-surface-accent hover:bg-surface-accent' : 'text-fg bg-surface-2 hover:bg-fill-tertiary')
+// Permukaan padat chrome peta (tanpa kaca/blur); panel dan lembar memakainya langsung, pil pembuka memakai nm-material
+const FLOAT = 'rounded-card border border-hairline bg-surface text-fg shadow-2'
 const AXES: { key: SectionAxis; label: string; title: string }[] = [
   { key: 'x', label: 'X', title: 'Bidang potong sumbu X (timur–barat)' },
   { key: 'y', label: 'Y', title: 'Bidang potong sumbu Y (utara–selatan)' },
@@ -138,10 +39,11 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
   mobileOffsetTop?: boolean
   defaultOpen?: boolean
   className?: string
-  xstyle?: stylex.StyleXStyles
+  xstyle?: stylex.StyleXStyles // transisi Fase 4: hapus xstyle
   style?: React.CSSProperties // geser kiri panel Properti saat edit (desktop)
 }) {
   const [mobile, setMobile] = useState(isMobileViewport)
+  const xcls = stylex.props(xstyle).className // transisi Fase 4: hapus xstyle
   // Masuk 3D: panel tertutup (pil 'Kontrol 3D'), tidak langsung menutupi gedung
   const [open, setOpen] = useState(() => defaultOpen ?? false)
 
@@ -194,11 +96,13 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         aria-label="Kontrol 3D"
         title="Buka kontrol 3D"
         onClick={() => { setOpen(true); refocus('[aria-label="Tutup kontrol 3D"]') }}
-        {...withClass(['nm-material nm-float-hover', !mobile && className].filter(Boolean).join(' '), stylex.props(
-          t.caption, fw.title, mf.float, mf.press, mf.pill, styles.open,
-          hasActive && styles.openActive,
-          mobile ? [styles.openMobile, mobileOffsetTop && styles.openMobileTop] : [styles.openDesktop, xstyle],
-        ))}
+        className={cn(
+          'nm-material nm-float-hover text-caption font-title rounded-pill border border-hairline text-fg shadow-2',
+          'inline-flex h-10 coarse:min-h-11 cursor-pointer items-center gap-2 px-3 transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-accent',
+          mobile ? cn('absolute z-6', mobileOffsetTop ? 'top-45 left-39' : 'top-3 left-3') : 'absolute z-2',
+          !mobile && xcls,
+          !mobile && className,
+        )}
         style={mobile ? undefined : style}
       >
         <SlidersHorizontal aria-hidden="true" className="w-4 h-4 shrink-0" />
@@ -210,10 +114,10 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
 
   return (
     <div
-      {...(mobile
-        ? stylex.props(u.enter, t.caption, mf.float, styles.sheet)
-        : withClass(className, stylex.props(t.caption, mf.float, styles.panel, xstyle)))}
-      style={mobile ? undefined : style}
+      className={mobile
+        ? cn('enter text-caption', FLOAT, 'absolute inset-x-2 bottom-2 z-10 flex flex-col gap-2 overflow-y-auto p-3')
+        : cn('text-caption', FLOAT, 'absolute z-2 flex flex-col gap-2 overflow-y-auto p-3', xcls, className)}
+      style={mobile ? { maxHeight: 'min(65dvh, 100% - 1rem)' } : { maxHeight: 'calc(100% - 7.5rem)', maxWidth: 'calc(100% - 5rem)', ...style }}
       role="group"
       aria-label="Kontrol 3D"
     >
@@ -227,7 +131,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
           aria-label="Tutup kontrol 3D"
           title="Sembunyikan kontrol 3D"
           onClick={close}
-          {...stylex.props(styles.close)}
+          className="inline-flex h-ctl-sm w-7 coarse:w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
         >
           <X aria-hidden="true" size={16} />
         </button>
@@ -239,7 +143,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
       <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
-          {...stylex.props(styles.btn, t.caption, fw.title)}
+          className={btn()}
           onClick={() => {
             onOrbit()
             if (mobile && !orbiting) setOpen(false)
@@ -252,7 +156,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         {onTour && (
           <button
             type="button"
-            {...stylex.props(styles.btn, t.caption, fw.title, tourActive && styles.onBtn)}
+            className={btn(tourActive)}
             onClick={() => {
               onTour()
               if (mobile && !tourActive) setOpen(false)
@@ -264,12 +168,12 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
           </button>
         )}
         {onSection && (
-          <button type="button" {...stylex.props(styles.btn, t.caption, fw.title, section.active && styles.onBtn)} onClick={() => upd({ active: !section.active })} aria-pressed={section.active} aria-label="Bidang potong" title="Aktifkan bidang potong X/Y/Z (Esc untuk matikan)">Bidang potong</button>
+          <button type="button" className={btn(section.active)} onClick={() => upd({ active: !section.active })} aria-pressed={section.active} aria-label="Bidang potong" title="Aktifkan bidang potong X/Y/Z (Esc untuk matikan)">Bidang potong</button>
         )}
         {onRuler && (
           <button
             type="button"
-            {...stylex.props(styles.btn, t.caption, fw.title, rulerActive && styles.onBtn)}
+            className={btn(rulerActive)}
             onClick={() => {
               onRuler()
               if (mobile && !rulerActive) setOpen(false)
@@ -280,25 +184,25 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
             Ukur 3D
           </button>
         )}
-        <button type="button" {...stylex.props(styles.btn, t.caption, fw.title)} onClick={onSave} disabled={bookmarks.length >= BOOKMARK_MAX} title={bookmarks.length >= BOOKMARK_MAX ? `Maksimal ${BOOKMARK_MAX} sudut` : 'Simpan sudut kamera sekarang'}>+ Sudut</button>
+        <button type="button" className={btn()} onClick={onSave} disabled={bookmarks.length >= BOOKMARK_MAX} title={bookmarks.length >= BOOKMARK_MAX ? `Maksimal ${BOOKMARK_MAX} sudut` : 'Simpan sudut kamera sekarang'}>+ Sudut</button>
         {bookmarks.map((b) => (
           <span key={b.id} className="inline-flex items-center overflow-hidden rounded-pill bg-surface-2">
-            <button type="button" {...stylex.props(styles.btn, t.caption, fw.title)} onClick={() => handleGo(b)} title="Pulihkan sudut kamera">{b.name}</button>
-            <button type="button" {...stylex.props(styles.del, t.micro)} onClick={() => onRemove(b.id)} aria-label={`Hapus ${b.name}`}>×</button>
+            <button type="button" className={btn()} onClick={() => handleGo(b)} title="Pulihkan sudut kamera">{b.name}</button>
+            <button type="button" className="h-ctl-sm coarse:min-w-11 px-1 coarse:px-2 text-micro text-muted hover:text-error" onClick={() => onRemove(b.id)} aria-label={`Hapus ${b.name}`}>×</button>
           </span>
         ))}
       </div>
       {section.active && onSection && (
-        <div {...stylex.props(styles.section)} role="group" aria-label="Bidang potong 3D">
+        <div className="flex flex-col gap-1 border-t border-border pt-2" role="group" aria-label="Bidang potong 3D">
           <div className="flex items-center justify-between gap-1">
-            <button type="button" {...stylex.props(styles.btn, t.caption, fw.title, section.box && styles.onBtn)} onClick={() => upd({ box: !section.box })} aria-pressed={section.box} title="Mode kotak potong (rentang min–maks)">Kotak</button>
-            <button type="button" {...stylex.props(styles.btn, t.caption, fw.title)} onClick={onResetSection ?? (() => upd({ active: false }))} title="Matikan bidang potong (Esc)">Reset</button>
+            <button type="button" className={btn(section.box)} onClick={() => upd({ box: !section.box })} aria-pressed={section.box} title="Mode kotak potong (rentang min–maks)">Kotak</button>
+            <button type="button" className={btn()} onClick={onResetSection ?? (() => upd({ active: false }))} title="Matikan bidang potong (Esc)">Reset</button>
           </div>
           {AXES.map(({ key, label, title }) => {
             const r = section[key]
             return (
               <div key={key} className="flex items-center gap-2 text-micro">
-                <button type="button" {...stylex.props(styles.btn, t.caption, fw.title, styles.axisBtn, r.on && styles.onBtn)} onClick={() => updAxis(key, { on: !r.on })} aria-pressed={r.on} aria-label={`Potong sumbu ${label}`} title={title}>{label}</button>
+                <button type="button" className={cn(btn(r.on), 'text-center')} style={{ minWidth: 'var(--size-element-sm)' }} onClick={() => updAxis(key, { on: !r.on })} aria-pressed={r.on} aria-label={`Potong sumbu ${label}`} title={title}>{label}</button>
                 {section.box && (
                   <input type="range" min={0} max={1} step={0.01} disabled={!r.on} value={r.min} onChange={(e) => updAxis(key, { min: Math.min(Number(e.target.value), r.max - 0.02) })} aria-label={`Batas bawah sumbu ${label}`} className="cursor-pointer accent-accent phone:min-w-0 phone:flex-1 w-16 phone:w-auto disabled:opacity-40" />
                 )}
@@ -308,7 +212,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
           })}
         </div>
       )}
-      <div {...stylex.props(styles.tele)}>
+      <div className="border-t border-border pt-2">
         <TelemetryControls compact />
       </div>
       {onCapture && <TwinViewBar onCapture={onCapture} onGo={handleGo} />}

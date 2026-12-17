@@ -5,7 +5,7 @@ import { RESTORE_KIND, useDiffStore, type RestorePatch } from '../diffStore'
 import { usePending } from '../pending'
 import { MAP } from '../mapPalette'
 import { useTheme } from '../theme'
-import { Button } from '@astryxdesign/core/Button'
+import { Button } from '../ui'
 
 export default function DiffBar({ data }: { data: Data }) {
   const active = useDiffStore((s) => s.active)

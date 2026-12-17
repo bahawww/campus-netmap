@@ -2,19 +2,14 @@
 // Dimuat malas dari Overview supaya maplibre tidak masuk muatan awal. Daftar gedung di bawah peta = jalur papan ketik yang setara.
 import '../maplibreWorker' // harus sebelum peta dibuat; sengaja di sini agar maplibre tidak ikut entry
 import { useEffect, useMemo, useRef, useState } from 'react'
-import * as stylex from '@stylexjs/stylex'
 import Map, { Layer, Marker, Source, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
 import type { ExpressionSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { DataState } from '../components/DataState'
-import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { CardListSkeleton } from '../components/Skeletons'
-import { Button } from '@astryxdesign/core/Button'
 import { retryData, useDataStore } from '../dataStore'
 import { Panel } from '../components/Panel'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { GroupRow, dash } from './dashUi'
+import { GroupRow, DASH_CARD } from './dashUi'
 import { useBaseStyle } from '../basemap'
 import { bbox, close } from '../geo'
 import { MAP } from '../mapPalette'
@@ -23,28 +18,13 @@ import { useOverview } from '../overviewHooks'
 import { enterDelay } from '../formwork/styles'
 import { navigate, onLinkClick } from '../router'
 import { useTheme } from '../theme'
-import { c, r } from '../styles/app.stylex'
-import { fw, t, u } from '../styles/ui'
+import { cn } from '../ui/cn'
 import { calloutSpot, labelSpot, type LabelBox, type Leader } from '../mapPanelLabel'
 import { EmptyFigure } from '../components/EmptyFigure'
+import { EmptyState, Skeleton, Button, StatusDot } from '../ui'
 
 const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
 // Penanda daftar = token yang nilainya sama dengan warna isi gedung di peta (mapPalette.bld)
-const s = stylex.create({
-  // TODO(tw): value:maxWidth:7em
-  lblWrap: { display: 'block', maxWidth: '7em', textAlign: 'center' },
-  // TODO(tw): property:WebkitBoxDecorationBreak
-  lbl: { borderRadius: r.chip, backgroundColor: 'color-mix(in oklab, var(--color-bg) 85%, transparent)', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone', paddingInline: '0.25rem', paddingBlock: 1, color: c.fg },
-  // TODO(tw): call:entry:property:WebkitBoxDecorationBreak
-  hidden: { visibility: 'hidden' },
-  // Lencana dan tooltip di atas peta: permukaan padat + garis rambut + bayangan lembut (tanpa kaca/blur)
-  // TODO(tw): property:containerType
-  box: { containerType: 'inline-size' },
-  // Dua kolom bila tiap baris muat; garis rambut ada di atas SETIAP baris dan clip-path memangkas 1px teratas daftar,
-  // jadi baris pertama tiap kolom tampil tanpa garis berapa pun jumlah kolomnya
-  // TODO(tw): condition:@container (width >= 36rem)
-  list: { display: 'grid', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', '@container (width >= 36rem)': 'repeat(2, minmax(0, 1fr))' }, columnGap: '1.5rem', clipPath: 'inset(1px 0 0 0)', marginTop: -1, marginInline: '-0.5rem' }, // inset sama dengan GroupList
-})
 const DOT: Record<BState, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', unknown: 'neutral', empty: 'neutral' }
 const PAD = 28
 // Kampus memanjang utara-selatan di kotak yang lebar: putar 90° agar gedung tidak mengecil (lebar dikoreksi cos lintang)
@@ -70,7 +50,7 @@ function MapSkeleton() {
   )
 }
 
-export default function MapPanel({ className, xstyle }: { className?: string; xstyle?: stylex.StyleXStyles }) {
+export default function MapPanel({ className }: { className?: string }) {
   const data = useDataStore((s) => s.data)
   const dataError = useDataStore((s) => s.error)
   const ov = useOverview()
@@ -170,8 +150,7 @@ export default function MapPanel({ className, xstyle }: { className?: string; xs
 
   return (
     <Panel
-      className={className}
-      xstyle={[dash.card, xstyle] as unknown as stylex.StyleXStyles}
+      className={cn(DASH_CARD, className)}
       title="Peta kampus"
       subtitle="Warna gedung mengikuti perangkat terburuknya. Klik gedung untuk membukanya di digital twin."
       meta={
@@ -245,10 +224,10 @@ export default function MapPanel({ className, xstyle }: { className?: string; xs
               {data.buildings.map((b) => (
                 <Marker key={b.id} longitude={b.center[0]} latitude={b.center[1]} anchor="center" offset={labelOffsets.get(b.id)} style={{ pointerEvents: 'none' }}>
                   {/* Nama panjang turun ke baris kedua (maks 7em); latar per baris (inline + clone) supaya kotaknya selebar teks, bukan selebar 7em */}
-                  <span aria-hidden="true" {...stylex.props(s.lblWrap, t.micro, fw.title)}>
+                  <span aria-hidden="true" className="text-micro font-title block text-center" style={{ maxWidth: '7em' }}>
                     <span
                       data-bld-label={b.id}
-                      {...stylex.props(s.lbl, !labelOffsets.has(b.id) && s.hidden)}
+                      className={cn('box-decoration-clone rounded-chip bg-bg/85 px-1 py-px text-fg', !labelOffsets.has(b.id) && 'invisible')}
                     >
                       {b.name.trim()}
                     </span>
@@ -287,12 +266,14 @@ export default function MapPanel({ className, xstyle }: { className?: string; xs
           )}
 
           {/* Kolom mengikuti lebar daftar (@container), bukan viewport: dua kolom hanya bila tiap kartu muat meta satu baris */}
-          <div {...stylex.props(s.box, u.fadeIn)}>
-            <ul id="daftar-gedung" aria-label="Daftar gedung" {...stylex.props(s.list)}>
+          <div className="@container fade-in">
+            {/* Dua kolom bila tiap baris muat; garis rambut ada di atas SETIAP baris dan clip-path memangkas 1px teratas daftar,
+                jadi baris pertama tiap kolom tampil tanpa garis berapa pun jumlah kolomnya. Inset sama dengan GroupList */}
+            <ul id="daftar-gedung" aria-label="Daftar gedung" className="-mx-2 -mt-px grid grid-cols-1 gap-x-6 @xl:grid-cols-2" style={{ clipPath: 'inset(1px 0 0 0)' }}>
               {(showEmpty ? listed : listed.slice(0, firstEmpty)).map((b, i) => (
                 <GroupRow
                   key={b.id}
-                  xstyle={i >= firstEmpty && u.enter}
+                  className={i >= firstEmpty ? 'enter' : undefined}
                   style={i >= firstEmpty ? enterDelay(Math.min(i - firstEmpty, 8)) : undefined}
                   // Titik = warna isi gedung di peta (legenda); status juga tertulis agar tidak hanya warna
                   lead={<StatusDot variant={DOT[b.state]} label={STATE_LABEL[b.state]} />}

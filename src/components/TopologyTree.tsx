@@ -5,38 +5,27 @@ import { Fragment, createContext, useContext, useEffect, useMemo, useRef, useSta
 import type { ReactNode } from 'react'
 import { BaseEdge, EdgeLabelRenderer, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { Button } from '@astryxdesign/core/Button'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { Selector } from '@astryxdesign/core/Selector'
-import { TextInput } from '@astryxdesign/core/TextInput'
-import { ToggleButton } from '@astryxdesign/core/ToggleButton'
-import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
-import * as stylex from '@stylexjs/stylex'
 import { useAlarms } from '../alarms'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import type { Data } from '../dataStore'
 import { floorName } from '../dataUtil'
 import { Focus, Maximize2, Minus, Plus, Search, X } from '../icons'
-import { mf } from './mapFloat'
 import { refocus } from './refocus'
 import { pct, unit } from '../format'
-import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from './EmptyFigure'
 import { effStatus, fmtAgo, history, useLive, useLiveDevices, type HourStat } from '../live'
 import { useMetrics } from '../metrics/client'
 import { usePhone } from '../shell/phone'
 import { useMapStore } from '../store'
-import { bp, c, mq, r } from '../styles/app.stylex'
 import { LINK_KIND_LABEL, STATUS_LABEL } from '../labels'
 import { NODE_H, NODE_W, tidy, type LNode, type Placed } from '../topology/tidy'
 import { buildTree, fold, linkSpeed, type TreeNode } from '../topology/tree'
 import type { DeviceProps, Link } from '../types'
 import { useQueryState } from '../router'
 import DeviceIcon from './DeviceIcon'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { StatusIcon, type StatusTone } from './StatusIcon'
 import { cn } from '../ui/cn'
+import { Button, IconButton, SegmentedControl, SegmentedControlItem, Selector, TextInput, ToggleButton, EmptyState, StatusDot } from '../ui'
 
 const KIND = LINK_KIND_LABEL
 const TYPE = { router: 'Router', switch: 'Switch', server: 'Server', ap: 'Access point' } as const
@@ -44,120 +33,18 @@ const TYPE = { router: 'Router', switch: 'Switch', server: 'Server', ap: 'Access
 type TreeTone = Exclude<StatusTone, 'maintenance'> | 'cut'
 const STATE: Record<TreeTone, string> = { up: STATUS_LABEL.up, warning: STATUS_LABEL.warning, down: STATUS_LABEL.down, unknown: STATUS_LABEL.unknown, cut: STATUS_LABEL.unknown }
 const DOT: Record<Exclude<TreeTone, 'cut'>, 'success' | 'warning' | 'error' | 'neutral'> = { up: 'success', warning: 'warning', down: 'error', unknown: 'neutral' }
-const MICRO = 'var(--text-micro)', CAPTION = 'var(--text-caption)'
 const AP_MAX = 4 // daun AP per induk sebelum diringkas
 const BOX = 56 // sisi kotak ikon
 const VIEW_OPTS = ['peta', 'topologi'] as const
 
-const s = stylex.create({
-  // TODO(tw): xstyle
-  devIcon: { width: '1.75rem', height: '1.75rem' },
-  // TODO(tw): xstyle
-  headIcon: { width: '2rem', height: '2rem', flexShrink: 0 },
-  // TODO(tw): property:borderBottomStyle
-  bar: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: spacingVars['--spacing-3'], rowGap: spacingVars['--spacing-2'], paddingInline: { default: spacingVars['--spacing-4'], [mq.phone]: spacingVars['--spacing-3'] }, paddingBlock: spacingVars['--spacing-2'], backgroundColor: colorVars['--color-background-surface'], borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colorVars['--color-border'] },
-  // TODO(tw): off-grid:rowGap:2
-  facts: { display: 'flex', flexWrap: { default: 'wrap', [mq.phone]: 'nowrap' }, columnGap: spacingVars['--spacing-3'], rowGap: 2, minWidth: 0, alignItems: 'center', whiteSpace: { default: null, [mq.phone]: 'nowrap' }, flexShrink: { default: null, [mq.phone]: 0 } },
-  // Ponsel: spotlight + fakta status dalam satu baris geser, supaya grafik tidak terdorong ke bawah lipatan
-  // TODO(tw): call:className-conflict
-  phoneRow: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-3'], width: '100%', overflowX: 'auto', scrollbarWidth: 'none' },
-  // TODO(tw): off-grid:height:14
-  sep: { width: 1, height: 14, backgroundColor: colorVars['--color-border'], display: { default: null, [mq.phone]: 'none' } },
-  // TODO(tw): off-grid:paddingInlineEnd:2
-  chip: { display: 'inline-flex', flexShrink: 0, whiteSpace: 'nowrap', alignItems: 'center', gap: spacingVars['--spacing-1'], minHeight: 28, paddingInlineStart: spacingVars['--spacing-3'], paddingInlineEnd: 2, borderRadius: r.pill, backgroundColor: 'color-mix(in srgb, var(--color-accent) 12%, transparent)', color: colorVars['--color-text-primary'], fontSize: CAPTION, fontWeight: 'var(--font-weight-title)', minWidth: 0 },
-  // TODO(tw): call:entry:off-grid:marginBlockEnd:150
-  canvas: { flex: 1, minWidth: 0, position: 'relative' },
-  // TODO(tw): off-grid:marginBlockEnd:150
-  simRoom: { marginBlockEnd: { default: 64, [mq.phone]: 150 } }, // ruang untuk panel simulasi: zoom dan legenda tidak tertutup
-  // TODO(tw): value:height:42%
-  canvasSplit: { flex: 'none', height: '42%' }, // ponsel + detail terbuka: kanvas di atas, detail sebaris di bawah
-  // TODO(tw): value:backgroundColor:color-mix(in srgb, var(--color-text-primary) 8%, transparent)
-  zoomBtn: {
-    display: 'grid', placeItems: 'center', padding: 0, borderWidth: 0, cursor: 'pointer', color: colorVars['--color-text-primary'],
-    width: { default: 40, [bp.coarse]: 44 }, height: { default: 40, [bp.coarse]: 44 },
-    backgroundColor: { default: 'transparent', ':hover': { default: null, [bp.hover]: 'color-mix(in srgb, var(--color-text-primary) 8%, transparent)' } },
-    outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: 2, outlineOffset: -3, outlineColor: colorVars['--color-accent'],
-  },
-  // TODO(tw): value:maxWidth:calc(100% - 84px)
-  legend: { position: 'absolute', insetInlineStart: spacingVars['--spacing-3'], insetBlockStart: spacingVars['--spacing-3'], maxWidth: 'calc(100% - 84px)', display: 'flex', flexWrap: 'wrap', columnGap: spacingVars['--spacing-4'], rowGap: 2, paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], fontSize: MICRO, color: colorVars['--color-text-secondary'], zIndex: 5 },
-  // TODO(tw): off-grid:width:18
-  line: { display: 'inline-block', width: 18, borderTopWidth: 2, borderTopStyle: 'solid', borderTopColor: colorVars['--color-text-secondary'] },
-  // TODO(tw): property:borderTopStyle
-  lineDashed: { borderTopStyle: 'dashed' },
-  // TODO(tw): property:borderTopStyle
-  lineGood: { borderTopStyle: 'dashed', borderTopColor: colorVars['--color-success'] },
-  // TODO(tw): property:borderTopStyle
-  lineWarn: { borderTopStyle: 'dashed', borderTopColor: colorVars['--color-warning'] },
-  // TODO(tw): property:borderTopStyle
-  lineDown: { borderTopStyle: 'dashed', borderTopColor: colorVars['--color-error'] },
-
-  // TODO(tw): value:lineHeight:1.25
-  node: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, width: 112, padding: 0, backgroundColor: 'transparent', borderWidth: 0, cursor: 'pointer', color: colorVars['--color-text-primary'], lineHeight: 1.25, outlineStyle: 'none' },
-  // TODO(tw): call:entry:condition::is(button:focus-visible > *)
-  box: { position: 'relative', display: 'grid', placeItems: 'center', width: BOX, height: BOX, borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border-emphasized'], backgroundColor: colorVars['--color-background-surface'] },
-  // TODO(tw): call:entry:condition::is(button:focus-visible > *)
-  boxOn: { borderColor: colorVars['--color-accent'], boxShadow: `0 0 0 2px ${colorVars['--color-accent']}` },
-  // TODO(tw): condition::is(button:focus-visible > *)
-  boxFocus: { outlineStyle: { default: 'none', ':is(button:focus-visible > *)': 'solid' }, outlineWidth: 2, outlineOffset: 3, outlineColor: colorVars['--color-accent'] },
-  // TODO(tw): call:entry:condition::is(button:focus-visible > *)
-  boxDown: { borderColor: colorVars['--color-error'] },
-  // TODO(tw): call:entry:value:lineHeight:1.25
-  cut: { opacity: 0.5 },
-  // TODO(tw): call:entry:value:lineHeight:1.25
-  dim: { opacity: 0.25 },
-  // TODO(tw): off-grid:insetBlockStart:-5
-  dot: { position: 'absolute', insetBlockStart: -5, insetInlineEnd: -5, display: 'grid', placeItems: 'center', width: 18, height: 18, borderRadius: r.pill, backgroundColor: colorVars['--color-background-surface'] },
-  // Judul gedung terlipat: dua baris seimbang di dalam kartu, tanpa latar sendiri dan tanpa elipsis yang memotong kata
-  // TODO(tw): value:display:-webkit-box
-  foldName: { maxWidth: '100%', fontSize: CAPTION, fontWeight: 'var(--font-weight-title)', textAlign: 'center', textWrap: 'balance', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2, overflow: 'hidden' },
-  // TODO(tw): off-grid:paddingInline:2
-  name: { maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: CAPTION, fontWeight: 'var(--font-weight-title)', paddingInline: 2, backgroundColor: colorVars['--color-background-body'] },
-  // TODO(tw): off-grid:paddingInline:2
-  sub: { maxWidth: 112, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: MICRO, color: colorVars['--color-text-secondary'], paddingInline: 2, backgroundColor: colorVars['--color-background-body'] },
-  // TODO(tw): value:fontFamily:var(--font-family-code)
-  ip: { fontFamily: 'var(--font-family-code)' },
-  // TODO(tw): call:entry:off-grid:paddingInline:2
-  bad: { color: colorVars['--color-error'], fontWeight: 'var(--font-weight-figure)' },
-  // TODO(tw): value:lineHeight:16px
-  pill: { position: 'absolute', top: 0, left: 0, paddingInline: 8, borderRadius: r.pill, borderWidth: 1, borderStyle: 'solid', borderColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'], color: colorVars['--color-text-secondary'], fontSize: MICRO, lineHeight: '16px', whiteSpace: 'nowrap', pointerEvents: 'none' },
-
-  // TODO(tw): property:borderInlineStartStyle
-  drawer: { width: 340, flexShrink: 0, overflowY: 'auto', borderInlineStartWidth: 1, borderInlineStartStyle: 'solid', borderInlineStartColor: colorVars['--color-border'], backgroundColor: colorVars['--color-background-surface'] },
-  // ponsel: panel detail sebaris di bawah kanvas (bukan lembar modal); ruang bawah untuk tombol bulat navigasi bawah
-  // TODO(tw): property:borderTopStyle
-  drawerPhone: { width: 'auto', flex: 1, minHeight: 0, borderInlineStartWidth: 0, borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colorVars['--color-border'], paddingBlockEnd: 32 },
-  // Titik + kata, sama dengan DeviceStatus (bukan chip berwarna)
-  // TODO(tw): value:lineHeight:24px
-  state: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: CAPTION, lineHeight: '24px', fontWeight: 'var(--font-weight-body)', color: c.muted },
-  // Ubin selebar isinya paling kecil (nilai satu baris, tidak dipotong); bila ketiganya tidak muat, ubin terakhir turun ke baris sendiri
-  // TODO(tw): value:backgroundColor:color-mix(in srgb, var(--color-text-primary) 4%, transparent)
-  card: { display: 'flex', flexDirection: 'column', gap: 2, flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 'max-content', maxWidth: '100%', paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], borderRadius: r.tile, backgroundColor: 'color-mix(in srgb, var(--color-text-primary) 4%, transparent)' },
-  // Nilai utuh, membungkus (maks. dua baris): 'Switch 12' tidak boleh terpotong jadi 'Switch…'
-  // Satu baris per ubin supaya ketiga ubin setinggi; nilai utuh di title
-  // TODO(tw): off-grid:minHeight:2
-  bar24: { flex: 1, minHeight: 2, borderRadius: 1, backgroundColor: colorVars['--color-accent'] },
-  // TODO(tw): call:entry:off-grid:minHeight:2
-  barOver: { backgroundColor: colorVars['--color-warning'] },
-  // Jam mati bukan nilai latensi: batang arsir netral setinggi grafik, bukan batang merah yang terbaca sebagai angka
-  // TODO(tw): property:backgroundImage
-  barDown: { backgroundColor: 'transparent', backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-text-secondary) 45%, transparent) 0 2px, transparent 2px 5px)' },
-  // TODO(tw): property:backgroundImage
-  keySwatch: { display: 'inline-block', width: 8, height: 8, marginInlineEnd: 4, verticalAlign: 'middle', backgroundImage: 'repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-text-secondary) 45%, transparent) 0 2px, transparent 2px 4px)', outlineWidth: 1, outlineStyle: 'solid', outlineColor: 'color-mix(in srgb, var(--color-text-secondary) 45%, transparent)' },
-  // TODO(tw): call:entry:off-grid:minHeight:2
-  barNone: { backgroundColor: colorVars['--color-border'] },
-  // TODO(tw): property:borderTopStyle
-  limit: { position: 'absolute', insetInline: 0, borderTopWidth: 1, borderTopStyle: 'dashed', borderTopColor: colorVars['--color-text-secondary'] },
-  // TODO(tw): value:lineHeight:14px
-  limitLabel: { position: 'absolute', insetInlineEnd: 0, top: 2, paddingInline: 4, fontSize: MICRO, fontStyle: 'normal', lineHeight: '14px', color: colorVars['--color-text-secondary'], backgroundColor: colorVars['--color-background-surface'], fontVariantNumeric: 'tabular-nums' },
-  // TODO(tw): value:backgroundColor:color-mix(in srgb, var(--color-warning) 12%, transparent)
-  warn: { margin: 0, borderRadius: r.tile, paddingInline: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], backgroundColor: 'color-mix(in srgb, var(--color-warning) 12%, transparent)', fontSize: CAPTION },
-  // TODO(tw): value:backgroundColor:color-mix(in srgb, var(--color-error) 12%, transparent)
-  warnDown: { backgroundColor: 'color-mix(in srgb, var(--color-error) 12%, transparent)' },
-  // TODO(tw): value:gridTemplateColumns:auto 1fr
-  dl: { display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: spacingVars['--spacing-3'], rowGap: spacingVars['--spacing-1'], margin: 0, fontSize: CAPTION },
-  // TODO(tw): property:borderBottomStyle
-  row: { display: 'flex', justifyContent: 'space-between', gap: spacingVars['--spacing-3'], paddingBlock: spacingVars['--spacing-2'], borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colorVars['--color-border'], overflowWrap: 'anywhere' },
-})
+// Garis legenda dan tombol: kelas statis (dipindai Tailwind); gaya tanpa padanan kelas ada di style satu baris
+const LINE = 'inline-block w-4.5 border-t-2 border-muted'
+const LINE_DASHED = 'border-dashed'
+const LINE_GOOD = 'border-dashed border-success'
+const LINE_WARN = 'border-dashed border-warning'
+const LINE_DOWN = 'border-dashed border-error'
+const CARD_BG = 'bg-fg/4'
+const HATCH = (px: number) => `repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-text-secondary) 45%, transparent) 0 2px, transparent 2px ${px}px)`
 
 // ---- Simpul dan kabel kanvas
 interface DevData extends Record<string, unknown> { p: DeviceProps; tone: TreeTone; on: boolean; dim: boolean; gateway: boolean }
@@ -165,6 +52,14 @@ interface FoldData extends Record<string, unknown> { building: string; title: st
 interface MoreData extends Record<string, unknown> { parent: string; count: number; down: number }
 type WireState = 'ok' | 'warn' | 'down' | 'cut' | 'fold'
 interface WireData extends Record<string, unknown> { link?: string; sim?: boolean; trunk?: number; card?: boolean; extra?: boolean; label?: string; wireless?: boolean; fiber?: boolean; state: WireState; on?: boolean }
+
+// Simpul kanvas: kolom 112 px (judul, kotak ikon 56 px, IP). Fokus papan ketik dicincin pada kotaknya (group-focus-visible), bukan tombolnya
+const NODE = 'flex flex-col items-center gap-0.5 w-28 p-0 bg-transparent border-0 cursor-pointer text-fg outline-none'
+const NODE_STYLE = { lineHeight: 1.25 }
+const BOX_CLS = 'relative grid place-items-center w-14 h-14 rounded-tile border bg-surface outline-none group-focus-visible:outline-2 group-focus-visible:outline-offset-3 group-focus-visible:outline-accent'
+const NAME = 'max-w-28 truncate text-caption font-title bg-bg'
+const SUB = 'max-w-28 truncate text-micro text-muted bg-bg'
+const PAD_2 = { paddingInline: 2 } // 2 px koreksi optik di luar kisi 4 px (px-0.5 ditolak penjaga)
 
 const Act = createContext({ pick: (() => {}) as (id: string) => void, open: (() => {}) as (b: string) => void, more: (() => {}) as (id: string) => void })
 
@@ -182,13 +77,13 @@ function DeviceNode({ data: { p, tone, on, dim, gateway } }: NodeProps<Node<DevD
     <>
       <Ports />
       {/* native: node topologi di kanvas React Flow, bukan tombol aksi biasa */}
-      <button type="button" data-dev={p.id} {...stylex.props(s.node, cut && s.cut, dim && s.dim)} aria-pressed={on} aria-label={`${p.name}, ${gateway ? 'Gateway' : TYPE[p.type]}, ${STATE[tone]}`} onClick={() => pick(p.id)}>
-        <span {...stylex.props(s.box, tone === 'down' && s.boxDown, on && s.boxOn, s.boxFocus)}>
-          <DeviceIcon type={p.type} label={false} xstyle={s.devIcon} />
-          <span {...stylex.props(s.dot)}><StatusIcon tone={cut ? 'unknown' : tone} size={14} /></span>
+      <button type="button" data-dev={p.id} className={cn(NODE, 'group', cut && 'opacity-50', dim && 'opacity-25')} style={NODE_STYLE} aria-pressed={on} aria-label={`${p.name}, ${gateway ? 'Gateway' : TYPE[p.type]}, ${STATE[tone]}`} onClick={() => pick(p.id)}>
+        <span className={cn(BOX_CLS, on ? 'border-accent ring-2 ring-accent' : tone === 'down' ? 'border-error' : 'border-field-border')}>
+          <DeviceIcon type={p.type} label={false} className="w-7 h-7" />
+          <span className="absolute -top-1.25 -end-1.25 grid place-items-center w-4.5 h-4.5 rounded-pill bg-surface"><StatusIcon tone={cut ? 'unknown' : tone} size={14} /></span>
         </span>
-        <span {...stylex.props(s.name)} title={p.name}>{p.name}</span>
-        <span {...stylex.props(s.sub, !cut && tone !== 'down' && s.ip, tone === 'down' && s.bad)}>{tone === 'down' || cut ? STATE[tone] : p.ip || 'tanpa IP'}</span>
+        <span className={NAME} style={PAD_2} title={p.name}>{p.name}</span>
+        <span className={cn(SUB, !cut && tone !== 'down' && 'font-mono', tone === 'down' && 'text-error font-figure')} style={PAD_2}>{tone === 'down' || cut ? STATE[tone] : p.ip || 'tanpa IP'}</span>
       </button>
     </>
   )
@@ -200,8 +95,8 @@ function FoldNode({ data }: NodeProps<Node<FoldData>>) {
     <>
       <Ports />
       {/* native: tile gedung terlipat di kanvas, bukan tombol aksi biasa */}
-      <button type="button" className="flex flex-col items-center justify-center gap-0.5 w-28 min-h-19 px-1 rounded-tile border border-dashed border-border-emphasized bg-surface text-fg cursor-pointer" aria-label={`Sorot ${data.title}: ${data.summary}${data.down ? `, ${data.down} mati` : ''}`} onClick={() => open(data.building)}>
-        <span {...stylex.props(s.foldName)}>{data.title}</span>
+      <button type="button" className="flex flex-col items-center justify-center gap-0.5 w-28 min-h-19 px-1 rounded-tile border border-dashed border-field-border bg-surface text-fg cursor-pointer" aria-label={`Sorot ${data.title}: ${data.summary}${data.down ? `, ${data.down} mati` : ''}`} onClick={() => open(data.building)}>
+        <span className="max-w-full overflow-hidden text-center text-caption font-title text-balance line-clamp-2">{data.title}</span>
         <span className="text-micro max-w-full text-center text-balance text-muted">{data.summary}</span>
         {data.down > 0 && <span className="text-micro inline-block px-2 rounded-pill border border-error text-error font-title">{data.down} mati</span>}
       </button>
@@ -215,10 +110,10 @@ function MoreNode({ data }: NodeProps<Node<MoreData>>) {
     <>
       <Ports />
       {/* native: node kanvas, bukan tombol aksi biasa */}
-      <button type="button" {...stylex.props(s.node)} aria-label={`Tampilkan ${data.count} AP lagi`} onClick={() => more(data.parent)}>
-        <span {...stylex.props(s.box, s.boxFocus)}><b>+{data.count}</b></span>
-        <span {...stylex.props(s.name)}>AP lain</span>
-        {data.down > 0 && <span {...stylex.props(s.sub, s.bad)}>{data.down} mati</span>}
+      <button type="button" className={cn(NODE, 'group')} style={NODE_STYLE} aria-label={`Tampilkan ${data.count} AP lagi`} onClick={() => more(data.parent)}>
+        <span className={cn(BOX_CLS, 'border-field-border')}><b>+{data.count}</b></span>
+        <span className={NAME} style={PAD_2}>AP lain</span>
+        {data.down > 0 && <span className={cn(SUB, 'text-error font-figure')} style={PAD_2}>{data.down} mati</span>}
       </button>
     </>
   )
@@ -248,7 +143,7 @@ function Wire({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge<W
       {hit && <path d={hit} data-link={w.link} fill="none" stroke="transparent" strokeWidth={24} style={{ cursor: 'pointer' }} />}
       {w.label && (
         <EdgeLabelRenderer>
-          <span {...stylex.props(s.pill)} style={{ transform: `translate(-50%, -50%) translate(${targetX}px, ${targetY - 13}px)` }}>{w.label}</span>
+          <span className="absolute top-0 left-0 px-2 rounded-pill border border-border bg-surface text-muted text-micro whitespace-nowrap pointer-events-none" style={{ lineHeight: '16px', transform: `translate(-50%, -50%) translate(${targetX}px, ${targetY - 13}px)` }}>{w.label}</span>
         </EdgeLabelRenderer>
       )}
     </>
@@ -287,7 +182,7 @@ function ZoomButtons() {
   const rf = useReactFlow()
   const btn = (label: string, icon: React.ReactNode, onClick: () => void) => (
     // native: tombol bulat kontrol kanvas, ukuran 40/44 px sendiri
-    <button type="button" aria-label={label} title={label} onClick={onClick} {...stylex.props(s.zoomBtn)}>{icon}</button>
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid place-items-center p-0 border-0 cursor-pointer text-fg w-10 h-10 coarse:w-11 coarse:h-11 bg-transparent hover:bg-fg/8 focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-accent">{icon}</button>
   )
   return (
     <div className={cn('nm-material', 'bg-surface border border-hairline shadow-2 text-fg absolute end-3 top-3 flex flex-col overflow-hidden p-0 rounded-card z-5')} role="group" aria-label="Perbesar peta topologi">
@@ -319,14 +214,17 @@ function Latency({ id, limit, down }: { id: string; limit?: number; down?: boole
   const last = [...slots].reverse().find((r) => r?.avg != null)?.avg
   const downHours = slots.filter((r) => r && r.up === 0).length
   return (
-    <figure style={{ margin: 0 }}>
+    <figure className="m-0">
       <figcaption className="text-caption text-muted tabular-nums">Latensi 24 jam{down ? ' · sekarang tidak merespons' : last != null ? ` · terakhir ${unit(last, 'ms')}` : ''}</figcaption>
       <div className="relative flex items-end gap-0.5 h-16" role="img" aria-label={`Latensi per jam, 24 jam: ${over} jam di atas ambang, ${downHours} jam tidak merespons`}>
-        {slots.map((r, i) => <span key={i} {...stylex.props(s.bar24, !r && s.barNone, !!r && r.up === 0 && s.barDown, !!limit && !!r?.avg && r.avg > limit && s.barOver)} style={{ height: !r ? 2 : r.up === 0 ? '100%' : `${((r.avg ?? 0) / top) * 100}%` }} />)}
-        {limit ? <i {...stylex.props(s.limit)} style={{ bottom: `${(limit / top) * 100}%` }}><i {...stylex.props(s.limitLabel)}>ambang {unit(limit, 'ms')}</i></i> : null}
+        {slots.map((r, i) => {
+          const gone = !!r && r.up === 0, over = !!limit && !!r?.avg && r.avg > limit
+          return <span key={i} className={cn('flex-1 min-h-0.5', over ? 'bg-warning' : gone ? 'bg-transparent' : !r ? 'bg-border' : 'bg-accent')} style={{ borderRadius: 1, height: !r ? 2 : gone ? '100%' : `${((r.avg ?? 0) / top) * 100}%`, ...(gone && { backgroundImage: HATCH(5) }) }} />
+        })}
+        {limit ? <i className="absolute inset-x-0 border-t border-dashed border-muted" style={{ bottom: `${(limit / top) * 100}%` }}><i className="absolute end-0 top-0.5 px-1 text-micro not-italic bg-surface text-muted tabular-nums">ambang {unit(limit, 'ms')}</i></i> : null}
       </div>
       <div className="text-micro flex justify-between mt-1 text-muted tabular-nums" aria-hidden="true"><span>24 jam lalu</span><span>0–{unit(top, 'ms')}</span><span>sekarang</span></div>
-      {downHours > 0 && <div className="text-micro flex justify-between mt-1 text-muted tabular-nums"><span><span aria-hidden="true" {...stylex.props(s.keySwatch)} /> Arsir: jam tidak merespons</span></div>}
+      {downHours > 0 && <div className="text-micro flex justify-between mt-1 text-muted tabular-nums"><span><span aria-hidden="true" className="inline-block w-2 h-2 me-1 align-middle outline-1 outline-muted/45" style={{ backgroundImage: HATCH(4) }} /> Arsir: jam tidak merespons</span></div>}
     </figure>
   )
 }
@@ -528,7 +426,7 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
     const dead = tone === 'down' || tone === 'cut'
     const usage = load && !dead ? pct(load.utilPct, 0) : '—'
     const stat = (label: string, value: string, hint?: string) => (
-      <div {...stylex.props(s.card)}>
+      <div className={cn('flex flex-col gap-0.5 grow shrink basis-0 min-w-max max-w-full px-3 py-2 rounded-tile', CARD_BG)}>
         <span className="text-caption text-muted tabular-nums">{label}</span>
         <span className="text-title whitespace-nowrap overflow-hidden text-ellipsis min-w-0 font-title tabular-nums" title={value}>{value}</span>
         {hint && <span className="text-caption text-muted tabular-nums whitespace-nowrap overflow-hidden text-ellipsis min-w-0" title={hint}>{hint}</span>}
@@ -548,13 +446,13 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
     )
     const cable = parent && [KIND[parent.link.kind], linkSpeed(parent.link), parent.link.portA || parent.link.portB ? `${parent.link.portA ?? '?'} ↔ ${parent.link.portB ?? '?'}` : null, selDev.poeDrawW !== undefined ? `PoE ${selDev.poeDrawW} W` : null].filter(Boolean).join(' · ')
     const row = (k: string, v: string) => <><dt className="text-muted">{k}</dt><dd className="m-0 text-end min-w-0 wrap-anywhere">{v}</dd></>
-    const list = (rows: [string, string, string][]) => <ul className="text-caption list-none m-0 p-0">{rows.map(([key, a, b]) => <li key={key} {...stylex.props(s.row)}><span>{a}</span><span className="text-caption text-muted tabular-nums">{b}</span></li>)}</ul>
+    const list = (rows: [string, string, string][]) => <ul className="text-caption list-none m-0 p-0">{rows.map(([key, a, b]) => <li key={key} className="flex justify-between gap-3 py-2 border-b border-border wrap-anywhere"><span>{a}</span><span className="text-caption text-muted tabular-nums">{b}</span></li>)}</ul>
     return (
       <div className="flex flex-col gap-3 p-4 text-fg" role="region" aria-label={`Detail ${selDev.name}`}>
         <div className="flex items-start gap-2">
-          <DeviceIcon type={selDev.type} label={false} xstyle={s.headIcon} />
+          <DeviceIcon type={selDev.type} label={false} className="w-8 h-8 shrink-0" />
           <div className="flex flex-col gap-0.5 flex-1 min-w-0">
-            <h2 className="text-detail flex flex-wrap items-center gap-2 m-0 font-title">{selDev.name}<span {...stylex.props(s.state)}><StatusDot variant={tone === 'cut' ? 'neutral' : DOT[tone]} label={`${STATE[tone]}${since}`} /><span aria-hidden="true">{STATE[tone]}{since}</span></span></h2>
+            <h2 className="text-detail flex flex-wrap items-center gap-2 m-0 font-title">{selDev.name}<span className="inline-flex items-center gap-1 text-caption font-body text-muted" style={{ lineHeight: '24px' }}><StatusDot variant={tone === 'cut' ? 'neutral' : DOT[tone]} label={`${STATE[tone]}${since}`} /><span aria-hidden="true">{STATE[tone]}{since}</span></span></h2>
             <span className="text-caption text-muted tabular-nums">{where(selDev)}{phone ? ` · ${selDev.ip || 'tanpa IP'}` : ''}</span>
           </div>
           <IconButton label="Tutup detail" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} />} onClick={close} />
@@ -568,8 +466,8 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
           <>
             {stats}
             <Latency id={selDev.id} limit={metrics.summary?.latencyTarget} down={dead} />
-            {note && <p {...stylex.props(s.warn, tone === 'down' && s.warnDown)} role="status">{note}</p>}
-            <dl {...stylex.props(s.dl)}>
+            {note && <p className={cn('m-0 rounded-tile px-3 py-2 text-caption', tone === 'down' ? 'bg-error/12' : 'bg-warning/12')} role="status">{note}</p>}
+            <dl className="grid gap-x-3 gap-y-1 m-0 text-caption" style={{ gridTemplateColumns: 'auto 1fr' }}>
               {row('IP', selDev.ip || 'tanpa IP')}
               {row('MAC', selDev.mac ?? '—')}
               {row('Kabel uplink', cable || (selDev.type === 'router' ? 'Inti kampus' : 'Belum tersambung'))}
@@ -587,7 +485,7 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
           : <p className="text-caption text-muted tabular-nums">Belum ada kabel di perangkat ini.</p>)}
         {tab === 'atur' && (
           <>
-            <dl {...stylex.props(s.dl)}>
+            <dl className="grid gap-x-3 gap-y-1 m-0 text-caption" style={{ gridTemplateColumns: 'auto 1fr' }}>
               {row('Jenis', TYPE[selDev.type])}
               {row('Model', selDev.model ?? '—')}
               {selDev.type === 'ap' && row('Daya pancar', `${selDev.txPower ?? 20} dBm`)}
@@ -602,10 +500,10 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
     )
   })()
 
-  const key = (label: string, line: stylex.StyleXStyles | null) => <span className="inline-flex items-center gap-1"><i {...stylex.props(s.line, line)} />{label}</span>
+  const key = (label: string, line?: string) => <span className="inline-flex items-center gap-1"><i className={cn(LINE, line)} />{label}</span>
   const wireless = data.links.some((l) => l.kind === 'wireless')
   const spotChip = spot && (
-    <span {...stylex.props(s.chip)}>
+    <span className="inline-flex shrink-0 min-w-0 items-center gap-1 min-h-7 ps-3 rounded-pill bg-accent/12 text-fg text-caption font-title whitespace-nowrap" style={{ paddingInlineEnd: 2 }}>
       Spotlight: {bName(spot)}
       <IconButton label="Hapus spotlight" size="sm" variant="ghost" icon={<X aria-hidden="true" size={16} />} onClick={() => setSpot(null)} />
     </span>
@@ -623,9 +521,9 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
     </div>
   )
   const alert = downIds.length > 0 && <span className="text-caption inline-flex items-center gap-2 font-title text-error tabular-nums" role="status"><span aria-hidden="true" className="w-2 h-2 rounded-pill bg-error" />{downIds.length} mati{cutAp ? ` · ${cutAp} AP terdampak` : ''}</span>
-  const sep = <span aria-hidden="true" {...stylex.props(s.sep)} />
+  const sep = <span aria-hidden="true" className="w-px h-3.5 bg-border phone:hidden" />
   const facts = [alert, foldedNote, !phone && extra].filter(Boolean)
-  const factRow = facts.length > 0 && <div {...stylex.props(s.facts)}>{facts.map((f, i) => <Fragment key={i}>{i > 0 && sep}{f}</Fragment>)}</div>
+  const factRow = facts.length > 0 && <div className="flex min-w-0 flex-wrap items-center gap-0.5 gap-x-3 phone:shrink-0 phone:flex-nowrap phone:whitespace-nowrap">{facts.map((f, i) => <Fragment key={i}>{i > 0 && sep}{f}</Fragment>)}</div>
   const basic = hl && !sim && <Button size={phone ? 'md' : 'sm'} variant="secondary" label="Hapus sorotan" onClick={() => useAnalysis.getState().set(null)} />
   const tools = (
     <>
@@ -637,12 +535,12 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
 
   return (
     <div ref={rootRef} className="flex flex-col h-full min-h-0 bg-bg text-fg">
-      <div {...stylex.props(s.bar)}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 phone:px-3 bg-surface border-b border-border">
         {phone ? (
           <>
             {/* Peta ⇄ Topologi: satu pintu di menu '…' (sama di kedua tampilan), bukan kontrol bersegmen yang hanya ada di sini */}
             {search}
-            <div className="nm-scroll-fade-x" {...stylex.props(s.phoneRow)}>
+            <div className="nm-scroll-fade-x flex w-full items-center gap-3 overflow-x-auto no-scrollbar">
               {spotChip || spotPick}
               {factRow}
             </div>
@@ -659,7 +557,7 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
         )}
       </div>
       <div className="flex-1 min-h-0 flex flex-row phone:flex-col">
-        <div ref={boxRef} {...stylex.props(s.canvas, sim && s.simRoom, phone && !!detail && s.canvasSplit)}>
+        <div ref={boxRef} className={cn('relative min-w-0', phone && detail ? 'flex-none' : 'flex-1')} style={{ ...(sim && { marginBlockEnd: phone ? 150 : 64 }), ...(phone && !!detail && { height: '42%' }) }}>
           {!devices.length ? <div className="absolute inset-0 grid place-items-center p-6 text-center text-muted"><EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada topologi" />} title="Belum ada perangkat" description="Tambahkan perangkat di mode edit untuk menggambar topologi." /></div> : (
             <Act.Provider value={act}>
               <ReactFlowProvider>
@@ -671,15 +569,15 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
             </Act.Provider>
           )}
           {overlay}
-          <div data-topo-legend {...stylex.props(mf.float, mf.pill, s.legend)}>
-            {key('Kabel', null)}
-            {wireless && key('Nirkabel baik', s.lineGood)}
-            {wireless && key('Nirkabel waspada', s.lineWarn)}
-            {(downIds.length > 0 || simLinks.length > 0) && key('Putus', s.lineDown)}
-            {folded.length > 0 && key('Dilipat', s.lineDashed)}
+          <div data-topo-legend className="absolute start-3 top-3 z-5 flex flex-wrap gap-0.5 gap-x-4 px-3 py-2 rounded-pill border border-hairline bg-surface shadow-2 text-micro text-muted" style={{ maxWidth: 'calc(100% - 84px)' }}>
+            {key('Kabel')}
+            {wireless && key('Nirkabel baik', LINE_GOOD)}
+            {wireless && key('Nirkabel waspada', LINE_WARN)}
+            {(downIds.length > 0 || simLinks.length > 0) && key('Putus', LINE_DOWN)}
+            {folded.length > 0 && key('Dilipat', LINE_DASHED)}
           </div>
         </div>
-        {detail && <aside aria-label="Detail perangkat" {...stylex.props(s.drawer, phone && s.drawerPhone)}>{detail}</aside>}
+        {detail && <aside aria-label="Detail perangkat" className={cn('overflow-y-auto border-border bg-surface', phone ? 'w-auto flex-1 min-h-0 border-t pb-8' : 'w-85 shrink-0 border-s')}>{detail}</aside>}
       </div>
     </div>
   )

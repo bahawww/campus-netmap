@@ -4,15 +4,9 @@ import { useDataStore } from '../dataStore'
 import { replaceSearch } from '../router'
 import { VIEW_NAME_MAX, mergeTwinViewQuery, type TwinView, type TwinViewState } from '../twinView'
 import { toast } from '../toast'
-import * as stylex from '@stylexjs/stylex'
-import { c } from '../styles/app.stylex'
 
-// Tombol kecil bersama (dipakai juga twin3dControls.tsx lewat salinan lokalnya)
-const styles = stylex.create({
-  // Pil sekunder, sama dengan aksi Kontrol 3D di atasnya
-  // TODO(tw): property:borderTopStyle
-  root: { display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.5rem' },
-})
+// Tombol kecil: pil sekunder, sama dengan aksi Kontrol 3D di atasnya
+const BTN = 'h-ctl-sm rounded-pill px-3 text-fg bg-surface-2 coarse:px-4 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 text-caption font-title'
 
 function copyText(text: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -64,11 +58,11 @@ export function TwinViewBar({ onCapture, onGo }: {
 
     // native: tombol-chip bilah alat 3D (ukuran 28px, grup preset) dan isian nama preset per-ketik; Astryx sm lebih tinggi
   return (
-    <div {...stylex.props(styles.root)}>
+    <div className="flex flex-col gap-1 border-t border-border pt-2">
       <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
-          className="h-ctl-sm rounded-pill px-3 text-fg bg-surface-2 coarse:px-4 hover:bg-surface-2 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 text-caption font-title"
+          className={BTN}
           onClick={onCopyLink}
           title="Salin URL lengkap tampilan 3D sekarang (gedung, lantai, mode, terurai, overlay, kamera)"
         >
@@ -77,7 +71,7 @@ export function TwinViewBar({ onCapture, onGo }: {
         {editable && !adding && (
           <button
             type="button"
-            className="h-ctl-sm rounded-pill px-3 text-fg bg-surface-2 coarse:px-4 hover:bg-surface-2 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 text-caption font-title"
+            className={BTN}
             onClick={() => { setName(''); setAdding(true) }}
             title="Simpan tampilan sekarang sebagai preset bersama tim"
           >
@@ -98,8 +92,8 @@ export function TwinViewBar({ onCapture, onGo }: {
             autoFocus
             className="h-ctl-sm min-w-0 flex-1 rounded-pill border border-border bg-bg px-2 text-fg focus-visible:outline-2 focus-visible:outline-accent text-caption"
           />
-          <button type="submit" className="h-ctl-sm rounded-pill px-3 text-fg bg-surface-2 coarse:px-4 hover:bg-surface-2 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 text-caption font-title">Simpan</button>
-          <button type="button" className="h-ctl-sm rounded-pill px-3 text-fg bg-surface-2 coarse:px-4 hover:bg-surface-2 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 text-caption font-title" onClick={() => setAdding(false)} aria-label="Batal simpan preset">×</button>
+          <button type="submit" className={BTN}>Simpan</button>
+          <button type="button" className={BTN} onClick={() => setAdding(false)} aria-label="Batal simpan preset">×</button>
         </form>
       )}
       {views.length > 0 && (
@@ -107,9 +101,9 @@ export function TwinViewBar({ onCapture, onGo }: {
           <span className="text-caption text-muted">Tim:</span>
           {views.map((v) => (
             <span key={v.id} className="inline-flex items-center overflow-hidden rounded-pill bg-surface-2">
-              <button type="button" className="h-ctl-sm rounded-pill px-3 text-fg bg-surface-2 coarse:px-4 hover:bg-surface-2 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 text-caption font-title" onClick={() => onGo(v)} title={`Terapkan preset tim "${v.name}"`}>{v.name}</button>
+              <button type="button" className={BTN} onClick={() => onGo(v)} title={`Terapkan preset tim "${v.name}"`}>{v.name}</button>
               {editable && (
-                <button type="button" className="h-ctl-sm px-1 text-muted coarse:px-2 hover:text-muted hover:text-error text-caption" onClick={() => removeView(v.id)} aria-label={`Hapus preset ${v.name}`}>×</button>
+                <button type="button" className="h-ctl-sm px-1 text-muted coarse:px-2 hover:text-error text-caption" onClick={() => removeView(v.id)} aria-label={`Hapus preset ${v.name}`}>×</button>
               )}
             </span>
           ))}
