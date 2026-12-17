@@ -62,7 +62,7 @@ export function Tab({ value, label, endContent, panelId, className }: {
       onClick={() => c.onChange(value)}
       className={cn(
         'relative isolate flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-pill bg-transparent type-body whitespace-nowrap select-none coarse:min-h-11',
-        'font-tab text-muted transition-colors motion-reduce:transition-none data-selected:font-title data-selected:text-cta',
+        'font-ctl text-muted transition-colors motion-reduce:transition-none data-selected:font-title data-selected:text-cta',
         'px-tab',
         FOCUS,
         className,

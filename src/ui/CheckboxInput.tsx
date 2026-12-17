@@ -41,7 +41,7 @@ export function CheckboxInput({ label, value, onChange, size = 'md', isLabelHidd
         </span>
       </div>
       <div className={cn('flex flex-col', isLabelHidden && 'sr-only')}>
-        <label htmlFor={id} className={cn('flex cursor-pointer items-center gap-1 text-secondary font-title coarse:text-coarse', isDisabled ? 'cursor-not-allowed text-disabled' : 'text-fg')}>{label}</label>
+        <label htmlFor={id} className={cn('flex cursor-pointer items-center gap-1 text-secondary font-title coarse:text-touch', isDisabled ? 'cursor-not-allowed text-disabled' : 'text-fg')}>{label}</label>
         {description && <span id={descId} className="text-hint text-muted coarse:text-secondary">{description}</span>}
       </div>
     </div>

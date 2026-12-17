@@ -39,7 +39,7 @@ export function Switch({ label, value, onChange, size = 'md', isLabelHidden, isD
           <div className={cn('rounded-full bg-surface transition-transform motion-reduce:transition-none', value ? THUMB[size] : cn(THUMB_OFF[size], 'm-px'), value && SHIFT[size])} />
         </div>
       </div>
-      <label htmlFor={id} className={cn('flex cursor-pointer items-center gap-1 text-secondary font-title text-fg coarse:text-coarse', isLabelHidden && 'sr-only', isDisabled && 'cursor-not-allowed')}>{label}</label>
+      <label htmlFor={id} className={cn('flex cursor-pointer items-center gap-1 text-secondary font-title text-fg coarse:text-touch', isLabelHidden && 'sr-only', isDisabled && 'cursor-not-allowed')}>{label}</label>
     </div>
   )
 }

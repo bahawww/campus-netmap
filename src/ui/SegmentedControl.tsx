@@ -7,7 +7,7 @@ type Ctx = { size: ControlSize; fill: boolean }
 const SegCtx = createContext<Ctx>({ size: 'sm', fill: false })
 
 // Item = tinggi akar - 4 (padding 2 + 2); 44 px sentuh: akar 44, item 40.
-const ITEM: Record<ControlSize, string> = { md: 'h-7 coarse:h-10 px-3 text-secondary max-lg:coarse:text-touch', sm: 'h-6 coarse:h-10 px-2 text-seg max-lg:coarse:text-secondary' }
+const ITEM: Record<ControlSize, string> = { md: 'h-7 coarse:h-10 px-3 text-secondary max-lg:coarse:text-touch', sm: 'h-6 coarse:h-10 px-2 text-hint max-lg:coarse:text-secondary' }
 
 export function SegmentedControl({ label, size, value, onChange, layout = 'hug', isDisabled, className, children }: {
   /** aria-label grup. */

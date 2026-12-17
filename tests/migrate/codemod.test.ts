@@ -60,7 +60,7 @@ describe('codemod: tidak pernah membuang deklarasi diam-diam', () => {
     expect(inputEntries.length).toBeGreaterThanOrEqual(10)
     for (const line of inputEntries) expect(out, line).toContain(line)
     const reasons = [...out.matchAll(/TODO\(tw\): (.+)/g)].map((m) => m[1]).join('\n')
-    for (const r of ['dynamic-fn', 'off-grid:paddingBlock', 'token-missing:--color-background-muted', 'pseudo-element', 'dynamic-value:animationName', 'conflict:padding/paddingTop', 'xstyle', 'spread-on-component', 'className-conflict', 'keyframes']) expect(reasons, r).toContain(r)
+    for (const r of ['dynamic-fn', 'off-grid:paddingBlock', 'value:backgroundColor', 'pseudo-element', 'dynamic-value:animationName', 'conflict:padding/paddingTop', 'xstyle', 'spread-on-component', 'className-conflict', 'keyframes']) expect(reasons, r).toContain(r)
   })
   it('left: panggilan yang tidak aman tetap utuh, yang aman pindah', () => {
     const out = read('left', 'out')

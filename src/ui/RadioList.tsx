@@ -56,7 +56,7 @@ export function RadioListItem({ value, label, description, isDisabled }: { value
         </span>
       </div>
       <div className="flex min-w-0 flex-col">
-        <span className="text-secondary text-fg coarse:text-coarse"><span id={`${id}-l`}>{label}</span></span>
+        <span className="text-secondary text-fg coarse:text-touch"><span id={`${id}-l`}>{label}</span></span>
         {description && <span className="text-hint text-muted coarse:text-secondary"><span id={`${id}-d`}>{description}</span></span>}
       </div>
     </div>

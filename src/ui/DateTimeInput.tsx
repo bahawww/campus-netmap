@@ -61,7 +61,7 @@ export function DateTimeInput({ label, size = 'md', value, onChange, isLabelHidd
   const enter = (commit: () => void) => (e: React.KeyboardEvent) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); commit() } }
   const errId = `${id}-err`
   const seg = cn(FIELD_SKIN, 'min-w-0 flex-1', HEIGHT[size], 'bg-surface', fieldBorder(!!status), isDisabled && 'opacity-50')
-  const input = 'h-5 coarse:h-full min-w-0 flex-1 bg-transparent text-secondary text-fg outline-none placeholder:text-subtle coarse:text-coarse'
+  const input = 'h-5 coarse:h-full min-w-0 flex-1 bg-transparent text-secondary text-fg outline-none placeholder:text-subtle coarse:text-touch'
   return (
     <Field size={size} label={label} htmlFor={`${id}-date`} isLabelHidden={isLabelHidden} isRequired={isRequired} description={description} errId={errId} width={width} className={className}>
       <div className="flex gap-2" data-size={size}>
