@@ -101,6 +101,8 @@ export const RULES: Rule[] = [
     check(files) {
       const hits: string[] = []
       const check = (f: SourceFile) => stripComments(f.src).split('\n').forEach((ln, i) => {
+        // themeColor di viewport layout: meta theme-color browser harus literal, tidak bisa var(--token)
+        if (f.rel.endsWith('app/layout.tsx') && /\bthemeColor:/.test(ln)) return
         const m = HEX.exec(ln) ?? COLOR_FN.exec(ln)
         if (m) hits.push(at(f, i + 1, `literal warna '${m[0]}', pakai token tema`))
       })

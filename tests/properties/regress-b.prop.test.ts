@@ -204,10 +204,6 @@ describe('regress-b: regresi berbasis properti', () => {
     })
     vi.doMock('../../server/db.ts', () => ({ db: { close: vi.fn() }, meta: { set: vi.fn() } }))
     vi.doMock('../../server/plugins.ts', () => ({ serverPlugins: () => [] }))
-    vi.doMock('../../server/assets.ts', () => ({
-      assets: () => ({ install() {} }),
-      staticFiles: () => async () => {},
-    }))
 
     try {
       await import('../../server/index.ts')
@@ -226,7 +222,6 @@ describe('regress-b: regresi berbasis properti', () => {
       vi.doUnmock('node:http')
       vi.doUnmock('../../server/db.ts')
       vi.doUnmock('../../server/plugins.ts')
-      vi.doUnmock('../../server/assets.ts')
       vi.resetModules()
     }
   })
