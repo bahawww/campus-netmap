@@ -6,8 +6,8 @@ import { bbox, type Pt } from '../../src/geo'
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati agar komponen jalan lokal
 vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-const { campusBearing } = await import('../../src/pages/MapPanel')
-const { AlarmSplit } = await import('../../src/pages/AlarmSplit')
+const { campusBearing } = await import('../../src/screens/MapPanel')
+const { AlarmSplit } = await import('../../src/screens/AlarmSplit')
 type Alarm = import('../../src/alarms').Alarm
 type AlarmState = import('../../src/alarms').AlarmState
 

@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 const read = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8')
 
 const TARGETS = [
-  'src/pages/Alarms.tsx',
-  'src/pages/AlarmSplit.tsx',
-  'src/pages/Monitoring.tsx',
+  'src/screens/Alarms.tsx',
+  'src/screens/AlarmSplit.tsx',
+  'src/screens/Monitoring.tsx',
   'src/formwork/AreaChart.tsx',
 ] as const
 
@@ -34,7 +34,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
   })
 
   it('setiap halaman 6b memiliki heading <h1> dan state URL lewat useQueryState', () => {
-    for (const file of ['src/pages/Alarms.tsx', 'src/pages/Monitoring.tsx'] as const) {
+    for (const file of ['src/screens/Alarms.tsx', 'src/screens/Monitoring.tsx'] as const) {
       const src = read(file)
       expect(src, `${file} wajib memiliki <h1> (langsung atau lewat PageHeader)`).toMatch(/<h1\b|<PageHeader\b/)
       expect(src, `${file} wajib memakai useQueryState`).toContain('useQueryState')
@@ -42,7 +42,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
   })
 
   it('Alarms.tsx memakai Astryx TabList/SegmentedControl/Table, hapus seketika dengan Urungkan (tanpa dialog), dan Selector/DateTimeInput di form', () => {
-    const src = read('src/pages/Alarms.tsx')
+    const src = read('src/screens/Alarms.tsx')
     expect(src).toContain('<TabList')
     expect(src).toContain('<Tab ')
     expect(src).toContain("useQueryState<AlarmTab>('tab', 'aktif'")
@@ -62,7 +62,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
   })
 
   it('Monitoring.tsx dibangun ulang di atas AreaChart dan primitif bersama tanpa HourChart/konstanta lokal', () => {
-    const src = read('src/pages/Monitoring.tsx')
+    const src = read('src/screens/Monitoring.tsx')
     expect(src).toContain('<AreaChart')
     // Ubin KPI berkartu (label, angka, catatan) lewat KpiTiles dasbor, tanpa sparkline
     expect(src).toContain('<KpiTiles')

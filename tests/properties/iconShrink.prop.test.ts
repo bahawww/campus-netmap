@@ -11,7 +11,7 @@ const walk = (d: string): string[] =>
   readdirSync(join(ROOT, d), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith('.tsx') ? [join(d, e.name)] : [])
 
 // Icons that had no shrink-0 in the Tailwind baseline either (size-4 only): flexing is their original behavior.
-const BASELINE_NO_SHRINK = new Set(['src/components/editor/Lapisan.tsx:ArrowLeft', 'src/components/twin3dControls.tsx:X', 'src/pages/Account.tsx:Lock'])
+const BASELINE_NO_SHRINK = new Set(['src/components/editor/Lapisan.tsx:ArrowLeft', 'src/components/twin3dControls.tsx:X', 'src/screens/Account.tsx:Lock'])
 
 export function bareSizedIcons(file: string, src: string): string[] {
   const out: string[] = []

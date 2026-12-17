@@ -8,7 +8,7 @@ vi.mock('../src/live', () => ({ authed: (r: Response) => r }))
 // Token akses agen memuat daftarnya sendiri (diuji di agentTokens.test.tsx); di sini hanya request ganti sandi yang dihitung
 vi.mock('../src/account/AgentTokens', () => ({ AgentTokens: () => null }))
 vi.mock('../src/collab', () => ({ useMe: () => ({ name: 'Budi', username: 'budi', role: 'editor' }) }))
-const { default: Account } = await import('../src/pages/Account')
+const { default: Account } = await import('../src/screens/Account')
 
 // Input Astryx terkontrol: ubah lewat event change seperti pengguna sungguhan
 const openPw = () => fireEvent.click(screen.getByRole('button', { name: 'Ganti' }))

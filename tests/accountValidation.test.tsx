@@ -10,8 +10,8 @@ vi.mock('../src/live', () => ({ authed: (r: Response) => r }))
 // Token akses agen memuat daftarnya sendiri saat tampil (diuji di agentTokens.test.tsx); di sini hanya request ganti sandi yang dihitung
 vi.mock('../src/account/AgentTokens', () => ({ AgentTokens: () => null }))
 vi.mock('../src/collab', async (orig) => ({ ...(await orig<typeof import('../src/collab')>()), useMe: () => ({ name: 'Budi', username: 'budi', role: 'admin' }) }))
-const { default: Account } = await import('../src/pages/Account')
-const { AddUser } = await import('../src/pages/Access')
+const { default: Account } = await import('../src/screens/Account')
+const { AddUser } = await import('../src/screens/Access')
 
 const openPw = () => fireEvent.click(screen.getByRole('button', { name: 'Ganti' }))
 const fill = (label: string, value: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value } }) }

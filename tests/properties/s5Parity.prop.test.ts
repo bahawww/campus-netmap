@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 const SRC = join(import.meta.dirname, '../../src')
 const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })
 // Hanya berkas irisan S5; irisan lain punya pemeriksaan sendiri
-const MINE = ['shell/Shell.tsx', 'shell/BottomNav.tsx', 'shell/NotificationBell.tsx', 'components/CommandPalette.tsx', 'App.tsx', 'pages/Overview.tsx', 'pages/MapPanel.tsx', 'components/Insights.tsx', 'components/Leaderboard.tsx', 'pages/AstryxSmoke.tsx']
+const MINE = ['shell/Shell.tsx', 'shell/BottomNav.tsx', 'shell/NotificationBell.tsx', 'components/CommandPalette.tsx', 'App.tsx', 'screens/Overview.tsx', 'screens/MapPanel.tsx', 'components/Insights.tsx', 'components/Leaderboard.tsx', 'screens/AstryxSmoke.tsx']
 const files = walk(SRC).filter((f) => MINE.some((m) => f.endsWith(`/${m}`)) && f.includes('/src/'))
 
 describe('paritas nilai StyleX vs Tailwind', () => {

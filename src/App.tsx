@@ -35,16 +35,16 @@ function page<P extends object>(load: () => Promise<{ default: ComponentType<P> 
   }
   return Object.assign(Page, { preload })
 }
-const DigitalTwin = page(() => import('./pages/DigitalTwin'))
-const Overview = page(() => import('./pages/Overview'))
+const DigitalTwin = page(() => import('./screens/DigitalTwin'))
+const Overview = page(() => import('./screens/Overview'))
 // Halaman cek fondasi Astryx: hanya dev, jadi di-tree-shake dari build produksi
-const AstryxSmoke = import.meta.env.DEV ? lazy(() => import('./pages/AstryxSmoke')) : null
-const Devices = page(() => import('./pages/Devices'))
-const Access = page(() => import('./pages/Access'))
-const Account = page(() => import('./pages/Account'))
-const Monitoring = page(() => import('./pages/Monitoring'))
-const Alarms = page(() => import('./pages/Alarms'))
-const Laporan = page(() => import('./pages/Laporan'))
+const AstryxSmoke = import.meta.env.DEV ? lazy(() => import('./screens/AstryxSmoke')) : null
+const Devices = page(() => import('./screens/Devices'))
+const Access = page(() => import('./screens/Access'))
+const Account = page(() => import('./screens/Account'))
+const Monitoring = page(() => import('./screens/Monitoring'))
+const Alarms = page(() => import('./screens/Alarms'))
+const Laporan = page(() => import('./screens/Laporan'))
 const PAGES = [Overview, Devices, Monitoring, Laporan, DigitalTwin, Alarms, Access, Account] // urutan prefetch: yang paling sering dibuka dulu
 
 export default function App() {

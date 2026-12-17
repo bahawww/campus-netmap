@@ -13,7 +13,7 @@ vi.mock('../src/overviewHooks', () => ({
   }),
 }))
 vi.mock('../src/metrics/client', () => ({ useMetrics: (sel: (s: { summary: null }) => unknown) => sel({ summary: null }) }))
-const { AttentionPanel } = await import('../src/pages/Overview')
+const { AttentionPanel } = await import('../src/screens/Overview')
 
 afterEach(cleanup)
 

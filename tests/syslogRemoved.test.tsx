@@ -26,7 +26,7 @@ describe('Syslog dan menu Log dihapus', () => {
   })
 
   it('halaman, server, Ctrl K, dan plugin tanpa syslog atau /log; rute lama dialihkan ke Ringkasan', () => {
-    expect(existsSync(join(root, 'src/pages/Logs.tsx'))).toBe(false)
+    expect(existsSync(join(root, 'src/screens/Logs.tsx'))).toBe(false)
     expect(existsSync(join(root, 'server/logs.ts'))).toBe(false)
     for (const f of ['src/components/CommandPalette.tsx', 'src/shell/Shell.tsx', 'src/shell/BottomNav.tsx']) {
       expect(read(f), f).not.toContain("'/log'")
@@ -34,7 +34,7 @@ describe('Syslog dan menu Log dihapus', () => {
     expect(read('server/plugins.ts')).not.toContain('./logs.ts')
     expect(read('server/monitor.ts')).not.toContain('pruneLogs')
     const app = read('src/App.tsx')
-    expect(app).not.toContain('pages/Logs')
+    expect(app).not.toContain('screens/Logs')
     expect(app).toContain("const goneLog = path === '/log'")
     expect(app).toContain("if (goneLog) navigate('/', { replace: true })")
   })

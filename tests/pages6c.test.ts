@@ -4,8 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
 const PAGES = [
-  ['src/pages/Laporan.tsx', readFileSync(new URL('../src/pages/Laporan.tsx', import.meta.url), 'utf8')],
-  ['src/pages/Access.tsx', readFileSync(new URL('../src/pages/Access.tsx', import.meta.url), 'utf8')],
+  ['src/screens/Laporan.tsx', readFileSync(new URL('../src/screens/Laporan.tsx', import.meta.url), 'utf8')],
+  ['src/screens/Access.tsx', readFileSync(new URL('../src/screens/Access.tsx', import.meta.url), 'utf8')],
 ] as const
 
 const stripComments = (src: string) => src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -44,7 +44,7 @@ describe('Fase 6c: pagar kebersihan token & anti-slop', () => {
 
 describe('W6: pengguna & akun di dalam SPA', () => {
   const shellSrc = readFileSync(new URL('../src/shell/Shell.tsx', import.meta.url), 'utf8')
-  const accountSrc = readFileSync(new URL('../src/pages/Account.tsx', import.meta.url), 'utf8')
+  const accountSrc = readFileSync(new URL('../src/screens/Account.tsx', import.meta.url), 'utf8')
   const appSrc = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
   const accessSrc = PAGES[1][1]
 
@@ -162,7 +162,7 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
       g.window = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {} }
     }
 
-    const { default: Laporan } = await import('../src/pages/Laporan')
+    const { default: Laporan } = await import('../src/screens/Laporan')
     const laporanHtml = renderToStaticMarkup(createElement(Laporan))
     expect(laporanHtml).toContain('<h1')
     expect(laporanHtml).toContain('Laporan')
@@ -171,7 +171,7 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
     expect(laporanHtml).toContain('SLA CSV')
     expect(laporanHtml).toContain('Label QR perangkat (.pdf)')
 
-    const { default: Access } = await import('../src/pages/Access')
+    const { default: Access } = await import('../src/screens/Access')
     const accessHtml = renderToStaticMarkup(createElement(Access))
     expect(accessHtml).toContain('<h1')
     expect(accessHtml).toContain('Akses')

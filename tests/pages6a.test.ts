@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const PAGES_6A = [
-  ['src/pages/Overview.tsx', readFileSync(new URL('../src/pages/Overview.tsx', import.meta.url), 'utf8')],
-  ['src/pages/Devices.tsx', readFileSync(new URL('../src/pages/Devices.tsx', import.meta.url), 'utf8')],
-  ['src/pages/DeviceDetail.tsx', readFileSync(new URL('../src/pages/DeviceDetail.tsx', import.meta.url), 'utf8')],
-  ['src/pages/MapPanel.tsx', readFileSync(new URL('../src/pages/MapPanel.tsx', import.meta.url), 'utf8')],
+  ['src/screens/Overview.tsx', readFileSync(new URL('../src/screens/Overview.tsx', import.meta.url), 'utf8')],
+  ['src/screens/Devices.tsx', readFileSync(new URL('../src/screens/Devices.tsx', import.meta.url), 'utf8')],
+  ['src/screens/DeviceDetail.tsx', readFileSync(new URL('../src/screens/DeviceDetail.tsx', import.meta.url), 'utf8')],
+  ['src/screens/MapPanel.tsx', readFileSync(new URL('../src/screens/MapPanel.tsx', import.meta.url), 'utf8')],
   ['src/components/SplitPane.tsx', readFileSync(new URL('../src/components/SplitPane.tsx', import.meta.url), 'utf8')],
 ] as const
 
@@ -39,7 +39,7 @@ describe('Fase 6a — pagar anti-slop dan token peran murni', () => {
   })
 
   it('setiap halaman 6a memiliki elemen <h1>', () => {
-    for (const file of ['src/pages/Overview.tsx', 'src/pages/Devices.tsx', 'src/pages/DeviceDetail.tsx'] as const) {
+    for (const file of ['src/screens/Overview.tsx', 'src/screens/Devices.tsx', 'src/screens/DeviceDetail.tsx'] as const) {
       expect(byName[file]).toMatch(/<h[12]\b|<PageHeader\b/)
     }
   })
@@ -47,8 +47,8 @@ describe('Fase 6a — pagar anti-slop dan token peran murni', () => {
 
 describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPanel', () => {
   it('Overview memakai primitif UI; rentang waktu di URL kini milik bagian trafik Pemantauan', () => {
-    const src = byName['src/pages/Overview.tsx']
-    const np = readFileSync(new URL('../src/pages/NetworkPressure.tsx', import.meta.url), 'utf8')
+    const src = byName['src/screens/Overview.tsx']
+    const np = readFileSync(new URL('../src/screens/NetworkPressure.tsx', import.meta.url), 'utf8')
     expect(np).toContain("useQueryState<Range>('rentang', '24h'")
     expect(src).not.toContain("import('../report')")
     // Ringkasan v3: peta mini + panel "Perlu perhatian" (tanpa KPI hero), kartu Astryx
@@ -63,7 +63,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
   })
 
   it('Devices menyertakan filter Server dan menyinkronkan semua filter faset ke URL via useQueryState', () => {
-    const src = byName['src/pages/Devices.tsx']
+    const src = byName['src/screens/Devices.tsx']
     expect(src).toContain("server: 'Server'")
     expect(src).toContain("'router', 'switch', 'ap', 'server'")
     for (const key of ["'status'", "'jenis'", "'gedung'", "'port'", "'q'"]) {
@@ -78,14 +78,14 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
   })
 
   it('Devices dan Alarm berupa panel terbelah: /perangkat/:id dan /alarm/:id membuka halaman yang sama dengan item terpilih', () => {
-    const src = byName['src/pages/Devices.tsx']
+    const src = byName['src/screens/Devices.tsx']
     for (const sym of ['<SplitPane', '<SplitOption', 'useSplitNav', 'ListSkeleton', 'role="listbox"', "bleed=\"split\"", 'devicePath(']) {
       expect(src).toContain(sym)
     }
     const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
     expect(app).toContain('/^\\/perangkat\\/([^/]+)$/')
     expect(app).toContain('/^\\/alarm\\/([^/]+)$/')
-    expect(app).not.toContain("import('./pages/DeviceDetail')")
+    expect(app).not.toContain("import('./screens/DeviceDetail')")
     const split = readFileSync(new URL('../src/components/SplitPane.tsx', import.meta.url), 'utf8')
     expect(split).toContain('role="option"')
     expect(split).toContain('aria-selected')
@@ -93,7 +93,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
   })
 
   it('DeviceDetail membersihkan seleksi global useMapStore saat unmount dan memakai primitif UI', () => {
-    const src = byName['src/pages/DeviceDetail.tsx']
+    const src = byName['src/screens/DeviceDetail.tsx']
     expect(src).toContain('selectedId: null')
     expect(src).toContain('inspecting: false')
     for (const sym of ['Table', 'DeviceStatus', 'Button', 'EmptyState', 'Notice', 'Skeleton']) {
@@ -102,7 +102,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
   })
 
   it('MapPanel: peta mini statis di atas basemap Digital Twin, dan daftar gedung sebagai jalur papan ketik', () => {
-    const src = byName['src/pages/MapPanel.tsx']
+    const src = byName['src/screens/MapPanel.tsx']
     expect(src).not.toContain('<MapView') // peta mini tersendiri; MapView penuh tetap milik /digital-twin
     expect(src).toContain("import '../maplibreWorker'")
     expect(src).toContain('dragPan={false}')
@@ -114,7 +114,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
   })
 
   it('Overview memuat MapPanel malas dan menaruh peta kampus lebih dulu di DOM (peta = pusat halaman)', () => {
-    const src = byName['src/pages/Overview.tsx']
+    const src = byName['src/screens/Overview.tsx']
     expect(src).toContain("lazy(() => import('./MapPanel'))")
     expect(src).not.toMatch(/^import .*maplibre|^import .*react-map-gl/m)
     expect(src.indexOf('<MapPanel />')).toBeLessThan(src.indexOf('<AttentionPanel'))
@@ -124,7 +124,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
 describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 2026-11-30)', () => {
   it('Ringkasan dan Pemantauan memakai Card Astryx lewat Panel, tanpa sparkline di stat tile', () => {
     for (const f of ['Overview', 'Monitoring']) {
-      const src = readFileSync(new URL(`../src/pages/${f}.tsx`, import.meta.url), 'utf8')
+      const src = readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8')
       // Ringkasan dan Pemantauan memakai ubin KPI dasbor (KpiTiles), bukan StatStrip; tanpa sparkline (spark)
       if (f === 'Overview') expect(src, f).not.toContain('<StatStrip')
       else expect(src, f).not.toMatch(/\bspark\s*:|<Sparkline/)
@@ -136,7 +136,7 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
 
   it('kartu di halaman showcase memakai Panel (Card Astryx berjudul) atau Card Astryx tanpa variant plain', () => {
     for (const f of ['MapPanel', 'Alarms', 'AlarmSplit', 'DeviceDetail', 'Laporan']) {
-      const src = readFileSync(new URL(`../src/pages/${f}.tsx`, import.meta.url), 'utf8')
+      const src = readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8')
       const panels = src.match(/<Panel(?=[\s>])/g) ?? []
       const cards = src.match(/<Card(?=[\s>])[^>]*/g) ?? []
       expect(panels.length + cards.length, f).toBeGreaterThan(0)
@@ -147,7 +147,7 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
 })
 
 describe('M6 — perangkat dan rak memakai primitif Astryx', () => {
-  const M6 = ['pages/Devices.tsx', 'pages/DeviceDetail.tsx', 'components/RackSection.tsx', 'components/PortGrid.tsx', 'components/RackElevation.tsx'] as const
+  const M6 = ['screens/Devices.tsx', 'screens/DeviceDetail.tsx', 'components/RackSection.tsx', 'components/PortGrid.tsx', 'components/RackElevation.tsx'] as const
   const files = Object.fromEntries(M6.map((f) => [f.split('/')[1], stripComments(readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'))]))
 
   it('tidak ada <table> buatan sendiri; tabel port memakai Table Astryx', () => {

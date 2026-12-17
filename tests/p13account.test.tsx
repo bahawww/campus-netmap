@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../src/shell/Shell', () => ({ default: ({ children }: { children: unknown }) => children }))
 vi.mock('../src/live', () => ({ authed: (r: Response) => r }))
 vi.mock('../src/collab', async (orig) => ({ ...(await orig<typeof import('../src/collab')>()), useMe: () => ({ name: 'Budi', username: 'budi', role: 'admin' }) }))
-const { default: Account } = await import('../src/pages/Account')
+const { default: Account } = await import('../src/screens/Account')
 
 const openPw = () => fireEvent.click(screen.getByRole('button', { name: 'Ganti' }))
 const fill = (label: string, value: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value } }) }
@@ -32,7 +32,7 @@ describe('P13: Akun', () => {
     expect(isOff(submitBtn())).toBe(false)
   })
   it('H25: tidak ada lagi label "Sandi ..." tanpa kata', () => {
-    for (const f of ['src/pages/Account.tsx', 'src/pages/Access.tsx', 'src/account/PasswordInput.tsx', 'src/account/validate.ts']) {
+    for (const f of ['src/screens/Account.tsx', 'src/screens/Access.tsx', 'src/account/PasswordInput.tsx', 'src/account/validate.ts']) {
       const s = readFileSync(resolve(process.cwd(), f), 'utf8')
       expect(s).not.toMatch(/(label=|toast\.\w+\(|return )['"`]Sandi /)
       expect(s).not.toContain('Password diganti')
@@ -44,7 +44,7 @@ describe('P13: Akun', () => {
 })
 
 describe('P12: Akses', () => {
-  const src = readFileSync(resolve(process.cwd(), 'src/pages/Access.tsx'), 'utf8')
+  const src = readFileSync(resolve(process.cwd(), 'src/screens/Access.tsx'), 'utf8')
   it('H23: badge peran netral', () => {
     expect(src).not.toContain('toneVariant(ROLE[')
     expect(src.match(/<Badge variant="neutral" label=\{ROLE\[/g)?.length).toBe(3)

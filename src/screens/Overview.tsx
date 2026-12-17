@@ -1,6 +1,6 @@
 // Ringkasan kampus (/): empat ubin KPI (normal, mati, peringatan, isi twin), lalu peta kampus besar (gedung berwarna status
 // terburuk, klik = buka gedung di digital twin) dengan rel kanan "Perlu perhatian" berupa daftar berkelompok.
-// Grafik trafik dan tekanan infrastruktur (gaya NOC) ada di Pemantauan (pages/NetworkPressure.tsx).
+// Grafik trafik dan tekanan infrastruktur (gaya NOC) ada di Pemantauan (screens/NetworkPressure.tsx).
 import { Suspense, lazy, useMemo, useState } from 'react'
 import * as stylex from '@stylexjs/stylex'
 import { ArrowRight } from '../icons'

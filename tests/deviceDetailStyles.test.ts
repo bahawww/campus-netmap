@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const files = ['src/pages/DeviceDetail.tsx', 'src/components/DeviceDetail.tsx', 'src/components/HistoryPanel.tsx']
+const files = ['src/screens/DeviceDetail.tsx', 'src/components/DeviceDetail.tsx', 'src/components/HistoryPanel.tsx']
 
 describe.each(files)('%s', (f) => {
   const src = readFileSync(f, 'utf8')

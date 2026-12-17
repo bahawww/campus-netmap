@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { slaLevel, SLA_LEVEL } from '../src/slaLevel'
 
-const src = readFileSync(new URL('../src/pages/Laporan.tsx', import.meta.url), 'utf8')
+const src = readFileSync(new URL('../src/screens/Laporan.tsx', import.meta.url), 'utf8')
 
 // P11 Laporan (H19, H20, H22); H21 backend ada di tests/sla.test.ts
 describe('P11: Laporan', () => {

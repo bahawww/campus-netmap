@@ -33,7 +33,7 @@ describe('regresi a11y', () => {
   })
 
   it('169a576: wilayah gulir tab Peran/Log di Akses bisa difokus keyboard dan berlabel', () => {
-    const src = readFileSync('src/pages/Access.tsx', 'utf8')
+    const src = readFileSync('src/screens/Access.tsx', 'utf8')
     const region = /<div\s+([^>]*aria-label=\{tab === 'peran'[^>]*)>/g
     const tags = [...src.matchAll(region)].map((m) => m[1])
     expect(tags).toHaveLength(1)

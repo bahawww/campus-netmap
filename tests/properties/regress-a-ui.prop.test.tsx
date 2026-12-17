@@ -8,7 +8,7 @@ vi.mock('../../src/components/MapView', () => ({ default: () => null }))
 
 const { useDataStore } = await import('../../src/dataStore')
 const { maps, provider, ydoc } = await import('../../src/collab')
-const { default: DigitalTwin } = await import('../../src/pages/DigitalTwin')
+const { default: DigitalTwin } = await import('../../src/screens/DigitalTwin')
 
 provider.synced = true
 provider.disconnect()

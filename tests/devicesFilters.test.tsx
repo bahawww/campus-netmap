@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-const { default: Devices } = await import('../src/pages/Devices')
+const { default: Devices } = await import('../src/screens/Devices')
 const { useDataStore } = await import('../src/dataStore')
 const { useRoute, navigate } = await import('../src/router')
 

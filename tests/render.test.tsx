@@ -17,11 +17,11 @@ const { default: ContextMenu } = await import('../src/components/editor/ContextM
 const { useEditor } = await import('../src/editorStore')
 const { useDataStore } = await import('../src/dataStore')
 const { useAlarms } = await import('../src/alarms')
-const { campusBearing } = await import('../src/pages/MapPanel')
+const { campusBearing } = await import('../src/screens/MapPanel')
 const { createLabels3dLayer } = await import('../src/components/labels3d')
 const { useEditorCtx } = await import('../src/components/editor/ctx')
 const { LOCAL, maps, undoManager, ydoc } = await import('../src/collab')
-const { AlarmSplit } = await import('../src/pages/AlarmSplit')
+const { AlarmSplit } = await import('../src/screens/AlarmSplit')
 type Alarm = import('../src/alarms').Alarm
 
 afterEach(cleanup)

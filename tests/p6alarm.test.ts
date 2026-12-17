@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-const sp = readFileSync(new URL('../src/pages/AlarmSplit.tsx', import.meta.url), 'utf8')
+const sp = readFileSync(new URL('../src/screens/AlarmSplit.tsx', import.meta.url), 'utf8')
 const pane = readFileSync(new URL('../src/components/SplitPane.tsx', import.meta.url), 'utf8')
 
 // P6 Alarm (H8, H9, M3)
