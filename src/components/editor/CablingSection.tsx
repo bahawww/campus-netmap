@@ -56,9 +56,9 @@ export default function CablingSection({ ctx }: { ctx: EditorCtx }) {
         <Fold icon={Cable} label={`Ubah ${links.length} kabel`}>
             <SegmentedControl label="Jenis semua kabel terpilih" value={kind ?? ''} onChange={(k) => setLinksKind(ids, k as LinkKind)} size="sm" layout="fill">{KIND_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}</SegmentedControl>
             <div className="my-2 flex flex-wrap gap-2">
-              <Button className="flex-1 coarse:min-h-11" label="Lurus" variant="secondary" size="sm" onClick={() => routeLinks(ids, 'straight')} />
-              <Button className="flex-1 coarse:min-h-11" label="Siku otomatis" variant="secondary" size="sm" onClick={() => routeLinks(ids, 'orth')} />
-              <Button className="flex-1 coarse:min-h-11" label="Lewat koridor" variant="secondary" size="sm" onClick={() => runAutoRoute(ids)} />
+              <Button className="min-w-0 flex-1 coarse:min-h-11" label="Lurus" variant="secondary" size="sm" onClick={() => routeLinks(ids, 'straight')} />
+              <Button className="min-w-0 flex-1 coarse:min-h-11" label="Siku otomatis" variant="secondary" size="sm" onClick={() => routeLinks(ids, 'orth')} />
+              <Button className="min-w-0 flex-1 coarse:min-h-11" label="Lewat koridor" variant="secondary" size="sm" onClick={() => runAutoRoute(ids)} />
             </div>
             <Button className="coarse:min-h-11" label={`Isi port kosong (${fillN})`} variant="secondary" size="sm" isDisabled={!fillN} tooltip="Port bebas terkecil di switch/perangkat yang jumlah portnya diisi" onClick={() => fillLinkPorts(ids)} />
         </Fold>

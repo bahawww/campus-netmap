@@ -60,8 +60,8 @@ export function Tree({ label, nodes, selected, onActivate, onToggle, onEye, onLo
         const canLock = canEye || (n.kind === 'room' && n.cat !== undefined)
         const actions = onEye && onLock && canLock ? (
           <>
-            {canEye && <ToggleButton size="sm" className="min-w-0 coarse:min-h-11 coarse:min-w-11" isIconOnly isPressed={!n.hidden} label={`Tampilkan ${n.label}`} tooltip={HINT_VIEW} icon={n.hidden ? <EyeOff aria-hidden size={16} /> : <Eye aria-hidden size={16} />} onPressedChange={() => onEye(n)} />}
-            <ToggleButton size="sm" className="min-w-0 coarse:min-h-11 coarse:min-w-11" isIconOnly isPressed={!!n.locked} label={`Kunci ${n.label}`} tooltip={n.kind === 'room' ? 'Kunci ruangan (L), ikut data' : HINT_VIEW} icon={n.locked ? <Lock aria-hidden size={16} /> : <Unlock aria-hidden size={16} />} onPressedChange={() => onLock(n)} />
+            {canEye && <ToggleButton size="sm" className="min-w-0 text-muted coarse:min-h-11 coarse:min-w-11" isIconOnly isPressed={!n.hidden} label={`Tampilkan ${n.label}`} tooltip={HINT_VIEW} icon={n.hidden ? <EyeOff aria-hidden size={16} /> : <Eye aria-hidden size={16} />} onPressedChange={() => onEye(n)} />}
+            <ToggleButton size="sm" className="min-w-0 text-muted coarse:min-h-11 coarse:min-w-11" isIconOnly isPressed={!!n.locked} label={`Kunci ${n.label}`} tooltip={n.kind === 'room' ? 'Kunci ruangan (L), ikut data' : HINT_VIEW} icon={n.locked ? <Lock aria-hidden size={16} /> : <Unlock aria-hidden size={16} />} onPressedChange={() => onLock(n)} />
           </>
         ) : undefined
         return (

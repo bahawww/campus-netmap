@@ -27,13 +27,13 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
       </div>
       <h2 className="text-caption mt-5 mb-2 font-title text-fg">Ekspor &amp; impor</h2>
       <div className="my-2 flex flex-wrap gap-2">
-        <Button className="flex-1 coarse:min-h-11" label="Ekspor JSON" variant="secondary" size="sm" onClick={() => {
+        <Button className="min-w-0 flex-1 coarse:min-h-11" label="Ekspor JSON" variant="secondary" size="sm" onClick={() => {
           const a = document.createElement('a')
           a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }))
           a.download = 'netmap-export.json'
           a.click()
         }} />
-        <Button className="flex-1 coarse:min-h-11" label="Ekspor CSV" variant="secondary" size="sm" onClick={() => {
+        <Button className="min-w-0 flex-1 coarse:min-h-11" label="Ekspor CSV" variant="secondary" size="sm" onClick={() => {
           const bn = (id: string) => data.buildings.find((b) => b.id === id)
           const fl = (id: string, lv: number) => bn(id)?.floors.find((f) => f.level === lv)?.name ?? lv
           download('netmap-perangkat.csv', csv([['id', 'nama', 'jenis', 'model', 'ip', 'mac', 'port', 'status', 'gedung', 'lantai', 'ruang', 'catatan'],

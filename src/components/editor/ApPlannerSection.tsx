@@ -97,7 +97,7 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
                   ))}
                 </ol>
                 <div className="flex items-center gap-2 my-0">
-                  <Button label={`Terapkan ${activePreview.items.length} AP`} variant="primary" size="sm" className="flex-1" onClick={applyPlan} />
+                  <Button label={`Terapkan ${activePreview.items.length} AP`} variant="primary" size="sm" className="min-w-0 flex-1" onClick={applyPlan} />
                   <Button className="coarse:min-h-11" label="Batal" variant="secondary" size="sm" onClick={clear} />
                 </div>
               </>
