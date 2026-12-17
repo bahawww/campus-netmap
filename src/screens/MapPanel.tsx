@@ -23,7 +23,7 @@ import { useOverview } from '../overviewHooks'
 import { enterDelay } from '../formwork/styles'
 import { navigate, onLinkClick } from '../router'
 import { useTheme } from '../theme'
-import { bp, c, r } from '../styles/app.stylex'
+import { c, r } from '../styles/app.stylex'
 import { fw, t, u } from '../styles/ui'
 import { calloutSpot, labelSpot, type LabelBox, type Leader } from '../mapPanelLabel'
 import { EmptyFigure } from '../components/EmptyFigure'
@@ -31,25 +31,19 @@ import { EmptyFigure } from '../components/EmptyFigure'
 const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
 // Penanda daftar = token yang nilainya sama dengan warna isi gedung di peta (mapPalette.bld)
 const s = stylex.create({
-  mapHeight: { height: { default: '360px', [bp.sm]: '460px', [bp.lg]: '560px' } },
-  rel: { position: 'relative' },
-  muted: { color: c.muted },
-  mapBox: { position: 'relative', width: '100%', overflow: 'hidden', borderWidth: 1, borderStyle: 'solid', borderColor: c.border },
+  // TODO(tw): value:maxWidth:7em
   lblWrap: { display: 'block', maxWidth: '7em', textAlign: 'center' },
+  // TODO(tw): property:WebkitBoxDecorationBreak
   lbl: { borderRadius: r.chip, backgroundColor: 'color-mix(in oklab, var(--color-bg) 85%, transparent)', WebkitBoxDecorationBreak: 'clone', boxDecorationBreak: 'clone', paddingInline: '0.25rem', paddingBlock: 1, color: c.fg },
+  // TODO(tw): call:entry:property:WebkitBoxDecorationBreak
   hidden: { visibility: 'hidden' },
-  leaders: { pointerEvents: 'none', position: 'absolute', inset: 0, width: '100%', height: '100%', color: c.fg },
   // Lencana dan tooltip di atas peta: permukaan padat + garis rambut + bayangan lembut (tanpa kaca/blur)
-  solid: { borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: 'var(--color-background-surface)', boxShadow: r.float },
-  north: { borderRadius: r.pill, position: 'absolute', top: '0.75rem', right: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.25rem', paddingInline: '0.75rem', paddingBlock: '0.25rem', color: c.muted },
-  inlineBlock: { display: 'inline-block' },
-  tip: { borderRadius: r.tile, pointerEvents: 'none', position: 'absolute', zIndex: 10, display: 'flex', maxWidth: '15rem', flexDirection: 'column', gap: '0.125rem', paddingInline: '0.75rem', paddingBlock: '0.5rem' },
-  fg: { color: c.fg },
+  // TODO(tw): property:containerType
   box: { containerType: 'inline-size' },
   // Dua kolom bila tiap baris muat; garis rambut ada di atas SETIAP baris dan clip-path memangkas 1px teratas daftar,
   // jadi baris pertama tiap kolom tampil tanpa garis berapa pun jumlah kolomnya
+  // TODO(tw): condition:@container (width >= 36rem)
   list: { display: 'grid', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', '@container (width >= 36rem)': 'repeat(2, minmax(0, 1fr))' }, columnGap: '1.5rem', clipPath: 'inset(1px 0 0 0)', marginTop: -1, marginInline: '-0.5rem' }, // inset sama dengan GroupList
-  more: { marginTop: '0.25rem', marginInlineStart: '-0.75rem', display: 'flex' },
 })
 const DOT: Record<BState, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', unknown: 'neutral', empty: 'neutral' }
 const PAD = 28
@@ -69,9 +63,9 @@ const stateMatch = (pick: (s: BState) => string | number): ExpressionSpecificati
 
 function MapSkeleton() {
   return (
-    <div role="status" aria-label="Memuat peta kampus" {...stylex.props(s.rel, s.mapHeight)}>
+    <div role="status" aria-label="Memuat peta kampus" className="relative h-90 sm:h-115 lg:h-140">
       <Skeleton width="100%" height="100%" />
-      <span {...stylex.props(u.srOnly)}>Memuat peta kampus…</span>
+      <span className="sr-only">Memuat peta kampus…</span>
     </div>
   )
 }
@@ -203,7 +197,7 @@ export default function MapPanel({ className, xstyle }: { className?: string; xs
             ref={boxRef}
             role="img"
             aria-label="Peta kampus dengan status tiap gedung. Daftar gedung yang bisa dibuka ada di bawah peta."
-            {...stylex.props(s.mapBox, dash.tile, s.mapHeight)}
+            className="relative w-full overflow-hidden border border-border rounded-tile h-90 sm:h-115 lg:h-140"
             style={{ viewTransitionName: 'netmap-map' }}
           >
             <Map
@@ -264,7 +258,7 @@ export default function MapPanel({ className, xstyle }: { className?: string; xs
             </Map>
             {/* Garis rambut callout: label ke titik kecil di denah gedungnya; tidak memotong gedung atau label lain (calloutSpot) */}
             {leaders.length > 0 && (
-              <svg aria-hidden="true" {...stylex.props(s.leaders)}>
+              <svg aria-hidden="true" className="pointer-events-none absolute inset-0 w-full h-full text-fg">
                 {leaders.map((l) => (
                   <g key={l.id} fill="currentColor" stroke="currentColor" opacity={0.55}>
                     <polyline points={[l.from, l.via, l.to].filter((p) => p).join(' ')} fill="none" style={{ strokeWidth: 'var(--rule-w)' }} />
@@ -274,19 +268,19 @@ export default function MapPanel({ className, xstyle }: { className?: string; xs
               </svg>
             )}
             {bearing !== 0 && (
-              <span {...stylex.props(s.solid, t.micro, fw.title, s.north)}>
-                <span aria-hidden="true" {...stylex.props(s.inlineBlock)} style={{ transform: `rotate(${-bearing}deg)` }}>↑</span> Utara
+              <span className="border border-border bg-surface shadow-float text-micro font-title rounded-pill absolute top-3 right-3 flex items-center gap-1 px-3 py-1 text-muted">
+                <span aria-hidden="true" className="inline-block" style={{ transform: `rotate(${-bearing}deg)` }}>↑</span> Utara
               </span>
             )}
             {tip && hot && (
               <div
                 aria-hidden="true"
-                {...stylex.props(s.solid, t.caption, s.tip)}
+                className="border border-border bg-surface shadow-float text-caption rounded-tile pointer-events-none absolute z-10 flex max-w-60 flex-col gap-0.5 px-3 py-2"
                 style={{ left: Math.max(8, Math.min(hot.x + 12, hot.w - 244)), top: Math.max(hot.y - 8, 8), transform: 'translateY(-100%)' }}
               >
-                <span {...stylex.props(fw.title, s.fg)}>{tip.name}</span>
-                <span {...stylex.props(s.muted)}>{STATE_LABEL[tip.state]}</span>
-                <span {...stylex.props(s.muted)}>{countsText(tip)}</span>
+                <span className="font-title text-fg">{tip.name}</span>
+                <span className="text-muted">{STATE_LABEL[tip.state]}</span>
+                <span className="text-muted">{countsText(tip)}</span>
               </div>
             )}
           </div>
@@ -313,7 +307,7 @@ export default function MapPanel({ className, xstyle }: { className?: string; xs
             </ul>
             {emptyCount > 0 && (
               // -ms-3 = padding tombol ghost sm: teks segaris dengan tepi isi panel
-              <span {...stylex.props(s.more)}>
+              <span className="mt-1 -ms-3 flex">
                 <Button
                   label={showEmpty ? 'Sembunyikan gedung kosong' : `Tampilkan ${emptyCount} gedung kosong`}
                   variant="ghost"

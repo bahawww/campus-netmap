@@ -5,48 +5,13 @@ import { replaceSearch } from '../router'
 import { VIEW_NAME_MAX, mergeTwinViewQuery, type TwinView, type TwinViewState } from '../twinView'
 import { toast } from '../toast'
 import * as stylex from '@stylexjs/stylex'
-import { bp, c, r } from '../styles/app.stylex'
-import { t, fw } from '../styles/ui'
+import { c } from '../styles/app.stylex'
 
 // Tombol kecil bersama (dipakai juga twin3dControls.tsx lewat salinan lokalnya)
 const styles = stylex.create({
   // Pil sekunder, sama dengan aksi Kontrol 3D di atasnya
-  btn: {
-    height: r.ctlSmH,
-    borderRadius: r.pill,
-    paddingInline: { default: '0.75rem', [bp.coarse]: '1rem' },
-    color: c.fg,
-    backgroundColor: { default: c.surface2, ':hover': { default: c.surface2, [bp.hover]: 'var(--fill-tertiary)' } },
-    outlineStyle: { default: null, ':focus-visible': 'solid' },
-    outlineWidth: { default: null, ':focus-visible': 2 },
-    outlineColor: { default: null, ':focus-visible': c.accent },
-    opacity: { default: null, ':disabled': 0.4 },
-  },
+  // TODO(tw): property:borderTopStyle
   root: { display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.5rem' },
-  wrap: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.25rem' },
-  form: { display: 'flex', alignItems: 'center', gap: '0.25rem' },
-  input: {
-    height: r.ctlSmH,
-    minWidth: 0,
-    flex: 1,
-    borderRadius: r.pill,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: c.border,
-    backgroundColor: c.bg,
-    paddingInline: '0.5rem',
-    color: c.fg,
-    outlineStyle: { default: null, ':focus-visible': 'solid' },
-    outlineWidth: { default: null, ':focus-visible': 2 },
-    outlineColor: { default: null, ':focus-visible': c.accent },
-  },
-  muted: { color: c.muted },
-  chip: { display: 'inline-flex', alignItems: 'center', overflow: 'hidden', borderRadius: r.pill, backgroundColor: c.surface2 },
-  del: {
-    height: r.ctlSmH,
-    paddingInline: { default: '0.25rem', [bp.coarse]: '0.5rem' },
-    color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.error } },
-  },
 })
 
 function copyText(text: string): Promise<boolean> {
@@ -100,10 +65,10 @@ export function TwinViewBar({ onCapture, onGo }: {
     // native: tombol-chip bilah alat 3D (ukuran 28px, grup preset) dan isian nama preset per-ketik; Astryx sm lebih tinggi
   return (
     <div {...stylex.props(styles.root)}>
-      <div {...stylex.props(styles.wrap)}>
+      <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
-          {...stylex.props(styles.btn, t.caption, fw.title)}
+          className="h-ctl-sm rounded-pill px-3 text-fg bg-surface-2 coarse:px-4 hover:bg-surface-2 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 text-caption font-title"
           onClick={onCopyLink}
           title="Salin URL lengkap tampilan 3D sekarang (gedung, lantai, mode, terurai, overlay, kamera)"
         >
@@ -112,7 +77,7 @@ export function TwinViewBar({ onCapture, onGo }: {
         {editable && !adding && (
           <button
             type="button"
-            {...stylex.props(styles.btn, t.caption, fw.title)}
+            className="h-ctl-sm rounded-pill px-3 text-fg bg-surface-2 coarse:px-4 hover:bg-surface-2 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 text-caption font-title"
             onClick={() => { setName(''); setAdding(true) }}
             title="Simpan tampilan sekarang sebagai preset bersama tim"
           >
@@ -121,7 +86,7 @@ export function TwinViewBar({ onCapture, onGo }: {
         )}
       </div>
       {editable && adding && (
-        <form {...stylex.props(styles.form)} onSubmit={onSaveTeam}>
+        <form className="flex items-center gap-1" onSubmit={onSaveTeam}>
           <input
             type="text"
             value={name}
@@ -131,20 +96,20 @@ export function TwinViewBar({ onCapture, onGo }: {
             placeholder={`Preset ${views.length + 1}`}
             aria-label="Nama preset tim"
             autoFocus
-            {...stylex.props(styles.input, t.caption)}
+            className="h-ctl-sm min-w-0 flex-1 rounded-pill border border-border bg-bg px-2 text-fg focus-visible:outline-2 focus-visible:outline-accent text-caption"
           />
-          <button type="submit" {...stylex.props(styles.btn, t.caption, fw.title)}>Simpan</button>
-          <button type="button" {...stylex.props(styles.btn, t.caption, fw.title)} onClick={() => setAdding(false)} aria-label="Batal simpan preset">×</button>
+          <button type="submit" className="h-ctl-sm rounded-pill px-3 text-fg bg-surface-2 coarse:px-4 hover:bg-surface-2 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 text-caption font-title">Simpan</button>
+          <button type="button" className="h-ctl-sm rounded-pill px-3 text-fg bg-surface-2 coarse:px-4 hover:bg-surface-2 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 text-caption font-title" onClick={() => setAdding(false)} aria-label="Batal simpan preset">×</button>
         </form>
       )}
       {views.length > 0 && (
-        <div {...stylex.props(styles.wrap)} role="group" aria-label="Preset tim">
-          <span {...stylex.props(t.caption, styles.muted)}>Tim:</span>
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Preset tim">
+          <span className="text-caption text-muted">Tim:</span>
           {views.map((v) => (
-            <span key={v.id} {...stylex.props(styles.chip)}>
-              <button type="button" {...stylex.props(styles.btn, t.caption, fw.title)} onClick={() => onGo(v)} title={`Terapkan preset tim "${v.name}"`}>{v.name}</button>
+            <span key={v.id} className="inline-flex items-center overflow-hidden rounded-pill bg-surface-2">
+              <button type="button" className="h-ctl-sm rounded-pill px-3 text-fg bg-surface-2 coarse:px-4 hover:bg-surface-2 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 text-caption font-title" onClick={() => onGo(v)} title={`Terapkan preset tim "${v.name}"`}>{v.name}</button>
               {editable && (
-                <button type="button" {...stylex.props(styles.del, t.caption)} onClick={() => removeView(v.id)} aria-label={`Hapus preset ${v.name}`}>×</button>
+                <button type="button" className="h-ctl-sm px-1 text-muted coarse:px-2 hover:text-muted hover:text-error text-caption" onClick={() => removeView(v.id)} aria-label={`Hapus preset ${v.name}`}>×</button>
               )}
             </span>
           ))}

@@ -189,11 +189,17 @@ const makeLabelEl = (l: Label3d): HTMLDivElement => {
 
 const STATUS_ID: Record<Card3d['status'], string> = { up: STATUS_LABEL.up, down: STATUS_LABEL.down, none: STATUS_LABEL.unknown }
 const s3 = stylex.create({
+  // TODO(tw): property:translate
   box: { position: 'absolute', bottom: '0.75rem', left: '50%', width: 'max-content', maxWidth: '14rem', translate: '-50% 0', paddingInline: '0.75rem', paddingBlock: '0.5rem', fontFamily: 'var(--font-sans)', color: col.fg },
+  // TODO(tw): used-outside-props
   mono: { fontFamily: 'var(--font-mono)', color: col.muted },
+  // TODO(tw): used-outside-props
   muted: { color: col.muted },
+  // TODO(tw): used-outside-props
   up: { color: col.success },
+  // TODO(tw): used-outside-props
   down: { color: col.error },
+  // TODO(tw): property:translate
   ruler: { translate: '-50% -50%', whiteSpace: 'nowrap', paddingInline: '0.5rem', paddingBlock: '0.125rem', fontFamily: 'var(--font-mono)', color: col.fg },
 })
 // DOM polos tanpa React: kelas StyleX diambil dari stylex.props, kelas CSS global (nm-*) ditambahkan manual

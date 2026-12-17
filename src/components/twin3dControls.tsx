@@ -12,11 +12,11 @@ import { BOOKMARK_MAX, VIEW_MODES, type CamBookmark, type TwinViewState, type Vi
 import { DEFAULT_SECTION, type SectionAxis, type SectionState } from './twin3dSection'
 import { TwinViewBar } from './TwinViewBar'
 import { EXPLODE_MAX } from '../links'
+import { cn } from '../ui/cn'
 
 const MOBILE_MQ = '(max-width: 700px)'
 const isMobileViewport = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(MOBILE_MQ).matches
 
-const MOBILE = '@media (width < 700px)'
 const outline = {
   outlineStyle: { default: null, ':focus-visible': 'solid' },
   outlineWidth: { default: null, ':focus-visible': 2 },
@@ -25,6 +25,7 @@ const outline = {
 // Satu objek per properti: bg/warna tombol aktif (onBtn) dan hover-nya digabung di sini
 const styles = stylex.create({
   // Aksi = pil sekunder (isian netral, radius pil), bukan teks polos
+  // TODO(tw): spread
   btn: {
     height: r.ctlSmH,
     borderRadius: r.pill,
@@ -35,8 +36,11 @@ const styles = stylex.create({
     opacity: { default: null, ':disabled': 0.4 },
   },
   // Meniru urutan CSS Tailwind lama: warna teks tetap c.fg (text-bg kalah) dan hover tetap surface2; w-6 menang, px-0 kalah dari px-2
+  // TODO(tw): call:entry:spread
   onBtn: { color: c.accent, backgroundColor: { default: c.surfaceAccent, ':hover': { default: c.surfaceAccent, [bp.hover]: c.surfaceAccent } } },
+  // TODO(tw): value:minWidth:var(--size-element-sm)
   axisBtn: { minWidth: r.ctlSmH, textAlign: 'center' },
+  // TODO(tw): spread
   open: {
     display: 'inline-flex',
     height: '2.5rem',
@@ -51,12 +55,15 @@ const styles = stylex.create({
     transitionTimingFunction: motion.ease,
     ...outline,
   },
+  // TODO(tw): call:arg:ArrayExpression
   openActive: { borderColor: c.accent },
+  // TODO(tw): used-outside-props
   openMobile: { position: 'absolute', zIndex: 6, top: '0.75rem', left: '0.75rem' },
+  // TODO(tw): used-outside-props
   openMobileTop: { top: '11.25rem', left: '9.75rem' },
+  // TODO(tw): used-outside-props
   openDesktop: { position: 'absolute', zIndex: 2 },
-  icon: { width: 16, height: 16, flexShrink: 0 },
-  dot: { width: 8, height: 8, flexShrink: 0, borderRadius: r.pill, backgroundColor: c.accent },
+  // TODO(tw): value:maxHeight:min(65dvh,100% - 1rem)
   sheet: {
     position: 'absolute',
     insetInline: '0.5rem',
@@ -70,6 +77,7 @@ const styles = stylex.create({
     padding: '0.75rem',
     color: c.fg,
   },
+  // TODO(tw): value:maxHeight:calc(100% - 7.5rem)
   panel: {
     position: 'absolute',
     zIndex: 2,
@@ -82,7 +90,7 @@ const styles = stylex.create({
     padding: '0.75rem',
     color: c.fg,
   },
-  head: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
+  // TODO(tw): spread
   close: {
     display: 'inline-flex',
     width: r.ctlSmH,
@@ -96,29 +104,18 @@ const styles = stylex.create({
     backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface2 } },
     ...outline,
   },
+  // TODO(tw): unreferenced
   closeIcon: { width: 16, height: 16 },
-  explode: { display: 'flex', alignItems: 'center', gap: '0.5rem', color: c.muted },
-  noShrink: { flexShrink: 0 },
-  range: {
-    cursor: 'pointer',
-    accentColor: c.accent,
-    width: { default: '7rem', [MOBILE]: 'auto' },
-    minWidth: { default: null, [MOBILE]: 0 },
-    flex: { default: null, [MOBILE]: 1 },
-  },
-  rangeBox: { width: { default: '4rem', [MOBILE]: 'auto' } },
-  rangeOff: { opacity: { default: null, ':disabled': 0.4 } },
-  wrap: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.25rem' },
-  chip: { display: 'inline-flex', alignItems: 'center', overflow: 'hidden', borderRadius: r.pill, backgroundColor: c.surface2 },
+  // TODO(tw): value:minWidth:var(--size-element-sm)
   del: {
     height: r.ctlSmH,
     minWidth: { default: null, [bp.coarse]: r.ctlSmH },
     paddingInline: { default: '0.25rem', [bp.coarse]: '0.5rem' },
     color: { default: c.muted, ':hover': { default: c.muted, [bp.hover]: c.error } },
   },
+  // TODO(tw): property:borderTopStyle
   section: { display: 'flex', flexDirection: 'column', gap: '0.25rem', borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.5rem' },
-  sectionHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.25rem' },
-  axis: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
+  // TODO(tw): property:borderTopStyle
   tele: { borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.5rem' },
 })
 const AXES: { key: SectionAxis; label: string; title: string }[] = [
@@ -204,9 +201,9 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         ))}
         style={mobile ? undefined : style}
       >
-        <SlidersHorizontal aria-hidden="true" {...stylex.props(styles.icon)} />
+        <SlidersHorizontal aria-hidden="true" className="w-4 h-4 shrink-0" />
         <span>Kontrol 3D</span>
-        {hasActive && <span aria-hidden="true" {...stylex.props(styles.dot)} />}
+        {hasActive && <span aria-hidden="true" className="w-2 h-2 shrink-0 rounded-pill bg-accent" />}
       </button>
     )
   }
@@ -220,7 +217,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
       role="group"
       aria-label="Kontrol 3D"
     >
-      <div {...stylex.props(styles.head)}>
+      <div className="flex items-center justify-between gap-2">
         <SegmentedControl size="sm" label="Mode tampilan lantai" value={mode} onChange={(v) => onMode(v as ViewMode)}>
           {VIEW_MODES.map((m) => <SegmentedControlItem key={m.value} value={m.value} label={m.label} />)}
         </SegmentedControl>
@@ -235,11 +232,11 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
           <X aria-hidden="true" size={16} />
         </button>
       </div>
-      <label {...stylex.props(t.caption, styles.explode)}>
-        <span {...stylex.props(styles.noShrink)}>Jarak lantai</span>
-        <input type="range" min={0} max={EXPLODE_MAX} step={0.05} value={explode} onChange={(e) => onExplode(Number(e.target.value))} aria-label="Jarak antar lantai (E untuk ganti preset)" title="Jarak antar lantai (tombol E ganti preset)" {...stylex.props(styles.range)} />
+      <label className="text-caption flex items-center gap-2 text-muted">
+        <span className="shrink-0">Jarak lantai</span>
+        <input type="range" min={0} max={EXPLODE_MAX} step={0.05} value={explode} onChange={(e) => onExplode(Number(e.target.value))} aria-label="Jarak antar lantai (E untuk ganti preset)" title="Jarak antar lantai (tombol E ganti preset)" className="cursor-pointer accent-accent w-28 phone:w-auto phone:min-w-0 phone:flex-1" />
       </label>
-      <div {...stylex.props(styles.wrap)}>
+      <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
           {...stylex.props(styles.btn, t.caption, fw.title)}
@@ -285,7 +282,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         )}
         <button type="button" {...stylex.props(styles.btn, t.caption, fw.title)} onClick={onSave} disabled={bookmarks.length >= BOOKMARK_MAX} title={bookmarks.length >= BOOKMARK_MAX ? `Maksimal ${BOOKMARK_MAX} sudut` : 'Simpan sudut kamera sekarang'}>+ Sudut</button>
         {bookmarks.map((b) => (
-          <span key={b.id} {...stylex.props(styles.chip)}>
+          <span key={b.id} className="inline-flex items-center overflow-hidden rounded-pill bg-surface-2">
             <button type="button" {...stylex.props(styles.btn, t.caption, fw.title)} onClick={() => handleGo(b)} title="Pulihkan sudut kamera">{b.name}</button>
             <button type="button" {...stylex.props(styles.del, t.micro)} onClick={() => onRemove(b.id)} aria-label={`Hapus ${b.name}`}>×</button>
           </span>
@@ -293,19 +290,19 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
       </div>
       {section.active && onSection && (
         <div {...stylex.props(styles.section)} role="group" aria-label="Bidang potong 3D">
-          <div {...stylex.props(styles.sectionHead)}>
+          <div className="flex items-center justify-between gap-1">
             <button type="button" {...stylex.props(styles.btn, t.caption, fw.title, section.box && styles.onBtn)} onClick={() => upd({ box: !section.box })} aria-pressed={section.box} title="Mode kotak potong (rentang min–maks)">Kotak</button>
             <button type="button" {...stylex.props(styles.btn, t.caption, fw.title)} onClick={onResetSection ?? (() => upd({ active: false }))} title="Matikan bidang potong (Esc)">Reset</button>
           </div>
           {AXES.map(({ key, label, title }) => {
             const r = section[key]
             return (
-              <div key={key} {...stylex.props(styles.axis, t.micro)}>
+              <div key={key} className="flex items-center gap-2 text-micro">
                 <button type="button" {...stylex.props(styles.btn, t.caption, fw.title, styles.axisBtn, r.on && styles.onBtn)} onClick={() => updAxis(key, { on: !r.on })} aria-pressed={r.on} aria-label={`Potong sumbu ${label}`} title={title}>{label}</button>
                 {section.box && (
-                  <input type="range" min={0} max={1} step={0.01} disabled={!r.on} value={r.min} onChange={(e) => updAxis(key, { min: Math.min(Number(e.target.value), r.max - 0.02) })} aria-label={`Batas bawah sumbu ${label}`} {...stylex.props(styles.range, styles.rangeBox, styles.rangeOff)} />
+                  <input type="range" min={0} max={1} step={0.01} disabled={!r.on} value={r.min} onChange={(e) => updAxis(key, { min: Math.min(Number(e.target.value), r.max - 0.02) })} aria-label={`Batas bawah sumbu ${label}`} className="cursor-pointer accent-accent phone:min-w-0 phone:flex-1 w-16 phone:w-auto disabled:opacity-40" />
                 )}
-                <input type="range" min={0} max={1} step={0.01} disabled={!r.on} value={r.max} onChange={(e) => updAxis(key, { max: Math.max(Number(e.target.value), section.box ? r.min + 0.02 : 0) })} aria-label={`Batas potong sumbu ${label}`} {...stylex.props(styles.range, section.box && styles.rangeBox, styles.rangeOff)} />
+                <input type="range" min={0} max={1} step={0.01} disabled={!r.on} value={r.max} onChange={(e) => updAxis(key, { max: Math.max(Number(e.target.value), section.box ? r.min + 0.02 : 0) })} aria-label={`Batas potong sumbu ${label}`} className={cn('cursor-pointer accent-accent phone:min-w-0 phone:flex-1 disabled:opacity-40', !section.box && 'w-28 phone:w-auto', section.box && 'w-16 phone:w-auto')} />
               </div>
             )
           })}
