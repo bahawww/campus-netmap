@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   check:
-    name: Typecheck, lint, vitest, build
+    name: Typecheck, lint, vitest, next build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -28,7 +28,14 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
-      - run: npm run build
+      - name: Cache build Next
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'app/**', 'babel.config.js', 'postcss.config.mjs', 'next.config.ts') }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+      - run: npx next build
 
   e2e:
     name: Playwright (desktop 1440 + mobile 375)
@@ -56,10 +63,19 @@ jobs:
       - name: Pasang dependensi sistem saja (browser dari cache)
         if: steps.pw-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
-      - run: npm run build
-      # Server tes dibuat oleh playwright.config.ts (e2e/serve.ts): satu per viewport, database seed di folder tmp
+      - name: Cache build Next
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'app/**', 'babel.config.js', 'postcss.config.mjs', 'next.config.ts') }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+      - run: npx next build
+      # Server tes dibuat oleh playwright.config.ts (e2e/serve.ts): satu per viewport (NODE_ENV=production node server/index.ts), database seed di folder tmp
       - name: Tes E2E
         run: npx playwright test
+        env:
+          E2E_SKIP_BUILD: '1' # .next/ sudah dibangun di langkah atas
       - name: Unggah laporan, trace, dan screenshot (bila gagal)
         if: failure()
         uses: actions/upload-artifact@v4
