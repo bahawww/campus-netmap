@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // Penjaga aturan sudut (docs/ui-radius.md): hanya skala token, tanpa arbitrer dan tanpa bawaan Tailwind
-const SCALE = ['none', 'chip', 'inset', 'ctl', 'card', 'frame', 'full']
+const SCALE = ['none', 'chip', 'inset', 'ctl', 'card', 'frame', 'full', 'pill']
 // Berkas yang sementara dikecualikan; harus kosong kecuali ada perbaikan yang sedang berjalan
 const PENDING_OTHER_SLICES: string[] = []
 // Pengecualian rounded-full di tombol (aturan 5): tombol di atas pil tinta ikut kapsul

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList'
+import { RadioList, RadioListItem } from '../ui'
 import { ROLE, ROLES, type Role } from './roles'
 
 // Pilihan peran sebagai radio group (htmlName="role"): terbaca FormData dan form WebMCP seperti <select> sebelumnya.
