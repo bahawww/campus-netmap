@@ -11,3 +11,17 @@ export { TextInput, type TextInputProps } from './TextInput'
 export { ToggleButton, type ToggleButtonProps } from './ToggleButton'
 export { Tooltip } from './Tooltip'
 export type { ButtonVariant, ControlSize } from './control'
+export { Avatar, initials, type AvatarSize } from './Avatar'
+export { Breadcrumbs, BreadcrumbItem } from './Breadcrumbs'
+export { Card } from './Card'
+export { Heading } from './Heading'
+export { Icon, type IconSize } from './Icon'
+export { List, ListItem } from './List'
+export { MetadataList, MetadataListItem } from './MetadataList'
+export { Tab, TabList } from './TabList'
+export {
+  Table, pixel, proportional, useTableSortable,
+  type SortDirection, type SortState, type TableColumn, type TableColumnWidth, type TableSortPlugin,
+} from './Table'
+export { Text, type TextType } from './Text'
+export { Timestamp, formatRelative, type TimestampFormat } from './Timestamp'
