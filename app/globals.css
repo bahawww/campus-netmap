@@ -1,0 +1,454 @@
+/* Tema Tailwind v4 Campus NetMap. Sumber nilai: src/formwork/tokens.css (nama dan nilai disalin apa adanya),
+   themes/netmap/netmap.css (nilai Astryx yang selama ini melukis kontrol), src/mapPalette.ts (sig, sev, ground), docs/design-rules.md.
+   Aturannya: skala bawaan Tailwind dibuang, hanya token app yang punya utilitas, sehingga nilai di luar sistem tidak bisa ditulis.
+   Peta nama lama ke kelas baru: docs/tailwind-tokens.md. Mode gelap = kelas .dark di <html> (src/theme.ts) -> color-scheme -> light-dark(). */
+
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant coarse (@media (pointer: coarse));
+@custom-variant short (@media (max-height: 500px));
+/* Titik putus ponsel JS (mq.phone di src/styles/app.stylex.ts, usePhone()): 700 px, sengaja beda dari sm 40rem */
+@custom-variant phone (@media (max-width: 699.98px));
+@custom-variant wide (@media (min-width: 700px));
+
+/* `static`: semua variabel selalu dikeluarkan, bukan hanya yang dipakai utilitas, karena CSS biasa (nm-*, MapLibre) dan
+   JS (var(--color-muted) di style inline) membacanya langsung. Nilai memakai light-dark()/var(), bukan `inline`, supaya
+   tetap dibaca saat runtime dan mengikuti color-scheme kelas .dark. */
+@theme static {
+  /* ---- Buang skala bawaan Tailwind ---- */
+  --color-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+  --font-weight-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --blur-*: initial;
+  --breakpoint-*: initial;
+  --animate-*: initial;
+  --ease-*: initial;
+  --tracking-*: initial;
+  --leading-*: initial;
+
+  /* ---- Jarak: kelipatan 4 px (p-1 = 4, p-2 = 8, p-3 = 12 ...) ---- */
+  --spacing: 4px;
+  /* Talang halaman dan ritme ponsel (SPEC): px-split, gap-section, gap-card, p-card */
+  --spacing-split: var(--split-x);
+  --spacing-section: 1.5rem;
+  --spacing-card: 0.75rem;
+  --spacing-pad: 1rem;
+
+  /* ---- Titik putus: persis bp.* di src/styles/app.stylex.ts (sm: / max-sm: dst.) ---- */
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+
+  /* ---- Warna (nama = tokens.css tanpa --color-) ---- */
+  /* Halaman = background-body, kartu = background-surface, sama di kedua mode */
+  --color-bg: var(--color-background-body);
+  --color-surface: var(--color-background-surface);
+  --color-surface-2: color-mix(in oklab, var(--color-text-primary) 8%, var(--color-background-surface));
+  --color-fg: var(--color-text-primary);
+  --color-muted: var(--color-text-secondary);
+  --color-subtle: var(--color-text-secondary);
+  --color-border-strong: var(--color-icon-secondary);
+  --color-surface-accent: color-mix(in oklab, var(--color-accent) 10%, var(--color-background-surface));
+  --color-surface-success: color-mix(in oklab, var(--color-success) 10%, var(--color-background-surface));
+  --color-surface-warning: color-mix(in oklab, var(--color-warning) 10%, var(--color-background-surface));
+  --color-surface-error: color-mix(in oklab, var(--color-error) 10%, var(--color-background-surface));
+  --color-accent-fill: var(--color-accent);
+  --color-error-fill: var(--color-error);
+  --color-success-fill: var(--color-success);
+  --color-warning-fill: var(--color-warning);
+  --color-on-fill: var(--color-on-accent);
+  --color-cta: var(--color-accent);
+  --color-cta-hover: color-mix(in oklab, var(--color-accent) 86%, var(--color-text-primary));
+  --color-on-cta: var(--color-on-accent);
+  --color-ink: light-dark(var(--color-text-primary), var(--color-background-surface));
+  --color-on-ink: light-dark(var(--color-background-surface), var(--color-text-primary));
+  --color-hairline: var(--hairline);
+  --color-chart-1: var(--color-data-categorical-blue);
+  --color-chart-2: var(--color-data-categorical-orange);
+  --color-chart-3: var(--color-data-categorical-purple);
+  --color-chart-4: var(--color-data-categorical-green);
+  --color-chart-5: var(--color-data-categorical-teal);
+  --color-chart-neutral: var(--color-icon-secondary);
+  --color-chart-critical: var(--color-data-categorical-red);
+  --color-chart-warning: var(--color-data-categorical-orange);
+  --color-map-ground: var(--map-ground);
+  --color-sig-normal: var(--sig-normal);
+  --color-sig-unknown: var(--sig-unknown);
+  --color-sig-maint: var(--sig-maint);
+  --color-sig-warn: var(--sig-warn);
+  --color-sig-down: var(--sig-down);
+  --color-sig-select: var(--sig-select);
+  --color-status-normal: var(--color-success);
+  --color-status-warning: var(--color-warning);
+  --color-status-down: var(--color-error);
+  --color-status-unknown: var(--sig-unknown);
+  --color-sev-critical: var(--sev-critical);
+  --color-sev-high: var(--sev-high);
+  --color-sev-medium: var(--sev-medium);
+  --color-sev-low: var(--sev-low);
+  --color-sev-info: var(--sev-info);
+  --color-badge-neutral-bg: color-mix(in oklab, var(--color-text-primary) 8%, var(--color-background-surface));
+  --color-badge-neutral-fg: var(--color-text-secondary);
+  /* Permukaan dan isian yang dulu dibaca lewat var() mentah */
+  --color-bar: var(--bar-bg);
+  --color-split: var(--split-bg);
+  --color-fill-tertiary: var(--fill-tertiary);
+  --color-fill-secondary-btn: var(--fill-secondary-btn);
+  --color-seg-thumb: var(--seg-thumb);
+  --color-nav-ind: var(--nav-ind);
+  /* Nama yang dulu milik Astryx (themes/netmap/netmap.css, blok akar): dipindah ke sini apa adanya */
+  --color-accent: light-dark(#0066CC, #0A84FF);
+  --color-on-accent: #FFFFFF;
+  --color-success: light-dark(#1F7A35, #30D158);
+  --color-warning: light-dark(#B25000, #FF9F0A);
+  --color-error: light-dark(#D70015, #FF453A);
+  --color-neutral: light-dark(#7676801F, #7676803D);
+  --color-border: light-dark(#00000014, #FFFFFF1A);
+  --color-disabled: var(--color-text-disabled);
+
+  /* ---- Tipe (skala t.* di src/styles/ui.ts) ---- */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "Segoe UI Variable", Roboto, system-ui, sans-serif;
+  --font-mono: "SF Mono", "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-weight-body: 400;
+  --font-weight-title: 600;
+  --font-weight-figure: 700;
+  --text-micro: 11px;
+  --text-micro--line-height: 14px;
+  --text-caption: 13px;
+  --text-caption--line-height: 18px;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-body-lg: 15px;
+  --text-body-lg--line-height: 22px;
+  --text-title: 17px;
+  --text-title--line-height: 22px;
+  --text-title--letter-spacing: -0.015em;
+  --text-detail: 20px;
+  --text-detail--line-height: 25px;
+  --text-detail--letter-spacing: -0.01em;
+  --text-page: 28px;
+  --text-page--line-height: 34px;
+  --text-page--letter-spacing: -0.02em;
+  --text-value: 28px;
+  --text-value--line-height: 32px;
+  --text-value--letter-spacing: -0.02em;
+  --text-wall: 40px;
+  --text-wall--line-height: 44px;
+  --text-wall--letter-spacing: -0.025em;
+  --text-secondary: 14px;
+  --text-secondary--line-height: 20px;
+
+  /* ---- Radius (docs/ui-radius.md). rounded-full dan rounded-none tetap ada (bukan skala tema) ---- */
+  --radius-chip: 4px;
+  --radius-inset: calc(var(--radius-ctl) - 2px);
+  --radius-ctl: 10px;
+  --radius-tile: 12px;
+  --radius-card: 18px;
+  --radius-frame: var(--radius-card);
+  --radius-pill: 980px;
+
+  /* ---- Bayangan ---- */
+  --shadow-1: 0 1px 2px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0)), 0 1px 1px light-dark(rgba(0, 0, 0, 0.02), rgba(0, 0, 0, 0));
+  --shadow-2: 0 4px 16px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.24));
+  --shadow-3: 0 12px 40px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.5));
+  --shadow-float: var(--shadow-2);
+  --shadow-modal: var(--shadow-3);
+
+  /* ---- Gerak ---- */
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: var(--motion-ease-out);
+}
+
+/* Nilai mentah dan variabel bantu. Di @layer base supaya kalah oleh utilitas; nama sama dengan tokens.css. */
+@layer base {
+  :root {
+    color-scheme: light;
+
+    /* Primitif dari tema Astryx netmap (themes/netmap/netmap.css, blok akar). Astryx dibuang di akhir migrasi; nilainya hidup di sini. */
+    --color-background-surface: light-dark(#FFFFFF, #1C1C1E);
+    --color-background-body: light-dark(#F5F5F7, #000000);
+    --color-text-primary: light-dark(#1D1D1F, #F5F5F7);
+    --color-text-secondary: light-dark(#67676C, #A1A1A6);
+    --color-text-disabled: light-dark(#939398, #525255);
+    --color-icon-secondary: light-dark(#86868B, #8E8E93);
+    /* Warna data kategori (build Astryx core 0.7.17), sama di terang dan gelap */
+    --color-data-categorical-blue: #0171e3;
+    --color-data-categorical-orange: #eb6e00;
+    --color-data-categorical-purple: #6b1efd;
+    --color-data-categorical-green: #0b991f;
+    --color-data-categorical-teal: #08a3a3;
+    --color-data-categorical-red: #f5394f;
+
+    /* Elevasi lama: nama dipertahankan untuk style inline dan kit (var(--elev-float)) */
+    --shadow-sm: var(--shadow-1);
+    --elev-float: var(--shadow-2);
+    --elev-modal: var(--shadow-3);
+
+    /* Garis rambut: satu warna transparan, terbaca di atas halaman maupun kartu */
+    --hairline: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
+
+    /* Material vibrancy (hanya chrome). Tanpa dukungan backdrop-filter: padat (lihat nm-material). */
+    --material-bg: light-dark(rgba(255, 255, 255, 0.82), rgba(28, 28, 30, 0.82));
+    --material-solid: var(--color-background-surface);
+    --material-filter: saturate(180%) blur(24px);
+    --bar-bg: var(--color-background-surface);
+    --nav-ind: light-dark(color-mix(in srgb, var(--color-accent) 14%, transparent), color-mix(in srgb, var(--color-accent) 22%, transparent));
+    --bar-blur: var(--material-filter);
+
+    /* Isian netral ala iOS */
+    --fill-tertiary: rgba(118, 118, 128, 0.12);
+    --seg-track: var(--fill-tertiary);
+    --seg-thumb: light-dark(rgba(255, 255, 255, 1), rgba(99, 99, 102, 1));
+    --fill-secondary-btn: light-dark(rgba(232, 232, 237, 1), rgba(44, 44, 46, 1));
+
+    --dur-standard: 220ms;
+    --motion-dur-fast: 120ms;
+    --motion-dur-pop: 140ms;
+    --motion-dur-swap: 160ms;
+    --motion-dur-glide: 180ms;
+    --motion-dur-base: 200ms;
+    --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --motion-stagger: 40ms;
+    --motion-enter-y: 4px;
+
+    --z-map-overlay: 10;
+    --z-dock: 20;
+    --z-panel: 30;
+    --z-popover: 40;
+    --z-modal: 50;
+    --z-toast: 60;
+
+    /* Garis rambut struktur: satu warna, satu tebal di semua layar (docs/design-rules.md §4) */
+    --rule-w: 1px;
+    --rule-color: var(--hairline);
+    /* Talang kiri halaman: h1, kepala daftar, dan isi baris mulai di x yang sama */
+    --split-x: 1rem;
+    --split-bg: light-dark(var(--color-surface), var(--color-bg));
+
+    /* Ritme ponsel (SPEC): jarak section 24, jarak kartu 12, padding kartu 16 */
+    --nm-gap-section: 1.5rem;
+    --nm-gap-card: 0.75rem;
+    --nm-pad-card: 1rem;
+
+    /* Tinggi kontrol: md 32 (halaman), sm 28 (panel). h-ctl / h-ctl-sm membacanya; layar sentuh naik ke 44 di bawah. */
+    --size-element-sm: 28px;
+    --size-element-md: 32px;
+    --size-element-lg: 36px;
+  }
+  .dark { color-scheme: dark; }
+
+  @media (min-width: 40rem) {
+    :root { --split-x: 2rem; }
+  }
+  /* Ponsel/tablet (< lg): judul halaman 24/32, isi 15/22 (14/20 = text-secondary); desktop tidak berubah */
+  @media (width < 64rem) {
+    :root { --text-page: 24px; --text-page--line-height: 32px; --text-body: 15px; --text-body--line-height: 22px; }
+  }
+  /* Margin halaman 12 di bawah 360 px */
+  @media (width < 22.5rem) {
+    :root { --split-x: 0.75rem; }
+  }
+  /* Layar sentuh: semua ukuran kontrol 44 px (target sentuh WCAG 2.5.5), lg 48 */
+  @media (pointer: coarse) {
+    :root { --size-element-sm: 44px; --size-element-md: 44px; --size-element-lg: 48px; }
+  }
+}
+
+/* ---- Utilitas tinggi kontrol dan lapisan z (nilai dari variabel di atas) ---- */
+@utility h-ctl { height: var(--size-element-md); }
+@utility h-ctl-sm { height: var(--size-element-sm); }
+@utility min-h-ctl { min-height: var(--size-element-md); }
+@utility min-h-ctl-sm { min-height: var(--size-element-sm); }
+@utility z-map-overlay { z-index: var(--z-map-overlay); }
+@utility z-dock { z-index: var(--z-dock); }
+@utility z-panel { z-index: var(--z-panel); }
+@utility z-popover { z-index: var(--z-popover); }
+@utility z-modal { z-index: var(--z-modal); }
+@utility z-toast { z-index: var(--z-toast); }
+
+/* Durasi gerak (motion.* di app.stylex.ts) */
+@utility duration-fast { transition-duration: var(--motion-dur-fast); }
+@utility duration-pop { transition-duration: var(--motion-dur-pop); }
+@utility duration-swap { transition-duration: var(--motion-dur-swap); }
+@utility duration-glide { transition-duration: var(--motion-dur-glide); }
+@utility duration-base { transition-duration: var(--motion-dur-base); }
+
+/* ---- Utilitas dari u.* di src/styles/app.stylex.ts ---- */
+@keyframes fw-enter { from { opacity: 0; transform: translateY(var(--motion-enter-y)); } }
+@keyframes fw-pop { from { opacity: 0; transform: scale(0.97); } }
+@keyframes fw-fade-in { from { opacity: 0; } }
+@keyframes fw-tick { from { opacity: 0.4; transform: translateY(2px); } }
+/* Animasi masuk bertahap: --i langkah --motion-stagger, dibatasi 8. fill backwards, bukan both: fill maju permanen membuat stacking context abadi */
+@utility enter {
+  animation: fw-enter var(--motion-dur-base) var(--motion-ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * var(--motion-stagger));
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+@utility pop {
+  transform-origin: var(--pop-origin, top right);
+  animation: fw-pop var(--motion-dur-pop) var(--motion-ease-out) backwards;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+@utility fade-in {
+  animation: fw-fade-in var(--motion-dur-swap) var(--motion-ease-out) backwards;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+@utility tick {
+  animation: fw-tick var(--motion-dur-swap) var(--motion-ease-out) backwards;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+@utility rule-t { border-top: var(--rule-w) solid var(--rule-color); }
+@utility rule-b { border-bottom: var(--rule-w) solid var(--rule-color); }
+@utility rule-l { border-left: var(--rule-w) solid var(--rule-color); }
+@utility rule-r { border-right: var(--rule-w) solid var(--rule-color); }
+/* Siku pohon: --tree-x posisi garis tegak, --tree-w panjang garis datar. Elemen perlu padding kiri >= x + w. */
+@utility tree-mid {
+  position: relative;
+  &::before { content: ''; position: absolute; left: var(--tree-x, 10px); top: 0; bottom: 0; width: var(--rule-w); background: var(--rule-color); }
+  &::after { content: ''; position: absolute; left: var(--tree-x, 10px); top: 50%; width: var(--tree-w, 8px); height: var(--rule-w); background: var(--rule-color); }
+}
+@utility tree-last {
+  position: relative;
+  &::before { content: ''; position: absolute; left: var(--tree-x, 10px); top: 0; height: 50%; width: var(--rule-w); background: var(--rule-color); }
+  &::after { content: ''; position: absolute; left: var(--tree-x, 10px); top: 50%; width: var(--tree-w, 8px); height: var(--rule-w); background: var(--rule-color); }
+}
+/* Pemisah · sebelum item meta terakhir sebagai teks semu: ikut terpotong elipsis, tidak dibacakan */
+@utility meta-sep {
+  &::before { content: '·' / ''; margin-inline: 0.25rem; color: var(--color-text-secondary); }
+}
+
+/* ---- Kelas nm-* yang butuh selektor anak, @property, scroll timeline, atau fallback @supports ---- */
+/* Material vibrancy ala Apple: hanya chrome (bilah atas, bilah tab, kontrol peta, popover, palet, kartu alarm) */
+@utility nm-material {
+  background-color: var(--material-bg);
+  -webkit-backdrop-filter: var(--material-filter);
+  backdrop-filter: var(--material-filter);
+  border-color: var(--hairline);
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { background-color: var(--material-solid); }
+  @media (prefers-reduced-transparency: reduce) { background-color: var(--material-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  @media print { background-color: var(--material-solid); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+}
+/* Panel melayang di atas peta: material + radius kartu + bayangan */
+@utility nm-map-float {
+  background-color: var(--material-bg);
+  -webkit-backdrop-filter: var(--material-filter);
+  backdrop-filter: var(--material-filter);
+  border: 0.5px solid var(--hairline);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-2);
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { background-color: var(--material-solid); }
+  @media (prefers-reduced-transparency: reduce) { background-color: var(--material-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  @media print { background-color: var(--material-solid); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+}
+/* Pil kaca yang bisa diklik: hover menang atas latar kaca (dipasang bersama nm-material atau nm-map-float) */
+@utility nm-float-hover {
+  @media (hover: hover) { &:hover { background-color: var(--color-surface); } }
+}
+@utility nm-divide-rule {
+  & > :not(:first-child) { border-top: var(--rule-w) solid var(--rule-color); }
+}
+@utility nm-scroll-fade-x {
+  overflow-x: auto;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+  animation: scroll-fade-x linear both;
+  animation-timeline: scroll(self inline);
+}
+@utility nm-scroll-fade-y {
+  overflow-y: auto;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-t), #000 calc(100% - var(--fade-b)), transparent 100%);
+  animation: scroll-fade-y linear both;
+  animation-timeline: scroll(self block);
+}
+/* Opsi alat editor: anak tidak dipadatkan; di ponsel snap + kontrol 44 px */
+@utility nm-tool-options { & > * { flex-shrink: 0; } }
+@utility nm-tool-options-m {
+  & > * { scroll-snap-align: start; }
+  & button, & input { min-height: 2.75rem; }
+}
+@utility nm-fill-kids {
+  @media (width < 40rem) { & > * { flex: 1; } }
+}
+/* Perluasan area sentuh tanpa mengubah ukuran visual: sisipan negatif = (44 - ukuran visual) / 2 */
+@utility nm-hit {
+  position: relative;
+  &::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)) min(0px, calc((100% - 44px) / 2)); }
+}
+/* Popup MapLibre (MapView, PinsLayer): DOM pihak ketiga */
+@utility nm-popup {
+  font-family: var(--font-sans);
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  color: var(--color-fg);
+  & .maplibregl-popup-close-button { width: 1.5rem; height: 1.5rem; border-radius: var(--radius-ctl); font-size: 1rem; line-height: 1.5; color: var(--color-muted); }
+  & .maplibregl-popup-content { padding-inline: 0.75rem; padding-block: 0.625rem; }
+}
+
+@property --fade-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-t { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-b { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@keyframes scroll-fade-x {
+  0% { --fade-l: 0px; --fade-r: 24px; }
+  8%, 92% { --fade-l: 24px; --fade-r: 24px; }
+  100% { --fade-l: 24px; --fade-r: 0px; }
+}
+@keyframes scroll-fade-y {
+  0% { --fade-t: 0px; --fade-b: 16px; }
+  8%, 92% { --fade-t: 16px; --fade-b: 16px; }
+  100% { --fade-t: 16px; --fade-b: 0px; }
+}
+
+/* Popup MapLibre = material yang sama dengan nm-map-float. Lebih spesifik dari maplibre-gl.css (dimuat belakangan, latar putih). */
+.maplibregl-map .maplibregl-popup-content {
+  background-color: var(--material-bg);
+  -webkit-backdrop-filter: var(--material-filter);
+  backdrop-filter: var(--material-filter);
+  border: 0.5px solid var(--hairline);
+  border-radius: var(--radius-tile);
+  box-shadow: var(--shadow-2);
+  color: var(--color-text-primary);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .maplibregl-map .maplibregl-popup-content { background-color: var(--material-solid); }
+}
+
+/* ---- View Transitions: peta membesar ke halaman penuh dan route-fade ---- */
+::view-transition-group(netmap-map) {
+  animation-duration: var(--motion-dur-base);
+  animation-timing-function: var(--motion-ease-out);
+}
+/* Selama transisi navbar padat: bahan tembus pandang akan ikut berubah saat halaman di belakangnya memudar */
+[data-vt-bottomnav][data-vt-on] { background-color: var(--material-solid); backdrop-filter: none; }
+::view-transition-group(bottomnav) { z-index: 1; animation: none; }
+::view-transition-old(bottomnav) { display: none; }
+::view-transition-new(bottomnav) { animation: none; }
+::view-transition { pointer-events: none; }
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; }
+::view-transition-old(netmap-map):only-child { animation: fw-vt-out var(--motion-dur-fast) var(--motion-ease-out) both; }
+::view-transition-new(netmap-map):only-child { animation: fw-vt-in var(--motion-dur-base) var(--motion-ease-out) 40ms both; }
+::view-transition-group(page) { animation: none; }
+::view-transition-old(page) { animation: fw-vt-out var(--motion-dur-fast) var(--motion-ease-out) both; }
+::view-transition-new(page) { animation: fw-vt-in var(--motion-dur-base) var(--motion-ease-out) 40ms both; }
+@keyframes fw-vt-out { to { opacity: 0; } }
+@keyframes fw-vt-in { from { opacity: 0; transform: translateY(var(--motion-enter-y)); } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none; }
+}
+/* M2 split-glide: lapisan sorotan SplitPane meluncur; baris terpilih melepas latarnya sendiri setelah lapisan terukur */
+@media screen {
+  [data-glide-ready] [role=option][aria-selected=true] { background-color: transparent; }
+}
