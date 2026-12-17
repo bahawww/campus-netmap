@@ -18,8 +18,8 @@ const s = stylex.create({
   dyn: (w: number) => ({ width: w }),
   // TODO(tw): off-grid:paddingBlock:0.375rem
   odd: { paddingBlock: '0.375rem', color: c.muted },
-  // TODO(tw): token-missing:--color-background-muted
-  muted: { backgroundColor: colorVars['--color-background-muted'], borderRadius: r.card },
+  // TODO(tw): value:backgroundColor:var(--color-text-link)
+  muted: { backgroundColor: colorVars['--color-text-link'], borderRadius: r.card },
   // TODO(tw): pseudo-element:::after
   mark: { position: 'relative', '::after': { content: '""', position: 'absolute', inset: 0 } },
   // TODO(tw): dynamic-value:animationName

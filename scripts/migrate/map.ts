@@ -32,9 +32,6 @@ export const COLOR_ALIAS: Record<string, string> = {
   'bar-bg': 'bar',
   'split-bg': 'split',
 }
-/** Variabel Astryx yang BELUM ada di tema: tidak dipetakan, dilaporkan sebagai tambahan tema. */
-export const COLOR_MISSING = ['color-background-muted', 'color-border-emphasized']
-
 /** `var(--x)` / `color-mix(in oklab, var(--x) N%, transparent)` / kata kunci -> akhiran kelas warna (`accent`, `fg/70`), atau null. */
 export function colorSuffix(v: Scalar, theme: Set<string>): string | null {
   if (typeof v !== 'string') return null
@@ -297,10 +294,7 @@ function mapOne(prop: string, v: Scalar, ctx: Ctx, g: { hasWidth: boolean; hasOu
   if (KEYWORD[prop]) { const c = isStr ? KEYWORD[prop][v] : undefined; return c ? one(c) : bad() }
   if (COLOR_PROP[prop]) {
     const s = colorSuffix(v, ctx.theme)
-    if (!s) {
-      const named = isStr ? /^var\(--(color-background-muted|color-border-emphasized)\)$/.exec(v) : null
-      return left(named ? `token-missing:--${named[1]}` : `value:${prop}:${v}`)
-    }
+    if (!s) return bad()
     return one(`${COLOR_PROP[prop]}-${s}`)
   }
   if (BORDER_W[prop]) {

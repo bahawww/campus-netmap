@@ -97,7 +97,7 @@ Hitungan pemakaian dari `git grep` di 85 berkas (tag JSX `<X`, tanpa `src/ui`), 
 
 ### Token baru di `app/globals.css` (blok "F2-W2" di `@theme`)
 
-`--font-weight-ctl` (500, kontrol Astryx), `--text-seg` (12/20), `--text-touch` (16/24), `--color-on-error-muted`, `--color-btn-hover`, `--color-wash`, `--color-pressed`, `--color-seg-fg`, `--color-fill-ctl`, `--color-bar-track`, `--color-bar-neutral`, `--color-bar-error`, `--color-dot-success`, `--color-skeleton`, `--color-pill-{neutral,info,success,warning,error}`, `--color-on-pill`, `--color-on-pill-neutral`, `--animate-spin`, `--animate-skeleton` (+ keyframes), utilitas `ctl-motion` dan `ctl-wash` (hover 5%, tekan skala 0,98, 125 ms). Penjaga `tests/tailwind/rules.ts` diperluas untuk nama-nama itu.
+`--font-weight-ctl` (500, kontrol Astryx), `--text-hint` (12/20), `--text-touch` (16/24), `--color-on-error-muted`, `--color-btn-hover`, `--color-wash`, `--color-pressed`, `--color-seg-fg`, `--color-fill-ctl`, `--color-bar-track`, `--color-bar-neutral`, `--color-bar-error`, `--color-dot-success`, `--color-skeleton`, `--color-pill-{neutral,info,success,warning,error}`, `--color-on-pill`, `--color-on-pill-neutral`, `--animate-spin`, `--animate-skeleton` (+ keyframes), utilitas `ctl-motion` dan `ctl-wash` (hover 5%, tekan skala 0,98, 125 ms). Penjaga `tests/tailwind/rules.ts` diperluas untuk nama-nama itu.
 
 ### Paritas visual (diukur)
 

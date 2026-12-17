@@ -111,7 +111,7 @@ export function Typeahead<T extends SearchableItem>({ label, size = 'md', search
             else if (e.key === 'Enter' && open && items[active]) { e.preventDefault(); pick(items[active]) }
             else if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpenBoth(false) }
           }}
-          className="h-5 coarse:h-full min-w-0 flex-1 bg-transparent text-secondary text-fg outline-none placeholder:text-subtle disabled:cursor-not-allowed coarse:text-coarse"
+          className="h-5 coarse:h-full min-w-0 flex-1 bg-transparent text-secondary text-fg outline-none placeholder:text-subtle disabled:cursor-not-allowed coarse:text-touch"
         />
         {hasClear && text && !isDisabled && (
           <button type="button" aria-label={`Hapus ${label}`} onClick={() => { setQuery(null); onChange(null); onChangeQuery?.('') }} className={cn('flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-pill text-border-strong hover:bg-fill-tertiary', FOCUS)}>
@@ -126,7 +126,7 @@ export function Typeahead<T extends SearchableItem>({ label, size = 'md', search
             {items.length === 0 && <div role="status" className="px-2 py-3 text-center text-secondary text-muted">{emptySearchText ?? 'Hasil tidak ditemukan'}</div>}
             {items.map((it, i) => (
               <div key={it.id} id={`${list}-${i}`} role="option" aria-selected={value?.id === it.id} onPointerMove={() => setActive(i)} onPointerDown={(e) => e.preventDefault()} onClick={() => pick(it)}
-                className={cn('flex w-full cursor-pointer items-center gap-2 rounded-ctl px-2 text-secondary select-none coarse:text-coarse', size === 'md' ? 'h-9 coarse:h-10' : 'h-7 coarse:h-8', i === active && 'bg-fill-tertiary')}>
+                className={cn('flex w-full cursor-pointer items-center gap-2 rounded-ctl px-2 text-secondary select-none coarse:text-touch', size === 'md' ? 'h-9 coarse:h-10' : 'h-7 coarse:h-8', i === active && 'bg-fill-tertiary')}>
                 {renderItem ? renderItem(it) : it.label}
               </div>
             ))}
