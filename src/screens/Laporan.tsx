@@ -601,7 +601,7 @@ export default function Laporan({ building }: { building?: string }) {
           }
         />
         {/* Layar sempit: pita (dengan periode) tersembunyi saat detail terbuka, jadi periode juga bisa diganti di sini */}
-        {!wide && <div className="flex print:hidden">{periodSeg}</div>}
+        {!wide && <div className="flex print:hidden"><span className="inline-flex">{periodSeg}</span></div>}
 
         {kpis && <div className={cn('block print:hidden', !loading && 'fade-in')}><KpiTiles items={kpis} label={selRow ? `Ringkasan SLA ${selRow.name}` : 'Ringkasan SLA kampus'} /></div>}
 
