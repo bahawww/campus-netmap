@@ -17,7 +17,7 @@ const BASELINE_NO_SHRINK = new Set(['src/components/editor/Lapisan.tsx:ArrowLeft
 export function bareSizedIcons(file: string, src: string): string[] {
   const out: string[] = []
   for (const m of src.matchAll(/<([A-Z][A-Za-z0-9]*) aria-hidden(?:="true")?[^>]*?size=\{\d+\}[^>]*\/>/g)) {
-    if (m[0].includes('stylex.props')) continue
+    if (m[0].includes('stylex.props') || m[0].includes('shrink-0')) continue
     const before = src.slice(Math.max(0, m.index! - 40), m.index)
     if (/(?:icon|Icon|Content)=\{\s*$|[?:]\s*$/.test(before)) continue // Astryx slot or a conditional inside one
     if (BASELINE_NO_SHRINK.has(`${file}:${m[1]}`)) continue

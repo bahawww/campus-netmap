@@ -29,212 +29,27 @@ import MobileNav from '../components/editor/MobileNav'
 import { useMobileEdit } from '../components/editor/mobileTab'
 import { devicePath, navigate, useQueryState, useRoute } from '../router'
 import { decodeTwinView, type TwinViewState } from '../twinView'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c, motion, r } from '../styles/app.stylex'
-import { t, fw, u, withClass } from '../styles/ui'
-import { mf } from '../components/mapFloat'
 import { TWIN_FOCUS, refocus } from '../components/refocus'
 import { cn } from '../ui/cn'
 import { Button, EmptyState, IconButton, ToggleButton, SegmentedControl, SegmentedControlItem } from '../ui'
 
-const MOBILE = '@media (width < 700px)'
-// Sama dengan MOBILE untuk JS: di sini alat peta pindah dari header ke tumpukan kontrol peta
+// Sama dengan phone: untuk JS: di sini alat peta pindah dari header ke tumpukan kontrol peta
 const PHONE_CTL_MQ = '(width < 700px)'
-const WIDE = '@media (width >= 701px)'
-const outline = {
-  outlineStyle: { default: null, ':focus-visible': 'solid' },
-  outlineWidth: { default: null, ':focus-visible': 2 },
-  outlineColor: { default: null, ':focus-visible': c.accent },
-} as const
-const outlineOff = { ...outline, outlineOffset: { default: null, ':focus-visible': 2 } } as const
-const fade = 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke'
-
-const styles = stylex.create({
-  // Ponsel: latar polos + garis atas; desktop memakai permukaan padat mf.float (dipasang sesudahnya: kunci null di sini akan menimpanya)
-  // TODO(tw): call:entry:condition:@media (width >= 701px)
-  sheetEdge: {
-    backgroundColor: { default: null, [MOBILE]: c.bg },
-    borderStyle: { default: null, [MOBILE]: 'solid' },
-    borderColor: { default: null, [MOBILE]: c.border },
-    borderTopWidth: { default: null, [MOBILE]: 1 },
-  },
-  // Bulat 32 px seperti lonceng/tema di bilah atas; area sentuh 44 px lewat ::after di layar sentuh
-  // TODO(tw): pseudo-element:::after
-  menuBtn: {
-    position: 'relative',
-    display: 'inline-flex',
-    width: '2rem',
-    height: '2rem',
-    flexShrink: 0,
-    cursor: { default: 'pointer', ':disabled': 'not-allowed' },
-    opacity: { default: null, ':disabled': 0.5 },
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: r.pill,
-    borderWidth: 0,
-    '::after': { content: { default: null, [bp.coarse]: '""' }, position: 'absolute', inset: '-0.375rem' },
-    transitionProperty: 'background-color, border-color, color',
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    ...outline,
-  },
-  // TODO(tw): call:not-jsx-spread
-  menuBtnOn: { backgroundColor: c.surfaceAccent, color: c.accent },
-  // TODO(tw): call:not-jsx-spread
-  menuBtnOff: { backgroundColor: { default: 'transparent', ':hover': { default: 'transparent', [bp.hover]: c.surface2 } }, color: c.fg },
-  // Ponsel: tombol 44 px di tumpukan kontrol peta (kanan bawah); area sentuh sudah 44, jadi ::after pelebar dimatikan agar tidak menimpa tetangga (jarak 8)
-  // TODO(tw): pseudo-element:::after
-  ctlPhone: { width: '2.75rem', height: '2.75rem', borderWidth: 1, color: c.fg, '::after': { content: 'none' } },
-  // TODO(tw): call:entry:pseudo-element:::after
-  ctlPhoneOn: { color: c.accent },
-  // Desktop: alat peta melayang di kanan atas, sebaris dengan kontrol kamera (kapsul 40 px); tanpa bilah alat di atas peta
-  // TODO(tw): call:not-jsx-spread
-  ctlFloat: { width: '2.5rem', height: '2.5rem', borderWidth: 1, color: c.fg },
-  // TODO(tw): spread
-  item: {
-    display: 'flex',
-    minHeight: { default: '2.25rem', [bp.coarse]: '2.75rem' },
-    width: '100%',
-    cursor: 'pointer',
-    alignItems: 'center',
-    gap: '0.5rem',
-    borderRadius: r.ctl,
-    paddingInline: '0.75rem',
-    paddingBlock: '0.5rem',
-    textAlign: 'left',
-    transitionProperty: fade,
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    ...outlineOff,
-  },
-  // TODO(tw): call:arg:ArrayExpression
-  itemTopo: { display: { default: 'flex', [bp.sm]: 'none' } },
-  // TODO(tw): used-outside-props
-  itemOnAccent: { backgroundColor: c.surfaceAccent, color: c.accent },
-  // TODO(tw): used-outside-props
-  itemOnWarn: { backgroundColor: c.surfaceWarning, color: c.warning },
-  // TODO(tw): used-outside-props
-  itemOff: { color: c.fg, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
-  // TODO(tw): xstyle
-  loader: { margin: 'auto', width: '100%', maxWidth: '28rem', padding: '1rem' },
-  // TODO(tw): condition:@media (width >= 701px)
-  side: {
-    position: { default: 'relative', [WIDE]: 'absolute' },
-    zIndex: 6,
-    display: 'flex',
-    flex: 'none',
-    flexDirection: 'column',
-    height: { default: null, [MOBILE]: 'var(--sheet-h)' },
-    width: { default: null, [MOBILE]: '100%', [WIDE]: 'var(--side-w)' },
-    maxWidth: { default: null, [MOBILE]: '100%' },
-    maxHeight: { default: null, [MOBILE]: '90dvh' },
-    borderTopLeftRadius: { default: null, [MOBILE]: 20 },
-    borderTopRightRadius: { default: null, [MOBILE]: 20 },
-    minWidth: { default: null, [MOBILE]: 0 },
-    overflow: { default: null, [MOBILE]: 'hidden' },
-    top: { default: null, [WIDE]: '0.75rem' },
-    bottom: { default: null, [WIDE]: '0.75rem' },
-    left: { default: null, [WIDE]: '0.75rem' },
-  },
-  // ponsel, lembar terbuka: tombol bulat navigasi bawah menonjol ke atas lembar; isi terakhir (Edit peta) tidak boleh tertutup
-  // TODO(tw): call:entry:condition:@media (width >= 701px)
-  sheetPad: { paddingBottom: { default: null, [MOBILE]: '1.25rem' } },
-  // TODO(tw): condition:@media (width >= 701px)
-  sideHidden: { display: { default: 'flex', [WIDE]: 'none' } },
-  // TODO(tw): call:arg:ArrayExpression
-  grab: { display: { default: 'none', [MOBILE]: 'flex' }, touchAction: 'none', flexDirection: 'column', backgroundColor: c.bg, paddingInline: '1rem', userSelect: 'none' },
-  // TODO(tw): call:arg:ArrayExpression
-  grabPeek: { minHeight: '3.5rem', justifyContent: 'center', gap: '0.25rem', paddingBlock: '0.5rem' },
-  // TODO(tw): used-outside-props
-  grabOpen: { position: 'relative', height: '2.75rem', alignItems: 'center', justifyContent: 'center' },
-  // TODO(tw): value:borderRadius:2
-  handle: { marginInline: 'auto', marginTop: { default: null, [MOBILE]: '0.5rem' }, height: 4, width: 32, borderRadius: 2, backgroundColor: c.borderStrong },
-  // Astryx IconButton md berpojok persegi; kapsul/lingkaran seperti kontrol peta di sebelahnya
-  // TODO(tw): xstyle
-  capsule: { borderRadius: r.pill },
-  // Status hanya lewat titik dan angka merah; latar netral (design-rules §4)
-  // TODO(tw): off-grid:paddingBlock:0.125rem
-  badge: { display: 'inline-flex', alignItems: 'center', gap: '0.5rem', borderRadius: r.pill, backgroundColor: 'var(--fill-tertiary)', paddingInline: '0.75rem', paddingBlock: '0.125rem', color: c.error, fontVariantNumeric: 'tabular-nums' },
-  // TODO(tw): off-grid:width:6
-  badgeDot: { width: 6, height: 6, borderRadius: r.pill, backgroundColor: c.error },
-  // TODO(tw): call:entry:off-grid:paddingBlock:0.125rem
-  noShrink: { flexShrink: 0 },
-  // Tombol ubah tinggi lembar: terlihat (bukan hanya saat fokus), 44 px di kanan baris pegangan
-  // TODO(tw): spread
-  cycle: {
-    position: 'absolute',
-    right: '0.25rem',
-    top: 0,
-    display: 'inline-flex',
-    width: '2.75rem',
-    height: '2.75rem',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 0,
-    borderRadius: r.pill,
-    cursor: 'pointer',
-    color: c.muted,
-    backgroundColor: { default: 'transparent', ':hover': { default: null, [bp.hover]: c.surface } },
-    ...outline,
-  },
-  // TODO(tw): condition:@media (width >= 701px)
-  body: { display: 'flex', minHeight: 0, flex: 1, flexDirection: 'column', overflow: { default: null, [WIDE]: 'hidden' }, borderRadius: { default: null, [WIDE]: r.card } },
-  // TODO(tw): call:entry:condition:@media (width >= 701px)
-  bodyPeek: { display: { default: 'flex', [MOBILE]: 'none' } },
-  // TODO(tw): spread
-  sep: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    right: '-0.25rem',
-    zIndex: 5,
-    width: '0.5rem',
-    cursor: 'col-resize',
-    touchAction: 'none',
-    transitionProperty: fade,
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    backgroundColor: {
-      default: null,
-      ':hover': { default: null, [bp.hover]: 'color-mix(in oklab, var(--color-accent) 30%, transparent)' },
-      ':focus-visible': 'color-mix(in oklab, var(--color-accent) 40%, transparent)',
-      ':active': 'color-mix(in oklab, var(--color-accent) 40%, transparent)',
-    },
-    display: { default: null, [MOBILE]: 'none' },
-    ...outline,
-  },
-  // TODO(tw): call:entry:value:paddingRight:calc(1rem + 2.75rem + 0.5rem)
-  dock: { pointerEvents: 'none', position: 'absolute', bottom: '0.75rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem', right: 0, zIndex: 6 },
-  // ponsel: 16 di atas navbar; kanan disisakan untuk tumpukan kontrol peta (44 + jarak 16 + 8), kiri untuk tombol atribusi 44 + 12
-  // TODO(tw): value:paddingRight:calc(1rem + 2.75rem + 0.5rem)
-  dockMobile: { bottom: { default: '0.75rem', [MOBILE]: '1rem' }, paddingRight: { default: null, [MOBILE]: 'calc(1rem + 2.75rem + 0.5rem)' }, paddingLeft: { default: null, [MOBILE]: '3.5rem' } },
-  // TODO(tw): call:entry:value:paddingRight:calc(1rem + 2.75rem + 0.5rem)
-  dockEdit: { zIndex: 7 },
-  // TODO(tw): spread
-  followStop: {
-    display: 'inline-flex',
-    minHeight: { default: '1.75rem', [bp.coarse]: '2.75rem' },
-    cursor: 'pointer',
-    alignItems: 'center',
-    borderRadius: r.pill,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: 'color-mix(in oklab, var(--color-on-ink) 35%, transparent)',
-    paddingInline: '0.75rem',
-    paddingBlock: '0.125rem',
-    color: c.onInk,
-    transitionProperty: fade,
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: 'color-mix(in oklab, var(--color-on-ink) 15%, transparent)' } },
-    ...outlineOff,
-  },
-  // TODO(tw): call:entry:value:right:calc(min(380px,55vw) + 12px)
-  mobTop: { pointerEvents: 'none', position: 'absolute', insetInline: '0.75rem', top: '0.75rem', zIndex: 6, display: 'flex', flexDirection: 'column', gap: '0.5rem' },
-  // TODO(tw): value:right:calc(min(380px,55vw) + 12px)
-  mobTopTab: { right: { default: null, [bp.short]: 'calc(min(380px,55vw) + 12px)' } },
-  // Rata kiri di samping panel: di tengah atas pil menutupi label gedung (GSG di tablet)
-})
+// Tombol bulat alat peta. Float: kapsul melayang bermaterial (kartu 18 px, bukan pil: urutan lama mf.float menimpa pil); polos: pil di header
+const MENU_BTN = 'relative inline-flex shrink-0 cursor-pointer items-center justify-center transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50'
+const CTL_FLOAT = 'nm-material nm-float-hover rounded-card border border-hairline shadow-2'
+const menuCls = (kind: 'phone' | 'float' | 'plain', on: boolean) => cn(
+  MENU_BTN,
+  kind === 'phone' && cn(CTL_FLOAT, 'h-11 w-11', on ? 'text-accent' : 'text-fg'),
+  kind === 'float' && cn(CTL_FLOAT, 'h-10 w-10 coarse:nm-hit', on ? 'text-accent' : 'text-fg'),
+  kind === 'plain' && cn('h-8 w-8 rounded-pill border-0 coarse:nm-hit', on ? 'bg-surface-accent text-accent' : 'bg-transparent text-fg hover:bg-surface-2'),
+)
+// Item menu aksi peta
+const ITEM = 'flex min-h-9 coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-ctl px-3 py-2 text-left text-body transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+const itemCls = (on: 'accent' | 'warn' | false, topo?: boolean) => cn(ITEM, topo && 'sm:hidden', on === 'accent' && 'bg-surface-accent font-title text-accent', on === 'warn' && 'bg-surface-warning font-title text-warning', !on && 'text-fg hover:bg-surface')
+// Status hanya lewat titik dan angka merah; latar netral (design-rules §4). py 2 px: koreksi optik di luar kisi
+const BADGE = 'inline-flex items-center gap-2 rounded-pill bg-fill-tertiary px-3 font-title text-error tabular-nums'
+const BADGE_PAD = { paddingBlock: 2 }
 
 // Chunk topologi (React Flow) dimuat lebih awal: saat idle setelah data siap, dan saat kursor/jari menyentuh tab, jadi klik tidak menunggu unduhan
 const loadTopology = () => import('../components/Topology')
@@ -348,8 +163,8 @@ function ViewSwitch() {
     setView(next)
   }
   return (
-    <span className="nm-seg36" onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()}>
-      <SegmentedControl label="Tampilan" size="md" value={view} isDisabled={!ready} disabledMessage={NOT_READY_TIP} onChange={(v) => onChange(v as 'peta' | 'topologi')}>
+    <span className="nm-seg36" title={ready ? undefined : NOT_READY_TIP} onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()}>
+      <SegmentedControl label="Tampilan" size="md" value={view} isDisabled={!ready} onChange={(v) => onChange(v as 'peta' | 'topologi')}>
         <SegmentedControlItem value="peta" label="Peta" />
         <SegmentedControlItem value="topologi" label="Topologi" />
       </SegmentedControl>
@@ -375,7 +190,7 @@ function ViewToggleBtn() {
       onPointerEnter={() => void loadTopology()}
       onFocus={() => void loadTopology()}
       onClick={() => { const next = topo ? 'peta' : 'topologi'; setViewParam(next); setView(next) }}
-      {...withClass('nm-material nm-float-hover', stylex.props(styles.menuBtn, mf.float, mf.press, styles.ctlPhone, topo && styles.ctlPhoneOn))}
+      className={menuCls('phone', topo)}
     >
       <Network aria-hidden="true" size={20} className="w-5 h-5 shrink-0" />
     </button>
@@ -530,9 +345,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
           if (r) setAt(phone ? { top: Math.max(8, Math.min(r.top, window.innerHeight - 248)), right: window.innerWidth - r.left + 8 } : { top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) })
           setOpen((v) => !v)
         }}
-        {...(phone || float
-          ? withClass('nm-material nm-float-hover', stylex.props(styles.menuBtn, mf.float, mf.press, phone ? styles.ctlPhone : styles.ctlFloat, (sim || replayOn || placing) && styles.ctlPhoneOn))
-          : stylex.props(styles.menuBtn, sim || replayOn || placing ? styles.menuBtnOn : styles.menuBtnOff))}
+        className={menuCls(phone ? 'phone' : float ? 'float' : 'plain', sim || replayOn || placing)}
       >
         <MoreHorizontal aria-hidden="true" size={20} className="w-5 h-5 shrink-0" />
       </button>
@@ -551,7 +364,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
             role="menuitemcheckbox"
             aria-checked={viewParam === 'topologi'}
             onClick={toggleView}
-            {...stylex.props(styles.item, t.body, styles.itemTopo, viewParam === 'topologi' ? [styles.itemOnAccent, fw.title] : styles.itemOff)}
+            className={itemCls(viewParam === 'topologi' && 'accent', true)}
           >
             <Network aria-hidden="true" className="w-4 h-4 shrink-0" />
             <span className="flex-1">Tampilan Topologi</span>
@@ -563,7 +376,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
               role="menuitemcheckbox"
               aria-checked={placing}
               onClick={togglePin}
-              {...stylex.props(styles.item, t.body, placing ? [styles.itemOnWarn, fw.title] : styles.itemOff)}
+              className={itemCls(placing && 'warn')}
             >
               <MapPin aria-hidden="true" className="w-4 h-4 shrink-0" />
               <span className="flex-1">Pin isu</span>
@@ -575,7 +388,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
             role="menuitemcheckbox"
             aria-checked={replayOn}
             onClick={toggleReplay}
-            {...stylex.props(styles.item, t.body, replayOn ? [styles.itemOnAccent, fw.title] : styles.itemOff)}
+            className={itemCls(replayOn && 'accent')}
           >
             <History aria-hidden="true" className="w-4 h-4 shrink-0" />
             <span className="flex-1">Putar ulang</span>
@@ -586,7 +399,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
             role="menuitemcheckbox"
             aria-checked={sim}
             onClick={toggleSim}
-            {...stylex.props(styles.item, t.body, sim ? [styles.itemOnWarn, fw.title] : styles.itemOff)}
+            className={itemCls(sim && 'warn')}
           >
             <FlaskConical aria-hidden="true" className="w-4 h-4 shrink-0" />
             <span className="flex-1">Simulasi</span>
@@ -675,6 +488,7 @@ function TwinBody() {
   const data = useDataStore((s) => s.data), error = useDataStore((s) => s.error)
   const editing = useEditor((s) => s.editing), setEditing = useEditor((s) => s.setEditing)
   const mobile = useMobile(editing ? EDIT_MQ : VIEW_MQ)
+  const shortScreen = useMedia('(max-height: 500px)')
   const edTab = useMobileEdit((s) => s.tab)
   // Ponsel: memilih alat gambar menutup lembar supaya peta lega; keluar edit = kembali ke tab Alat
   const edTool = useEditor((s) => s.tool)
@@ -863,13 +677,14 @@ function TwinBody() {
   if (!data) {
     return (
       <div className="flex h-full">
+        {/* h1-bersyarat: cabang saling lepas (memuat, gedung kosong, editor ponsel, tampilan utama) */}
         <h1 className="sr-only">Digital twin jaringan kampus</h1>
         <DataState
           label="data peta"
           loading
           error={error}
           onRetry={retryData}
-          xstyle={styles.loader}
+          className="m-auto w-full max-w-112 p-4"
           skeleton={
             <>
               <div className="w-80 border-r border-border bg-bg phone:hidden"><PanelSkeleton /></div>
@@ -948,20 +763,28 @@ function TwinBody() {
   const sideEl = (
     <Fragment key="side">
       <div
-        {...withClass(!mobile && 'nm-material', stylex.props(styles.side, styles.sheetEdge, !mobile && mf.float, mobile && side.sheet !== 'peek' && styles.sheetPad, side.hidden && styles.sideHidden))}
-        style={{ '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss } as React.CSSProperties}
+        className={cn(
+          'z-6 flex flex-none flex-col',
+          mobile ? cn('relative w-full max-w-full min-w-0 overflow-hidden border-t border-border bg-bg', side.sheet !== 'peek' && 'pb-5') : 'absolute top-3 bottom-3 left-3 nm-material rounded-card border border-hairline text-fg shadow-2',
+          side.hidden && 'wide:hidden',
+        )}
+        style={{
+          '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss,
+          // ponsel: tinggi lembar dari state seret, pojok atas 20 px; desktop: lebar dari grip
+          ...(mobile ? { height: side.sheetHeightCss, maxHeight: '90dvh', borderTopLeftRadius: 20, borderTopRightRadius: 20 } : { width: `${side.width}px` }),
+        } as unknown as React.CSSProperties}
       >
         <div
-          {...stylex.props(styles.grab, side.sheet === 'peek' ? styles.grabPeek : [styles.grabOpen, u.ruleB])}
+          className={cn('hidden phone:flex touch-none select-none flex-col bg-bg px-4', side.sheet === 'peek' ? 'min-h-14 justify-center gap-1 py-2' : 'rule-b relative h-11 items-center justify-center')}
           onPointerDown={side.startSheetDrag}
         >
-          <span {...stylex.props(styles.handle)} />
+          <span className="mx-auto h-1 w-8 bg-border-strong phone:mt-2" style={{ borderRadius: 2 }} />
           {side.sheet === 'peek' && (
             <div className="text-caption flex w-full items-center gap-2">
               <span className="font-title min-w-0 flex-1 text-fg wrap-break-word">{peekLabel}</span>
-              {downCount > 0 && <span {...stylex.props(t.caption, fw.title, styles.badge, styles.noShrink)}><span aria-hidden="true" {...stylex.props(styles.badgeDot)} />{downCount} mati</span>}
+              {downCount > 0 && <span className={cn(BADGE, 'text-caption shrink-0')} style={BADGE_PAD}><span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-error" />{downCount} mati</span>}
               {!editing && canEdit(role) && (
-                <IconButton label="Edit peta" variant="secondary" size="md" xstyle={styles.capsule} icon={<PencilRuler aria-hidden="true" className="w-4 h-4 shrink-0" />} onPointerDown={(e) => e.stopPropagation()} onPointerEnter={() => void loadEditor()} onClick={enterEdit} />
+                <IconButton label="Edit peta" variant="secondary" size="md" icon={<PencilRuler aria-hidden="true" className="w-4 h-4 shrink-0" />} onPointerDown={(e) => e.stopPropagation()} onPointerEnter={() => void loadEditor()} onClick={enterEdit} />
               )}
               <IconButton label="Perluas panel" variant="ghost" size="md" icon={<ChevronUp aria-hidden="true" className="w-4 h-4 shrink-0" />} onPointerDown={(e) => e.stopPropagation()} onClick={cycleSheetFocus} />
             </div>
@@ -969,7 +792,7 @@ function TwinBody() {
           {side.sheet !== 'peek' && (
             <button
               type="button"
-              {...stylex.props(styles.cycle)}
+              className="absolute right-1 top-0 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill border-0 bg-transparent text-muted hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent"
               aria-label="Ubah tinggi panel"
               onClick={cycleSheetFocus}
             >
@@ -977,7 +800,7 @@ function TwinBody() {
             </button>
           )}
         </div>
-        <div {...stylex.props(styles.body, side.sheet === 'peek' && styles.bodyPeek)}>
+        <div className={cn('flex min-h-0 flex-1 flex-col wide:overflow-hidden wide:rounded-card', side.sheet === 'peek' && 'phone:hidden')}>
           {editing
             ? <Suspense fallback={<PanelSkeleton label="Memuat editor…" />}><EditorPanel mobile topHost={topHost} /></Suspense>
             : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onCollapse={() => { side.setHidden(true); refocus(TWIN_FOCUS.panelOpen) }} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} externalDetail={!mobile} />}
@@ -990,7 +813,7 @@ function TwinBody() {
           aria-valuemin={SIDE_MIN}
           aria-valuemax={sideMax()}
           tabIndex={0}
-          {...stylex.props(styles.sep)}
+          className="absolute top-0 bottom-0 -right-1 z-5 w-2 cursor-col-resize touch-none transition-colors duration-fast ease-out hover:bg-accent/30 focus-visible:bg-accent/40 focus-visible:outline-2 focus-visible:outline-accent active:bg-accent/40 phone:hidden"
           title="Seret atau tekan panah kiri/kanan: ubah lebar. Klik dua kali: lebar awal"
           onPointerDown={side.startDrag}
           onDoubleClick={side.reset}
@@ -1049,7 +872,7 @@ function TwinBody() {
       {showBottomDock && (
         <div
           ref={edDesk ? setDockEl : undefined}
-          {...stylex.props(styles.dock, !editing && styles.dockMobile, editing && mobile && styles.dockEdit)}
+          className={cn('pointer-events-none absolute right-0 bottom-3 flex flex-col items-center gap-2 px-3', editing && mobile ? 'z-7' : 'z-6', !editing && 'phone:bottom-4 phone:pr-17 phone:pl-14')}
           style={{ left: padLeft, right: edDesk ? padRight : 0 }}
         >
           {showFollow && (
@@ -1062,7 +885,8 @@ function TwinBody() {
               </span>
               <button
                 type="button"
-                {...stylex.props(t.caption, fw.title, styles.followStop)}
+                className="inline-flex min-h-7 coarse:min-h-11 cursor-pointer items-center rounded-pill border border-on-ink/35 px-3 text-caption font-title text-on-ink transition-colors duration-fast ease-out hover:bg-on-ink/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                style={BADGE_PAD}
                 onClick={() => follow(null)}
               >
                 Berhenti
@@ -1080,7 +904,7 @@ function TwinBody() {
       )}
       {mobile && editing && (
         // ponsel miring + lembar terbuka: bilah atas memendek ke kiri panel kanan supaya Selesai tetap terlihat
-        <div {...stylex.props(styles.mobTop, edTab !== null && styles.mobTopTab)}>
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-6 flex flex-col gap-2" style={edTab !== null && shortScreen ? { right: 'calc(min(380px,55vw) + 12px)' } : undefined}>
           <div ref={setTopHost} className="pointer-events-auto" />
         </div>
       )}
@@ -1088,7 +912,7 @@ function TwinBody() {
         <>
           {/* Panel tersembunyi: tombol Panel dan pil judul satu baris, tidak saling menimpa */}
           <div className="pointer-events-none absolute top-3 z-6 flex items-center gap-2 justify-start px-3" style={{ left: padLeft, right: inspVisible ? padRight : 64 }}>
-            {side.hidden && <span data-twin="panel-open" className={cn('nm-map-tools', 'inline-flex pointer-events-auto rounded-pill shadow-float')}><Button label="Panel" variant="secondary" size="md" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }}><span>Panel</span>{downCount > 0 && <span {...stylex.props(t.micro, fw.title, styles.badge)}><span aria-hidden="true" {...stylex.props(styles.badgeDot)} />{downCount} mati</span>}</Button></span>}
+            {side.hidden && <span data-twin="panel-open" className={cn('nm-map-tools', 'inline-flex pointer-events-auto rounded-pill shadow-float')}><Button label="Panel" variant="secondary" size="md" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="w-4 h-4 shrink-0" />} endContent={downCount > 0 ? <span className={cn(BADGE, 'text-micro')} style={BADGE_PAD}><span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-error" />{downCount} mati</span> : undefined} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} /></span>}
             <TitlePill name={activeBuilding?.name ?? 'Semua gedung'} floor={activeFloor?.name.trim()} />
           </div>
           <div className={cn('pointer-events-none absolute top-3 right-16 bottom-36 z-6 w-80 flex-col lg:top-16', !inspHidden && 'flex', inspHidden && 'hidden')}>
