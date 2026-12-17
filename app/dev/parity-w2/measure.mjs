@@ -23,8 +23,10 @@ const diffPct = (a, c) => cmp.evaluate(async ({ a, c, tol }) => {
 }, { a, c, tol: CH_TOL })
 
 const rows = []
-for (const mode of ['light', 'dark']) for (const pointer of ['fine', 'coarse']) {
-  const ctx = await b.newContext({ viewport: { width: 900, height: 900 }, ...(pointer === 'coarse' ? { hasTouch: true, isMobile: true } : {}), reducedMotion: 'reduce' })
+// Astryx menaikkan tipe satu tangga hanya saat (lebar < 1024 dan pointer coarse), jadi coarse diukur di dua lebar.
+const CONFIGS = [['fine', 1400], ['coarse', 1000], ['coarse', 1400]]
+for (const mode of ['light', 'dark']) for (const [pointer, vw] of CONFIGS) {
+  const ctx = await b.newContext({ viewport: { width: vw, height: 900 }, ...(pointer === 'coarse' ? { hasTouch: true, isMobile: true } : {}), reducedMotion: 'reduce' })
   const p = await ctx.newPage()
   await p.goto(`${base}/dev/parity-w2?mode=${mode}`)
   await p.waitForSelector('[data-ready]')
@@ -40,7 +42,7 @@ for (const mode of ['light', 'dark']) for (const pointer of ['fine', 'coarse']) 
         const el = await root.$(':scope > *')
         await p.mouse.move(0, 0); await p.keyboard.press('Shift')
         if (state === 'hover') await el.hover()
-        if (state === 'focus') { await p.keyboard.press('Tab'); await el.evaluate((e) => (e.matches('button,a,[tabindex]') ? e : e.querySelector('button,[role=radio],[tabindex],a'))?.focus()) }
+        if (state === 'focus') { await p.keyboard.press('Tab'); await el.evaluate((e) => (e.querySelector('[aria-checked=true]') ?? (e.matches('button,a') ? e : e.querySelector('button,a')))?.focus()) }
         await p.waitForTimeout(state === 'rest' ? 30 : 230)
         box[side] = await el.boundingBox()
         shot[side] = (await root.screenshot()).toString('base64')
@@ -48,7 +50,7 @@ for (const mode of ['light', 'dark']) for (const pointer of ['fine', 'coarse']) 
       }
       const sameBox = Math.abs(box.astryx.width - box.ui.width) < 0.5 && Math.abs(box.astryx.height - box.ui.height) < 0.5
       const d = await diffPct(shot.astryx, shot.ui)
-      rows.push({ id, state, mode, pointer, box: `${box.astryx.width.toFixed(1)}x${box.astryx.height.toFixed(1)} / ${box.ui.width.toFixed(1)}x${box.ui.height.toFixed(1)}`, sameBox, pct: d.pct ?? 100, sizeMismatch: !!d.size, bb: d.bb })
+      rows.push({ id, state, mode, pointer: `${pointer}${vw}`, box: `${box.astryx.width.toFixed(1)}x${box.astryx.height.toFixed(1)} / ${box.ui.width.toFixed(1)}x${box.ui.height.toFixed(1)}`, sameBox, pct: d.pct ?? 100, sizeMismatch: !!d.size, bb: d.bb })
     }
   }
   await ctx.close()

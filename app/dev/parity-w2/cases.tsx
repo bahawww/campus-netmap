@@ -96,8 +96,12 @@ export function buildCases(): Case[] {
   out.push({ id: 'skeleton/block', w: 200, astryx: <ASkeleton width="100%" height={32} />, ui: <Skeleton width="100%" height={32} /> })
   out.push({ id: 'skeleton/fixed', astryx: <ASkeleton width={112} height={16} />, ui: <Skeleton width={112} height={16} /> })
   out.push({ id: 'skeleton/radius4', w: 200, astryx: <ASkeleton width="100%" height={56} radius={4} />, ui: <Skeleton width="100%" height={56} radius={4} /> })
+  out.push({ id: 'skeleton/radius3', w: 200, astryx: <ASkeleton width="100%" height={40} radius={3} />, ui: <Skeleton width="100%" height={40} radius={3} /> })
+  out.push({ id: 'skeleton/radius1', w: 200, astryx: <ASkeleton width="100%" height={40} radius={1} />, ui: <Skeleton width="100%" height={40} radius={1} /> })
   out.push({ id: 'skeleton/radius0', w: 200, astryx: <ASkeleton width="100%" height={24} radius={0} />, ui: <Skeleton width="100%" height={24} radius={0} /> })
   out.push({ id: 'skeleton/pct', w: 200, astryx: <ASkeleton width="67%" height={16} radius={2} />, ui: <Skeleton width="67%" height={16} radius={2} /> })
+
+  out.push({ id: 'skeleton/index3', w: 200, astryx: <ASkeleton width="100%" height={16} index={3} />, ui: <Skeleton width="100%" height={16} index={3} /> })
 
   for (const k of ['mod+k', '↑↓', 'Enter', 'Shift+Enter', 'Esc', 'j', '/']) {
     out.push({ id: `kbd/${k}`, astryx: <AKbd keys={k} />, ui: <Kbd keys={k} /> })

@@ -1,6 +1,7 @@
 import type { ComponentPropsWithRef, ReactElement, ReactNode } from 'react'
 import { cn } from './cn'
 import { buttonClasses, type ControlSize } from './control'
+import { Spinner } from './Button'
 import { Tooltip } from './Tooltip'
 
 type Own = {
@@ -18,7 +19,8 @@ type Own = {
 export type ToggleButtonProps = Own & Omit<ComponentPropsWithRef<'button'>, keyof Own | 'children' | 'disabled' | 'onClick'>
 
 export function ToggleButton({ label, size, isPressed, onPressedChange, icon, isDisabled, isLoading, isIconOnly, tooltip, className, ...rest }: ToggleButtonProps) {
-  // Mati = secondary; tertekan = isi aksen lembut + teks aksen (aksen hanya untuk keadaan terpilih, design-rules §4).
+  // Astryx: tombol ghost; tertekan = isian pressed + teks 600. Salinan 600 tak terlihat menjaga lebar tetap saat berganti.
+  const hide = isLoading && 'invisible'
   const el = (
     <button
       type="button"
@@ -26,12 +28,19 @@ export function ToggleButton({ label, size, isPressed, onPressedChange, icon, is
       aria-pressed={isPressed}
       aria-label={isIconOnly ? label : undefined}
       aria-busy={isLoading || undefined}
-      disabled={!!isDisabled || !!isLoading}
-      onClick={() => onPressedChange(!isPressed)}
-      className={cn(buttonClasses({ size, variant: 'secondary', iconOnly: isIconOnly, className }), isPressed && 'bg-surface-accent text-cta')}
+      aria-disabled={isLoading || undefined}
+      disabled={!!isDisabled}
+      onClick={isLoading ? undefined : () => onPressedChange(!isPressed)}
+      className={cn(buttonClasses({ size, variant: 'ghost', iconOnly: isIconOnly, className }), isPressed && 'bg-pressed font-title')}
     >
-      {icon}
-      {!isIconOnly && <span>{label}</span>}
+      {isLoading && <Spinner />}
+      {icon && <span className={cn('inline-flex size-4 shrink-0 items-center justify-center', hide)}>{icon}</span>}
+      {!isIconOnly && (
+        <span className={cn('inline-grid min-w-0', hide)}>
+          <span className="col-start-1 row-start-1 truncate">{label}</span>
+          <span aria-hidden="true" className="col-start-1 row-start-1 h-0 overflow-hidden font-title">{label}</span>
+        </span>
+      )}
     </button>
   )
   const tip = tooltip ?? (isIconOnly ? label : undefined)

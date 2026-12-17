@@ -174,9 +174,49 @@
   --color-btn-hover: light-dark(#DCDCE1, #3A3A3C);
   --color-wash: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05));
   --animate-spin: spin 1s linear infinite;
-  --animate-pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  --animate-skeleton: skeleton 0.4s linear infinite alternate;
   @keyframes spin { to { transform: rotate(360deg); } }
-  @keyframes pulse { 50% { opacity: 0.5; } }
+  /* Denyut Skeleton Astryx: 10 anak tangga opasitas 0,25 ke 0,925 */
+  @keyframes skeleton {
+    0% { opacity: 0.25; }
+    9.99% { opacity: 0.25; }
+    10% { opacity: 0.325; }
+    19.99% { opacity: 0.325; }
+    20% { opacity: 0.4; }
+    29.99% { opacity: 0.4; }
+    30% { opacity: 0.475; }
+    39.99% { opacity: 0.475; }
+    40% { opacity: 0.55; }
+    49.99% { opacity: 0.55; }
+    50% { opacity: 0.625; }
+    59.99% { opacity: 0.625; }
+    60% { opacity: 0.7; }
+    69.99% { opacity: 0.7; }
+    70% { opacity: 0.775; }
+    79.99% { opacity: 0.775; }
+    80% { opacity: 0.85; }
+    89.99% { opacity: 0.85; }
+    90% { opacity: 0.925; }
+    100% { opacity: 0.925; }
+  }
+  --text-seg: 12px;
+  --text-seg--line-height: 20px;
+  --color-seg-fg: light-dark(#5f5f63, #acacaf);
+  --color-pressed: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
+  --color-bar-track: light-dark(#D2D2D7, #424245);
+  --color-bar-neutral: light-dark(#67676C, #B9B9B9);
+  --color-bar-error: light-dark(#C20010, #F7665C);
+  --color-dot-success: light-dark(#248A3D, #30D158);
+  --color-skeleton: light-dark(#d4d4d4, #474749);
+  --color-fill-ctl: light-dark(rgba(118, 118, 128, 0.12), rgba(118, 118, 128, 0.24));
+  /* Badge Astryx = isian penuh, bukan tint: pill-* isian, on-pill teks di atasnya */
+  --color-pill-neutral: light-dark(#E2E2E2, #303030);
+  --color-on-pill-neutral: light-dark(#1B1B1B, #D4D4D4);
+  --color-pill-info: light-dark(#0074E2, #6D9CFE);
+  --color-pill-success: light-dark(#248A3D, #30D158);
+  --color-pill-warning: light-dark(#B25000, #FF9F0A);
+  --color-pill-error: light-dark(#D70015, #FF453A);
+  --color-on-pill: light-dark(#FFFFFF, #111112);
 }
 
 /* Nilai mentah dan variabel bantu. Di @layer base supaya kalah oleh utilitas; nama sama dengan tokens.css. */

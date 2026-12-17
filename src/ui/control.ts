@@ -21,7 +21,7 @@ const FOCUS_ERR = 'focus-visible:outline-status-down'
 
 export function buttonClasses(o: { size: ControlSize; variant: ButtonVariant; iconOnly?: boolean; className?: string }): string {
   return cn(
-    'relative inline-flex items-center justify-center gap-2 rounded-pill text-secondary coarse:text-touch font-ctl whitespace-nowrap select-none cursor-pointer',
+    'relative inline-flex items-center justify-center gap-2 rounded-pill text-secondary max-lg:coarse:text-touch font-ctl whitespace-nowrap select-none cursor-pointer',
     'ctl-motion ctl-wash max-w-full aria-disabled:cursor-default disabled:opacity-50 disabled:cursor-default',
     FOCUS,
     o.variant === 'destructive' && FOCUS_ERR,
