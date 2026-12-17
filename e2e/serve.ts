@@ -1,6 +1,6 @@
 // Server sekali pakai untuk tes E2E (dipanggil oleh playwright.config.ts lewat webServer).
-// Membuat folder data sementara (NETMAP_DATA), menjalankan server produksi (node server/index.ts) dengan dist/ yang sudah dibangun,
-// lalu menghapus folder itu saat dihentikan. Database kosong otomatis diisi dari public/data (seed).
+// Membuat folder data sementara (NETMAP_DATA), menjalankan server produksi (NODE_ENV=production node server/index.ts) yang menyajikan
+// app lewat Next dari .next/ yang sudah dibangun (playwright.config.ts menjalankan "next build" sekali), lalu menghapus folder itu saat dihentikan. Database kosong otomatis diisi dari public/data (seed).
 //
 // Env: E2E_PORT (wajib), E2E_USER + E2E_PASS (admin pertama), E2E_KEEP_DATA=1 (folder data tidak dihapus, untuk diperiksa).
 import { spawn } from 'node:child_process'
@@ -21,8 +21,8 @@ if (/^517[3-7]$/.test(port)) {
   console.error(`e2e/serve.ts: menolak port ${port} (5173-5177 dipakai server sungguhan)`)
   process.exit(1)
 }
-if (!existsSync(join(root, 'dist', 'index.html'))) {
-  console.error('e2e/serve.ts: dist/ belum ada. Jalankan "npm run build" dulu.')
+if (!existsSync(join(root, '.next', 'BUILD_ID'))) {
+  console.error('e2e/serve.ts: .next/ belum ada. Jalankan "npx next build" dulu.')
   process.exit(1)
 }
 
