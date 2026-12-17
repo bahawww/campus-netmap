@@ -167,6 +167,31 @@
   --ease-out: var(--motion-ease-out);
 }
 
+/* ---- F2-W3: token kontrol formulir (nilai Astryx netmap yang belum punya nama di atas) ---- */
+@theme static {
+  --color-field-border: light-dark(#D2D2D7, #424245);
+  --color-field-border-error: light-dark(#E9B9B3, #F7665C);
+  --color-field-disabled: light-dark(#F5F5F7, #1C1C1E);
+  --color-error-muted: light-dark(#D700151F, #FF453A29);
+  --color-on-error-muted: light-dark(#760005, #f5b4ab);
+  --shadow-field-focus: inset 0 0 0 2px light-dark(rgba(0, 113, 227, 0.12), rgba(10, 132, 255, 0.24));
+  /* Teks 12 px petunjuk/deskripsi field, dan 16/24 layar sentuh (Astryx menaikkan teks kontrol di coarse) */
+  --font-weight-ctl: 500;
+  --spacing-list: 5px; /* sisipan samping daftar pilihan Astryx (4 atas/bawah, 5 samping) */
+  --radius-check: 8px;
+  --text-hint: 12px;
+  --text-hint--line-height: 20px;
+  --text-coarse: 16px;
+  --text-coarse--line-height: 24px;
+  /* Blok status "menempel" di bawah kontrol: separuh tinggi kontrol (tumpang) dan separuh + 8 (padding atas) */
+  --spacing-half-sm: 14px;
+  --spacing-half-md: 16px;
+  --spacing-half-coarse: 22px;
+  --spacing-attach-sm: 22px;
+  --spacing-attach-md: 24px;
+  --spacing-attach-coarse: 30px;
+}
+
 /* Nilai mentah dan variabel bantu. Di @layer base supaya kalah oleh utilitas; nama sama dengan tokens.css. */
 @layer base {
   :root {
@@ -451,4 +476,14 @@
 /* M2 split-glide: lapisan sorotan SplitPane meluncur; baris terpilih melepas latarnya sendiri setelah lapisan terukur */
 @media screen {
   [data-glide-ready] [role=option][aria-selected=true] { background-color: transparent; }
+}
+
+/* F2-W3: kolom cari tanpa tombol hapus bawaan peramban (TextInput menggambar sendiri) */
+@layer base {
+  input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { appearance: none; }
+}
+
+/* F2-W3: opsi Selector terpilih (Radix memberi data-state=checked): isian tersier + tebal ctl, seperti Astryx */
+@layer components {
+  .nm-sel-item[data-state="checked"] { background-color: var(--fill-tertiary); font-weight: var(--font-weight-ctl); }
 }

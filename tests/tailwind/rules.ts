@@ -15,7 +15,7 @@ export const OPTICAL_ALLOW: string[] = ['p-0.5', 'gap-0.5']
 const COLOR_EXACT = new Set([
   'bg', 'surface', 'surface-2', 'fg', 'muted', 'subtle', 'ink', 'on-ink', 'hairline', 'border-strong', 'accent-fill',
   'cta', 'cta-hover', 'on-cta', 'bar', 'split', 'fill-tertiary', 'fill-secondary-btn', 'surface-accent', 'surface-error',
-  'surface-success', 'surface-warning', 'badge-neutral-bg', 'badge-neutral-fg', 'map-ground',
+  'surface-success', 'surface-warning', 'field-border', 'field-border-error', 'field-disabled', 'error-muted', 'on-error-muted', 'disabled', 'badge-neutral-bg', 'badge-neutral-fg', 'map-ground',
   // Kata kunci bukan warna, dibiarkan karena dipakai untuk transparan dan kiriman warna currentColor
   'transparent', 'current',
 ])
@@ -23,7 +23,7 @@ const COLOR_PATTERN = [/^status-[a-z0-9-]+$/, /^sev-[a-z0-9-]+$/, /^sig-[a-z0-9-
 // Skala warna bawaan Tailwind: dilarang di semua tempat (white dan black ikut)
 const PALETTE = /^(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone|white|black)(?:-\d{2,3})?$/
 // Nilai yang di prefiks warna sebenarnya bukan warna (lebar garis, sisi, gaya, tipe, perataan)
-const NON_COLOR = /^(?:\d+(?:\.\d+)?(?:px)?|[trblxyse]?(?:-\d+(?:\.\d+)?(?:px)?)?|none|solid|dashed|dotted|double|hidden|inset|offset-.+|collapse|separate|center|left|right|justify|start|end|balance|pretty|wrap|nowrap|ellipsis|clip|micro|caption|body|body-lg|secondary|title|detail|page|value|wall|xs|sm|base|lg|xl|\dxl)$/
+const NON_COLOR = /^(?:\d+(?:\.\d+)?(?:px)?|[trblxyse]?(?:-\d+(?:\.\d+)?(?:px)?)?|none|solid|dashed|dotted|double|hidden|inset|offset-.+|collapse|separate|center|left|right|justify|start|end|balance|pretty|wrap|nowrap|ellipsis|clip|micro|caption|body|body-lg|secondary|hint|coarse|title|detail|page|value|wall|xs|sm|base|lg|xl|\dxl)$/
 const COLOR_PREFIX = /^(bg|text|border|ring|fill|stroke|outline|divide)-(.+)$/
 
 // Skala tipe dan ketebalan yang dilarang (§5): hanya micro..page, body, title, figure
@@ -168,10 +168,10 @@ export const RULES: Rule[] = [
   },
   {
     id: 7,
-    title: 'aturan 7: tidak ada impor @stylexjs atau @astryxdesign di app/ dan src/ui/',
+    title: 'aturan 7: tidak ada impor @stylexjs atau @astryxdesign di app/ dan src/ui/ (app/dev/ = halaman paritas, membandingkan dengan Astryx, dikecualikan)',
     check(files) {
       const hits: string[] = []
-      for (const f of files.filter((x) => /^(?:app|src\/ui)\//.test(x.rel))) stripComments(f.src).split('\n').forEach((ln, i) => {
+      for (const f of files.filter((x) => /^(?:app|src\/ui)\//.test(x.rel) && !x.rel.startsWith('app/dev/'))) stripComments(f.src).split('\n').forEach((ln, i) => {
         const m = STYLEX.exec(ln)
         if (m) hits.push(at(f, i + 1, `impor ${m[0]} dilarang, pakai primitif sendiri`))
       })
