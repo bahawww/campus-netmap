@@ -11,6 +11,10 @@ TL;DR: `npm test` menjalankan tes unit (vitest). `npm run test:e2e` menjalankan 
 | `npm test` | vitest (`tests/**`) + cek topologi | 1-2 menit |
 | `npm run test:e2e` | Playwright (`e2e/*.spec.ts`), 2 viewport | 3-6 menit |
 
+## Unit test (vitest)
+
+`vitest.config.ts` memuat `tests/**/*.test.{ts,tsx}` dan memakai `vitest.setup.ts` (shim happy-dom untuk animasi Astryx). Tidak ada konfigurasi Vite: StyleX dikompilasi langsung oleh `@babel/core` dan `@stylexjs/babel-plugin` lewat plugin kecil di `vitest.config.ts`. Vitest tetap memakai paket `vite` sebagai peer-nya; itu bukan konfigurasi aplikasi.
+
 ## Tes E2E
 
 ### Alur yang dites
@@ -27,7 +31,7 @@ Setiap tes jalan di project `desktop` (1440 x 900) dan `mobile` (375 x 812).
 ### Cara kerja
 
 1. `playwright.config.ts` menyalakan 2 server lewat `e2e/serve.ts`: port 5191 (desktop) dan 5192 (mobile).
-2. `e2e/serve.ts` membuat folder data baru di tmp (`NETMAP_DATA`), lalu menjalankan `node server/index.ts` dengan `dist/`. Database kosong otomatis diisi seed dari `public/data` (8 gedung, 191 ruangan, 28 perangkat, 29 kabel). Folder dihapus saat server berhenti.
+2. `e2e/serve.ts` membuat folder data baru di tmp (`NETMAP_DATA`), lalu menjalankan `node server/index.ts` dengan `.next/` hasil `next build` (memeriksa `.next/BUILD_ID`). Database kosong otomatis diisi seed dari `public/data` (8 gedung, 191 ruangan, 28 perangkat, 29 kabel). Folder dihapus saat server berhenti.
 3. Admin pertama dibuat dari `E2E_USER` dan `E2E_PASS`. Bila kosong, user `e2e-admin` dengan sandi acak per run.
 4. Setiap worker login sekali lewat `POST /login`. Cookie disimpan di folder tmp, bukan di `test-results/`.
 5. Tes editor mengecek dua hal: tampilan editor dan data di server. Data server dibaca lewat API versi (`POST /api/versions` lalu `GET /api/versions/:id/data`). Karena itu daftar versi di database tes berisi banyak versi `e2e-probe`. Ini normal.
@@ -40,8 +44,8 @@ Port 5173-5177 dipakai server sungguhan (prod, beta, alpha, dll). `e2e/serve.ts`
 ```bash
 npm ci
 npx playwright install --with-deps chromium   # sekali saja
-npm run build                                 # tes memakai dist/
-npm run test:e2e                              # 2 viewport
+npm run test:e2e                              # 2 viewport; menjalankan next build dulu
+E2E_SKIP_BUILD=1 npm run test:e2e            # lewati next build bila .next/ sudah baru
 npx playwright test --project=desktop         # satu viewport
 npx playwright test e2e/editor.spec.ts --headed
 npx playwright show-report                    # buka laporan HTML terakhir
@@ -54,8 +58,9 @@ Variabel opsional:
 | `E2E_PORT_DESKTOP`, `E2E_PORT_MOBILE` | Ganti port server tes (bawaan 5191 dan 5192) |
 | `E2E_USER`, `E2E_PASS` | Akun admin pertama di database tes |
 | `E2E_KEEP_DATA=1` | Folder data tmp tidak dihapus, untuk diperiksa |
+| `E2E_SKIP_BUILD=1` | Lewati `next build` di awal run (`.next/` harus sudah ada dan baru) |
 
-Setelah mengubah kode `src/` atau `server/`, jalankan `npm run build` lagi sebelum tes E2E.
+Tes E2E memakai `.next/`. `playwright.config.ts` menjalankan `next build` sekali per run; `E2E_SKIP_BUILD=1` melewatinya. Jangan pakai `E2E_SKIP_BUILD=1` setelah mengubah kode `src/`, `app/`, atau `server/`, karena tes akan memakai build lama.
 
 ### Kalau tes gagal
 
@@ -85,8 +90,8 @@ File `.github/workflows/ci.yml`. Jalan di setiap PR, push ke `main`, `beta`, `al
 
 | Job | Langkah |
 |---|---|
-| `check` | `npm ci`, typecheck, lint, vitest, build |
-| `e2e` | `npm ci`, pasang Chromium (cache per versi Playwright), build, `npx playwright test`. Bila gagal: unggah laporan, trace, dan screenshot (simpan 14 hari). |
+| `check` | `npm ci`, typecheck, lint, vitest, `npx next build` |
+| `e2e` | `npm ci`, pasang Chromium (cache per versi Playwright), `npx next build`, `npx playwright test` dengan `E2E_SKIP_BUILD=1`. Bila gagal: unggah laporan, trace, dan screenshot (simpan 14 hari). |
 | `docker` | `docker build`, jalankan container, cek `/healthz` |
 
 Push baru ke branch yang sama membatalkan run lama.

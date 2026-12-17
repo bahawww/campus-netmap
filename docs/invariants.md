@@ -565,7 +565,7 @@ Uji di `tests/regress.test.ts` (tahap 1), `tests/regress2.test.ts` (statis/murni
 | `13a280c` | tombol Urungkan toast tak membatalkan edit lain | TERUJI |
 | `081475f` | salinan lantai selisih cm = satu tangga lurus (properti); lajur berdampingan tetap U | TERUJI |
 | `81d712c` | nudge tidak menggeser perangkat dalam ruangan dua kali; `importAll` normalisasi sudah dicakup `floorOps.prop.test.ts` | TERUJI |
-| `81d712c` | crash Origin `/collab` (`vite.config.ts`) dan penjaga gedung kosong (`App.tsx`, JSX) | **tidak diuji** (server dev / JSX tanpa setup render) |
+| `81d712c` | crash Origin `/collab` (`vite.config.ts`, sejarah; kini di `server/index.ts`) dan penjaga gedung kosong (`App.tsx`, JSX) | **tidak diuji** (server dev / JSX tanpa setup render) |
 | `b8fd241` | `{!!a.suppressed && ...}` di `AlarmDetail` (tidak diekspor, JSX) | TERUJI di `render.test.tsx` (tahap 2) |
 | `12cdf63` | putar peta 90° ada di `useMemo` dalam `MapPanel.tsx` | TERUJI di `render.test.tsx` lewat `campusBearing` (tahap 2) |
 | `ba29861` | `refreshMetrics` coba lagi tiap 5 dtk, satu timer, berhenti saat sukses | TERUJI |
@@ -576,7 +576,7 @@ Uji di `tests/regress.test.ts` (tahap 1), `tests/regress2.test.ts` (statis/murni
 
 Dependensi dev baru, versi dipin: `happy-dom@21.0.4`, `@testing-library/react@16.3.2`, `@testing-library/dom@10.4.1`. `vitest.config.ts` kini juga menyertakan `*.test.tsx`. Semua uji di bawah **diverifikasi merah** dengan membalik baris perbaikannya (bukan seluruh commit), lalu hijau.
 
-Perubahan kode produksi (tanpa perubahan perilaku): `campusBearing` diekstrak dan diekspor di `src/pages/MapPanel.tsx`; `voidRingsOf`/`belowRoomsOf` diekstrak ke `src/editorLayers.ts` dan dipanggil dari `MapView.tsx`.
+Perubahan kode produksi (tanpa perubahan perilaku): `campusBearing` diekstrak dan diekspor di `src/screens/MapPanel.tsx` (dulu `src/pages/`); `voidRingsOf`/`belowRoomsOf` diekstrak ke `src/editorLayers.ts` dan dipanggil dari `MapView.tsx`.
 
 | Commit | Uji | Status |
 |---|---|---|

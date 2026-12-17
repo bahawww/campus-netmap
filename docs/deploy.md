@@ -2,6 +2,15 @@
 
 TL;DR: deploy hanya manual lewat GitHub Actions: tab Actions, pilih **Deploy (manual)**, klik **Run workflow**. Workflow masuk ke VPS lewat SSH, membuat backup, mengganti container, lalu mengecek `/healthz`. Bila health gagal, container lama otomatis dinyalakan lagi. Alamat VPS dan kunci SSH hanya disimpan di GitHub Secrets.
 
+## Isi image
+
+Image dibangun dari `Dockerfile` dan memakai `next build` (lewat `npx next build`, sama dengan skrip `build`):
+
+- Stage build: `npm ci`, lalu `next build` menghasilkan `.next/`. `.next/cache` dibuang sebelum disalin ke stage run.
+- Stage run: dependency runtime saja (paket UI, SWC, sharp, dan playwright dihapus dari `node_modules`), `.next/` tanpa cache, `server/`, `public/`, dan `scripts/probe.mjs` serta `scripts/stair-data-fix.mjs`.
+- `next.config.ts` tidak ikut ke runtime. Config `.ts` memaksa SWC, dan binernya sengaja tidak dibawa ke image. Alasan dan batasannya ada di komentar `Dockerfile`.
+- `/app/.next` dimiliki user `node`, karena Next menulis cache prerender di sana saat runtime.
+
 ## Sebelum deploy pertama
 
 ### 1. Isi GitHub Secrets

@@ -173,7 +173,7 @@ Setiap berkas: baris impor, lalu jumlah pemanggilan API di berkas itu. Tiap berk
 - [ ] `tests/stylex.test.tsx` — impor baris 2; create 1, props 1, keyframes 0, defineVars 0, defineConsts 0, StyleXStyles 0
 - [ ] `tests/stylexHouse.test.tsx` — impor baris 4; create 1, props 0, keyframes 0, defineVars 0, defineConsts 0, StyleXStyles 0
 - [ ] `tests/twinStylex.test.tsx` — impor baris 4; create 1, props 2, keyframes 0, defineVars 0, defineConsts 0, StyleXStyles 0
-- [ ] `vite.config.ts` — impor baris 1; create 0, props 0, keyframes 0, defineVars 0, defineConsts 0, StyleXStyles 0
+- [x] `vite.config.ts` — impor baris 1; create 0, props 0, keyframes 0, defineVars 0, defineConsts 0, StyleXStyles 0
 - [ ] `vitest.config.ts` — impor baris 1; create 0, props 0, keyframes 0, defineVars 0, defineConsts 0, StyleXStyles 0
 
 Berkas yang hanya memakai API StyleX tanpa impor (ditangani di D1):
@@ -604,71 +604,71 @@ Pemeriksaan: tidak ada perintah `astryx` di `scripts/`, `e2e/`, `.github/`, atau
 
 ### C1. Konfigurasi, entri, dan tipe
 
-- [ ] `vite.config.ts` — 43 baris. Hapus seluruh berkas. Plugin server pindah ke handler Next (lihat C3)
-- [ ] `index.html` — 18 baris; entri Vite `<script type="module" src="/src/main.tsx">` di L16. Digantikan `app/layout.tsx` (PLAN Fase 1). Skrip tema inline di L9 dipindah ke layout
-- [ ] `tsconfig.app.json` — L7: `"types": ["vite/client"]`. Hapus entri
+- [x] `vite.config.ts` — 43 baris. Hapus seluruh berkas. Plugin server pindah ke handler Next (lihat C3)
+- [x] `index.html` — 18 baris; entri Vite `<script type="module" src="/src/main.tsx">` di L16. Digantikan `app/layout.tsx` (PLAN Fase 1). Skrip tema inline di L9 dipindah ke layout
+- [x] `tsconfig.app.json` — L7: `"types": ["vite/client"]`. Hapus entri
 - [ ] `tsconfig.node.json` — L22: `include` memuat `vite.config.ts`. Hapus; `stylex.options.ts` juga (A2)
 - [ ] `vitest.config.ts` — konfigurasi `vitest/config` tidak mengimpor `vite.config.ts` (verifikasi saat inventaris). Setelah plugin StyleX dihapus, berkas ini berdiri sendiri
 - [ ] `vitest.setup.ts` — L1: komentar Astryx (`finished` animasi SegmentedControl). Ganti komentar setelah Astryx dicabut
-- [ ] `vite-env.d.ts` — tidak ada berkas ini (diverifikasi). Tidak ada tindakan
+- [x] `vite-env.d.ts` — tidak ada berkas ini (diverifikasi). Tidak ada tindakan
 
 ### C2. `import.meta` dan impor khusus Vite di `src/`
 
-- [ ] `src/plan.ts` — `import.meta.env.BASE_URL` L11, 70 menjadi jalur absolut `/`
-- [ ] `src/dataStore.ts` — `import.meta.env.BASE_URL` L100 menjadi `/data/...`
-- [ ] `src/App.tsx` — `import.meta.env.DEV` L41 menjadi `process.env.NODE_ENV` (atau dihapus bersama AstryxSmoke)
-- [ ] `src/maplibreWorker.ts` — `?url` pada impor L2 (`maplibre-gl/dist/maplibre-gl-worker.mjs?url`). Ganti ke `new URL(..., import.meta.url)` atau aset `public/` (diputuskan Fase 1)
-- [ ] `(tidak ada)` — `import.meta.glob`, `import.meta.hot`, `?raw`, `?inline`, `?worker` tidak dipakai (diverifikasi: nol hasil)
+- [x] `src/plan.ts` — `import.meta.env.BASE_URL` L11, 70 menjadi jalur absolut `/`
+- [x] `src/dataStore.ts` — `import.meta.env.BASE_URL` L100 menjadi `/data/...`
+- [x] `src/App.tsx` — `import.meta.env.DEV` L41 menjadi `process.env.NODE_ENV` (atau dihapus bersama AstryxSmoke)
+- [x] `src/maplibreWorker.ts` — `?url` pada impor L2 (`maplibre-gl/dist/maplibre-gl-worker.mjs?url`). Ganti ke `new URL(..., import.meta.url)` atau aset `public/` (diputuskan Fase 1)
+- [x] `(tidak ada)` — `import.meta.glob`, `import.meta.hot`, `?raw`, `?inline`, `?worker` tidak dipakai (diverifikasi: nol hasil)
 
 ### C3. Kode server dan dev/preview yang bergantung pada Vite
 
-- [ ] `server/assets.ts:12` — previewOnly: true,
+- [x] `server/assets.ts:12` — previewOnly: true,
 - [ ] `server/collab.ts:71` — if (!req.url?.startsWith('/collab')) return // sisanya (HMR Vite) bukan urusan kita
 - [ ] `server/db.ts:54` — // Satu koneksi per proses, juga saat Vite me-restart server (modul config dimuat ulang, globalThis tetap)
-- [ ] `server/host.ts:4` — // Kontrak antara plugin server dan host-nya. Host = server mandiri (server/index.ts) atau server Vite saat dev/preview
-- [ ] `server/host.ts:5` — // (vite.config.ts mengadaptasi). Hanya bagian ini yang boleh dipakai plugin, jadi kode server tidak bergantung pada tipe Vite
-- [ ] `server/host.ts:28` — previewOnly?: boolean // hanya untuk produksi (mis. aset hasil build); tidak dipasang di Vite dev
-- [ ] `server/index.ts:1` — // Server produksi mandiri (tanpa Vite): node server/index.ts
-- [ ] `server/index.ts:16` — // Middleware ala connect (yang dipakai Vite): use(fn) atau use('/awalan', fn); awalan dibuang dari req.url seperti connect
+- [x] `server/host.ts:4` — // Kontrak antara plugin server dan host-nya. Host = server mandiri (server/index.ts) atau server Vite saat dev/preview
+- [x] `server/host.ts:5` — // (vite.config.ts mengadaptasi). Hanya bagian ini yang boleh dipakai plugin, jadi kode server tidak bergantung pada tipe Vite
+- [x] `server/host.ts:28` — previewOnly?: boolean // hanya untuk produksi (mis. aset hasil build); tidak dipasang di Vite dev
+- [ ] — // Server produksi mandiri (tanpa Vite): node server/index.ts
+- [x] `server/index.ts:16` — // Middleware ala connect (yang dipakai Vite): use(fn) atau use('/awalan', fn); awalan dibuang dari req.url seperti connect
 - [ ] `server/plugins.ts:24` — // Dipakai oleh vite.config.ts (dev) dan server/index.ts (produksi, tanpa Vite).
-- [ ] `src/router.ts:7` — // Server sudah menyajikan index.html untuk semua jalur tanpa ekstensi (server/assets.ts, vite preview).
+- [x] `src/router.ts:7` — // Server sudah menyajikan index.html untuk semua jalur tanpa ekstensi (server/assets.ts, vite preview).
 - [ ] `tests/hygiene.test.ts:10` — it('tidak ada kode server yang mengimpor dari vite (kontrak host = server/host.ts)', () => {
 - [ ] `tests/hygiene.test.ts:11` — expect(files.filter(([, s]) => /from 'vite'/.test(s)).map(([f]) => f)).toEqual([])
-- [ ] `tests/noTailwind.test.ts:30` — expect(readFileSync(join(ROOT, 'vite.config.ts'), 'utf8')).not.toMatch(/tailwind/i)
+- [x] `tests/noTailwind.test.ts:30` — expect(readFileSync(join(ROOT, 'vite.config.ts'), 'utf8')).not.toMatch(/tailwind/i)
 
-- [ ] `server/assets.ts` — 48 baris: `previewOnly: true`, middleware `/assets` yang membaca `dist/assets` dan gzip, dan `staticFiles` untuk `dist/`. Ganti dengan handler Next di lapisan terakhir (PLAN Fase 0). Halaman login server `server/auth.ts` tetap
-- [ ] `server/index.ts` — `staticFiles(resolve(root, 'dist'))` L28, 58; `config.build.outDir: 'dist'` L58; `assets()` dipasang L60; `host.config` untuk Vite. Ganti: `next({ dev }).getRequestHandler()` sebagai lapisan terakhir
-- [ ] `server/host.ts` — kontrak `ServerHost`: field `previewOnly` (L28); komentar yang menyebut Vite L4, 5, 28. Hapus `previewOnly`; kontrak `middlewares`/`httpServer`/`config` boleh tetap
+- [x] `server/assets.ts` — 48 baris: `previewOnly: true`, middleware `/assets` yang membaca `dist/assets` dan gzip, dan `staticFiles` untuk `dist/`. Ganti dengan handler Next di lapisan terakhir (PLAN Fase 0). Halaman login server `server/auth.ts` tetap
+- [x] `server/index.ts` — `staticFiles(resolve(root, 'dist'))` L28, 58; `config.build.outDir: 'dist'` L58; `assets()` dipasang L60; `host.config` untuk Vite. Ganti: `next({ dev }).getRequestHandler()` sebagai lapisan terakhir
+- [x] `server/host.ts` — kontrak `ServerHost`: field `previewOnly` (L28); komentar yang menyebut Vite L4, 5, 28. Hapus `previewOnly`; kontrak `middlewares`/`httpServer`/`config` boleh tetap
 - [ ] `server/collab.ts` — L71: komentar "sisanya (HMR Vite)". Ganti ke "HMR Next" bila upgrade HMR diteruskan (PLAN Fase 0)
 - [ ] `server/db.ts` — L54: komentar "saat Vite me-restart server". Ganti ke kalimat tanpa Vite
 - [ ] `server/plugins.ts` — L24: komentar "dipakai oleh vite.config.ts (dev)". Hapus rujukan
 
 Penanda dist/ (keluaran build Vite) di luar server:
 
-- [ ] `Dockerfile:9` — RUN npm run build
-- [ ] `Dockerfile:17` — COPY --from=build /app/dist ./dist
+- [x] `Dockerfile:9` — RUN npm run build
+- [x] `Dockerfile:17` — COPY --from=build /app/dist ./dist
 - [ ] `.gitignore:11` — dist
 - [ ] `.gitignore:12` — dist-ssr
-- [ ] `.dockerignore:2` — dist
-- [ ] `e2e/serve.ts:2` — // Membuat folder data sementara (NETMAP_DATA), menjalankan server produksi (node server/index.ts) dengan dist/ yang sudah dibangun,
-- [ ] `e2e/serve.ts:24` — if (!existsSync(join(root, 'dist', 'index.html'))) {
-- [ ] `e2e/serve.ts:25` — console.error('e2e/serve.ts: dist/ belum ada. Jalankan "npm run build" dulu.')
-- [ ] `.github/workflows/ci.yml:31` — - run: npm run build
-- [ ] `.github/workflows/ci.yml:59` — - run: npm run build
-- [ ] `src/router.ts:7` — // Server sudah menyajikan index.html untuk semua jalur tanpa ekstensi (server/assets.ts, vite preview).
+- [ ]
+- [x] `e2e/serve.ts:2` — // Membuat folder data sementara (NETMAP_DATA), menjalankan server produksi (node server/index.ts) dengan dist/ yang sudah dibangun,
+- [x] `e2e/serve.ts:24` — if (!existsSync(join(root, 'dist', 'index.html'))) {
+- [x] `e2e/serve.ts:25` — console.error('e2e/serve.ts: dist/ belum ada. Jalankan "npm run build" dulu.')
+- [x] `.github/workflows/ci.yml:31` — - run: npm run build
+- [x] `.github/workflows/ci.yml:59` — - run: npm run build
+- [x] `src/router.ts:7` — // Server sudah menyajikan index.html untuk semua jalur tanpa ekstensi (server/assets.ts, vite preview).
 
 ### C4. Skrip, Docker, dan CI
 
-- [ ] `package.json:7` — "dev": "vite", — ganti atau hapus sesuai E
-- [ ] `package.json:8` — "build": "tsc -b && vite build", — ganti atau hapus sesuai E
-- [ ] `package.json:15` — "preview": "vite preview", — ganti atau hapus sesuai E
-- [ ] `package.json:16` — "serve": "vite build && vite preview" — ganti atau hapus sesuai E
-- [ ] `Dockerfile` — L9: `RUN npm run build` di stage build; ganti ke `next build`. L17: `COPY --from=build /app/dist ./dist` jadi `.next/`, `public/`, `server/`, `scripts/`, `src/`, `app/` sesuai PLAN Fase 1 (point 5)
-- [ ] `.gitignore` — L11, 12: tambah `.next/` (dist boleh dihapus setelah tidak ada yang membuatnya)
-- [ ] `.dockerignore` — L2: tambah `.next`
-- [ ] `.github/workflows/ci.yml` — L31, 59: `npm run build` (dua tempat). Nama skrip tetap; isi jadi `next build`
-- [ ] `playwright.config.ts` — webServer memanggil `node e2e/serve.ts`, tidak memanggil Vite langsung. Tidak berubah selain perilaku `e2e/serve.ts` di bawah
-- [ ] `e2e/serve.ts` — L2, 24, 25: cek `dist/index.html` dan pesan "Jalankan npm run build". Ganti ke `.next/` (BUILD_ID) sesuai build Next
+- [x] `package.json:7` — "dev": "vite", — ganti atau hapus sesuai E
+- [x] `package.json:8` — "build": "tsc -b && vite build", — ganti atau hapus sesuai E
+- [x] `package.json:15` — "preview": "vite preview", — ganti atau hapus sesuai E
+- [x] `package.json:16` — "serve": "vite build && vite preview" — ganti atau hapus sesuai E
+- [x] `Dockerfile` — L9: `RUN npm run build` di stage build; ganti ke `next build`. L17: `COPY --from=build /app/dist ./dist` jadi `.next/`, `public/`, `server/`, `scripts/`, `src/`, `app/` sesuai PLAN Fase 1 (point 5)
+- [x] `.gitignore` — L11, 12: tambah `.next/` (dist boleh dihapus setelah tidak ada yang membuatnya)
+- [x] `.dockerignore` — L2: tambah `.next`
+- [x] `.github/workflows/ci.yml` — L31, 59: `npm run build` (dua tempat). Nama skrip tetap; isi jadi `next build`
+- [x] `playwright.config.ts` — webServer memanggil `node e2e/serve.ts`, tidak memanggil Vite langsung. Tidak berubah selain perilaku `e2e/serve.ts` di bawah
+- [x] `e2e/serve.ts` — L2, 24, 25: cek `dist/index.html` dan pesan "Jalankan npm run build". Ganti ke `.next/` (BUILD_ID) sesuai build Next
 - [ ] `scripts/ui-gate.sh` — tidak ada rujukan Vite. L34, 36: pengecualian `^src/(themes/[^:]*|...)` dan komentar `themes/` harus dihapus setelah folder tema dicabut
 - [ ] `scripts/ui-gate.mjs` — dicek: tidak ada rujukan Vite. Tidak ada tindakan kecuali ada rujukan `src/themes/` (diverifikasi saat inventaris)
 
@@ -742,26 +742,26 @@ Hapus (dependencies):
 Hapus (devDependencies):
 
 - [ ] `package.json` — `@astryxdesign/cli` L38
-- [ ] `package.json` — `@stylexjs/unplugin` L40
-- [ ] `package.json` — `@vitejs/plugin-react` L49
-- [ ] `package.json` — `unplugin` L63
-- [ ] `package.json` — `vite` L65
+- [x] `package.json` — `@stylexjs/unplugin` L40
+- [x] `package.json` — `@vitejs/plugin-react` L49
+- [x] `package.json` — `unplugin` L63
+- [x] `package.json` — `vite` L65
 
 Pindah ke dependencies (untuk Next, dibutuhkan saat runtime):
 Tambahkan `next` (versi stabil saat Fase 0) ke dependencies. Belum ada di `package.json`.
 
 
-- [ ] `package.json` — `react` L58 dari devDependencies ke dependencies
-- [ ] `package.json` — `react-dom` L59 dari devDependencies ke dependencies
+- [x] `package.json` — `react` L58 dari devDependencies ke dependencies
+- [x] `package.json` — `react-dom` L59 dari devDependencies ke dependencies
 
 Pertahankan (dicek, tidak ada tindakan): `@types/react`, `@types/react-dom`, `typescript`, `vitest`, `happy-dom`, `@testing-library/*`, `oxlint`, `@playwright/test`.
 
 Skrip:
 
-- [ ] `package.json` — `dev` L7: ganti ke `next dev`
-- [ ] `package.json` — `build` L8: `tsc -b && vite build` ganti ke `next build` (tetap `tsc` jika diperlukan)
-- [ ] `package.json` — `preview` L15: hapus, atau `next start`
-- [ ] `package.json` — `serve` L16: `vite build && vite preview` hapus atau ganti `next build && next start`
+- [x] `package.json` — `dev` L7: ganti ke `next dev`
+- [x] `package.json` — `build` L8: `tsc -b && vite build` ganti ke `next build` (tetap `tsc` jika diperlukan)
+- [x] `package.json` — `preview` L15: hapus, atau `next start`
+- [x] `package.json` — `serve` L16: `vite build && vite preview` hapus atau ganti `next build && next start`
 - [ ] `package.json` — `start` L9: `node server/index.ts` tetap (server kustom)
 - [ ] `package.json` — `test:visual` L13: pakai `scripts/ui-gate.sh`; tetap
 
@@ -788,25 +788,25 @@ Setiap baris yang menyebut StyleX, Astryx, atau Vite (sebagai alat, bukan kata b
 - [ ] `AGENTS.md:33` — 'astryx help' lists every command. Key ones beyond the workflow:
 - [ ] `AGENTS.md:36` — docs <topic>       getting-started, principles, tokens, theme … ('astryx docs' lists all)
 - [ ] `AGENTS.md:40` — To remove this block, run 'astryx init --remove-agents', which removes it from the agent files at the project root and in the folder you run it in; from any other file i…
-- [ ] `README.md:8` — - React + TypeScript + Vite
+- [x] `README.md:8` — - React + TypeScript + Vite
 - [ ] `docs/UPGRADE-PLAN.md:11` — \| Runtime \| Server = plugin Vite yang dijalankan lewat 'vite preview'. Container menjalankan 'npm ci && vite build' setiap start. \| Start lambat, butuh internet saat …
 - [ ] `docs/UPGRADE-PLAN.md:42` — - GitHub Actions: 'tsc -p tsconfig.app.json', 'tsc -p tsconfig.node.json', 'oxlint', 'vitest run', 'vite build'.
 - [ ] `docs/UPGRADE-PLAN.md:50` — - Ubah tiap plugin menjadi fungsi 'install(app, httpServer, cfg)'. Plugin Vite tinggal pembungkus tipis supaya 'npm run dev' tetap jalan.
 - [ ] `docs/UPGRADE-PLAN.md:52` — - 'Dockerfile' multi-stage: stage build ('npm ci', 'vite build'), stage run ('node:22-alpine', hanya dependency runtime, user non-root). Data di volume '/data', bukan bi…
 - [ ] `docs/UPGRADE-PLAN.md:58` — Risiko: perilaku 'vite preview' yang diandalkan diam-diam (gzip, header cache). Mitigasi: bandingkan header respons lama dan baru dengan 'curl -I' untuk setiap jalur.
 - [ ] `docs/UPGRADE-PLAN.md:153` — \| 1 \| Selesai \| Plugin tetap memakai antarmuka plugin Vite; 'server/index.ts' menyediakan host pengganti (lebih sedikit perubahan daripada refaktor 'install()'). Imag…
-- [ ] `docs/architecture.md:9` — Produksi berjalan sebagai **satu proses Node mandiri** ('node server/index.ts', tanpa Vite) di dalam image Docker. Proses itu menyajikan front-end hasil build ('dist/') …
-- [ ] `docs/architecture.md:47` — \| UI \| React 19, TypeScript, Vite \|
-- [ ] `docs/architecture.md:96` — Pengembangan: 'npm run dev' (Vite + plugin yang sama, data di './.netmap-data').
-- [ ] `docs/architecture.md:105` — plugins.ts       daftar plugin server, dipakai index.ts dan vite.config.ts
-- [ ] `docs/architecture.md:184` — Urutan di 'server/plugins.ts': auth, collab, monitor, versions, plans, backup. Setiap plugin adalah 'ServerPlugin' ('server/host.ts'): 'install(host)' hanya memakai 'mid…
+- [x] `docs/architecture.md:9` — Produksi berjalan sebagai **satu proses Node mandiri** ('node server/index.ts', tanpa Vite) di dalam image Docker. Proses itu menyajikan front-end hasil build ('dist/') …
+- [x] `docs/architecture.md:47` — \| UI \| React 19, TypeScript, Vite \|
+- [x] `docs/architecture.md:96` — Pengembangan: 'npm run dev' (Vite + plugin yang sama, data di './.netmap-data').
+- [x] `docs/architecture.md:105` — plugins.ts       daftar plugin server, dipakai index.ts dan vite.config.ts
+- [ ] — Urutan di 'server/plugins.ts': auth, collab, monitor, versions, plans, backup. Setiap plugin adalah 'ServerPlugin' ('server/host.ts'): 'install(host)' hanya memakai 'mid…
 - [ ] `docs/architecture.md:187` — Satu-satunya pintu ke 'yjs' dan util server 'y-websocket' 2.x ('bin/utils'; versi 3 tidak punya, karena itu 'package.json' mengunci '^2'). Saat start server menolak jala…
-- [ ] `docs/architecture.md:273` — npm run dev                         # pengembangan (Vite + plugin server)
+- [x] `docs/architecture.md:273` — npm run dev                         # pengembangan (Vite + plugin server)
 - [ ] `docs/design-rules.md:36` — - Semua pesan inline (peringatan, galat, info, sukses) memakai 'Notice' ('src/components/Notice.tsx'). 'Banner' Astryx tidak dipakai.
-- [ ] `docs/design-tokens.md:3` — Satu sumber: tema Astryx **netmap** ('themes/netmap/', hasil build di 'src/themes/netmap/', jangan diedit tangan). Satu biru: '#2B4FD6'.
+- [ ] — Satu sumber: tema Astryx **netmap** ('themes/netmap/', hasil build di 'src/themes/netmap/', jangan diedit tangan). Satu biru: '#2B4FD6'.
 - [ ] `docs/design-tokens.md:9` — \| Gaya baru \| StyleX ('stylex.create' + token '@astryxdesign/core/theme/tokens.stylex' + 'src/styles/app.stylex.ts'), dipasang lewat 'xstyle' atau 'stylex.props' \|
 - [ ] `docs/design-tokens.md:15` — Urutan cascade layer: 'src/layers.css' ('stylex' di atas Astryx, di bawah utility Tailwind).
-- [ ] `docs/invariants.md:568` — \| '81d712c' \| crash Origin '/collab' ('vite.config.ts') dan penjaga gedung kosong ('App.tsx', JSX) \| **tidak diuji** (server dev / JSX tanpa setup render) \|
+- [ ] — \| '81d712c' \| crash Origin '/collab' ('vite.config.ts') dan penjaga gedung kosong ('App.tsx', JSX) \| **tidak diuji** (server dev / JSX tanpa setup render) \|
 - [ ] `docs/ui-audit.md:15` — > Note: 'localhost:5174' runs Vite dev server, so unbundled module transforms inflate JS bootup/unused JS compared to 'npm run build'. Post-redesign Lighthouse will be m…
 - [ ] `docs/ui-audit.md:22` — ### Baseline Production Bundle ('npm run build' — Vite 8.3.4, 1.03s)
 - [ ] `docs/ui-picks-x.md:4` — - Tema Astryx netmap jadi satu-satunya sumber token; '--fw-*' dihapus. Biru tunggal '#2B4FD6' (halaman login server ikut warna, layout tetap).

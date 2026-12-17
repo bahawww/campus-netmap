@@ -6,7 +6,7 @@ Dokumen ini menjelaskan bagaimana aplikasi tersusun: proses yang berjalan, alur 
 
 campus-netmap adalah peta indoor jaringan kampus: gedung → lantai → ruangan → perangkat → kabel. Aplikasi bisa diedit bersama-sama secara realtime, memantau status perangkat, dan membuat laporan.
 
-Produksi berjalan sebagai **satu proses Node mandiri** (`node server/index.ts`, tanpa Vite) di dalam image Docker. Proses itu menyajikan front-end hasil build (`dist/`) dan menjalankan plugin server: auth, kolaborasi, pemantau, versi, denah, backup. Semua data server ada di **satu file SQLite** (`netmap.db`). Saat pengembangan, plugin yang sama dipasang di Vite dev server.
+Produksi berjalan sebagai **satu proses Node mandiri** (`node server/index.ts`) di dalam image Docker. Proses itu menjalankan plugin server: auth, kolaborasi, pemantau, versi, denah, backup. Permintaan yang tidak ditangani plugin (halaman, `/_next/*`, `public/`) diteruskan ke **Next.js 16** sebagai handler terakhir; klien dibangun oleh `next build` ke `.next/`. Semua data server ada di **satu file SQLite** (`netmap.db`). Saat pengembangan, `npm run dev` menjalankan proses yang sama dalam mode dev Next (HMR).
 
 ```mermaid
 flowchart LR
@@ -44,12 +44,12 @@ flowchart LR
 
 | Lapisan | Pilihan |
 |---|---|
-| UI | React 19, TypeScript, Vite |
+| UI | React 19, TypeScript, Next.js 16 (App Router, Turbopack). Gaya: StyleX + Astryx; Tailwind v4 disiapkan di `app/globals.css`, belum diimpor (Fase 2) |
 | Peta | MapLibre GL JS via `react-map-gl/maplibre`, basemap vektor OpenFreeMap |
 | State UI | Zustand |
 | Kolaborasi | Yjs (CRDT) + `y-websocket` (util server dipasang di `server/collab.ts`) |
-| Server | Node 22 `node:http` + `node:sqlite`, TypeScript dijalankan langsung (type stripping), tanpa framework |
-| Tes | `vitest` (unit, validator, integrasi server) |
+| Server | Node 22 `node:http` + `node:sqlite`, TypeScript dijalankan langsung (type stripping). Tanpa framework server; Next.js hanya sebagai handler terakhir |
+| Tes | `vitest` (unit, validator, integrasi server). StyleX dikompilasi plugin Babel langsung di `vitest.config.ts`, tanpa konfigurasi Vite |
 | Graf / analisis | `graphology`, `graphology-shortest-path` |
 | Pohon topologi | `@xyflow/react` untuk menggambar; susunan pohon ditulis sendiri di `src/topology/tree.ts` + `tidy.ts` |
 | Laporan | `jspdf`, `jspdf-autotable`, `write-excel-file`, `uqr` untuk label QR (dimuat saat dibutuhkan) |
@@ -58,7 +58,9 @@ Geometri (snap, offset, putar, titik-dalam-poligon, dsb.) ditulis sendiri di `sr
 
 ## 2a. Deployment
 
-Image dibuat dari `Dockerfile` (multi-stage): stage build menjalankan `npm ci` + `npm run build`, stage run hanya berisi `dist/`, `server/`, `public/data/` (seed), dan dependency runtime (`yjs`, `y-websocket`, `ws`). Container berjalan sebagai user `node`, start tanpa internet, dan punya healthcheck `GET /healthz`. RAM terukur ±30–40 MB.
+Image dibuat dari `Dockerfile` (multi-stage). Stage build menjalankan `npm ci`, lalu `npx next build` (menghasilkan `.next/`); `.next/cache` dibuang sebelum disalin. Stage run (`node:22-alpine`) hanya berisi dependency runtime yang sudah dirampingkan, `.next/` tanpa cache, `server/`, `public/` (seed `public/data/`), dan dua skrip di `scripts/`. Container berjalan sebagai user `node`, start tanpa internet, dan punya healthcheck `GET /healthz`.
+
+`next.config.ts` tidak ikut ke runtime. Config `.ts` memaksa Next memuat SWC, yang binernya (~100 MB per libc) sengaja dibuang dari image; tanpa file config, `next()` memakai default. Akibatnya `allowedDevOrigins` hanya berpengaruh di dev lokal. Alasan lengkap ada di komentar `Dockerfile`.
 
 ```bash
 docker build -t campus-netmap:beta .
@@ -93,16 +95,16 @@ Isi folder data: `netmap.db` (+ `-wal`, `-shm`), `plans/` (gambar denah), `backu
 
 Database kosong diisi dari `public/data/*` saat start pertama. Setelah itu server tidak menulis ke `public/data`.
 
-Pengembangan: `npm run dev` (Vite + plugin yang sama, data di `./.netmap-data`).
+Pengembangan: `npm run dev` (`node server/index.ts` dalam mode dev Next, plugin yang sama, data di `./.netmap-data`). Lihat [README](../README.md) untuk Node 22 dan `allowedDevOrigins`.
 
 ## 3. Struktur direktori
 
 ```
 server/            kode server (Node 22, TypeScript dijalankan langsung)
-  index.ts         server produksi mandiri (node:http + middleware ala connect)
+  index.ts         server mandiri (node:http + middleware ala connect); Next.js sebagai handler terakhir
   host.ts          kontrak plugin ↔ host (ServerHost, ServerPlugin)
   y.ts             satu-satunya pintu ke yjs / y-websocket + pengaman saat start
-  plugins.ts       daftar plugin server, dipakai index.ts dan vite.config.ts
+  plugins.ts       daftar plugin server, dipakai index.ts
   db.ts            SQLite (node:sqlite), skema & migrasi
   doc.ts           Y.Doc 'netmap' ↔ tabel ydoc_updates, seed, replaceAll
   kinds.ts         jenis entitas & kunci id
@@ -114,13 +116,18 @@ server/            kode server (Node 22, TypeScript dijalankan langsung)
   versions.ts      snapshot data + /api/versions
   plans.ts         gambar denah latar /api/plans
   backup.ts        backup harian VACUUM INTO
-  assets.ts        aset gzip + file statis dist/
   cli.ts           export / import / user / backup
 scripts/probe.mjs  probe untuk mesin di LAN kampus
 tests/             vitest: modul murni, validator, integrasi server
 public/data/       seed untuk database kosong (tidak ditulis server)
+app/                         Next.js App Router
+  layout.tsx                 kerangka HTML, skrip tema awal, CSS WebMCP
+  globals.ts, globals.css    impor CSS global; globals.css = tema Tailwind v4 (belum diimpor)
+  [[...slug]]/page.tsx       rute catch-all, force-dynamic
+  [[...slug]]/client.tsx     memuat App client-only (theme dulu, lalu App)
 src/
-  main.tsx, App.tsx          titik masuk, tab Peta/Topologi, deep link /d/<id>
+  App.tsx                    UI utama, tab Peta/Topologi, deep link /d/<id>
+  screens/                   halaman per tab (dulu src/pages/)
   types.ts                   tipe data domain
   geo.ts                     geometri murni (tanpa state)
   links.ts                   panjang & cakupan kabel (lantai / antar lantai / backbone)
@@ -181,7 +188,7 @@ Validasi (`server/validate.ts`): setiap transaksi yang datang dari koneksi WebSo
 
 ## 6. Plugin sisi server
 
-Urutan di `server/plugins.ts`: auth, collab, monitor, versions, plans, backup. Setiap plugin adalah `ServerPlugin` (`server/host.ts`): `install(host)` hanya memakai `middlewares`, `httpServer` (event `upgrade`, `close`), dan `config`. `server/index.ts` menyediakan host itu; `vite.config.ts` mengadaptasi server Vite dev/preview lewat `toVite`. Kode server tidak mengimpor apa pun dari `vite`, dan compiler memeriksa kedua host.
+Urutan di `server/plugins.ts`: auth, collab, monitor, versions, plans, backup. Setiap plugin adalah `ServerPlugin` (`server/host.ts`): `install(host)` hanya memakai `middlewares`, `httpServer` (event `upgrade`, `close`), dan `config`. `server/index.ts` menyediakan host itu, lalu meneruskan permintaan yang tidak ditangani plugin ke Next.js. Kode server tidak mengimpor paket `vite` (dijaga `tests/hygiene.test.ts`).
 
 ### Ketergantungan pada y-websocket (`server/y.ts`)
 Satu-satunya pintu ke `yjs` dan util server `y-websocket` 2.x (`bin/utils`; versi 3 tidak punya, karena itu `package.json` mengunci `^2`). Saat start server menolak jalan bila: `YPERSISTENCE` diisi (persistensi util menghancurkan dokumen saat klien terakhir putus), `GC=false`/`0`, util punya persistensi aktif, atau util memakai salinan `yjs` lain. Konstanta protokol untuk filter viewer diambil dari `y-protocols/sync`. Filter viewer menutup koneksi bila `setupWSConnection` tidak mendaftar listener lewat jalur yang dibungkus. Validator gagal tertutup: transaksi dengan origin selain koneksi yang dikenal atau `SERVER`/`RESTORE` diperlakukan sebagai viewer dan dikembalikan. `tests/hygiene.test.ts` menjaga batas impor (`vite` tidak dipakai server, `yjs`/`y-websocket` hanya lewat `y.ts`).
@@ -270,7 +277,8 @@ Snap ke titik/sisi/garis bantu/grid, ortho 45°, ketik ukuran saat menggambar, m
 ## 12. Perintah umum
 
 ```bash
-npm run dev                         # pengembangan (Vite + plugin server)
+npm run dev                         # pengembangan (node server/index.ts, mode dev Next)
+npm run build && npm run start      # build Next lalu server produksi lokal
 npm test                            # vitest (unit + integrasi server)
 npm run typecheck && npm run lint   # sama dengan CI (.github/workflows/ci.yml)
 docker build -t campus-netmap:beta .

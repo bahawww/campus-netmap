@@ -12,4 +12,4 @@ Satu sumber: tema Astryx **netmap** (`themes/netmap/`, hasil build di `src/theme
 | Gelap | `light-dark()` saja; kelas `.dark` hanya memicu `color-scheme` |
 
 Kepadatan: spacing compact, teks 13 px, kontrol 32/28 px (44 px pada layar sentuh), radius 6/8/12.
-Urutan cascade layer: `src/layers.css` (`stylex` di atas Astryx, di bawah utility Tailwind).
+Urutan cascade layer: `src/layers.css` (`stylex` di atas Astryx, di bawah utility Tailwind). Tema Tailwind v4 ada di `app/globals.css`, tetapi belum diimpor (Fase 2).
