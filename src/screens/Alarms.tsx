@@ -4,6 +4,7 @@ import { fetchAlarms, maintAction, refreshAlarms, useAlarms, type Alarm, type Ma
 import { useDataStore } from '../dataStore'
 import { canEdit, useMe } from '../collab'
 import { navigate, useQueryState, useRoute, writeQueryParam } from '../router'
+import { Search } from '../icons'
 import Shell from '../shell/Shell'
 import { Panel } from '../components/Panel'
 import { PageHeader } from '../components/PageHeader'
@@ -505,7 +506,8 @@ export default function Alarms({ id }: { id?: string }) {
 
           {/* Di bawah sm ketiga tab muat tanpa gulir: token jarak tab (padding dan inset garis) dirapatkan lokal */}
           {/* M4: bila tab tetap tidak muat (layar sempit), tab bisa digeser horizontal, tidak terpotong */}
-          <div className="-mx-1 overflow-x-auto px-1 scrollbar-none">
+          {/* -mb-3: SplitBand memberi padding bawah 12 px kecuali berisi .astryx-tab-list (:has); selektor itu tak lagi cocok dengan TabList baru */}
+          <div className="-mx-1 -mb-3 overflow-x-auto px-1 no-scrollbar">
           <TabList role="tablist" aria-label="Tampilan alarm" value={tab} onChange={(v) => onTab(v as AlarmTab)} className={cn('w-max min-w-full', tabsReady ? 'fade-in' : 'invisible')}>
             <Tab value="aktif" panelId="alarm-tabpanel" label="Aktif" endContent={counts.semua > 0 ? <Ticker value={counts.semua} /> : undefined} />
             <Tab value="riwayat" panelId="alarm-tabpanel" label="Riwayat" endContent={!doneLoading && done.length > 0 ? <Ticker value={done.length} /> : undefined} />
@@ -533,7 +535,7 @@ export default function Alarms({ id }: { id?: string }) {
                       type="search"
                       label="Cari alarm"
                       isLabelHidden
-                      startIcon="search"
+                      startIcon={<Search aria-hidden="true" size={phone ? 20 : 16} />}
                       hasClear
                       value={q}
                       onChange={(v) => setQ(v)}
@@ -603,7 +605,7 @@ export default function Alarms({ id }: { id?: string }) {
                       type="search"
                       label="Cari riwayat alarm"
                       isLabelHidden
-                      startIcon="search"
+                      startIcon={<Search aria-hidden="true" size={phone ? 20 : 16} />}
                       hasClear
                       value={q}
                       onChange={(v) => setQ(v)}

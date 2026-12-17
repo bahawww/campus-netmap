@@ -352,6 +352,7 @@ function Monitoring({ data }: { data: Data }) {
             footer={
               <Button
                 label="Triase di Alarm"
+                className="-ms-3" // tarik ke tepi isi panel (dulu aturan CSS .nm-panel-foot lewat data-variant Astryx)
                 variant="ghost"
                 size="sm"
                 href="/alarm"
@@ -408,6 +409,7 @@ function Monitoring({ data }: { data: Data }) {
               patterns.length > PATTERNS_SHOWN ? (
                 <Button
                   label={allPatterns ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${num(patterns.length)})`}
+                  className="-ms-3"
                   variant="ghost"
                   size="sm"
                   aria-expanded={allPatterns}
@@ -489,6 +491,7 @@ function Monitoring({ data }: { data: Data }) {
                   {filteredEvents.length > EVENTS_SHOWN && (
                     <Button
                       label={allEvents ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${num(filteredEvents.length)})`}
+                      className="-ms-3"
                       variant="ghost"
                       size="sm"
                       aria-expanded={allEvents}
@@ -496,7 +499,7 @@ function Monitoring({ data }: { data: Data }) {
                     />
                   )}
                   {events.length > 0 && (
-                    <Button label="Ekspor CSV" size="sm" variant="ghost" icon={<Download aria-hidden="true" size={16} className="shrink-0" />} onClick={() => exportEventsCsv(events)} />
+                    <Button label="Ekspor CSV" size="sm" variant="ghost" className={filteredEvents.length > EVENTS_SHOWN ? 'max-sm:-ms-3' : '-ms-3'} icon={<Download aria-hidden="true" size={16} className="shrink-0" />} onClick={() => exportEventsCsv(events)} />
                   )}
                 </>
               ) : undefined

@@ -158,7 +158,7 @@ export function InfraPressureCard({ className }: { className?: string }) {
       subtitle="Utilisasi backbone, kapasitas port, dan titik tunggal"
       footer={
         <>
-          <Button label="Buka peta" variant="ghost" size="sm" href="/digital-twin" as={RouterLink} endContent={arrow} />
+          <Button label="Buka peta" className="-ms-3" variant="ghost" size="sm" href="/digital-twin" as={RouterLink} endContent={arrow} />
           <Text type="supporting" color="secondary">
             {tab === 'link' ? 'Kapasitas 1 Gbps, mulai dari 0' : tab === 'port' ? 'Dihitung dari kabel di peta' : 'Dari graf kabel digital twin'}
           </Text>
