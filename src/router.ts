@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import { durations, easings, prefersReducedMotion } from './formwork/motionTokens'
 
 // Router kecil di atas History API: rute aplikasi sedikit dan datar, jadi tanpa dependensi router.
-// Server sudah menyajikan index.html untuk semua jalur tanpa ekstensi (server/assets.ts, vite preview).
+// Server sudah menyajikan index.html untuk semua jalur tanpa ekstensi (Next, catch-all app/[[...slug]]).
 const here = () =>
   typeof location === 'undefined'
     ? { path: '/', search: '' }

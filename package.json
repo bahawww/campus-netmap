@@ -4,16 +4,14 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "start": "node server/index.ts",
+    "dev": "node server/index.ts",
+    "build": "next build",
+    "start": "NODE_ENV=production node server/index.ts",
     "lint": "oxlint",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:visual": "SKIP_STATIC=1 bash scripts/ui-gate.sh .scratch/ui-overhaul/baseline-2026-12-01",
-    "typecheck": "tsc -p tsconfig.app.json --noEmit --incremental false && tsc -p tsconfig.node.json --noEmit --incremental false && tsc -p tsconfig.e2e.json --noEmit --incremental false && tsc -p tsconfig.next.json --noEmit --incremental false",
-    "preview": "vite preview",
-    "serve": "vite build && vite preview"
+    "typecheck": "tsc -p tsconfig.app.json --noEmit --incremental false && tsc -p tsconfig.node.json --noEmit --incremental false && tsc -p tsconfig.e2e.json --noEmit --incremental false && tsc -p tsconfig.next.json --noEmit --incremental false"
   },
   "dependencies": {
     "@astryxdesign/core": "0.7.17",
@@ -43,6 +41,8 @@
   "devDependencies": {
     "@astryxdesign/cli": "0.7.17",
     "@playwright/test": "^1.66.0",
+    "@stylexjs/babel-plugin": "^0.19.2",
+    "@stylexjs/postcss-plugin": "^0.19.2",
     "@stylexjs/unplugin": "^0.19.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/dom": "10.4.1",
