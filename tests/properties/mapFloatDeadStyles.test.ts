@@ -1,3 +1,4 @@
+// dihapus di Fase 4, pengganti: tidak ada, kunci StyleX yang kalah dari .nm-map-float hilang bersama StyleX
 // Bug: the collapsed "Kontrol 3D" pill had a StyleX ':hover' backgroundColor, but .nm-map-float sits in
 // @layer utilities (above @layer stylex), so its glass background always won and hover did nothing.
 // Any StyleX key that .nm-map-float also sets is dead on that element: use a tokens.css class instead

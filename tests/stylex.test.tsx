@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// dihapus di Fase 4, pengganti: tidak ada, khusus kompilator StyleX; token tema dijaga aturan 14 dan 15
 import * as stylex from '@stylexjs/stylex'
 import { colorVars } from '@astryxdesign/core/theme/tokens.stylex'
 import { expect, test } from 'vitest'

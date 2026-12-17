@@ -1,3 +1,4 @@
+// dihapus di Fase 4, pengganti: tidak ada, khusus aturan @container StyleX (Tailwind menyusun varian sendiri)
 // Regresi swarm Tailwind -> StyleX (Access): beberapa kondisi @container pada SATU properti punya prioritas StyleX yang sama,
 // jadi urutan rule di CSS akhir tidak mengikuti urutan kunci. Dua rentang tumpang tindih (>= 32rem dan >= 56rem) membuat
 // yang salah menang: grid filter log tetap 2 kolom di wadah lebar. Rentang harus saling lepas: '(32rem <= width < 56rem)'.

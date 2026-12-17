@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// dihapus di Fase 4, pengganti: tidak ada, khusus kompilator StyleX
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import * as stylex from '@stylexjs/stylex'

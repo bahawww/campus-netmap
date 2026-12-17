@@ -1,3 +1,4 @@
+// dihapus di Fase 4, pengganti: tests/tailwind/designSystem.test.ts aturan 8 dan 14
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'

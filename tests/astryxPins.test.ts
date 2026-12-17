@@ -1,3 +1,4 @@
+// dihapus di Fase 4, pengganti: tidak ada, pin kelas hash Astryx hilang bersama Astryx
 // src/styles/astryx-pins.css memasang ulang 153 aturan atomik Astryx di @layer components, menggantikan tabrakan kelas
 // lama yang menopang tampilan live (border kartu, padding toast/sel tabel, scroll tabel). Pin ini menyebut nama kelas hash
 // Astryx: bila Astryx di-upgrade dan kelas/deklarasinya berubah, pin diam-diam tidak berlaku dan tampilan berubah tanpa

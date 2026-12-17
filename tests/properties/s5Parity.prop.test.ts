@@ -1,3 +1,4 @@
+// dihapus di Fase 4, pengganti: tidak ada, paritas StyleX-Tailwind hilang bersama StyleX
 // Regresi gate Tailwind -> StyleX (S5): nilai yang ditulis "mirip" tapi beda hasil hitungnya dari kelas Tailwind aslinya.
 // - rounded-full = calc(infinity * 1px), bukan 9999 (computed 3.35544e+07px vs 9999px)
 // - items-start = align-items: flex-start, bukan 'start'

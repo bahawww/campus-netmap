@@ -1,6 +1,6 @@
 // Aturan penjaga desain untuk kode Tailwind (pengganti tes StyleX/Astryx). Spesifikasi: docs/design-rules.md.
 // Setiap aturan menerima daftar berkas dan mengembalikan pelanggaran berbentuk `path:baris: pesan`.
-import { isScoped, jsxTags, hasAttr, classTokens, stripComments, type SourceFile } from './scan'
+import { isScoped, jsxTags, hasAttr, classTokens, classGroups, stripComments, stripStylexBlocks, lineOf, type SourceFile } from './scan'
 
 export interface Rule { id: number; title: string; check(files: SourceFile[]): string[] }
 
@@ -55,9 +55,12 @@ const REQUIRED: Record<string, string[]> = {
   Button: ['size', 'variant'],
   IconButton: ['size', 'label'],
   ToggleButton: ['size'],
-  SegmentedControl: ['size'],
+  SegmentedControl: ['size', 'label'],
   Selector: ['size'],
   TextInput: ['size'],
+  Notice: ['status'],
+  StatusDot: ['variant', 'label'],
+  // Primitif baru dari src/ui yang punya prop wajib: tambahkan satu baris di sini (dan fixture di meta.test.ts)
 }
 const UI_SPEC = /^(?:@\/ui(?:\/|$)|src\/ui(?:\/|$)|(?:\.\.?\/)+(?:.*\/)?ui(?:\/|$))/
 
@@ -82,6 +85,27 @@ function uiImports(code: string, rel: string): Map<string, string> {
   return out
 }
 
+// Radius tema (app/globals.css --radius-*) ditambah none/full bawaan Tailwind (docs/ui-radius.md)
+const RADIUS_OK = new Set(['none', 'full', 'chip', 'inset', 'ctl', 'tile', 'card', 'frame', 'pill'])
+const RADIUS = /^rounded(?:-(?:[trblse]|tl|tr|br|bl|ss|se|es|ee))?(?:-(.+))?$/
+// Kelas slop (anti-glass, anti-gradien, bayangan di luar skala 1/2/3/float/modal)
+const SLOP = /^(?:backdrop-.+|blur(?:-.+)?|transition-all|shadow-(?:xs|sm|md|lg|xl|2xl|inner)|(?:bg-(?:linear|radial|conic|gradient)(?:-.+)?)|(?:from|via|to)-.+)$/
+// Tinggi kontrol di bawah 44 px (h-6..h-10 = 24..40 px)
+const SMALL_H = /^(?:min-)?h-(?:6|7|8|9|10)$/
+const COARSE_OK = /^coarse:(?:min-)?(?:h|size)-(?:11|12)$/
+const INTERACTIVE_TOKEN = /(?:^|:)(?:cursor-pointer|hover:.+|focus-visible:.+|active:.+)$|^(?:enabled|aria-[a-z-]+|disabled):/
+const STYLE_ATTR = /\bstyle\s*=\s*\{\{([^}]*)\}\}/g
+
+// Skala tertutup @theme (docs/design-rules.md §5, docs/ui-radius.md). Menambah ukuran/ketebalan/radius baru = ubah daftar ini dan dokumennya.
+const THEME_SCALE: Record<string, Set<string>> = {
+  text: new Set(['micro', 'caption', 'body', 'body-lg', 'secondary', 'title', 'detail', 'page', 'value', 'wall']),
+  'font-weight': new Set(['body', 'title', 'figure']),
+  radius: new Set(['chip', 'inset', 'ctl', 'tile', 'card', 'frame', 'pill']),
+}
+
+/** Variabel yang dipasang saat runtime lewat atribut style (bukan deklarasi CSS) atau memakai fallback var(--x, nilai). */
+const RUNTIME_VARS = /^--(?:sig|sev)-|^--(?:i|pop-origin|tree-x|tree-w|fade-[lrtb])$/
+
 export const RULES: Rule[] = [
   {
     id: 1,
@@ -100,7 +124,7 @@ export const RULES: Rule[] = [
     title: 'aturan 2: tanpa literal hex/rgb/hsl/oklch di .ts/.tsx; CSS di app/ hanya di globals.css',
     check(files) {
       const hits: string[] = []
-      const check = (f: SourceFile) => stripComments(f.src).split('\n').forEach((ln, i) => {
+      const check = (f: SourceFile) => stripStylexBlocks(stripComments(f.src)).split('\n').forEach((ln, i) => {
         // themeColor di viewport layout: meta theme-color browser harus literal, tidak bisa var(--token)
         if (f.rel.endsWith('app/layout.tsx') && /\bthemeColor:/.test(ln)) return
         const m = HEX.exec(ln) ?? COLOR_FN.exec(ln)
@@ -175,6 +199,141 @@ export const RULES: Rule[] = [
         const m = STYLEX.exec(ln)
         if (m) hits.push(at(f, i + 1, `impor ${m[0]} dilarang, pakai primitif sendiri`))
       })
+      return hits
+    },
+  },
+  {
+    id: 8,
+    title: 'aturan 8: radius hanya dari skala tema (rounded-none/chip/inset/ctl/tile/card/frame/pill/full), tanpa rounded-sm/md/lg/xl/2xl',
+    check(files) {
+      const hits: string[] = []
+      for (const f of scopedCode(files)) for (const { line, token } of tokensOf(f)) {
+        const m = RADIUS.exec(baseOf(token))
+        if (m && m[1] !== undefined && !m[1].startsWith('[') && !RADIUS_OK.has(m[1]) && /^(?:xs|sm|md|lg|xl|\dxl|\d.*)$/.test(m[1])) hits.push(at(f, line, `'${token}' di luar skala radius tema`))
+      }
+      return hits
+    },
+  },
+  {
+    id: 9,
+    title: 'aturan 9: satu h1 per layar (tanpa dua <h1 dalam satu berkas kecuali bertanda "h1-bersyarat"), primitif src/ui tanpa <h1',
+    check(files) {
+      const hits: string[] = []
+      for (const f of scopedCode(files)) {
+        const code = stripComments(f.src)
+        const tags = jsxTags(code, 'h1')
+        if (f.rel.startsWith('src/ui/')) { for (const t of tags) hits.push(at(f, t.line, 'primitif src/ui memuat <h1>, judul halaman milik layar')) ; continue }
+        if (tags.length > 1 && !/h1-bersyarat/.test(f.src)) hits.push(at(f, tags[1].line, `${tags.length} <h1> dalam satu berkas; satu per layar (cabang saling lepas: beri komentar h1-bersyarat)`))
+      }
+      return hits
+    },
+  },
+  {
+    id: 10,
+    title: 'aturan 10: kontrol interaktif bertinggi tetap < 44 px wajib punya coarse:h-11 (atau pakai h-ctl/h-ctl-sm)',
+    check(files) {
+      const hits: string[] = []
+      for (const f of scopedCode(files)) {
+        // Per literal string kelas: h-8 dan coarse:h-11 harus ada di string yang sama
+        for (const { line, tokens: toks } of classGroups(stripComments(f.src), /^(?:app|src\/ui)\//.test(f.rel))) {
+          const small = toks.find((t) => SMALL_H.test(t))
+          if (!small || !toks.some((t) => INTERACTIVE_TOKEN.test(t))) continue
+          if (!toks.some((t) => COARSE_OK.test(t))) hits.push(at(f, line, `'${small}' pada kontrol interaktif tanpa coarse:h-11 (target sentuh 44 px)`))
+        }
+      }
+      return hits
+    },
+  },
+  {
+    id: 11,
+    title: 'aturan 11: mode gelap hanya lewat varian dark: dari globals.css (tanpa prefers-color-scheme, @variant dark, selektor .dark di CSS lain)',
+    check(files) {
+      const hits: string[] = []
+      for (const f of files.filter((x) => (isCode(x) && isScoped(x)) || isAppCss(x))) stripComments(f.src).split('\n').forEach((ln, i) => {
+        if (/@media[^{]*prefers-color-scheme/.test(ln)) hits.push(at(f, i + 1, '@media prefers-color-scheme dilarang, tema mengikuti kelas .dark (src/theme.ts)'))
+        if (/@variant\s+dark|@custom-variant\s+dark/.test(ln)) hits.push(at(f, i + 1, 'varian dark didefinisikan di luar app/globals.css'))
+        if (isAppCss(f) && /(?:^|[\s,>+~])(?:html)?\.dark\b/.test(ln)) hits.push(at(f, i + 1, 'selektor .dark di CSS selain globals.css, pakai dark:'))
+      })
+      for (const f of files.filter((x) => /(^|\/)globals\.css$/.test(x.rel))) {
+        if (!/@custom-variant\s+dark\s*\(&:where\(\.dark,\s*\.dark \*\)\);/.test(stripComments(f.src))) hits.push(at(f, 1, 'globals.css wajib memuat @custom-variant dark (&:where(.dark, .dark *));'))
+      }
+      return hits
+    },
+  },
+  {
+    id: 12,
+    title: 'aturan 12: tanpa kelas slop (backdrop-*, blur, transition-all, bayangan bawaan, gradien)',
+    check(files) {
+      const hits: string[] = []
+      for (const f of scopedCode(files)) for (const { line, token } of tokensOf(f)) {
+        if (SLOP.test(baseOf(token))) hits.push(at(f, line, `'${token}' kelas slop; vibrancy lewat nm-material, bayangan lewat shadow-1/2/3`))
+      }
+      return hits
+    },
+  },
+  {
+    id: 13,
+    title: 'aturan 13: style={{}} inline tanpa fontSize/fontWeight angka dan jarak bukan kelipatan 4 px',
+    check(files) {
+      const hits: string[] = []
+      for (const f of scopedCode(files)) {
+        const code = stripComments(f.src)
+        for (const m of code.matchAll(STYLE_ATTR)) {
+          const line = lineOf(code, m.index ?? 0)
+          if (/font(?:Size|Weight)\s*:\s*['"]?\d/.test(m[1])) hits.push(at(f, line, 'fontSize/fontWeight angka lepas, pakai text-*/font-* tema'))
+          for (const sp of m[1].matchAll(/(?:padding|margin|gap|rowGap|columnGap)\w*\s*:\s*['"]?(-?\d+(?:\.\d+)?)(px|rem)?['"]?/g)) {
+            const px = Math.abs(parseFloat(sp[1]) * (sp[2] === 'rem' ? 16 : 1))
+            if (px > 2 && px % 4 !== 0) hits.push(at(f, line, `jarak inline ${sp[1]}${sp[2] ?? ''} di luar kisi 4 px`))
+          }
+        }
+      }
+      return hits
+    },
+  },
+  {
+    id: 14,
+    title: 'aturan 14: @theme di globals.css tertutup (spacing 4px, skala tipe/ketebalan/radius dari daftar, skala bawaan Tailwind direset)',
+    check(files) {
+      const hits: string[] = []
+      for (const f of files.filter((x) => /(^|\/)globals\.css$/.test(x.rel))) {
+        const css = stripComments(f.src)
+        const lines = css.split('\n')
+        for (const reset of ['color', 'text', 'font-weight', 'radius', 'shadow', 'breakpoint']) {
+          if (!new RegExp(`--${reset}-\\*\\s*:\\s*initial`).test(css)) hits.push(at(f, 1, `@theme tanpa reset --${reset}-*: initial (skala bawaan Tailwind harus dibuang)`))
+        }
+        if (!/--spacing\s*:\s*4px\s*;/.test(css)) hits.push(at(f, 1, '@theme wajib --spacing: 4px'))
+        lines.forEach((ln, i) => {
+          for (const m of ln.matchAll(/^\s*--(text|font-weight|radius)-([a-z0-9-]+?)(--[a-z-]+)?\s*:/g)) {
+            if (m[3] || m[2] === '*') continue
+            if (!THEME_SCALE[m[1]].has(m[2])) hits.push(at(f, i + 1, `--${m[1]}-${m[2]} di luar skala tertutup (${[...THEME_SCALE[m[1]]].join(', ')})`))
+          }
+        })
+      }
+      return hits
+    },
+  },
+  {
+    id: 15,
+    title: 'aturan 15: setiap var(--x) di app/ dan src/ punya definisi (CSS app, @theme, style.setProperty); salah ketik token tidak diam-diam jadi transparan',
+    check(files) {
+      const defined = new Set<string>()
+      const DECL = /(?:^|[\s{;(,'"`])(--[a-zA-Z0-9-]+)\s*['"`]?\s*:/g
+      for (const f of files) {
+        const code = stripComments(f.src)
+        for (const m of code.matchAll(DECL)) defined.add(m[1])
+        for (const m of code.matchAll(/setProperty\(\s*['"`](--[a-zA-Z0-9-]+)/g)) defined.add(m[1])
+      }
+      const hits: string[] = []
+      // Tema dan pin Astryx mengacu ke variabel yang didefinisikan paket Astryx; dihapus di Fase 4
+      for (const f of files.filter((x) => /\.(?:tsx?|css)$/.test(x.rel) && !/^src\/(?:themes\/|styles\/astryx-)/.test(x.rel))) {
+        const code = stripComments(f.src)
+        for (const m of code.matchAll(/var\(\s*(--[a-zA-Z0-9-]+)(\$?)/g)) {
+          const v = m[1]
+          // Nama dari template (`var(--color-${tone})`) berakhir '-' dan dilewati; RUNTIME_VARS dipasang lewat atribut style saat runtime
+          if (m[2] || v.endsWith('-') || defined.has(v) || RUNTIME_VARS.test(v)) continue
+          hits.push(at(f, lineOf(code, m.index ?? 0), `var(${v}) tidak punya definisi`))
+        }
+      }
       return hits
     },
   },

@@ -1,3 +1,4 @@
+// dihapus di Fase 4, pengganti: tidak ada, ikon di primitif src/ui memakai shrink-0 di komponennya (tests/ui/)
 // Bug (gate S8): `className="size-4 shrink-0"` on Lucide icons became `size={16}`, dropping shrink-0, so icons in tight
 // flex rows (Hud hints, HelpPanel back, TopBar) squeezed. An icon sized with `size=` outside an Astryx icon slot must say
 // how it flexes: carry a StyleX style (e.g. noShrink { flexShrink: 0 }). Astryx slots (icon=, startIcon=, ...) wrap icons

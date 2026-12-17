@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// dihapus di Fase 4, pengganti: tidak ada, khusus kompilator StyleX; aturan 7 menjaga src/ui
 // Komponen rumah di StyleX: shorthand border* dibuang diam-diam oleh kompilator (garis rambut hilang, tata letak bergeser 1px),
 // dan className Tailwind lama tetap jalan di samping xstyle.
 import { readFileSync } from 'node:fs'

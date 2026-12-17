@@ -1,3 +1,4 @@
+// dihapus di Fase 4, pengganti: tests/tailwind/designSystem.test.ts aturan 2, 3, 12
 // Pagar Fase 8 (PLAN.md §9.3): pastikan seluruh src/ bersih dari shim warna lama,
 // kelas warna bernama Tailwind, token dash-*, var(--status-*), warna literal di luar allowlist,
 // serta kelas slop (backdrop-blur, rounded-2xl, shadow-2xl, shadow-xs, transition-all, text-[Npx]).

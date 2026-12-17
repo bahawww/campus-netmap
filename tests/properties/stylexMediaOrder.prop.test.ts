@@ -1,3 +1,4 @@
+// dihapus di Fase 4, pengganti: tidak ada, khusus urutan @media StyleX (Tailwind menyusun varian sendiri)
 // Regresi swarm Tailwind -> StyleX: StyleX 0.19 menulis ulang beberapa kunci @media pada satu properti menjadi rentang
 // saling lepas dengan aturan "kunci terakhir menang". Kunci dengan min-width lebih besar yang ditulis lebih dulu
 // ({ [bp.lg]: a, [bp.sm]: b }) membuat yang pertama jadi '@media not all': aturan mati tanpa error, tata letak lebar

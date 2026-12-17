@@ -1,3 +1,4 @@
+// dihapus di Fase 4, pengganti: tidak ada, tabrakan kelas StyleX-Astryx hilang bersama keduanya
 // Regresi swarm Tailwind -> StyleX: Astryx dikirim sudah terkompilasi StyleX dengan awalan kelas 'x'. Dengan awalan yang
 // sama, gaya app { maxWidth: 'none' } menghasilkan kelas .x1x1rfll yang juga dipakai Astryx. Salinan app di layer stylex
 // (di atas astryx-base) menimpa aturan bersyarat Astryx untuk kelas itu: SegmentedControl kehilangan max-width 100%

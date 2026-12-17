@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// dihapus di Fase 4, pengganti: tidak ada, khusus kompilator StyleX; aturan 7 menjaga src/ui
 import { readFileSync } from 'node:fs'
 import { cleanup, render } from '@testing-library/react'
 import * as stylex from '@stylexjs/stylex'

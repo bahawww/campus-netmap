@@ -1,3 +1,4 @@
+// dihapus di Fase 4, pengganti: tests/tailwind/designSystem.test.ts aturan 8 dan 14
 // Regresi swarm Tailwind -> StyleX (gate S2, S3, S10): rounded-full Tailwind = calc(infinity * 1px), dihitung Chrome
 // 3.35544e7px. Tiga worker menulis tiga pengganti berbeda (9999, 2147483647, 'calc(infinity * 1px)'); 9999 menggeser
 // computed style. Satu sumber: r.pill di src/styles/app.stylex.ts. Tes ini menolak angka radius "besar" lain di src.

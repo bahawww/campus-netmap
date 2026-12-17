@@ -90,6 +90,18 @@ export function stripComments(src: string): string {
   return out
 }
 
+/** Kosongkan isi stylex.create/defineVars/createTheme/keyframes/defineConsts(...) (baris tetap). Berkas setengah-porting boleh masih memuat gaya StyleX lama. */
+export function stripStylexBlocks(code: string): string {
+  let out = code
+  const re = /\bstylex\.(?:create|defineVars|defineConsts|createTheme|keyframes)\s*\(/g
+  for (let m: RegExpExecArray | null; (m = re.exec(code));) {
+    const open = m.index + m[0].length - 1
+    const close = matchClose(code, open)
+    out = out.slice(0, open + 1) + out.slice(open + 1, close).replace(/[^\n]/g, ' ') + out.slice(close)
+  }
+  return out
+}
+
 /** Semua literal string dalam kode. Isi `${...}` template ikut diperiksa sebagai kode. */
 export function literals(code: string): { text: string; index: number }[] {
   const out: { text: string; index: number }[] = []
@@ -126,16 +138,15 @@ export function literals(code: string): { text: string; index: number }[] {
 const CLASS_ATTR = /\bclassName\s*[=:]\s*/g
 const CLASS_FN = /\b(?:cn|clsx|cx|cva|twMerge|twJoin)\s*\(/g
 
-/** Token kelas dari konteks className / fungsi kelas. Dengan `wholeFile`, semua literal berkas ikut (untuk app/ dan src/ui). */
-export function classTokens(code: string, wholeFile: boolean): ClassToken[] {
-  const seen = new Set<string>()
-  const out: ClassToken[] = []
+export interface ClassGroup { line: number; tokens: string[] }
+
+/** Satu kelompok per literal string kelas (token dalam satu string saling terkait: h-8 dan coarse:h-11). */
+export function classGroups(code: string, wholeFile: boolean): ClassGroup[] {
+  const out: ClassGroup[] = []
   const add = (lits: { text: string; index: number }[]) => {
-    for (const l of lits) for (const token of l.text.split(/\s+/)) {
-      if (!token) continue
-      const line = lineOf(code, l.index)
-      const key = `${line}:${token}`
-      if (!seen.has(key)) { seen.add(key); out.push({ line, token }) }
+    for (const l of lits) {
+      const tokens = l.text.split(/\s+/).filter(Boolean)
+      if (tokens.length) out.push({ line: lineOf(code, l.index), tokens })
     }
   }
   if (wholeFile) { add(literals(code)); return out }
@@ -157,6 +168,17 @@ export function classTokens(code: string, wholeFile: boolean): ClassToken[] {
     const open = m.index + m[0].length - 1
     const close = matchClose(code, open)
     add(literals(code.slice(open + 1, close)).map((l) => ({ text: l.text, index: open + 1 + l.index })))
+  }
+  return out
+}
+
+/** Token kelas dari konteks className / fungsi kelas. Dengan `wholeFile`, semua literal berkas ikut (untuk app/ dan src/ui). */
+export function classTokens(code: string, wholeFile: boolean): ClassToken[] {
+  const seen = new Set<string>()
+  const out: ClassToken[] = []
+  for (const g of classGroups(code, wholeFile)) for (const token of g.tokens) {
+    const key = `${g.line}:${token}`
+    if (!seen.has(key)) { seen.add(key); out.push({ line: g.line, token }) }
   }
   return out
 }
