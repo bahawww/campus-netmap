@@ -1,0 +1,27 @@
+/* Kueri kontainer untuk chrome peta (Hud, Toolbar): ambang 519/699 px tidak punya token Tailwind (tema tertutup, tanpa nilai arbitrer),
+   jadi aturannya tinggal di sini. Berkas ini tanpa layer: menang atas utilitas Tailwind. */
+
+/* Hud: di bawah 519 px lebar wadah petunjuk turun satu baris penuh dan bilah memadat */
+@container (width < 519px) {
+  .nm-hud-bar { padding-block: 0.25rem; }
+  .nm-hud-hint { flex-basis: 100%; white-space: normal; }
+}
+
+/* Toolbar: opsi alat satu baris di samping dok bila wadah >= 700 px, selain itu turun satu baris penuh dengan garis atas */
+.nm-tb-opt { border-color: var(--color-border); }
+@media (width < 700px) { .nm-tb-opt { flex-basis: 100%; overflow-x: auto; } }
+@container (width < 699px) {
+  .nm-tb-opt { flex-basis: 100%; padding-top: 0.5rem; border-top: 1px solid var(--color-border); }
+  .nm-tb-bottom { justify-content: center; }
+}
+@container (width >= 700px) {
+  .nm-tb-opt { padding-left: 0.5rem; margin-left: 0.25rem; border-left: 1px solid var(--color-border); }
+}
+
+/* Panah ▶ kepala bagian lipat (padanan kit.summary::before): konten teks tidak punya utilitas Tailwind tanpa nilai arbitrer */
+.nm-summary::before {
+  content: "▶"; display: inline-block; font-size: var(--text-micro); line-height: var(--text-micro--line-height); color: var(--color-subtle);
+  transition-property: transform, translate, scale, rotate; transition-duration: var(--motion-dur-fast); transition-timing-function: var(--motion-ease-out);
+}
+details[open] > .nm-summary::before { rotate: 90deg; }
+@media (prefers-reduced-motion: reduce) { .nm-summary::before { transition: none; } }
