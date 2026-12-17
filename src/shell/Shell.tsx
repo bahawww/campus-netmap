@@ -178,7 +178,7 @@ function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled
           </span>
           {!railed && (
             <span className="flex min-w-0 flex-col">
-              <span className="text-body-lg leading-4.5 font-title whitespace-nowrap text-fg">{PRODUCT_NAME}</span>
+              <span className="text-body-lg leading-4.5 font-title whitespace-nowrap text-fg" style={{ letterSpacing: '-0.01em' }}>{PRODUCT_NAME}</span>
               <span className="text-caption leading-4 whitespace-nowrap text-muted">{CAMPUS.short}</span>
             </span>
           )}

@@ -82,7 +82,7 @@ export function SideNavSection({ title, children }: { title: string; children: R
   return (
     <div role="group" aria-labelledby={id} className={cn('flex flex-col py-1', isCollapsed && 'w-8')}>
       <div className={isCollapsed ? 'sr-only' : 'box-border flex h-7 items-center gap-2 px-2 py-1 select-none'}>
-        <span id={id} className="min-w-0 truncate text-seg font-title text-muted">{title}</span>
+        <span id={id} className="min-w-0 truncate text-hint font-title text-muted">{title}</span>
       </div>
       <div className="flex flex-col gap-0.5">{children}</div>
     </div>
