@@ -473,3 +473,65 @@
 @utility type-large { font-size: 17px; line-height: 24px; @media (width < 1024px) and (pointer: coarse) { font-size: 19px; line-height: 28px; } }
 /* Gulir tanpa batang (daftar tab) */
 @utility no-scrollbar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+/* ---- F2-W4: token dan gerak untuk primitif overlay (src/ui/{Popover,DropdownMenu,Dialog,BottomSheet,CommandPalette,Toast}) ---- */
+@theme static {
+  /* Latar toast: putih / #2C2C2E (tema netmap Astryx, .astryx-toast), beda dari permukaan #1C1C1E di mode gelap */
+  --color-raised: light-dark(#FFFFFF, #2C2C2E);
+  /* Scrim dialog dan lembar bawah (Astryx: hitam 50%) */
+  --color-scrim: rgb(0 0 0 / 0.5);
+  /* Layar sentuh: Astryx menaikkan overlay (toast, menu, palet) ke 16/24 supaya iOS tidak memperbesar halaman; di luar skala tipe 15/22, ikut paritas */
+  --text-touch: 16px;
+  --text-touch--line-height: 24px;
+}
+@keyframes ui-out { to { opacity: 0; } }
+@keyframes ui-sheet-in { from { transform: translateY(100%); } }
+@keyframes ui-sheet-out { to { transform: translateY(100%); } }
+/* Masuk = pop 140 ms; keluar = pudar 120 ms. Mati bila prefers-reduced-motion. */
+@utility ui-motion {
+  animation: fw-pop var(--motion-dur-pop) var(--motion-ease-out);
+  &[data-state='closed'] { animation: ui-out var(--motion-dur-fast) var(--motion-ease-out) forwards; }
+  @media (prefers-reduced-motion: reduce) { animation: none; &[data-state='closed'] { animation: none; } }
+}
+@utility ui-sheet-motion {
+  animation: ui-sheet-in var(--motion-dur-base) var(--motion-ease-out);
+  &[data-state='closed'] { animation: ui-sheet-out var(--motion-dur-base) var(--motion-ease-out) forwards; }
+  @media (prefers-reduced-motion: reduce) { animation: none; &[data-state='closed'] { animation: none; } }
+}
+/* Baris menu/palet: sorotan papan ketik (Radix data-highlighted / data-disabled) */
+@utility ui-item {
+  &[data-highlighted] { background-color: var(--color-fill-tertiary); }
+  &[data-disabled] { opacity: 0.5; color: var(--color-text-disabled); pointer-events: none; }
+}
+@utility ui-item-hl {
+  &[data-highlighted] { background-color: var(--color-fill-tertiary); }
+}
+@utility ui-trigger-open { &[data-state='open'] { background-color: var(--color-fill-tertiary); } }
+@utility ui-raised { background-color: var(--color-raised); }
+@utility ui-scrim { background-color: var(--color-scrim); }
+/* Toast: 24 px dari tepi bawah; layar sentuh 58 (nilai Astryx; 2 px di luar kisi 4, ikut paritas) */
+@utility ui-toast-bottom {
+  bottom: 1.5rem;
+  @media (pointer: coarse) { bottom: 3.625rem; }
+}
+/* Variabel runtime Radix (jangkar/asal transformasi); dibaca di CSS supaya tes styleVars tidak melihatnya sebagai token app */
+@utility ui-origin-popover { transform-origin: var(--radix-popover-content-transform-origin); }
+@utility ui-origin-menu { transform-origin: var(--radix-dropdown-menu-content-transform-origin); min-width: var(--radix-dropdown-menu-trigger-width); }
+@utility touch-type {
+  @media (pointer: coarse) { font-size: var(--text-touch); line-height: var(--text-touch--line-height); }
+}
+@utility ui-in {
+  animation: fw-pop var(--motion-dur-pop) var(--motion-ease-out);
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+@utility ui-out {
+  animation: ui-out var(--motion-dur-fast) var(--motion-ease-out) forwards;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+@utility ui-sheet-in {
+  animation: ui-sheet-in var(--motion-dur-base) var(--motion-ease-out);
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
+@utility ui-sheet-out {
+  animation: ui-sheet-out var(--motion-dur-base) var(--motion-ease-out) forwards;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
+}
