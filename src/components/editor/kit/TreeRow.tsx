@@ -1,10 +1,6 @@
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { ChevronRight, type Icon } from '../../../icons'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c, r } from '../../../styles/app.stylex'
-import { fw, t, u } from '../../../styles/ui'
-import { k } from './base'
-import { rowMarker } from './marker.stylex'
+import { cn } from '../../../ui/cn'
 
 export interface TreeRowProps {
   /** kedalaman, mulai 1 */
@@ -48,45 +44,20 @@ export function TreeRow({ level, icon: Ic, label, meta, selected = false, expand
       onClick={onSelect}
       onKeyDown={onKeyDown}
       style={{ paddingLeft: 8 + (level - 1) * 14 }}
-      {...stylex.props(rowMarker, s.row, t.body, k.colors, k.ringIn, selected ? [s.sel, fw.title] : [s.hov, dim ? s.dim : s.fg])}
+      className={cn(
+        'group/row flex h-7.5 coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl pr-2 text-body',
+        'transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+        selected ? 'bg-surface-accent text-accent font-title' : cn('hover:bg-surface', dim ? 'text-muted' : 'text-fg'),
+      )}
     >
       {parent
-        ? <span aria-hidden onClick={(e) => { e.stopPropagation(); onToggle?.() }} {...stylex.props(s.hit)}><ChevronRight {...stylex.props(k.i16, k.shrink, k.muted, k.turnFast, expanded && k.open)} /></span>
-        : <span aria-hidden {...stylex.props(k.i16, k.shrink)} />}
-      {Ic && <Ic aria-hidden {...stylex.props(k.i16, k.shrink, selected ? s.accent : k.muted)} />}
-      <span {...stylex.props(s.label, u.truncate)} title={label}>{label}</span>
+        ? <span aria-hidden onClick={(e) => { e.stopPropagation(); onToggle?.() }} className="grid w-4 h-4 shrink-0 place-items-center coarse:w-11 coarse:h-11"><ChevronRight className={cn('w-4 h-4 shrink-0 text-muted transition-transform duration-fast motion-reduce:transition-none', expanded && 'rotate-90')} /></span>
+        : <span aria-hidden className="w-4 h-4 shrink-0" />}
+      {Ic && <Ic aria-hidden className={cn('w-4 h-4 shrink-0', selected ? 'text-accent' : 'text-muted')} />}
+      <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
       {status}
-      {actions && <span onClick={(e) => e.stopPropagation()} {...stylex.props(s.actions)}>{actions}</span>}
-      {meta && <span {...stylex.props(s.meta, t.micro, !!actions && s.metaHide)}>{meta}</span>}
+      {actions && <span onClick={(e) => e.stopPropagation()} className="hidden shrink-0 items-center gap-0.5 text-muted coarse:flex group-hover/row:flex group-focus-within/row:flex">{actions}</span>}
+      {meta && <span className={cn('shrink-0 font-mono tabular-nums text-muted text-micro', !!actions && 'coarse:hidden group-hover/row:hidden group-focus-within/row:hidden')}>{meta}</span>}
     </div>
   )
 }
-
-const s = stylex.create({
-  row: { display: 'flex', height: { default: 30, [bp.coarse]: '2.75rem' }, cursor: 'pointer', alignItems: 'center', gap: '0.5rem', borderRadius: r.ctl, paddingRight: '0.5rem' },
-  sel: { backgroundColor: c.surfaceAccent, color: c.accent },
-  hov: { backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
-  dim: { color: c.muted },
-  fg: { color: c.fg },
-  accent: { color: c.accent },
-  hit: { display: 'grid', width: { default: '1rem', [bp.coarse]: '2.75rem' }, height: { default: '1rem', [bp.coarse]: '2.75rem' }, flexShrink: 0, placeItems: 'center' },
-  label: { minWidth: 0, flex: 1 },
-  actions: {
-    display: {
-      default: 'none',
-      [bp.coarse]: 'flex',
-      [stylex.when.ancestor(':hover', rowMarker)]: { default: null, [bp.hover]: 'flex' },
-      [stylex.when.ancestor(':focus-within', rowMarker)]: 'flex',
-    },
-    flexShrink: 0, alignItems: 'center', gap: '0.125rem', color: c.muted,
-  },
-  meta: { flexShrink: 0, fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums', color: c.muted },
-  metaHide: {
-    display: {
-      default: null,
-      [bp.coarse]: 'none',
-      [stylex.when.ancestor(':hover', rowMarker)]: { default: null, [bp.hover]: 'none' },
-      [stylex.when.ancestor(':focus-within', rowMarker)]: 'none',
-    },
-  },
-})

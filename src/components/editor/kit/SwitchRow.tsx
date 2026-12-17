@@ -1,7 +1,4 @@
-import { Switch } from '@astryxdesign/core/Switch'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c, r } from '../../../styles/app.stylex'
-import { t } from '../../../styles/ui'
+import { Switch } from '../../../ui'
 import { PropRow } from './PropRow'
 
 export interface SwitchRowProps {
@@ -15,12 +12,7 @@ export interface SwitchRowProps {
 
 export const SwitchRow = ({ label, value, onChange, disabled, kbd }: SwitchRowProps) => (
   <PropRow label={label}>
-    {kbd && <kbd {...stylex.props(s.kbd, t.micro)}>{kbd}</kbd>}
-    <Switch label={label} isLabelHidden value={value} onChange={onChange} isDisabled={disabled} size="sm" xstyle={s.sw} />
+    {kbd && <kbd className="rounded-chip border border-border bg-surface px-1 font-mono text-muted text-micro">{kbd}</kbd>}
+    <Switch label={label} isLabelHidden value={value} onChange={onChange} isDisabled={disabled} size="sm" />
   </PropRow>
 )
-
-const s = stylex.create({
-  kbd: { borderRadius: r.chip, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.surface, paddingInline: '0.25rem', fontFamily: 'var(--font-mono)', color: c.muted },
-  sw: { minHeight: { default: null, [bp.coarse]: '2.75rem' }, minWidth: { default: null, [bp.coarse]: '2.75rem' } },
-})

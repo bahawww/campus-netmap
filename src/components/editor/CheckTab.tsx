@@ -2,11 +2,8 @@ import { useIssues, type Issue } from '../../checks'
 import { fixKind, ipFixes } from '../../checkFixes'
 import { useDataStore } from '../../dataStore'
 import { useRenameFocus } from '../../inspActions'
-import { Button } from '@astryxdesign/core/Button'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c, motion, r } from '../../styles/app.stylex'
-import { t } from '../../styles/ui'
-import { kit } from '../../styles/kit'
+import { Button } from '../../ui'
+import { cn } from '../../ui/cn'
 import { CheckCircle2, CircleAlert, TriangleAlert } from '../../icons'
 import { type EditorCtx } from './ctx'
 
@@ -21,41 +18,44 @@ export default function CheckTab({ ctx }: { ctx: EditorCtx }) {
   }
   return (
     <>
-      <h2 {...stylex.props(kit.h2)}>Periksa denah ({issues.length})</h2>
+      <h2 className="text-caption mt-5 mb-2 font-title text-fg">Periksa denah ({issues.length})</h2>
       {!issues.length ? (
-        <p {...stylex.props(kit.hint, s.ok)}>
-          <CheckCircle2 aria-hidden="true" {...stylex.props(s.icon, s.success)} />
+        <p className="flex items-center gap-2 text-caption leading-relaxed text-muted">
+          <CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0 text-success" />
           <span>Tidak ada masalah ditemukan.</span>
         </p>
       ) : (
-        <p {...stylex.props(kit.hint)}>Klik untuk membuka objeknya.</p>
+        <p className="text-caption leading-relaxed text-muted">Klik untuk membuka objeknya.</p>
       )}
       {[{ sev: 'err', title: 'Perlu diperbaiki' }, { sev: 'warn', title: 'Saran' }].map(({ sev, title }) => {
         const list = issues.filter((x) => x.sev === sev)
         if (!list.length) return null
         return (
           <section key={sev}>
-            <h3 {...stylex.props(kit.h3, s.h3)}>{title} ({list.length})</h3>
-            <ul {...stylex.props(s.list, t.caption)}>
+            <h3 className="text-caption mb-1 font-title text-muted mt-4">{title} ({list.length})</h3>
+            <ul className="m-0 list-none overflow-hidden rounded-ctl border border-border bg-bg p-0 text-caption">
               {list.map((x, i) => {
                 const b = data.buildings.find((y) => y.id === x.bid)
                 return (
-                  <li key={x.key} {...stylex.props(s.item, i < list.length - 1 && s.divide)}>
+                  <li key={x.key} className={cn('flex items-center', i < list.length - 1 && 'border-b border-border')}>
                     <button
                       type="button"
-                      {...stylex.props(s.open)}
+                      className="flex min-w-0 flex-1 cursor-pointer gap-2 px-3 py-2 text-left hover:bg-surface transition-colors duration-fast focus-visible:outline-2 focus-visible:outline-accent"
                       onClick={() => goTo(x.bid, x.level, x.ids)}
                     >
                       {x.sev === 'err'
-                        ? <CircleAlert {...stylex.props(s.glyph, s.error)} aria-label="Perlu diperbaiki" />
-                        : <TriangleAlert {...stylex.props(s.glyph, s.warning)} aria-label="Saran" />}
-                      <span {...stylex.props(s.text)}>
-                        <span {...stylex.props(s.fg)}>{x.text}</span>
-                        <small {...stylex.props(s.where, t.micro)}>{b?.name}, {b?.floors.find((f) => f.level === x.level)?.name ?? x.level}</small>
+                        ? <CircleAlert className="mt-px w-4 h-4 flex-none text-error" aria-label="Perlu diperbaiki" />
+                        : <TriangleAlert className="mt-px w-4 h-4 flex-none text-warning" aria-label="Saran" />}
+                      <span className="min-w-0">
+                        <span className="text-fg">{x.text}</span>
+                        <small className="block text-muted text-micro" style={{ marginTop: 2 }}>{b?.name}, {b?.floors.find((f) => f.level === x.level)?.name ?? x.level}</small>
                       </span>
                     </button>
                     {fixKind(x.key) && (
-                      <Button label={`Perbaiki: ${x.text}`} variant="secondary" size="sm" xstyle={s.fix} tooltip={fixKind(x.key) === 'ip' ? 'Ganti dengan IP bebas di subnet lantainya' : 'Buka ruangan dan isi namanya'} onClick={() => fix(x)}>Perbaiki</Button>
+                      <>
+                        <span id={`fix-${sev}-${i}`} hidden>Perbaiki: {x.text}</span>
+                        <Button label="Perbaiki" aria-labelledby={`fix-${sev}-${i}`} variant="secondary" size="sm" className="mr-2 coarse:min-h-11" tooltip={fixKind(x.key) === 'ip' ? 'Ganti dengan IP bebas di subnet lantainya' : 'Buka ruangan dan isi namanya'} onClick={() => fix(x)} />
+                      </>
                     )}
                   </li>
                 )
@@ -67,27 +67,3 @@ export default function CheckTab({ ctx }: { ctx: EditorCtx }) {
     </>
   )
 }
-
-const s = stylex.create({
-  ok: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
-  icon: { width: '1rem', height: '1rem', flexShrink: 0 },
-  success: { color: c.success },
-  h3: { marginTop: '1rem' },
-  // divide-y: garis hanya di bawah baris yang bukan terakhir (warna di semua sisi, seperti Tailwind)
-  list: { margin: 0, listStyleType: 'none', overflow: 'hidden', borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, padding: 0 },
-  item: { display: 'flex', alignItems: 'center' },
-  divide: { borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border },
-  open: {
-    display: 'flex', minWidth: 0, flex: 1, cursor: 'pointer', gap: '0.5rem', paddingInline: '0.75rem', paddingBlock: '0.5rem', textAlign: 'left',
-    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
-    transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke', transitionDuration: motion.fast, transitionTimingFunction: 'cubic-bezier(.4,0,.2,1)',
-    outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 }, outlineColor: { default: null, ':focus-visible': c.accent },
-  },
-  glyph: { marginTop: 1, width: '1rem', height: '1rem', flex: 'none' },
-  error: { color: c.error },
-  warning: { color: c.warning },
-  text: { minWidth: 0 },
-  fg: { color: c.fg },
-  where: { marginTop: '0.125rem', display: 'block', color: c.muted },
-  fix: { marginRight: '0.5rem', minHeight: { default: null, [bp.coarse]: '2.75rem' } },
-})

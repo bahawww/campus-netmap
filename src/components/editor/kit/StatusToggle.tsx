@@ -1,7 +1,4 @@
-import * as stylex from '@stylexjs/stylex'
-import { bp, c, r } from '../../../styles/app.stylex'
-import { fw, t } from '../../../styles/ui'
-import { k } from './base'
+import { cn } from '../../../ui/cn'
 
 export interface StatusToggleProps {
   label: string
@@ -20,24 +17,10 @@ export function StatusToggle({ label, on, onChange, detail, title }: StatusToggl
       aria-pressed={on}
       title={title}
       onClick={() => onChange(!on)}
-      {...stylex.props(s.btn, t.caption, fw.title, k.colors, k.ring, on ? s.fg : s.muted)}
+      className={cn('flex h-7 cursor-pointer items-center gap-2 rounded-pill px-2 whitespace-nowrap coarse:h-11 hover:bg-surface text-caption font-title transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', on ? 'text-fg' : 'text-muted')}
     >
-      <span aria-hidden {...stylex.props(s.dot, on ? s.dotOn : s.dotOff)} />
-      {label}{detail && <span {...stylex.props(s.detail)}>{detail}</span>}
+      <span aria-hidden className={cn('h-1.5 w-1.5 shrink-0 rounded-pill', on ? 'bg-accent' : 'border border-muted')} />
+      {label}{detail && <span className="font-body tabular-nums">{detail}</span>}
     </button>
   )
 }
-
-const s = stylex.create({
-  btn: {
-    display: 'flex', height: { default: '1.75rem', [bp.coarse]: '2.75rem' }, cursor: 'pointer', alignItems: 'center', gap: '0.5rem',
-    borderRadius: r.pill, paddingInline: '0.5rem', whiteSpace: 'nowrap',
-    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } },
-  },
-  fg: { color: c.fg },
-  muted: { color: c.muted },
-  dot: { width: '0.375rem', height: '0.375rem', flexShrink: 0, borderRadius: r.pill },
-  dotOn: { backgroundColor: c.accent },
-  dotOff: { borderWidth: 1, borderStyle: 'solid', borderColor: c.muted },
-  detail: { fontWeight: 'var(--font-weight-body)', fontVariantNumeric: 'tabular-nums' },
-})

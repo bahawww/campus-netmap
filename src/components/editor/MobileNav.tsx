@@ -1,9 +1,7 @@
 import { useEditor } from '../../editorStore'
 import { Layers, MoreHorizontal, PencilRuler, SlidersHorizontal, type Icon } from '../../icons'
-import * as stylex from '@stylexjs/stylex'
-import { c, motion, r } from '../../styles/app.stylex'
-import { fw, t as text } from '../../styles/ui'
 import { useMobileEdit, type MobileTab } from './mobileTab'
+import { cn } from '../../ui/cn'
 
 const ITEMS: { tab: MobileTab; label: string; icon: Icon }[] = [
   { tab: null, label: 'Alat', icon: PencilRuler },
@@ -18,26 +16,27 @@ export default function MobileNav() {
   const rooms = useEditor((s) => s.mode !== 'building')
   const nSel = useEditor((s) => s.selectedIds.length)
   return (
-    <nav aria-label="Navigasi editor" {...stylex.props(s.nav)}>
-      <ul {...stylex.props(s.list)}>
+    <nav aria-label="Navigasi editor" className="relative z-7 flex-none border-t border-border bg-bg" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <ul className="grid h-14 grid-cols-4">
         {ITEMS.map(({ tab: t, label, icon: Ic }) => {
           const on = tab === t
           const off = t === 'lapisan' && !rooms // mode gedung tidak punya pohon lapisan
           return (
-            <li key={label} {...stylex.props(s.li)}>
+            <li key={label} className="flex">
               <button
                 type="button"
                 aria-current={on ? 'page' : undefined}
                 disabled={off}
                 onClick={() => setTab(on && t !== null ? null : t)}
-                {...stylex.props(s.tab, text.micro, fw.title, on ? s.tabOn : s.tabOff)}
+                style={{ WebkitTapHighlightColor: 'transparent' }}
+                className={cn('relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 select-none text-micro font-title disabled:cursor-default disabled:opacity-40 transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent', on ? 'text-accent' : 'text-muted active:text-fg')}
               >
-                <span {...stylex.props(s.pill, on && s.pillOn)}>
-                  <Ic aria-hidden="true" {...stylex.props(s.ic)} />
+                <span className={cn('grid h-7 w-14 place-items-center rounded-pill transition-colors duration-fast ease-out', on && 'bg-surface-accent')}>
+                  <Ic aria-hidden="true" className="w-5 h-5" />
                 </span>
                 <span>{label}</span>
                 {t === 'properti' && nSel > 0 && (
-                  <span {...stylex.props(s.badge, text.micro, s.badgeLead)} aria-label={`${nSel} terpilih`}>{nSel}</span>
+                  <span className="absolute top-1.5 min-w-4 rounded-pill bg-accent-fill px-1 text-center text-on-fill tabular-nums text-micro leading-4" style={{ left: 'calc(50% + 10px)' }} aria-label={`${nSel} terpilih`}>{nSel}</span>
                 )}
               </button>
             </li>
@@ -47,24 +46,3 @@ export default function MobileNav() {
     </nav>
   )
 }
-
-const FADE = 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke'
-const s = stylex.create({
-  nav: { position: 'relative', zIndex: 7, flex: 'none', borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, paddingBottom: 'env(safe-area-inset-bottom)' },
-  list: { display: 'grid', height: '3.5rem', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
-  li: { display: 'flex' },
-  tab: {
-    position: 'relative', display: 'flex', flex: 1, cursor: { default: 'pointer', ':disabled': 'default' }, flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '0.125rem',
-    opacity: { default: null, ':disabled': 0.4 },
-    transitionProperty: FADE, transitionDuration: motion.fast, transitionTimingFunction: motion.ease,
-    userSelect: 'none', WebkitTapHighlightColor: 'transparent',
-    outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 }, outlineOffset: { default: null, ':focus-visible': -4 }, outlineColor: { default: null, ':focus-visible': c.accent },
-  },
-  tabOn: { color: c.accent },
-  tabOff: { color: { default: c.muted, ':active': c.fg } },
-  pill: { display: 'grid', height: '1.75rem', width: '3.5rem', placeItems: 'center', borderRadius: r.pill, transitionProperty: FADE, transitionDuration: motion.fast, transitionTimingFunction: motion.ease },
-  pillOn: { backgroundColor: c.surfaceAccent },
-  ic: { width: '1.25rem', height: '1.25rem' },
-  badge: { position: 'absolute', top: '0.375rem', left: 'calc(50% + 10px)', minWidth: '1rem', borderRadius: r.pill, backgroundColor: c.accentFill, paddingInline: '0.25rem', textAlign: 'center', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
-  badgeLead: { lineHeight: '1rem' },
-})

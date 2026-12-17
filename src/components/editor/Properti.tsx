@@ -1,5 +1,3 @@
-import * as stylex from '@stylexjs/stylex'
-import { c } from '../../styles/app.stylex'
 import { useEffect } from 'react'
 import { useDataStore } from '../../dataStore'
 import { useRenameFocus } from '../../inspActions'
@@ -18,7 +16,7 @@ import { FloorProps } from './props/FloorProps'
 import { BuildingModeProps } from './props/BuildingProps'
 import { RoomProps } from './props/RoomProps'
 import { MultiProps } from './props/MultiProps'
-import { joinMeta, stackStyles } from './props/logic'
+import { joinMeta, STACK } from './props/logic'
 
 const DEV_ICON = { router: Router, switch: Waypoints, ap: Wifi, server: Server } as const
 const DEV_LABEL = { router: 'Router', switch: 'Switch', ap: 'AP', server: 'Server' } as const
@@ -45,19 +43,19 @@ export default function Properti({ ctx }: { ctx: EditorCtx }) {
   else if (selectedIds.length > 1) content = <MultiProps ctx={ctx} />
   else if (link) content = <>
     <Header icon={Cable} name="Kabel" meta={joinMeta(`${devName(link.a)} ↔ ${devName(link.b)}`, link.kind)} onClose={close} />
-    <div {...stylex.props(ps.body)}><LinkInspector link={link} /></div>
+    <div className="border-b border-border px-4 py-3"><LinkInspector link={link} /></div>
     <PropSection title="Aksi"><RegRow id="delete" danger label="Hapus kabel" icon={Trash} /></PropSection>
   </>
   else if (door) content = <>
     <Header icon={DoorOpen} name="Pintu" meta={joinMeta(`${num(door.properties.width, 2)} m`, floorLabel(door))} onClose={close} />
-    <div {...stylex.props(ps.body)}><DoorInspector door={door} /></div>
+    <div className="border-b border-border px-4 py-3"><DoorInspector door={door} /></div>
     <PropSection title="Aksi"><RegRow id="delete" danger label="Hapus pintu" icon={Trash} /></PropSection>
   </>
   else if (dev) content = <>
     <Header icon={DEV_ICON[dev.properties.type]} name={dev.properties.name} onName={(v) => useDataStore.getState().updateDevice(dev.properties.id, { name: v })} valid={(v) => v.trim() !== ''} rename nameLabel="Nama perangkat" form={DEVICE_FORM}
       meta={joinMeta(DEV_LABEL[dev.properties.type], floorLabel(dev), dev.properties.room || 'di luar ruangan', dev.properties.ip)} onClose={close} />
-    <div {...stylex.props(ps.body)}><DeviceInspector dev={dev} /></div>
-    <div {...stylex.props(stackStyles.stack)}>
+    <div className="border-b border-border px-4 py-3"><DeviceInspector dev={dev} /></div>
+    <div className={STACK}>
       <CablingSection ctx={ctx} />
       <ArraySection ctx={ctx} />
       <FloorCopySection ctx={ctx} />
@@ -69,10 +67,5 @@ export default function Properti({ ctx }: { ctx: EditorCtx }) {
   </>
   else if (room) content = <RoomProps ctx={ctx} />
   else content = <FloorProps ctx={ctx} />
-  return <div aria-label="Properti" role="region" {...stylex.props(ps.root)}>{content}</div>
+  return <div aria-label="Properti" role="region" className="flex min-h-0 flex-col">{content}</div>
 }
-
-const ps = stylex.create({
-  body: { borderBottomWidth: 1, borderBottomStyle: 'solid', borderColor: c.border, paddingInline: '1rem', paddingBlock: '0.75rem' },
-  root: { display: 'flex', minHeight: 0, flexDirection: 'column' },
-})
