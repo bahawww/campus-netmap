@@ -23,7 +23,7 @@ describe('FloorCopySection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salin ke lantai…' })) // lipatan tertutup bawaan
     expect(screen.queryByLabelText('L1')).toBeNull() // lantai aktif tidak ditawarkan
     const btn = screen.getByRole('button', { name: 'Salin ke 0 lantai' })
-    expect(btn.getAttribute('aria-disabled')).toBe('true') // Astryx memakai aria-disabled, bukan disabled native
+    expect((btn as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByLabelText('L2'))
     fireEvent.click(screen.getByLabelText('L3'))
     fireEvent.click(screen.getByRole('button', { name: 'Salin ke 2 lantai' }))
