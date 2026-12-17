@@ -81,7 +81,7 @@ export function CriticalAlarm() {
           data-critical
           aria-label={`${heading}: ${notifTitle(top)}. Buka rincian`}
           style={{ WebkitTapHighlightColor: 'transparent' }}
-          className="nm-hit box-border inline-flex h-8 coarse:min-h-11 min-w-8 shrink-0 cursor-pointer items-center gap-2 rounded-pill border-0 bg-fill-tertiary px-3 text-caption font-title whitespace-nowrap text-fg transition-colors duration-base ease-out hover:bg-fg/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta max-lg:h-6 max-lg:min-w-6 max-lg:px-2 max-lg:text-micro"
+          className="nm-hit box-border inline-flex h-8 coarse:min-h-11 max-lg:coarse:min-h-0 min-w-8 shrink-0 cursor-pointer items-center gap-2 rounded-pill border-0 bg-fill-tertiary px-3 text-caption font-title whitespace-nowrap text-fg transition-colors duration-base ease-out hover:bg-fg/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta max-lg:h-6 max-lg:min-w-6 max-lg:px-2 max-lg:text-micro"
         >
           <span aria-hidden="true" className="size-2 shrink-0 rounded-pill bg-error-fill" />
           <span className="tabular-nums text-error-fill">{n}</span>

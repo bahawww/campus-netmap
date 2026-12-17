@@ -22,7 +22,7 @@ export const subGroupFor = (path: string) => SUB_GROUPS.find((g) => g.some((i) =
 export function BottomNav() {
   const path = useRoute((s) => s.path)
   return (
-    <nav aria-label="Navigasi utama ponsel" data-vt-bottomnav style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} className="nm-material relative z-7 flex-none border-t border-hairline bg-bar lg:hidden">
+    <nav aria-label="Navigasi utama ponsel" data-vt-bottomnav style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} className="nm-material relative z-7 flex-none border-t border-hairline lg:hidden">
       {/* Layar pendek (ponsel miring): ringkas tanpa label, sama dengan predikat max-height:500px editor */}
       <ul className="m-0 grid h-16 list-none grid-cols-4 p-0 short:h-14">
         {ITEMS.map(({ href, label, icon: Ic, on }) => {
@@ -65,7 +65,7 @@ export function SubSwitch() {
               href={item.href}
               onClick={(e) => onLinkClick(e, { transition: false })}
               aria-current={active ? 'page' : undefined}
-              className={cn('nm-hit flex h-9 coarse:min-h-11 items-center justify-center rounded-pill px-3 text-secondary font-title no-underline transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta', active ? 'bg-seg-thumb text-fg shadow-1' : 'text-muted hover:text-fg')}
+              className={cn('nm-hit flex h-9 coarse:min-h-11 max-lg:coarse:min-h-0 items-center justify-center rounded-pill px-3 text-secondary font-title no-underline transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta', active ? 'bg-seg-thumb text-fg shadow-1' : 'text-muted hover:text-fg')}
             >
               {item.label}
             </a>

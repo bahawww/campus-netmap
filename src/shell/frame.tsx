@@ -21,7 +21,7 @@ export function AppShell({ topNav, sideNav, mobile, children }: { topNav: ReactN
         Lewati ke konten
       </a>
       <div className="flex h-full min-h-0 flex-col">
-        <div role="banner" className="shrink-0 bg-bar">{topNav}</div>
+        <div role="banner" className={mobile ? "shrink-0" : "shrink-0 bg-bar"}>{topNav}</div>
         <div className="flex min-h-0 flex-1 basis-0">
           {!mobile && sideNav}
           <div className="flex min-w-0 flex-1 basis-0">
