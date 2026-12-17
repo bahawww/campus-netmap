@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type * as stylex from '@stylexjs/stylex'
+import type * as stylex from '@stylexjs/stylex' // transisi Fase 4: hapus xstyle
 import { ErrorState } from './ErrorState'
 
 // F4: satu pola state data untuk setiap blok: memuat, kosong, galat, dan batas waktu.

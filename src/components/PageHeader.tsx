@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { Heading } from '@astryxdesign/core/Heading'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c } from '../styles/app.stylex'
-import { fw, t, withClass } from '../styles/ui'
+import * as stylex from '@stylexjs/stylex' // transisi Fase 4: hapus xstyle
+import { withClass } from '../styles/ui'
+import { Heading } from '../ui'
+import { cn } from '../ui/cn'
 
 // Header halaman kanonis: judul 28 (24/32 di bawah lg), subjudul 14/20 sekunder (maks 2 baris di bawah lg), aksi rata kanan
 // (turun ke bawah judul di layar sempit). Ukuran judul tidak ikut level semantik: h1/h2 hanya struktur, size='detail' = judul panel detail 20.
@@ -24,7 +24,7 @@ export function PageHeader({
   subtitle?: ReactNode
   actions?: ReactNode
   className?: string
-  xstyle?: stylex.StyleXStyles
+  xstyle?: stylex.StyleXStyles // transisi Fase 4: hapus xstyle
   as?: 'h1' | 'h2' // panel terbelah: h1 dipegang daftar, judul detail jadi h2
   density?: 'compact' // pita di atas panel terbelah (SplitPane band): skala judul sama, jarak rapat
   stack?: boolean // sub-menu Pemantauan|Laporan: bentuk atas sama di kedua halaman (aksi selebar penuh di bawah judul, subjudul 2 baris tercadangkan) supaya SubSwitch tidak melompat
@@ -32,39 +32,21 @@ export function PageHeader({
 }) {
   const compact = density === 'compact'
   const fill = compact || stack
-  const heading = <Heading level={as === 'h2' ? 2 : 1} weight="semibold" xstyle={[s.heading, size === 'detail' ? t.detail : t.page, fw.title]}>{title}</Heading>
+  const heading = <Heading level={as === 'h2' ? 2 : 1} size={size} className="min-w-0 wrap-break-word">{title}</Heading>
   return (
-    <header {...withClass(className, stylex.props(s.header, compact ? s.headerCompact : s.headerRoomy, stack && s.headerStack, xstyle))}>
+    <header {...withClass(cn('flex flex-wrap justify-between', compact ? 'items-center gap-x-8 gap-y-2' : 'items-end gap-3', stack && 'max-sm:gap-y-2', className), stylex.props(xstyle))}>
       {/* Blok judul mengisi sisa baris (basis 16rem): subjudul panjang membungkus di bawah judul, aksi tetap di kanan sampai wadah terlalu sempit */}
-      <div {...stylex.props(s.titles, !compact && s.titlesPhone)}>
+      <div className={cn('flex min-w-0 grow shrink basis-64 flex-col gap-0', !compact && 'max-sm:basis-0 max-sm:min-w-40')}>
         {badge ? (
-          <div {...stylex.props(s.badge)}>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             {heading}
             {badge}
           </div>
         ) : heading}
-        {subtitle && <div {...stylex.props(t.body, t.secondary, s.sub, stack && s.subReserve)}>{subtitle}</div>}
+        {subtitle && <div className={cn('text-secondary text-muted wrap-break-word', stack && 'max-lg:min-h-10')}>{subtitle}</div>}
       </div>
       {/* Pita ringkas di bawah sm: aksi turun selebar penuh dan isinya merentang (D8: kontrol segmen selebar penuh) */}
-      {actions && <div {...withClass(fill && 'nm-fill-kids', stylex.props(s.actions, fill && s.actionsCompact))}>{actions}</div>}
+      {actions && <div className={cn(fill && 'nm-fill-kids', 'flex flex-wrap items-center gap-2', fill && 'max-sm:basis-full')}>{actions}</div>}
     </header>
   )
 }
-
-const s = stylex.create({
-  heading: { minWidth: 0, overflowWrap: 'break-word' },
-  header: { display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between' },
-  headerCompact: { alignItems: 'center', columnGap: '2rem', rowGap: '0.5rem' },
-  headerRoomy: { alignItems: 'flex-end', gap: '0.75rem' },
-  // Satu jarak judul-subjudul (0) di semua varian: baseline subjudul sama di tiap halaman
-  titles: { display: 'flex', minWidth: 0, flex: '1 1 16rem', flexDirection: 'column', gap: 0 },
-  headerStack: { rowGap: { default: null, [bp.maxSm]: '0.5rem' } },
-  subReserve: { minHeight: { default: null, [bp.maxLg]: '2.5rem' } }, // 2 baris x 20
-  // Ponsel sempit: judul boleh menyusut ke 10rem supaya satu aksi muat di sebelahnya; banyak aksi (lebar penuh) turun ke baris bawah
-  titlesPhone: { flexBasis: { default: null, [bp.maxSm]: 0 }, minWidth: { default: 0, [bp.maxSm]: '10rem' } },
-  badge: { display: 'flex', minWidth: 0, flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem' },
-  // Subjudul selalu utuh (membungkus, tanpa elipsis): teks yang terpotong menyembunyikan kata (docs/design-rules.md §5)
-  sub: { color: c.muted, overflowWrap: 'break-word' },
-  actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
-  actionsCompact: { flexBasis: { default: null, [bp.maxSm]: '100%' } },
-})

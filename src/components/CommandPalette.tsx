@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { CommandPalette as AstryxCommandPalette, CommandPaletteFooter, CommandPaletteInput, useCommandPaletteContext } from '@astryxdesign/core/CommandPalette'
-import type { SearchSource, SearchableItem } from '@astryxdesign/core/Typeahead'
-import * as stylex from '@stylexjs/stylex'
-import { Kbd } from '@astryxdesign/core/Kbd'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
+import {
+  CommandPalette as UiCommandPalette, CommandPaletteFooter, CommandPaletteInput, EmptyState, Kbd, StatusDot, useCommandPaletteContext,
+  type CommandPaletteItem as SearchableItem, type CommandPaletteSource as SearchSource,
+} from '../ui'
+import { cn } from '../ui/cn'
 import {
   Building2,
   DoorOpen,
@@ -30,13 +30,10 @@ import { alarmKindLabel, deviceTypeLabel, PAGES, STATUS_LABEL } from '../labels'
 import { effStatus, useLiveDevices, type St } from '../live'
 import { devicePath, navigate } from '../router'
 import { useTheme, type ThemeMode } from '../theme'
-import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from './EmptyFigure'
 import DeviceIcon from './DeviceIcon'
-import { c } from '../styles/app.stylex'
 import { scrollInPane } from '../scrollInPane'
 import { useCoarsePointer } from '../splitNav'
-import { fw, t } from '../styles/ui'
 
 type Tone = 'success' | 'warning' | 'error' | 'accent' | 'neutral'
 
@@ -68,9 +65,9 @@ const matches = (q: string, fields: (string | undefined)[]) => {
   return tokens.every((t) => hay.includes(t))
 }
 
-const icon = (I: Icon, err = false) => <I aria-hidden="true" {...stylex.props(s.icon, err ? s.iconErr : s.iconMuted)} />
+const icon = (I: Icon, err = false) => <I aria-hidden="true" className={cn('size-4 shrink-0', err ? 'text-error' : 'text-muted')} />
 
-// Pesan kosong satu kalimat dengan figur Query; palette Astryx tidak punya slot aksi di sini.
+// Pesan kosong satu kalimat dengan figur Query; palet tidak punya slot aksi di sini.
 const EMPTY_TEXT = (
   <EmptyState isCompact icon={<EmptyFigure name="Query" label="Query: pencarian tanpa hasil" surface="var(--color-background-surface)" />} title="Tidak ada hasil" description="Coba nama perangkat, IP, gedung, atau ruang." />
 )
@@ -135,7 +132,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
             group: 'Perangkat',
             // Subjudul: jenis dan lokasi (H27). IP tetap bisa dicari, tidak ditulis di subjudul
             meta: [deviceTypeLabel(p.type), [bName, p.room].filter(Boolean).join(' / ')].filter(Boolean).join(' · '),
-            icon: <DeviceIcon type={p.type} label={false} xstyle={[s.icon, s.iconMuted]} />,
+            icon: <DeviceIcon type={p.type} label={false} />,
             status: maintSet.has(p.id) ? MAINT_STATUS : ST_TONE[effStatus(p, live)],
             run: (secondary) => {
               close()
@@ -316,7 +313,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
   }
 
   return (
-    <AstryxCommandPalette
+    <UiCommandPalette
       isOpen
       onOpenChange={(next) => { if (!next) closeRef.current() }}
       searchSource={source}
@@ -331,10 +328,10 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
           placeholder="Cari halaman, perangkat, atau alarm"
         />
       }
-      // Jari: petunjuk papan ketik tidak berguna; fragmen kosong (undefined memunculkan footer bawaan Astryx)
+      // Jari: petunjuk papan ketik tidak berguna; fragmen kosong (undefined memunculkan footer bawaan)
       footer={coarse ? <></> : (
         <CommandPaletteFooter>
-          <span {...stylex.props(t.micro, s.hints)}>
+          <span className="flex flex-wrap items-center gap-3 text-micro text-subtle coarse:hidden">
             <span><Kbd keys="↑↓" /> pilih</span>
             <span><Kbd keys="Enter" /> buka</span>
             <span><Kbd keys="Shift+Enter" /> detail perangkat</span>
@@ -360,10 +357,10 @@ function PaletteInput({ value, onText, onShift, placeholder }: { value: string; 
   const ctxRef = useRef(ctx)
   ctxRef.current = ctx
   const synced = useRef(value)
-  // Ketikan pertama tidak boleh hilang selama animasi buka: huruf yang jatuh di luar isian (sebelum Astryx memindahkan fokus)
-  // ditambahkan ke query lalu fokus dipindah ke isian. Fokus tidak direbut lebih awal: Astryx mencatat pemicu untuk Esc.
+  // Ketikan pertama tidak boleh hilang selama animasi buka: huruf yang jatuh di luar isian (sebelum palet memindahkan fokus)
+  // ditambahkan ke query lalu fokus dipindah ke isian. Fokus tidak direbut lebih awal: palet mencatat pemicu untuk Esc.
   useLayoutEffect(() => {
-    const field = () => document.querySelector<HTMLInputElement>('.astryx-dialog[aria-label="Pencarian cepat"] input')
+    const field = () => document.querySelector<HTMLInputElement>('[data-command-palette] input')
     const onKey = (e: KeyboardEvent) => {
       const el = field()
       if (!el || document.activeElement === el || e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return
@@ -377,13 +374,13 @@ function PaletteInput({ value, onText, onShift, placeholder }: { value: string; 
     document.addEventListener('keydown', onKey, true)
     return () => document.removeEventListener('keydown', onKey, true)
   }, [])
-  // Query awal yang terlambat (dibaca ulang saat commit) diteruskan ke pencarian Astryx
+  // Query awal yang terlambat (dibaca ulang saat commit) diteruskan ke pencarian palet
   useEffect(() => {
     if (synced.current === value) return
     synced.current = value
     ctx?.setSearch(value)
   }, [ctx, value])
-  // Hasil teratas aktif sejak buka dan tiap query baru (Astryx mengosongkan sorotan per query), jadi Enter langsung membuka hasil teratas
+  // Hasil teratas aktif sejak buka dan tiap query baru (palet mengosongkan sorotan per query), jadi Enter langsung membuka hasil teratas
   const results = ctx?.searchResults
   const busy = ctx?.isBusy
   const count = ctx?.selectableItems.length ?? 0
@@ -405,16 +402,16 @@ function PaletteInput({ value, onText, onShift, placeholder }: { value: string; 
 function PaletteRow({ item, isSelected }: { item: PaletteItem; isSelected: boolean }) {
   const a = item.auxiliaryData
   return (
-    // Item Astryx sudah memberi padding 8px/12px; baris ini tanpa padding sendiri supaya tinggi total sekitar 44 sampai 52px (H27)
-    <div {...stylex.props(s.row, isSelected && s.rowSel)}>
+    // Item palet sudah memberi padding 8px/12px; baris ini tanpa padding sendiri supaya tinggi total sekitar 44 sampai 52px (H27)
+    <div className={cn('flex min-h-9 w-full items-center gap-3', isSelected && 'text-fg')}>
       {a?.icon}
-      <span {...stylex.props(s.col)}>
-        <span title={item.label} {...stylex.props(t.body, fw.title, s.fg, s.wrap)}>{item.label}</span>
-        {a?.meta && <span title={typeof a.meta === 'string' ? a.meta : undefined} {...stylex.props(t.caption, s.meta)}>{a.meta}</span>}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span title={item.label} className="text-body font-title text-fg wrap-anywhere">{item.label}</span>
+        {a?.meta && <span title={typeof a.meta === 'string' ? a.meta : undefined} className="text-caption text-muted tabular-nums wrap-anywhere">{a.meta}</span>}
       </span>
       {a?.shortcut && <Kbd keys={a.shortcut} />}
       {a?.status && (
-        <span {...stylex.props(t.caption, s.status)}>
+        <span className="flex shrink-0 items-center gap-1 text-caption text-muted">
           <StatusDot variant={a.status.tone} label={a.status.text} />
           <span aria-hidden="true">{a.status.text}</span>
         </span>
@@ -422,20 +419,3 @@ function PaletteRow({ item, isSelected }: { item: PaletteItem; isSelected: boole
     </div>
   )
 }
-
-const s = stylex.create({
-  icon: { width: '1rem', height: '1rem', flexShrink: 0 },
-  iconMuted: { color: c.muted },
-  iconErr: { color: c.error },
-  // Petunjuk papan ketik tidak berguna di layar sentuh
-  hints: { display: { default: 'flex', '@media (pointer: coarse)': 'none' }, flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', color: c.subtle },
-  row: { display: 'flex', minHeight: '2.25rem', width: '100%', alignItems: 'center', gap: '0.75rem' },
-  // Isian baris aktif ada di tokens.css (.astryx-command-palette-item[data-highlighted]); di sini hanya warna teks
-  rowSel: { color: c.fg },
-  col: { display: 'flex', minWidth: 0, flex: 1, flexDirection: 'column' },
-  fg: { color: c.fg },
-  wrap: { overflowWrap: 'anywhere' },
-  // Meta boleh dua baris: lokasi panjang tak dipotong di tengah kata
-  meta: { color: c.muted, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' },
-  status: { display: 'flex', flexShrink: 0, alignItems: 'center', gap: '0.25rem', color: c.muted },
-})
