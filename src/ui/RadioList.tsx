@@ -17,7 +17,7 @@ export type RadioListProps = {
   className?: string
 }
 
-// Astryx: radiogroup vertikal, jarak 8, tiap butir = tombol radio 24 px di baris pertama + label/deskripsi.
+// Bentuk: radiogroup vertikal, jarak 8, tiap butir = tombol radio 24 px di baris pertama + label/deskripsi.
 export function RadioList({ label, value, onChange, children, isLabelHidden, isDisabled, htmlName, className }: RadioListProps) {
   const id = useId()
   return (

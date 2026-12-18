@@ -90,7 +90,7 @@ function Panel({ onNavigate, phone }: { onNavigate: () => void; phone: boolean }
       </a>
   )
   return (
-    // Ponsel: kontrol Astryx ikut ukuran sentuh walau layar tidak melapor pointer: coarse (44 standar, 48 utama)
+    // Ponsel: kontrol UI ikut ukuran sentuh walau layar tidak melapor pointer: coarse (44 standar, 48 utama)
     <div className={cn('flex min-h-0 flex-col', phone && 'nm-phone-ctl h-full')}>
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1">
         <h2 ref={heading} tabIndex={-1} className="m-0 text-title font-title text-fg outline-none">Notifikasi</h2>

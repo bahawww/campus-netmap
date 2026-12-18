@@ -10,7 +10,7 @@ export interface LayerProviderProps {
   children?: ReactNode
 }
 
-// Pengganti LayerProvider Astryx: hanya lapisan toast yang dipakai aplikasi (popover/menu/lembar tinggal di Radix).
+// LayerProvider: hanya lapisan toast yang dipakai aplikasi (popover/menu/lembar tinggal di Radix).
 export function LayerProvider({ toast, children }: LayerProviderProps) {
   const max = toast?.maxVisible ?? 3
   const [items, setItems] = useState<ToastEntry[]>([])

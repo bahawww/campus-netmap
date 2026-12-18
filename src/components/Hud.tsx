@@ -166,7 +166,7 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
               </>
             )}
             {!typed && <span className="flex-1" />}
-            {/* native: tombol langkah gambar target sentuh 44 px berbingkai; Astryx Button lg 38 px tanpa bingkai (dicoba, lebih buruk) */}
+            {/* native: tombol langkah gambar target sentuh 44 px berbingkai; Button lg 38 px tanpa bingkai (dicoba, lebih buruk) */}
             {steps.map((st) => (
               <button key={st.label} type="button" disabled={st.disabled} onClick={st.run} {...(st.primary ? btnPrimary : btn)}>
                 {st.label}

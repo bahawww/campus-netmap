@@ -3,7 +3,7 @@ import { cn } from './cn'
 
 export type BadgeVariant = 'neutral' | 'info' | 'success' | 'warning' | 'error'
 
-// Isian penuh seperti Astryx (bukan tint): netral abu, lainnya warna status dengan teks on-pill.
+// Isian penuh (bukan tint): netral abu, lainnya warna status dengan teks on-pill.
 const TONE: Record<BadgeVariant, string> = {
   neutral: 'bg-pill-neutral text-on-pill-neutral',
   info: 'bg-pill-info text-on-pill',

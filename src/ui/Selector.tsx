@@ -55,7 +55,7 @@ const ROW: Record<ControlSize, number> = { md: 36, sm: 28 }
 const ROW_COARSE: Record<ControlSize, number> = { md: 40, sm: 32 }
 
 export function Selector(p: SelectorProps) {
-  const [overlap, setOverlap] = useState(0) // Astryx: daftar menimpa pemicu, baris terpilih sejajar tepi atas pemicu
+  const [overlap, setOverlap] = useState(0) // Daftar menimpa pemicu, baris terpilih sejajar tepi atas pemicu
   const trig = useRef<HTMLButtonElement>(null)
   const { label, size, variant = 'input', value, onChange, options, placeholder, isLabelHidden, width, renderValue, status, isRequired, isDisabled, hasSearch, className } = p
   const id = useId()
@@ -70,7 +70,7 @@ export function Selector(p: SelectorProps) {
             const coarse = window.matchMedia('(pointer: coarse)').matches
             const row = (coarse ? ROW_COARSE : ROW)[size]
             const h = trig.current?.offsetHeight ?? 0
-            // fine: baris terpilih sejajar tepi atas pemicu (md +1 px); coarse: baris terpilih sejajar tengah pemicu (diukur dari Astryx)
+            // fine: baris terpilih sejajar tepi atas pemicu (md +1 px); coarse: baris terpilih sejajar tengah pemicu (nilai terukur, jangan diubah)
             setOverlap(5 - (coarse ? (h - row) / 2 : size === 'md' ? 1 : 0) + Math.max(0, options.findIndex((x) => x.value === value)) * row + h)
           }}>
             <RS.Trigger ref={trig} id={`${id}-trigger`} aria-labelledby={`${id}-label`} aria-invalid={status ? true : undefined} aria-describedby={status ? errId : undefined} className={triggerClasses(size, variant, !!status)}>

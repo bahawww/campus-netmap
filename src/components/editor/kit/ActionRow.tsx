@@ -6,7 +6,7 @@ import { cn } from '../../../ui/cn'
 export interface ActionRowProps {
   icon?: Icon
   label: string
-  /** pintasan, format Kbd Astryx: "ctrl+j", "delete", "s" */
+  /** pintasan, format Kbd: "ctrl+j", "delete", "s" */
   kbd?: string
   danger?: boolean
   disabled?: boolean

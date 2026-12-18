@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react'
 import * as RT from '@radix-ui/react-tooltip'
 
 // Provider per tooltip: primitif tidak butuh provider global di root.
-// `content` (ReactNode) = nama Astryx; `text` tetap diterima untuk pemanggil src/ui yang ada.
+// `content` (ReactNode) = isi utama; `text` tetap diterima untuk pemanggil src/ui yang ada.
 export function Tooltip({ text, content, children }: { text?: string; content?: ReactNode; children: ReactElement }) {
   return (
     <RT.Provider delayDuration={400}>

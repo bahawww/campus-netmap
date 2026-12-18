@@ -15,7 +15,7 @@ export type CheckboxInputProps = {
   className?: string
 }
 
-// Astryx: kotak 20 px radius 8 (garis 1 px), label 14/600. Di layar sentuh input menutup seluruh baris (target 44).
+// Ukuran: kotak 20 px radius 8 (garis 1 px), label 14/600. Di layar sentuh input menutup seluruh baris (target 44).
 export function CheckboxInput({ label, value, onChange, size = 'md', isLabelHidden, isDisabled, description, htmlName, className }: CheckboxInputProps) {
   const id = useId()
   const descId = `${id}-desc`

@@ -163,7 +163,7 @@ function PlanRow({ ctx, floor }: { ctx: EditorCtx; floor: { open: boolean; toggl
       >
         <Button size="sm" variant="ghost" label={n ? `${n} masalah` : 'Denah beres'} icon={n ? <TriangleAlert aria-hidden="true" size={16} className="text-warning" /> : <Check aria-hidden="true" size={16} className="text-success" />} />
       </Popover>
-      {/* noShrink: label tombol Astryx terpotong (Otoma…) bila baris menyempit */}
+      {/* noShrink: label tombol terpotong (Otoma…) bila baris menyempit */}
       <span className="shrink-0"><DropdownMenu
         button={{ size: 'sm', variant: 'ghost', label: 'Otomatis' }}
         hasChevron

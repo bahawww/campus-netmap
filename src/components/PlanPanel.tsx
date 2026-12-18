@@ -74,7 +74,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
           />
         </div>
       </>}
-      {/* native: input berkas tersembunyi, dipicu tombol Astryx */}
+      {/* native: input berkas tersembunyi, dipicu tombol aplikasi */}
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
       {err && <p className="text-caption font-title text-error">{err}</p>}
     </div>

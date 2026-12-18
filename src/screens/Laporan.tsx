@@ -104,9 +104,9 @@ function compareRows(a: Row, b: Row, key: SortKey, dir: SortDir): number {
   return (av - bv) * mul || a.name.localeCompare(b.name, 'id')
 }
 
-// Tabel (lebar wadah >= 48rem, Table Astryx dengan kolom urut) atau daftar kartu (sempit, tanpa gulir horizontal di 390px).
+// Tabel (lebar wadah >= 48rem, Table dengan kolom urut) atau daftar kartu (sempit, tanpa gulir horizontal di 390px).
 // Wadah, bukan viewport, karena detail berbagi lebar dengan daftar.
-// Lebar kolom eksplisit: Table Astryx memakai table-layout fixed dan membagi rata tanpa width (Uptime terpotong di 1440).
+// Lebar kolom eksplisit: Table memakai table-layout fixed dan membagi rata tanpa width (Uptime terpotong di 1440).
 // Jumlah kolom angka 568px; nama mengisi sisanya (>= 120px pada lebar tabel terkecil, 688px di ambang @3xl).
 function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf, grid, tz, days = 30 }: {
   days?: number // kotak hari yang ditampilkan = periode laporan

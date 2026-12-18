@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { cn } from './cn'
 
-// Judul pakai <p>, bukan heading: satu h1 per halaman dan hierarki heading milik halaman (Astryx memakai h3).
-// Ukuran dan jarak persis Astryx 0.7.17: normal padding 32/24, jarak 16, judul 17/24; ringkas padding 16, jarak 8, judul 14/20, deskripsi 12/20.
+// Judul pakai <p>, bukan heading: satu h1 per halaman dan hierarki heading milik halaman (bukan h3).
+// Ukuran dan jarak: normal padding 32/24, jarak 16, judul 17/24; ringkas padding 16, jarak 8, judul 14/20, deskripsi 12/20.
 export function EmptyState({ icon, title, description, isCompact, actions, className }: {
   icon?: ReactNode
   title: ReactNode

@@ -19,7 +19,7 @@ type Own = {
 export type ToggleButtonProps = Own & Omit<ComponentPropsWithRef<'button'>, keyof Own | 'children' | 'disabled' | 'onClick'>
 
 export function ToggleButton({ label, size, isPressed, onPressedChange, icon, isDisabled, isLoading, isIconOnly, tooltip, className, ...rest }: ToggleButtonProps) {
-  // Astryx: tombol ghost; tertekan = isian pressed + teks 600. Salinan 600 tak terlihat menjaga lebar tetap saat berganti.
+  // Bentuk: tombol ghost; tertekan = isian pressed + teks 600. Salinan 600 tak terlihat menjaga lebar tetap saat berganti.
   const hide = isLoading && 'invisible'
   const el = (
     <button

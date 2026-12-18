@@ -56,7 +56,7 @@ export function TwinViewBar({ onCapture, onGo }: {
     toast.success('Preset tim disimpan')
   }
 
-    // native: tombol-chip bilah alat 3D (ukuran 28px, grup preset) dan isian nama preset per-ketik; Astryx sm lebih tinggi
+    // native: tombol-chip bilah alat 3D (ukuran 28px, grup preset) dan isian nama preset per-ketik; Button sm lebih tinggi
   return (
     <div className="flex flex-col gap-1 border-t border-border pt-2">
       <div className="flex flex-wrap items-center gap-1">
