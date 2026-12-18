@@ -18,6 +18,7 @@ import { pickableHit } from '../../editorLayers'
 import { useMapStore } from '../../store'
 import { open as openRing, type Pt } from '../../geo'
 import { getTwinPicker } from '../twin3dEdit'
+import { useEditorMap } from './editorHost'
 
 const HIT = ['devices-hit', 'devices', 'doors-hit', 'links-hit', 'rooms-fill'] // urutan sama dengan klik biasa di MapView
 const Blank: Icon = (p) => <svg {...p} /> // jaga kolom ikon untuk aksi tanpa ikon supaya label sejajar
@@ -30,6 +31,15 @@ export default function ContextMenu({ mapRef }: { mapRef: RefObject<MapRef | nul
   const [at, setAt] = useState<{ x: number; y: number; key?: boolean } | null>(null)
   const [kind, setKind] = useState<MenuKind>('empty')
   const close = useCallback(() => { setAt(null); mapRef.current?.getMap().getCanvas().focus() }, [mapRef])
+
+  // Terbitkan instans peta untuk kontrol zoom bilah bawah editor; ref terisi setelah peta siap, jadi coba tiap frame
+  useEffect(() => {
+    if (!editing) return
+    let raf = 0
+    const tick = () => { const m = mapRef.current?.getMap(); if (m) useEditorMap.setState({ map: m }); else raf = requestAnimationFrame(tick) }
+    tick()
+    return () => { cancelAnimationFrame(raf); useEditorMap.setState({ map: null }) }
+  }, [editing, mapRef])
 
   useEffect(() => {
     if (!editing) return
