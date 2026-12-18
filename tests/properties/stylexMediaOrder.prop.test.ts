@@ -4,7 +4,8 @@
 // ({ [bp.lg]: a, [bp.sm]: b }) membuat yang pertama jadi '@media not all': aturan mati tanpa error, tata letak lebar
 // diam-diam hilang. Tes ini mengompilasi setiap properti ber-media di src dengan compiler sungguhan dan menolak 'not all'.
 import { createRequire } from 'node:module'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import ts from 'typescript'
 import fc from 'fast-check'
@@ -65,7 +66,10 @@ describe('urutan kunci @media StyleX', () => {
 
   it('tidak ada properti di src yang kunci @media-nya dikompilasi jadi "not all"', () => {
     const groups = walk(join(ROOT, 'src')).filter((f) => /\.tsx?$/.test(f)).flatMap((f) => mediaGroups(f).map((g) => ({ ...g, f: f.slice(ROOT.length + 1) })))
-    expect(groups.length).toBeGreaterThan(0) // pemindai benar-benar menemukan properti ber-media
+    // Setelah port Fase 3, src hampir bebas StyleX, jadi groups boleh kosong. Pemindai dibuktikan pada berkas probe di bawah.
+    const probe = join(tmpdir(), `mq-probe-${process.pid}.tsx`)
+    writeFileSync(probe, `import * as stylex from '@stylexjs/stylex'\nconst s = stylex.create({ a: { paddingTop: { default: 0, [bp.sm]: 4, [bp.lg]: 8 } } })\n`)
+    try { expect(mediaGroups(probe).map((g) => g.keys)).toEqual([[bp.sm, bp.lg]]) } finally { rmSync(probe) }
     expect(groups.filter((g) => dead(g.keys)).map((g) => `${g.f}:${g.line} ${g.keys.join(' | ')}`)).toEqual([])
   })
 

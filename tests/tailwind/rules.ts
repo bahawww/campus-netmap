@@ -152,7 +152,8 @@ export const RULES: Rule[] = [
       for (const f of scopedCode(files)) for (const { line, token } of tokensOf(f)) {
         const m = COLOR_PREFIX.exec(baseOf(token))
         if (!m) continue
-        const v = m[2]
+        // border-t-current, border-x-accent: warna per sisi; buang awalan sisi lalu periksa warnanya seperti border-*
+        const v = m[1] === 'border' ? m[2].replace(/^[trblxyse]-(?=[a-z])/, '') : m[2]
         if (v.startsWith('[') || COLOR_EXACT.has(v) || COLOR_PATTERN.some((re) => re.test(v))) continue
         if (PALETTE.test(v)) hits.push(at(f, line, `'${token}' memakai warna bawaan Tailwind, pakai warna tema`))
         else if (!NON_COLOR.test(v)) hits.push(at(f, line, `'${token}' bukan warna tema`))

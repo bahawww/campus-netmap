@@ -1,7 +1,7 @@
 // Menghasilkan tabel pemetaan token bersama (markdown) dari modul StyleX asli lewat mesin codemod yang sama.
 // Dipakai untuk menempel ke docs/migration/PORTING.md; tests/migrate/porting.test.ts memastikan dokumen memuat setiap baris.
 //   node scripts/migrate/porting-table.ts
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { buildEnv, evalVal } from './stylex-to-tw.ts'
 import { colorSuffix, SHARED_OVERRIDE, themeColors } from './map.ts'
@@ -39,7 +39,8 @@ export function constRows(): Row[] {
 export function createRows(): Row[] {
   const rows: Row[] = []
   const files: [string, string[]][] = [['src/styles/ui.ts', ['t', 'fw', 'u']], ['src/styles/kit.ts', ['kit', 'handle']], ['src/components/editor/kit/base.ts', ['k']]]
-  for (const [rel, names] of files) {
+  // kit/base.ts (k.*) dicabut slice S7 setelah editor pindah ke Tailwind; modul yang sudah tidak ada dilewati
+  for (const [rel, names] of files.filter(([rel]) => existsSync(join(ROOT, rel)))) {
     const env = load(rel)
     for (const n of names) for (const [key, e] of env.creates.get(n)!.entries) {
       const ov = SHARED_OVERRIDE[n]?.[key]

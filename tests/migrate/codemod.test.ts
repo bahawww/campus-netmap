@@ -94,10 +94,12 @@ describe('codemod: dry run atas seluruh src/', () => {
     const reports = run(['--dry', '--components'], ROOT)
     const s = summarize(reports)
     console.info(`DRY src/: berkas ${s.files}, panggilan ${s.callsConverted}/${s.callsTotal}, entri ${s.entriesConverted}/${s.entriesTotal}, xstyle ${s.xstyle}`)
-    expect(s.files).toBeGreaterThan(100)
-    expect(s.callsTotal).toBeGreaterThan(1500)
+    // Fase 3 sudah memindahkan hampir semua stylex.create; sisanya modul bersama dan xstyle transisi (dicabut Fase 4).
+    // Ambang lama (>100 berkas, >1500 panggilan, >50 % terkonversi) menggambarkan src sebelum port. Konversi diuji lewat fixture di atas.
+    expect(s.files).toBeGreaterThan(0)
+    expect(s.callsTotal).toBeGreaterThanOrEqual(s.files)
     expect(s.callsConverted).toBeLessThanOrEqual(s.callsTotal)
-    expect(s.callsConverted).toBeGreaterThan(s.callsTotal * 0.5)
+    expect(s.entriesConverted).toBeLessThanOrEqual(s.entriesTotal)
     expect(await invalidClasses(ROOT, reports.flatMap((r) => r.classes))).toEqual([])
   }, 120_000)
   it('run tanpa --components memberi hasil <= dengan --components', () => {
