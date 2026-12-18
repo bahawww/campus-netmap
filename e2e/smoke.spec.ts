@@ -84,7 +84,8 @@ const ROUTES: Route[] = [
       await expect(page.getByRole('region', { name: 'Log aktivitas' })).toBeVisible({ timeout: 30_000 })
     },
   },
-  { name: 'Akun (/akun)', path: () => '/akun', nav: true, ready: (page) => h1(page, 'Akun saya') },
+  // h1 Akun = nama tampil pengguna (mockup Profil); kartu Keamanan menandai halaman siap
+  { name: 'Akun (/akun)', path: () => '/akun', nav: true, ready: async (page) => { await expect(page.getByRole('heading', { level: 2, name: 'Keamanan', exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 }) } },
   { name: 'Akses (/akses)', path: () => '/akses', nav: true, ready: (page) => h1(page, 'Akses') },
 ]
 
