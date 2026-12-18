@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
 const { NotificationBell } = require('../src/shell/NotificationBell')
 const { CriticalAlarm } = require('../src/shell/CriticalAlarm')
-const { shortTime, toastTime, channelSummary } = require('../src/shell/notifUtil')
+const { shortTime, toastTime, channelSummary, focusBell } = require('../src/shell/notifUtil')
 const { useNotifications } = require('../src/notifications')
 const { useAlarms } = require('../src/alarms')
 const { useMe, provider } = require('../src/collab')
@@ -138,12 +138,49 @@ describe('lonceng ponsel: halaman penuh', () => {
     expect(useRoute.getState().path).toBe('/alarm')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
+
+  it('daftar ponsel (mockup notif-list-light-390): tab garis bawah, Akui + Buka di peta tanpa Tunda, gerigi pengaturan', () => {
+    phoneMQ(true)
+    render(<NotificationBell />)
+    fireEvent.click(screen.getByRole('button', { name: /^Notifikasi/ }))
+    const page = screen.getByRole('dialog', { name: 'Notifikasi' })
+    const sel = within(page).getByRole('tab', { selected: true })
+    expect(sel.textContent).toBe('SemuaSemua2')
+    expect(sel.querySelector('.bg-ink.h-0\\.5')).not.toBeNull()
+    expect(within(page).getByRole('button', { name: 'Akui' })).toBeTruthy()
+    expect(within(page).getByRole('button', { name: 'Buka di peta' })).toBeTruthy()
+    expect(within(page).queryByRole('button', { name: /^Tunda/ })).toBeNull()
+    const gear = within(page).getByRole('button', { name: 'Pengaturan notifikasi' })
+    fireEvent.click(gear)
+    expect(gear.getAttribute('aria-expanded')).toBe('true')
+    expect(within(page).getByText(/NETMAP_QUIET_HOURS/)).toBeTruthy()
+  })
+
+  it('Kembali: fokus pulang ke lonceng tanpa membuka tooltip "Notifikasi"', async () => {
+    phoneMQ(true)
+    render(<NotificationBell />)
+    fireEvent.click(screen.getByRole('button', { name: /^Notifikasi/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Kembali' }))
+    await act(() => new Promise<void>((r) => requestAnimationFrame(() => r())))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Notifikasi/ }))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+})
+
+describe('lonceng: tooltip hanya dari interaksi', () => {
+  it('fokus terprogram (focusBell) tidak membuka tooltip', () => {
+    phoneMQ(false)
+    render(<NotificationBell />)
+    act(() => focusBell())
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Notifikasi/ }))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
 })
 
 describe('toast alarm kritis', () => {
   const toast = () => document.querySelector<HTMLElement>('[data-critical]')
 
-  it('alarm kritis terbuka: toast berisi tingkat, judul, meta, Akui / Buka di peta / Tunda, dan kaki Telegram', async () => {
+  it('alarm kritis terbuka (mockup notif-toast-light-1440): tingkat, judul, lokasi, Akui / Buka di peta / Tunda, kaki Telegram', async () => {
     phoneMQ(false)
     render(<CriticalAlarm />)
     await waitFor(() => expect(toast()).not.toBeNull())
@@ -152,19 +189,25 @@ describe('toast alarm kritis', () => {
     expect(t.className).toContain('bottom-6')
     expect(t.className).not.toMatch(/\bbg-surface-error\b/)
     expect(within(t).getByText('Kritis')).toBeTruthy()
-    expect(within(t).getByText('4 perangkat ikut terputus · LTB · Lantai 1')).toBeTruthy()
-    expect(within(t).getByRole('button', { name: 'Akui' })).toBeTruthy()
-    expect(within(t).getByRole('button', { name: 'Buka di peta' })).toBeTruthy()
-    expect(within(t).getByRole('button', { name: 'Tunda 1 jam' })).toBeTruthy()
+    expect(within(t).getByText('LTB · Lantai 1 · 4 perangkat ikut terputus')).toBeTruthy()
+    expect(t.querySelector('.border-dashed')).not.toBeNull()
+    expect(within(t).getByRole('button', { name: 'Akui' }).getAttribute('data-variant')).toBe('primary')
+    expect(within(t).getByRole('button', { name: 'Buka di peta' }).getAttribute('data-variant')).toBe('secondary')
+    expect(within(t).getByRole('button', { name: 'Tunda' })).toBeTruthy()
     expect(within(t).getByText('Terkirim juga ke Telegram')).toBeTruthy()
+    expect(within(t).getByText('tampil sampai diakui')).toBeTruthy()
     expect(screen.getByRole('status').textContent).toBe('Alarm kritis: SW-1: Mati')
   })
 
-  it('ponsel: toast di atas navbar bawah', async () => {
+  it('ponsel (mockup notif-toast-light-390): toast di atas, tepat di bawah header 52, Tunda 1 jam di kaki', async () => {
     phoneMQ(true)
     render(<CriticalAlarm />)
     await waitFor(() => expect(toast()).not.toBeNull())
-    expect(toast()!.className).toContain('bottom-20')
+    const t = toast()!
+    expect(t.className).toContain('top-14')
+    expect(t.className).not.toMatch(/\bbottom-/)
+    expect(within(t).getByRole('button', { name: 'Tunda 1 jam' })).toBeTruthy()
+    expect(within(t).queryByText('tampil sampai diakui')).toBeNull()
   })
 
   it('Tutup menyembunyikan toast untuk alarm itu; Tunda menghilangkannya', async () => {
@@ -176,7 +219,7 @@ describe('toast alarm kritis', () => {
     unmount()
     render(<CriticalAlarm />)
     await waitFor(() => expect(toast()).not.toBeNull())
-    act(() => { fireEvent.click(within(toast()!).getByRole('button', { name: 'Tunda 1 jam' })) })
+    act(() => { fireEvent.click(within(toast()!).getByRole('button', { name: 'Tunda' })) })
     expect(toast()).toBeNull()
   })
 
