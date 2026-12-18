@@ -43,7 +43,7 @@ test('cari tanpa hasil: judul kosong langsung terlihat, figur hanya di layar leb
   await page.getByRole('searchbox', { name: 'Cari perangkat, IP, MAC, atau ruangan' }).filter({ visible: true }).first().fill('zzzqqq')
   // Ponsel: lembar setengah hanya ~126px; figur 128px dulu mendorong judul ke luar pandangan sehingga panel tampak kosong
   await expect(page.getByText('Tidak ada perangkat atau ruangan yang cocok').filter({ visible: true }).first()).toBeInViewport({ ratio: 1 })
-  // Slot ikon EmptyState Astryx aria-hidden, jadi cari lewat atribut, bukan peran
+  // Slot ikon EmptyState aria-hidden, jadi cari lewat atribut, bukan peran
   const fig = page.locator('[role=img][aria-label="Sieve: filter tanpa hasil"]').filter({ visible: true })
   await expect(fig).toHaveCount(isMobile(page) ? 0 : 1)
 })
@@ -81,7 +81,7 @@ test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page
   await expect(tree.locator('path[data-link]')).toHaveCount(0)
 })
 
-// Regresi Tailwind -> StyleX: .nm-map-float (layer utilities) mengalahkan ':hover' StyleX, jadi pil kaca tidak berubah saat
+// Regresi port gaya: .nm-map-float (layer utilities) pernah mengalahkan ':hover' kontrol, jadi pil kaca tidak berubah saat
 // disorot. Hover lewat .nm-float-hover di tokens.css (menang atas material kaca); tes ini memastikan latar berubah ke --color-surface.
 test('pil kaca "Kontrol 3D" berubah latar saat disorot', async ({ page }) => {
   test.skip(isMobile(page), 'hover hanya untuk penunjuk halus')
