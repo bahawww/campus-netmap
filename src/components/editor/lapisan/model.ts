@@ -113,7 +113,12 @@ export function buildFloorNodes(s: FloorSrc, layers: Layers, issues: ReadonlyMap
   }
   const roomNode = (f: Room): Parameters<typeof obj>[0] => ({ key: f.properties.id, id: f.properties.id, kind: 'room', cat: categoryOf(f), label: roomLabel(f.properties), icon: roomIcon(f.properties.kind), meta: roomArea(f), locked: !!f.properties.locked, dim: !f.properties.name.trim() && f.properties.kind === 'room', title: KIND_LABEL[f.properties.kind] })
 
+  // Urutan grup seperti desain: Ruang, Pintu dan tangga, Perangkat, Kabel, Tampilan
   if (head('room', counts.room)) for (const f of s.rooms) if (f.properties.kind !== 'stair') obj(roomNode(f))
+  if (head('door', counts.door)) {
+    for (const f of s.rooms) if (f.properties.kind === 'stair') obj(roomNode(f))
+    for (const f of s.floorDoors) obj({ key: f.properties.id, id: f.properties.id, kind: 'door', cat: 'door', label: `Pintu ${f.properties.width} m`, icon: 'door', meta: s.data.rooms.features.find((r) => r.properties.id === f.properties.room)?.properties.name || undefined })
+  }
   if (head('device', counts.device)) for (const f of s.devs) obj({ key: f.properties.id, id: f.properties.id, kind: 'device', cat: 'device', label: f.properties.name, icon: devIcon(f.properties.type), meta: ipTail(f.properties.ip), dim: f.properties.status === 'down', title: f.properties.status === 'down' ? `${f.properties.name} · Mati` : undefined })
   if (head('link', counts.link)) {
     for (const l of [...s.floorLinks, ...s.crossLinks]) {
@@ -126,10 +131,6 @@ export function buildFloorNodes(s: FloorSrc, layers: Layers, issues: ReadonlyMap
       out.push({ key: 'tool:straight', level: 2, kind: 'tool', tool: 'straight', label: 'Luruskan semua kabel', icon: 'ruler', title: 'Lurus semua, buang belokan manual' })
     }
     out.push({ key: 'total', level: 2, kind: 'tool', label: tot ? `Total semua gedung: ${tot}` : 'Total semua gedung: belum ada', icon: 'link', dim: true, title: tot })
-  }
-  if (head('door', counts.door)) {
-    for (const f of s.rooms) if (f.properties.kind === 'stair') obj(roomNode(f))
-    for (const f of s.floorDoors) obj({ key: f.properties.id, id: f.properties.id, kind: 'door', cat: 'door', label: `Pintu ${f.properties.width} m`, icon: 'door', meta: s.data.rooms.features.find((r) => r.properties.id === f.properties.room)?.properties.name || undefined })
   }
   if (head('view')) {
     for (const c of CATS) out.push({ key: `cat:${c}`, level: 2, kind: 'cat', cat: c, label: CAT_LABEL[c], icon: c === 'link' ? 'link' : c === 'device' ? 'router' : c === 'plan' ? 'plan' : c === 'label' ? 'label' : roomIcon(c), meta: String(cnt[c]), hidden: !layers[c].visible, locked: layers[c].locked, dim: dimOf(c) })

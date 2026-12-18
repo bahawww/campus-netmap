@@ -1,5 +1,8 @@
-import { Crosshair, Keyboard, Lock } from '../icons'
+import { useMemo, useSyncExternalStore } from 'react'
+import { Crosshair, Keyboard, Lock, Maximize2, Minus, MousePointer2, Plus } from '../icons'
+import { IconButton } from '../ui'
 import { StatusToggle } from './editor/kit'
+import { useEditorMap } from './editor/editorHost'
 import { useSync } from '../collab'
 import { useEditor, usePointer } from '../editorStore'
 import { useDataStore } from '../dataStore'
@@ -134,6 +137,10 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
     </>
   )
 
+  const hasChips = !!((ed.numInput && !typed) || ed.snapLabel || ed.toolLock || ed.notice || local || sync !== 'online')
+  // Ponsel diam (alat Pilih, tanpa pilihan, tanpa langkah): tanpa petunjuk, peta tetap lapang seperti desain
+  const idle = ed.tool === 'select' && !nSel && ed.mode !== 'building' && !ed.multiTap
+  if (mobile && idle && !hasChips && !steps.length) return null
   if (mobile) return (
     // Ponsel: petunjuk + chip, lalu satu baris langkah gambar dan ukuran ketikan; sakelar bantu dan "Tahan alat" ada di Lainnya / baris opsi alat
     <div className="pointer-events-auto w-full">
@@ -178,31 +185,100 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
     </div>
   )
 
+  // Desktop: petunjuk ada di pil kiri atas (HintPill), sakelar bantu di bilah kanan bawah (SnapBar); di sini hanya chip keadaan
+  if (!hasChips) return null
   return (
-    // Bilah sempit (ponsel/tablet): petunjuk dapat baris sendiri, tidak dipotong jadi "Klik p…"
-    <div className="pointer-events-auto w-full @container">
-    <div className={cn('nm-material nm-hud-bar', FLOAT, 'enter flex min-h-10 w-full flex-wrap items-center gap-x-3 pr-2 pl-3 text-caption')}>
-      <span className="nm-hud-hint truncate min-w-0 flex-1" title={text}>{text}</span>
+    <div className={cn('nm-material', FLOAT, 'enter pointer-events-auto flex min-h-8 max-w-full flex-wrap items-center gap-x-3 px-3 py-1 text-caption')}>
       {chips}
-      <div role="group" aria-label="Bantu gambar" className="flex flex-none items-center phone:overflow-x-auto">
-        <StatusToggle label="Snap" on={ed.snapOn} onChange={ed.toggleSnap} title="Snap ke titik, tengah, dan garis sejajar (F3 · tahan Alt = mati sementara)" />
-        <StatusToggle label="Grid" detail={ed.grid ? fmtGrid(ed.grid) : undefined} on={ed.grid > 0} onChange={() => ed.setGrid(nextGrid(ed.grid))} title="Grid snap: klik bergilir mati, 0,5, 1, 2, 5 m" />
-        <StatusToggle label="Ortho" on={ed.ortho} onChange={ed.toggleOrtho} title="Ortho 45° (F8 · tahan Shift)" />
-        <StatusToggle label="Magnet" on={ed.wallMagnet} onChange={ed.toggleWallMagnet} title="Magnet tembok untuk perangkat dan belokan kabel" />
-        <span aria-hidden className="mx-1 h-4 w-px bg-border" />
-        {/* native: sakelar ? kecil (aria-pressed) di bilah status, bukan tombol aksi biasa */}
-        <button
-          type="button"
-          aria-label="Bantuan dan pintasan"
-          aria-pressed={ed.help}
-          title="Bantuan dan pintasan (?)"
-          onClick={() => ed.setHelp(!ed.help)}
-          className={cn('grid w-7 h-7 coarse:w-11 coarse:h-11 cursor-pointer place-items-center rounded-pill transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent text-caption font-title', ed.help ? 'text-accent bg-surface-accent hover:bg-surface' : 'text-muted hover:bg-surface')}
-        >
-          ?
-        </button>
-      </div>
     </div>
+  )
+}
+
+// Nama objek pertama yang dipilih, untuk pil petunjuk
+function selName(id: string | undefined): string {
+  const d = useDataStore.getState().data
+  if (!id || !d) return ''
+  const f = [...d.devices.features, ...d.rooms.features].find((x) => x.properties.id === id)
+  return f?.properties.name?.trim() ?? ''
+}
+
+// Pil petunjuk kiri atas kanvas (desktop): jumlah terpilih tebal + nama + cara pakai, atau petunjuk alat aktif
+export function HintPill({ className }: { className?: string }) {
+  const ed = useEditor()
+  const nSel = ed.selectedIds.length
+  const name = nSel === 1 ? selName(ed.selectedIds[0]) : ''
+  const plain = ed.tool === 'select' && ed.mode !== 'building'
+  const text = plain && nSel ? 'seret untuk pindah, Del untuk hapus' : plain ? 'Klik objek untuk ubah properti. Shift untuk pilih banyak.' : hint(ed, nSel)
+  return (
+    <div className={cn('pointer-events-none flex h-8 max-w-full min-w-0 items-center gap-2 rounded-pill border border-border bg-surface px-3 text-caption text-muted shadow-2', className)}>
+      <MousePointer2 aria-hidden="true" size={14} className="shrink-0" />
+      <span className="truncate" title={text}>
+        {plain && nSel > 0 && <><b className="font-title text-fg">{nSel} dipilih</b>{name && <> {name}</>} · </>}
+        {text}
+      </span>
+    </div>
+  )
+}
+
+// Zoom relatif terhadap zoom "pas gedung" (100%), dengan tombol − + dan paskan
+function ZoomCtl() {
+  const map = useEditorMap((s) => s.map)
+  const buildingId = useMapStore((s) => s.buildingId)
+  const outline = useDataStore((s) => s.data?.buildings.find((b) => b.id === buildingId)?.outline) as Pt[] | undefined
+  const z = useSyncExternalStore(
+    (cb) => { if (!map) return () => {}; map.on('zoom', cb); map.on('resize', cb); return () => { map.off('zoom', cb); map.off('resize', cb) } },
+    () => map?.getZoom() ?? 0,
+    () => 0,
+  )
+  const zFit = useMemo(() => {
+    if (!map || !outline?.length) return null
+    const b = bbox(outline)
+    return map.cameraForBounds([[b.minX, b.minY], [b.maxX, b.maxY]], { padding: 140 })?.zoom ?? null
+  }, [map, outline])
+  const pct = zFit === null ? null : Math.round(2 ** (z - zFit) * 100)
+  return (
+    <div role="group" aria-label="Zoom" className="flex flex-none items-center">
+      <IconButton label="Perkecil" tooltip="Perkecil (−)" variant="ghost" size="sm" isDisabled={!map} icon={<Minus aria-hidden="true" size={16} className="shrink-0" />} onClick={() => map?.zoomOut()} />
+      <span aria-live="polite" className="min-w-12 text-center text-caption font-title text-fg tabular-nums slashed-zero">{pct === null ? '–' : `${pct}%`}</span>
+      <IconButton label="Perbesar" tooltip="Perbesar (+)" variant="ghost" size="sm" isDisabled={!map} icon={<Plus aria-hidden="true" size={16} className="shrink-0" />} onClick={() => map?.zoomIn()} />
+      <IconButton label="Paskan ke layar" tooltip="Paskan ke layar (F)" variant="ghost" size="sm" icon={<Maximize2 aria-hidden="true" size={16} className="shrink-0" />} onClick={() => useEditor.getState().requestFit()} />
+    </div>
+  )
+}
+
+// Sakelar Snap, Grid (klik bergilir), Ortho, Magnet. `compact` (ponsel) = Snap dan Grid saja.
+export function SnapToggles({ compact }: { compact?: boolean }) {
+  const ed = useEditor()
+  return (
+    <div role="group" aria-label="Bantu gambar" className="flex flex-none items-center">
+      <StatusToggle label="Snap" on={ed.snapOn} onChange={ed.toggleSnap} title="Snap ke titik, tengah, dan garis sejajar (F3 · tahan Alt = mati sementara)" />
+      <StatusToggle label="Grid" detail={ed.grid ? fmtGrid(ed.grid) : undefined} on={ed.grid > 0} onChange={() => ed.setGrid(nextGrid(ed.grid))} title="Grid snap: klik bergilir mati, 0,5, 1, 2, 5 m" />
+      {!compact && <StatusToggle label="Ortho" on={ed.ortho} onChange={ed.toggleOrtho} title="Ortho 45° (F8 · tahan Shift)" />}
+      {!compact && <StatusToggle label="Magnet" on={ed.wallMagnet} onChange={ed.toggleWallMagnet} title="Magnet tembok untuk perangkat dan belokan kabel" />}
+    </div>
+  )
+}
+
+// Bilah kanan bawah kanvas (desktop): bantu gambar | zoom | bantuan
+export function SnapBar({ className }: { className?: string }) {
+  const ed = useEditor()
+  return (
+    <div className={cn('pointer-events-auto flex h-10 items-center gap-1 rounded-pill border border-border bg-surface px-1 shadow-2', className)}>
+      <SnapToggles />
+      <span aria-hidden className="mx-1 h-4 w-px bg-border" />
+      <ZoomCtl />
+      <span aria-hidden className="mx-1 h-4 w-px bg-border" />
+      {/* native: sakelar ? kecil (aria-pressed) di bilah status, bukan tombol aksi biasa */}
+      <button
+        type="button"
+        aria-label="Bantuan dan pintasan"
+        aria-pressed={ed.help}
+        title="Bantuan dan pintasan (?)"
+        onClick={() => ed.setHelp(!ed.help)}
+        className={cn('grid h-8 w-8 coarse:w-11 coarse:h-11 cursor-pointer place-items-center rounded-pill transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent text-caption font-title', ed.help ? 'text-accent bg-surface-accent' : 'text-muted hover:bg-surface-2')}
+      >
+        ?
+      </button>
     </div>
   )
 }

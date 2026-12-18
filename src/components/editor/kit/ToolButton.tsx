@@ -36,7 +36,7 @@ export function ToolButton({ icon: Ic, label, kbd, active = false, hasVariants, 
           active ? 'bg-ink text-on-ink' : 'text-muted enabled:hover:bg-surface-2 enabled:hover:text-fg',
         )}
       >
-        <Ic className="w-5 h-5 shrink-0" aria-hidden />
+        <Ic className={cn('shrink-0', mobile ? 'w-5 h-5' : 'w-4.5 h-4.5')} aria-hidden />
         {hasVariants && <span aria-hidden className="absolute top-0.75 right-0.75 border-3 border-transparent border-t-current border-r-current opacity-55" />}
       </button>
   )
