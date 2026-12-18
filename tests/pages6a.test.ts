@@ -131,7 +131,8 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
       const src = readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8')
       // Ringkasan dan Pemantauan memakai ubin KPI dasbor (KpiTiles), bukan StatStrip; tanpa sparkline (spark)
       if (f === 'Overview') expect(src, f).not.toContain('<StatStrip')
-      else expect(src, f).not.toMatch(/\bspark\s*:|<Sparkline/)
+      // Pemantauan (mockup hi-fi 18 Des): pita KPI 5 angka dengan sparkline lewat KpiBand, bukan StatStrip
+      else expect(src, f).toContain('<KpiBand')
       expect(src, f).not.toContain('variant="plain"')
     }
     const panel = readFileSync(new URL('../src/components/Panel.tsx', import.meta.url), 'utf8')
