@@ -62,10 +62,9 @@ test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page
   await expect(tree).toBeVisible()
   await expect(page.getByRole('button', { name: /grafik|kembali ke pohon/i })).toHaveCount(0)
 
-  if (isMobile(page)) {
-    await visibleButton(page, /^Aksi peta lainnya/).click()
-    await page.getByRole('menuitemcheckbox', { name: /^Simulasi/ }).click()
-  } else await visibleButton(page, 'Simulasi').click()
+  // Simulasi ada di menu aksi peta (bilah atas desktop, tumpukan kontrol ponsel)
+  await visibleButton(page, /^Aksi peta lainnya/).click()
+  await page.getByRole('menuitemcheckbox', { name: /^Simulasi/ }).click()
   const panel = page.getByRole('status').filter({ hasText: 'Mode simulasi' })
   await expect(panel).toContainText('Klik perangkat atau kabel')
 

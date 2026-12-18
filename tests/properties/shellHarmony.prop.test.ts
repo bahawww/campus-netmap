@@ -23,9 +23,9 @@ describe('shell menyatu', () => {
     const nav = s.slice(s.indexOf('function NavSections'), s.indexOf('function BrandToggle'))
     expect(nav).not.toMatch(/onClick=\{spa\}/)
   })
-  it('twin tanpa bilah alat di atas peta: alat melayang di peta, bukan actions Shell', () => {
+  it('twin varian bilah atas: Peta/Topologi, Edit peta, dan aksi peta lewat actions Shell (desktop), alat ponsel tetap melayang', () => {
     const tw = read('src/screens/DigitalTwin.tsx')
-    expect(tw.slice(tw.indexOf('export default function DigitalTwin'), tw.indexOf('function TwinBody'))).not.toMatch(/\bactions=/)
+    expect(tw.slice(tw.indexOf('export default function DigitalTwin'), tw.indexOf('function TwinBody'))).toMatch(/\bactions=\{phone \|\| narrow \? undefined : <TwinTopActions \/>\}/)
     expect(tw).toMatch(/cn\('nm-map-tools'/)
   })
   it('buka/tutup panel twin tidak menggeser peta; tombol Panel sebaris dengan pil judul', () => {
