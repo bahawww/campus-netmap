@@ -185,7 +185,7 @@ function ZoomButtons() {
     <button type="button" aria-label={label} title={label} onClick={onClick} className="grid place-items-center p-0 border-0 cursor-pointer text-fg w-10 h-10 coarse:w-11 coarse:h-11 bg-transparent hover:bg-fg/8 focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-accent">{icon}</button>
   )
   return (
-    <div className={cn('nm-material', 'bg-surface border border-hairline shadow-2 text-fg absolute end-3 top-3 flex flex-col overflow-hidden p-0 rounded-card z-5')} role="group" aria-label="Perbesar peta topologi">
+    <div className={cn('nm-material', 'border border-hairline shadow-2 text-fg absolute end-3 top-3 flex flex-col overflow-hidden p-0 rounded-card z-5')} role="group" aria-label="Perbesar peta topologi">
       {btn('Perbesar', <Plus aria-hidden="true" size={20} className="shrink-0" />, () => void rf.zoomIn({ duration: 150 }))}
       <span aria-hidden="true" className="h-px mx-2 bg-border" />
       {btn('Perkecil', <Minus aria-hidden="true" size={20} className="shrink-0" />, () => void rf.zoomOut({ duration: 150 }))}
