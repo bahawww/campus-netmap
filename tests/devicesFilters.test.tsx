@@ -32,8 +32,8 @@ describe('Dropdown R: filter perangkat', () => {
     render(<Devices />)
     expect(listed()).toEqual(['ap-1', 'ap-2'])
     const seg = screen.getByRole('radiogroup', { name: 'Saring status' })
-    // Semua tanpa angka: totalnya sudah ada di 'N dari M' di kepala daftar
-    expect(within(seg).getByRole('radio', { name: 'Semua' })).toBeTruthy()
+    // Chip status membawa angkanya sendiri, Semua juga (desain ulang: "Semua 64")
+    expect(within(seg).getByRole('radio', { name: /^Semua\s*\d+$/ })).toBeTruthy()
     expect(within(seg).getByRole('radio', { name: /Mati\s*1/ })).toBeTruthy()
   })
 

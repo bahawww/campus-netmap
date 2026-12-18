@@ -61,14 +61,15 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
   })
 
   it('Devices menyertakan filter Server dan menyinkronkan semua filter faset ke URL via useQueryState', () => {
-    const src = byName['src/screens/Devices.tsx']
+    // Label dan nilai jenis ada di model halaman (devicesModel.ts), dipakai Devices.tsx
+    const src = byName['src/screens/Devices.tsx'] + readFileSync(new URL('../src/screens/devicesModel.ts', import.meta.url), 'utf8')
     expect(src).toContain("server: 'Server'")
     expect(src).toContain("'router', 'switch', 'ap', 'server'")
     for (const key of ["'status'", "'jenis'", "'gedung'", "'port'", "'q'"]) {
       expect(src).toContain(`useQueryState`)
       expect(src).toContain(key)
     }
-    for (const sym of ['DeviceStatus', 'DeviceIcon', 'TextInput', 'FacetList', 'EmptyState', 'Notice']) {
+    for (const sym of ['DeviceStatus', 'TypeTile', 'TextInput', 'FacetList', 'EmptyState', 'Notice']) {
       expect(src).toContain(sym)
     }
     // Aturan pemilik: filter ponsel menyatu di halaman, tanpa lembar modal ber-scrim
@@ -76,8 +77,9 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
   })
 
   it('Devices dan Alarm berupa panel terbelah: /perangkat/:id dan /alarm/:id membuka halaman yang sama dengan item terpilih', () => {
+    // Perangkat: tabel listbox dengan panel detail kanan (desain ulang), tidak lagi SplitPane; navigasi keyboard tetap useSplitNav
     const src = byName['src/screens/Devices.tsx']
-    for (const sym of ['<SplitPane', '<SplitOption', 'useSplitNav', 'ListSkeleton', 'role="listbox"', "bleed=\"split\"", 'devicePath(']) {
+    for (const sym of ["role: 'option'", "'aria-selected'", 'useSplitNav', 'ListSkeleton', 'role="listbox"', "bleed=\"split\"", 'devicePath(']) {
       expect(src).toContain(sym)
     }
     // Rute App Router: satu segmen detail opsional, halaman dipasang di layout segmen (tidak remount saat id berganti)
@@ -168,6 +170,9 @@ describe('M6 — perangkat dan rak memakai primitif src/ui', () => {
   it('ID dan IP tetap mono; angka tanggal/KPI tidak lagi memakai font-mono', () => {
     expect(files['RackElevation.tsx']).not.toContain('font-mono text-micro tabular-nums')
     expect(files['RackElevation.tsx']).not.toMatch(/font-mono text-micro leading-none/)
-    expect(files['Devices.tsx']).toContain('<span className="font-mono whitespace-nowrap">{d.ip')
+    // Desain ulang: IP di tabel memakai Inter dengan angka tabular dan nol bergaris, bukan mono
+    expect(files['Devices.tsx']).toContain("{d.ip || 'tanpa IP'}")
+    expect(files['Devices.tsx']).toContain("'tabular-nums slashed-zero'")
+    expect(files['Devices.tsx']).not.toContain('font-mono')
   })
 })
