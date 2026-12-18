@@ -6,33 +6,19 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')
-const style = (file: string, key: string) => {
-  const m = new RegExp(`\\n  ${key}: (\\{[^\\n]*\\}),`).exec(src(file))
-  expect(m, `${key} in ${file}`).not.toBeNull()
-  return m![1]
-}
 
 // Dulu 6px (paritas Tailwind gap-1.5/p-1.5); kini dibulatkan ke grid 4px (8pt) sesuai sistem desain kanonis
 describe('TopBar bar (S8): gap dan padding di grid 4px', () => {
   it('desktop: gap 8px, padding 8px, padding-left 12px', () => {
-    const s = style('src/components/editor/TopBar.tsx', 'barDesk')
-    expect(s).toContain("gap: '0.5rem'")
-    expect(s).toContain("padding: '0.5rem'")
-    expect(s).toContain("paddingLeft: '0.75rem'")
+    expect(src('src/components/editor/TopBar.tsx')).toContain("'relative z-2 w-max min-w-full gap-2 p-2 pl-3'")
   })
   it('mobile: gap 8px, padding 8px, padding-left 4px', () => {
-    const s = style('src/components/editor/TopBar.tsx', 'barMobile')
-    expect(s).toContain("gap: '0.5rem'")
-    expect(s).toContain("padding: '0.5rem'")
-    expect(s).toContain("paddingLeft: '0.25rem'")
+    expect(src('src/components/editor/TopBar.tsx')).toContain("'gap-2 p-2 pl-1'")
   })
 })
 
 describe('MultiProps arrange buttons (S9): IconButton sm is 28px, the old native buttons were 30px', () => {
-  it('xstyle forces 30px (44px on coarse) so rows below do not shift 2px', () => {
-    const s = style('src/components/editor/props/MultiProps.tsx', 'touch')
-    expect(s).toContain("width: { default: 30, [bp.coarse]: '2.75rem' }")
-    expect(s).toContain("height: { default: 30, [bp.coarse]: '2.75rem' }")
-    expect(src('src/components/editor/props/MultiProps.tsx')).toMatch(/<IconButton(?:(?!\/>)[\s\S])*xstyle=\{ps\.touch\}/)
+  it('className memaksa 30px (44px di coarse) supaya baris di bawahnya tidak bergeser 2px', () => {
+    expect(src('src/components/editor/props/MultiProps.tsx')).toMatch(/<IconButton(?:(?!\/>)[\s\S])*className="h-7\.5 w-7\.5 coarse:h-11 coarse:w-11"/)
   })
 })

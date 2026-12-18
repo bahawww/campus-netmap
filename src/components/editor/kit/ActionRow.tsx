@@ -1,10 +1,7 @@
 import type { MouseEvent } from 'react'
-import { Kbd } from '@astryxdesign/core/Kbd'
+import { Kbd } from '../../../ui'
 import { ChevronDown, ChevronRight, type Icon } from '../../../icons'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c, r } from '../../../styles/app.stylex'
-import { t, u } from '../../../styles/ui'
-import { k } from './base'
+import { cn } from '../../../ui/cn'
 
 export interface ActionRowProps {
   icon?: Icon
@@ -35,27 +32,14 @@ export function ActionRow({ icon: Ic, label, kbd, danger, disabled, expanded, ha
       aria-haspopup={hasSubmenu ? 'menu' : undefined}
       aria-expanded={expanded}
       onClick={onClick}
-      {...stylex.props(s.row, t.body, k.colors, k.ringIn, danger ? s.danger : s.fg)}
+      className={cn('flex h-8 w-full items-center gap-3 px-2 text-left rounded-ctl cursor-pointer coarse:h-11 disabled:cursor-default disabled:opacity-40 enabled:hover:bg-surface text-body transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent', danger ? 'text-error' : 'text-fg')}
     >
-      {Ic && <Ic {...stylex.props(k.i16, k.shrink, !danger && k.muted)} aria-hidden />}
-      <span {...stylex.props(s.label, u.truncate)} title={label}>{label}</span>
-      {kbd && <span {...stylex.props(s.kbd)}><Kbd keys={kbd} /></span>}
-      {hasSubmenu && <ChevronRight aria-hidden {...stylex.props(k.i16, k.shrink, k.muted)} />}
-      {expanded !== undefined && !hasSubmenu && <ChevronDown aria-hidden {...stylex.props(k.i16, k.shrink, k.muted, k.turn, expanded && k.flip)} />}
+      {Ic && <Ic className={cn('w-4 h-4 shrink-0', !danger && 'text-muted')} aria-hidden />}
+      <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
+      {kbd && <span className="coarse:hidden"><Kbd keys={kbd} /></span>}
+      {hasSubmenu && <ChevronRight aria-hidden className="w-4 h-4 shrink-0 text-muted" />}
+      {expanded !== undefined && !hasSubmenu && <ChevronDown aria-hidden className={cn('w-4 h-4 shrink-0 text-muted transition-transform duration-150 motion-reduce:transition-none', expanded && 'rotate-180')} />}
     </button>
   )
 }
 
-const s = stylex.create({
-  row: {
-    display: 'flex', height: { default: '2rem', [bp.coarse]: '2.75rem' }, width: '100%', alignItems: 'center', gap: '0.75rem', paddingInline: '0.5rem', textAlign: 'left',
-    borderRadius: r.ctl,
-    cursor: { default: 'pointer', ':disabled': 'default' },
-    opacity: { default: null, ':disabled': 0.4 },
-    backgroundColor: { default: null, ':enabled:hover': { default: null, [bp.hover]: c.surface } },
-  },
-  fg: { color: c.fg },
-  danger: { color: c.error },
-  label: { minWidth: 0, flex: 1 },
-  kbd: { display: { default: null, [bp.coarse]: 'none' } },
-})

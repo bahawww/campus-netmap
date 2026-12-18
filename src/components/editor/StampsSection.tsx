@@ -3,14 +3,10 @@ import { X } from '../../icons'
 import { view } from '../../editorStore'
 import { placeArmedAt, saveSelectionAsStamp } from '../../stampActions'
 import { BUILTIN_STAMPS, useStamps, type Stamp } from '../../stamps'
-import { TextInput } from '@astryxdesign/core/TextInput'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c, r } from '../../styles/app.stylex'
-import { fw, u } from '../../styles/ui'
-import { kit } from '../../styles/kit'
-import { Button } from '@astryxdesign/core/Button'
+import { TextInput, Button } from '../../ui'
 import { ConfirmAction } from '../ConfirmAction'
 import type { EditorCtx } from './ctx'
+import { cn } from '../../ui/cn'
 
 const TYPE: Record<string, string> = { ap: 'AP', switch: 'switch', router: 'router', server: 'server' }
 const contents = (s: Stamp) => [
@@ -26,44 +22,34 @@ export default function StampsSection({ ctx }: { ctx: EditorCtx }) {
   const [name, setName] = useState('')
   const canSave = ctx.bmode ? false : ctx.sel.some((r) => r.properties.kind !== 'stair') || ctx.devs.some((f) => ctx.selectedIds.includes(f.properties.id))
   const card = (s: Stamp) => (
-    <li key={s.id} {...stylex.props(st.card)}>
+    <li key={s.id} className="flex items-start gap-1 rounded-card border border-border p-1">
       <button
         type="button"
         aria-pressed={armed === s.id}
         title={armed === s.id ? 'Klik lagi: taruh di tengah tampilan · G: taruh di kursor' : 'Pilih stamp'}
-        {...stylex.props(kit.item, armed === s.id ? kit.itemOn : kit.itemOff, st.pick)}
+        className={cn('text-body cursor-pointer rounded-ctl px-3 py-2 transition-colors duration-fast ease-out min-w-0 flex-1 text-left coarse:min-h-11', armed === s.id ? 'bg-surface-accent text-accent ring-1 ring-accent/30' : 'text-fg hover:bg-surface')}
         onClick={() => (armed === s.id ? placeArmedAt(view.center) : arm(s.id))}
       >
-        <span {...stylex.props(st.name, u.truncate, fw.title)}>{s.name}</span>
-        <span {...stylex.props(kit.sub)}>{contents(s) || 'ruangan'}</span>
+        <span className="block truncate font-title">{s.name}</span>
+        <span className="block text-caption text-muted" style={{ marginTop: 2 }}>{contents(s) || 'ruangan'}</span>
       </button>
       {!s.builtin && (
-        <ConfirmAction iconOnly iconVariant="ghost" size="sm" danger label={`Hapus stamp ${s.name}`} icon={<X aria-hidden="true" {...stylex.props(st.x)} />}
+        <ConfirmAction iconOnly iconVariant="ghost" size="sm" danger label={`Hapus stamp ${s.name}`} icon={<X aria-hidden="true" className="w-4 h-4 shrink-0" />}
           question={`Hapus stamp "${s.name}"?`} confirmText="Hapus" onConfirm={() => remove(s.id)} />
       )}
     </li>
   )
   return (
-    <div {...stylex.props(st.col)}>
-      <p {...stylex.props(kit.hint)}>Klik untuk memilih, klik lagi untuk menaruh di tengah tampilan. <kbd {...stylex.props(kit.kbd)}>G</kbd> menaruh di posisi kursor.</p>
-      <ul {...stylex.props(st.grid)}>{[...BUILTIN_STAMPS, ...custom].map(card)}</ul>
-      {armed && <Button xstyle={st.coarse} label="Lepas stamp" variant="ghost" size="sm" width="100%" onClick={() => arm(null)} />}
+    <div className="flex flex-col gap-2">
+      <p className="text-caption leading-relaxed text-muted">Klik untuk memilih, klik lagi untuk menaruh di tengah tampilan. <kbd className="text-micro rounded-chip border border-border bg-surface px-2 py-px font-mono whitespace-nowrap text-fg">G</kbd> menaruh di posisi kursor.</p>
+      <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">{[...BUILTIN_STAMPS, ...custom].map(card)}</ul>
+      {armed && <Button className="coarse:min-h-11" label="Lepas stamp" variant="ghost" size="sm" width="100%" onClick={() => arm(null)} />}
       {canSave && (
-        <form {...stylex.props(st.col)} onSubmit={(e) => { e.preventDefault(); if (saveSelectionAsStamp(name.trim())) setName('') }}>
+        <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (saveSelectionAsStamp(name.trim())) setName('') }}>
           <TextInput label="Nama stamp baru" isLabelHidden size="sm" placeholder="Nama stamp" value={name} onChange={(v) => setName(v.slice(0, 40))} />
-          <Button xstyle={st.coarse} label="Simpan pilihan sebagai stamp" type="submit" variant="secondary" size="sm" width="100%" />
+          <Button className="coarse:min-h-11" label="Simpan pilihan sebagai stamp" type="submit" variant="secondary" size="sm" width="100%" />
         </form>
       )}
     </div>
   )
 }
-
-const st = stylex.create({
-  card: { display: 'flex', alignItems: 'flex-start', gap: '0.25rem', borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, padding: '0.25rem' },
-  pick: { minWidth: 0, flex: 1, textAlign: 'left', minHeight: { default: null, [bp.coarse]: '2.75rem' } },
-  name: { display: 'block' },
-  x: { width: '1rem', height: '1rem', flexShrink: 0 },
-  col: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
-  grid: { margin: 0, display: 'grid', listStyleType: 'none', gridTemplateColumns: 'repeat(1, minmax(0, 1fr))', gap: '0.5rem', padding: 0 },
-  coarse: { minHeight: { default: null, [bp.coarse]: '2.75rem' } },
-})
