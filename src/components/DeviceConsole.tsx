@@ -1,6 +1,8 @@
 // Konsol (tab Konsol di detail perangkat): diagnosis BACA SAJA lewat /api/console (server/console.ts). Server belum punya shell,
 // input bebas, akses tulis, maupun sesi SSH, jadi UI hanya menampilkan state yang benar-benar ada: memuat, siap, menjalankan,
 // tanpa IP, dan gagal dimuat. Layar keluaran selalu gelap di tema apa pun (skop .dark bersarang -> token light-dark() gelap).
+// Tata letak dipicu lebar WADAH (@container), bukan viewport: di panel detail yang sempit (desktop) kolom ditumpuk dan layar
+// terminal tampil lebih dulu, jadi kartu tidak lagi terjepit satu kata per baris.
 import { useEffect, useRef, useState } from 'react'
 import { Button, StatusDot } from '../ui'
 import { useMe } from '../collab'
@@ -78,118 +80,122 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
   const auditHref = `/akses?tab=log&aksi=konsol.jalankan&cari=${encodeURIComponent(id)}`
 
   return (
-    <div className="nm-console-grid grid gap-4">
-      <section aria-label="Diagnosis cepat" className="flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface p-6 phone:order-last phone:gap-3 phone:border-0 phone:bg-transparent phone:p-0">
-        <div className="phone:sr-only">
-          <h2 className="m-0 text-title font-title text-fg">Diagnosis cepat</h2>
-          <p className="m-0 text-body text-muted">Perintah baca saja dari server Campus NetMap. Klik untuk menjalankan.</p>
-        </div>
+    <div className="@container min-w-0">
+      <div className="nm-console-grid grid gap-4">
+        <section aria-label="Diagnosis cepat" className="nm-console-diag flex min-w-0 flex-col gap-4 rounded-card border border-border bg-surface p-5 phone:gap-3 phone:border-0 phone:bg-transparent phone:p-0">
+          <div className="flex flex-col gap-1 phone:sr-only">
+            <h2 className="m-0 text-title font-title text-fg">Diagnosis cepat</h2>
+            <p className="m-0 text-caption text-muted">Aman di sesi baca saja. Klik untuk menjalankan.</p>
+          </div>
 
-        {!!info?.commands.length && (
-          <ul className="m-0 flex list-none flex-col p-0 phone:-mx-4 phone:flex-row phone:gap-2 phone:overflow-x-auto phone:px-4">
-            {info.commands.map((c) => {
-              const Glyph = ICON[c.id] ?? Play
-              return (
-                <li key={c.id} className="shrink-0">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void run(c)}
-                    title={c.line}
-                    className="-mx-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-ctl px-2 py-2 text-left text-fg enabled:hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 phone:mx-0 phone:h-8 phone:min-h-8 phone:rounded-pill phone:border phone:border-border-emphasized phone:px-4 phone:py-0 wide:coarse:h-11 phone:coarse:h-11"
-                  >
-                    <Glyph aria-hidden="true" width={16} height={16} className="shrink-0 text-muted phone:hidden" />
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="text-body font-title phone:whitespace-nowrap phone:font-body">{c.label}</span>
-                      <span className="truncate font-mono text-hint text-muted slashed-zero phone:hidden">{c.line}</span>
-                    </span>
-                    <CornerDownRight aria-hidden="true" width={16} height={16} className="shrink-0 -scale-x-100 text-muted phone:hidden" />
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-        {noIp && <p className="m-0 text-body text-muted">Perangkat ini belum punya alamat IP yang sah, jadi belum bisa didiagnosis.</p>}
-
-        {!!info?.history.length && (
-          <div className="flex flex-col gap-2 border-t border-border pt-4 phone:hidden">
-            <h3 className="m-0 text-title font-title text-fg">Perintah tadi</h3>
-            <ul className="m-0 list-none p-0">
-              {info.history.map((h, i) => (
-                <li key={i} className="flex min-h-8 items-center gap-3">
-                  <span className="min-w-0 flex-1 truncate font-mono text-caption text-fg slashed-zero" title={h.detail}>{h.detail}</span>
-                  <span className="shrink-0 text-caption text-muted tabular-nums slashed-zero">{h.user} · {hm(h.t)}</span>
-                </li>
-              ))}
+          {!!info?.commands.length && (
+            <ul className="m-0 flex list-none flex-col p-0 phone:-mx-4 phone:flex-row phone:gap-2 phone:overflow-x-auto phone:px-4">
+              {info.commands.map((c) => {
+                const Glyph = ICON[c.id] ?? Play
+                return (
+                  <li key={c.id} className="shrink-0">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void run(c)}
+                      title={c.line}
+                      className="-mx-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-ctl px-2 py-2 text-left text-fg enabled:hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 phone:mx-0 phone:h-8 phone:min-h-8 phone:rounded-pill phone:border phone:border-border-emphasized phone:px-4 phone:py-0 wide:coarse:h-11 phone:coarse:h-11"
+                    >
+                      <Glyph aria-hidden="true" width={16} height={16} className="shrink-0 text-muted phone:hidden" />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="text-body font-title phone:whitespace-nowrap phone:font-body">{c.label}</span>
+                        <span className="truncate font-mono text-hint text-muted slashed-zero phone:hidden">{c.line}</span>
+                      </span>
+                      <CornerDownRight aria-hidden="true" width={16} height={16} className="shrink-0 -scale-x-100 text-muted phone:hidden" />
+                    </button>
+                  </li>
+                )
+              })}
             </ul>
-          </div>
-        )}
-
-        <a href={auditHref} onClick={(e) => onLinkClick(e)} className="mt-auto inline-flex items-center gap-2 self-start rounded-chip text-body text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent phone:hidden">
-          <History aria-hidden="true" width={16} height={16} className="shrink-0" />
-          Lihat log audit konsol
-        </a>
-      </section>
-
-      <section aria-label={`Keluaran konsol ${name}`} className="flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-surface">
-        <header className="flex min-h-14 items-center gap-3 border-b border-border px-4 py-2">
-          <span className="flex min-w-0 flex-1 items-center gap-2 text-body">
-            <StatusDot variant={status.variant} label={status.text} />
-            <span className="shrink-0 font-title text-fg">{status.text}</span>
-            {ip && <span className="truncate text-muted tabular-nums slashed-zero phone:hidden">· {ip}</span>}
-            <span className="inline-flex h-5 shrink-0 items-center rounded-chip bg-surface-2 px-2 text-hint font-ctl text-muted">Baca saja</span>
-          </span>
-          {entries.length > 0 && (
-            <>
-              <Button size="sm" variant="ghost" label="Unduh log" icon={<Download aria-hidden="true" width={16} height={16} />} isDisabled={busy} onClick={download} className="phone:hidden" />
-              <Button size="sm" variant="ghost" label="Bersihkan" isDisabled={busy} onClick={() => setEntries([])} />
-            </>
           )}
-        </header>
+          {noIp && <p className="m-0 text-body text-muted">Perangkat ini belum punya alamat IP yang sah, jadi belum bisa didiagnosis.</p>}
 
-        <div className="relative">
-          {/* Layar terminal tetap gelap di mode terang (keputusan desain 6): kelas dark membuat token di dalamnya bernilai gelap */}
-          <div ref={screen} role="log" aria-live="polite" aria-busy={busy} tabIndex={0} className="dark nm-console-screen overflow-auto bg-bg p-4 font-mono text-caption text-fg slashed-zero focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
-            <div className={cn('flex flex-col gap-4', error && 'opacity-40')}>
-              <div className="text-muted">
-                <p className="m-0 wrap-anywhere">Diagnosis {name} ({ip || 'tanpa IP'}) dari server Campus NetMap · {hm(started)}</p>
-                <p className="m-0">Baca saja: hanya perintah diagnosis yang bisa dijalankan.</p>
-              </div>
-              {!entries.length && !error && <p className="m-0 text-muted">Pilih perintah diagnosis untuk melihat keluarannya di sini.</p>}
-              {entries.map((e) => (
-                <div key={e.key}>
-                  <p className="m-0 wrap-anywhere"><span className="text-muted">netmap$ </span>{e.line}</p>
-                  <pre className={cn('m-0 font-mono whitespace-pre-wrap wrap-anywhere', e.ok === null ? 'text-muted' : e.ok ? 'text-fg' : 'text-warning')}>{e.output}</pre>
-                  {e.ms !== undefined && <p className={cn('m-0', e.ok ? 'text-success' : 'text-muted')}>{e.ok ? 'selesai' : 'gagal'} dalam {unit(e.ms / 1000, 'detik', 1)}</p>}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {error && (
-            <div className="absolute inset-0 flex items-center justify-center p-4 phone:items-end">
-              <div role="alert" className="flex w-full max-w-120 flex-col gap-4 rounded-card border border-border bg-surface p-6 shadow-3">
-                <div>
-                  <h3 className="m-0 text-title font-title text-fg">Konsol tidak bisa dibuka</h3>
-                  <p className="m-0 text-body text-muted wrap-anywhere">{error}</p>
-                </div>
-                <div className="flex flex-wrap gap-2 phone:flex-col">
-                  <Button size="md" variant="primary" label="Coba lagi" icon={<RefreshCw aria-hidden="true" width={16} height={16} />} onClick={() => void load()} />
-                  {entries.length > 0 && <Button size="md" variant="secondary" label="Unduh log" icon={<Download aria-hidden="true" width={16} height={16} />} onClick={download} />}
-                </div>
-              </div>
+          {!!info?.history.length && (
+            <div className="flex flex-col gap-2 border-t border-border pt-4 phone:hidden">
+              <h3 className="m-0 text-title font-title text-fg">Perintah tadi</h3>
+              <ul className="m-0 list-none p-0">
+                {info.history.map((h, i) => (
+                  <li key={i} className="flex min-h-8 items-center gap-3" title={`${h.detail} · ${h.user} · ${hm(h.t)}`}>
+                    <span className="min-w-0 flex-1 truncate font-mono text-caption text-fg slashed-zero">{h.detail}</span>
+                    <span className="shrink-0 text-caption text-muted tabular-nums slashed-zero">{hm(h.t)}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
-        </div>
 
-        <footer className="flex min-h-11 items-center gap-3 border-t border-border px-4 py-3 text-caption text-muted">
-          <Lock aria-hidden="true" width={16} height={16} className="shrink-0" />
-          <span className="min-w-0 flex-1 phone:hidden">Sesi milik {me.name}{me.role ? ` (${ROLE[me.role].label})` : ''} · semua perintah masuk log audit</span>
-          <span className="hidden min-w-0 flex-1 truncate phone:inline">Semua perintah masuk log audit</span>
-          <span className="shrink-0 tabular-nums slashed-zero">Mulai {hm(started)} · {entries.length} perintah</span>
-        </footer>
-      </section>
+          <a href={auditHref} onClick={(e) => onLinkClick(e)} className="mt-auto inline-flex items-center gap-2 self-start rounded-chip text-body text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent phone:hidden">
+            <History aria-hidden="true" width={16} height={16} className="shrink-0" />
+            Lihat log audit konsol
+          </a>
+        </section>
+
+        <section aria-label={`Keluaran konsol ${name}`} className="flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-surface">
+          <header className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-5 py-2 phone:px-4">
+            <span className="flex min-w-0 flex-1 items-center gap-2 text-body">
+              <StatusDot variant={status.variant} label={status.text} />
+              <span className="shrink-0 font-title text-fg">{status.text}</span>
+              {ip && <span className="truncate text-muted tabular-nums slashed-zero phone:hidden">· {ip}</span>}
+              {/* Akses tulis (persetujuan Admin, 15 menit) belum punya API: tanpa tombol palsu, keadaannya dinyatakan apa adanya */}
+              <span title="Akses tulis belum tersedia di server ini" className="inline-flex h-5 shrink-0 items-center rounded-chip bg-surface-2 px-2 text-caption text-muted">Baca saja</span>
+            </span>
+            <span className="hidden shrink-0 text-caption text-muted @3xl:inline">Akses tulis belum tersedia</span>
+            {entries.length > 0 && (
+              <>
+                <Button size="sm" variant="ghost" label="Unduh log" icon={<Download aria-hidden="true" width={16} height={16} />} isDisabled={busy} onClick={download} className="phone:hidden" />
+                <Button size="sm" variant="ghost" label="Bersihkan" isDisabled={busy} onClick={() => setEntries([])} />
+              </>
+            )}
+          </header>
+
+          <div className="relative">
+            {/* Layar terminal tetap gelap di mode terang (keputusan desain 6): kelas dark membuat token di dalamnya bernilai gelap */}
+            <div ref={screen} role="log" aria-live="polite" aria-busy={busy} tabIndex={0} className="dark nm-console-screen overflow-auto bg-bg p-5 font-mono text-body text-fg slashed-zero phone:p-4 phone:text-caption focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
+              <div className={cn('flex flex-col gap-5', error && 'opacity-40')}>
+                <div className="text-muted">
+                  <p className="m-0 wrap-anywhere">Diagnosis {name} ({ip || 'tanpa IP'}) dari server Campus NetMap · {hm(started)}</p>
+                  <p className="m-0">Baca saja. Perintah yang mengubah konfigurasi tidak tersedia di konsol ini.</p>
+                </div>
+                {!entries.length && !error && <p className="m-0 text-muted">Pilih perintah diagnosis untuk melihat keluarannya di sini.</p>}
+                {entries.map((e) => (
+                  <div key={e.key}>
+                    <p className="m-0 wrap-anywhere"><span className="text-muted">netmap$ </span>{e.line}</p>
+                    <pre className={cn('m-0 font-mono whitespace-pre-wrap wrap-anywhere', e.ok === null ? 'text-muted' : e.ok ? 'text-fg' : 'text-warning')}>{e.output}</pre>
+                    {e.ms !== undefined && <p className={cn('m-0', e.ok ? 'text-success' : 'text-muted')}>{e.ok ? 'selesai' : 'gagal'} dalam {unit(e.ms / 1000, 'detik', 1)}</p>}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {error && (
+              <div className="absolute inset-0 flex items-center justify-center p-4 phone:items-end">
+                <div role="alert" className="flex w-full max-w-120 flex-col gap-4 rounded-card border border-border bg-surface p-6 shadow-3">
+                  <div>
+                    <h3 className="m-0 text-title font-title text-fg">Konsol tidak bisa dibuka</h3>
+                    <p className="m-0 text-body text-muted wrap-anywhere">{error}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2 phone:flex-col">
+                    <Button size="md" variant="primary" label="Coba lagi" icon={<RefreshCw aria-hidden="true" width={16} height={16} />} onClick={() => void load()} />
+                    {entries.length > 0 && <Button size="md" variant="secondary" label="Unduh log" icon={<Download aria-hidden="true" width={16} height={16} />} onClick={download} />}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <footer className="flex min-h-11 items-center gap-3 border-t border-border px-5 py-3 text-caption text-muted phone:px-4">
+            <Lock aria-hidden="true" width={16} height={16} className="shrink-0" />
+            <span className="min-w-0 flex-1 phone:hidden">Sesi milik {me.name}{me.role ? ` (${ROLE[me.role].label})` : ''} · semua perintah masuk log audit</span>
+            <span className="hidden min-w-0 flex-1 truncate phone:inline">Semua perintah masuk log audit</span>
+            <span className="shrink-0 tabular-nums slashed-zero">Mulai {hm(started)} · {entries.length} perintah</span>
+          </footer>
+        </section>
+      </div>
     </div>
   )
 }

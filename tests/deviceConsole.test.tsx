@@ -87,4 +87,21 @@ describe('DeviceConsole', () => {
     expect(text).toContain('# Konsol Switch 2 (10.0.1.17), baca saja')
     expect(text).toContain('$ nama balik 10.0.1.17\ntidak ada nama terdaftar\n# gagal dalam')
   })
+
+  it('tata letak dipicu lebar wadah (panel detail sempit), riwayat hanya jam, baca saja dinyatakan tanpa tombol palsu', async () => {
+    stubGlobal('fetch', jest.fn(async () => res(INFO)))
+    const { container } = render(<DeviceConsole id="SW-2" name="Switch 2" />)
+    await screen.findByRole('button', { name: /Ping perangkat/ })
+    // Wadah @container: kolom ditumpuk bila panel sempit, bukan menurut lebar viewport
+    expect((container.firstElementChild as HTMLElement).className).toContain('@container')
+    const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../src/components/DeviceConsole.css'), 'utf8') as string
+    expect(css).toMatch(/@container \(width >= 760px\)/)
+    expect(css).not.toMatch(/@media[^{]*\{\s*\.nm-console-grid/)
+    // Riwayat: perintah + jam; nama pengguna tetap terbaca lewat title
+    const row = screen.getByText('Perintah tadi').parentElement!.querySelector('li')!
+    expect(row.textContent).not.toContain('bahar')
+    expect(row.getAttribute('title')).toContain('bahar')
+    expect(screen.getByText('Baca saja').getAttribute('title')).toMatch(/Akses tulis belum tersedia/)
+    expect(screen.getByRole('log').textContent).toContain('Perintah yang mengubah konfigurasi tidak tersedia')
+  })
 })
