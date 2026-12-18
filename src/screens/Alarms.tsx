@@ -1,28 +1,30 @@
-// Alarm, Riwayat & Pemeliharaan. Alarm aktif dan riwayat berupa panel terbelah (AlarmSplit, /alarm/:id); pemeliharaan tetap halaman penuh.
+// Alarm, Riwayat dan Pemeliharaan. Aktif dan Riwayat berupa daftar + detail (AlarmSplit, /alarm/:id); pemeliharaan halaman penuh.
+// Bilah alat: segmen tampilan, filter tingkat (Kritis/Peringatan), gedung, dan cari; filter status ada di kepala daftar. Semua di URL.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { fetchAlarms, maintAction, refreshAlarms, useAlarms, type Alarm, type MaintWindow } from '../alarms'
 import { useDataStore } from '../dataStore'
 import { canEdit, useMe } from '../collab'
-import { navigate, useQueryState, useRoute, writeQueryParam } from '../router'
-import { Search } from '../icons'
+import { navigate, onLinkClick, useQueryState, useRoute, writeQueryParam } from '../router'
+import { ArrowRight, Check, CheckCircle2, MapPin, Search, SlidersHorizontal, Wrench } from '../icons'
 import Shell from '../shell/Shell'
 import { Panel } from '../components/Panel'
 import { PageHeader } from '../components/PageHeader'
-import { ChipRow } from '../components/ChipRow'
-import { ListRow, Meta, Ticker } from '../components/Row'
-import { ListSkeleton, SplitBand } from '../components/SplitPane'
+import { ListRow, Meta } from '../components/Row'
+import { ListSkeleton } from '../components/SplitPane'
 import { DataState } from '../components/DataState'
 import { toast, useToastStore } from '../toast'
 import { FMT } from '../alarmView'
 import { AlarmSplit } from './AlarmSplit'
-import { ALARM_BUCKET_HINT, alarmCounts, matchesTriage, type TriageFilter } from '../alarmCounts'
+import { alarmCounts, matchesTriage, type TriageFilter } from '../alarmCounts'
 import { usePending } from '../pending'
 import { useShallow } from 'zustand/react/shallow'
 import { Notice } from '../components/Notice'
 import { EmptyFigure } from '../components/EmptyFigure'
-import { useMedia, usePhone } from '../shell/phone'
-import { Button, DateTimeInput, EmptyState, FormLayout, pixel, proportional, SegmentedControl, SegmentedControlItem, Selector, Skeleton, StatusDot, Tab, Table, TabList, TextInput, type ISODateTimeString } from '../ui'
+import { alarmKindLabel } from '../labels'
+import { time } from '../format'
+import { Button, Card, DateTimeInput, DropdownMenu, EmptyState, FormLayout, pixel, proportional, SegmentedControl, SegmentedControlItem, Selector, Skeleton, StatusDot, Table, TextInput, ToggleButton, type ISODateTimeString } from '../ui'
 import { cn } from '../ui/cn'
+import { FRAME, LEVELS, LEVEL_LABEL, LINK, alarmTitle, dur, levelOf, recoveryStats, shortDur, useDevicePlaces, type AlarmLevel } from './alarmFormat'
 
 type AlarmTab = 'aktif' | 'riwayat' | 'maintenance'
 
@@ -333,20 +335,105 @@ function MaintenanceTab({ edit, now }: { edit: boolean; now: number }) {
   )
 }
 
+type LevelFilter = 'semua' | AlarmLevel
+const LEVEL_FILTERS: readonly LevelFilter[] = ['semua', ...LEVELS]
+
+// Baris filter: tingkat, gedung, teks. Anak (Terputus) ikut induknya; anak yang cocok dengan pencarian tetap tampil walau induknya tidak.
+function filterTree(list: readonly Alarm[], pred: (a: Alarm) => boolean, byText: boolean): Alarm[] {
+  const ids = new Set(list.map((a) => a.id))
+  const roots = new Set(list.filter((a) => (!a.parent || !ids.has(a.parent)) && pred(a)).map((a) => a.id))
+  return list.filter((a) => roots.has(a.id) || (!!a.parent && ids.has(a.parent) && (roots.has(a.parent) || (byText && pred(a)))))
+}
+
+const isRoot = (a: Alarm, ids: ReadonlySet<number>) => !a.parent || !ids.has(a.parent)
+
+// Tidak ada alarm aktif: keadaan tenang di kiri, alarm yang selesai hari ini di kanan (HP: bertumpuk)
+function CalmView({ done, now, deviceCount, onHistory }: { done: readonly Alarm[]; now: number; deviceCount: number; onHistory: () => void }) {
+  const placeOf = useDevicePlaces()
+  const { today, avg } = recoveryStats(done, now)
+  const avgText = avg === null ? 'Belum ada' : dur(avg)
+  return (
+    <div className="flex min-h-0 flex-col gap-4 lg:h-full lg:flex-row">
+      <Card padding={0} className={cn('flex min-w-0 flex-1 flex-col items-center justify-center px-10 py-10 text-center max-lg:px-0 max-lg:py-8', FRAME)}>
+        <span className="flex size-12 items-center justify-center rounded-full bg-surface-success text-success">
+          <CheckCircle2 aria-hidden="true" className="size-6 shrink-0" />
+        </span>
+        <h2 className="mt-4 text-detail font-title text-fg">Tidak ada alarm aktif</h2>
+        <p className="mt-1 max-w-96 text-secondary text-muted">
+          {deviceCount > 0 ? `Semua ${deviceCount} perangkat membalas ping. ` : ''}Alarm baru akan muncul di sini dan di lonceng.
+        </p>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <Button size="md" variant="secondary" label="Lihat riwayat" onClick={onHistory} />
+          <Button size="md" variant="secondary" label="Buka digital twin" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onClick={() => navigate('/digital-twin')} className="phone:hidden" />
+        </div>
+      </Card>
+      <Card padding={0} className={cn('flex min-h-0 flex-col lg:w-100 lg:flex-none', FRAME)}>
+        <section aria-label="Selesai hari ini" className="flex min-h-0 flex-1 flex-col">
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline px-5 max-lg:hidden">
+            <span className="flex items-center gap-2 text-body font-title text-fg">
+              Selesai hari ini
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-surface-success px-2 text-hint font-ctl text-success tabular-nums">{today.length}</span>
+            </span>
+            <button type="button" onClick={onHistory} className={LINK}>Riwayat <ArrowRight aria-hidden="true" className="size-4 shrink-0" /></button>
+          </div>
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-y border-hairline text-caption text-muted tabular-nums lg:hidden">
+            <span>Selesai hari ini <span className="font-title text-fg">{today.length}</span></span>
+            <span>Rata-rata pulih <span className="font-title text-fg">{avgText}</span></span>
+          </div>
+          <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+            {today.length === 0 ? (
+              <p className="px-5 py-6 text-secondary text-muted max-lg:px-0">Belum ada alarm yang selesai hari ini.</p>
+            ) : (
+              <ul className="flex flex-col">
+                {today.map((a) => {
+                  const p = placeOf(a.device)
+                  return (
+                    <li key={a.id} className="border-b border-hairline">
+                      <a
+                        href={`/alarm/${a.id}?tab=riwayat`}
+                        onClick={(e) => onLinkClick(e)}
+                        className="grid gap-x-3 py-3 pr-5 pl-5 hover:bg-background-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent max-lg:px-0"
+                        style={{ gridTemplateColumns: '1rem minmax(0,1fr) auto' }}
+                      >
+                        <span className="flex h-5 items-center text-success"><CheckCircle2 aria-label="Selesai" className="size-4 shrink-0" /></span>
+                        <span className="min-w-0 text-body font-title text-fg wrap-anywhere">{alarmTitle(a)}</span>
+                        <span className="flex h-5 items-center text-hint text-text-tertiary tabular-nums">{time(a.resolved_at ?? a.opened)}</span>
+                        <span className="col-start-2 col-end-4 min-w-0 text-caption text-muted wrap-anywhere">
+                          {[p.place || alarmKindLabel(a.kind), a.note, `lama ${shortDur((a.resolved_at ?? now) - a.opened)}`].filter(Boolean).join(' · ')}
+                        </span>
+                      </a>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+          <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-hairline px-5 text-caption text-muted tabular-nums max-lg:hidden">
+            <span>Rata-rata pulih 7 hari</span>
+            <span className="font-title text-fg">{avgText}</span>
+          </div>
+        </section>
+      </Card>
+    </div>
+  )
+}
+
 export default function Alarms({ id }: { id?: string }) {
-  const phone = usePhone()
-  // Panel daftar baru lega untuk 'Terbuka 12' di xl (25,5rem); di bawahnya (tablet, desktop kecil, ponsel) kata saja
-  const roomy = useMedia('(min-width: 1280px)')
-  const segWords = phone || !roomy
   const active = useAlarms((s) => s.active)
   const ok = useAlarms((s) => s.ok)
   const now = useAlarms((s) => s.at)
   const windows = useAlarms((s) => s.windows)
+  const deviceCount = useDataStore((s) => s.data?.devices.features.length ?? 0)
+  const buildings = useDataStore((s) => s.data?.buildings)
   const edit = canEdit(useMe((s) => s.role))
   const search = useRoute((s) => s.search)
+  const placeOf = useDevicePlaces()
+  const searchRef = useRef<HTMLInputElement>(null)
 
   const [tab, setTab] = useQueryState<AlarmTab>('tab', 'aktif', TABS)
   const [statusFilter, setStatusFilter] = useQueryState<TriageFilter>('status', 'semua', TRIAGE_FILTERS)
+  const [level, setLevel] = useQueryState<LevelFilter>('level', 'semua', LEVEL_FILTERS)
+  const [gedung, setGedung] = useQueryState<string>('gedung', '')
   const [q, setQ] = useQueryState<string>('q', '')
 
   const [done, setDone] = useState<Alarm[]>([])
@@ -391,26 +478,44 @@ export default function Alarms({ id }: { id?: string }) {
     return () => { activeEffect = false }
   }, [])
 
+  // "/" memfokuskan kolom cari (bukan saat mengetik di isian lain)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || /^(?:INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+      if (!searchRef.current || searchRef.current.offsetParent === null) return
+      e.preventDefault()
+      searchRef.current.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   const activeMaintWindows = useMemo(() => windows.filter((w) => w.start <= now && w.end > now), [windows, now])
 
-  // F6: satu partisi hitungan; terbuka + ditangani + terdampak + diredam = semua (= tab Aktif)
+  // F6: satu partisi hitungan; terbuka + ditangani + terdampak + diredam = semua (filter status di kepala daftar)
   const counts = useMemo(() => alarmCounts(active), [active])
-  const { terbuka: openRootCount, ditangani: ackCount, diredam: mutedCount, terdampak: childCount } = counts
 
-  const filteredActive = useMemo(() => {
-    const query = q.trim().toLowerCase()
-    return active.filter((a) => {
-      if (!matchesTriage(a, statusFilter)) return false
-      if (query && !`${a.name} ${a.device} ${a.note ?? ''} ${a.ack_by ?? ''}`.toLowerCase().includes(query)) return false
-      return true
-    })
-  }, [active, statusFilter, q])
+  // Hitungan tingkat dan judul: alarm penyebab saja (anak Terputus digabung ke induknya)
+  const base = tab === 'riwayat' ? done : active
+  const baseIds = useMemo(() => new Set(base.map((a) => a.id)), [base])
+  const activeIds = useMemo(() => new Set(active.map((a) => a.id)), [active])
+  const activeRoots = useMemo(() => active.filter((a) => isRoot(a, activeIds)), [active, activeIds])
+  const critCount = activeRoots.filter((a) => levelOf(a) === 'kritis').length
+  const levelCount = (l: AlarmLevel) => base.filter((a) => isRoot(a, baseIds) && levelOf(a) === l).length
 
-  const filteredDone = useMemo(() => {
-    const query = q.trim().toLowerCase()
-    if (!query) return done
-    return done.filter((a) => `${a.name} ${a.device} ${a.note ?? ''} ${a.ack_by ?? ''}`.toLowerCase().includes(query))
-  }, [done, q])
+  const query = q.trim().toLowerCase()
+  const textOf = (a: Alarm) => {
+    const p = placeOf(a.device)
+    return `${alarmTitle(a)} ${a.device} ${a.note ?? ''} ${a.ack_by ?? ''} #${a.id} ${p.device?.ip ?? ''} ${p.place}`.toLowerCase()
+  }
+  const facets = (a: Alarm) => (level === 'semua' || levelOf(a) === level) && (!gedung || placeOf(a.device).buildingId === gedung) && (!query || textOf(a).includes(query))
+  const filteredActive = filterTree(active, (a) => matchesTriage(a, statusFilter) && facets(a), !!query)
+  const filteredDone = filterTree(done, facets, !!query)
+  const shownRoots = (list: readonly Alarm[]) => { const ids = new Set(list.map((a) => a.id)); return list.filter((a) => isRoot(a, ids)).length }
+  const filtering = statusFilter !== 'semua' || level !== 'semua' || !!gedung || !!query
+  const resetFilters = () => { setStatusFilter('semua'); setLevel('semua'); setGedung(''); setQ('') }
 
   // Seleksi hidup di URL (/alarm/:id). Id bukan angka dianggap tidak ada (-1).
   const selectedId = id === undefined ? null : /^\d+$/.test(id) ? Number(id) : -1
@@ -421,10 +526,7 @@ export default function Alarms({ id }: { id?: string }) {
   const inActive = selectedId !== null && active.some((a) => a.id === selectedId)
   const inDone = selectedId !== null && done.some((a) => a.id === selectedId)
   const loaded = initTried && !doneLoading
-  // Hitungan tab riwayat tiba belakangan dan melebarkan tab: baris tab tampil sekali saat semuanya siap (maks 1,5 dtk), bukan bergeser (CLS)
-  const [tabsWait, setTabsWait] = useState(true)
-  useEffect(() => { const t = setTimeout(() => setTabsWait(false), 1500); return () => clearTimeout(t) }, [])
-  const tabsReady = loaded || !tabsWait
+  const activeLoading = !initTried && now === 0
 
   // Tautan dalam ke alarm yang sudah selesai (atau sebaliknya) membuka tab yang memuatnya; berlaku saat seleksi atau datanya berubah
   useEffect(() => {
@@ -450,10 +552,11 @@ export default function Alarms({ id }: { id?: string }) {
 
   const triageOptions = [
     ['semua', 'Semua', counts.semua],
-    ['open', 'Terbuka', openRootCount],
-    ['ack', 'Ditangani', ackCount],
-    ['suppressed', 'Diredam', mutedCount],
+    ['open', 'Terbuka', counts.terbuka],
+    ['ack', 'Ditangani', counts.ditangani],
+    ['suppressed', 'Diredam', counts.diredam],
   ] as const
+  const triageWord = triageOptions.find(([v]) => v === statusFilter)?.[1] ?? 'Semua'
 
   const split = {
     all,
@@ -467,180 +570,174 @@ export default function Alarms({ id }: { id?: string }) {
     onClose: closeDetail,
   }
 
+  const { today, avg } = recoveryStats(done, now)
+  const buildingName = buildings?.find((b) => b.id === gedung)?.name.trim()
+  const listEmpty = (
+    <EmptyState
+      isCompact
+      title={tab === 'riwayat' && done.length === 0 ? 'Belum ada riwayat' : 'Tidak ada alarm yang cocok'}
+      description={tab === 'riwayat' && done.length === 0 ? 'Alarm yang sudah selesai akan tercatat di sini.' : 'Coba ubah filter tingkat, gedung, status, atau kata kunci pencarian.'}
+      actions={filtering ? <Button size="md" label="Reset filter" variant="secondary" onClick={resetFilters} /> : undefined}
+    />
+  )
+
+  const calm = tab === 'aktif' && !activeLoading && ok && active.length === 0 && selectedId === null
+  const subtitle = activeLoading
+    ? <span role="status" aria-label="Memuat hitungan alarm"><Skeleton width={200} height={16} /></span>
+    : activeRoots.length === 0
+      ? `Tidak ada alarm aktif${now ? ` · dicek ${time(now)}` : ''}`
+      : <>{activeRoots.length} aktif · {critCount} kritis<span className="phone:hidden"> · alarm turunan digabung ke penyebabnya</span></>
+
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: selectedId !== null ? `/alarm${search}` : undefined }, ...(selectedId !== null ? [{ label: `Alarm #${selectedId}` }] : [])]} bleed="split">
-      <div className="flex min-h-0 flex-col lg:h-full">
-        {/* Pita di luar SplitPane agar TabList tetap terpasang lintas tab (garis tab meluncur). Layar sempit dengan detail terbuka: seluruh tinggi untuk detail. */}
-        <SplitBand hideNarrow={selectedId !== null}>
+      <div className="flex min-h-0 flex-col px-split pt-4 pb-6 sm:pt-6 lg:h-full">
+        {/* Kepala dan bilah alat; layar sempit dengan detail terbuka: seluruh tinggi untuk detail */}
+        <div className={cn('flex shrink-0 flex-col', selectedId !== null && 'max-lg:hidden')}>
           <PageHeader
-            density="compact"
-            title="Alarm & pemeliharaan"
-            subtitle="Daftar insiden dan penyebab utamanya. Alarm terbuka otomatis saat perangkat mati dan tertutup saat normal kembali."
-            actions={
-              // M5: selama alarm pertama belum tiba, angka diganti kerangka, bukan 0
-              !initTried && now === 0 ? (
-                <span role="status" aria-label="Memuat hitungan alarm"><Skeleton width={200} height={16} /></span>
-              ) : (
-                <Meta
-                  items={[
-                    <span title="Semua alarm aktif, sama dengan tab Aktif"><Ticker value={counts.semua} /> aktif</span>,
-                    <span title={ALARM_BUCKET_HINT.terbuka}><Ticker value={openRootCount} /> terbuka</span>,
-                    <span title={ALARM_BUCKET_HINT.ditangani}><Ticker value={ackCount} /> ditangani</span>,
-                    childCount > 0 && <span title={ALARM_BUCKET_HINT.terdampak}><Ticker value={childCount} /> terdampak</span>,
-                    mutedCount > 0 && <span title={ALARM_BUCKET_HINT.diredam}><Ticker value={mutedCount} /> diredam</span>,
-                  ]}
-                  lastTitle={mutedCount ? `${mutedCount} diredam` : childCount ? `${childCount} terdampak` : `${ackCount} ditangani`}
-                />
-              )
-            }
+            title="Alarm"
+            subtitle={subtitle}
+            actions={<Button size="md" variant="secondary" label="Jadwal pemeliharaan" icon={<Wrench aria-hidden="true" className="size-4 shrink-0" />} onClick={() => onTab('maintenance')} className="phone:hidden" />}
           />
 
           {tab === 'aktif' && activeMaintWindows.length > 0 && (
             <Notice
-                status="warning"
-                title="Jendela pemeliharaan aktif"
-                description={`${activeMaintWindows.map((w) => `${w.title} (s.d. ${FMT(w.end)})`).join(', ')}${mutedCount > 0 ? `, ${mutedCount} alarm diredam` : ''}`}
-                action={<Button size="sm" label="Kelola jendela" variant="secondary" onClick={() => onTab('maintenance')} />}
-              />
+              className="mt-4"
+              status="warning"
+              title="Jendela pemeliharaan aktif"
+              description={`${activeMaintWindows.map((w) => `${w.title} (s.d. ${FMT(w.end)})`).join(', ')}${counts.diredam > 0 ? `, ${counts.diredam} alarm diredam` : ''}`}
+              action={<Button size="sm" label="Kelola jendela" variant="secondary" onClick={() => onTab('maintenance')} />}
+            />
           )}
 
-          {/* Di bawah sm ketiga tab muat tanpa gulir: token jarak tab (padding dan inset garis) dirapatkan lokal */}
-          {/* M4: bila tab tetap tidak muat (layar sempit), tab bisa digeser horizontal, tidak terpotong */}
-          {/* -mb-3: SplitBand memberi padding bawah 12 px kecuali berisi daftar tab lama (:has); selektor itu tak cocok dengan TabList baru */}
-          <div className="-mx-1 -mb-3 overflow-x-auto px-1 no-scrollbar">
-          <TabList role="tablist" aria-label="Tampilan alarm" value={tab} onChange={(v) => onTab(v as AlarmTab)} className={cn('w-max min-w-full', tabsReady ? 'fade-in' : 'invisible')}>
-            <Tab value="aktif" panelId="alarm-tabpanel" label="Aktif" endContent={counts.semua > 0 ? <Ticker value={counts.semua} /> : undefined} />
-            <Tab value="riwayat" panelId="alarm-tabpanel" label="Riwayat" endContent={!doneLoading && done.length > 0 ? <Ticker value={done.length} /> : undefined} />
-            <Tab value="maintenance" panelId="alarm-tabpanel" label="Pemeliharaan" endContent={windows.length > 0 ? <Ticker value={windows.length} /> : undefined} />
-          </TabList>
+          <div className="mt-4 flex flex-wrap items-center gap-2 sm:mt-5">
+            <SegmentedControl label="Tampilan alarm" size="md" value={tab} onChange={(v) => onTab(v as AlarmTab)} className="tabular-nums">
+              <SegmentedControlItem value="aktif" label={activeLoading ? 'Aktif' : `Aktif ${activeRoots.length}`} aria-label={TAB_LABEL.aktif} />
+              <SegmentedControlItem value="riwayat" label={doneLoading ? 'Riwayat' : `Riwayat ${shownRoots(done)}`} aria-label={TAB_LABEL.riwayat} />
+              <SegmentedControlItem value="maintenance" label={`${TAB_LABEL.maintenance} ${windows.length}`} aria-label={TAB_LABEL.maintenance} />
+            </SegmentedControl>
+            {tab !== 'maintenance' && (
+              <div role="group" aria-label="Filter alarm" className="flex flex-wrap items-center gap-2 phone:basis-full sm:ml-2">
+                {LEVELS.map((l) => (
+                  <ToggleButton
+                    key={l}
+                    size="md"
+                    label={`${LEVEL_LABEL[l]} ${levelCount(l)}`}
+                    isPressed={level === l}
+                    onPressedChange={(on) => setLevel(on ? l : 'semua')}
+                    icon={<span aria-hidden="true" className={cn('inline-block size-2 rounded-full', l === 'kritis' ? 'bg-error-dot' : 'bg-warning-dot')} />}
+                    className="border border-border-emphasized tabular-nums"
+                  />
+                ))}
+                <DropdownMenu
+                  hasChevron
+                  button={{ size: 'md', variant: 'secondary', label: buildingName ? `Gedung: ${buildingName}` : 'Filter gedung', children: buildingName ?? 'Gedung' }}
+                  items={[
+                    { id: '', label: 'Semua gedung', endContent: !gedung ? <Check aria-hidden="true" className="size-4 shrink-0 text-accent" /> : undefined, onClick: () => setGedung('') },
+                    { type: 'divider' },
+                    ...(buildings ?? []).map((b) => ({ id: b.id, label: b.name.trim() || b.id, endContent: gedung === b.id ? <Check aria-hidden="true" className="size-4 shrink-0 text-accent" /> : undefined, onClick: () => setGedung(b.id) })),
+                  ]}
+                />
+              </div>
+            )}
+            {tab !== 'maintenance' && (
+              <>
+                <span className="flex-1 max-lg:hidden" />
+                <TextInput
+                  ref={searchRef}
+                  size="md"
+                  type="search"
+                  label={tab === 'riwayat' ? 'Cari riwayat alarm' : 'Cari alarm'}
+                  isLabelHidden
+                  startIcon={<Search aria-hidden="true" size={16} />}
+                  hasClear
+                  aria-keyshortcuts="/"
+                  value={q}
+                  onChange={(v) => setQ(v)}
+                  placeholder="Cari perangkat, gedung, nomor"
+                  className={cn('w-full lg:w-75', !q && 'phone:hidden')}
+                />
+              </>
+            )}
           </div>
-        </SplitBand>
+        </div>
 
-        <div role="tabpanel" id="alarm-tabpanel" aria-label={TAB_LABEL[tab]} className="min-h-0 flex-1">
-          {tab === 'aktif' && (
-            <div className="h-full">
-              <AlarmSplit
-                {...split}
-                rows={filteredActive}
-                listKey={statusFilter}
-                scrollKey={`${statusFilter}|${q}`}
-                listHeader={
-                  <>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-body font-title text-fg">Alarm aktif</span>
-                      <span className="text-caption tabular-nums text-muted"><Ticker value={filteredActive.length} /> dari {active.length}</span>
-                    </div>
-                    <TextInput
-                      size="sm"
-                      type="search"
-                      label="Cari alarm"
-                      isLabelHidden
-                      startIcon={<Search aria-hidden="true" size={16} />}
-                      hasClear
-                      value={q}
-                      onChange={(v) => setQ(v)}
-                      placeholder="Cari perangkat atau catatan"
-                    />
-                    {/* Hitungan per status tampil di layar lebar (Diredam 0 terlihat kosong); di ponsel kata saja supaya angka tiga digit tidak memotong label, hitungan tetap di aria-label. Semua tanpa angka karena sudah ada di 'N dari M' */}
-                    {phone ? (
-                      // Ponsel: 4 filter > 3 segmen, jadi baris chip yang digeser; hitungan jadi teks di dalam chip
-                      <ChipRow
-                        label="Filter status alarm"
-                        value={statusFilter}
-                        onChange={setStatusFilter}
-                        chips={triageOptions.map(([v, word, n]) => ({ value: v, label: v === 'semua' ? word : `${word} ${n}` }))}
-                      />
-                    ) : (
-                      <SegmentedControl label="Filter status alarm" size="sm" layout="fill" className="w-full tabular-nums" value={statusFilter} onChange={(v) => setStatusFilter(v as TriageFilter)}>
-                        {triageOptions.map(([v, word, n]) => (
-                          <SegmentedControlItem key={v} value={v} label={v === 'semua' || segWords ? word : `${word} ${n}`} aria-label={v === 'semua' ? word : `${word} ${n}`} />
-                        ))}
-                      </SegmentedControl>
-                    )}
-                  </>
-                }
-                listState={
-                  // Tunggu riwayat juga: hitungan "N terdampak" ikut anak yang sudah selesai, jadi baris tidak berubah lebar sesudah tampil
-                  (!initTried && now === 0) || (doneLoading && done.length === 0 && tabsWait) ? (
-                    <ListSkeleton label="Memuat daftar alarm aktif…" />
-                  ) : !ok && now === 0 ? (
-                    <DataState label="alarm aktif" loading={false} error="Server tidak merespons permintaan /api/alarms" onRetry={() => void refreshAlarms()} className="mx-split my-3" skeleton={null} />
-                  ) : null
-                }
-                empty={
-                  active.length > 0 ? (
-                    <EmptyState icon={<EmptyFigure name="Sieve" label="Sieve: filter tanpa hasil" />}
-                      isCompact
-                      title="Tidak ada alarm yang cocok"
-                      description="Coba ubah filter status atau kata kunci pencarian."
-                      actions={<Button size="sm" label="Reset filter" variant="secondary" onClick={() => { setStatusFilter('semua'); setQ('') }} />}
-                    />
-                  ) : (
-                    <EmptyState
-                      isCompact
-                      icon={<EmptyFigure name="Router" label="Router: antena mengikuti penunjuk" />}
-                      title="Tidak ada alarm aktif"
-                      description="Semua perangkat yang dipantau saat ini beroperasi normal."
-                      actions={<Button size="sm" label="Lihat riwayat" variant="secondary" onClick={() => setTab('riwayat')} />}
-                    />
-                  )
-                }
-              />
-            </div>
-          )}
+        <section aria-label={TAB_LABEL[tab]} className="mt-4 min-h-0 flex-1">
+          {tab === 'aktif' && (calm ? (
+            <CalmView done={done} now={now} deviceCount={deviceCount} onHistory={() => onTab('riwayat')} />
+          ) : (
+            <AlarmSplit
+              {...split}
+              rows={filteredActive}
+              sortByLevel
+              listKey={`${statusFilter}|${level}|${gedung}`}
+              scrollKey={`${statusFilter}|${level}|${gedung}|${q}`}
+              listHeader={
+                <>
+                  <span className="min-w-0 truncate tabular-nums">
+                    <span className="font-title text-fg">{filtering ? `${shownRoots(filteredActive)} dari ${activeRoots.length}` : `${activeRoots.length} aktif`}</span>
+                    {statusFilter !== 'semua' ? ` · ${triageWord}` : ' · urut menurut urgensi'}
+                  </span>
+                  <DropdownMenu
+                    alignment="end"
+                    button={{ size: 'sm', variant: 'ghost', label: `Filter status alarm: ${triageWord}`, icon: <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />, children: <span className="sr-only">Filter status</span> }}
+                    items={triageOptions.map(([v, word, n]) => ({
+                      id: v,
+                      label: word,
+                      onClick: () => setStatusFilter(v),
+                      endContent: (
+                        <span className="flex items-center gap-2 text-hint text-muted tabular-nums">
+                          {n}
+                          <Check aria-hidden="true" className={cn('size-4 shrink-0 text-accent', v !== statusFilter && 'invisible')} />
+                        </span>
+                      ),
+                    }))}
+                  />
+                </>
+              }
+              listFooter={
+                <>
+                  <span>Selesai hari ini <span className="font-title text-fg">{doneLoading ? '…' : today.length}</span></span>
+                  <span>Rata-rata pulih 7 hari <span className="font-title text-fg">{doneLoading ? '…' : avg === null ? 'belum ada' : dur(avg)}</span></span>
+                </>
+              }
+              listState={
+                activeLoading ? (
+                  <ListSkeleton label="Memuat daftar alarm aktif…" />
+                ) : !ok && now === 0 ? (
+                  <DataState label="alarm aktif" loading={false} error="Server tidak merespons permintaan /api/alarms" onRetry={() => void refreshAlarms()} className="mx-5 my-3 max-lg:mx-0" skeleton={null} />
+                ) : null
+              }
+              empty={listEmpty}
+            />
+          ))}
 
           {tab === 'riwayat' && (
-            <div className="h-full">
-              <AlarmSplit
-                {...split}
-                rows={filteredDone}
-                listHeader={
-                  <>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-body font-title text-fg">Riwayat alarm</span>
-                      <span className="text-caption tabular-nums text-muted">100 terakhir</span>
-                    </div>
-                    <TextInput
-                      size="sm"
-                      type="search"
-                      label="Cari riwayat alarm"
-                      isLabelHidden
-                      startIcon={<Search aria-hidden="true" size={16} />}
-                      hasClear
-                      value={q}
-                      onChange={(v) => setQ(v)}
-                      placeholder="Cari riwayat"
-                    />
-                  </>
-                }
-                listState={
-                  // Satu pola galat/batas waktu (DataState): kerangka tidak menunggu tanpa akhir
-                  doneLoading || doneError ? (
-                    <DataState label="riwayat alarm" loading={doneLoading} error={doneError} onRetry={() => void loadDone()} className="mx-split my-3" skeleton={<ListSkeleton label="Memuat riwayat alarm…" />} />
-                  ) : null
-                }
-                empty={
-                  done.length > 0 ? (
-                    <EmptyState icon={<EmptyFigure name="Loupe" label="Loupe: pencarian riwayat tanpa hasil" />}
-                      isCompact
-                      title="Tidak ada riwayat yang cocok"
-                      description="Coba ubah kata kunci pencarian."
-                      actions={<Button size="sm" label="Bersihkan pencarian" variant="secondary" onClick={() => setQ('')} />}
-                    />
-                  ) : (
-                    <EmptyState icon={<EmptyFigure name="Drawer" label="Drawer: belum ada riwayat" />} isCompact title="Belum ada riwayat" description="Alarm yang sudah selesai akan tercatat di sini." />
-                  )
-                }
-              />
-            </div>
+            <AlarmSplit
+              {...split}
+              rows={filteredDone}
+              listKey={`${level}|${gedung}`}
+              scrollKey={`${level}|${gedung}|${q}`}
+              listHeader={
+                <span className="min-w-0 truncate tabular-nums">
+                  <span className="font-title text-fg">{filtering ? `${shownRoots(filteredDone)} dari ${shownRoots(done)}` : `${shownRoots(done)} selesai`}</span> · 100 terakhir
+                </span>
+              }
+              listState={
+                // Satu pola galat/batas waktu (DataState): kerangka tidak menunggu tanpa akhir
+                doneLoading || doneError ? (
+                  <DataState label="riwayat alarm" loading={doneLoading} error={doneError} onRetry={() => void loadDone()} className="mx-5 my-3 max-lg:mx-0" skeleton={<ListSkeleton label="Memuat riwayat alarm…" />} />
+                ) : null
+              }
+              empty={listEmpty}
+            />
           )}
 
           {tab === 'maintenance' && (
-            <div className="h-full overflow-y-auto px-split pt-4 pb-6 sm:pt-6 sm:pb-8">
-              <div className="mx-auto max-w-360"><MaintenanceTab edit={edit} now={now} /></div>
+            <div className="lg:h-full lg:overflow-y-auto">
+              <div className="max-w-300"><MaintenanceTab edit={edit} now={now} /></div>
             </div>
           )}
-        </div>
+        </section>
       </div>
     </Shell>
   )

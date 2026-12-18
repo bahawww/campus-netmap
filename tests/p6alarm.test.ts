@@ -4,9 +4,12 @@ const pane = readFileSync(new URL('../src/components/SplitPane.tsx', import.meta
 
 // P6 Alarm (H8, H9, M3)
 describe('P6: Alarm', () => {
-  it('H9: penyebab utama merah, alarm terdampak kuning, dengan label teks Terdampak', () => {
-    expect(sp).toContain("(a.parent ? 'warning' : 'error')")
+  // Redesain 18 Des: dua tingkat (Kritis merah, Peringatan kuning); alarm terdampak digabung ke induk dengan cincin Terputus
+  it('H9: titik penyebab mengikuti tingkat, alarm terdampak kuning dengan label teks Terdampak dan cincin Terputus', () => {
+    expect(sp).toContain("if (a.parent) return 'warning'")
+    expect(sp).toContain("levelOf(a) === 'kritis' ? 'error' : 'warning'")
     expect(sp).toContain("'Terdampak'")
+    expect(sp).toContain('<DisconnectedRing')
   })
   it('H8: kanal Telegram sebagai ikon dengan tooltip dan teks pembaca layar, bukan "3× Telegram"', () => {
     expect(sp).not.toContain('× Telegram`')
