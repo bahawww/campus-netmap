@@ -43,7 +43,7 @@ const Account = page(() => import('./screens/Account'))
 const Monitoring = page(() => import('./screens/Monitoring'))
 const Alarms = page(() => import('./screens/Alarms'))
 const Laporan = page(() => import('./screens/Laporan'))
-const PAGES = [Overview, Devices, Monitoring, Laporan, DigitalTwin, Alarms, Access, Account] // urutan prefetch: yang paling sering dibuka dulu
+const PAGES = [Overview, Devices, Monitoring, Laporan, Alarms, Access, Account, DigitalTwin] // urutan prefetch: yang paling sering dibuka dulu; DigitalTwin (maplibre 1 MB) terakhir supaya tidak berebut dengan render pertama
 
 export default function App() {
   const path = useRoute((s) => s.path)
