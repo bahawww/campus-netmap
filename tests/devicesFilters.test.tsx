@@ -75,3 +75,31 @@ describe('Dropdown R: filter perangkat', () => {
     } finally { window.matchMedia = real }
   })
 })
+
+describe('Perangkat redesign putaran 2: bilah alat dan tabel', () => {
+  it('kolom cari memuat "Cari hostname", tiap baris punya menu aksi, kepala Latensi bisa diurutkan', () => {
+    render(<Devices />)
+    expect(screen.getByPlaceholderText(/Cari hostname/)).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /^Aksi untuk / })).toHaveLength(4)
+    act(() => { fireEvent.click(screen.getByRole('button', { name: /^Urutkan menurut Latensi/ })) })
+    expect(query().get('urut')).toBe('latency')
+    expect(query().get('arah')).toBe('desc')
+  })
+
+  it('"/" memfokuskan kolom cari', () => {
+    render(<Devices />)
+    act(() => { fireEvent.keyDown(window, { key: '/' }) })
+    expect(document.activeElement).toBe(screen.getByPlaceholderText(/Cari hostname/))
+  })
+
+  it('Atur kolom menyembunyikan kolom Model', async () => {
+    render(<Devices />)
+    const head = screen.getByRole('group', { name: 'Kepala tabel' })
+    expect(within(head).getByText('Model')).toBeTruthy()
+    act(() => { fireEvent.click(screen.getByRole('button', { name: /^Atur kolom/ })) })
+    act(() => { fireEvent.click(screen.getByRole('checkbox', { name: 'Model' })) })
+    expect(within(screen.getByRole('group', { name: 'Kepala tabel' })).queryByText('Model')).toBeNull()
+    localStorage.clear()
+  })
+})
+

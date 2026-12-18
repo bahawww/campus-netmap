@@ -122,7 +122,11 @@ export function DeviceForm({ mode, device, phone, onClose, onSaved }: {
       <p className={section}>Jaringan</p>
       <div className={pair}>
         <TextInput size={size} label="Alamat IP" isRequired inputMode="decimal" autoComplete="off" value={d.ip} onChange={(v) => set('ip', v)} status={status('ip')} htmlName="ip" controlClassName="tabular-nums slashed-zero" placeholder="10.0.1.17" />
-        <TextInput size={size} label="MAC" description="Opsional" autoComplete="off" value={d.mac} onChange={(v) => set('mac', v)} status={status('mac')} htmlName="mac" controlClassName="tabular-nums slashed-zero" placeholder="AA:BB:CC:DD:EE:FF" />
+        {/* "Opsional" sejajar label di kanan (mockup), bukan keterangan di bawah isian */}
+        <div className="relative">
+          <TextInput size={size} label="MAC" aria-description="Opsional" autoComplete="off" value={d.mac} onChange={(v) => set('mac', v)} status={status('mac')} htmlName="mac" controlClassName="tabular-nums slashed-zero" placeholder="AA:BB:CC:DD:EE:FF" />
+          <span aria-hidden="true" className="absolute end-0 top-0 text-secondary text-muted">Opsional</span>
+        </div>
       </div>
     </div>
   )
@@ -176,9 +180,9 @@ export function DeviceForm({ mode, device, phone, onClose, onSaved }: {
     return (
       <BottomSheet label={title} isOpen onOpenChange={(o) => { if (!o) onClose() }} height="100svh">
         <form onSubmit={save} noValidate aria-label={title} className="flex min-h-full flex-col gap-6">
-          <div className="flex items-center gap-3">
+          <div className="-mx-4 flex items-center gap-3 px-2 pb-3 rule-b">
             <IconButton size="md" variant="ghost" label="Tutup" icon={<X aria-hidden="true" size={20} />} onClick={onClose} />
-            <h2 className="text-title font-title text-fg">{title}</h2>
+            <h2 className="text-title text-fg">{title}</h2>
           </div>
           {identity}
           {network}
@@ -195,18 +199,18 @@ export function DeviceForm({ mode, device, phone, onClose, onSaved }: {
   return (
     <Dialog label={title} isOpen onOpenChange={(o) => { if (!o) onClose() }} width={880} maxHeight={typeof window === 'undefined' ? undefined : window.innerHeight - 64}>
       <form onSubmit={save} noValidate aria-label={title} className="flex min-h-0 flex-col">
-        <div className="flex items-start justify-between gap-4 px-8 pt-6 pb-4 rule-b">
-          <div className="flex min-w-0 flex-col">
-            <h2 className="text-title font-title text-fg">{title}</h2>
+        <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-6 rule-b">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h2 className="type-heading-detail text-fg">{title}</h2>
             <p className="text-secondary text-muted">{mode === 'add' ? 'Perangkat baru langsung masuk peta dan pemantauan.' : `${TYPE_TEXT[d.type]} di ${bName(d.building)}`}</p>
           </div>
           <IconButton size="md" variant="ghost" label="Tutup" icon={<X aria-hidden="true" size={20} />} onClick={onClose} />
         </div>
         <div className="grid min-h-0 grid-cols-2 overflow-y-auto">
-          <div className="flex flex-col gap-6 px-8 py-6 rule-r">{identity}{network}</div>
-          <div className="flex flex-col gap-6 px-8 py-6">{location}</div>
+          <div className="flex flex-col gap-6 px-6 py-6 rule-r">{identity}{network}</div>
+          <div className="flex flex-col gap-6 px-6 py-6">{location}</div>
         </div>
-        <div className="flex items-center justify-between gap-4 px-8 py-4 rule-t">
+        <div className="flex items-center justify-between gap-4 px-6 py-4 rule-t">
           {deleteBtn || <span className="text-caption text-muted">Kolom bertanda * wajib diisi.</span>}
           <span className="flex items-center gap-2">
             <Button size="md" variant="secondary" label="Batal" onClick={onClose} />

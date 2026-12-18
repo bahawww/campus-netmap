@@ -1,10 +1,11 @@
-// Inventaris perangkat (/perangkat, /perangkat/:id). Desktop: tabel (bilah alat 64, kepala 40, baris 52) dikelompokkan
-// "Perlu perhatian", "Terputus", lalu Normal; perangkat terpilih membuka panel detail 400 di kanan (kolom Model dan Alarm
-// disembunyikan). Ponsel (< lg): daftar dua baris; detail jadi halaman sendiri dengan tombol kembali.
+// Inventaris perangkat (/perangkat, /perangkat/:id). Desktop: tabel (bilah alat 64 satu baris: chip status, Jenis, Gedung,
+// cari "/", atur kolom; kepala 40, baris 52 dengan menu ⋯) dikelompokkan "Perlu perhatian", "Terputus", lalu Normal;
+// perangkat terpilih membuka panel detail 400 di kanan (kolom Model dan Alarm disembunyikan). Halaman perangkat lebar
+// (?lihat=halaman atau tab Konsol) mengganti tabel. Ponsel (< lg): daftar dua baris; detail jadi halaman sendiri.
 // Saringan (status, jenis termasuk Server, gedung, port, pencarian), urutan, halaman, dan form (?form=baru|ubah)
 // tersinkron ke URL. Status live dari useDataStore + useLiveDevices, metrik dari /api/metrics, garis latensi dari /api/nms.
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type AnchorHTMLAttributes, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
-import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Download, Plus, Search, SlidersHorizontal, X } from '../icons'
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, LayoutGrid, MapPin, Plus, Search, SlidersHorizontal, X } from '../icons'
 import { useAlarms } from '../alarms'
 import { Notice } from '../components/Notice'
 import { Badge, Button, CheckboxInput, DropdownMenu, EmptyState, IconButton, Popover, TextInput, type BadgeVariant } from '../ui'
@@ -28,12 +29,14 @@ import Shell from '../shell/Shell'
 import { useSplitNav } from '../splitNav'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { cn } from '../ui/cn'
+import { buttonClasses } from '../ui/control'
+import { toast } from '../toast'
 import {
   DIR_VALS, FILTER_LABEL, PORT_VALS, SORT_LABEL, SORT_VALS, STATUS_VALS, TYPE_LABEL, TYPE_VALS,
-  buildRows, countByStatus, devicesCsv, matchStatus, paginate, place, reason, sortRows, typeSummary,
+  buildRows, countByStatus, cutNote, devicesCsv, matchStatus, paginate, place, reason, shortFloor, sortRows, typeSummary,
   type DeviceRow, type SortKey, type SortOrder, type StatusFilter,
 } from './devicesModel'
-import { StatusGlyph, StatusWord, TypeTile } from './deviceGlyphs'
+import { ActionMenu, StatusGlyph, StatusWord, TypeTile } from './deviceGlyphs'
 import { DeviceForm } from './DeviceForm'
 
 // Detail membawa peta (maplibre): dimuat saat perangkat pertama dipilih, bukan bersama daftar
@@ -45,6 +48,8 @@ const SpaLink = (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props
 type PortFilter = 'all' | 'full'
 const FORM_VALS = ['', 'baru', 'ubah'] as const
 type FormMode = (typeof FORM_VALS)[number]
+const VIEW_VALS = ['', 'halaman'] as const
+type ViewMode = (typeof VIEW_VALS)[number]
 const PAGE_SIZE = 25
 // Nilai multi-pilih di URL dipisah koma: ?gedung=a,d
 const csv = (v: string) => v.split(',').filter(Boolean)
@@ -52,9 +57,19 @@ const ms = (v: number) => unit(v, 'ms', v < 10 ? 1 : 0)
 const NUM = 'tabular-nums slashed-zero'
 const FOCUS = 'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent'
 
-// Kolom tabel desktop (Nama, Status, Lokasi, IP, Model, Latensi 24 jam, Alarm). Panel detail terbuka: tanpa Model dan Alarm.
-const COLS_FULL: CSSProperties = { gridTemplateColumns: 'minmax(12rem, 2fr) minmax(9rem, 1.2fr) minmax(8rem, 1.1fr) minmax(7rem, 0.9fr) minmax(7rem, 1fr) minmax(10rem, 1.3fr) 5rem' }
-const COLS_NARROW: CSSProperties = { gridTemplateColumns: 'minmax(11rem, 2fr) minmax(6rem, 0.9fr) minmax(6rem, 1fr) minmax(7rem, 1fr) minmax(8rem, 1.2fr)' }
+// Kolom tabel desktop (Nama, Status, Lokasi, IP, Model, Latensi 24 jam, Alarm, menu ⋯). Model, Latensi, dan Alarm bisa
+// disembunyikan lewat Atur kolom. Panel detail terbuka: tanpa Model, Alarm, dan menu.
+type OptCol = 'model' | 'latency' | 'alarm'
+const OPT_COLS: { key: OptCol; label: string }[] = [{ key: 'model', label: 'Model' }, { key: 'latency', label: 'Latensi 24 jam' }, { key: 'alarm', label: 'Alarm' }]
+const COL_KEY = 'netmap.perangkat.kolom-sembunyi'
+const lsGet = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
+const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* abaikan */ } }
+const colsOf = (narrow: boolean, show: (c: OptCol) => boolean): CSSProperties => ({
+  gridTemplateColumns: (narrow
+    ? ['minmax(11rem, 2fr)', 'minmax(6rem, 0.9fr)', 'minmax(6rem, 1fr)', 'minmax(7rem, 1fr)', show('latency') && 'minmax(8rem, 1.2fr)']
+    : ['minmax(12rem, 2fr)', 'minmax(9rem, 1.2fr)', 'minmax(8rem, 1.1fr)', 'minmax(7rem, 0.9fr)', show('model') && 'minmax(7rem, 1fr)', show('latency') && 'minmax(10rem, 1.3fr)', show('alarm') && '5rem', '2rem']
+  ).filter(Boolean).join(' '),
+})
 
 const ALARM_BADGE: Partial<Record<DeviceRow['tone'], BadgeVariant>> = { down: 'error', warning: 'warning' }
 const LAT_TEXT: Partial<Record<DeviceRow['tone'], string>> = { down: 'text-error', warning: 'text-warning', cut: 'text-muted' }
@@ -91,6 +106,16 @@ export default function Devices({ id }: { id?: string }) {
   const [sortDir, setSortDir] = useQueryState<SortOrder>('arah', 'asc', DIR_VALS)
   const [pageParam, setPage] = useQueryState<string>('hal', '')
   const [form, setForm] = useQueryState<FormMode>('form', '', FORM_VALS)
+  const [view] = useQueryState<ViewMode>('lihat', '', VIEW_VALS)
+  const [tabParam] = useQueryState<string>('tab', '')
+  // Kolom opsional yang disembunyikan pengguna (Atur kolom), disimpan di perangkat ini
+  const [hidden, setHidden] = useState<OptCol[]>(() => (lsGet(COL_KEY) ?? '').split(',').filter((c): c is OptCol => OPT_COLS.some((o) => o.key === c)))
+  const show = (c: OptCol) => !hidden.includes(c)
+  const toggleCol = (c: OptCol, on: boolean) => {
+    const next = on ? hidden.filter((x) => x !== c) : [...hidden, c]
+    setHidden(next)
+    lsSet(COL_KEY, next.join(','))
+  }
   // Saringan baru: kembali ke halaman 1
   const first = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage('') }
   const setStatusFilter = first(setStatusRaw)
@@ -159,6 +184,7 @@ export default function Devices({ id }: { id?: string }) {
   const rows = sortRows(all.filter((d) => passes(d)), sortBy, sortDir)
   const pg = paginate(rows, Number(pageParam) || 1, PAGE_SIZE)
   const pageRows = pg.sections.flatMap((s) => s.rows)
+  const cutText = cutNote(rows)
 
   const activeCount = (activeTypes.length ? 1 : 0) + (activeBuildings.length ? 1 : 0) + (portFilter !== 'all' ? 1 : 0)
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -193,6 +219,7 @@ export default function Devices({ id }: { id?: string }) {
     const p = new URLSearchParams(s)
     p.delete('form')
     p.delete('tab')
+    p.delete('lihat')
     const t = p.toString()
     return t ? `?${t}` : ''
   }
@@ -268,20 +295,43 @@ export default function Devices({ id }: { id?: string }) {
     </div>
   )
 
+  // "/" dari mana pun (bukan saat mengetik) memfokuskan kolom cari, sesuai petunjuk Kbd di kolom
+  const searchRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (phone) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t?.closest?.('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return
+      if (!searchRef.current) return
+      e.preventDefault()
+      searchRef.current.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [phone])
+
   const searchInput = (
     <TextInput
-      size="sm"
+      ref={searchRef}
+      size={phone ? 'md' : 'sm'}
       type="search"
-      label="Cari nama, IP, atau ruang"
+      label="Cari hostname, IP, atau ruang"
       isLabelHidden
       startIcon={<Search aria-hidden="true" size={16} />}
-      hasClear
+      // Ponsel: tombol Filter duduk di dalam kolom (kanan), jadi tombol hapus diganti Escape/hapus manual
+      hasClear={!phone}
+      shortcut={phone ? undefined : '/'}
       enterKeyHint="search"
-      placeholder={phone ? 'Cari nama, IP, atau ruang' : 'Cari perangkat'}
+      placeholder={phone ? 'Cari hostname, IP, atau ruang' : 'Cari hostname'}
       value={q}
       onChange={setQ}
-      className={phone ? 'w-full' : 'w-56'}
-      onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() } }}
+      className={phone ? 'w-full' : 'w-44'}
+      controlClassName={phone ? 'pe-10' : undefined}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() }
+        if (e.key === 'Escape' && q) { e.preventDefault(); setQ('') }
+      }}
     />
   )
 
@@ -294,7 +344,11 @@ export default function Devices({ id }: { id?: string }) {
         width={320}
         content={<div className="p-2"><FacetList label={f.key} options={f.options} selected={f.selected} onChange={f.set} /></div>}
       >
-        <Button size="sm" variant="secondary" label={`${f.key}: ${chipText(f)}`} endContent={<ChevronDown aria-hidden="true" size={16} />} />
+        {/* native: label dua warna (kunci abu, nilai utama) seperti mockup; kelas dari buttonClasses src/ui */}
+        <button type="button" aria-label={`${f.key}: ${chipText(f)}`} className={buttonClasses({ size: 'sm', variant: 'secondary', trailIcon: true, className: 'group ui-trigger-open max-w-60' })}>
+          <span className="min-w-0 truncate"><span className="text-muted">{f.key}:</span> {chipText(f)}</span>
+          <ChevronDown aria-hidden="true" size={16} className="shrink-0 text-text-tertiary transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none" />
+        </button>
       </Popover>
       {f.selected.length > 0 && removeButton(f.key, () => f.set([]))}
     </span>
@@ -310,6 +364,12 @@ export default function Devices({ id }: { id?: string }) {
       content={(
         <div className="flex flex-col gap-4 p-4">
           {id && <div className="flex flex-col items-start gap-2">{facetTriggers}</div>}
+          {!id && (
+            <fieldset className="flex flex-col gap-1">
+              <legend className="mb-2 text-caption text-muted">Kolom</legend>
+              {OPT_COLS.map((c) => <CheckboxInput key={c.key} size="sm" label={c.label} value={show(c.key)} onChange={(on) => toggleCol(c.key, on)} />)}
+            </fieldset>
+          )}
           <div className="flex flex-col items-start gap-2">
             <span className="text-caption text-muted">Urutkan dalam grup</span>
             {sortMenu}
@@ -320,16 +380,22 @@ export default function Devices({ id }: { id?: string }) {
         </div>
       )}
     >
-      <IconButton size="sm" variant="ghost" label={activeCount ? `Opsi daftar, ${activeCount} saringan aktif` : 'Opsi daftar'} icon={<SlidersHorizontal aria-hidden="true" size={16} />} />
+      <IconButton
+        size="sm"
+        variant="secondary"
+        label={`${id ? 'Opsi daftar' : 'Atur kolom'}${activeCount ? `, ${activeCount} saringan aktif` : ''}`}
+        icon={id ? <SlidersHorizontal aria-hidden="true" size={16} /> : <LayoutGrid aria-hidden="true" size={16} />}
+      />
     </Popover>
   )
 
   const toolbar = phone ? (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 grow">{searchInput}</div>
-        <span className="shrink-0">
-          <IconButton ref={filterBtn} size="md" variant="secondary" label={activeCount ? `Filter ${activeCount}` : 'Filter'} aria-expanded={sheetOpen} aria-controls="perangkat-filter" icon={<SlidersHorizontal aria-hidden="true" size={16} />} onClick={() => setSheetOpen(!sheetOpen)} />
+      <div className="relative">
+        {searchInput}
+        {/* Tombol Filter di dalam kolom cari (kanan), seperti mockup ponsel */}
+        <span className="absolute inset-y-0 end-1 flex items-center">
+          <IconButton ref={filterBtn} size="sm" variant="ghost" label={activeCount ? `Filter ${activeCount}` : 'Filter'} aria-expanded={sheetOpen} aria-controls="perangkat-filter" icon={<SlidersHorizontal aria-hidden="true" size={16} />} onClick={() => setSheetOpen(!sheetOpen)} indicator={activeCount ? { type: 'dot' } : undefined} />
         </span>
       </div>
       {statusChips}
@@ -368,33 +434,62 @@ export default function Devices({ id }: { id?: string }) {
       )}
     </div>
   ) : (
-    <div className="flex min-h-16 flex-wrap items-center gap-2 py-3">
+    <div className="flex min-h-16 flex-wrap items-center gap-2 py-4">
       {statusChips}
       <span className="grow" />
       {!id && facetTriggers}
       {id ? (
         <Popover label="Cari perangkat" placement="below" alignment="end" width={288} content={<div className="p-3">{searchInput}</div>}>
-          <IconButton size="sm" variant="ghost" label={kw ? `Cari: ${q}` : 'Cari perangkat'} icon={<Search aria-hidden="true" size={16} />} />
+          <IconButton size="sm" variant="secondary" label={kw ? `Cari: ${q}` : 'Cari perangkat'} icon={<Search aria-hidden="true" size={16} />} />
         </Popover>
       ) : searchInput}
       {moreOptions}
     </div>
   )
 
-  const cols = id ? COLS_NARROW : COLS_FULL
+  const cols = colsOf(!!id, show)
   const since = (d: DeviceRow) => (d.tone !== 'up' && d.tone !== 'unknown' && d.since ? fmtAgo(d.since) : undefined)
   const latencyCell = (d: DeviceRow) => {
     const vals = (series?.[d.id]?.series ?? []).map((p) => p.avg).filter((v): v is number => typeof v === 'number')
     const dead = d.tone === 'down' || d.tone === 'cut'
     return (
       <span className="flex min-w-0 items-center justify-end gap-3">
-        {vals.length > 1 && !dead && <Sparkline values={vals} label={`Latensi 24 jam ${d.name}`} tone={d.tone === 'warning' ? 'warning' : 'neutral'} width={72} height={24} />}
+        {vals.length > 1 && (
+          <span className="flex shrink-0 items-end">
+            <Sparkline values={vals} label={`Latensi 24 jam ${d.name}`} tone={d.tone === 'warning' ? 'warning' : 'neutral'} width={72} height={24} />
+            {/* Garis berhenti saat perangkat tak menjawab: ekor titik-titik (merah bila Mati, abu bila Terputus) */}
+            {dead && <span aria-hidden="true" className={cn('mb-1 w-3 border-t-2 border-dotted', d.tone === 'down' ? 'border-error' : 'border-border-emphasized')} />}
+          </span>
+        )}
         <span className={cn('shrink-0 text-end text-body', NUM, LAT_TEXT[d.tone] ?? 'text-fg')}>
           {dead ? 'Tidak ada' : d.latencyMs !== undefined && d.latencyMs !== null ? ms(d.latencyMs) : '-'}
         </span>
       </span>
     )
   }
+
+  const copyIp = async (d: DeviceRow) => {
+    if (!d.ip) return
+    try {
+      await navigator.clipboard.writeText(d.ip)
+      toast.success(`IP ${d.ip} disalin`)
+    } catch {
+      toast.error('Gagal menyalin alamat IP')
+    }
+  }
+  const rowMenu = (d: DeviceRow) => (
+    <ActionMenu
+      label={`Aksi untuk ${d.name}`}
+      // Bukan perhentian Tab per baris (25 baris): aksi yang sama ada di panel detail yang dibuka Enter
+      isInTabOrder={false}
+      items={[
+        { id: 'buka', label: 'Buka detail', onSelect: () => navigate(hrefOf(d.id)) },
+        { id: 'twin', label: 'Lihat di digital twin', icon: <MapPin size={16} />, onSelect: () => navigate(`/digital-twin?node=${encodeURIComponent(d.id)}`) },
+        ...(d.ip ? [{ id: 'ip', label: 'Salin alamat IP', icon: <Copy size={16} />, onSelect: () => void copyIp(d) }] : []),
+        ...(editor ? [{ id: 'ubah', label: 'Ubah perangkat', onSelect: () => navigate(`${hrefOf(d.id)}${hrefOf(d.id).includes('?') ? '&' : '?'}form=ubah`) }] : []),
+      ]}
+    />
+  )
 
   const row = (d: DeviceRow) => {
     const selected = d.id === id
@@ -408,62 +503,89 @@ export default function Devices({ id }: { id?: string }) {
       onClick: (e: MouseEvent<HTMLAnchorElement>) => onLinkClick(e),
     } as const
     if (phone) {
-      const after = d.tone === 'warning' ? reason(d, ms) : since(d)
+      // Kanan atas: status berwarna penuh ("Mati · 14 mnt"); Peringatan menyebut masalahnya ("Latensi 182 ms")
+      const status = d.tone === 'warning'
+        ? <StatusWord tone={d.tone} word={reason(d, ms)} className="text-body" />
+        : d.tone === 'up' || d.tone === 'unknown' ? <DeviceStatus tone={d.tone} />
+          : <StatusWord tone={d.tone} after={since(d)} isTinted={d.tone === 'down'} className="text-body" />
       return (
-        <a key={d.id} {...common} className={cn('flex min-h-18 items-center gap-3 py-3 rule-b last:border-b-0', FOCUS, selected && 'bg-surface-accent')}>
-          <TypeTile type={d.type} tone={d.tone} size="md" />
+        <a key={d.id} {...common} className={cn('flex min-h-16 items-center gap-3 py-3 rule-b last:border-b-0', FOCUS, selected && 'bg-surface-accent')}>
+          <TypeTile type={d.type} tone={d.tone} />
           <span className="flex min-w-0 grow flex-col">
-            <span className="truncate text-body text-fg">{d.name}</span>
-            <span className={cn('truncate text-caption text-muted', NUM)}>{[d.buildingName, d.floorName.replace(/^Lantai\s*/i, 'Lt '), d.ip || 'tanpa IP'].filter(Boolean).join(' · ')}</span>
+            <span className="truncate text-title text-fg">{d.name}</span>
+            <span className={cn('truncate text-secondary text-muted', NUM)}>{[d.buildingName, shortFloor(d.floorName), d.ip || 'tanpa IP'].filter(Boolean).join(' · ')}</span>
           </span>
-          <span className="flex max-w-36 shrink-0 flex-col items-end gap-1 text-end">
-            {d.tone === 'up' || d.tone === 'unknown' ? <DeviceStatus tone={d.tone} /> : <StatusWord tone={d.tone} after={after} className="text-caption" />}
-            <span className="text-caption text-muted">{TYPE_LABEL[d.type] ?? 'Perangkat'}</span>
+          <span className="flex max-w-44 shrink-0 flex-col items-end gap-1 text-end">
+            {status}
+            <span className="text-secondary text-muted">{TYPE_LABEL[d.type] ?? 'Perangkat'}</span>
           </span>
         </a>
       )
     }
     return (
-      <a
-        key={d.id}
-        {...common}
-        style={cols}
-        className={cn('relative grid min-h-13 items-center gap-4 px-4 py-2 rule-b last:border-b-0', FOCUS, selected ? 'bg-surface-accent' : 'hover:bg-background-muted')}
-      >
-        {selected && <span aria-hidden="true" className="absolute inset-y-0 start-0 w-1 bg-accent" />}
-        <span className="flex min-w-0 items-center gap-3">
-          <TypeTile type={d.type} tone={d.tone} />
+      <div key={d.id} role="none" className="relative rule-b last:border-b-0">
+        <a
+          {...common}
+          style={cols}
+          className={cn('relative grid min-h-13 items-center gap-4 px-4 py-2', FOCUS, selected ? 'bg-surface-accent' : 'hover:bg-background-muted')}
+        >
+          {selected && <span aria-hidden="true" className="absolute inset-y-0 start-0 w-1 bg-accent" />}
+          <span className="flex min-w-0 items-center gap-3">
+            <TypeTile type={d.type} tone={d.tone} />
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate text-body text-fg">{d.name}</span>
+              <span className={cn('truncate text-caption text-muted', NUM)}>{reason(d, ms)}</span>
+            </span>
+          </span>
+          <StatusWord tone={d.tone} after={id ? undefined : since(d)} className="min-w-0 text-body" />
           <span className="flex min-w-0 flex-col">
-            <span className="truncate text-body text-fg">{d.name}</span>
-            <span className={cn('truncate text-caption text-muted', NUM)}>{reason(d, ms)}</span>
+            <span className="truncate text-body text-fg">{id ? [d.buildingName, shortFloor(d.floorName)].filter(Boolean).join(' · ') : place(d)}</span>
+            {!id && d.room && <span className="truncate text-caption text-muted">{d.room}</span>}
           </span>
-        </span>
-        <StatusWord tone={d.tone} after={id ? undefined : since(d)} className="min-w-0" />
-        <span className="flex min-w-0 flex-col text-caption">
-          <span className="truncate text-fg">{id ? [d.buildingName, d.floorName.replace(/^Lantai\s*/i, 'Lt ')].filter(Boolean).join(' · ') : place(d)}</span>
-          {!id && d.room && <span className="truncate text-muted">{d.room}</span>}
-        </span>
-        <span className={cn('truncate text-body text-fg', NUM)}>{d.ip || 'tanpa IP'}</span>
-        {!id && <span className={cn('truncate text-body', d.model ? 'text-fg' : 'text-muted')}>{d.model || '-'}</span>}
-        {latencyCell(d)}
-        {!id && (
-          <span className="flex justify-end">
-            {alarm ? <Badge label={`#${alarm}`} variant={ALARM_BADGE[d.tone] ?? 'neutral'} className={NUM} /> : <span className="text-muted">-</span>}
-          </span>
-        )}
-      </a>
+          <span className={cn('truncate text-body text-fg', NUM)}>{d.ip || 'tanpa IP'}</span>
+          {!id && show('model') && <span className={cn('truncate text-body', d.model ? 'text-fg' : 'text-muted')}>{d.model || '-'}</span>}
+          {show('latency') && latencyCell(d)}
+          {!id && show('alarm') && (
+            <span className="flex">
+              {alarm ? <Badge label={`#${alarm}`} variant={ALARM_BADGE[d.tone] ?? 'neutral'} className={NUM} /> : <span className="text-muted">-</span>}
+            </span>
+          )}
+          {/* Tempat menu ⋯ (tombol di luar tautan agar tidak bersarang) */}
+          {!id && <span aria-hidden="true" />}
+        </a>
+        {!id && <span className="absolute inset-y-0 end-2 flex items-center">{rowMenu(d)}</span>}
+      </div>
     )
   }
 
+  // Kepala kolom: Nama, Status, dan Latensi bisa diurutkan (klik lagi membalik arah); urutan berlaku di dalam grup
+  const headSort = (k: SortKey, label: string, end?: boolean) => {
+    const on = sortBy === k
+    return (
+      <span className={cn('flex min-w-0', end && 'justify-end')}>
+        {/* native: kepala kolom yang bisa diurutkan; teks 13, aktif = teks utama + panah */}
+        <button
+          type="button"
+          aria-label={`Urutkan menurut ${label}${on ? `, ${sortDir === 'asc' ? 'naik' : 'turun'}` : ''}`}
+          onClick={() => (on ? setSortDir(sortDir === 'asc' ? 'desc' : 'asc') : setSort(k))}
+          className={cn('inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-chip text-caption hover:text-fg', FOCUS, on ? 'font-title text-fg' : 'text-muted')}
+        >
+          <span className="truncate">{label}</span>
+          {on && (sortDir === 'asc' ? <ArrowUp aria-hidden="true" size={16} className="shrink-0" /> : <ArrowDown aria-hidden="true" size={16} className="shrink-0" />)}
+        </button>
+      </span>
+    )
+  }
   const tableHead = !phone && data && rows.length > 0 && (
-    <div style={cols} aria-hidden="true" className="grid h-10 items-center gap-4 px-4 text-caption text-muted rule-b">
-      <span>Nama</span>
-      <span>Status</span>
+    <div style={cols} role="group" aria-label="Kepala tabel" className="grid h-10 items-center gap-4 px-4 text-caption text-muted rule-b">
+      {headSort('name', 'Nama')}
+      {headSort('status', 'Status')}
       <span>Lokasi</span>
       <span>IP</span>
-      {!id && <span>Model</span>}
-      <span className="text-end">Latensi 24 jam</span>
-      {!id && <span className="text-end">Alarm</span>}
+      {!id && show('model') && <span>Model</span>}
+      {show('latency') && headSort('latency', 'Latensi 24 jam', true)}
+      {!id && show('alarm') && <span>Alarm</span>}
+      {!id && <span />}
     </div>
   )
 
@@ -498,8 +620,8 @@ export default function Devices({ id }: { id?: string }) {
       {pg.sections.map((s) => (
         <div key={s.key} role="group" aria-label={`${s.label}, ${s.total}`}>
           <div aria-hidden="true" className={cn('flex min-w-0 items-center text-caption text-muted', phone ? 'pt-4 pb-1' : 'h-10 bg-background-muted px-4 rule-b')}>
-            <span className={cn('shrink-0 font-title text-fg', NUM)}>{s.label} · {s.total}</span>
-            {s.key === 'cut' && !phone && <span className="ms-2 truncate">di bawah perangkat yang mati, tidak dihitung sebagai mati</span>}
+            <span className={cn('shrink-0', NUM)}>{s.label} · {s.total}</span>
+            {s.key === 'cut' && !phone && cutText && <span className="truncate">&nbsp;· {cutText}</span>}
           </div>
           {s.rows.map(row)}
         </div>
@@ -508,13 +630,13 @@ export default function Devices({ id }: { id?: string }) {
   )
 
   const footer = data && rows.length > 0 && (
-    <div className={cn('flex items-center justify-between gap-4 text-caption text-muted', phone ? 'py-4' : 'h-14 px-4 rule-t')}>
-      <span className={NUM}>Menampilkan {pg.from}–{pg.to} dari {rows.length}</span>
-      {pg.pages > 1 && (
+    <div className={cn('flex items-center justify-between gap-4 text-secondary text-muted', phone ? 'py-4' : 'h-16 px-4 rule-t')}>
+      <span className={NUM}>Menampilkan <span className="font-title text-fg">{pg.from}–{pg.to}</span> dari {rows.length}</span>
+      {(pg.pages > 1 || !phone) && (
         <span className="flex items-center gap-2">
           <span className={NUM}>Halaman {pg.page} dari {pg.pages}</span>
-          <IconButton size="sm" variant="ghost" label="Halaman sebelumnya" isDisabled={pg.page <= 1} icon={<ChevronLeft aria-hidden="true" size={16} />} onClick={() => setPage(pg.page - 1 > 1 ? String(pg.page - 1) : '')} />
-          <IconButton size="sm" variant="ghost" label="Halaman berikutnya" isDisabled={pg.page >= pg.pages} icon={<ChevronRight aria-hidden="true" size={16} />} onClick={() => setPage(String(pg.page + 1))} />
+          <IconButton size="sm" variant="secondary" label="Halaman sebelumnya" isDisabled={pg.page <= 1} icon={<ChevronLeft aria-hidden="true" size={16} />} onClick={() => setPage(pg.page - 1 > 1 ? String(pg.page - 1) : '')} />
+          <IconButton size="sm" variant="secondary" label="Halaman berikutnya" isDisabled={pg.page >= pg.pages} icon={<ChevronRight aria-hidden="true" size={16} />} onClick={() => setPage(String(pg.page + 1))} />
         </span>
       )}
     </div>
@@ -525,7 +647,7 @@ export default function Devices({ id }: { id?: string }) {
       // L8/H15: saat detail terbuka, h1 dipegang nama perangkat di panel detail
       as={id ? 'h2' : 'h1'}
       title="Perangkat"
-      subtitle={data ? [`${all.length} perangkat`, id ? '' : typeSummary(all), phone || id ? '' : 'yang bermasalah selalu di atas'].filter(Boolean).join(' · ') : undefined}
+      subtitle={data ? [`${all.length} perangkat`, id || phone ? '' : typeSummary(all), id || phone ? 'bermasalah di atas' : 'yang bermasalah selalu di atas'].filter(Boolean).join(' · ') : undefined}
       actions={phone ? undefined : (
         <>
           <Button size="md" variant="secondary" label={id ? 'Ekspor' : 'Ekspor CSV'} icon={<Download aria-hidden="true" size={16} />} isDisabled={!rows.length} onClick={() => downloadCsv(devicesCsv(rows))} />
@@ -568,9 +690,22 @@ export default function Devices({ id }: { id?: string }) {
     />
   )
 
+  // Halaman perangkat lebar (desktop): dari "Buka halaman perangkat" (?lihat=halaman) atau tab Konsol, yang butuh lebar
+  // penuh untuk terminal + panel Diagnosis cepat (di panel 400 kartu kedua terjepit satu kata per baris)
+  const wide = !phone && !!id && (view === 'halaman' || tabParam === 'konsol')
+  const detailHref = id ? hrefOf(id) : '/perangkat'
   const detail = id && (
     <Suspense fallback={<PanelSkeleton label="Memuat detail perangkat" />}>
-      <DeviceDetailPane key={id} id={id} row={all.find((d) => d.id === id)} onClose={closeDetail} onEdit={editor ? () => setForm('ubah') : undefined} phone={phone} />
+      <DeviceDetailPane
+        key={id}
+        id={id}
+        row={all.find((d) => d.id === id)}
+        onClose={wide ? () => navigate(detailHref) : closeDetail}
+        onEdit={editor ? () => setForm('ubah') : undefined}
+        // Konsol langsung ke tab Konsol (halaman lebar otomatis); selain itu halaman perangkat dengan tab pilihan
+        onPage={(t) => navigate(`${detailHref}${detailHref.includes('?') ? '&' : '?'}${t === 'konsol' ? 'tab=konsol' : `lihat=halaman${t ? `&tab=${t}` : ''}`}`)}
+        layout={phone ? 'phone' : wide ? 'page' : 'panel'}
+      />
     </Suspense>
   )
 
@@ -594,16 +729,17 @@ export default function Devices({ id }: { id?: string }) {
       mobileActions={editor && !id ? <IconButton size="md" variant="ghost" label="Tambah perangkat" icon={<Plus aria-hidden="true" size={20} />} onClick={() => setForm('baru')} /> : undefined}
     >
       {phone ? (
-        <div className="px-split pt-4 pb-12">
+        <div className="px-split pt-2 pb-12">
           {id ? (
             <section ref={detailRef} tabIndex={-1} aria-label="Detail perangkat" className="outline-none">
-              <div className="-ms-2 mb-2">
-                <Button size="md" variant="ghost" label="Perangkat" icon={<ArrowLeft aria-hidden="true" size={16} />} onClick={closeDetail} />
-              </div>
               {detail}
             </section>
-          ) : listView}
+          ) : <div className="pt-2">{listView}</div>}
         </div>
+      ) : wide ? (
+        <section ref={detailRef} tabIndex={-1} aria-label="Halaman perangkat" className="h-full min-h-0 overflow-y-auto overscroll-contain outline-none">
+          <div className="mx-auto w-full max-w-360">{detail}</div>
+        </section>
       ) : (
         <div className="flex h-full min-h-0">
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">{listView}</div>

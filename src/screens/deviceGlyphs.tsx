@@ -1,7 +1,11 @@
-// Glif halaman Perangkat: ubin jenis (32/40, berwarna status hanya untuk Mati/Peringatan) dan ikon status garis 16 px.
+// Glif halaman Perangkat: ubin jenis (32/40/56, berwarna status hanya untuk Mati/Peringatan), ikon status garis 16 px,
+// dan menu aksi ikon (⋯) untuk baris tabel dan kepala detail.
 // Status dibedakan oleh bentuk, bukan hanya warna: Mati = lingkaran silang, Peringatan = segitiga, Terputus = lingkaran
 // putus-putus abu (bukan merah), Normal = lingkaran centang, Tanpa data = lingkaran garis miring, Pemeliharaan = kunci.
-import { Network, Router, Server, Wifi, Wrench } from '../icons'
+import { useState, type ReactNode } from 'react'
+import { MoreHorizontal, Network, Router, Server, Wifi, Wrench } from '../icons'
+import { IconButton, Popover, type ControlSize } from '../ui'
+import { MENU_ROW } from '../ui/Popover'
 import { cn } from '../ui/cn'
 import { TONE_LABEL, TYPE_LABEL, type RowTone } from './devicesModel'
 
@@ -16,11 +20,14 @@ const TILE: Record<RowTone, string> = {
   up: 'bg-background-muted text-muted',
 }
 
-export function TypeTile({ type, tone, size = 'sm' }: { type: string; tone: RowTone; size?: 'sm' | 'md' }) {
+const TILE_SIZE = { sm: 'size-8', md: 'size-10', lg: 'size-14' } as const
+const TILE_ICON = { sm: 'size-4', md: 'size-5', lg: 'size-6' } as const
+
+export function TypeTile({ type, tone, size = 'sm' }: { type: string; tone: RowTone; size?: 'sm' | 'md' | 'lg' }) {
   const I = TYPE_ICON[type as keyof typeof TYPE_ICON] ?? Server
   return (
-    <span className={cn('inline-flex shrink-0 items-center justify-center rounded-tile', size === 'md' ? 'size-10' : 'size-8', TILE[tone])}>
-      <I aria-hidden="true" className={size === 'md' ? 'size-5' : 'size-4'} />
+    <span className={cn('inline-flex shrink-0 items-center justify-center rounded-tile', TILE_SIZE[size], TILE[tone])}>
+      <I aria-hidden="true" className={TILE_ICON[size]} />
       <span className="sr-only">{TYPE_LABEL[type] ?? 'Perangkat'}</span>
     </span>
   )
@@ -46,13 +53,55 @@ export function StatusGlyph({ tone, className }: { tone: RowTone; className?: st
   )
 }
 
-/** Ikon + kata status (13/500), kata berwarna status kecuali Terputus dan Tanpa data. */
-export function StatusWord({ tone, after, className }: { tone: RowTone; after?: string; className?: string }) {
+/**
+ * Ikon + kata status, kata berwarna status kecuali Terputus dan Tanpa data. `after` = keterangan abu ("· 14 mnt");
+ * `isTinted` = keterangan ikut warna status (daftar ponsel: "Mati · 14 mnt" merah); `word` mengganti kata status.
+ */
+export function StatusWord({ tone, after, word, isTinted, className }: { tone: RowTone; after?: string; word?: string; isTinted?: boolean; className?: string }) {
+  const color = tone === 'up' ? 'text-fg' : TONE_TEXT[tone]
   return (
-    <span className={cn('inline-flex min-w-0 items-center gap-2 whitespace-nowrap text-caption', className)}>
+    <span className={cn('inline-flex min-w-0 items-center gap-2 whitespace-nowrap', className)}>
       <StatusGlyph tone={tone} />
-      <span className={cn('font-title', tone === 'up' ? 'text-fg' : TONE_TEXT[tone])}>{TONE_LABEL[tone]}</span>
-      {after && <span className="truncate tabular-nums text-muted">· {after}</span>}
+      <span className={color}>{word ?? TONE_LABEL[tone]}</span>
+      {after && <span className={cn('-ms-1 truncate tabular-nums slashed-zero', isTinted ? color : 'text-muted')}>· {after}</span>}
     </span>
+  )
+}
+
+export interface ActionItem { id: string; label: string; icon?: ReactNode; isDisabled?: boolean; onSelect: () => void }
+
+/** Tombol ⋯ dengan panel aksi (popover menu 240). Dipakai di baris tabel dan kepala detail perangkat. */
+export function ActionMenu({ label, items, size = 'sm', isInTabOrder = true }: { label: string; items: ActionItem[]; size?: ControlSize; isInTabOrder?: boolean }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Popover
+      label={label}
+      isOpen={open}
+      onOpenChange={setOpen}
+      placement="below"
+      alignment="end"
+      width={240}
+      content={(
+        <ul role="menu" aria-label={label} className="flex flex-col">
+          {items.map((it) => (
+            <li key={it.id} role="none">
+              {/* native: baris menu token B (MENU_ROW) di dalam Popover; DropdownMenu src/ui belum punya pemicu ikon saja */}
+              <button
+                type="button"
+                role="menuitem"
+                disabled={it.isDisabled}
+                onClick={() => { setOpen(false); it.onSelect() }}
+                className={cn(MENU_ROW, 'hover:bg-nav-ind focus-visible:bg-nav-ind disabled:cursor-not-allowed disabled:text-disabled')}
+              >
+                {it.icon && <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center text-text-tertiary">{it.icon}</span>}
+                <span className="min-w-0 flex-1 truncate text-start">{it.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    >
+      <IconButton size={size} variant="ghost" label={label} tabIndex={isInTabOrder ? undefined : -1} icon={<MoreHorizontal aria-hidden="true" size={16} />} />
+    </Popover>
   )
 }
