@@ -199,7 +199,7 @@ export const RULES: Rule[] = [
       return hits
     },
   },
-  // Aturan 7 (larangan impor @stylexjs/@astryxdesign) dicabut di Fase 4: paketnya tidak lagi terpasang, jadi impor itu gagal di typecheck.
+  // Aturan 7 (larangan impor paket StyleX/Astryx) dicabut di Fase 4: paketnya tidak lagi terpasang, jadi impor itu gagal di typecheck.
   {
     id: 8,
     title: 'aturan 8: radius hanya dari skala tema (rounded-none/chip/inset/ctl/tile/card/frame/pill/full), tanpa rounded-sm/md/lg/xl/2xl',

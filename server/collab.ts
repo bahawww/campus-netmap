@@ -68,7 +68,7 @@ export function collab(): ServerPlugin {
       // 8MB: dokumen asli ~200KB, batas entitas di validate.ts memuat sync penuh jauh di bawah ini; 32MB hanya memperbesar celah memori
       const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 })
       server.httpServer?.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-        if (!req.url?.startsWith('/collab')) return // sisanya (HMR Vite) bukan urusan kita
+        if (!req.url?.startsWith('/collab')) return // sisanya (HMR Next /_next/*) bukan urusan kita
         // Hanya dari halaman situs ini sendiri (Origin = Host)
         let host = ''
         try { host = new URL(req.headers.origin ?? '').host } catch { /* Origin rusak / "null" */ }

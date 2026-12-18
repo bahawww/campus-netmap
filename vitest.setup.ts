@@ -1,4 +1,4 @@
-// happy-dom menolak `finished` animasi Astryx (SegmentedControl, TabList) saat dibatalkan: AbortError tak tertangani. Tes tidak butuh animasi sungguhan.
+// happy-dom menolak `finished` animasi WAAPI (transisi halaman, kontrol bergerak) saat dibatalkan: AbortError tak tertangani. Tes tidak butuh animasi sungguhan.
 if (typeof Element !== 'undefined') {
   Element.prototype.animate = (() => {
     const done = Promise.resolve()
