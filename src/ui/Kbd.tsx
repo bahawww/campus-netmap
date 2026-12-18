@@ -15,14 +15,14 @@ function cap(k: string): [glyph: string, name: string] {
   return [name, name]
 }
 
-/** Pintasan, mis. `mod+k`, `Shift+Enter`, `j`. */
+/** Pintasan, mis. `mod+k`, `Shift+Enter`, `j`. Cap 20, radius 4, garis tegas, teks 11 abu (token B). */
 export function Kbd({ keys, className }: { keys: string; className?: string }) {
   const parts = keys.length > 1 && keys.includes('+') ? keys.split('+') : [keys]
   const caps = parts.map(cap)
   return (
     <span role="img" aria-label={caps.map((c) => c[1]).join(' + ')} className={cn('inline-flex items-center gap-1', className)}>
       {caps.map(([glyph], i) => (
-        <kbd key={i} aria-hidden="true" className="flex h-5 min-h-5 min-w-5 items-center justify-center rounded-inset border-b-2 border-bar-track bg-fill-ctl px-1 font-sans text-hint max-lg:coarse:text-secondary font-ctl text-fg">{glyph}</kbd>
+        <kbd key={i} aria-hidden="true" className="flex h-5 min-w-5 items-center justify-center rounded-chip border border-border-emphasized bg-surface px-1 font-sans text-micro font-ctl text-text-tertiary">{glyph}</kbd>
       ))}
     </span>
   )
