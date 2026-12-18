@@ -36,7 +36,7 @@ graphify-out
 /blob-report/
 /playwright/.cache/
 
-# Pratinjau HTML yang ditulis ulang editor tema Astryx (theme editor show); tidak dipakai build
+# Pratinjau HTML editor tema lama; tidak dipakai build
 /themes/*/preview.html
 /themes/*/sheet*.html
 .next

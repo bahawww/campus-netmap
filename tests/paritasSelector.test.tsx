@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Paritas Selector dengan Astryx (alpha 0abc98a): opsi bergrup bertajuk ({ type: 'section' }) dan placeholder untuk nilai yang tidak ada di opsi.
+// Paritas Selector dengan alpha (0abc98a): opsi bergrup bertajuk ({ type: 'section' }) dan placeholder untuk nilai yang tidak ada di opsi.
 import './ui/setup'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'

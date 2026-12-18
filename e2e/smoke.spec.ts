@@ -163,11 +163,9 @@ for (const vp of VIEWPORTS) for (const route of ROUTES) {
   })
 }
 
-// BUG (ditemukan smoke 18 Des 2026): tautan navbar bawah ponsel 66px (pt-2 8 + ikon h-8 32 + gap-1 4 + label 18 + pb-1 4)
-// di dalam baris <ul class="h-16"> 64px (src/shell/BottomNav.tsx:28-33). Tautan melewati tepi bawah navbar/layar 2px dan dokumen
-// bisa digulir vertikal 2px di semua halaman ponsel (scrollHeight = innerHeight + 2). Aktifkan lagi (fixme -> test) setelah diperbaiki.
+// Regresi: tautan navbar bawah ponsel harus muat di baris h-16 (64px); dulu 66px sehingga dokumen bisa digulir 2px.
 for (const vp of VIEWPORTS.filter((v) => v.project === 'mobile')) {
-  test.fixme(`smoke ${vp.label}: navbar bawah tidak melewati tepi bawah layar`, async ({ page }) => {
+  test(`smoke ${vp.label}: navbar bawah tidak melewati tepi bawah layar`, async ({ page }) => {
     test.skip(test.info().project.name !== 'mobile', 'khusus ponsel')
     await page.setViewportSize(vp.size!)
     await page.goto('/digital-twin') // peta penuh layar: dokumen sendiri tidak boleh bisa digulir

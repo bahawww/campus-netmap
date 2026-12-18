@@ -16,7 +16,7 @@ export function Popup({ anchor, onDismiss, children, className }: { anchor: RefO
     const h = ref.current?.offsetHeight ?? 0
     const below = window.innerHeight - a.bottom - GAP
     const flip = h > below && a.top > below
-    // Lebih lebar dari ruang di kanan jangkar: rata kanan dengan jangkar (Astryx), tidak keluar layar
+    // Lebih lebar dari ruang di kanan jangkar: rata kanan dengan jangkar (seperti alpha), tidak keluar layar
     const w = Math.max(ref.current?.offsetWidth ?? 0, a.width, MIN_W)
     const left = a.left + w > window.innerWidth - EDGE ? Math.max(EDGE, a.right - w) : a.left
     setPos({ left, width: a.width, ...(flip ? { bottom: window.innerHeight - a.top + GAP } : { top: a.bottom + GAP }) })

@@ -1,4 +1,4 @@
-// Paritas alpha (0abc98a): di alpha kelas nm-material (layer utilities) selalu menang atas latar/tepi StyleX di elemen yang sama,
+// Paritas alpha (0abc98a): di alpha kelas nm-material (layer utilities) selalu menang atas latar/tepi sistem gaya lama di elemen yang sama,
 // jadi panel kaca tampil tembus 82% dengan garis rambut. Di Tailwind nm-material dan bg-* sama-sama di layer utilities, jadi
 // pemenangnya bergantung urutan CSS. Penjaga: satu panggilan cn(...) atau satu string kelas tidak boleh memuat nm-material
 // bersama latar (bg-*) atau warna tepi selain hairline.

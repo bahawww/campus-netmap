@@ -1,4 +1,4 @@
-// Paritas tampilan dengan alpha (StyleX + Astryx, 0abc98a) untuk isu paritas terbuka migrasi Tailwind:
+// Paritas tampilan dengan alpha (sistem gaya lama, 0abc98a) untuk isu paritas terbuka migrasi Tailwind:
 // - ukuran konsol perangkat, ikon cari/urut, dan facet Perangkat (bukan bug ukuran; penjaga regresi)
 // - Selector "Sambung ke" bergrup per lantai, panelnya tidak keluar layar; "Preset model" menampilkan placeholder
 // - panel kaca nm-material tembus (latar 82%), tidak tertimpa bg-surface

@@ -7,7 +7,7 @@ import { Popup } from './popup'
 import { Check, ChevronDown, Search, X } from '../icons'
 
 export type SelectorOption = { value: string; label: string; isDisabled?: boolean }
-/** Grup bertajuk (bentuk API Astryx): tajuk tidak bisa dipilih, opsinya ikut navigasi papan ketik seperti opsi biasa. */
+/** Grup bertajuk (bentuk API lama): tajuk tidak bisa dipilih, opsinya ikut navigasi papan ketik seperti opsi biasa. */
 export type SelectorSection = { type: 'section'; title: string; options: SelectorOption[] }
 export type SelectorItem = SelectorOption | SelectorSection
 
@@ -46,7 +46,7 @@ export type SelectorProps = {
 const OPTION = 'flex w-full cursor-pointer items-center justify-between gap-2 rounded-ctl px-2 text-secondary select-none data-disabled:cursor-not-allowed data-disabled:opacity-50 coarse:text-touch'
 const OPT_H: Record<ControlSize, string> = { md: 'h-9 coarse:h-10', sm: 'h-7 coarse:h-8' }
 const PANEL = 'rounded-card border border-hairline bg-surface text-fg shadow-3'
-// Tajuk grup Astryx: 12/20 px, warna sekunder, tinggi sama dengan satu baris opsi sm (4 + 20 + 4)
+// Tajuk grup: 12/20 px, warna sekunder, tinggi sama dengan satu baris opsi sm (4 + 20 + 4)
 const SECTION = 'type-supporting px-2 py-1 text-muted select-none'
 
 function triggerClasses(size: ControlSize, variant: 'input' | 'ghost', error: boolean) {
@@ -69,7 +69,7 @@ export function Selector(p: SelectorProps) {
   const id = useId()
   const errId = `${id}-err`
   const flat = flatten(options)
-  // Nilai yang tidak ada di opsi (mis. value="" sebagai "belum memilih") = tanpa pilihan, supaya placeholder tampil seperti Astryx
+  // Nilai yang tidak ada di opsi (mis. value="" sebagai "belum memilih") = tanpa pilihan, supaya placeholder tampil seperti di alpha
   const known = value !== undefined && flat.some((o) => o.value === value)
   const item = (o: SelectorOption) => (
     <RS.Item key={o.value} value={enc(o.value)} disabled={o.isDisabled} className={cn(OPTION, OPT_H[size], 'nm-sel-item data-highlighted:bg-fill-tertiary data-highlighted:outline-none')}>
