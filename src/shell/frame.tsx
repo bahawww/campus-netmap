@@ -33,7 +33,7 @@ export function AppShell({ topNav, sideNav, mobile, children }: { topNav: ReactN
   )
 }
 
-export function TopNav({ label, mobile, className, style, heading, startContent, centerContent, endContent }: {
+export function TopNav({ label, mobile, className, style, heading, startContent, centerContent, endContent, fillStart }: {
   label: string
   mobile: boolean
   className?: string
@@ -42,12 +42,13 @@ export function TopNav({ label, mobile, className, style, heading, startContent,
   startContent?: ReactNode
   centerContent?: ReactNode
   endContent?: ReactNode
+  fillStart?: boolean // startContent mengisi lebar (bilah editor di topbar)
 }) {
   if (mobile) {
     return (
       <nav aria-label={label} data-mode="mobile-bar" style={style} className={cn('box-border flex h-13 min-h-13 items-center', className)}>
-        <div className="flex min-w-0 items-center">{heading}</div>
-        <div className="ml-auto flex max-w-full shrink-0 items-center gap-1">{endContent}</div>
+        <div className="flex min-w-0 flex-1 items-center">{heading}</div>
+        {endContent && <div className="ml-auto flex max-w-full shrink-0 items-center gap-1">{endContent}</div>}
       </nav>
     )
   }
@@ -55,9 +56,9 @@ export function TopNav({ label, mobile, className, style, heading, startContent,
   // Padding kiri 32 (halaman biasa) atau 20 (peta penuh dengan rail) diberikan Shell lewat className.
   return (
     <nav aria-label={label} style={style} className={cn('box-border flex h-14 min-h-14 items-center gap-4 border-b border-hairline pr-6', className)}>
-      {startContent && <div className="flex min-w-0 shrink items-center gap-4">{startContent}</div>}
+      {startContent && <div className={cn('flex min-w-0 items-center gap-4', fillStart ? 'flex-1' : 'shrink')}>{startContent}</div>}
       {centerContent && <div className="flex min-w-0 shrink items-center">{centerContent}</div>}
-      <div className="flex min-w-fit grow basis-0 items-center justify-end gap-1">{endContent}</div>
+      <div className={cn('flex min-w-fit items-center justify-end gap-1', fillStart ? 'shrink-0' : 'grow basis-0')}>{endContent}</div>
     </nav>
   )
 }

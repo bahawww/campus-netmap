@@ -913,7 +913,8 @@ function TwinBody() {
       {mobile && !editing && !topo && !sheetFull && <PhoneChips data={data} total={inView.total} down={inView.down} warn={inView.warn} onStatus={() => { side.setHidden(false); setSheet((s) => (s === 'peek' ? 'half' : s)) }} />}
       {phoneCtl && !sheetFull && (
         <div ref={setCtlHost} role="group" aria-label="Kontrol peta" className="absolute right-4 bottom-4 z-6 flex flex-col items-end gap-2">
-          <ViewToggleBtn />
+          {/* Topologi ponsel punya segmen Peta | Topologi sendiri (topo-light-390); menu aksi tetap untuk Simulasi */}
+          {!topo && <ViewToggleBtn />}
           <MapActionsMenu phone />
         </div>
       )}
@@ -985,7 +986,8 @@ function TwinBody() {
         </>
       )}
       {/* Gedung satu lantai: tanpa pemilih lantai (lingkaran '1' yatim), kecuali saat menyunting (menambah lantai) */}
-      {buildingId && !sheetFull && (!mobile || !editing || edTab === null) && (editing || mobile || (side.hidden && !topo)) && (editing || (data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors.length > 1) && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={edDesk ? edRailRight : undefined} below={edDesk && !edPanel ? 280 : undefined} mobileEdit={mobile && editing} side={!editing && !mobile ? 'left' : undefined} />}
+      {/* Mode edit: lantai dipilih di bilah editor (mockup edit-light-1440/390 tanpa rel lantai) */}
+      {buildingId && !editing && !sheetFull && (!mobile || !editing || edTab === null) && (editing || mobile || (side.hidden && !topo)) && (editing || (data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors.length > 1) && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={edDesk ? edRailRight : undefined} below={edDesk && !edPanel ? 280 : undefined} mobileEdit={mobile && editing} side={!editing && !mobile ? 'left' : undefined} />}
     </div>
   )
 

@@ -36,6 +36,7 @@ import { createPortal } from 'react-dom'
 import { ROLE } from '../account/roles'
 import { useTheme, type ThemeMode } from '../theme'
 import { useEditRail } from './editRail'
+import { useEditorBarHost } from '../components/editor/editorHost'
 import { useMedia, usePhone } from './phone'
 import { NotificationBell } from './NotificationBell'
 import { BottomNav, isActive, subGroupFor } from './BottomNav'
@@ -602,6 +603,12 @@ export function ShellFrame({ children }: { children: ReactNode }) {
 
   // Ctrl B / Cmd B membuka dan menciutkan sidebar (desktop). Tidak di kolom isian (tebal di editor teks) dan tidak saat mengedit.
   const phone = usePhone()
+  // Mode edit di twin: bilah editor menggantikan isi topbar (mockup edit-light-1440: judul Edit peta, lantai, simpan, undo, Selesai;
+  // kanan hanya tema dan avatar) dan header ponsel (edit-light-390). EditorPanel memasang bilahnya ke slot ini lewat portal.
+  const deskEditBar = editing && onTwin && !phone
+  const phoneEditBar = phoneEditing && onTwin && phone
+  const setDeskHost = (el: HTMLElement | null) => { if (useEditorBarHost.getState().desk !== el) useEditorBarHost.setState({ desk: el }) }
+  const setPhoneHost = (el: HTMLElement | null) => { if (useEditorBarHost.getState().phone !== el) useEditorBarHost.setState({ phone: el }) }
   const tiny = useMedia('(max-width: 359.98px)')
   // Ponsel sempit: aksi halaman (mis. Tambah perangkat) menggantikan tombol cari di bilah atas (mockup perangkat list-light-390);
   // halaman itu punya kolom cari sendiri. 700 sampai 1023 tetap memakai keduanya.
@@ -682,12 +689,13 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 mobile={phone}
                 // Desktop: pekat satu warna dengan latar (sidebar dan main sama), padding kiri 20 di peta penuh ber-rail, 32 di halaman lain.
                 // Ponsel: vibrancy (isi bergulir di bawah bilah); judul halaman memberi garis rambut bawah seperti mockup twin-light-390.
-                className={phone ? cn('nm-material', tiny ? 'pr-2 pl-3' : 'px-4', phoneTitle && 'border-b border-hairline') : cn('bg-bg', title ? 'pl-5' : 'pl-8')}
-                style={phone ? { height: 'calc(52px + env(safe-area-inset-top))', minHeight: 'calc(52px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' } : undefined}
-                heading={phone ? (phoneTitle ? <PhoneTitle text={phoneTitle} /> : <PhoneBrand />) : undefined}
-                startContent={phone ? undefined : pageContext}
-                centerContent={phone ? undefined : <TopSearch onOpen={openPalette} compact={!!pageContext} />}
-                endContent={(
+                className={phone ? cn(phoneEditBar ? 'bg-surface border-b border-border' : cn('nm-material', tiny ? 'pr-2 pl-3' : 'px-4', phoneTitle && 'border-b border-hairline')) : cn('bg-bg', deskEditBar ? 'pl-0' : title ? 'pl-5' : 'pl-8')}
+                style={phone ? (phoneEditBar ? { minHeight: 'calc(52px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' } : { height: 'calc(52px + env(safe-area-inset-top))', minHeight: 'calc(52px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' }) : undefined}
+                heading={phone ? (phoneEditBar ? <div ref={setPhoneHost} data-editor-bar="phone" className="flex min-w-0 flex-1 items-center" /> : phoneTitle ? <PhoneTitle text={phoneTitle} /> : <PhoneBrand />) : undefined}
+                fillStart={deskEditBar}
+                startContent={phone ? undefined : deskEditBar ? <div ref={setDeskHost} data-editor-bar="desk" className="flex min-w-0 flex-1 items-center" /> : pageContext}
+                centerContent={phone || deskEditBar ? undefined : <TopSearch onOpen={openPalette} compact={!!pageContext} />}
+                endContent={phoneEditBar ? <div className="hidden"><CriticalAlarm /></div> /* toast kritis tetap tampil lewat portal */ : (
                   <div className="flex shrink-0 items-center gap-1">
                     {phone && !(narrowPhone && hasMobileActions) && (
                       <IconButton label={`Cari cepat (${SHORTCUT})`} variant="ghost" size="md" icon={<Search aria-hidden="true" className="size-5 text-fg" />} onClick={openPalette} />
@@ -696,12 +704,12 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                     {phone && <SyncStatus variant="phone" />}
                     {/* Aksi halaman (Shell actions): desktop di topbar kanan kapsul cari, lalu garis 20 px sebelum lonceng (mockup twin-light-1440).
                         Ponsel: slot tetap terpasang tapi tersembunyi; halaman memakai mobileActions. */}
-                    <span ref={setActionsEl} data-actions className={phone ? 'hidden' : 'peer flex items-center gap-2 empty:hidden print:hidden'} />
-                    {!phone && <span aria-hidden="true" className="mx-2 h-5 w-px shrink-0 bg-hairline peer-empty:hidden print:hidden" />}
+                    <span ref={setActionsEl} data-actions className={phone || deskEditBar ? 'hidden' : 'peer flex items-center gap-2 empty:hidden print:hidden'} />
+                    {!phone && !deskEditBar && <span aria-hidden="true" className="mx-2 h-5 w-px shrink-0 bg-hairline peer-empty:hidden print:hidden" />}
                     <span ref={setMobileActionsEl} className="flex items-center gap-2 empty:hidden lg:hidden" />
                     {/* Alarm kritis: kapsul status di bilah atas, popover non-modal; tidak menggeser atau menutupi isi */}
                     <CriticalAlarm />
-                    <NotificationBell />
+                    {!deskEditBar && <NotificationBell />}
                     {!phone && <ThemeToggle />}
                     {phone ? <PhoneUserSheet /> : <UserMenu />}
                   </div>

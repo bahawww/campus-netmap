@@ -68,7 +68,7 @@ export function SubSwitch() {
               href={item.href}
               onClick={(e) => onLinkClick(e, { transition: false })}
               aria-current={active ? 'page' : undefined}
-              className={cn('nm-hit flex h-9 coarse:min-h-11 max-lg:coarse:min-h-0 items-center justify-center rounded-pill px-3 text-secondary font-title no-underline transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta', active ? 'bg-seg-thumb text-fg shadow-1' : 'text-muted hover:text-fg')}
+              className={cn('nm-hit flex h-9 coarse:min-h-11 max-lg:coarse:min-h-0 items-center justify-center rounded-pill px-3 text-secondary font-title no-underline transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta', active ? 'bg-seg-thumb text-on-ink shadow-1' : 'text-muted hover:text-fg')}
             >
               {item.label}
             </a>
