@@ -96,7 +96,7 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
                     disabled={busy}
                     onClick={() => void run(c)}
                     title={c.line}
-                    className="-mx-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-ctl px-2 py-2 text-left text-fg enabled:hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 phone:mx-0 phone:h-8 phone:min-h-8 phone:rounded-pill phone:border phone:border-border-emphasized phone:px-4 phone:py-0 coarse:h-11 phone:coarse:h-11"
+                    className="-mx-2 flex min-h-12 cursor-pointer items-center gap-3 rounded-ctl px-2 py-2 text-left text-fg enabled:hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 phone:mx-0 phone:h-8 phone:min-h-8 phone:rounded-pill phone:border phone:border-border-emphasized phone:px-4 phone:py-0 wide:coarse:h-11 phone:coarse:h-11"
                   >
                     <Glyph aria-hidden="true" width={16} height={16} className="shrink-0 text-muted phone:hidden" />
                     <span className="flex min-w-0 flex-1 flex-col">

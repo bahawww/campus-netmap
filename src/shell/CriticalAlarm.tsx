@@ -42,8 +42,13 @@ export function CriticalAlarm() {
     setSaid(`Alarm kritis: ${notifTitle(top)}`)
   }, [top])
   // Alarm terakhir selesai (Akui/Tunda): toast hilang; fokus yang jatuh ke <body> pindah ke lonceng, tetangga yang stabil
+  // Hanya saat transisi ada → tidak ada: saat muat awal top juga kosong, dan memindah fokus ke lonceng di sana
+  // membuka tooltip "Notifikasi" di atas judul halaman (Radix Tooltip terbuka pada fokus).
+  const hadTop = useRef(false)
   useEffect(() => {
-    if (top) return
+    if (top) { hadTop.current = true; return }
+    if (!hadTop.current) return
+    hadTop.current = false
     requestAnimationFrame(() => {
       if (document.activeElement && document.activeElement !== document.body) return
       document.querySelector<HTMLElement>('[data-bell] button')?.focus()

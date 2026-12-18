@@ -74,6 +74,9 @@ export function Button({ label, variant, size, icon, endContent, isDisabled, isL
   const shared = {
     className: buttonClasses({ size, variant, iconOnly: isIconOnly, leadIcon: hasIcon, trailIcon: hasEnd, linkDisabled: href !== undefined && !!isDisabled, className }),
     style: width === undefined ? style : { ...style, width },
+    // data-variant/data-size: kontrak dengan aturan .nm-panel-foot di tokens.css (tarik tombol ghost ke tepi isi kaki kartu)
+    'data-variant': variant,
+    'data-size': size,
     'aria-label': isIconOnly ? label : undefined,
     'aria-busy': isLoading || undefined,
     onClick: isLoading ? (e: MouseEvent) => e.preventDefault() : onClick,
