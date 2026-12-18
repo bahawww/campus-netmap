@@ -2,7 +2,6 @@
 // tiap rute punya halaman di app/(shell), dan tautan lama dialihkan lewat redirects() di next.config.ts.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
 import { LEGACY_REDIRECTS } from '../next.config'
 import { ROUTES, resolveRoute } from '../src/routes/table'
 

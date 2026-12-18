@@ -1,6 +1,5 @@
 // Penjaga desain Tailwind atas kode nyata (app/, src/ui/, dan berkas src/ yang memakai className Tailwind).
 // Aturan ada di rules.ts; tes ini hanya menjalankannya. Saat app/ dan src/ui/ belum ada, tiap aturan lulus.
-import { describe, expect, it } from 'vitest'
 import { loadProject } from './scan'
 import { RULES } from './rules'
 

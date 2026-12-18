@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import { dummyProvider } from '../server/metrics/dummy.ts'
 import type { Topo } from '../server/metrics/provider.ts'
 import { stripCopy } from '../src/labels'

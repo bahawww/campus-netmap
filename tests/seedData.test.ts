@@ -1,6 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-
 // Data seed dipakai saat database kosong dan oleh tes E2E: IP perangkat harus unik dan IPv4 (tab Cek editor menandai IP ganda sebagai error)
 describe('data seed', () => {
   it('setiap perangkat punya IP IPv4 yang unik', () => {

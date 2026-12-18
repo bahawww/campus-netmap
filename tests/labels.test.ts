@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { alarmKindLabel } from '../src/labels'
 
 describe('peta label (F3)', () => {

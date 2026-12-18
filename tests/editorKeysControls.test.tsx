@@ -1,13 +1,11 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import { cleanup, renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
 // Registry hanya berisi alat/sakelar nyata: X (mode fokus) harus tetap jalan lewat dispatch registry
-vi.mock('../src/editorActions', async () => { const { toolActions } = await import('../src/editorTools'); return { editorActions: () => toolActions } })
-const { useEditorShortcuts } = await import('../src/components/editorShortcuts')
-const { useEditor } = await import('../src/editorStore')
-
+jest.mock('../src/editorActions', async () => { const { toolActions } = await import('../src/editorTools'); return { editorActions: () => toolActions } })
+const { useEditorShortcuts } = require('../src/components/editorShortcuts')
+const { useEditor } = require('../src/editorStore')
 const press = (el: Element, key: string, code: string) => {
   const e = new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true })
   el.dispatchEvent(e)

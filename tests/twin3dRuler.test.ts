@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
 import { SLAB_H, buildStoreys3d } from '../src/components/storeys3d'
 import { fromLocal, localFrame, pickPolys, pickTwinAt } from '../src/components/twin3dGeom'
 import { formatRuler3d, measureRuler3d, rulerLabelAnchor, rulerRenderZ } from '../src/components/twin3dRuler'

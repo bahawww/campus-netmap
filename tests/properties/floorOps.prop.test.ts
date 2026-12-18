@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from '../helpers/jestCompat'
 import fc from 'fast-check'
 import { isIPv4 } from '../../src/checks'
 import { freeIp, roomAt } from '../../src/dataUtil'
@@ -6,10 +6,9 @@ import { fitsBuilding, floorShape, inBuilding, inRing, mPerDeg, open, pointInRin
 import { needsStairMigration, stairIndex } from '../../src/stairs'
 import { closeRing } from './_arb'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../../src/dataStore')
-const { maps, provider, redo, undo, undoManager, ydoc } = await import('../../src/collab')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../../src/dataStore')
+const { maps, provider, redo, undo, undoManager, ydoc } = require('../../src/collab')
 const m = mPerDeg(-7.05)
 const P = (x: number, y: number): Pt => [110.43 + x / m.x, -7.05 + y / m.y]
 const BIG = rectRing(P(0, 0), P(30, 30))
@@ -32,8 +31,10 @@ function seedFloorOps(floors: { level: number; name: string; outline?: Pt[] }[] 
 
 provider.synced = true
 provider.disconnect()
-seedFloorOps()
-await useDataStore.getState().load()
+beforeAll(async () => {
+  seedFloorOps()
+  await useDataStore.getState().load()
+})
 
 const S = () => useDataStore.getState()
 const D = () => S().data!

@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { CELL, NODE_H, NODE_W, tidy, type LNode } from '../src/topology/tidy'
 import { buildTree, fold, linkSpeed, type TreeNode } from '../src/topology/tree'
 import type { DeviceProps, Link } from '../src/types'

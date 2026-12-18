@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import {
   areaM2, boxSizeM, center, close, distM, distToRing, fitsBuilding, flipPt, floorShape,

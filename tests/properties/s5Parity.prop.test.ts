@@ -4,8 +4,6 @@
 // - border-t border-(--warna): warna di keempat sisi, lebar hanya di satu sisi
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-
 const SRC = join(import.meta.dirname, '../../src')
 const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })
 // Hanya berkas irisan S5; irisan lain punya pemeriksaan sendiri

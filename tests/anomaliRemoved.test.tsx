@@ -1,15 +1,14 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 // Halaman, menu, dan tab Anomali dihapus (permintaan pemilik 2026-12-11); /anomali lama dialihkan ke Digital twin.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-const { default: Shell } = await import('../src/shell/Shell')
-const { BottomNav, SubSwitch, subGroupFor } = await import('../src/shell/BottomNav')
-const { useRoute } = await import('../src/router')
-const { LEGACY_REDIRECTS } = await import('../next.config')
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { default: Shell } = require('../src/shell/Shell')
+const { BottomNav, SubSwitch, subGroupFor } = require('../src/shell/BottomNav')
+const { useRoute } = require('../src/router')
+const { LEGACY_REDIRECTS } = require('../next.config')
 const root = join(__dirname, '..')
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8')
 

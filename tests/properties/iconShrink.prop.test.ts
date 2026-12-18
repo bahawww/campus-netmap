@@ -4,8 +4,6 @@
 // non-shrinking box.
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-
 const ROOT = join(import.meta.dirname, '../..')
 const walk = (d: string): string[] =>
   readdirSync(join(ROOT, d), { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : e.name.endsWith('.tsx') ? [join(d, e.name)] : [])

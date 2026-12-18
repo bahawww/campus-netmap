@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { ciscoAdapter, mergeNeighbors, parseCiscoDescr } from '../server/vendors/cisco'
 import { FixtureSnmpClient } from '../server/vendors/snmp/client'
 import type { Neighbor, Target } from '../server/vendors/types'

@@ -1,4 +1,3 @@
-import { beforeEach, describe, expect, it } from 'vitest'
 import { CABLE_CEIL_Z, buildCables3d, cablePath3d, memoProjection, pickProjectedCable, pointToSegmentDist, projectPolyline } from '../src/components/cables3d'
 import { EXPLODE_DEFAULT, FLOOR_H, cableHiddenByFloor, explodeFactor, setFloorHeights } from '../src/links'
 import { MAP } from '../src/mapPalette'

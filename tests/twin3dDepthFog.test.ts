@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { depthFogRange } from '../src/components/twin3dGeom'
 

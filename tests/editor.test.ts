@@ -1,16 +1,15 @@
+import { stubGlobal } from './helpers/jestCompat'
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
 import { pointInBuilding, inBuilding, rectRing, type Pt } from '../src/geo'
 
 // collab.ts membuka WebSocket saat diimpor: beri location palsu ke port mati (store tetap jalan lokal di Y.Doc)
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { useEditor } = await import('../src/editorStore')
-const { useMapStore } = await import('../src/store')
-const { maps, ydoc, provider } = await import('../src/collab')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { useEditor } = require('../src/editorStore')
+const { useMapStore } = require('../src/store')
+const { maps, ydoc, provider } = require('../src/collab')
 // outline 0..0.002 dengan halaman dalam di tengah (pusat jatuh di lubang)
 const OUT = rectRing([0, 0], [0.002, 0.002])
 const HOLE = rectRing([0.0005, 0.0005], [0.0015, 0.0015])
@@ -34,7 +33,7 @@ const D = () => useDataStore.getState().data!
 provider.synced = true // tanpa server: anggap sudah sinkron
 provider.disconnect()
 seed()
-await useDataStore.getState().load()
+beforeAll(async () => { await useDataStore.getState().load() })
 
 describe('pointInBuilding', () => {
   it('pusat di halaman dalam: titik pengganti tetap di dalam gedung', () => {

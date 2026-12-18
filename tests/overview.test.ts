@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
 // alarms.ts memakai store collab (WebSocket saat dimuat): tes ini tidak butuh, cukup store-nya
-vi.mock('../src/collab', async () => {
-  const { create } = await import('zustand')
+jest.mock('../src/collab', () => {
+  const { create } = jest.requireActual<typeof import('zustand')>('zustand')
   return {
     useSync: create<{ status: string }>(() => ({ status: 'offline' })),
     useMe: create<{ name: string; role: string | null }>(() => ({ name: '', role: null })),

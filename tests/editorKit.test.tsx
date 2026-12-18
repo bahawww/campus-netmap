@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import { render, screen } from '@testing-library/react'
-import { expect, test } from 'vitest'
 import { Dock, PropRow, TreeRow } from '../src/components/editor/kit'
 
 test('TreeRow: aksi hover memakai penanda milik baris, bukan defaultMarker bersama (fokus di leluhur lain tidak boleh memunculkan aksi)', () => {

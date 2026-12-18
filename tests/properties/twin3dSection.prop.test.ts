@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import * as fc from 'fast-check'
 import * as THREE from 'three'
 import {

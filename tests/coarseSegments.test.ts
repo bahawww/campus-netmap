@@ -3,8 +3,6 @@
 // nm-coarse-kids; kini satu aturan global di app/globals.css: --size-element-* = 44px di :root (pointer: coarse), dan item segmen = tinggi akar - 4 px.
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-
 const ROOT = join(import.meta.dirname, '..')
 const flat = (p: string) => readFileSync(join(ROOT, p), 'utf8').replace(/\s+/g, ' ')
 const globals = flat('app/globals.css')

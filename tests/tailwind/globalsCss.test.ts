@@ -2,9 +2,14 @@
 // skop gelap bersarang tidak menyimpang dari @theme. Membangun app/globals.css langsung lewat @tailwindcss/node (tanpa Next).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { compile } from '@tailwindcss/node'
-import { describe, expect, it } from 'vitest'
-
+// @tailwindcss/node memasang module.registerHooks() saat dimuat (cache-busting ESM untuk @plugin/@config); Jest menolaknya karena
+// hook akan menempel ke loader Jest sendiri. globals.css tidak memuat modul JS, jadi hook itu tidak berperan: lewati saat memuat.
+const { compile } = (() => {
+  const mod = require('node:module') as Record<string, unknown>
+  const saved = { register: mod.register, registerHooks: mod.registerHooks }
+  mod.register = undefined; mod.registerHooks = undefined
+  try { return require('@tailwindcss/node') as typeof import('@tailwindcss/node') } finally { Object.assign(mod, saved) }
+})()
 const ROOT = join(import.meta.dirname, '..', '..')
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8')
 const globals = read('app/globals.css')

@@ -2,8 +2,6 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-
 // Audit S6: restore versi memakai batas dekompresi dan validator server sebelum menulis ke dokumen live
 const dirV = mkdtempSync(join(tmpdir(), 'netmap-restore-'))
 let mod: typeof import('../server/versions.ts')

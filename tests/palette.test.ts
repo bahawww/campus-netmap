@@ -3,7 +3,6 @@
 // Dua lapis: (1) palet target "Batu & Petrol" harus lolos semua aturan, (2) tokens.css nyata
 // (2) token tema "netmap" di @theme app/globals.css (satu sumber UI) dicek dengan aturan yang sama.
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import { MAP } from '../src/mapPalette'
 
 type Hex = string

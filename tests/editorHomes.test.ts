@@ -1,12 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
-
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { editorActions } = await import('../src/editorActions')
-const { normKey, RESERVED } = await import('../src/editorKeys')
-const { createElement } = await import('react')
-const { renderToStaticMarkup } = await import('react-dom/server')
-const { default: HelpPanel } = await import('../src/components/editor/HelpPanel')
-
+import { stubGlobal } from './helpers/jestCompat'
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { editorActions } = require('../src/editorActions')
+const { normKey, RESERVED } = require('../src/editorKeys')
+const { createElement } = require('react')
+const { renderToStaticMarkup } = require('react-dom/server')
+const { default: HelpPanel } = require('../src/components/editor/HelpPanel')
 const all = editorActions()
 const inMode = (m: 'rooms' | 'building') => all.filter((a) => (a.when ?? 'both') !== (m === 'rooms' ? 'building' : 'rooms'))
 

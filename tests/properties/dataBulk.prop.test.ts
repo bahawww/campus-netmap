@@ -1,11 +1,10 @@
+import { stubGlobal } from '../helpers/jestCompat'
 import fc from 'fast-check'
-import { describe, expect, it, vi } from 'vitest'
 import { fitsBuilding, floorShape, inBuilding, mPerDeg, open, rectRing, type Pt } from '../../src/geo'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../../src/dataStore')
-const { maps, provider, undoManager, ydoc, SEED } = await import('../../src/collab')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../../src/dataStore')
+const { maps, provider, undoManager, ydoc, SEED } = require('../../src/collab')
 const m = mPerDeg(-7.05)
 const P = (x: number, y: number): Pt => [110.43 + x / m.x, -7.05 + y / m.y]
 const ring = (pts: Pt[]) => [[...pts, pts[0]]]
@@ -30,7 +29,7 @@ function seed(s: Spec) {
 provider.synced = true
 provider.disconnect()
 seed({ rooms: [], devs: [] })
-await useDataStore.getState().load()
+beforeAll(async () => { await useDataStore.getState().load() })
 const S = () => useDataStore.getState()
 const D = () => S().data!
 

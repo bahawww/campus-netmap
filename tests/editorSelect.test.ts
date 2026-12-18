@@ -1,16 +1,15 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { rectRing, type Pt } from '../src/geo'
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati (store tetap jalan lokal di Y.Doc)
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { useEditor, marqueeIds, nudgeStep, mods } = await import('../src/editorStore')
-const { useMapStore } = await import('../src/store')
-const { maps, ydoc, provider, undoManager } = await import('../src/collab')
-const { selActions, coreActions } = await import('../src/editorCoreActions')
-const { RESERVED, normKey } = await import('../src/editorKeys')
-const L = await import('../src/editorLayers')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { useEditor, marqueeIds, nudgeStep, mods } = require('../src/editorStore')
+const { useMapStore } = require('../src/store')
+const { maps, ydoc, provider, undoManager } = require('../src/collab')
+const { selActions, coreActions } = require('../src/editorCoreActions')
+const { RESERVED, normKey } = require('../src/editorKeys')
+const L = require('../src/editorLayers')
 const ring = (pts: Pt[]) => [[...pts, pts[0]]]
 const room = (id: string, a: Pt, b: Pt) => ({ type: 'Feature' as const, geometry: { type: 'Polygon' as const, coordinates: ring(rectRing(a, b)) }, properties: { id, building: 'b1', level: 0, kind: 'room' as const, name: id } })
 const dev = (id: string, pt: Pt, type: 'ap' | 'switch' = 'ap') => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: pt }, properties: { id, building: 'b1', level: 0, type, name: id, ip: `10.0.0.${id.length}${id.charCodeAt(1)}`, status: 'up' as const, room: '' } })
@@ -36,7 +35,9 @@ const sorted = (a: string[]) => [...a].sort()
 provider.synced = true
 provider.disconnect()
 seed()
-await useDataStore.getState().load()
+beforeAll(async () => {
+  await useDataStore.getState().load()
+})
 
 describe('F01 kunci alat', () => {
   it('bawaan mati: alat kembali ke Pilih sesudah satu ruangan', () => {

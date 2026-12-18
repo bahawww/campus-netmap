@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
 import { durations } from '../src/formwork/motionTokens'
 import { ConfirmAction } from '../src/components/ConfirmAction'
 import { cx } from '../src/cx'

@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { textOn } from '../src/textOn'
 
 // Kontras WCAG antara dua warna hex 6 digit

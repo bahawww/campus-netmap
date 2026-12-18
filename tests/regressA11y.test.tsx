@@ -1,10 +1,9 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 // Regresi a11y untuk dua perbaikan lama yang belum punya uji (lihat docs/bug-ledger.md).
 // Kontras --color-muted/--color-subtle (bagian kedua dfaa1b4) dijaga tests/palette.test.ts.
 import { readFileSync } from 'node:fs'
 import { cleanup, render } from '@testing-library/react'
 import fc from 'fast-check'
-import { afterEach, describe, expect, it } from 'vitest'
 import { PasswordInput } from '../src/account/PasswordInput'
 import { Sparkline } from '../src/formwork/Sparkline'
 

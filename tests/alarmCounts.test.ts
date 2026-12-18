@@ -1,5 +1,4 @@
-// @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest'
+/** @jest-environment @happy-dom/jest-environment */
 import { alarmBucket, alarmCounts, matchesTriage, type TriageFilter } from '../src/alarmCounts'
 import { isOpen } from '../src/alarms'
 

@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import { slaLevel, SLA_LEVEL } from '../src/slaLevel'
 
 const src = readFileSync(new URL('../src/screens/Laporan.tsx', import.meta.url), 'utf8')

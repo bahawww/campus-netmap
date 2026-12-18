@@ -1,14 +1,13 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Data } from '../src/dataStore'
 import { rectRing } from '../src/geo'
 import type { EditorCtx } from '../src/components/editor/ctx'
 
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-const { default: Lapisan } = await import('../src/components/editor/Lapisan')
-const { searchAll, buildSearchNodes } = await import('../src/components/editor/lapisan/model')
-
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { default: Lapisan } = require('../src/components/editor/Lapisan')
+const { searchAll, buildSearchNodes } = require('../src/components/editor/lapisan/model')
 const room = (id: string, name: string, level: number) => ({
   type: 'Feature' as const,
   properties: { id, building: 'b1', level, name, kind: 'room' as const, code: '', use: '' },
@@ -30,8 +29,8 @@ const DATA = {
 function makeCtx(over: Partial<EditorCtx> = {}) {
   const b = DATA.buildings[0]
   return {
-    data: DATA, building: b, level: 0, bmode: false, selectedIds: [], select: vi.fn(), setTool: vi.fn(), goTo: vi.fn(), setBuilding: vi.fn(),
-    query: '', setQuery: vi.fn(), updateRoom: vi.fn(), routeLinks: vi.fn(),
+    data: DATA, building: b, level: 0, bmode: false, selectedIds: [], select: jest.fn(), setTool: jest.fn(), goTo: jest.fn(), setBuilding: jest.fn(),
+    query: '', setQuery: jest.fn(), updateRoom: jest.fn(), routeLinks: jest.fn(),
     rooms: DATA.rooms.features.filter((f) => f.properties.level === 0), devs: DATA.devices.features.filter((f) => f.properties.level === 0),
     floorLinks: [], crossLinks: [], floorDoors: [], lenOf: () => 0, SCOPE: { floor: '', 'cross-floor': '', backbone: '' }, scopeOf: () => 'floor', devName: (id: string) => id, totals: {},
     ...over,
@@ -88,12 +87,12 @@ describe('Lapisan', () => {
 
   it('`/` memfokuskan kolom cari saat mengedit', () => {
     render(<Lapisan ctx={makeCtx()} />)
-    const spy = vi.fn()
+    const spy = jest.fn()
     window.addEventListener('keydown', spy)
-    vi.useFakeTimers()
+    jest.useFakeTimers()
     fireEvent.keyDown(document.body, { key: '/' })
-    vi.runAllTimers()
-    vi.useRealTimers()
+    jest.runAllTimers()
+    jest.useRealTimers()
     window.removeEventListener('keydown', spy)
     expect(spy).not.toHaveBeenCalled()
   })

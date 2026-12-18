@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { CAP_H, PARAPET_H, ROOF_H, SLAB_H, WALL_FRAC, buildStoreys3d, splitWallByDoors, wallQuad } from '../src/components/storeys3d'
 import { areaM2, center, distM, mPerDeg, open, rectAround, rectRing, simpleRing, stairRun, subtractPolys, type Pt } from '../src/geo'
 import { EXPLODE_MAX, Z_EXAG, elevation, explodeFactor, riseBetween, setFloorHeights } from '../src/links'

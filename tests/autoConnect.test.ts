@@ -1,16 +1,15 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { mPerDeg, rectRing, type Pt } from '../src/geo'
 import type { DeviceProps, Link } from '../src/types'
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati (store tetap jalan lokal di Y.Doc)
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { planUplinks, fillPorts } = await import('../src/autoConnect')
-const { commitUplinks, setLinksKind, fillLinkPorts, cablingActions } = await import('../src/cablingActions')
-const { useDataStore } = await import('../src/dataStore')
-const { useEditor } = await import('../src/editorStore')
-const { maps, provider, undoManager, ydoc, SEED } = await import('../src/collab')
-const { setFloorHeights } = await import('../src/links')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { planUplinks, fillPorts } = require('../src/autoConnect')
+const { commitUplinks, setLinksKind, fillLinkPorts, cablingActions } = require('../src/cablingActions')
+const { useDataStore } = require('../src/dataStore')
+const { useEditor } = require('../src/editorStore')
+const { maps, provider, undoManager, ydoc, SEED } = require('../src/collab')
+const { setFloorHeights } = require('../src/links')
 const m = mPerDeg(-7.05)
 const P = (x: number, y: number): Pt => [110.43 + x / m.x, -7.05 + y / m.y]
 type D = Pick<DeviceProps, 'id' | 'type' | 'level'> & Partial<DeviceProps>
@@ -154,7 +153,7 @@ function seed() {
 provider.synced = true
 provider.disconnect()
 seed()
-await useDataStore.getState().load()
+beforeAll(async () => { await useDataStore.getState().load() })
 const S = () => useDataStore.getState()
 const snap = () => JSON.stringify(S().data!.links)
 

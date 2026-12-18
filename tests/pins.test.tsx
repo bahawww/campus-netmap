@@ -1,15 +1,14 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Data } from '../src/dataStore'
 import { usePinUi, type SpatialPin } from '../src/pins'
 import { useMapStore } from '../src/store'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useMe } = await import('../src/collab')
-const { useDataStore } = await import('../src/dataStore')
-const { default: PinsSection } = await import('../src/components/PinsSection')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useMe } = require('../src/collab')
+const { useDataStore } = require('../src/dataStore')
+const { default: PinsSection } = require('../src/components/PinsSection')
 const PINS: SpatialPin[] = [
   {
     id: 'p-open-1',
@@ -87,7 +86,7 @@ describe('PinsSection render', () => {
   })
 
   it('editor bisa membuka form edit pin, membatasi panjang, dan menyimpan lewat updatePin', () => {
-    const spy = vi.spyOn(useDataStore.getState(), 'updatePin').mockImplementation(() => undefined)
+    const spy = jest.spyOn(useDataStore.getState(), 'updatePin').mockImplementation(() => undefined)
     usePinUi.setState({ selectedPinId: 'p-open-1' })
     render(<PinsSection data={DATA} />)
 

@@ -1,4 +1,3 @@
-import { beforeAll, describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { arbRotatedRect } from './properties/_arb'
 import { bbox, mPerDeg, rectRing, type Pt } from '../src/geo'

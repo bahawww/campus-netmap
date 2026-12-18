@@ -1,20 +1,18 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import { act, cleanup, render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
 // Toaster menerjemahkan store ke useToast (src/ui): tiap toast dibuka sekali, ditutup saat dibuang dari store
-const shown: { opts: Record<string, any>; close: ReturnType<typeof vi.fn> }[] = []
-vi.mock('../src/ui/Toast', async (orig) => ({
-  ...(await orig<typeof import('../src/ui/Toast')>()),
+const shown: { opts: Record<string, any>; close: ReturnType<typeof jest.fn> }[] = []
+jest.mock('../src/ui/Toast', () => ({
+  __esModule: true,
+  ...jest.requireActual('../src/ui/Toast'),
   useToast: () => (opts: Record<string, any>) => {
-    const close = vi.fn()
+    const close = jest.fn()
     shown.push({ opts, close })
     return close
   },
 }))
 
-const { Toaster, toast, useToastStore } = await import('../src/toast')
-
+const { Toaster, toast, useToastStore } = require('../src/toast')
 describe('Toaster di atas useToast (src/ui)', () => {
   beforeEach(() => { shown.length = 0; useToastStore.setState({ items: [] }) })
   afterEach(cleanup)

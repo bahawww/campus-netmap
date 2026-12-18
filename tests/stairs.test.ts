@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { migrateStairs, needsStairMigration, stairIndex, stairInfo, stairLines, stairParts, syncStairs } from '../src/stairs'
 import { rectRing, type Pt } from '../src/geo'
 import { stairPlan2d } from '../src/stairPlan2d'

@@ -1,5 +1,4 @@
 // Invarian 23–28 di docs/invariants.md (yang punya uji). Bukti tertulis ada di dokumen.
-import { describe, expect, it } from 'vitest'
 import { duplicates } from '../../src/autoNumber'
 import { freeIp } from '../../src/dataUtil'
 import { isIPv4 } from '../../src/checks'

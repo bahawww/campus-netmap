@@ -1,15 +1,14 @@
+import { stubGlobal } from './helpers/jestCompat'
 import { readFileSync } from 'node:fs'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 import { KINDS, SERVER, idOf } from '../server/kinds'
 import { attachValidator, checkEntity, makeWhoOf } from '../server/validate'
 import { rectRing } from '../src/geo'
 import type { SpatialPin } from '../src/pins'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { maps, provider, undo, redo, undoManager, ydoc } = await import('../src/collab')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { maps, provider, undo, redo, undoManager, ydoc } = require('../src/collab')
 const j = (f: string) => JSON.parse(readFileSync(`public/data/${f}`, 'utf8'))
 const pub = {
   buildings: j('building.json'),

@@ -1,8 +1,8 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import React from 'react'
 import fc from 'fast-check'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Tool } from '../src/editorStore'
 import type { Building, Devices, Doors, Link, Rooms } from '../src/types'
 import type { Pt } from '../src/geo'
@@ -10,10 +10,10 @@ import type { TwinHit } from '../src/components/twin3dGeom'
 import { resolvePick, type PickInput } from '../src/components/mapPick'
 import { useIssues } from '../src/checks'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1', origin: 'http://127.0.0.1:1', pathname: '/digital-twin', search: '', hash: '' })
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1', origin: 'http://127.0.0.1:1', pathname: '/digital-twin', search: '', hash: '' })
 
 const BASE_STYLE = { version: 8, sources: {}, layers: [] }
-vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(BASE_STYLE), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
+stubGlobal('fetch', jest.fn(() => Promise.resolve(new Response(JSON.stringify(BASE_STYLE), { status: 200, headers: { 'Content-Type': 'application/json' } }))))
 
 type CapturedMapProps = {
   onClick?: (e: unknown) => void
@@ -26,35 +26,35 @@ type CapturedMapProps = {
 const mapMock = {
   captured: {} as CapturedMapProps,
   setCaptured: (p: CapturedMapProps) => { mapMock.captured = p },
-  dragPanDisable: vi.fn(),
-  dragPanEnable: vi.fn(),
-  easeTo: vi.fn(),
+  dragPanDisable: jest.fn(),
+  dragPanEnable: jest.fn(),
+  easeTo: jest.fn(),
   layers: new Map<string, unknown>(),
-  twinPick: vi.fn<(pt: { x: number; y: number }, devicesOnly?: boolean) => TwinHit | null>(() => null),
-  twinPickAt: vi.fn(() => null as unknown),
-  twinPickPlane: vi.fn<() => Pt | null>(() => null),
-  twinSetHoverId: vi.fn(),
-  cablePick: vi.fn<(pt: { x: number; y: number }, tol?: number) => string | null>(() => null),
-  cableMeta: vi.fn<(id: string) => { label: string; down: boolean; warn?: boolean } | null>(() => null),
-  labelSetCard: vi.fn(),
+  twinPick: jest.fn<(pt: { x: number; y: number }, devicesOnly?: boolean) => TwinHit | null>(() => null),
+  twinPickAt: jest.fn(() => null as unknown),
+  twinPickPlane: jest.fn<() => Pt | null>(() => null),
+  twinSetHoverId: jest.fn(),
+  cablePick: jest.fn<(pt: { x: number; y: number }, tol?: number) => string | null>(() => null),
+  cableMeta: jest.fn<(id: string) => { label: string; down: boolean; warn?: boolean } | null>(() => null),
+  labelSetCard: jest.fn(),
 }
 
-vi.mock('../src/maplibreWorker', () => ({}))
-vi.mock('../src/deviceIcons', () => ({ ensureMapImages: () => {} }))
+jest.mock('../src/maplibreWorker', () => ({}))
+jest.mock('../src/deviceIcons', () => ({ ensureMapImages: () => {} }))
 
-vi.mock('react-map-gl/maplibre', () => {
+jest.mock('react-map-gl/maplibre', () => {
   const fakeMap = {
-    on: vi.fn(),
-    off: vi.fn(),
-    once: vi.fn(),
+    on: jest.fn(),
+    off: jest.fn(),
+    once: jest.fn(),
     isMoving: () => false,
     isStyleLoaded: () => true,
     loaded: () => false, // scan label tepi (MapView) menunggu idle; harness tidak pernah idle
     easeTo: mapMock.easeTo,
     jumpTo: mapMock.easeTo, // padding panel memakai jumpTo; dicatat bersama easeTo
     unproject: () => ({ lng: 110.4341, lat: -7.0531 }),
-    flyTo: vi.fn(),
-    fitBounds: vi.fn(),
+    flyTo: jest.fn(),
+    fitBounds: jest.fn(),
     getCenter: () => ({ lng: 110.4341, lat: -7.0531 }),
     getZoom: () => 19,
     getPitch: () => 0,
@@ -63,11 +63,11 @@ vi.mock('react-map-gl/maplibre', () => {
     getLayer: (id: string) => mapMock.layers.get(id),
     addLayer: (l: { id: string }) => { mapMock.layers.set(l.id, l) },
     removeLayer: (id: string) => { mapMock.layers.delete(id) },
-    setLayoutProperty: vi.fn(),
-    setPaintProperty: vi.fn(),
-    setGlobalStateProperty: vi.fn(),
+    setLayoutProperty: jest.fn(),
+    setPaintProperty: jest.fn(),
+    setGlobalStateProperty: jest.fn(),
     hasImage: () => true,
-    addImage: vi.fn(),
+    addImage: jest.fn(),
     dragPan: { disable: mapMock.dragPanDisable, enable: mapMock.dragPanEnable },
     getContainer: () => document.createElement('div'),
   }
@@ -77,6 +77,7 @@ vi.mock('react-map-gl/maplibre', () => {
     return React.createElement('div', { 'data-testid': 'mock-map' }, props.children)
   })
   return {
+    __esModule: true,
     default: MapComp,
     Layer: () => null,
     Marker: () => null,
@@ -86,7 +87,7 @@ vi.mock('react-map-gl/maplibre', () => {
   }
 })
 
-vi.mock('../src/components/twin3dScene', () => ({
+jest.mock('../src/components/twin3dScene', () => ({
   createTwin3dLayer: () => ({
     id: 'twin-3d',
     type: 'custom',
@@ -109,7 +110,7 @@ vi.mock('../src/components/twin3dScene', () => ({
   }),
 }))
 
-vi.mock('../src/components/cables3d', () => ({
+jest.mock('../src/components/cables3d', () => ({
   buildCables3d: () => [],
   createCables3dLayer: () => ({
     id: 'cables-3d',
@@ -125,7 +126,7 @@ vi.mock('../src/components/cables3d', () => ({
   }),
 }))
 
-vi.mock('../src/components/labels3d', () => ({
+jest.mock('../src/components/labels3d', () => ({
   buildLabels3d: () => [],
   createLabels3dLayer: () => ({
     id: 'labels-3d',
@@ -139,7 +140,7 @@ vi.mock('../src/components/labels3d', () => ({
   }),
 }))
 
-vi.mock('../src/components/coverage3d', () => ({
+jest.mock('../src/components/coverage3d', () => ({
   createCoverage3dLayer: () => ({
     id: 'coverage-3d',
     type: 'custom',
@@ -150,7 +151,7 @@ vi.mock('../src/components/coverage3d', () => ({
   }),
 }))
 
-vi.mock('../src/components/massing3d', () => ({
+jest.mock('../src/components/massing3d', () => ({
   createMassing3dLayer: () => ({
     id: 'massing-3d',
     type: 'custom',
@@ -161,16 +162,15 @@ vi.mock('../src/components/massing3d', () => ({
   }),
 }))
 
-const { default: MapView } = await import('../src/components/MapView')
-const { useMapStore } = await import('../src/store')
-const { useEditor } = await import('../src/editorStore')
-const { useDataStore } = await import('../src/dataStore')
-const { useAnalysis } = await import('../src/analysis')
-const { usePinUi } = await import('../src/pins')
-const { useEditorLayers } = await import('../src/editorLayers')
-const { usePlan } = await import('../src/plan')
-const { maps, provider, undoManager, ydoc } = await import('../src/collab')
-
+const { default: MapView } = require('../src/components/MapView')
+const { useMapStore } = require('../src/store')
+const { useEditor } = require('../src/editorStore')
+const { useDataStore } = require('../src/dataStore')
+const { useAnalysis } = require('../src/analysis')
+const { usePinUi } = require('../src/pins')
+const { useEditorLayers } = require('../src/editorLayers')
+const { usePlan } = require('../src/plan')
+const { maps, provider, undoManager, ydoc } = require('../src/collab')
 provider.synced = true
 provider.disconnect()
 
@@ -327,7 +327,7 @@ async function mountMap(is3d = false, buildings: Building[] = BUILDINGS) {
     doors: DOORS,
     initialTwin: is3d ? { is3d: true } : undefined,
   }))
-  await waitFor(() => expect(mapMock.captured.onClick).toBeTypeOf('function'))
+  await waitFor(() => expect(typeof mapMock.captured.onClick).toBe('function'))
   if (is3d) {
     await waitFor(() => {
       expect(mapMock.layers.has('twin-3d')).toBe(true)
@@ -340,7 +340,7 @@ describe('MapView pick karakterisasi (harness tanpa WebGL)', () => {
   beforeEach(seedStores)
   afterEach(() => {
     cleanup()
-    vi.clearAllMocks()
+    jest.clearAllMocks()
   })
 
   it('PERILAKU BARU: zoom jauh 3D, klik gedung masuk ke gedung itu, kabel di bawahnya diabaikan', async () => {
@@ -556,7 +556,7 @@ describe('MapView pick karakterisasi (harness tanpa WebGL)', () => {
   it('padding peta (inspektor terbuka karena tekan memilih) baru diterapkan sesudah lepas: peta tidak bergeser di bawah kursor saat seret', async () => {
     const props = { buildings: BUILDINGS, rooms: ROOMS, devices: DEVICES, links: LINKS, doors: DOORS }
     const { rerender } = render(React.createElement(MapView, { ...props, padRight: 0 }))
-    await waitFor(() => expect(mapMock.captured.onMouseDown).toBeTypeOf('function'))
+    await waitFor(() => expect(typeof mapMock.captured.onMouseDown).toBe('function'))
     act(() => { useEditor.setState({ editing: true, tool: 'select', selectedIds: ['r1'] }) })
     const pad = () => mapMock.easeTo.mock.calls.filter((c) => (c[0] as { padding?: { right: number } }).padding?.right === 396).length
     act(() => mapMock.captured.onMouseDown!(makeEvt([{ layer: { id: 'rooms-fill' }, properties: { id: 'r1', building: 'b1', level: 0 } }])))
@@ -818,7 +818,7 @@ function mkInput(over: Partial<PickInput> = {}): PickInput {
 
 describe('resolvePick (fungsi murni tanpa WebGL)', () => {
   it('PERILAKU BARU: zoom jauh 3D, klik gedung memilih massa gedung, bukan kabel', () => {
-    const cable = vi.fn(() => 'c1')
+    const cable = jest.fn(() => 'c1')
     const feats = [{ layer: { id: 'bld-3d-mass' }, properties: { id: 'b2' } }]
     expect(resolvePick(mkInput({ show3d: true, far: true, cable, feats }))).toEqual({ kind: 'mass', id: 'b2', level: null, building: 'b2' })
   })
@@ -832,13 +832,13 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
   })
 
   it('PERILAKU BARU: hover 3D zoom jauh tidak memanggil pick kabel', () => {
-    const cable = vi.fn(() => 'c1')
+    const cable = jest.fn(() => 'c1')
     expect(resolvePick(mkInput({ purpose: 'hover', show3d: true, far: true, cable }))).toEqual({ kind: 'none', id: null, level: null, building: null })
     expect(cable).not.toHaveBeenCalled()
   })
 
   it('zoom dekat (far false) tetap memilih kabel dan perangkat seperti sebelumnya', () => {
-    const cable = vi.fn(() => 'c1')
+    const cable = jest.fn(() => 'c1')
     expect(resolvePick(mkInput({ show3d: true, far: false, cable, feats: [{ layer: { id: 'bld-3d-mass' }, properties: { id: 'b2' } }] }))).toEqual({ kind: 'cable', id: 'c1', level: null, building: null })
     const feats = [{ layer: { id: 'devices-hit' }, properties: { id: 'd1', building: 'b1', level: 0 } }, { layer: { id: 'bld-fill' }, properties: { id: 'b2' } }]
     expect(resolvePick(mkInput({ overview: true, far: false, feats }))).toEqual({ kind: 'device', id: 'd1', level: 0, building: 'b1' })
@@ -892,7 +892,7 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
   })
 
   it('PERILAKU BARU: resolvePick perbedaan 1 - edit 3D select mengirim floorLevel hasil twin ke cable()', () => {
-    const cable = vi.fn((lv?: number) => (lv === 2 ? null : 'c-low'))
+    const cable = jest.fn((lv?: number) => (lv === 2 ? null : 'c-low'))
     const hit = resolvePick(mkInput({
       show3d: true,
       editing: true,
@@ -915,7 +915,7 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
   })
 
   it('PERILAKU BARU: resolvePick perbedaan 2 - hover 3D memakai satu twin penuh (device atau floorLevel untuk kabel)', () => {
-    const cable = vi.fn((lv?: number) => (lv === 2 ? 'c-high' : null))
+    const cable = jest.fn((lv?: number) => (lv === 2 ? 'c-high' : null))
 
     const res = resolvePick(mkInput({
       purpose: 'hover',
@@ -941,7 +941,7 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
   })
 
   it('PERILAKU BARU: resolvePick perbedaan 3 - hover 3D memakai feats tersaring seperti klik', () => {
-    const cable = vi.fn(() => 'c-high')
+    const cable = jest.fn(() => 'c-high')
     const hoverRes = resolvePick(mkInput({
       purpose: 'hover',
       show3d: true,
@@ -1038,7 +1038,7 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
   })
 
   it('PERILAKU BARU: resolvePick simulasi 3D menerima twin penuh sehingga cable dipanggil dengan floorLevel', () => {
-    const cable = vi.fn((lv?: number) => (lv === 2 ? null : 'c-low'))
+    const cable = jest.fn((lv?: number) => (lv === 2 ? null : 'c-low'))
     const hit = resolvePick(mkInput({
       purpose: 'click',
       show3d: true,
@@ -1052,7 +1052,7 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
   })
 
   it('resolvePick edit 3D select hanya memilih kabel bila toLngLat3d tersedia', () => {
-    const cable = vi.fn(() => 'c-high')
+    const cable = jest.fn(() => 'c-high')
     const hit = resolvePick(mkInput({
       purpose: 'click',
       show3d: true,
@@ -1066,7 +1066,7 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
   })
 
   it('resolvePick edit 3D select tanpa toLngLat3d tidak memilih kabel lewat fitur links-hit 2D', () => {
-    const cable = vi.fn(() => 'c-high')
+    const cable = jest.fn(() => 'c-high')
     const hit = resolvePick(mkInput({
       purpose: 'click',
       show3d: true,
@@ -1081,7 +1081,7 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
   })
 
   it('memetakan semua jenis target (pin, riser, door, room, floor, mass, building, none) & thunk cable malas', () => {
-    const cableLazy = vi.fn(() => 'c-1')
+    const cableLazy = jest.fn(() => 'c-1')
     expect(resolvePick(mkInput({
       show3d: true,
       twin: { kind: 'device', id: 'sw-0', level: 0 },

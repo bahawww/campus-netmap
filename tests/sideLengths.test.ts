@@ -1,10 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { distM, mPerDeg, simpleRing, type Pt } from '../src/geo'
 
 // komponen mengimpor dataStore → collab membuka WebSocket saat diimpor
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { withSideLength } = await import('../src/components/editor/SideLengths')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { withSideLength } = require('../src/components/editor/SideLengths')
 const m = mPerDeg(-7.05)
 const P = (x: number, y: number): Pt => [110.43 + x / m.x, -7.05 + y / m.y]
 

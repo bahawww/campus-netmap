@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import * as Y from 'yjs'
 import { KINDS, idOf, type Kind } from '../../server/kinds'
@@ -77,8 +76,8 @@ describe('properti audit 2026-12: validator server', () => {
   })
 })
 
-describe('properti audit 2026-12: log bersama hanya menerima entri kecil dari klien', async () => {
-  const { attachValidator, makeWhoOf } = await import('../../server/validate')
+describe('properti audit 2026-12: log bersama hanya menerima entri kecil dari klien', () => {
+  const { attachValidator, makeWhoOf } = require('../../server/validate') as typeof import('../../server/validate')
   delete (globalThis as { netmapValidator?: boolean }).netmapValidator // attachValidator hanya sekali per proses
   const ldoc = new Y.Doc()
   const conn = {}

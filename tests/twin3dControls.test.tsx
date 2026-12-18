@@ -1,11 +1,11 @@
-// @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal, unstubAllGlobals } from './helpers/jestCompat'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Twin3dControls } from '../src/components/twin3dControls'
 import { DEFAULT_SECTION } from '../src/components/twin3dSection'
 
 const stubMobile = (mobile: boolean) => {
-  vi.stubGlobal('matchMedia', (q: string) => ({
+  stubGlobal('matchMedia', (q: string) => ({
     matches: q === '(max-width: 700px)' && mobile,
     media: q,
     addEventListener: () => {},
@@ -15,25 +15,25 @@ const stubMobile = (mobile: boolean) => {
 
 afterEach(() => {
   cleanup()
-  vi.unstubAllGlobals()
+  unstubAllGlobals()
 })
 
 describe('Twin3dControls bidang potong 3D', () => {
   const baseProps = {
     mode: 'terurai' as const,
-    onMode: vi.fn(),
+    onMode: jest.fn(),
     explode: 1,
-    onExplode: vi.fn(),
+    onExplode: jest.fn(),
     bookmarks: [],
-    onSave: vi.fn(),
-    onGo: vi.fn(),
-    onRemove: vi.fn(),
+    onSave: jest.fn(),
+    onGo: jest.fn(),
+    onRemove: jest.fn(),
     orbiting: false,
-    onOrbit: vi.fn(),
+    onOrbit: jest.fn(),
   }
 
   it('menampilkan tombol Bidang potong dan memicu perubahan state saat diklik', () => {
-    const onSection = vi.fn()
+    const onSection = jest.fn()
     render(<Twin3dControls {...baseProps} defaultOpen section={DEFAULT_SECTION} onSection={onSection} />)
     const btn = screen.getByRole('button', { name: 'Bidang potong' })
     expect(btn.getAttribute('aria-pressed')).toBe('false')
@@ -43,8 +43,8 @@ describe('Twin3dControls bidang potong 3D', () => {
   })
 
   it('saat aktif, menampilkan kontrol Kotak, Reset, dan slider sumbu X/Y/Z', () => {
-    const onSection = vi.fn()
-    const onReset = vi.fn()
+    const onSection = jest.fn()
+    const onReset = jest.fn()
     render(
       <Twin3dControls
         defaultOpen
@@ -66,7 +66,7 @@ describe('Twin3dControls bidang potong 3D', () => {
 
 describe('Twin3dControls tombol Ukur 3D', () => {
   it('merender tombol Ukur 3D dengan status aria-pressed dan memanggil onRuler saat diklik', () => {
-    const onRuler = vi.fn()
+    const onRuler = jest.fn()
     const { rerender } = render(
       <Twin3dControls
         defaultOpen
@@ -114,15 +114,15 @@ describe('Twin3dControls tombol Ukur 3D', () => {
 describe('Twin3dControls lipat desktop & bottom sheet mobile', () => {
   const baseProps = {
     mode: 'terurai' as const,
-    onMode: vi.fn(),
+    onMode: jest.fn(),
     explode: 1,
-    onExplode: vi.fn(),
+    onExplode: jest.fn(),
     bookmarks: [],
-    onSave: vi.fn(),
-    onGo: vi.fn(),
-    onRemove: vi.fn(),
+    onSave: jest.fn(),
+    onGo: jest.fn(),
+    onRemove: jest.fn(),
     orbiting: false,
-    onOrbit: vi.fn(),
+    onOrbit: jest.fn(),
   }
 
   it('di mobile mulai terlipat, bisa dibuka dan ditutup kembali', () => {
@@ -142,8 +142,8 @@ describe('Twin3dControls lipat desktop & bottom sheet mobile', () => {
 
   it('di mobile klik Putar 360 atau Ukur 3D otomatis menutup sheet setelah memicu callback', () => {
     stubMobile(true)
-    const onOrbit = vi.fn()
-    const onRuler = vi.fn()
+    const onOrbit = jest.fn()
+    const onRuler = jest.fn()
     render(<Twin3dControls {...baseProps} onOrbit={onOrbit} rulerActive={false} onRuler={onRuler} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Kontrol 3D' }))
@@ -174,7 +174,7 @@ describe('Twin3dControls lipat desktop & bottom sheet mobile', () => {
   })
 
   it('menampilkan tombol Tur insiden dan auto-tutup sheet mobile saat mulai tur', () => {
-    const onTour = vi.fn()
+    const onTour = jest.fn()
     stubMobile(false)
     const { rerender } = render(<Twin3dControls {...baseProps} incidentCount={3} tourActive={false} onTour={onTour} />)
     fireEvent.click(screen.getByRole('button', { name: 'Kontrol 3D' }))
@@ -189,7 +189,7 @@ describe('Twin3dControls lipat desktop & bottom sheet mobile', () => {
     cleanup()
 
     stubMobile(true)
-    const onTourMob = vi.fn()
+    const onTourMob = jest.fn()
     render(<Twin3dControls {...baseProps} incidentCount={2} tourActive={false} onTour={onTourMob} />)
     fireEvent.click(screen.getByRole('button', { name: 'Kontrol 3D' }))
     fireEvent.click(screen.getByRole('button', { name: 'Tur insiden · 2 perangkat' }))

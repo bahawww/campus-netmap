@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { open, rectRing, stairRun, stairSteps, type Pt } from '../../src/geo'
 import {

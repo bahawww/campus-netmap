@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import type { Alarm } from '../src/alarms'
 import { alarmStatusTone, dur, orderAlarms } from '../src/alarmView'
 

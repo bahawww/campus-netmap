@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
 import PortGrid from '../src/components/PortGrid'
 import { bomRows } from '../src/report'
 import type { Data } from '../src/dataStore'

@@ -1,16 +1,15 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 // Navigasi opsi A (desktop), revisi: sidebar hanya menu berkelompok dengan jumlah, rail 56px. Logo (tombol ciut), judul, cari, tema, dan avatar di topbar.
 // Opsi C khusus Digital twin: panel gedung, lantai, dan lapisan peta. Ponsel tetap memakai navigasi lama.
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-const { default: Shell } = await import('../src/shell/Shell')
-const { useRoute } = await import('../src/router')
-const { useMe } = await import('../src/collab')
-const { useDataStore } = await import('../src/dataStore')
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { default: Shell } = require('../src/shell/Shell')
+const { useRoute } = require('../src/router')
+const { useMe, provider } = require('../src/collab')
+const { useDataStore } = require('../src/dataStore')
 type Data = import('../src/dataStore').Data
 const read = (rel: string) => readFileSync(join(__dirname, '..', rel), 'utf8')
 
@@ -29,8 +28,10 @@ afterEach(() => {
   sessionStorage.removeItem('fw.rail.narrow')
   localStorage.removeItem('fw.rail.twin')
   useRoute.setState({ path: '/' })
-  vi.restoreAllMocks()
+  jest.restoreAllMocks()
 })
+// Seperti worker Vitest yang diakhiri: hentikan sambung ulang WebSocket Yjs (port mati), kalau tidak teardown happy-dom menunggu timer reconnect selamanya.
+afterAll(() => provider.disconnect())
 
 describe('opsi A: sidebar berkelompok di desktop', () => {
   it('menu dalam tiga kelompok: Pantau, Insiden, Aset dan laporan', () => {
@@ -98,7 +99,7 @@ describe('opsi A: sidebar berkelompok di desktop', () => {
 describe('ponsel: navigasi tetap seperti sebelumnya', () => {
   it('di bawah lg topbar tetap punya Cari cepat, tema, dan avatar; navbar bawah tetap ada', () => {
     const real = window.matchMedia.bind(window)
-    vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => (q === '(max-width: 1023.98px)' ? { ...real(q), matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} } as MediaQueryList : real(q)))
+    jest.spyOn(window, 'matchMedia').mockImplementation((q: string) => (q === '(max-width: 1023.98px)' ? { ...real(q), matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} } as MediaQueryList : real(q)))
     useMe.setState({ name: 'Bahar', username: 'bahar', role: 'admin' })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     expect(screen.getByRole('button', { name: /^Cari cepat/ })).toBeTruthy()
@@ -107,7 +108,7 @@ describe('ponsel: navigasi tetap seperti sebelumnya', () => {
   })
   it('navbar bawah ponsel empat item tanpa Alarm; panel lonceng punya tautan Lihat semua alarm ke /alarm', async () => {
     const real = window.matchMedia.bind(window)
-    vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => (q === '(max-width: 1023.98px)' ? { ...real(q), matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} } as MediaQueryList : real(q)))
+    jest.spyOn(window, 'matchMedia').mockImplementation((q: string) => (q === '(max-width: 1023.98px)' ? { ...real(q), matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} } as MediaQueryList : real(q)))
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     const nav = screen.getByRole('navigation', { name: 'Navigasi utama ponsel' })
     expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Ringkasan', 'Pemantauan', 'Digital twin', 'Perangkat'])

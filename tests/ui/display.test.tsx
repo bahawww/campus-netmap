@@ -1,5 +1,4 @@
-// @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest'
+/** @jest-environment @happy-dom/jest-environment */
 import { cleanup, render, screen } from '@testing-library/react'
 import { Badge, EmptyState, Kbd, Notice, ProgressBar, Skeleton, StatusDot } from '../../src/ui/index'
 

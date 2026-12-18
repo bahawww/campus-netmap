@@ -1,17 +1,16 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Building, DeviceProps, Devices } from '../src/types'
 import { useMapStore } from '../src/store'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1', origin: 'http://127.0.0.1:1', pathname: '/digital-twin', search: '', hash: '' })
-vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(null, { status: 401 }))))
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1', origin: 'http://127.0.0.1:1', pathname: '/digital-twin', search: '', hash: '' })
+stubGlobal('fetch', jest.fn(() => Promise.resolve(new Response(null, { status: 401 }))))
 
-const { useMe } = await import('../src/collab')
-const { useDataStore } = await import('../src/dataStore')
-const { useLive } = await import('../src/live')
-const { default: DevicePanel } = await import('../src/components/DevicePanel')
-
+const { useMe } = require('../src/collab')
+const { useDataStore } = require('../src/dataStore')
+const { useLive } = require('../src/live')
+const { default: DevicePanel } = require('../src/components/DevicePanel')
 const bld = (id: string, name: string): Building => ({ id, name, floors: [{ level: 0, name: 'Lantai 1' }], outline: [[110.43, -7.05], [110.431, -7.05], [110.431, -7.051]] } as unknown as Building)
 const dev = (id: string, building: string): DeviceProps => ({ id, name: `SW ${id}`, type: 'switch', building, level: 0, status: 'up', ip: '10.0.0.1', room: null } as unknown as DeviceProps)
 
@@ -35,7 +34,7 @@ beforeEach(() => {
   useMapStore.setState({ inspecting: false, buildingId: null, statusFilter: 'all' } as never)
 })
 
-afterEach(() => { cleanup(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); jest.restoreAllMocks() })
 
 describe('DevicePanel: daftar gedung tanpa tab', () => {
   it('tanpa tab; satu chip "mati" menyaring ke perangkat mati', () => {

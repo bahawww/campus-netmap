@@ -1,6 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-
 const ov = readFileSync(new URL('../src/screens/Overview.tsx', import.meta.url), 'utf8')
 // Grafik trafik dan tekanan infrastruktur pindah dari Ringkasan ke Pemantauan (twin-ui-overhaul 2026-12-11)
 const np = readFileSync(new URL('../src/screens/NetworkPressure.tsx', import.meta.url), 'utf8')

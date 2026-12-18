@@ -1,8 +1,6 @@
 // Setiap empty state memakai figur Hairline (EmptyFigure) sebagai ikon, bukan kosong atau ikon Lucide.
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-
 const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : /\.tsx$/.test(f) ? [p] : [] })
 
 // Tag pembuka JSX sampai '>' penutupnya, dengan kurung kurawal seimbang.

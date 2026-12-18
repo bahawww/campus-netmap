@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { calloutSpot, labelSpot } from '../src/mapPanelLabel'
 
 // Denah persegi dalam piksel layar

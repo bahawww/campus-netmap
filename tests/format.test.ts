@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { dateTime, formatDuration, num, pct, relTime, time, unit } from '../src/format'
 
 const THIN = ' '

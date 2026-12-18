@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { softDisc } from '../src/components/twin3dGeom'
 
 describe('softDisc', () => {

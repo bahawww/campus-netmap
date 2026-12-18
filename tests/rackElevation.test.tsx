@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import RackElevation from '../src/components/RackElevation'
 import type { DeviceProps, Link } from '../src/types'
 
@@ -27,7 +26,7 @@ describe('RackElevation (happy-dom)', () => {
       { id: 'l1', a: 'd1', b: 'd2', kind: 'fiber', portA: 'sfp1', portB: 'sfp1' },
       { id: 'l2', a: 'd1', b: 'd3', kind: 'utp', portA: 'ether2', portB: 'eth0' },
     ]
-    const onSelect = vi.fn()
+    const onSelect = jest.fn()
 
     render(
       <RackElevation
@@ -75,7 +74,7 @@ describe('RackElevation (happy-dom)', () => {
     const a = dev({ id: 'a', name: 'SW-A', uPos: 20, uHeight: 2, sim: true })
     const b = dev({ id: 'b', name: 'SW-B', uPos: 21, uHeight: 2, sim: true })
     const hi = dev({ id: 'c', name: 'SRV-Tinggi', type: 'server', uPos: 42, uHeight: 2, sim: true })
-    const onSelect = vi.fn()
+    const onSelect = jest.fn()
 
     render(
       <RackElevation

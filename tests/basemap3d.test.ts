@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { basemapLayerHidden } from '../src/basemap'
 
 // Fixture: id layer peta dasar OpenFreeMap "liberty" (hasil GET styles/liberty, sudah dibuang fill-extrusion dan symbol).

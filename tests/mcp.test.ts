@@ -2,7 +2,6 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import WebSocket from 'ws'
 import * as Y from 'yjs'
 import { WebsocketProvider } from 'y-websocket'
@@ -81,7 +80,7 @@ beforeAll(async () => {
 }, 30_000)
 afterAll(async () => { if (proc.exitCode === null) await stop(); rmSync(dir, { recursive: true, force: true }) })
 
-describe('MCP /mcp', { timeout: 20_000 }, () => {
+describe('MCP /mcp', () => {
   it('token: dibuat per pengguna, viewer selalu baca, tanpa/salah token ditolak 401', async () => {
     expect(edTok).toMatch(/^nmt_[A-Za-z0-9_-]{43}$/)
     const list = await (await api(editor, '/api/account/tokens')).json() as { name: string; scope: string; prefix: string }[]
@@ -96,7 +95,7 @@ describe('MCP /mcp', { timeout: 20_000 }, () => {
     expect((await post({ authorization: `Bearer ${edTok}`, origin: 'http://evil.example' })).status).toBe(403)
     // tanpa cookie, token tidak membuka API lain
     expect((await fetch(`${BASE}/api/status`, { headers: { authorization: `Bearer ${edTok}` } })).status).toBe(401)
-  })
+  }, 20_000)
 
   it('tool baca: gedung, lantai dengan satuan dan sistem koordinat, cari perangkat, kabel, validasi', async () => {
     const c = await mcpClient(viTok)
@@ -123,7 +122,7 @@ describe('MCP /mcp', { timeout: 20_000 }, () => {
     const miss = await call(c, 'get_floor', { buildingId: 'Gedung Tidak Ada', level: 0 })
     expect(miss.isError).toBe(true)
     await c.close()
-  })
+  }, 20_000)
 
   it('viewer dan token baca saja ditolak saat menulis', async () => {
     const op = { op: 'update_device', device: 'RT-1', set: { notes: 'x' } }
@@ -136,7 +135,7 @@ describe('MCP /mcp', { timeout: 20_000 }, () => {
       expect(a.isError).toBe(true)
       await c.close()
     }
-  })
+  }, 20_000)
 
   it('op invalid ditolak: di luar ruangan, nama ambigu, ujung kabel tidak ada, lebih dari 200 op', async () => {
     const c = await mcpClient(edTok)
@@ -155,7 +154,7 @@ describe('MCP /mcp', { timeout: 20_000 }, () => {
     const big = await c.callTool({ name: 'plan_changes', arguments: { ops: many } }).catch((err: unknown) => ({ isError: true, content: [{ type: 'text', text: String(err) }] })) as R
     expect(big.isError).toBe(true)
     await c.close()
-  })
+  }, 20_000)
 
   it('dry run tidak mengubah dokumen; apply membuat versi, entri audit, dan editor online menerima lewat Yjs', async () => {
     const ed = connect(editor)
@@ -207,7 +206,7 @@ describe('MCP /mcp', { timeout: 20_000 }, () => {
     expect((await (await api(admin, '/api/versions')).json() as unknown[]).length).toBe(versions1.length)
     await c.close()
     ed.provider.destroy()
-  })
+  }, 20_000)
 
   it('apply ditolak bila peta berubah setelah rencana dibuat', async () => {
     const c = await mcpClient(edTok)
@@ -223,10 +222,10 @@ describe('MCP /mcp', { timeout: 20_000 }, () => {
     expect(String(a.data.error)).toContain('sudah berubah')
     ed.provider.destroy()
     await c.close()
-  })
+  }, 20_000)
 
   it('token yang dicabut langsung ditolak', async () => {
     expect((await api(editor, `/api/account/tokens/${edTokId}`, { method: 'DELETE' })).status).toBe(200)
     await expect(mcpClient(edTok)).rejects.toThrow()
-  })
+  }, 20_000)
 })

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from '../helpers/jestCompat'
 import fc from 'fast-check'
 import {
   apSignalRaster, buildCoverage3d, buildCoverageGrid, computeCoverage, rssiBand, WALL_DB,
@@ -7,9 +7,8 @@ import { areaM2, distToRing, inBuilding, mPerDeg, open, pointInRing, polysOverla
 import type { Building, Devices, Rooms } from '../../src/types'
 import { arbHoleyBuilding, closeRing } from './_arb'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { planAps } = await import('../../src/apPlanner')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { planAps } = require('../../src/apPlanner')
 const RUNS = 80
 
 const rectArea = (ring: number[][]) => Math.abs((ring[2][0] - ring[0][0]) * (ring[2][1] - ring[0][1]))

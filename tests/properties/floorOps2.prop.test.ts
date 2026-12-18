@@ -1,14 +1,13 @@
+import { stubGlobal } from '../helpers/jestCompat'
 import fc from 'fast-check'
-import { describe, expect, it, vi } from 'vitest'
 import { floorShape, inBuilding, mPerDeg, rectRing, type Pt } from '../../src/geo'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../../src/dataStore')
-const { maps, provider, undoManager, ydoc, SEED } = await import('../../src/collab')
-const { useEditor } = await import('../../src/editorStore')
-const { useMapStore } = await import('../../src/store')
-const { copyToFloors, moveSelectionFloor } = await import('../../src/floorOps')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../../src/dataStore')
+const { maps, provider, undoManager, ydoc, SEED } = require('../../src/collab')
+const { useEditor } = require('../../src/editorStore')
+const { useMapStore } = require('../../src/store')
+const { copyToFloors, moveSelectionFloor } = require('../../src/floorOps')
 const m = mPerDeg(-7.05)
 const P = (x: number, y: number): Pt => [110.43 + x / m.x, -7.05 + y / m.y]
 const ring = (pts: Pt[]) => [[...pts, pts[0]]]
@@ -35,7 +34,7 @@ function seed(s: Spec) {
 provider.synced = true
 provider.disconnect()
 seed({ rooms: [], devs: [] })
-await useDataStore.getState().load()
+beforeAll(async () => { await useDataStore.getState().load() })
 
 const D = () => useDataStore.getState().data!
 const snap = () => JSON.stringify([D().rooms, D().devices, D().doors, D().links])

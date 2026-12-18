@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { findIssues, isIPv4, isMac } from '../../src/checks'
 import { portConflict, portKey } from '../../src/links'

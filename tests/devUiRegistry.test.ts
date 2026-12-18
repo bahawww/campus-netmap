@@ -1,7 +1,5 @@
 // Galeri app/dev/ui: setiap ekspor nilai src/ui/index.ts harus disebut `covers` di registry.
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 
 /** Nama ekspor nilai (bukan `type`) dari `export { A, type B } from` dan `export * as`. */

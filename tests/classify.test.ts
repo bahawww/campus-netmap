@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { classifyTopology, patternHealth, type PatternKind } from '../src/topology/classify'
 import type { TEdge, TNode } from '../src/topology/rings'
 
