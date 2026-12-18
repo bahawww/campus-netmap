@@ -535,7 +535,7 @@ export default function Alarms({ id }: { id?: string }) {
                       type="search"
                       label="Cari alarm"
                       isLabelHidden
-                      startIcon={<Search aria-hidden="true" size={phone ? 20 : 16} />}
+                      startIcon={<Search aria-hidden="true" size={16} />}
                       hasClear
                       value={q}
                       onChange={(v) => setQ(v)}
@@ -605,7 +605,7 @@ export default function Alarms({ id }: { id?: string }) {
                       type="search"
                       label="Cari riwayat alarm"
                       isLabelHidden
-                      startIcon={<Search aria-hidden="true" size={phone ? 20 : 16} />}
+                      startIcon={<Search aria-hidden="true" size={16} />}
                       hasClear
                       value={q}
                       onChange={(v) => setQ(v)}
