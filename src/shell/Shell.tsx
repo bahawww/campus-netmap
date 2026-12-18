@@ -235,7 +235,7 @@ function LogoMark({ className }: { className?: string }) {
 const THEME_ORDER: ThemeMode[] = ['light', 'dark', 'system']
 const RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta'
 const COLORS = 'transition-colors duration-fast ease-out'
-const MENU_ITEM = 'flex min-h-8 items-center gap-2 rounded-ctl px-2 text-fg no-underline outline-cta nm-hover-muted coarse:min-h-11 max-lg:min-h-12 max-lg:text-body-lg'
+const MENU_ITEM = 'flex min-h-8 items-center gap-2 rounded-ctl px-2 text-fg no-underline outline-cta nm-hover-muted lg:coarse:min-h-11 max-lg:min-h-12 max-lg:text-body-lg'
 const MENU_ICO = 'size-4 shrink-0 max-lg:size-6'
 const MENU_RULE = 'm-0 my-1 border-0 border-t border-hairline'
 
@@ -292,7 +292,7 @@ function UserBlock() {
         type="button"
         aria-label={label}
         title={label}
-        className={cn('nm-hit inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-pill border-0 bg-transparent p-0 hover:bg-surface coarse:mx-1 max-lg:mx-0 max-lg:size-11', COLORS, RING)}
+        className={cn('nm-hit inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-pill border-0 bg-transparent p-0 hover:bg-surface lg:coarse:mx-1 max-lg:size-11', COLORS, RING)}
       >
         <Avatar name={name} seed={username || name} size="sm" />
       </button>

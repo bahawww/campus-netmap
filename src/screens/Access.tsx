@@ -924,7 +924,7 @@ export default function Access({ user }: { user?: string }) {
 
           {!bothDenied && (
             // Sama dengan Alarm: TabList dibungkus gulir supaya pil tab duduk di talang isi (inset -14px hanya untuk anak langsung pita)
-            <div className="-mx-1 -mb-3 overflow-x-auto px-1 no-scrollbar">
+            <div className="-mx-1 overflow-x-auto px-1 no-scrollbar">
             <TabList value={tab} onChange={(v) => setTab(v as AccessTab)} role="tablist" className="w-max min-w-full">
               <Tab value="pengguna" label="Pengguna" endContent={usersState.status === 'ready' ? <span className="tabular-nums text-muted">{users.length}</span> : undefined} />
               <Tab value="peran" label="Peran" />
