@@ -8,7 +8,7 @@ const src = (p: string) => readFileSync(new URL(`../src/screens/${p}`, import.me
 describe('P3: satu h1 per halaman', () => {
   it('digital twin punya h1 di tampilan utama, bukan hanya saat memuat/gagal', () => {
     const s = src('DigitalTwin.tsx')
-    expect(s.match(/<h1 \{\.\.\.stylex\.props\(u\.srOnly\)\}>Digital twin jaringan kampus<\/h1>/g)?.length ?? 0).toBeGreaterThanOrEqual(4)
+    expect(s.match(/<h1 className="sr-only">Digital twin jaringan kampus<\/h1>/g)?.length ?? 0).toBeGreaterThanOrEqual(4)
   })
   it('detail perangkat (rute /perangkat/:id) memakai h1, pita daftar turun ke h2 saat detail terbuka', () => {
     expect(src('DeviceDetail.tsx')).not.toMatch(/as="h2"/)

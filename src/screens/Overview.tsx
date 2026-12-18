@@ -2,19 +2,12 @@
 // terburuk, klik = buka gedung di digital twin) dengan rel kanan "Perlu perhatian" berupa daftar berkelompok.
 // Grafik trafik dan tekanan infrastruktur (gaya NOC) ada di Pemantauan (screens/NetworkPressure.tsx).
 import { Suspense, lazy, useMemo, useState } from 'react'
-import * as stylex from '@stylexjs/stylex'
 import { ArrowRight } from '../icons'
 import { useAlarms } from '../alarms'
 import { DataState } from '../components/DataState'
-import { Button } from '@astryxdesign/core/Button'
-import { EmptyState } from '@astryxdesign/core/EmptyState'
-import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { CardListSkeleton } from '../components/Skeletons'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
 import { retryData, useDataStore } from '../dataStore'
 import { enterDelay } from '../formwork/styles'
-import { bp, c as clr } from '../styles/app.stylex'
-import { u } from '../styles/ui'
 import { onlinePct, statusSentence, type Level } from '../overview'
 import { useOverview } from '../overviewHooks'
 import Shell from '../shell/Shell'
@@ -22,30 +15,22 @@ import { PageHeader } from '../components/PageHeader'
 import { Panel, RouterLink } from '../components/Panel'
 import { num, pct, NONE } from '../format'
 import { EmptyFigure } from '../components/EmptyFigure'
-import { GroupList, GroupRow, KpiTiles, dash, type Kpi } from './dashUi'
-
-const s = stylex.create({
-  muted: { color: clr.muted },
-  mapBox: { height: { default: '360px', [bp.sm]: '460px', [bp.lg]: '560px' } },
-  icon: { width: '1rem', height: '1rem', flexShrink: 0 },
-  col3: { display: 'flex', flexDirection: 'column', gap: '0.75rem' },
-  // Jarak header-isi dan antarbagian satu ritme: 16 ponsel, 24 desktop
-  page: { marginInline: 'auto', display: 'flex', maxWidth: 1440, flexDirection: 'column', gap: { default: '1rem', [bp.sm]: '1.5rem' } },
-  split: { display: 'grid', gridTemplateColumns: { default: 'repeat(1, minmax(0, 1fr))', [bp.lg]: 'minmax(0,1fr) minmax(0,24rem)' }, alignItems: 'flex-start', gap: { default: '0.75rem', [bp.sm]: '1.5rem' } },
-  side: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '1rem', position: { default: null, [bp.lg]: 'sticky' }, top: { default: null, [bp.lg]: '1rem' } },
-  // Kaki kartu memotong ::after area sentuh: di ponsel tombol kompak diberi tinggi 44 sungguhan
-  footBtn: { minHeight: { default: null, [bp.maxLg]: '2.75rem' } },
-  footEnd: { marginInlineStart: { default: null, '@media (min-width: 40rem)': 'auto' } }, // ponsel: kaki kartu space-between (tokens.css)
-})
+import { GroupList, GroupRow, KpiTiles, DASH_CARD, type Kpi } from './dashUi'
+import { cn } from '../ui/cn'
+import { Button, EmptyState, Skeleton, StatusDot } from '../ui'
 
 // MapPanel (maplibre) dimuat terpisah dari chunk ringkasan; kerangka ini memakai tinggi yang sama supaya kartu tidak melompat
 const MapPanel = lazy(() => import('./MapPanel'))
+// Dari lg: peta fleksibel + rel kanan selebar 24rem (dulu grid minmax(0,1fr) minmax(0,24rem)); rel kanan kalah lebih dulu bila sempit
+const MAP_COL = 'lg:min-w-0 lg:flex-1'
+// Kaki kartu memotong ::after area sentuh: di ponsel tombol kompak diberi tinggi 44 sungguhan
+const FOOT_BTN = 'max-lg:min-h-11'
 function MapPanelFallback() {
   return (
-    <Panel title="Peta kampus" subtitle="Warna gedung mengikuti perangkat terburuknya. Klik gedung untuk membukanya di digital twin." xstyle={dash.card}>
-      <div role="status" aria-label="Memuat peta kampus" {...stylex.props(s.mapBox)}>
+    <Panel title="Peta kampus" subtitle="Warna gedung mengikuti perangkat terburuknya. Klik gedung untuk membukanya di digital twin." className={cn(DASH_CARD, MAP_COL)}>
+      <div role="status" aria-label="Memuat peta kampus" className="h-90 sm:h-115 lg:h-140">
         <Skeleton width="100%" height="100%" radius={3} />
-        <span {...stylex.props(u.srOnly)}>Memuat peta kampus…</span>
+        <span className="sr-only">Memuat peta kampus…</span>
       </div>
       <CardListSkeleton />
     </Panel>
@@ -58,7 +43,7 @@ const LEVEL_DOT: Record<Level, { variant: 'error' | 'warning'; label: string }> 
   latency: { variant: 'warning', label: 'Peringatan' },
 }
 const MAX_ATTENTION = 6
-const arrow = <ArrowRight aria-hidden="true" {...stylex.props(s.icon)} />
+const arrow = <ArrowRight aria-hidden="true" className="w-4 h-4 shrink-0" />
 
 // Normal = merespons tanpa peringatan, sama dengan segmen Perangkat: normal + peringatan + mati = terpantau
 const warnOf = (ov: ReturnType<typeof useOverview>) => (ov ? ov.attention.filter((a) => a.level !== 'down').length : 0)
@@ -109,7 +94,7 @@ function OverviewKpis() {
 
 // Perlu perhatian: kalimat status sebagai subjudul, lalu antrean perangkat (mati > anomali > latensi tinggi) sebagai
 // daftar berkelompok. Seluruh baris = tautan ke alarm terbuka atau detail perangkat; nama aksesibel memuat aksi + nama.
-export function AttentionPanel({ className, xstyle }: { className?: string; xstyle?: stylex.StyleXStyles }) {
+export function AttentionPanel({ className }: { className?: string }) {
   const ov = useOverview()
   const alarmsOk = useAlarms((st) => st.ok)
   const dataErr = useDataStore((st) => st.error)
@@ -128,19 +113,19 @@ export function AttentionPanel({ className, xstyle }: { className?: string; xsty
           label={expanded ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${attention.length})`}
           variant="ghost"
           size="sm"
-          xstyle={s.footBtn}
+          className={FOOT_BTN}
           aria-expanded={expanded}
           aria-controls="perlu-perhatian-list"
           onClick={() => setExpanded((x) => !x)}
         />
       )}
       {/* Langsung anak footer Panel supaya tombol ghost pertama ditarik ke tepi isi (nm-panel-foot); yang kedua rata kanan */}
-      {alarmsOk !== false && <Button label="Semua alarm" variant="ghost" size="sm" href="/alarm" as={RouterLink} endContent={arrow} xstyle={more > 0 ? [s.footBtn, s.footEnd] : s.footBtn} />}
+      {alarmsOk !== false && <Button label="Semua alarm" variant="ghost" size="sm" href="/alarm" as={RouterLink} endContent={arrow} className={cn(FOOT_BTN, more > 0 && 'sm:ms-auto')} />}
     </>
   ) : undefined
 
   return (
-    <Panel className={className} xstyle={[dash.card, xstyle] as unknown as stylex.StyleXStyles} title="Perlu perhatian" subtitle={sentence} footer={footer}>
+    <Panel className={cn(DASH_CARD, className)} title="Perlu perhatian" subtitle={sentence} footer={footer}>
       {!c ? (
         <DataState
           label="status jaringan"
@@ -148,22 +133,22 @@ export function AttentionPanel({ className, xstyle }: { className?: string; xsty
           error={dataErr}
           onRetry={retryData}
           skeleton={
-            <div role="status" aria-label="Memuat status jaringan" {...stylex.props(s.col3)}>
+            <div role="status" aria-label="Memuat status jaringan" className="flex flex-col gap-3">
               {[0, 1, 2, 3].map((i) => <Skeleton key={i} width="100%" height={44} radius={2} />)}
-              <span {...stylex.props(u.srOnly)}>Memuat status jaringan…</span>
+              <span className="sr-only">Memuat status jaringan…</span>
             </div>
           }
         />
       ) : !attention.length ? (
         <EmptyState icon={<EmptyFigure name="Hub" label="Hub: semua perangkat normal" />} isCompact title="Semua perangkat normal" description="Tidak ada perangkat mati, beranomali, atau berlatensi di atas target." />
       ) : (
-        <div {...stylex.props(u.fadeIn)}>
+        <div className="fade-in">
           <GroupList id="perlu-perhatian-list" label="Perlu perhatian">
             {shown.map((a, i) => (
               <GroupRow
                 key={a.id}
                 first={i === 0}
-                xstyle={i >= MAX_ATTENTION && u.enter}
+                className={i >= MAX_ATTENTION ? 'enter' : undefined}
                 style={i >= MAX_ATTENTION ? enterDelay(i - MAX_ATTENTION) : undefined}
                 lead={<StatusDot variant={LEVEL_DOT[a.level].variant} label={LEVEL_DOT[a.level].label} />}
                 title={a.name}
@@ -184,20 +169,20 @@ export function AttentionPanel({ className, xstyle }: { className?: string; xsty
 export default function Overview() {
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Ringkasan' }]}>
-      <div {...stylex.props(s.page)}>
+      <div className="mx-auto flex max-w-360 flex-col gap-4 sm:gap-6">
         <PageHeader title="Ringkasan kampus" subtitle="Status gedung, lantai, ruangan, dan perangkat jaringan kampus saat ini." />
 
         {/* L2: tidak ada banner error halaman; setiap kartu menampilkan error dan Coba lagi-nya sendiri lewat DataState */}
         <OverviewKpis />
 
-        <div {...stylex.props(s.split)}>
+        <div className="grid grid-cols-1 items-start gap-3 sm:gap-6 lg:flex">
           {/* Peta kampus = pusat halaman: lebih dulu di DOM dan di layar, di ponsel juga. Tanpa enter: MapPanel memuat
               viewTransitionName netmap-map; animasi masuk akan menyembunyikan target morf peta. */}
           <Suspense fallback={<MapPanelFallback />}>
-            <MapPanel />
+            <MapPanel className={MAP_COL} />
           </Suspense>
           {/* Dari lg rel kanan menempel saat peta + daftar gedung (lebih tinggi) digulir */}
-          <div {...stylex.props(s.side)}>
+          <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:w-96">
             <AttentionPanel />
           </div>
         </div>

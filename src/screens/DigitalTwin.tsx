@@ -17,15 +17,10 @@ import { useEditor } from '../editorStore'
 import { useMapStore } from '../store'
 import { usePinUi } from '../pins'
 import { rectAround } from '../geo'
-import { Button } from '@astryxdesign/core/Button'
-import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from '../components/EmptyFigure'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import { ToggleButton } from '@astryxdesign/core/ToggleButton'
 import { ConnectionStatus } from '../components/ConnectionStatus'
 import { DataState } from '../components/DataState'
 import { PanelSkeleton } from '../components/Skeletons'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import type { Data } from '../dataStore'
 import Shell from '../shell/Shell'
 import { useEditRail } from '../shell/editRail'
@@ -34,217 +29,29 @@ import MobileNav from '../components/editor/MobileNav'
 import { useMobileEdit } from '../components/editor/mobileTab'
 import { devicePath, navigate, useQueryState, useRoute } from '../router'
 import { decodeTwinView, type TwinViewState } from '../twinView'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c, motion, r } from '../styles/app.stylex'
-import { t, fw, u, withClass } from '../styles/ui'
-import { mf } from '../components/mapFloat'
 import { TWIN_FOCUS, refocus } from '../components/refocus'
+import { cn } from '../ui/cn'
+import { Button, EmptyState, IconButton, ToggleButton, SegmentedControl, SegmentedControlItem } from '../ui'
 
-const MOBILE = '@media (width < 700px)'
-// Sama dengan MOBILE untuk JS: di sini alat peta pindah dari header ke tumpukan kontrol peta
+// Sama dengan phone: untuk JS: di sini alat peta pindah dari header ke tumpukan kontrol peta
 const PHONE_CTL_MQ = '(width < 700px)'
-const WIDE = '@media (width >= 701px)'
-const outline = {
-  outlineStyle: { default: null, ':focus-visible': 'solid' },
-  outlineWidth: { default: null, ':focus-visible': 2 },
-  outlineColor: { default: null, ':focus-visible': c.accent },
-} as const
-const outlineOff = { ...outline, outlineOffset: { default: null, ':focus-visible': 2 } } as const
-const fade = 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke'
-
-const styles = stylex.create({
-  icon: { width: 16, height: 16, flexShrink: 0 },
-  icon20: { width: 20, height: 20, flexShrink: 0 },
-  // Ponsel: latar polos + garis atas; desktop memakai permukaan padat mf.float (dipasang sesudahnya: kunci null di sini akan menimpanya)
-  sheetEdge: {
-    backgroundColor: { default: null, [MOBILE]: c.bg },
-    borderStyle: { default: null, [MOBILE]: 'solid' },
-    borderColor: { default: null, [MOBILE]: c.border },
-    borderTopWidth: { default: null, [MOBILE]: 1 },
-  },
-  // Bulat 32 px seperti lonceng/tema di bilah atas; area sentuh 44 px lewat ::after di layar sentuh
-  menuBtn: {
-    position: 'relative',
-    display: 'inline-flex',
-    width: '2rem',
-    height: '2rem',
-    flexShrink: 0,
-    cursor: { default: 'pointer', ':disabled': 'not-allowed' },
-    opacity: { default: null, ':disabled': 0.5 },
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: r.pill,
-    borderWidth: 0,
-    '::after': { content: { default: null, [bp.coarse]: '""' }, position: 'absolute', inset: '-0.375rem' },
-    transitionProperty: 'background-color, border-color, color',
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    ...outline,
-  },
-  menuBtnOn: { backgroundColor: c.surfaceAccent, color: c.accent },
-  menuBtnOff: { backgroundColor: { default: 'transparent', ':hover': { default: 'transparent', [bp.hover]: c.surface2 } }, color: c.fg },
-  menuWrap: { position: 'relative' },
-  // Ponsel: tombol 44 px di tumpukan kontrol peta (kanan bawah); area sentuh sudah 44, jadi ::after pelebar dimatikan agar tidak menimpa tetangga (jarak 8)
-  ctlPhone: { width: '2.75rem', height: '2.75rem', borderWidth: 1, color: c.fg, '::after': { content: 'none' } },
-  ctlPhoneOn: { color: c.accent },
-  // Desktop: alat peta melayang di kanan atas, sebaris dengan kontrol kamera (kapsul 40 px); tanpa bilah alat di atas peta
-  ctlFloat: { width: '2.5rem', height: '2.5rem', borderWidth: 1, color: c.fg },
-  tools: { pointerEvents: 'none', position: 'absolute', top: '0.75rem', right: '4rem', zIndex: 6, display: { default: 'none', [bp.lg]: 'flex' }, alignItems: 'center', gap: '0.5rem' },
-  toolsFull: { pointerEvents: 'auto', display: { default: 'none', [bp.xl]: 'contents' } },
-  toolsCompact: { pointerEvents: 'auto', display: { default: 'contents', [bp.xl]: 'none' } },
-  toolsAuto: { pointerEvents: 'auto', display: 'contents' },
-  ctlHost: { position: 'absolute', right: '1rem', bottom: '1rem', zIndex: 6, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.5rem' },
-  menu: { position: 'fixed', zIndex: 60, display: 'flex', width: '13rem', flexDirection: 'column', gap: '0.25rem', borderRadius: r.tile, padding: '0.25rem' },
-  item: {
-    display: 'flex',
-    minHeight: { default: '2.25rem', [bp.coarse]: '2.75rem' },
-    width: '100%',
-    cursor: 'pointer',
-    alignItems: 'center',
-    gap: '0.5rem',
-    borderRadius: r.ctl,
-    paddingInline: '0.75rem',
-    paddingBlock: '0.5rem',
-    textAlign: 'left',
-    transitionProperty: fade,
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    ...outlineOff,
-  },
-  itemTopo: { display: { default: 'flex', [bp.sm]: 'none' } },
-  itemOnAccent: { backgroundColor: c.surfaceAccent, color: c.accent },
-  itemOnWarn: { backgroundColor: c.surfaceWarning, color: c.warning },
-  itemOff: { color: c.fg, backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
-  grow: { flex: 1 },
-  simPanel: { pointerEvents: 'auto', display: 'flex', maxWidth: '100%', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.5rem', paddingInline: '1rem', paddingBlock: '0.75rem', color: c.fg, borderColor: 'color-mix(in oklab, var(--color-warning) 45%, transparent)' },
-  simDot: { width: 8, height: 8, flexShrink: 0, borderRadius: r.pill, backgroundColor: c.warning },
-  num: { fontVariantNumeric: 'tabular-nums' },
-  simTools: { marginLeft: 'auto', display: 'flex', gap: '0.5rem' },
-  pill: { pointerEvents: 'none', display: 'flex', maxWidth: '100%', alignItems: 'center', minHeight: '2.25rem', paddingInline: '1rem' },
-  pillName: { minWidth: '4rem', color: c.fg },
-  pillFloor: { color: c.muted },
-  switchWide: { display: { default: 'none', [bp.sm]: 'inline-flex' } },
-  fill: { display: 'flex', height: '100%' },
-  loader: { margin: 'auto', width: '100%', maxWidth: '28rem', padding: '1rem' },
-  skelSide: { width: '20rem', borderRightWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, display: { default: null, [MOBILE]: 'none' } },
-  skelMain: { flex: 1, backgroundColor: c.surface },
-  empty: { display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, minHeight: 0, padding: '1rem' },
-  side: {
-    position: { default: 'relative', [WIDE]: 'absolute' },
-    zIndex: 6,
-    display: 'flex',
-    flex: 'none',
-    flexDirection: 'column',
-    height: { default: null, [MOBILE]: 'var(--sheet-h)' },
-    width: { default: null, [MOBILE]: '100%', [WIDE]: 'var(--side-w)' },
-    maxWidth: { default: null, [MOBILE]: '100%' },
-    maxHeight: { default: null, [MOBILE]: '90dvh' },
-    borderTopLeftRadius: { default: null, [MOBILE]: 20 },
-    borderTopRightRadius: { default: null, [MOBILE]: 20 },
-    minWidth: { default: null, [MOBILE]: 0 },
-    overflow: { default: null, [MOBILE]: 'hidden' },
-    top: { default: null, [WIDE]: '0.75rem' },
-    bottom: { default: null, [WIDE]: '0.75rem' },
-    left: { default: null, [WIDE]: '0.75rem' },
-  },
-  // ponsel, lembar terbuka: tombol bulat navigasi bawah menonjol ke atas lembar; isi terakhir (Edit peta) tidak boleh tertutup
-  sheetPad: { paddingBottom: { default: null, [MOBILE]: '1.25rem' } },
-  sideHidden: { display: { default: 'flex', [WIDE]: 'none' } },
-  grab: { display: { default: 'none', [MOBILE]: 'flex' }, touchAction: 'none', flexDirection: 'column', backgroundColor: c.bg, paddingInline: '1rem', userSelect: 'none' },
-  grabPeek: { minHeight: '3.5rem', justifyContent: 'center', gap: '0.25rem', paddingBlock: '0.5rem' },
-  grabOpen: { position: 'relative', height: '2.75rem', alignItems: 'center', justifyContent: 'center' },
-  handle: { marginInline: 'auto', marginTop: { default: null, [MOBILE]: '0.5rem' }, height: 4, width: 32, borderRadius: 2, backgroundColor: c.borderStrong },
-  // Astryx IconButton md berpojok persegi; kapsul/lingkaran seperti kontrol peta di sebelahnya
-  capsule: { borderRadius: r.pill },
-  peekRow: { display: 'flex', width: '100%', alignItems: 'center', gap: '0.5rem' },
-  peekName: { minWidth: 0, flex: 1, color: c.fg, overflowWrap: 'break-word' },
-  // Status hanya lewat titik dan angka merah; latar netral (design-rules §4)
-  badge: { display: 'inline-flex', alignItems: 'center', gap: '0.5rem', borderRadius: r.pill, backgroundColor: 'var(--fill-tertiary)', paddingInline: '0.75rem', paddingBlock: '0.125rem', color: c.error, fontVariantNumeric: 'tabular-nums' },
-  badgeDot: { width: 6, height: 6, borderRadius: r.pill, backgroundColor: c.error },
-  noShrink: { flexShrink: 0 },
-  // Tombol ubah tinggi lembar: terlihat (bukan hanya saat fokus), 44 px di kanan baris pegangan
-  cycle: {
-    position: 'absolute',
-    right: '0.25rem',
-    top: 0,
-    display: 'inline-flex',
-    width: '2.75rem',
-    height: '2.75rem',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 0,
-    borderRadius: r.pill,
-    cursor: 'pointer',
-    color: c.muted,
-    backgroundColor: { default: 'transparent', ':hover': { default: null, [bp.hover]: c.surface } },
-    ...outline,
-  },
-  body: { display: 'flex', minHeight: 0, flex: 1, flexDirection: 'column', overflow: { default: null, [WIDE]: 'hidden' }, borderRadius: { default: null, [WIDE]: r.card } },
-  bodyPeek: { display: { default: 'flex', [MOBILE]: 'none' } },
-  sep: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    right: '-0.25rem',
-    zIndex: 5,
-    width: '0.5rem',
-    cursor: 'col-resize',
-    touchAction: 'none',
-    transitionProperty: fade,
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    backgroundColor: {
-      default: null,
-      ':hover': { default: null, [bp.hover]: 'color-mix(in oklab, var(--color-accent) 30%, transparent)' },
-      ':focus-visible': 'color-mix(in oklab, var(--color-accent) 40%, transparent)',
-      ':active': 'color-mix(in oklab, var(--color-accent) 40%, transparent)',
-    },
-    display: { default: null, [MOBILE]: 'none' },
-    ...outline,
-  },
-  main: { position: 'relative', minHeight: 0, minWidth: 0, flex: 1, overflow: 'hidden' },
-  topo: { position: 'absolute', top: 0, bottom: 0, right: 0, zIndex: 5 },
-  topoFallback: { position: 'absolute', inset: 0, backgroundColor: c.bg, padding: '1.5rem', paddingTop: '4rem' },
-  panelBtn: { display: 'inline-flex', pointerEvents: 'auto', borderRadius: r.pill, boxShadow: r.float },
-  dock: { pointerEvents: 'none', position: 'absolute', bottom: '0.75rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', paddingInline: '0.75rem', right: 0, zIndex: 6 },
-  // ponsel: 16 di atas navbar; kanan disisakan untuk tumpukan kontrol peta (44 + jarak 16 + 8), kiri untuk tombol atribusi 44 + 12
-  dockMobile: { bottom: { default: '0.75rem', [MOBILE]: '1rem' }, paddingRight: { default: null, [MOBILE]: 'calc(1rem + 2.75rem + 0.5rem)' }, paddingLeft: { default: null, [MOBILE]: '3.5rem' } },
-  dockEdit: { zIndex: 7 },
-  follow: { pointerEvents: 'auto', display: 'flex', maxWidth: '100%', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', borderRadius: r.card, backgroundColor: c.ink, paddingInline: '1rem', paddingBlock: '0.5rem', color: c.onInk, boxShadow: r.float },
-  followName: { display: 'inline-flex', minWidth: 0, alignItems: 'center', gap: '0.5rem' },
-  followDot: { width: 8, height: 8, flexShrink: 0, borderRadius: r.pill },
-  followStop: {
-    display: 'inline-flex',
-    minHeight: { default: '1.75rem', [bp.coarse]: '2.75rem' },
-    cursor: 'pointer',
-    alignItems: 'center',
-    borderRadius: r.pill,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: 'color-mix(in oklab, var(--color-on-ink) 35%, transparent)',
-    paddingInline: '0.75rem',
-    paddingBlock: '0.125rem',
-    color: c.onInk,
-    transitionProperty: fade,
-    transitionDuration: motion.fast,
-    transitionTimingFunction: motion.ease,
-    backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: 'color-mix(in oklab, var(--color-on-ink) 15%, transparent)' } },
-    ...outlineOff,
-  },
-  mobTop: { pointerEvents: 'none', position: 'absolute', insetInline: '0.75rem', top: '0.75rem', zIndex: 6, display: 'flex', flexDirection: 'column', gap: '0.5rem' },
-  mobTopTab: { right: { default: null, [bp.short]: 'calc(min(380px,55vw) + 12px)' } },
-  auto: { pointerEvents: 'auto' },
-  // Rata kiri di samping panel: di tengah atas pil menutupi label gedung (GSG di tablet)
-  pillBox: { pointerEvents: 'none', position: 'absolute', top: '0.75rem', zIndex: 6, display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'flex-start', paddingInline: '0.75rem' },
-  insp: { pointerEvents: 'none', position: 'absolute', top: { default: '0.75rem', [bp.lg]: '4rem' }, right: '4rem', bottom: '9rem', zIndex: 6, display: 'flex', width: '20rem', flexDirection: 'column' },
-  inspHidden: { display: 'none' },
-  inspCard: { pointerEvents: 'auto', display: 'flex', maxHeight: '100%', minHeight: 0, flexDirection: 'column', overflow: 'hidden' },
-  inspScroll: { minHeight: 0, flex: 1, overflowX: 'hidden', overflowY: 'auto', padding: '1rem' },
-  mobRoot: { position: 'relative', display: 'flex', height: '100%', width: '100%', minWidth: 0, flexDirection: 'column', overflow: 'hidden', overscrollBehavior: 'none' },
-  root: { position: 'relative', display: 'flex', height: '100%', width: '100%', minWidth: 0, overflow: 'hidden', flexDirection: { default: null, [MOBILE]: 'column' } },
-  rootWide: { position: 'relative', display: 'flex', minWidth: 0, flex: 1, overflow: 'hidden' },
-  contents: { display: 'contents' },
-})
+// Tombol bulat alat peta. Float: kapsul melayang bermaterial (kartu 18 px, bukan pil: urutan lama mf.float menimpa pil); polos: pil di header
+const MENU_BTN = 'relative inline-flex shrink-0 cursor-pointer items-center justify-center transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50'
+const CTL_FLOAT = 'nm-material nm-float-hover rounded-card border border-hairline shadow-2'
+const menuCls = (kind: 'phone' | 'float' | 'plain', on: boolean) => cn(
+  MENU_BTN,
+  kind === 'phone' && cn(CTL_FLOAT, 'h-11 w-11', on ? 'text-accent' : 'text-fg'),
+  kind === 'float' && cn(CTL_FLOAT, 'h-10 w-10 coarse:nm-hit', on ? 'text-accent' : 'text-fg'),
+  kind === 'plain' && cn('h-8 w-8 rounded-pill border-0 coarse:nm-hit', on ? 'bg-surface-accent text-accent' : 'bg-transparent text-fg hover:bg-surface-2'),
+)
+// Kapsul alat peta melayang (Pin isu, Putar ulang, Simulasi; dulu .nm-map-tools .astryx-toggle-button.nm-pill): 40 px, permukaan padat + garis rambut; aktif = aksen lembut di atas permukaan
+const TOOL_PILL = 'min-h-10 coarse:min-h-11 px-4 text-body border border-hairline !bg-surface shadow-2 hover:!bg-surface-2 aria-pressed:bg-linear-to-b aria-pressed:from-nav-ind aria-pressed:to-nav-ind'
+// Item menu aksi peta
+const ITEM = 'flex min-h-9 coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-ctl px-3 py-2 text-left text-body transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+const itemCls = (on: 'accent' | 'warn' | false, topo?: boolean) => cn(ITEM, topo && 'sm:hidden', on === 'accent' && 'bg-surface-accent font-title text-accent', on === 'warn' && 'bg-surface-warning font-title text-warning', !on && 'text-fg hover:bg-surface')
+// Status hanya lewat titik dan angka merah; latar netral (design-rules §4). py 2 px: koreksi optik di luar kisi
+const BADGE = 'inline-flex items-center gap-2 rounded-pill bg-fill-tertiary px-3 font-title text-error tabular-nums'
+const BADGE_PAD = { paddingBlock: 2 }
 
 // Chunk topologi (React Flow) dimuat lebih awal: saat idle setelah data siap, dan saat kursor/jari menyentuh tab, jadi klik tidak menunggu unduhan
 const loadTopology = () => import('../components/Topology')
@@ -358,8 +165,8 @@ function ViewSwitch() {
     setView(next)
   }
   return (
-    <span className="nm-seg36" onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()}>
-      <SegmentedControl label="Tampilan" size="md" value={view} isDisabled={!ready} disabledMessage={NOT_READY_TIP} onChange={(v) => onChange(v as 'peta' | 'topologi')}>
+    <span className="nm-seg36" title={ready ? undefined : NOT_READY_TIP} onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()}>
+      <SegmentedControl label="Tampilan" size="md" value={view} isDisabled={!ready} onChange={(v) => onChange(v as 'peta' | 'topologi')}>
         <SegmentedControlItem value="peta" label="Peta" />
         <SegmentedControlItem value="topologi" label="Topologi" />
       </SegmentedControl>
@@ -385,9 +192,9 @@ function ViewToggleBtn() {
       onPointerEnter={() => void loadTopology()}
       onFocus={() => void loadTopology()}
       onClick={() => { const next = topo ? 'peta' : 'topologi'; setViewParam(next); setView(next) }}
-      {...withClass('nm-material nm-float-hover', stylex.props(styles.menuBtn, mf.float, mf.press, styles.ctlPhone, topo && styles.ctlPhoneOn))}
+      className={menuCls('phone', topo)}
     >
-      <Network aria-hidden="true" size={20} {...stylex.props(styles.icon20)} />
+      <Network aria-hidden="true" size={20} className="w-5 h-5 shrink-0" />
     </button>
   )
 }
@@ -399,7 +206,7 @@ function SimSwitch() {
   const ready = useMapReady()
   if (editing) return null
   return (
-    <span data-twin="sim" {...stylex.props(styles.contents)}><ToggleButton className="nm-pill" label="Simulasi" size="md" isPressed={sim} isDisabled={!ready} tooltip={ready ? 'Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta' : NOT_READY_TIP} icon={<FlaskConical aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} /></span>
+    <span data-twin="sim" className="contents"><ToggleButton className={TOOL_PILL} label="Simulasi" size="md" isPressed={sim} isDisabled={!ready} tooltip={ready ? 'Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta' : NOT_READY_TIP} icon={<FlaskConical aria-hidden="true" className="w-4 h-4 shrink-0" />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} /></span>
   )
 }
 
@@ -415,7 +222,7 @@ function PinSwitch() {
   const topo = useTopoView()
   if (editing || topo || !canEdit(role)) return null
   return (
-    <ToggleButton className="nm-pill" label="Pin isu" size="md" isPressed={placing} isDisabled={!ready} tooltip={ready ? 'Klik titik di peta 2D/3D untuk menaruh pin isu bersama' : NOT_READY_TIP} icon={<MapPin aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }} />
+    <ToggleButton className={TOOL_PILL} label="Pin isu" size="md" isPressed={placing} isDisabled={!ready} tooltip={ready ? 'Klik titik di peta 2D/3D untuk menaruh pin isu bersama' : NOT_READY_TIP} icon={<MapPin aria-hidden="true" className="w-4 h-4 shrink-0" />} onPressedChange={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }} />
   )
 }
 
@@ -431,7 +238,7 @@ function ReplaySwitch() {
   const topo = useTopoView()
   if (editing || topo) return null
   return (
-    <span data-twin="replay" {...stylex.props(styles.contents)}><ToggleButton className="nm-pill" label="Putar ulang" size="md" isPressed={on} isDisabled={!ready} tooltip={ready ? 'Lihat status perangkat pada waktu lampau' : NOT_READY_TIP} icon={<History aria-hidden="true" {...stylex.props(styles.icon)} />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} /></span>
+    <span data-twin="replay" className="contents"><ToggleButton className={TOOL_PILL} label="Putar ulang" size="md" isPressed={on} isDisabled={!ready} tooltip={ready ? 'Lihat status perangkat pada waktu lampau' : NOT_READY_TIP} icon={<History aria-hidden="true" className="w-4 h-4 shrink-0" />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} /></span>
   )
 }
 
@@ -523,7 +330,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
   }
 
   return (
-    <div ref={wrapRef} {...stylex.props(styles.menuWrap)}>
+    <div ref={wrapRef} className="relative">
       <button
         ref={triggerRef}
         type="button"
@@ -540,13 +347,11 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
           if (r) setAt(phone ? { top: Math.max(8, Math.min(r.top, window.innerHeight - 248)), right: window.innerWidth - r.left + 8 } : { top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) })
           setOpen((v) => !v)
         }}
-        {...(phone || float
-          ? withClass('nm-material nm-float-hover', stylex.props(styles.menuBtn, mf.float, mf.press, phone ? styles.ctlPhone : styles.ctlFloat, (sim || replayOn || placing) && styles.ctlPhoneOn))
-          : stylex.props(styles.menuBtn, sim || replayOn || placing ? styles.menuBtnOn : styles.menuBtnOff))}
+        className={menuCls(phone ? 'phone' : float ? 'float' : 'plain', sim || replayOn || placing)}
       >
-        <MoreHorizontal aria-hidden="true" size={20} {...stylex.props(styles.icon20)} />
+        <MoreHorizontal aria-hidden="true" size={20} className="w-5 h-5 shrink-0" />
       </button>
-      {!ready && <span id="twin-not-ready" {...stylex.props(u.srOnly)}>{NOT_READY_TIP}</span>}
+      {!ready && <span id="twin-not-ready" className="sr-only">{NOT_READY_TIP}</span>}
       {open && at && createPortal(
         <div
           ref={menuRef}
@@ -554,18 +359,18 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
           aria-label="Aksi peta lainnya"
           onKeyDown={onMenuKey}
           style={{ top: at.top, right: at.right }}
-          {...stylex.props(u.enter, mf.float, styles.menu)}
+          className="enter bg-surface border border-hairline shadow-2 text-fg fixed z-60 flex w-52 flex-col gap-1 rounded-tile p-1"
         >
           {!phone && <button
             type="button"
             role="menuitemcheckbox"
             aria-checked={viewParam === 'topologi'}
             onClick={toggleView}
-            {...stylex.props(styles.item, t.body, styles.itemTopo, viewParam === 'topologi' ? [styles.itemOnAccent, fw.title] : styles.itemOff)}
+            className={itemCls(viewParam === 'topologi' && 'accent', true)}
           >
-            <Network aria-hidden="true" {...stylex.props(styles.icon)} />
-            <span {...stylex.props(styles.grow)}>Tampilan Topologi</span>
-            {viewParam === 'topologi' && <span {...stylex.props(t.micro)}>Aktif</span>}
+            <Network aria-hidden="true" className="w-4 h-4 shrink-0" />
+            <span className="flex-1">Tampilan Topologi</span>
+            {viewParam === 'topologi' && <span className="text-micro">Aktif</span>}
           </button>}
           {canEdit(role) && viewParam !== 'topologi' && (
             <button
@@ -573,11 +378,11 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
               role="menuitemcheckbox"
               aria-checked={placing}
               onClick={togglePin}
-              {...stylex.props(styles.item, t.body, placing ? [styles.itemOnWarn, fw.title] : styles.itemOff)}
+              className={itemCls(placing && 'warn')}
             >
-              <MapPin aria-hidden="true" {...stylex.props(styles.icon)} />
-              <span {...stylex.props(styles.grow)}>Pin isu</span>
-              {placing && <span {...stylex.props(t.micro)}>Aktif</span>}
+              <MapPin aria-hidden="true" className="w-4 h-4 shrink-0" />
+              <span className="flex-1">Pin isu</span>
+              {placing && <span className="text-micro">Aktif</span>}
             </button>
           )}
           {viewParam !== 'topologi' && <button
@@ -585,22 +390,22 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
             role="menuitemcheckbox"
             aria-checked={replayOn}
             onClick={toggleReplay}
-            {...stylex.props(styles.item, t.body, replayOn ? [styles.itemOnAccent, fw.title] : styles.itemOff)}
+            className={itemCls(replayOn && 'accent')}
           >
-            <History aria-hidden="true" {...stylex.props(styles.icon)} />
-            <span {...stylex.props(styles.grow)}>Putar ulang</span>
-            {replayOn && <span {...stylex.props(t.micro)}>Aktif</span>}
+            <History aria-hidden="true" className="w-4 h-4 shrink-0" />
+            <span className="flex-1">Putar ulang</span>
+            {replayOn && <span className="text-micro">Aktif</span>}
           </button>}
           <button
             type="button"
             role="menuitemcheckbox"
             aria-checked={sim}
             onClick={toggleSim}
-            {...stylex.props(styles.item, t.body, sim ? [styles.itemOnWarn, fw.title] : styles.itemOff)}
+            className={itemCls(sim && 'warn')}
           >
-            <FlaskConical aria-hidden="true" {...stylex.props(styles.icon)} />
-            <span {...stylex.props(styles.grow)}>Simulasi</span>
-            {sim && <span {...stylex.props(t.micro)}>Aktif</span>}
+            <FlaskConical aria-hidden="true" className="w-4 h-4 shrink-0" />
+            <span className="flex-1">Simulasi</span>
+            {sim && <span className="text-micro">Aktif</span>}
           </button>
         </div>,
         document.body,
@@ -621,13 +426,13 @@ function SimPanel({ data }: { data: Data }) {
     return new Set([...simDevices, ...imp.affected].map((id) => b.get(id))).size
   }, [imp, simDevices, data.devices])
   return (
-    <div role="status" {...withClass('nm-material', stylex.props(u.enter, t.caption, mf.float, styles.simPanel))}>
-      <span aria-hidden="true" {...stylex.props(styles.simDot)} />
-      <span {...stylex.props(fw.title)}>Mode simulasi</span>
+    <div role="status" className={cn('nm-material', 'enter text-caption bg-surface border rounded-card shadow-2 pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-fg border-warning/45')}>
+      <span aria-hidden="true" className="w-2 h-2 shrink-0 rounded-pill bg-warning" />
+      <span className="font-title">Mode simulasi</span>
       {imp ? (
-        <span {...stylex.props(styles.num)}>{simDevices.length} mati, {simLinks.length} kabel putus, <span {...stylex.props(fw.title)}>{imp.affected.length}</span> perangkat terdampak, {buildings} gedung, {imp.lostLinks.length} kabel hilang</span>
+        <span className="tabular-nums">{simDevices.length} mati, {simLinks.length} kabel putus, <span className="font-title">{imp.affected.length}</span> perangkat terdampak, {buildings} gedung, {imp.lostLinks.length} kabel hilang</span>
       ) : <span>Klik perangkat atau kabel untuk menganggapnya mati. Bukan insiden nyata.</span>}
-      <span {...stylex.props(styles.simTools)}>
+      <span className="ml-auto flex gap-2">
         <Button label="Reset" size="sm" variant="secondary" isDisabled={!imp} onClick={resetSim} />
         <Button label="Keluar" size="sm" variant="secondary" onClick={exitSim} />
       </span>
@@ -640,11 +445,11 @@ function PinPlaceBar() {
   const placing = usePinUi((s) => s.placing), togglePlacing = usePinUi((s) => s.togglePlacing)
   if (!placing) return null
   return (
-    <div role="status" {...withClass('nm-material', stylex.props(u.enter, t.caption, mf.float, styles.simPanel))}>
-      <span aria-hidden="true" {...stylex.props(styles.simDot)} />
-      <span {...stylex.props(fw.title)}>Mode pin isu</span>
+    <div role="status" className={cn('nm-material', 'enter text-caption bg-surface border rounded-card shadow-2 pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-fg border-warning/45')}>
+      <span aria-hidden="true" className="w-2 h-2 shrink-0 rounded-pill bg-warning" />
+      <span className="font-title">Mode pin isu</span>
       <span>Klik titik di peta untuk menaruh pin.</span>
-      <span {...stylex.props(styles.simTools)}>
+      <span className="ml-auto flex gap-2">
         <Button label="Batal" size="sm" variant="secondary" onClick={togglePlacing} />
       </span>
     </div>
@@ -654,8 +459,8 @@ function PinPlaceBar() {
 // Pil judul di atas peta: gedung + lantai aktif (mode lihat; saat mengedit diganti bilah atas editor). Hanya label, tidak bisa diklik.
 function TitlePill({ name, floor }: { name: string; floor?: string }) {
   return (
-    <div {...withClass('nm-material', stylex.props(t.body, mf.float, mf.pill, styles.pill))}>
-      <span {...stylex.props(fw.title, styles.pillName)}>{name}{floor ? <span {...stylex.props(fw.body, styles.pillFloor)}> · {floor}</span> : null}</span>
+    <div className={cn('nm-material', 'text-body bg-surface border border-hairline shadow-2 text-fg rounded-pill pointer-events-none flex max-w-full items-center min-h-9 px-4')}>
+      <span className="font-title min-w-16 text-fg">{name}{floor ? <span className="font-body text-muted"> · {floor}</span> : null}</span>
     </div>
   )
 }
@@ -673,7 +478,7 @@ export default function DigitalTwin() {
   return (
     <Shell
       crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Digital twin' }]}
-      mobileActions={phone ? undefined : <><span {...stylex.props(styles.switchWide)}><ViewSwitch /></span><MapActionsMenu /></>}
+      mobileActions={phone ? undefined : <><span className="hidden sm:inline-flex"><ViewSwitch /></span><MapActionsMenu /></>}
       bleed
     >
       <TwinBody />
@@ -685,6 +490,7 @@ function TwinBody() {
   const data = useDataStore((s) => s.data), error = useDataStore((s) => s.error)
   const editing = useEditor((s) => s.editing), setEditing = useEditor((s) => s.setEditing)
   const mobile = useMobile(editing ? EDIT_MQ : VIEW_MQ)
+  const shortScreen = useMedia('(max-height: 500px)')
   const edTab = useMobileEdit((s) => s.tab)
   // Ponsel: memilih alat gambar menutup lembar supaya peta lega; keluar edit = kembali ke tab Alat
   const edTool = useEditor((s) => s.tool)
@@ -872,18 +678,19 @@ function TwinBody() {
   // (setelah 3 kali Coba lagi, tombol berganti Muat ulang halaman), bukan kembali ke kerangka tanpa akhir.
   if (!data) {
     return (
-      <div {...stylex.props(styles.fill)}>
-        <h1 {...stylex.props(u.srOnly)}>Digital twin jaringan kampus</h1>
+      <div className="flex h-full">
+        {/* h1-bersyarat: cabang saling lepas (memuat, gedung kosong, editor ponsel, tampilan utama) */}
+        <h1 className="sr-only">Digital twin jaringan kampus</h1>
         <DataState
           label="data peta"
           loading
           error={error}
           onRetry={retryData}
-          xstyle={styles.loader}
+          className="m-auto w-full max-w-112 p-4"
           skeleton={
             <>
-              <div {...stylex.props(styles.skelSide)}><PanelSkeleton /></div>
-              <div {...stylex.props(styles.skelMain)} />
+              <div className="w-80 border-r border-border bg-bg phone:hidden"><PanelSkeleton /></div>
+              <div className="flex-1 bg-surface" />
             </>
           }
         />
@@ -893,8 +700,8 @@ function TwinBody() {
   // Semua gedung terhapus (mis. dua orang menghapus bersamaan): beri satu gedung kosong supaya peta tetap bisa dipakai
   if (!data.buildings.length) {
     return (
-      <div {...stylex.props(t.body, styles.empty)}>
-        <h1 {...stylex.props(u.srOnly)}>Digital twin jaringan kampus</h1>
+      <div className="text-body flex items-center justify-center flex-1 min-h-0 p-4">
+        <h1 className="sr-only">Digital twin jaringan kampus</h1>
         <EmptyState
           icon={<EmptyFigure name="Terrain" label="Terrain: belum ada gedung" page />}
           title="Belum ada gedung"
@@ -958,36 +765,44 @@ function TwinBody() {
   const sideEl = (
     <Fragment key="side">
       <div
-        {...withClass(!mobile && 'nm-material', stylex.props(styles.side, styles.sheetEdge, !mobile && mf.float, mobile && side.sheet !== 'peek' && styles.sheetPad, side.hidden && styles.sideHidden))}
-        style={{ '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss } as React.CSSProperties}
+        className={cn(
+          'z-6 flex flex-none flex-col',
+          mobile ? cn('relative w-full max-w-full min-w-0 overflow-hidden border-t border-border bg-bg', side.sheet !== 'peek' && 'pb-5') : 'absolute top-3 bottom-3 left-3 nm-material rounded-card border border-hairline text-fg shadow-2',
+          side.hidden && 'wide:hidden',
+        )}
+        style={{
+          '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss,
+          // ponsel: tinggi lembar dari state seret, pojok atas 20 px; desktop: lebar dari grip
+          ...(mobile ? { height: side.sheetHeightCss, maxHeight: '90dvh', borderTopLeftRadius: 20, borderTopRightRadius: 20 } : { width: `${side.width}px` }),
+        } as unknown as React.CSSProperties}
       >
         <div
-          {...stylex.props(styles.grab, side.sheet === 'peek' ? styles.grabPeek : [styles.grabOpen, u.ruleB])}
+          className={cn('hidden phone:flex touch-none select-none flex-col bg-bg px-4', side.sheet === 'peek' ? 'min-h-14 justify-center gap-1 py-2' : 'rule-b relative h-11 items-center justify-center')}
           onPointerDown={side.startSheetDrag}
         >
-          <span {...stylex.props(styles.handle)} />
+          <span className="mx-auto h-1 w-8 bg-border-strong phone:mt-2" style={{ borderRadius: 2 }} />
           {side.sheet === 'peek' && (
-            <div {...stylex.props(t.caption, styles.peekRow)}>
-              <span {...stylex.props(fw.title, styles.peekName)}>{peekLabel}</span>
-              {downCount > 0 && <span {...stylex.props(t.caption, fw.title, styles.badge, styles.noShrink)}><span aria-hidden="true" {...stylex.props(styles.badgeDot)} />{downCount} mati</span>}
+            <div className="text-caption flex w-full items-center gap-2">
+              <span className="font-title min-w-0 flex-1 text-fg wrap-break-word">{peekLabel}</span>
+              {downCount > 0 && <span className={cn(BADGE, 'text-caption shrink-0')} style={BADGE_PAD}><span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-error" />{downCount} mati</span>}
               {!editing && canEdit(role) && (
-                <IconButton label="Edit peta" variant="secondary" size="md" xstyle={styles.capsule} icon={<PencilRuler aria-hidden="true" {...stylex.props(styles.icon)} />} onPointerDown={(e) => e.stopPropagation()} onPointerEnter={() => void loadEditor()} onClick={enterEdit} />
+                <IconButton label="Edit peta" variant="secondary" size="md" icon={<PencilRuler aria-hidden="true" className="w-4 h-4 shrink-0" />} onPointerDown={(e) => e.stopPropagation()} onPointerEnter={() => void loadEditor()} onClick={enterEdit} />
               )}
-              <IconButton label="Perluas panel" variant="ghost" size="md" icon={<ChevronUp aria-hidden="true" {...stylex.props(styles.icon)} />} onPointerDown={(e) => e.stopPropagation()} onClick={cycleSheetFocus} />
+              <IconButton label="Perluas panel" variant="ghost" size="md" icon={<ChevronUp aria-hidden="true" className="w-4 h-4 shrink-0" />} onPointerDown={(e) => e.stopPropagation()} onClick={cycleSheetFocus} />
             </div>
           )}
           {side.sheet !== 'peek' && (
             <button
               type="button"
-              {...stylex.props(styles.cycle)}
+              className="absolute right-1 top-0 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill border-0 bg-transparent text-muted hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent"
               aria-label="Ubah tinggi panel"
               onClick={cycleSheetFocus}
             >
-              {side.sheet === 'full' ? <ChevronDown aria-hidden="true" size={20} {...stylex.props(styles.noShrink)} /> : <ChevronUp aria-hidden="true" size={20} {...stylex.props(styles.noShrink)} />}
+              {side.sheet === 'full' ? <ChevronDown aria-hidden="true" size={20} className="shrink-0" /> : <ChevronUp aria-hidden="true" size={20} className="shrink-0" />}
             </button>
           )}
         </div>
-        <div {...stylex.props(styles.body, side.sheet === 'peek' && styles.bodyPeek)}>
+        <div className={cn('flex min-h-0 flex-1 flex-col wide:overflow-hidden wide:rounded-card', side.sheet === 'peek' && 'phone:hidden')}>
           {editing
             ? <Suspense fallback={<PanelSkeleton label="Memuat editor…" />}><EditorPanel mobile topHost={topHost} /></Suspense>
             : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onCollapse={() => { side.setHidden(true); refocus(TWIN_FOCUS.panelOpen) }} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} externalDetail={!mobile} />}
@@ -1000,7 +815,7 @@ function TwinBody() {
           aria-valuemin={SIDE_MIN}
           aria-valuemax={sideMax()}
           tabIndex={0}
-          {...stylex.props(styles.sep)}
+          className="absolute top-0 bottom-0 -right-1 z-5 w-2 cursor-col-resize touch-none transition-colors duration-fast ease-out hover:bg-accent/30 focus-visible:bg-accent/40 focus-visible:outline-2 focus-visible:outline-accent active:bg-accent/40 phone:hidden"
           title="Seret atau tekan panah kiri/kanan: ubah lebar. Klik dua kali: lebar awal"
           onPointerDown={side.startDrag}
           onDoubleClick={side.reset}
@@ -1027,29 +842,29 @@ function TwinBody() {
 
   // Alat peta melayang (desktop): di peta di kanan atas kiri kontrol kamera; di Topologi masuk ke kanvasnya, di bawah bilah topologi
   const toolsEl = !mobile && !editing && (
-    <div role="group" aria-label="Alat peta" {...withClass('nm-map-tools', stylex.props(styles.tools))}>
-      <span {...stylex.props(styles.toolsCompact)}><MapActionsMenu float /></span>
-      <span {...stylex.props(styles.toolsFull)}><PinSwitch /><ReplaySwitch /><SimSwitch /></span>
-      <span {...stylex.props(styles.toolsAuto)}><ViewSwitch /></span>
+    <div role="group" aria-label="Alat peta" className={cn('nm-map-tools', 'pointer-events-none absolute top-3 right-16 z-6 hidden items-center gap-2 lg:flex')}>
+      <span className="pointer-events-auto contents xl:hidden"><MapActionsMenu float /></span>
+      <span className="pointer-events-auto hidden xl:contents"><PinSwitch /><ReplaySwitch /><SimSwitch /></span>
+      <span className="pointer-events-auto contents"><ViewSwitch /></span>
     </div>
   )
 
   const mainEl = (
-    <div key="main" ref={mainRef} {...stylex.props(styles.main)} style={{ viewTransitionName: 'netmap-map' }}>
+    <div key="main" ref={mainRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
       {!editing && <ConnectionStatus />}
       {/* Topologi menutupi peta: subtree peta inert supaya Tab tidak masuk ke kontrol yang tak terlihat */}
-      <div inert={topo || undefined} {...stylex.props(styles.contents)}>
+      <div inert={topo || undefined} className="contents">
       <MapView {...data} ctlHost={phoneCtl && !topo ? ctlHost : null} noPopup={inspVisible || (mobile && side.sheet !== 'peek')} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk && buildingId ? edRailRight + 5 : undefined} ctlTop={edDesk && buildingId && !edPanel ? 132 : undefined} chromeHidden={sheetFull} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
       </div>
       {phoneCtl && !sheetFull && (
-        <div ref={setCtlHost} role="group" aria-label="Kontrol peta" {...stylex.props(styles.ctlHost)}>
+        <div ref={setCtlHost} role="group" aria-label="Kontrol peta" className="absolute right-4 bottom-4 z-6 flex flex-col items-end gap-2">
           <ViewToggleBtn />
           <MapActionsMenu phone />
         </div>
       )}
       {topo && (
-        <div {...stylex.props(styles.topo)} style={{ left: padLeft }}>
-          <Suspense fallback={<div {...stylex.props(styles.topoFallback)}><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
+        <div className="absolute top-0 bottom-0 right-0 z-5" style={{ left: padLeft }}>
+          <Suspense fallback={<div className="absolute inset-0 bg-bg p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
             <Topology data={data} overlay={toolsEl || undefined} />
           </Suspense>
         </div>
@@ -1059,20 +874,21 @@ function TwinBody() {
       {showBottomDock && (
         <div
           ref={edDesk ? setDockEl : undefined}
-          {...stylex.props(styles.dock, !editing && styles.dockMobile, editing && mobile && styles.dockEdit)}
+          className={cn('pointer-events-none absolute right-0 bottom-3 flex flex-col items-center gap-2 px-3', editing && mobile ? 'z-7' : 'z-6', !editing && 'phone:bottom-4 phone:pr-17 phone:pl-14')}
           style={{ left: padLeft, right: edDesk ? padRight : 0 }}
         >
           {showFollow && (
-            <div {...stylex.props(u.enter, t.body, styles.follow)}>
-              <Eye aria-hidden="true" {...stylex.props(styles.icon)} />
-              <span {...stylex.props(u.truncate, styles.followName)}>
+            <div className="enter text-body pointer-events-auto flex max-w-full flex-wrap items-center gap-3 rounded-card bg-ink px-4 py-2 text-on-ink shadow-float">
+              <Eye aria-hidden="true" className="w-4 h-4 shrink-0" />
+              <span className="truncate inline-flex min-w-0 items-center gap-2">
                 <span>Menonton</span>
-                <span aria-hidden="true" {...stylex.props(styles.followDot)} style={{ background: followed.user.color }} />
-                <span {...stylex.props(u.truncate, fw.title)}>{followed.user.name}</span>
+                <span aria-hidden="true" className="w-2 h-2 shrink-0 rounded-pill" style={{ background: followed.user.color }} />
+                <span className="truncate font-title">{followed.user.name}</span>
               </span>
               <button
                 type="button"
-                {...stylex.props(t.caption, fw.title, styles.followStop)}
+                className="inline-flex min-h-7 coarse:min-h-11 cursor-pointer items-center rounded-pill border border-on-ink/35 px-3 text-caption font-title text-on-ink transition-colors duration-fast ease-out hover:bg-on-ink/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                style={BADGE_PAD}
                 onClick={() => follow(null)}
               >
                 Berhenti
@@ -1090,21 +906,21 @@ function TwinBody() {
       )}
       {mobile && editing && (
         // ponsel miring + lembar terbuka: bilah atas memendek ke kiri panel kanan supaya Selesai tetap terlihat
-        <div {...stylex.props(styles.mobTop, edTab !== null && styles.mobTopTab)}>
-          <div ref={setTopHost} {...stylex.props(styles.auto)} />
+        <div className="pointer-events-none absolute inset-x-3 top-3 z-6 flex flex-col gap-2" style={edTab !== null && shortScreen ? { right: 'calc(min(380px,55vw) + 12px)' } : undefined}>
+          <div ref={setTopHost} className="pointer-events-auto" />
         </div>
       )}
       {!mobile && !editing && !topo && (
         <>
           {/* Panel tersembunyi: tombol Panel dan pil judul satu baris, tidak saling menimpa */}
-          <div {...stylex.props(styles.pillBox)} style={{ left: padLeft, right: inspVisible ? padRight : 64 }}>
-            {side.hidden && <span data-twin="panel-open" {...withClass('nm-map-tools', stylex.props(styles.panelBtn))}><Button label="Panel" variant="secondary" size="md" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" {...stylex.props(styles.icon)} />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }}><span>Panel</span>{downCount > 0 && <span {...stylex.props(t.micro, fw.title, styles.badge)}><span aria-hidden="true" {...stylex.props(styles.badgeDot)} />{downCount} mati</span>}</Button></span>}
+          <div className="pointer-events-none absolute top-3 z-6 flex items-center gap-2 justify-start px-3" style={{ left: padLeft, right: inspVisible ? padRight : 64 }}>
+            {side.hidden && <span data-twin="panel-open" className={cn('nm-map-tools', 'relative inline-flex pointer-events-auto rounded-pill shadow-float')}><Button label="Panel" variant="secondary" size="md" className={cn('min-h-10 coarse:min-h-11 border border-hairline !bg-surface hover:!bg-surface-2', downCount > 0 && 'pe-20')} tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} />{downCount > 0 && <span className={cn(BADGE, 'text-micro pointer-events-none absolute end-3 top-1/2 -translate-y-1/2')} style={BADGE_PAD}><span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-error" />{downCount} mati</span>}</span>}
             <TitlePill name={activeBuilding?.name ?? 'Semua gedung'} floor={activeFloor?.name.trim()} />
           </div>
-          <div {...stylex.props(styles.insp, inspHidden && styles.inspHidden)}>
+          <div className={cn('pointer-events-none absolute top-3 right-16 bottom-36 z-6 w-80 flex-col lg:top-16', !inspHidden && 'flex', inspHidden && 'hidden')}>
             {viewInspector && selectedDevice && (
-              <section aria-label="Detail perangkat" {...withClass('nm-material', stylex.props(mf.float, styles.inspCard))}>
-                <div {...withClass('nm-scroll-fade-y', stylex.props(styles.inspScroll))}>
+              <section aria-label="Detail perangkat" className={cn('nm-material', 'bg-surface border border-hairline rounded-card shadow-2 text-fg pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden')}>
+                <div className={cn('nm-scroll-fade-y', 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4')}>
                   <DeviceDetail device={selectedDevice} data={data} onBack={() => { const id = useMapStore.getState().selectedId; useMapStore.getState().select(null); if (id) refocus(TWIN_FOCUS.row(id), TWIN_FOCUS.search) }} onEdit={enterEditDevice} onPreloadEditor={() => void loadEditor()} />
                 </div>
               </section>
@@ -1119,20 +935,20 @@ function TwinBody() {
 
   // Editor ponsel: peta, lembar tab (bila terbuka), navbar bawah
   if (editing && mobile) return (
-    <div {...stylex.props(styles.mobRoot)}>
-      <h1 {...stylex.props(u.srOnly)}>Digital twin jaringan kampus</h1>
+    <div className="relative flex h-full w-full min-w-0 flex-col overflow-hidden overscroll-none">
+      <h1 className="sr-only">Digital twin jaringan kampus</h1>
       {mainEl}
       <Suspense fallback={null}><EditorPanel mobile topHost={topHost} /></Suspense>
       <MobileNav />
     </div>
   )
   return (
-    <div {...stylex.props(styles.root)}>
-      <h1 {...stylex.props(u.srOnly)}>Digital twin jaringan kampus</h1>
+    <div className="relative flex h-full w-full min-w-0 overflow-hidden phone:flex-col">
+      <h1 className="sr-only">Digital twin jaringan kampus</h1>
       {mobile ? [mainEl, !topo && sideEl] : (
         <>
           {/* Wadah tetap ada (juga saat mengedit dan di Topologi), jadi peta tidak dipasang ulang ketika panel hilang atau muncul */}
-          <div {...stylex.props(styles.rootWide)}>{editing ? mainEl : [!topo && sideEl, mainEl]}</div>
+          <div className="relative flex min-w-0 flex-1 overflow-hidden">{editing ? mainEl : [!topo && sideEl, mainEl]}</div>
         </>
       )}
     </div>

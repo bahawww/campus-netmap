@@ -36,12 +36,13 @@ describe('shell menyatu', () => {
   it('twin tanpa bilah alat di atas peta: alat melayang di peta, bukan actions Shell', () => {
     const tw = read('src/screens/DigitalTwin.tsx')
     expect(tw.slice(tw.indexOf('export default function DigitalTwin'), tw.indexOf('function TwinBody'))).not.toMatch(/\bactions=/)
-    expect(tw).toMatch(/withClass\('nm-map-tools'/)
+    expect(tw).toMatch(/cn\('nm-map-tools'/)
   })
   it('buka/tutup panel twin tidak menggeser peta; tombol Panel sebaris dengan pil judul', () => {
     expect(read('src/components/MapView.tsx')).toMatch(/m\.unproject\(\[\(padLeft \+ el\.clientWidth - padRight\) \/ 2/)
     const tw = read('src/screens/DigitalTwin.tsx')
-    expect(block(tw, 'panelBtn')).not.toMatch(/position: 'absolute'/)
+    expect(tw).toMatch(/data-twin="panel-open" className=\{cn\('nm-map-tools', '(?:relative )?inline-flex pointer-events-auto/)
+    expect(tw).not.toMatch(/data-twin="panel-open" className=\{cn\('nm-map-tools', '[^']*absolute/)
     expect(tw).not.toMatch(/pillBoxCenter/)
   })
   it('area peta berubah ukuran (lembar editor ponsel) tidak menggeser isi peta', () => {
