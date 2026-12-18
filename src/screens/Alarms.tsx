@@ -22,9 +22,11 @@ import { Notice } from '../components/Notice'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { alarmKindLabel } from '../labels'
 import { time } from '../format'
-import { Button, Card, DateTimeInput, DropdownMenu, EmptyState, FormLayout, pixel, proportional, SegmentedControl, SegmentedControlItem, Selector, Skeleton, StatusDot, Table, TextInput, ToggleButton, type ISODateTimeString } from '../ui'
+import { Button, Card, DateTimeInput, DropdownMenu, EmptyState, FormLayout, pixel, proportional, SegmentedControl, SegmentedControlItem, Selector, Skeleton, StatusDot, Table, TextInput, type ISODateTimeString } from '../ui'
 import { cn } from '../ui/cn'
-import { FRAME, LEVELS, LEVEL_LABEL, LINK, alarmTitle, dur, levelOf, recoveryStats, shortDur, useDevicePlaces, type AlarmLevel } from './alarmFormat'
+import { FRAME, LEVELS, LINK, alarmTitle, dur, levelOf, recoveryStats, shortDur, useDevicePlaces, zone, type AlarmLevel } from './alarmFormat'
+import { LevelChip } from './alarmParts'
+import { useWide } from '../splitNav'
 
 type AlarmTab = 'aktif' | 'riwayat' | 'maintenance'
 
@@ -427,6 +429,7 @@ export default function Alarms({ id }: { id?: string }) {
   const buildings = useDataStore((s) => s.data?.buildings)
   const edit = canEdit(useMe((s) => s.role))
   const search = useRoute((s) => s.search)
+  const wide = useWide()
   const placeOf = useDevicePlaces()
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -558,6 +561,25 @@ export default function Alarms({ id }: { id?: string }) {
   ] as const
   const triageWord = triageOptions.find(([v]) => v === statusFilter)?.[1] ?? 'Semua'
 
+  // Filter status: di kepala kartu daftar (desktop); HP tanpa kepala kartu (mockup), jadi ikon yang sama di ujung baris chip
+  const statusMenu = (
+    <DropdownMenu
+      alignment="end"
+      button={{ size: 'sm', variant: 'ghost', label: `Filter status alarm: ${triageWord}`, icon: <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />, children: <span className="sr-only">Filter status</span> }}
+      items={triageOptions.map(([v, word, n]) => ({
+        id: v,
+        label: word,
+        onClick: () => setStatusFilter(v),
+        endContent: (
+          <span className="flex items-center gap-2 text-hint text-muted tabular-nums">
+            {n}
+            <Check aria-hidden="true" className={cn('size-4 shrink-0 text-accent', v !== statusFilter && 'invisible')} />
+          </span>
+        ),
+      }))}
+    />
+  )
+
   const split = {
     all,
     selectedId,
@@ -586,7 +608,7 @@ export default function Alarms({ id }: { id?: string }) {
   const subtitle = activeLoading
     ? <span role="status" aria-label="Memuat hitungan alarm"><Skeleton width={200} height={16} /></span>
     : activeRoots.length === 0
-      ? `Tidak ada alarm aktif${now ? ` · dicek ${time(now)}` : ''}`
+      ? <>Tidak ada alarm aktif{now ? <> · dicek {time(now)}<span className="phone:hidden">{zone()}</span></> : null}</>
       : <>{activeRoots.length} aktif · {critCount} kritis<span className="phone:hidden"> · alarm turunan digabung ke penyebabnya</span></>
 
   return (
@@ -611,33 +633,29 @@ export default function Alarms({ id }: { id?: string }) {
           )}
 
           <div className="mt-4 flex flex-wrap items-center gap-2 sm:mt-5">
-            <SegmentedControl label="Tampilan alarm" size="md" value={tab} onChange={(v) => onTab(v as AlarmTab)} className="tabular-nums">
+            {/* Mockup: segmen 40 dengan hitungan di ketiga segmen (desktop); HP segmen 32, hitungan hanya di Aktif supaya muat 320 px.
+                Layar sentuh tetap 44 lewat primitif. */}
+            <SegmentedControl label="Tampilan alarm" size={wide ? 'md' : 'sm'} value={tab} onChange={(v) => onTab(v as AlarmTab)} className="tabular-nums">
               <SegmentedControlItem value="aktif" label={activeLoading ? 'Aktif' : `Aktif ${activeRoots.length}`} aria-label={TAB_LABEL.aktif} />
-              <SegmentedControlItem value="riwayat" label={doneLoading ? 'Riwayat' : `Riwayat ${shownRoots(done)}`} aria-label={TAB_LABEL.riwayat} />
-              <SegmentedControlItem value="maintenance" label={`${TAB_LABEL.maintenance} ${windows.length}`} aria-label={TAB_LABEL.maintenance} />
+              <SegmentedControlItem value="riwayat" label={doneLoading || !wide ? 'Riwayat' : `Riwayat ${shownRoots(done)}`} aria-label={TAB_LABEL.riwayat} />
+              <SegmentedControlItem value="maintenance" label={wide ? `${TAB_LABEL.maintenance} ${windows.length}` : TAB_LABEL.maintenance} aria-label={TAB_LABEL.maintenance} />
             </SegmentedControl>
             {tab !== 'maintenance' && (
-              <div role="group" aria-label="Filter alarm" className="flex flex-wrap items-center gap-2 phone:basis-full sm:ml-2">
+              // Mockup HP kosong: tanpa baris chip (tidak ada yang disaring); desktop kosong tetap menampilkan chip 0
+              <div role="group" aria-label="Filter alarm" className={cn('flex flex-wrap items-center gap-2 phone:basis-full lg:ml-4', calm && 'phone:hidden')}>
                 {LEVELS.map((l) => (
-                  <ToggleButton
-                    key={l}
-                    size="md"
-                    label={`${LEVEL_LABEL[l]} ${levelCount(l)}`}
-                    isPressed={level === l}
-                    onPressedChange={(on) => setLevel(on ? l : 'semua')}
-                    icon={<span aria-hidden="true" className={cn('inline-block size-2 rounded-full', l === 'kritis' ? 'bg-error-dot' : 'bg-warning-dot')} />}
-                    className="border border-border-emphasized tabular-nums"
-                  />
+                  <LevelChip key={l} level={l} count={levelCount(l)} pressed={level === l} onPressedChange={(on) => setLevel(on ? l : 'semua')} />
                 ))}
                 <DropdownMenu
                   hasChevron
-                  button={{ size: 'md', variant: 'secondary', label: buildingName ? `Gedung: ${buildingName}` : 'Filter gedung', children: buildingName ?? 'Gedung' }}
+                  button={{ size: 'sm', variant: 'secondary', label: buildingName ? `Gedung: ${buildingName}` : 'Filter gedung', children: buildingName ?? 'Gedung' }}
                   items={[
                     { id: '', label: 'Semua gedung', endContent: !gedung ? <Check aria-hidden="true" className="size-4 shrink-0 text-accent" /> : undefined, onClick: () => setGedung('') },
                     { type: 'divider' },
                     ...(buildings ?? []).map((b) => ({ id: b.id, label: b.name.trim() || b.id, endContent: gedung === b.id ? <Check aria-hidden="true" className="size-4 shrink-0 text-accent" /> : undefined, onClick: () => setGedung(b.id) })),
                   ]}
                 />
+                {tab === 'aktif' && <span className="lg:hidden">{statusMenu}</span>}
               </div>
             )}
             {tab !== 'maintenance' && (
@@ -651,6 +669,7 @@ export default function Alarms({ id }: { id?: string }) {
                   isLabelHidden
                   startIcon={<Search aria-hidden="true" size={16} />}
                   hasClear
+                  shortcut="/"
                   aria-keyshortcuts="/"
                   value={q}
                   onChange={(v) => setQ(v)}
@@ -678,27 +697,13 @@ export default function Alarms({ id }: { id?: string }) {
                     <span className="font-title text-fg">{filtering ? `${shownRoots(filteredActive)} dari ${activeRoots.length}` : `${activeRoots.length} aktif`}</span>
                     {statusFilter !== 'semua' ? ` · ${triageWord}` : ' · urut menurut urgensi'}
                   </span>
-                  <DropdownMenu
-                    alignment="end"
-                    button={{ size: 'sm', variant: 'ghost', label: `Filter status alarm: ${triageWord}`, icon: <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />, children: <span className="sr-only">Filter status</span> }}
-                    items={triageOptions.map(([v, word, n]) => ({
-                      id: v,
-                      label: word,
-                      onClick: () => setStatusFilter(v),
-                      endContent: (
-                        <span className="flex items-center gap-2 text-hint text-muted tabular-nums">
-                          {n}
-                          <Check aria-hidden="true" className={cn('size-4 shrink-0 text-accent', v !== statusFilter && 'invisible')} />
-                        </span>
-                      ),
-                    }))}
-                  />
+                  {statusMenu}
                 </>
               }
               listFooter={
                 <>
                   <span>Selesai hari ini <span className="font-title text-fg">{doneLoading ? '…' : today.length}</span></span>
-                  <span>Rata-rata pulih 7 hari <span className="font-title text-fg">{doneLoading ? '…' : avg === null ? 'belum ada' : dur(avg)}</span></span>
+                  <span>Rata-rata pulih <span className="font-title text-fg">{doneLoading ? '…' : avg === null ? 'belum ada' : dur(avg)}</span></span>
                 </>
               }
               listState={

@@ -41,14 +41,16 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
     }
   })
 
-  // Redesain 18 Des: tampilan Aktif/Riwayat/Pemeliharaan = SegmentedControl, filter tingkat = ToggleButton, gedung dan status = DropdownMenu
-  it('Alarms.tsx memakai SegmentedControl/ToggleButton/DropdownMenu/Table src/ui, hapus seketika dengan Urungkan (tanpa dialog), dan Selector/DateTimeInput di form', () => {
+  // Redesain 18 Des: tampilan Aktif/Riwayat/Pemeliharaan = SegmentedControl, gedung dan status = DropdownMenu.
+  // Putaran 2: filter tingkat = LevelChip (chip kapsul bergaris dengan titik dan jumlah, mockup Alarm), bukan ToggleButton ghost tanpa garis.
+  it('Alarms.tsx memakai SegmentedControl/LevelChip/DropdownMenu/Table src/ui, hapus seketika dengan Urungkan (tanpa dialog), dan Selector/DateTimeInput di form', () => {
     const src = read('src/screens/Alarms.tsx')
     expect(src).toContain('<SegmentedControl label="Tampilan alarm"')
     expect(src).toContain("useQueryState<AlarmTab>('tab', 'aktif'")
     expect(src).toContain("useQueryState<LevelFilter>('level', 'semua'")
     expect(src).toContain("useQueryState<TriageFilter>('status', 'semua'")
-    expect(src).toContain('<ToggleButton')
+    expect(src).toContain('<LevelChip')
+    expect(src).not.toContain('<ToggleButton') // chip tingkat wajib bergaris (mockup); ToggleButton ghost tidak bergaris
     expect(src).toContain('<DropdownMenu')
     expect(src).toContain('<TextInput')
     expect(src).toContain('<Selector')

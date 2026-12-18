@@ -12,12 +12,12 @@ import { Notice } from '../components/Notice'
 import { ListSkeleton } from '../components/SplitPane'
 import { toast } from '../toast'
 import { devicePath, navigate, onLinkClick } from '../router'
-import { useSplitNav } from '../splitNav'
+import { useSplitNav, useWide } from '../splitNav'
 import { alarmStatusTone, orderAlarms } from '../alarmView'
 import { alarmKindLabel } from '../labels'
 import { Button, Card, DropdownMenu, EmptyState, Heading, IconButton, StatusDot, TextInput, type MenuItem, type StatusDotVariant } from '../ui'
 import { cn } from '../ui/cn'
-import { FRAME, LINK, alarmTitle, dayOrTime, dur, isKid, kidNoun, levelOf, shortDur, stamp, useDevicePlaces, when, type DevicePlace } from './alarmFormat'
+import { FRAME, LINK, alarmTitle, dayOrTime, dur, isKid, kidNoun, levelOf, shortDur, stamp, useDevicePlaces, when, whenZ, type DevicePlace } from './alarmFormat'
 import { DisconnectedRing, LevelTag } from './alarmParts'
 
 // Titik baris: penyebab terbuka sesuai tingkat (Kritis merah, Peringatan kuning); alarm terdampak (anak) kuning, diredam tenang, selesai hijau.
@@ -124,7 +124,7 @@ function AlarmRow({ a, kids, now, selectedId, expanded, last, tabbableId, hrefOf
 }
 
 // Baris perangkat di kolom Terdampak: penyebab (ikon jaringan) atau anak (cincin Terputus)
-function ImpactRow({ lead, title, sub, trail, cause, href }: { lead: ReactNode; title: string; sub: string; trail: string; cause?: boolean; href?: string }) {
+function ImpactRow({ lead, title, sub, trail, cause, href, className }: { lead: ReactNode; title: string; sub: string; trail: string; cause?: boolean; href?: string; className?: string }) {
   const body = (
     <>
       <span className="flex w-4 shrink-0 justify-center text-text-tertiary">{lead}</span>
@@ -135,22 +135,24 @@ function ImpactRow({ lead, title, sub, trail, cause, href }: { lead: ReactNode; 
       <span className={cn('shrink-0 text-hint', cause ? 'text-error' : 'text-muted')}>{trail}</span>
     </>
   )
-  const cls = 'flex min-h-10 items-center gap-3 border-b border-hairline py-1 last:border-b-0 coarse:min-h-11'
+  const cls = cn('flex min-h-10 items-center gap-3 border-b border-hairline py-1 last:border-b-0 coarse:min-h-11', className)
   return href
     ? <a href={href} onClick={(e: MouseEvent<HTMLAnchorElement>) => onLinkClick(e)} className={cn(cls, 'hover:bg-background-muted', FOCUS_RING)}>{body}</a>
     : <div className={cls}>{body}</div>
 }
 
-// Satu sel fakta (Dibuka, Durasi, Terdampak, Ditangani): 4 kolom di detail lebar, 2 x 2 di HP
-const FACT_CELL = [
-  'max-lg:pl-0',
-  'border-l',
-  '@lg:border-l @max-lg:border-t @max-lg:max-lg:pl-0',
-  'border-l @max-lg:border-t',
-] as const
-function Fact({ i, label, value, none }: { i: 0 | 1 | 2 | 3; label: string; value: string; none?: boolean }) {
+// Satu sel fakta. Desktop (lg+): 4 kolom Dibuka, Durasi, Terdampak, Ditangani. HP (mockup detail 390): 2 x 2 Dibuka, Terdampak,
+// Ditangani, Mati 30 hari (durasi sudah tampil di baris tag). Garis pemisah per sel mengikuti posisinya di tiap tata letak.
+const FACT_CELL = {
+  opened: 'max-lg:pl-0',
+  span: 'border-l max-lg:hidden',
+  impact: 'border-l',
+  handled: 'lg:border-l max-lg:border-t max-lg:pl-0',
+  repeat: 'border-t border-l lg:hidden',
+} as const
+function Fact({ at, label, value, none }: { at: keyof typeof FACT_CELL; label: string; value: string; none?: boolean }) {
   return (
-    <div className={cn('min-w-0 border-hairline px-4 py-3 lg:px-6', FACT_CELL[i])}>
+    <div className={cn('min-w-0 border-hairline px-4 py-3 lg:px-6', FACT_CELL[at])}>
       <dt className="text-hint text-muted">{label}</dt>
       <dd className={cn('mt-1 text-title tabular-nums wrap-break-word', none ? 'font-body text-text-tertiary' : 'font-title text-fg')}>{value}</dd>
     </div>
@@ -213,17 +215,18 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onMana
     { id: 'device', label: 'Buka perangkat', onClick: () => navigate(devicePath(a.device)) },
     ...(a.suppressed && open ? [{ id: 'maint', label: 'Kelola pemeliharaan', onClick: onManageMaint }] : []),
   ]
-  const moreMenu = (
+  // Desktop: kapsul bergaris di samping Akui; HP: tombol polos di kepala detail (mockup)
+  const moreMenu = (variant: 'secondary' | 'ghost') => (
     <DropdownMenu
       alignment="end"
-      button={{ size: 'md', variant: 'secondary', label: 'Aksi lain', icon: <MoreHorizontal aria-hidden="true" className="size-4 shrink-0" />, children: <span className="sr-only">Aksi lain</span> }}
+      button={{ size: 'md', variant, label: 'Aksi lain', icon: <MoreHorizontal aria-hidden="true" className="size-4 shrink-0" />, children: <span className="sr-only">Aksi lain</span> }}
       items={more}
     />
   )
 
   const describe = [
     open
-      ? level === 'kritis' ? `Tidak membalas ping sejak ${when(a.opened, now)}.` : `${alarmKindLabel(a.kind)} sejak ${when(a.opened, now)}.`
+      ? level === 'kritis' ? `Tidak membalas ping sejak ${whenZ(a.opened, now)}.` : `${alarmKindLabel(a.kind)} sejak ${whenZ(a.opened, now)}.`
       : `Selesai ${when(a.resolved_at ?? a.opened, now)} setelah ${dur(span)}.`,
     kids.length > 0 && `${kidNoun(kids, placeOf)} di bawahnya ${open ? 'Terputus' : 'ikut terputus'}.`,
     parent && `Terputus karena ${alarmTitle(parent)}.`,
@@ -242,6 +245,10 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onMana
   const cause = parent ?? (kids.length > 0 ? a : undefined)
   const causePlace = cause ? placeOf(cause.device) : p
   const impactTitle = kids.length || parent ? 'Terdampak' : 'Perangkat'
+  // HP (mockup detail 390): "AP terdampak" tanpa baris penyebab bila penyebabnya alarm ini sendiri
+  const kidType = kids.length && !parent ? kidNoun(kids, placeOf).replace(/^\S+\s/, '') : ''
+  const phoneImpactTitle = kidType ? `${kidType[0].toUpperCase()}${kidType.slice(1)} terdampak` : impactTitle
+  const selfCause = !!cause && cause.id === a.id
 
   return (
     <div ref={root} data-pending={pend?.status} className="flex min-h-full flex-col @container">
@@ -249,7 +256,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onMana
       <div className="sticky top-0 z-10 flex h-13 items-center gap-1 border-b border-hairline bg-bg lg:hidden">
         <IconButton size="md" variant="ghost" label="Kembali ke daftar alarm" icon={<ArrowLeft aria-hidden="true" className="size-5 shrink-0" />} onClick={onBack} />
         <span className="flex-1 text-title font-title text-fg">Alarm</span>
-        {moreMenu}
+        {moreMenu('ghost')}
       </div>
 
       <div className="flex flex-col gap-4 py-4 @2xl:flex-row @2xl:items-start @2xl:gap-6 lg:px-6 lg:py-5">
@@ -258,16 +265,16 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onMana
             {a.parent ? <span className="inline-flex items-center gap-1"><DisconnectedRing />Terputus</span> : <LevelTag level={level} />}
             <span>#{a.id}</span>
             <span aria-hidden="true">·</span>
-            <span className="lg:hidden">{shortDur(span)}</span>
+            <span className="lg:hidden">{dur(span)}</span>
             <span className="max-lg:hidden">{p.place || alarmKindLabel(a.kind)}</span>
           </div>
-          <Heading level={2} size="detail" className="mt-2 wrap-break-word">{alarmTitle(a)}</Heading>
+          <Heading level={2} size="detail" className="mt-2 wrap-break-word max-lg:text-page">{alarmTitle(a)}</Heading>
           <p className="mt-1 text-secondary text-muted wrap-break-word"><span className="lg:hidden">{p.place ? `${p.place}. ` : ''}</span>{describe}</p>
         </div>
         <div data-actions className="flex shrink-0 items-center gap-2 max-lg:hidden">
           <Button size="md" variant="secondary" label="Lihat di twin" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onClick={toTwin} />
           {canAck && <Button size="md" variant="primary" label="Akui" icon={<Check aria-hidden="true" className="size-4 shrink-0" />} onClick={ackNow} />}
-          {moreMenu}
+          {moreMenu('secondary')}
         </div>
       </div>
 
@@ -285,13 +292,14 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onMana
         </div>
       )}
 
-      <dl className="grid grid-cols-2 border-y border-hairline @lg:grid-cols-4">
-        <Fact i={0} label="Dibuka" value={when(a.opened, now)} />
-        <Fact i={1} label="Durasi" value={dur(span)} />
-        <Fact i={2} label="Terdampak" value={kids.length ? kidNoun(kids, placeOf) : 'Tidak ada'} none={!kids.length} />
+      <dl className="grid grid-cols-2 border-y border-hairline lg:grid-cols-4">
+        <Fact at="opened" label="Dibuka" value={whenZ(a.opened, now)} />
+        <Fact at="span" label="Durasi" value={dur(span)} />
+        <Fact at="impact" label="Terdampak" value={kids.length ? kidNoun(kids, placeOf) : 'Tidak ada'} none={!kids.length} />
         {open
-          ? <Fact i={3} label="Ditangani" value={a.ack_by ?? (a.state === 'ack' ? 'Diakui' : 'Belum ada')} none={a.state === 'open'} />
-          : <Fact i={3} label="Selesai" value={when(a.resolved_at ?? a.opened, now)} />}
+          ? <Fact at="handled" label="Ditangani" value={a.ack_by ?? (a.state === 'ack' ? 'Diakui' : 'Belum ada')} none={a.state === 'open'} />
+          : <Fact at="handled" label="Selesai" value={whenZ(a.resolved_at ?? a.opened, now)} />}
+        <Fact at="repeat" label={level === 'kritis' ? 'Mati 30 hari' : 'Terjadi 30 hari'} value={`${repeats.length + 1} kali`} />
       </dl>
 
       <div className="flex flex-1 flex-col gap-6 py-4 @2xl:grid @2xl:gap-0 @2xl:py-0" style={{ gridTemplateColumns: 'minmax(0,1fr) 15.5rem' }}>
@@ -325,11 +333,12 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onMana
         </div>
         <section aria-label={impactTitle} className="min-w-0 @2xl:border-l @2xl:border-hairline @2xl:px-5 @2xl:py-4">
           <div className="flex h-6 items-center justify-between gap-2">
-            <h3 className="text-body font-title text-fg">{impactTitle}</h3>
-            <button type="button" onClick={toTwin} className={LINK}>Di twin <ArrowRight aria-hidden="true" className="size-4 shrink-0" /></button>
+            <h3 className="text-body font-title text-fg"><span className="max-lg:hidden">{impactTitle}</span><span className="lg:hidden">{phoneImpactTitle}</span></h3>
+            <button type="button" onClick={toTwin} className={cn(LINK, 'max-lg:hidden')}>Di twin <ArrowRight aria-hidden="true" className="size-4 shrink-0" /></button>
           </div>
           <div className="mt-2 flex flex-col">
             <ImpactRow
+              className={selfCause ? 'max-lg:hidden' : undefined}
               lead={<Network aria-hidden="true" className="size-4" />}
               title={cause ? cause.name || cause.device : name}
               sub={[causePlace.device?.ip, causePlace.device?.room].filter(Boolean).join(' · ')}
@@ -414,17 +423,22 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
     const rank = (a: Alarm) => (a.suppressed ? 2 : levelOf(a) === 'kritis' ? 0 : 1)
     return out.map((g, i) => ({ g, i })).sort((x, y) => rank(x.g.alarm) - rank(y.g.alarm) || x.i - y.i).map((x) => x.g)
   }, [rows, sortByLevel])
-  const openGroup = groups.find((g) => g.alarm.id === selectedId || g.kids.some((k) => k.id === selectedId))?.alarm.id
+  // Desktop (mockup Alarm 1440): tanpa seleksi di URL, alarm teratas tampil di detail. URL tetap /alarm (tanpa navigasi),
+  // jadi Kembali, tautan dalam, dan Esc tetap seperti sebelumnya; j/k dan klik baru menulis /alarm/:id.
+  const wide = useWide()
+  const autoId = selectedId === null && wide && !listState ? groups[0]?.alarm.id ?? null : null
+  const shownId = selectedId ?? autoId
+  const openGroup = groups.find((g) => g.alarm.id === shownId || g.kids.some((k) => k.id === shownId))?.alarm.id
   const ids = useMemo(() => groups.flatMap((g) => [String(g.alarm.id), ...(g.alarm.id === openGroup ? g.kids.map((k) => String(k.id)) : [])]), [groups, openGroup])
   const ops = usePending((s) => s.ops)
-  const selected = selectedId === null ? undefined : all.find((a) => a.id === selectedId)
+  const selected = shownId === null ? undefined : all.find((a) => a.id === shownId)
   const detailRef = useRef<HTMLElement | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const hrefOf = (id: string) => `/alarm/${id}${search}`
   const nav = useSplitNav({
     ids,
-    selectedId: selectedId === null ? null : String(selectedId),
+    selectedId: shownId === null ? null : String(shownId),
     onSelect: (id) => navigate(hrefOf(id), { replace: true }),
     onOpen: (id) => navigate(hrefOf(id)),
     onClear: onClose,
@@ -446,7 +460,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
     prevScroll.current = scrollKey
     scrollRef.current?.scrollTo(0, 0)
   }, [scrollKey])
-  useLayoutEffect(() => { detailRef.current?.scrollTo?.(0, 0) }, [selectedId])
+  useLayoutEffect(() => { detailRef.current?.scrollTo?.(0, 0) }, [shownId])
 
   const list = listState ?? (groups.length === 0 ? <div className="fade-in px-5 py-6 max-lg:px-0">{empty}</div> : (
     // fade-in: daftar memudar masuk saat menggantikan kerangka atau saat filter berganti (key)
@@ -457,7 +471,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
           a={a}
           kids={kids}
           now={now}
-          selectedId={selectedId}
+          selectedId={shownId}
           expanded={nav.wide && a.id === openGroup}
           last={i === groups.length - 1}
           tabbableId={nav.tabbableId}
@@ -473,9 +487,10 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
     <div className="flex min-h-0 flex-col gap-4 lg:h-full lg:flex-row">
       <Card padding={0} className={cn('flex min-h-0 flex-col lg:w-100 lg:flex-none', FRAME, showDetail && 'max-lg:hidden')}>
         <section aria-label="Daftar alarm" className="flex min-h-0 flex-1 flex-col">
-          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline pr-2 pl-5 text-caption text-muted max-lg:px-0">{listHeader}</div>
-          <div ref={scrollRef} className="relative lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">{list}</div>
-          {listFooter && <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-hairline px-5 text-caption text-muted tabular-nums max-lg:border-t-0 max-lg:px-0">{listFooter}</div>}
+          {/* HP (mockup 390): tanpa kepala dan kaki kartu; daftar mulai dengan garis rambut di bawah baris chip */}
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline pr-2 pl-5 text-caption text-muted max-lg:hidden">{listHeader}</div>
+          <div ref={scrollRef} className="relative border-hairline max-lg:border-t lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">{list}</div>
+          {listFooter && <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-hairline px-5 text-caption text-muted tabular-nums max-lg:hidden">{listFooter}</div>}
         </section>
       </Card>
       <Card padding={0} className={cn('flex min-h-0 min-w-0 flex-1 flex-col', FRAME, !showDetail && 'max-lg:hidden')}>
@@ -501,9 +516,10 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
               )}
             </div>
           ) : (
+            // Detail terisi otomatis selama daftar memuat alarm; kosong hanya saat daftar kosong atau masih memuat
             <div className="flex flex-1 flex-col items-center justify-center gap-1 px-6 py-12 text-center">
-              <p className="text-title font-title text-fg">Pilih alarm</p>
-              <p className="max-w-80 text-secondary text-muted">Pilih alarm di daftar untuk melihat garis waktu, perangkat terdampak, dan aksinya. Pindah dengan j dan k atau panah.</p>
+              <p className="text-title font-title text-fg">Belum ada alarm terpilih</p>
+              <p className="max-w-80 text-secondary text-muted">Garis waktu, perangkat terdampak, dan aksi alarm tampil di sini. Pindah dengan j dan k atau panah.</p>
             </div>
           )}
         </section>
