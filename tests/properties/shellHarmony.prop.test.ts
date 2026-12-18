@@ -39,7 +39,7 @@ describe('shell menyatu', () => {
   it('buka/tutup panel twin tidak menggeser peta; tombol Panel sebaris dengan pil judul', () => {
     expect(read('src/components/MapView.tsx')).toMatch(/m\.unproject\(\[\(padLeft \+ el\.clientWidth - padRight\) \/ 2/)
     const tw = read('src/screens/DigitalTwin.tsx')
-    expect(tw).toMatch(/data-twin="panel-open" className=\{cn\('nm-map-tools', 'inline-flex pointer-events-auto/)
+    expect(tw).toMatch(/data-twin="panel-open" className=\{cn\('nm-map-tools', '(?:relative )?inline-flex pointer-events-auto/)
     expect(tw).not.toMatch(/data-twin="panel-open" className=\{cn\('nm-map-tools', '[^']*absolute/)
     expect(tw).not.toMatch(/pillBoxCenter/)
   })

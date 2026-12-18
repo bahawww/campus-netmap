@@ -45,7 +45,7 @@ const menuCls = (kind: 'phone' | 'float' | 'plain', on: boolean) => cn(
   kind === 'plain' && cn('h-8 w-8 rounded-pill border-0 coarse:nm-hit', on ? 'bg-surface-accent text-accent' : 'bg-transparent text-fg hover:bg-surface-2'),
 )
 // Kapsul alat peta melayang (Pin isu, Putar ulang, Simulasi; dulu .nm-map-tools .astryx-toggle-button.nm-pill): 40 px, permukaan padat + garis rambut; aktif = aksen lembut di atas permukaan
-const TOOL_PILL = 'min-h-10 px-4 text-body border border-hairline !bg-surface shadow-2 hover:!bg-surface-2 aria-pressed:bg-linear-to-b aria-pressed:from-nav-ind aria-pressed:to-nav-ind'
+const TOOL_PILL = 'min-h-10 coarse:min-h-11 px-4 text-body border border-hairline !bg-surface shadow-2 hover:!bg-surface-2 aria-pressed:bg-linear-to-b aria-pressed:from-nav-ind aria-pressed:to-nav-ind'
 // Item menu aksi peta
 const ITEM = 'flex min-h-9 coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-ctl px-3 py-2 text-left text-body transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 const itemCls = (on: 'accent' | 'warn' | false, topo?: boolean) => cn(ITEM, topo && 'sm:hidden', on === 'accent' && 'bg-surface-accent font-title text-accent', on === 'warn' && 'bg-surface-warning font-title text-warning', !on && 'text-fg hover:bg-surface')
@@ -914,7 +914,7 @@ function TwinBody() {
         <>
           {/* Panel tersembunyi: tombol Panel dan pil judul satu baris, tidak saling menimpa */}
           <div className="pointer-events-none absolute top-3 z-6 flex items-center gap-2 justify-start px-3" style={{ left: padLeft, right: inspVisible ? padRight : 64 }}>
-            {side.hidden && <span data-twin="panel-open" className={cn('nm-map-tools', 'relative inline-flex pointer-events-auto rounded-pill shadow-float')}><Button label="Panel" variant="secondary" size="md" className={cn('min-h-10 border border-hairline !bg-surface hover:!bg-surface-2', downCount > 0 && 'pe-20')} tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} />{downCount > 0 && <span className={cn(BADGE, 'text-micro pointer-events-none absolute end-3 top-1/2 -translate-y-1/2')} style={BADGE_PAD}><span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-error" />{downCount} mati</span>}</span>}
+            {side.hidden && <span data-twin="panel-open" className={cn('nm-map-tools', 'relative inline-flex pointer-events-auto rounded-pill shadow-float')}><Button label="Panel" variant="secondary" size="md" className={cn('min-h-10 coarse:min-h-11 border border-hairline !bg-surface hover:!bg-surface-2', downCount > 0 && 'pe-20')} tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} />{downCount > 0 && <span className={cn(BADGE, 'text-micro pointer-events-none absolute end-3 top-1/2 -translate-y-1/2')} style={BADGE_PAD}><span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-error" />{downCount} mati</span>}</span>}
             <TitlePill name={activeBuilding?.name ?? 'Semua gedung'} floor={activeFloor?.name.trim()} />
           </div>
           <div className={cn('pointer-events-none absolute top-3 right-16 bottom-36 z-6 w-80 flex-col lg:top-16', !inspHidden && 'flex', inspHidden && 'hidden')}>
