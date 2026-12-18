@@ -68,8 +68,9 @@ test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page
   const panel = page.getByRole('status').filter({ hasText: 'Mode simulasi' })
   await expect(panel).toContainText('Klik perangkat atau kabel')
 
-  // lewat DOM, bukan koordinat: pohon lebih lebar dari layar dan posisinya ikut data seed
-  await tree.locator('.react-flow__edge path[data-link]').first().dispatchEvent('click')
+  // lewat DOM, bukan koordinat: pohon lebih lebar dari layar dan posisinya ikut data seed.
+  // Desktop: ruas kabel di kanvas; ponsel (pohon berindentasi): tombol gunting di baris perangkat
+  await tree.locator('[data-link]').first().dispatchEvent('click')
   await expect(panel).toContainText('1 kabel putus')
   await tree.getByRole('button', { name: /, Switch, / }).first().dispatchEvent('click')
   await expect(panel).toContainText('1 mati, 1 kabel putus')
@@ -77,7 +78,7 @@ test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page
 
   await panel.getByRole('button', { name: 'Keluar' }).click()
   await expect(panel).toHaveCount(0)
-  await expect(tree.locator('path[data-link]')).toHaveCount(0)
+  await expect(tree.locator('[data-link]')).toHaveCount(0)
 })
 
 // Regresi port gaya: .nm-map-float (layer utilities) pernah mengalahkan ':hover' kontrol, jadi pil kaca tidak berubah saat
