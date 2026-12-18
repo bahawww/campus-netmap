@@ -55,6 +55,26 @@ describe('Pemantauan', () => {
     expect(within(tl).getByRole('img', { name: /^LTB: tanpa jam mati/ })).toBeTruthy()
   })
 
+  it('mockup 18 Des: rentang waktu di bilah filter atas, lencana mati di Perlu perhatian, grafik latensi dan paket hilang', async () => {
+    await act(async () => { render(<MonitoringPage />) })
+    await act(async () => { await Promise.resolve() })
+    // Rentang waktu pindah dari kartu trafik ke bilah filter halaman (satu kontrol saja)
+    const ranges = screen.getAllByRole('radiogroup', { name: 'Rentang waktu' })
+    expect(ranges).toHaveLength(1)
+    for (const l of ['1 jam', '24 jam', '7 hari']) expect(within(ranges[0]).getByText(l)).toBeTruthy()
+    // Lencana "1 mati" di samping judul, baris = satu tautan tanpa tombol peta terpisah
+    expect(screen.getByTitle(/^1\s?mati$/)).toBeTruthy()
+    const att = screen.getByRole('list', { name: 'Perangkat yang perlu perhatian' })
+    expect(within(att).getAllByRole('link')).toHaveLength(1)
+    expect(within(att).queryByRole('button')).toBeNull()
+    // Dua kartu utama dengan judul mockup; tautan ke alarm berupa tautan teks
+    expect(screen.getByRole('heading', { level: 2, name: 'Latensi dan paket hilang' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'Ketersediaan per gedung' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Buka di alarm/ }).getAttribute('href')).toBe('/alarm')
+    // Pita KPI tetap 5 angka di DOM (ubin kelima hanya disembunyikan CSS di ponsel)
+    expect(within(screen.getByRole('region', { name: 'Ringkasan telemetri' })).getByText('Perangkat terpantau')).toBeTruthy()
+  })
+
   it('filter gedung (?gedung=) menyempitkan KPI dan garis waktu ke satu gedung', async () => {
     useRoute.setState({ path: '/pemantauan', search: '?gedung=a' })
     await act(async () => { render(<MonitoringPage />) })
