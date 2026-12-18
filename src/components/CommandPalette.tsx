@@ -409,7 +409,7 @@ function PaletteRow({ item, isSelected }: { item: PaletteItem; isSelected: boole
         <span title={item.label} className="text-body font-title text-fg wrap-anywhere">{item.label}</span>
         {a?.meta && <span title={typeof a.meta === 'string' ? a.meta : undefined} className="text-caption text-muted tabular-nums wrap-anywhere">{a.meta}</span>}
       </span>
-      {a?.shortcut && <Kbd keys={a.shortcut.split('+').map((k) => (k.length > 1 ? k[0].toUpperCase() + k.slice(1) : k)).join('+')} />}
+      {a?.shortcut && <Kbd keys={a.shortcut} />}
       {a?.status && (
         <span className="flex shrink-0 items-center gap-1 text-caption text-muted">
           <StatusDot variant={a.status.tone === 'accent' ? 'info' : a.status.tone} label={a.status.text} />

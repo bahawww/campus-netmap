@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import * as RD from '@radix-ui/react-dialog'
 import { cn } from './cn'
-import { SCRIM } from './Dialog'
+import { SCRIM, useReturnFocus } from './Dialog'
 
 export interface BottomSheetProps {
   label: string
@@ -20,11 +20,13 @@ export function BottomSheet({ label, isOpen, onOpenChange, height, children, cla
   const [dy, setDy] = useState(0)
   const y0 = useRef<number | null>(null)
   const [dragging, setDragging] = useState(false)
+  const focus = useReturnFocus()
   return (
     <RD.Root open={isOpen} onOpenChange={onOpenChange}>
       <RD.Portal>
         <RD.Overlay className={SCRIM} />
         <RD.Content
+          {...focus}
           aria-label={label}
           aria-describedby={undefined}
           style={{ height, maxHeight: '100dvh', transform: dy ? `translateY(${dy}px)` : undefined, transition: dragging ? 'none' : undefined }}

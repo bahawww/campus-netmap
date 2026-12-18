@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import * as RD from '@radix-ui/react-dialog'
 import { cn } from './cn'
 
@@ -17,13 +17,31 @@ export interface DialogProps {
 
 export const SCRIM = 'fixed inset-0 z-modal ui-scrim ui-motion'
 
+/**
+ * Fokus kembali ke elemen yang aktif saat dialog dibuka. Radix hanya mengembalikan fokus ke RD.Trigger,
+ * dan dialog di sini dibuka tanpa Trigger (state dari pemanggil), jadi tanpa ini fokus jatuh ke body.
+ */
+export function useReturnFocus() {
+  const prev = useRef<HTMLElement | null>(null)
+  return {
+    onOpenAutoFocus: () => { prev.current = document.activeElement instanceof HTMLElement ? document.activeElement : null },
+    onCloseAutoFocus: (e: Event) => {
+      const el = prev.current
+      prev.current = null
+      if (el?.isConnected) { e.preventDefault(); el.focus() }
+    },
+  }
+}
+
 // Dialog modal: jebakan fokus, Esc, klik di luar, dan fokus kembali ke pemicu dari Radix. Tanpa kaca/blur.
 export function Dialog({ label, isOpen, onOpenChange, width = 480, maxHeight, position = 'center', children, className }: DialogProps) {
+  const focus = useReturnFocus()
   return (
     <RD.Root open={isOpen} onOpenChange={onOpenChange}>
       <RD.Portal>
         <RD.Overlay className={SCRIM} />
         <RD.Content
+          {...focus}
           aria-label={label}
           aria-describedby={undefined}
           style={{ width, maxWidth: 'calc(100dvw - 32px)', maxHeight, ...(position === 'top' ? { top: '15vh' } : { top: 0, bottom: 0 }) }}

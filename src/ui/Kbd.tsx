@@ -10,7 +10,9 @@ function cap(k: string): [glyph: string, name: string] {
   if (l === 'enter') return ['↵', 'Enter']
   if (l === 'esc') return ['Esc', 'Escape']
   if (k.length === 1) return [k.toUpperCase(), k.toUpperCase()]
-  return [k, k]
+  // Nama tombol lain berhuruf depan kapital seperti Kbd Astryx: ctrl -> Ctrl, delete -> Delete
+  const name = k[0].toUpperCase() + k.slice(1)
+  return [name, name]
 }
 
 /** Pintasan, mis. `mod+k`, `Shift+Enter`, `j`. */
