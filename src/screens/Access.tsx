@@ -8,6 +8,8 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   CircleAlert,
   Copy,
   Download,
@@ -39,8 +41,7 @@ import { navigate, onLinkClick, useQueryState, useRoute, userPath } from '../rou
 import { useSplitNav } from '../splitNav'
 import { usePhone } from '../shell/phone'
 import Shell from '../shell/Shell'
-import { ListSkeleton, SplitBand, SplitEmpty, SplitOption, SplitPane } from '../components/SplitPane'
-import { ListRow, Meta } from '../components/Row'
+import { ListSkeleton, SplitEmpty } from '../components/SplitPane'
 import { PageHeader } from '../components/PageHeader'
 import { Notice } from '../components/Notice'
 import { TableSkeleton } from '../components/Skeletons'
@@ -50,10 +51,11 @@ import { Avatar } from '../account/Avatar'
 import { PasswordInput } from '../account/PasswordInput'
 import { firstInvalid, newPassError, userErrors, type UserErrs } from '../account/validate'
 import { RolePicker } from '../account/RolePicker'
-import { ownPerms } from '../account/rolePerms'
+import { ownPerms, permGroup, ROLE_GIST } from '../account/rolePerms'
 import { PERMS, ROLE, ROLES, randomPassword, usernameFrom, type Role } from '../account/roles'
 import { relTime, time, dateTime } from '../format'
 import { observe, overlay, runOptimistic, usePending } from '../pending'
+import { CAMPUS } from '../labels'
 import { applyUserOp, newUserRow, type UserPatch } from '../account/userOps'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { DataState } from '../components/DataState'
@@ -147,8 +149,11 @@ const VERB: Record<string, string> = {
   'peta.edit': 'mengedit peta',
 }
 
+// Chip filter desktop = jenis log (kolom Jenis, hi-fi 18 Des): Semua, Akses, Alarm, Peta, Backup. Kelompok lain (gagal, masuk
+// dan sandi, pengguna) tetap sah lewat URL ?aksi= dan pemilih jenis di ponsel; saat aktif tampil sebagai chip tambahan.
 const ACTION_GROUPS = [
-  { value: 'semua', label: 'Semua aksi', chip: 'Semua' },
+  { value: 'semua', label: 'Semua jenis', chip: 'Semua' },
+  { value: 'akses', label: 'Akses (masuk, sandi, pengguna)', chip: 'Akses' },
   { value: 'gagal', label: 'Hanya gagal (keamanan & backup)', chip: 'Gagal' },
   { value: 'keamanan', label: 'Masuk, keluar, & kata sandi', chip: 'Masuk dan sandi' },
   { value: 'pengguna', label: 'Pengelolaan pengguna', chip: 'Pengguna' },
@@ -156,6 +161,7 @@ const ACTION_GROUPS = [
   { value: 'alarm', label: 'Alarm & pemeliharaan', chip: 'Alarm' },
   { value: 'backup', label: 'Backup', chip: 'Backup' },
 ] as const
+const CHIP_GROUPS: readonly string[] = ['semua', 'akses', 'alarm', 'peta', 'backup']
 
 // Pilihan filter aksi (Selector di layar sempit): kelompok dulu, lalu aksi spesifik
 const ACTION_OPTIONS = [
@@ -189,6 +195,7 @@ function actionMeta(action: string): { icon: typeof LogIn; label: string; isFail
 
 function matchesActionFilter(action: string, filter: string): boolean {
   if (!filter || filter === 'semua') return true
+  if (filter === 'akses') return kindOf(action) === 'Akses'
   if (filter === 'gagal') return action === 'login.gagal' || action === 'backup.gagal'
   if (filter === 'keamanan') return action === 'login' || action === 'login.gagal' || action === 'logout' || action === 'sandi.ganti'
   if (filter === 'pengguna') return action.startsWith('pengguna.')
@@ -253,29 +260,29 @@ function submitUserForm(e: FormEvent<HTMLFormElement>, onDone: () => void) {
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name
 
-// Tag statis peran: radius 4, tinggi 20, garis, teks sekunder. Netral untuk semua peran (warna hanya untuk status).
+// Tag statis peran (hi-fi .tag.line): radius 4, tinggi 20, garis emphasized, 12/500 sekunder. Netral untuk semua peran.
 function RoleTag({ role, muted }: { role: Role; muted?: boolean }) {
   return (
-    <span className={cn('inline-flex h-5 shrink-0 items-center rounded-chip border border-border-emphasized px-2 text-caption whitespace-nowrap', muted ? 'text-subtle' : 'text-muted')}>
+    <span className={cn('inline-flex h-5 shrink-0 items-center rounded-chip border border-border-emphasized px-2 text-hint font-ctl whitespace-nowrap', muted ? 'text-subtle' : 'text-muted')}>
       {ROLE[role].label}
     </span>
   )
 }
 
-// Tag jenis log (Akses, Alarm, ...): isian muted, radius 4, tinggi 20
+// Tag jenis log (Akses, Alarm, ...): isian muted, radius 4, tinggi 20, 12/500
 function KindTag({ kind }: { kind: Kind }) {
-  return <span className="inline-flex h-5 shrink-0 items-center rounded-chip bg-background-muted px-2 text-caption text-muted whitespace-nowrap">{kind}</span>
+  return <span className="inline-flex h-5 shrink-0 items-center rounded-chip bg-background-muted px-2 text-hint font-ctl text-muted whitespace-nowrap">{kind}</span>
 }
 
-// Tautan teks aksen (Ubah peran, Semua di Log aktivitas): garis bawah saat hover, offset 4
-function TextLink({ children, onClick, href }: { children: ReactNode; onClick?: () => void; href?: string }) {
-  const cls = 'inline-flex items-center gap-1 rounded-chip text-body text-accent cursor-pointer hover:underline underline-offset-4 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+// Tautan teks aksen (Ubah peran, Semua di Log aktivitas): 13 di desktop, garis bawah saat hover, offset 4
+function TextLink({ children, onClick, href, size = 'caption' }: { children: ReactNode; onClick?: () => void; href?: string; size?: 'caption' | 'body' }) {
+  const cls = cn('inline-flex shrink-0 items-center gap-1 rounded-chip text-accent cursor-pointer hover:underline underline-offset-4 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', size === 'body' ? 'text-body' : 'text-caption')
   return href
     ? <a href={href} onClick={(e) => onLinkClick(e)} className={cls}>{children}</a>
     : <button type="button" onClick={onClick} className={cls}>{children}</button>
 }
 
-// Dialog di layar lebar (480, di atas scrim), lembar bawah 85svh di ponsel. Kop: judul 16, keterangan 14, tombol tutup.
+// Dialog di layar lebar (480, di atas scrim, padding 24), lembar bawah 85svh di ponsel. Kop: judul 16/500, keterangan 13, tombol tutup 32.
 function Modal({ label, title, subtitle, isOpen, onOpenChange, children }: {
   label: string
   title: ReactNode
@@ -286,34 +293,34 @@ function Modal({ label, title, subtitle, isOpen, onOpenChange, children }: {
 }) {
   const phone = usePhone()
   const head = (
-    <div className="flex items-start gap-3">
+    <div className="flex items-start gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h2 className="text-title font-title text-fg">{title}</h2>
-        {subtitle && <p className="text-body text-muted">{subtitle}</p>}
+        {subtitle && <p className="text-caption text-muted">{subtitle}</p>}
       </div>
-      {!phone && <IconButton size="md" variant="ghost" label="Tutup" icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={() => onOpenChange(false)} />}
+      {!phone && <IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={() => onOpenChange(false)} />}
     </div>
   )
   if (phone) {
     return (
       <BottomSheet label={label} isOpen={isOpen} onOpenChange={onOpenChange} height="85svh">
-        <div className="flex flex-col gap-6">{head}{children}</div>
+        <div className="flex flex-col gap-4">{head}{children}</div>
       </BottomSheet>
     )
   }
   return (
     <Dialog label={label} isOpen={isOpen} onOpenChange={onOpenChange} width={480}>
-      <div className="flex max-h-svh flex-col gap-6 overflow-y-auto p-8">{head}{children}</div>
+      <div className="flex max-h-svh flex-col gap-5 overflow-y-auto p-6">{head}{children}</div>
     </Dialog>
   )
 }
 
-// Kaki dialog: Batal + aksi utama rata kanan; di ponsel keduanya merentang
+// Kaki dialog: Batal + aksi utama rata kanan, jarak 8; di ponsel keduanya sama lebar (tinggi 48)
 function ModalFooter({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center justify-end gap-3 pt-2 phone:nm-fill-kids">{children}</div>
+  return <div className="flex flex-wrap items-center justify-end gap-2 pt-1 phone:nm-fill-kids">{children}</div>
 }
 
-// Kop isian (label 13/500) dengan catatan kanan opsional ("Bisa diubah nanti")
+// Kop isian (label 13/500) dengan catatan kanan opsional ("Bisa diubah nanti", 13 sekunder)
 function FieldHead({ label, note }: { label: string; note?: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
@@ -323,7 +330,7 @@ function FieldHead({ label, note }: { label: string; note?: string }) {
   )
 }
 
-// Daftar dampak ganti peran: izin yang didapat (+), yang hilang (merah), dan yang tetap tidak bisa (dengan peran yang memilikinya)
+// Daftar dampak ganti peran: izin yang didapat (+ tinta), yang hilang (merah), dan yang tetap tidak bisa (minus abu, peran pemiliknya di kanan)
 function RoleImpact({ from, to, who }: { from: Role; to: Role; who: string }) {
   const has = (r: Role, p: (typeof PERMS)[number]) => p.roles.includes(r)
   const gained = PERMS.filter((p) => has(to, p) && !has(from, p))
@@ -332,31 +339,32 @@ function RoleImpact({ from, to, who }: { from: Role; to: Role; who: string }) {
   const minRole = (p: (typeof PERMS)[number]) => ROLES.find((r) => has(r, p)) ?? 'admin'
   const Item = ({ sign, label, note, tone }: { sign: 'plus' | 'minus' | 'none'; label: string; note?: string; tone?: 'lost' }) => (
     <li className={cn('flex min-h-8 items-center gap-3 text-body', sign === 'none' ? 'text-muted' : tone === 'lost' ? 'text-error' : 'text-fg')}>
-      <span aria-hidden="true" className={cn('flex size-5 shrink-0 items-center justify-center rounded-full', sign === 'plus' && 'bg-ink text-on-ink', sign === 'minus' && 'bg-error-fill text-on-fill', sign === 'none' && 'border border-border-emphasized text-subtle')}>
+      <span aria-hidden="true" className={cn('flex size-5 shrink-0 items-center justify-center rounded-full', sign === 'plus' && 'bg-ink text-on-ink', sign === 'minus' && 'bg-error-fill text-on-fill', sign === 'none' && 'bg-background-muted text-subtle')}>
         {sign === 'plus' ? <Plus aria-hidden="true" size={12} className="shrink-0" /> : <Minus aria-hidden="true" size={12} className="shrink-0" />}
       </span>
       <span className="min-w-0 flex-1">{label}</span>
-      {note && <span className="shrink-0 text-caption text-muted">{note}</span>}
+      {note && <span className="shrink-0 text-hint text-subtle">{note}</span>}
     </li>
   )
-  if (from === to) return <p className="text-body text-muted">Pilih peran lain untuk melihat dampaknya.</p>
+  if (from === to) return <p className="text-caption text-muted">Pilih peran lain untuk melihat dampaknya.</p>
+  const head = 'pb-1 text-hint font-ctl text-muted'
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       {gained.length > 0 && (
-        <section aria-label="Izin baru" className="flex flex-col gap-1">
-          <p className="text-caption font-ctl text-muted">{who} jadi bisa ({gained.length})</p>
+        <section aria-label="Izin baru" className="flex flex-col">
+          <p className={head}>{who} jadi bisa ({gained.length})</p>
           <ul className="flex flex-col">{gained.map((p) => <Item key={p.label} sign="plus" label={p.label} />)}</ul>
         </section>
       )}
       {lost.length > 0 && (
-        <section aria-label="Izin yang hilang" className="flex flex-col gap-1">
-          <p className="text-caption font-ctl text-muted">{who} tidak lagi bisa ({lost.length})</p>
+        <section aria-label="Izin yang hilang" className="flex flex-col">
+          <p className={head}>{who} tidak lagi bisa ({lost.length})</p>
           <ul className="flex flex-col">{lost.map((p) => <Item key={p.label} sign="minus" tone="lost" label={p.label} />)}</ul>
         </section>
       )}
       {still.length > 0 && (
-        <section aria-label="Tetap tidak bisa" className="flex flex-col gap-1">
-          <p className="text-caption font-ctl text-muted">Tetap tidak bisa</p>
+        <section aria-label="Tetap tidak bisa" className="flex flex-col">
+          <p className={head}>Tetap tidak bisa</p>
           <ul className="flex flex-col">{still.map((p) => <Item key={p.label} sign="none" label={p.label} note={ROLE[minRole(p)].label} />)}</ul>
         </section>
       )}
@@ -364,11 +372,11 @@ function RoleImpact({ from, to, who }: { from: Role; to: Role; who: string }) {
   )
 }
 
-// Kotak info netral (bukan status): ikon 16 + teks 13 di atas latar muted, radius 12
+// Kotak info netral (bukan status, hi-fi .ctx): ikon 16 tersier + teks 13 sekunder di atas latar muted, radius 8, padding 12
 function InfoBox({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-start gap-3 rounded-tile bg-background-muted px-4 py-3 text-caption text-muted">
-      <span className="flex h-5 shrink-0 items-center"><CircleAlert aria-hidden="true" size={16} className="shrink-0" /></span>
+    <div className="flex items-start gap-3 rounded-inset bg-background-muted p-3 text-caption text-muted">
+      <span className="flex h-5 shrink-0 items-center text-subtle"><CircleAlert aria-hidden="true" size={16} className="shrink-0" /></span>
       <p className="min-w-0">{children}</p>
     </div>
   )
@@ -376,10 +384,11 @@ function InfoBox({ children }: { children: ReactNode }) {
 
 type ManageDialog = 'peran' | 'sandi' | 'status' | 'hapus' | null
 
-// Kelola satu pengguna: tombol aksi + empat dialog (peran, sandi, status, hapus). Tiap dialog memegang satu form WebMCP;
-// dirender sekali di detail pengguna, jadi tiap form ada paling banyak sekali di DOM.
+// Kelola satu pengguna: empat dialog (peran, sandi, status, hapus); tombol pembukanya ada di kop, kaki, dan menu detail.
+// Tiap dialog memegang satu form WebMCP; dirender sekali di detail pengguna, jadi tiap form ada paling banyak sekali di DOM.
 function UserManage({ u, self, dialog, setDialog, onDone }: { u: AuditUser; self: boolean; dialog: ManageDialog; setDialog: (d: ManageDialog) => void; onDone: () => void }) {
   const phone = usePhone()
+  const btn = phone ? 'lg' : 'md'
   const [picked, setPicked] = useState<Role | null>(null)
   const close = () => { setPicked(null); setDialog(null) }
   const closeDone = () => { close(); onDone() }
@@ -417,37 +426,8 @@ function UserManage({ u, self, dialog, setDialog, onDone }: { u: AuditUser; self
   )
   const who = firstName(u.name)
   const changed = nextRole !== shownRole
-  const open = (d: ManageDialog) => () => setDialog(d)
-
-  const actions = phone ? (
-    <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3">
-        <Button size="md" variant="secondary" label="Reset sandi" icon={<KeyRound aria-hidden="true" size={16} className="shrink-0" />} onClick={open('sandi')} />
-        <Button size="md" variant="secondary" label={u.disabled ? 'Aktifkan' : 'Nonaktifkan'} icon={<UserRound aria-hidden="true" size={16} className="shrink-0" />} isDisabled={self} onClick={open('status')} />
-      </div>
-      <Button size="md" variant="ghost" label="Hapus pengguna" icon={<Trash aria-hidden="true" size={16} className="shrink-0" />} isDisabled={self} onClick={open('hapus')} />
-      {self && <p className="text-caption text-muted">Akun Anda sendiri tidak bisa dinonaktifkan atau dihapus.</p>}
-    </div>
-  ) : (
-    <div className="flex shrink-0 items-center gap-2">
-      <Button size="md" variant="secondary" label="Reset sandi" icon={<KeyRound aria-hidden="true" size={16} className="shrink-0" />} onClick={open('sandi')} />
-      <DropdownMenu
-        alignment="end"
-        button={{ size: 'md', variant: 'secondary', label: `Aksi lain untuk ${u.username}`, icon: <MoreHorizontal aria-hidden="true" size={16} className="shrink-0" />, children: 'Lainnya' }}
-        items={[
-          { id: 'peran', label: 'Ubah peran', icon: <ShieldCheck aria-hidden="true" size={16} className="shrink-0" />, onClick: open('peran') },
-          { id: 'status', label: u.disabled ? 'Aktifkan akun' : 'Nonaktifkan akun', icon: <UserRound aria-hidden="true" size={16} className="shrink-0" />, isDisabled: self, onClick: open('status') },
-          { type: 'divider' },
-          { id: 'hapus', label: 'Hapus pengguna', icon: <Trash aria-hidden="true" size={16} className="shrink-0" />, isDisabled: self, onClick: open('hapus') },
-        ]}
-      />
-    </div>
-  )
-
   return (
     <>
-      {actions}
-
       <Modal
         label={`Ubah peran ${u.username}`}
         title={changed ? `Jadikan ${who} ${ROLE[nextRole].label}?` : `Ubah peran ${who}`}
@@ -455,7 +435,7 @@ function UserManage({ u, self, dialog, setDialog, onDone }: { u: AuditUser; self
         isOpen={dialog === 'peran'}
         onOpenChange={(o) => { if (!o) close() }}
       >
-        <form onSubmit={submitRole} className="flex flex-col gap-6" {...webmcpFormProps({ name: 'admin_set_user_role', description: "Change a user's role (viewer, editor, admin)." })}>
+        <form onSubmit={submitRole} className="flex flex-col gap-5" {...webmcpFormProps({ name: 'admin_set_user_role', description: "Change a user's role (viewer, editor, admin)." })}>
           {hidden('role')}
           <div className="flex flex-col gap-2">
             <FieldHead label="Peran baru" />
@@ -463,16 +443,16 @@ function UserManage({ u, self, dialog, setDialog, onDone }: { u: AuditUser; self
           </div>
           {changed && (
             <div className="flex items-center gap-3" aria-label={`${ROLE[shownRole].label} menjadi ${ROLE[nextRole].label}`}>
-              <span className="inline-flex h-8 items-center rounded-pill border border-border-emphasized px-3 text-body text-fg">{ROLE[shownRole].label}</span>
-              <ArrowRight aria-hidden="true" size={16} className="shrink-0 text-muted" />
-              <span className="inline-flex h-8 items-center rounded-pill bg-ink px-3 text-body text-on-ink">{ROLE[nextRole].label}</span>
+              <span className="inline-flex h-8 items-center rounded-pill border border-border-emphasized px-3 text-caption font-ctl text-muted">{ROLE[shownRole].label}</span>
+              <ArrowRight aria-hidden="true" size={16} className="shrink-0 text-subtle" />
+              <span className="inline-flex h-8 items-center rounded-pill border border-ink bg-ink px-3 text-caption font-ctl text-on-ink">{ROLE[nextRole].label}</span>
             </div>
           )}
           <RoleImpact from={shownRole} to={nextRole} who={who} />
-          <InfoBox>Sesi aktif {who} dimuat ulang dengan izin baru. Perubahan tercatat di Log aktivitas atas nama Anda.</InfoBox>
+          <InfoBox>Berlaku saat {who} memuat ulang halaman. Perubahan tercatat di <span className="font-ctl text-fg">Log aktivitas</span> atas nama Anda.</InfoBox>
           <ModalFooter>
-            <Button size="md" variant="secondary" label="Batal" onClick={close} />
-            <Button type="submit" size="md" variant="primary" label={changed ? `Jadikan ${ROLE[nextRole].label}` : 'Simpan peran'} isDisabled={!changed} />
+            <Button size={btn} variant="secondary" label="Batal" onClick={close} />
+            <Button type="submit" size={btn} variant="primary" label={changed ? `Jadikan ${ROLE[nextRole].label}` : 'Simpan peran'} isDisabled={!changed} />
           </ModalFooter>
         </form>
       </Modal>
@@ -484,12 +464,12 @@ function UserManage({ u, self, dialog, setDialog, onDone }: { u: AuditUser; self
         isOpen={dialog === 'sandi'}
         onOpenChange={(o) => { if (!o) { setPassErr(undefined); close() } }}
       >
-        <form onSubmit={submitReset} className="flex flex-col gap-6" {...webmcpFormProps({ name: 'admin_reset_user_password', description: "Reset a user's password." })}>
+        <form onSubmit={submitReset} className="flex flex-col gap-5" {...webmcpFormProps({ name: 'admin_reset_user_password', description: "Reset a user's password." })}>
           {hidden('pass')}
           <PasswordInput size="md" label="Kata sandi baru" name="pass" description="Minimal 8 karakter." generate autoComplete="new-password" error={passErr} />
           <ModalFooter>
-            <Button size="md" variant="secondary" label="Batal" onClick={close} />
-            <Button type="submit" size="md" variant="primary" label="Reset kata sandi" />
+            <Button size={btn} variant="secondary" label="Batal" onClick={close} />
+            <Button type="submit" size={btn} variant="primary" label="Reset kata sandi" />
           </ModalFooter>
         </form>
       </Modal>
@@ -501,11 +481,11 @@ function UserManage({ u, self, dialog, setDialog, onDone }: { u: AuditUser; self
         isOpen={dialog === 'status'}
         onOpenChange={(o) => { if (!o) close() }}
       >
-        <form onSubmit={submit} className="flex flex-col gap-6" {...webmcpFormProps({ name: 'admin_toggle_user_status', description: 'Enable or disable a user account.' })}>
+        <form onSubmit={submit} className="flex flex-col gap-5" {...webmcpFormProps({ name: 'admin_toggle_user_status', description: 'Enable or disable a user account.' })}>
           {hidden(u.disabled ? 'enable' : 'disable')}
           <ModalFooter>
-            <Button size="md" variant="secondary" label="Batal" onClick={close} />
-            <Button type="submit" size="md" variant={u.disabled ? 'primary' : 'destructive'} label={u.disabled ? 'Aktifkan akun' : 'Nonaktifkan akun'} isDisabled={self} />
+            <Button size={btn} variant="secondary" label="Batal" onClick={close} />
+            <Button type="submit" size={btn} variant={u.disabled ? 'primary' : 'destructive'} label={u.disabled ? 'Aktifkan akun' : 'Nonaktifkan akun'} isDisabled={self} />
           </ModalFooter>
         </form>
       </Modal>
@@ -517,11 +497,11 @@ function UserManage({ u, self, dialog, setDialog, onDone }: { u: AuditUser; self
         isOpen={dialog === 'hapus'}
         onOpenChange={(o) => { if (!o) close() }}
       >
-        <form onSubmit={submit} className="flex flex-col gap-6" {...webmcpFormProps({ name: 'admin_delete_user', description: 'Permanently delete a user account.' })}>
+        <form onSubmit={submit} className="flex flex-col gap-5" {...webmcpFormProps({ name: 'admin_delete_user', description: 'Permanently delete a user account.' })}>
           {hidden('delete')}
           <ModalFooter>
-            <Button size="md" variant="secondary" label="Batal" onClick={close} />
-            <Button type="submit" size="md" variant="destructive" label="Ya, hapus" isDisabled={self} />
+            <Button size={btn} variant="secondary" label="Batal" onClick={close} />
+            <Button type="submit" size={btn} variant="destructive" label="Ya, hapus" isDisabled={self} />
           </ModalFooter>
         </form>
       </Modal>
@@ -560,6 +540,7 @@ function TempPassword({ error }: { error?: string }) {
 
 // Form tambah pengguna (isi dialog/lembar bawah). Username diisi otomatis dari nama sampai diubah manual.
 export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onCancel: () => void; refresh: () => void }) {
+  const phone = usePhone()
   const [name, setName] = useState('')
   const [username, setUsername] = useState('')
   const [errs, setErrs] = useState<UserErrs>({})
@@ -576,7 +557,7 @@ export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onC
   return (
     <form
       onSubmit={onSubmit}
-      className="flex flex-col gap-6"
+      className="flex flex-col gap-5"
       {...webmcpFormProps({ name: 'admin_add_user', description: 'Create a new user account with username, display name, role, and password.' })}
     >
       <input type="hidden" name="op" value="add" />
@@ -594,7 +575,7 @@ export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onC
         size="md"
         htmlName="username"
         value={username}
-        description="Huruf, angka, titik, garis bawah, atau minus. 2 sampai 32 karakter."
+        description="Huruf, angka, titik, garis bawah, atau minus. Tidak bisa diubah setelah dibuat."
         autoComplete="off"
         hasSpellCheck={false}
         startIcon={<span aria-hidden="true" className="text-body text-muted">@</span>}
@@ -607,8 +588,8 @@ export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onC
       </div>
       <TempPassword error={errs.pass} />
       <ModalFooter>
-        <Button size="md" variant="secondary" label="Batal" onClick={onCancel} />
-        <Button type="submit" size="md" variant="primary" label="Tambah pengguna" />
+        <Button size={phone ? 'lg' : 'md'} variant="secondary" label="Batal" onClick={onCancel} />
+        <Button type="submit" size={phone ? 'lg' : 'md'} variant="primary" label={phone ? 'Tambah' : 'Tambah pengguna'} />
       </ModalFooter>
     </form>
   )
@@ -622,7 +603,7 @@ function Sentence({ x, names, actor = true }: { x: AuditEntry; names: Map<string
   const target = x.target ? (names.get(x.target) ?? x.target) : null
   const head = actor ? null : verb.charAt(0).toUpperCase() + verb.slice(1)
   return (
-    <span className="min-w-0 text-body text-fg">
+    <span className="min-w-0 text-fg">
       {actor && <span className="font-ctl">{who}</span>}
       {actor ? ' ' : ''}
       <span className={cn(fail && 'text-error')}>{head ?? verb}</span>
@@ -631,114 +612,169 @@ function Sentence({ x, names, actor = true }: { x: AuditEntry; names: Map<string
   )
 }
 
-// Detail satu pengguna: kop (avatar, nama, peran, aksi), akun, izin, aktivitas terbaru.
+// Fakta akun yang diturunkan dari log audit yang termuat (terbaru dulu): masuk terakhir + IP, asal sandi, dan pembuat akun.
+// Log hanya memuat halaman terbaru; fakta yang tidak ada di sana ditulis "tidak tercatat", bukan ditebak.
+function accountFacts(u: AuditUser, log: LogState) {
+  const items = log.status === 'ready' ? log.items : []
+  const login = items.find((x) => x.action === 'login' && x.user === u.username)
+  // Sandi terakhir: diganti sendiri, direset admin, atau sandi awal dari admin saat akun dibuat (yang terbaru menang)
+  const pass = items.find((x) => (x.action === 'sandi.ganti' && x.user === u.username) || ((x.action === 'pengguna.sandi' || x.action === 'pengguna.tambah') && x.target === u.username))
+  const made = items.find((x) => x.action === 'pengguna.tambah' && x.target === u.username)
+  return { login, pass, made, ready: log.status === 'ready' }
+}
+
+const shortDate = (t: number) => dateTime(t, { day: 'numeric', month: 'short' })
+
+// Detail satu pengguna (hi-fi pengguna-d / pengguna-detail-m): kop (avatar 48, nama 20, peran · ringkas, Reset sandi + menu),
+// Akun (kisi 2 kolom di kartu lebar, baris label-nilai di kartu sempit), Aktivitas terbaru, kaki Nonaktifkan akun.
 // Sesi aktif tidak punya endpoint daftar; yang ada hanya waktu aktivitas terakhir dan jejak audit.
 function UserDetail({ u, self, now, log, names, onDone }: { u: AuditUser; self: boolean; now: number; log: LogState; names: Map<string, string>; onDone: () => void }) {
   const phone = usePhone()
   const [dialog, setDialog] = useState<ManageDialog>(null)
+  const open = (d: ManageDialog) => () => setDialog(d)
   const mine = useMemo(() => (log.status === 'ready' ? log.items.filter((x) => x.user === u.username) : []), [log, u.username])
   const refDate = log.status === 'ready' ? new Date(log.at).toDateString() : ''
-  const recent = mine.slice(0, 8)
+  const recent = mine.slice(0, 5)
+  const facts = accountFacts(u, log)
+  const who = firstName(u.name)
   const roleOp = usePending((s) => s.ops.filter((o) => o.kind === 'peran' && (o.patch as UserPatch).username === u.username).at(-1))
-  const manage = <UserManage u={u} self={self} dialog={dialog} setDialog={setDialog} onDone={onDone} />
-  const cell = 'flex flex-col gap-1 py-3 rule-b phone:flex-row phone:items-center phone:justify-between phone:gap-4 @xl:odd:pr-6 @xl:even:pl-6 @xl:even:rule-l'
-  const dt = 'text-caption text-muted phone:text-body'
-  const dd = 'min-w-0 text-body text-fg wrap-break-word phone:text-right'
+  const off = !!u.disabled
+  // Kartu lebar (>= 36rem): kisi 2 kolom, label 12 di atas nilai 14. Kartu sempit (ponsel): baris 48 label kiri, nilai kanan.
+  const cell = 'flex min-h-12 min-w-0 items-center justify-between gap-4 rule-b @xl:min-h-0 @xl:flex-col @xl:items-stretch @xl:justify-start @xl:gap-0.5 @xl:py-3 @xl:odd:pr-6 @xl:even:pl-6 @xl:even:rule-l'
+  const dt = 'shrink-0 text-body text-muted @xl:text-hint'
+  const dd = 'flex min-w-0 items-center justify-end gap-2 text-right text-body text-fg @xl:justify-start @xl:text-left'
+  const statusTone = off ? 'neutral' : 'success'
+  const menu = (
+    <DropdownMenu
+      alignment="end"
+      button={{ size: 'sm', variant: 'secondary', label: `Aksi lain untuk ${u.username}`, icon: <MoreHorizontal aria-hidden="true" size={16} className="shrink-0" />, children: 'Lainnya' }}
+      items={[
+        { id: 'peran', label: 'Ubah peran', icon: <ShieldCheck aria-hidden="true" size={16} className="shrink-0" />, onClick: open('peran') },
+        { type: 'divider' },
+        { id: 'hapus', label: 'Hapus pengguna', icon: <Trash aria-hidden="true" size={16} className="shrink-0" />, isDisabled: self, onClick: open('hapus') },
+      ]}
+    />
+  )
   return (
-    <div className="@container flex w-full max-w-240 flex-col gap-8 px-split py-4 sm:py-6">
-      <header className="flex flex-wrap items-start gap-4">
+    <div className="@container flex flex-1 flex-col">
+      <header className="flex items-center gap-4 lg:px-6 lg:pt-6">
         <Avatar name={u.name} seed={u.username} size="lg" />
-        <div className="flex min-w-0 grow basis-48 flex-col gap-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <h2 className={cn('min-w-0 text-detail font-title wrap-break-word', u.disabled ? 'text-muted' : 'text-fg')}>{u.name}</h2>
-            {self && <span className="inline-flex h-5 items-center rounded-chip bg-background-muted px-2 text-caption text-muted">Anda</span>}
-            {u.disabled ? <span className="inline-flex h-5 items-center rounded-chip bg-background-muted px-2 text-caption text-muted">Nonaktif</span> : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <h2 className={cn('min-w-0 text-detail font-title wrap-break-word', off ? 'text-muted' : 'text-fg')}>{u.name}</h2>
+            {self && <span className="inline-flex h-5 items-center rounded-chip bg-background-muted px-2 text-hint font-ctl text-muted">Anda</span>}
+            {off ? <span className="inline-flex h-5 items-center rounded-chip bg-background-muted px-2 text-hint font-ctl text-muted">Nonaktif</span> : null}
           </div>
-          <p className="text-body text-muted">{ROLE[u.role].label} · <span className="tabular-nums">@{u.username}</span></p>
+          <p className="text-caption text-muted">{ROLE[u.role].label} · {ROLE_GIST[u.role]}</p>
         </div>
-        {!phone && manage}
+        {!phone && (
+          <div className="flex shrink-0 items-center gap-2">
+            <Button size="sm" variant="secondary" label="Reset sandi" icon={<KeyRound aria-hidden="true" size={16} className="shrink-0" />} onClick={open('sandi')} />
+            {menu}
+          </div>
+        )}
       </header>
 
-      <section aria-labelledby="akun-judul" className="flex flex-col">
-        <h3 id="akun-judul" className="pb-3 text-title font-title text-fg rule-b">Akun</h3>
-        <dl className="grid grid-cols-1 @xl:grid-cols-2">
+      <section aria-labelledby="akun-judul" className="flex flex-col gap-2 pt-6 lg:px-6">
+        <h3 id="akun-judul" className="text-body font-title text-fg">Akun</h3>
+        <dl className="grid grid-cols-1 rule-t @xl:grid-cols-2">
           <div className={cell}>
             <dt className={dt}>Username</dt>
             <dd className={cn(dd, 'tabular-nums slashed-zero')}>@{u.username}</dd>
           </div>
           <div className={cell}>
             <dt className={dt}>Peran</dt>
-            <dd className={cn(dd, 'flex flex-wrap items-center justify-between gap-x-3 phone:justify-end')}>
+            <dd className={cn(dd, 'flex-wrap gap-x-3')}>
               <span>{ROLE[u.role].label}</span>
-              <TextLink onClick={() => setDialog('peran')}>{phone ? 'Ubah' : 'Ubah peran'}</TextLink>
+              <span className="@xl:ml-auto"><TextLink size={phone ? 'body' : 'caption'} onClick={open('peran')}>{phone ? 'Ubah' : 'Ubah peran'}</TextLink></span>
               {roleOp?.status === 'failed' && <span role="alert" className="basis-full text-caption text-error">{roleOp.error}</span>}
             </dd>
           </div>
           <div className={cell}>
             <dt className={dt}>Status</dt>
-            <dd className={cn(dd, 'flex items-center gap-2 phone:justify-end')}>
-              <StatusDot variant={u.disabled ? 'neutral' : 'success'} label={u.disabled ? 'Nonaktif' : 'Aktif'} />
-              <span>{u.disabled ? 'Nonaktif, tidak bisa masuk' : 'Aktif'}</span>
+            <dd className={dd}>
+              <StatusDot variant={statusTone} label={off ? 'Nonaktif' : 'Aktif'} />
+              <span>{off ? 'Nonaktif, tidak bisa masuk' : 'Aktif'}</span>
             </dd>
           </div>
           <div className={cell}>
-            <dt className={dt}>Aktivitas terakhir</dt>
-            <dd className={cn(dd, 'tabular-nums')}>{u.last ? <time dateTime={new Date(u.last).toISOString()} title={dateTime(u.last)}>{relTime(u.last, now)}</time> : 'Belum tercatat'}</dd>
+            <dt className={dt}>Terakhir masuk</dt>
+            <dd className={cn(dd, 'tabular-nums slashed-zero')}>
+              {facts.login ? (
+                <>
+                  <time dateTime={new Date(facts.login.t).toISOString()}>{dateTime(facts.login.t)}</time>
+                  {facts.login.detail && !phone && <span className="text-caption text-muted">{facts.login.detail}</span>}
+                </>
+              ) : u.last ? <time dateTime={new Date(u.last).toISOString()} title={dateTime(u.last)}>{relTime(u.last, now)}</time> : 'Belum masuk'}
+            </dd>
+          </div>
+          <div className={cell}>
+            <dt className={dt}>Sandi</dt>
+            <dd className={cn(dd, 'tabular-nums')}>
+              {!facts.pass ? <span className="text-muted">{facts.ready ? 'Tidak tercatat di log' : 'Memuat…'}</span>
+                : facts.pass.action === 'sandi.ganti' ? <span>Diganti sendiri {shortDate(facts.pass.t)}</span>
+                : <><span>Diatur admin {shortDate(facts.pass.t)}</span>{!phone && <span className="text-muted">· belum diganti</span>}</>}
+            </dd>
           </div>
           <div className={cell}>
             <dt className={dt}>Dibuat</dt>
-            <dd className={cn(dd, 'tabular-nums')}>{dateTime(u.created, { day: 'numeric', month: 'short', year: 'numeric' })}</dd>
+            <dd className={cn(dd, 'tabular-nums')}>
+              {dateTime(u.created, phone ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' })}
+              {facts.made?.user ? ` oleh ${phone ? firstName(names.get(facts.made.user) ?? facts.made.user) : (names.get(facts.made.user) ?? facts.made.user)}` : ''}
+            </dd>
           </div>
         </dl>
       </section>
 
-      <section aria-labelledby="izin-judul" className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <h3 id="izin-judul" className="text-title font-title text-fg">Izin</h3>
-          <p className="text-body text-muted">{ROLE[u.role].desc}</p>
+      {phone ? (
+        <div className="flex flex-col gap-2 pt-6">
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="md" variant="secondary" label="Reset sandi" icon={<KeyRound aria-hidden="true" size={16} className="shrink-0" />} onClick={open('sandi')} />
+            <Button size="md" variant="secondary" label={off ? 'Aktifkan' : 'Nonaktifkan'} icon={<UserRound aria-hidden="true" size={16} className={cn('shrink-0', !off && !self && 'text-error')} />} isDisabled={self} onClick={open('status')} />
+          </div>
+          <Button size="md" variant="ghost" label="Hapus pengguna" icon={<Trash aria-hidden="true" size={16} className="shrink-0" />} isDisabled={self} onClick={open('hapus')} />
+          {self && <p className="text-caption text-muted">Akun Anda sendiri tidak bisa dinonaktifkan atau dihapus.</p>}
         </div>
-        <ul className="grid grid-cols-1 gap-x-6 gap-y-2 @xl:grid-cols-2">
-          {PERMS.map((p) => {
-            const ok = p.roles.includes(u.role)
-            return (
-              <li key={p.label} className={cn('flex items-start gap-3 text-body', ok ? 'text-fg' : 'text-subtle')}>
-                <span className="flex h-5 w-4 shrink-0 items-center">{ok ? <Check aria-hidden="true" size={16} className="shrink-0" /> : <Minus aria-hidden="true" size={16} className="shrink-0" />}</span>
-                <span className="min-w-0">{p.label}<span className="sr-only">{ok ? ' (diizinkan)' : ' (tidak diizinkan)'}</span></span>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+      ) : (
+        <section aria-labelledby="aktivitas-judul" className="flex flex-col gap-2 px-6 pt-6 pb-4 max-lg:px-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <h3 id="aktivitas-judul" className="text-body font-title text-fg">Aktivitas terbaru</h3>
+            <TextLink href={`/akses?tab=log&aktor=${encodeURIComponent(u.username)}`}>Semua di Log aktivitas<ArrowRight aria-hidden="true" size={14} className="shrink-0" /></TextLink>
+          </div>
+          {log.status === 'loading' ? (
+            <ListSkeleton rows={3} label="Memuat aktivitas pengguna" />
+          ) : log.status !== 'ready' ? (
+            <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: log audit tidak tersedia" />} isCompact title="Log audit tidak tersedia" description="Aktivitas pengguna ikut log audit yang belum bisa dimuat. Buka tab Log aktivitas untuk mencoba lagi." />
+          ) : recent.length === 0 ? (
+            <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: belum ada aktivitas" />} isCompact title="Belum ada aktivitas" description={`Tidak ada entri atas nama ${u.username} di ${log.items.length} entri terbaru yang dimuat.`} />
+          ) : (
+            <ul aria-label={`Aktivitas terbaru ${u.username}`} className="fade-in flex flex-col">
+              {recent.map((x, i) => {
+                const Icon = actionMeta(x.action).icon
+                const iso = new Date(x.t).toISOString()
+                return (
+                  <li key={x.seq} className={cn('flex min-h-10 items-center gap-3 text-caption', i > 0 && 'rule-t')}>
+                    <Icon aria-hidden="true" size={16} className="shrink-0 text-subtle" />
+                    <time dateTime={iso} title={iso} className="w-30 shrink-0 text-muted tabular-nums">{fmtAuditTime(x.t, refDate)}</time>
+                    <span className="min-w-0 flex-1 text-caption"><Sentence x={x} names={names} actor={false} /></span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      )}
 
-      <section aria-labelledby="aktivitas-judul" className="flex flex-col">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-3 rule-b">
-          <h3 id="aktivitas-judul" className="text-title font-title text-fg">Aktivitas terbaru</h3>
-          <TextLink href={`/akses?tab=log&aktor=${encodeURIComponent(u.username)}`}>Semua di Log aktivitas<ArrowRight aria-hidden="true" size={16} className="shrink-0" /></TextLink>
+      {!phone && (
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 pr-4 pl-6 text-caption text-muted rule-t max-lg:px-0">
+          <span className="min-w-0">
+            {self ? 'Akun Anda sendiri tidak bisa dinonaktifkan atau dihapus.' : off ? `Akun ${who} tidak bisa masuk. Riwayatnya tetap di log.` : `Menonaktifkan akun menyimpan semua riwayat ${who} di log.`}
+          </span>
+          <Button size="sm" variant="ghost" label={off ? 'Aktifkan akun' : 'Nonaktifkan akun'} icon={<UserRound aria-hidden="true" size={16} className={cn('shrink-0', !off && !self && 'text-error')} />} isDisabled={self} onClick={open('status')} />
         </div>
-        {log.status === 'loading' ? (
-          <div className="pt-3"><ListSkeleton rows={3} label="Memuat aktivitas pengguna" /></div>
-        ) : log.status !== 'ready' ? (
-          <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: log audit tidak tersedia" />} isCompact title="Log audit tidak tersedia" description="Aktivitas pengguna ikut log audit yang belum bisa dimuat. Buka tab Log aktivitas untuk mencoba lagi." />
-        ) : recent.length === 0 ? (
-          <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: belum ada aktivitas" />} isCompact title="Belum ada aktivitas" description={`Tidak ada entri atas nama ${u.username} di ${log.items.length} entri terbaru yang dimuat.`} />
-        ) : (
-          <ul aria-label={`Aktivitas terbaru ${u.username}`} className="fade-in flex flex-col">
-            {recent.map((x) => {
-              const Icon = actionMeta(x.action).icon
-              const iso = new Date(x.t).toISOString()
-              return (
-                <li key={x.seq} className="flex min-h-12 items-start gap-3 py-3 rule-b phone:flex-wrap">
-                  <span className="flex h-5 shrink-0 items-center text-muted"><Icon aria-hidden="true" size={16} className="shrink-0" /></span>
-                  <time dateTime={iso} title={iso} className="w-28 shrink-0 text-body text-muted tabular-nums">{fmtAuditTime(x.t, refDate)}</time>
-                  <Sentence x={x} names={names} actor={false} />
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
+      )}
 
-      {phone && manage}
+      <UserManage u={u} self={self} dialog={dialog} setDialog={setDialog} onDone={onDone} />
     </div>
   )
 }
@@ -785,7 +821,7 @@ const permState = (p: (typeof PERMS)[number], r: Role): 'own' | 'inherit' | 'non
   return below && p.roles.includes(below) ? 'inherit' : 'own'
 }
 
-// Tab Peran: tangga peran (Admin di atas) + matriks izin. Hanya baca; peran seseorang diubah dari tab Pengguna.
+// Tab Peran (hi-fi peran-d / peran-m): tangga peran (Admin di atas) + matriks izin per bagian. Hanya baca; peran seseorang diubah dari tab Pengguna.
 function RolesView({ users, ready, phone }: { users: AuditUser[]; ready: boolean; phone: boolean }) {
   const [sel, setSel] = useState<Role>('editor')
   const ladder = [...ROLES].reverse()
@@ -800,44 +836,52 @@ function RolesView({ users, ready, phone }: { users: AuditUser[]; ready: boolean
         aria-pressed={expandable ? undefined : on}
         aria-expanded={expandable ? on : undefined}
         onClick={() => setSel(r)}
-        className={cn('flex w-full cursor-pointer items-start gap-4 rounded-tile p-4 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', on ? 'bg-background-muted' : 'hover:bg-background-muted')}
+        className={cn('flex w-full cursor-pointer items-start gap-3 rounded-tile p-4 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', !expandable && (on ? 'bg-background-muted' : 'hover:bg-background-muted'))}
       >
-        <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-tile', on ? 'border border-border-emphasized bg-surface' : 'bg-background-muted')}>
+        <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-inset', on ? 'border border-border-emphasized bg-surface' : 'bg-background-muted')}>
           <Icon aria-hidden="true" size={20} className="shrink-0 text-fg" />
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2">
             <span className="text-title font-title text-fg">{ROLE[r].label}</span>
-            {ready && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-background-muted px-2 text-caption text-muted tabular-nums">{m.length}</span>}
+            {ready && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-background-muted px-2 text-hint text-muted tabular-nums">{m.length}</span>}
           </span>
-          <span className="text-body text-muted">{ROLE[r].desc}</span>
+          <span className="text-caption text-muted">{ROLE[r].desc}</span>
           {ready && (
             m.length ? (
               <span className="flex min-w-0 items-center gap-2 pt-2">
-                <span className="flex shrink-0 gap-1">{m.slice(0, 3).map((x) => <Avatar key={x.id} name={x.name} seed={x.username} size="sm" />)}</span>
-                <span className="truncate text-caption text-muted">{m.slice(0, 3).map((x) => x.name).join(', ')}{m.length > 3 ? ` +${m.length - 3}` : ''}</span>
+                <span className="flex shrink-0 gap-1">{m.slice(0, phone ? 5 : 3).map((x) => <Avatar key={x.id} name={x.name} seed={x.username} size="sm" />)}</span>
+                {phone
+                  ? m.length > 5 && <span className="text-hint text-muted tabular-nums">+{m.length - 5}</span>
+                  : <span className="truncate text-hint text-muted">{m.slice(0, 3).map((x) => x.name).join(', ')}{m.length > 3 ? ` +${m.length - 3}` : ''}</span>}
               </span>
-            ) : <span className="pt-2 text-caption text-muted">Belum ada akun</span>
+            ) : <span className="pt-2 text-hint text-muted">Belum ada akun</span>
           )}
         </span>
-        {expandable && <ChevronDown aria-hidden="true" size={16} className={cn('mt-1 shrink-0 text-muted transition-transform motion-reduce:transition-none', on && 'rotate-180')} />}
+        {expandable && <ChevronDown aria-hidden="true" size={16} className={cn('mt-2 shrink-0 text-subtle transition-transform motion-reduce:transition-none', on && 'rotate-180')} />}
       </button>
     )
   }
+  const lockNote = (
+    <p className="flex items-start gap-2 rounded-inset bg-background-muted p-3 text-caption text-muted">
+      <span className="flex h-5 shrink-0 items-center"><Lock aria-hidden="true" size={16} className="shrink-0" /></span>
+      Tiga peran ini tetap. Ubah peran seseorang dari tab Pengguna.
+    </p>
+  )
 
   if (phone) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
         {ladder.map((r) => {
           const below = ROLES[ROLES.indexOf(r) - 1]
           const own = ownPerms(r)
           const inherited = below ? PERMS.filter((p) => p.roles.includes(below)).length : 0
           return (
-            <section key={r} aria-labelledby={`peran-${r}`} className="overflow-hidden rounded-card border border-hairline bg-surface">
+            <section key={r} aria-labelledby={`peran-${r}`} className="rounded-card border border-hairline bg-surface">
               <h2 id={`peran-${r}`} className="sr-only">{ROLE[r].label}</h2>
               {roleCard(r, true)}
               {sel === r && (
-                <ul className="flex flex-col gap-3 p-4 rule-t">
+                <ul className="flex flex-col gap-3 px-4 py-3 rule-t">
                   {own.map((p) => <li key={p.label} className="flex items-center gap-3 text-body text-fg"><PermMark state="own" />{p.label}</li>)}
                   {inherited > 0 && below && <li className="flex items-center gap-3 text-body text-muted"><PermMark state="inherit" />Plus {inherited} izin dari {ROLE[below].label}</li>}
                 </ul>
@@ -845,14 +889,16 @@ function RolesView({ users, ready, phone }: { users: AuditUser[]; ready: boolean
             </section>
           )
         })}
-        <p className="flex items-start gap-3 rounded-tile bg-background-muted px-4 py-3 text-caption text-muted"><span className="flex h-5 shrink-0 items-center"><Lock aria-hidden="true" size={16} className="shrink-0" /></span>Tiga peran ini tetap. Ubah peran seseorang dari tab Pengguna.</p>
+        {lockNote}
       </div>
     )
   }
 
+  // Kolom Bagian hanya ditulis di baris pertama tiap kelompok izin
+  const rows = PERMS.map((p, i) => ({ p, group: permGroup(p.label), first: i === 0 || permGroup(PERMS[i - 1]!.label) !== permGroup(p.label) }))
   return (
-    <div className="grid gap-6 @4xl:grid-cols-5">
-      <div className="flex flex-col rounded-card border border-hairline bg-surface p-2 @4xl:col-span-2">
+    <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start">
+      <div className="flex flex-col gap-0 rounded-card border border-hairline bg-surface p-2 @4xl:w-94 @4xl:shrink-0">
         {ladder.map((r, i) => {
           const below = ladder[i + 1]
           return (
@@ -860,43 +906,45 @@ function RolesView({ users, ready, phone }: { users: AuditUser[]; ready: boolean
               <h2 id={`peran-${r}`} className="sr-only">{ROLE[r].label}</h2>
               {roleCard(r, false)}
               {below && (
-                <p className="ml-8 flex h-10 items-center gap-2 pl-6 text-caption text-muted rule-l">
+                <p className="ml-8 flex h-8 items-center gap-1 pl-5 text-hint text-muted rule-l">
                   <span className="font-ctl text-fg tabular-nums">+ {ownPerms(r).length} izin</span> dari {ROLE[below].label}
                 </p>
               )}
             </section>
           )
         })}
-        <p className="m-2 mt-4 flex items-start gap-3 rounded-tile bg-background-muted px-4 py-3 text-caption text-muted"><span className="flex h-5 shrink-0 items-center"><Lock aria-hidden="true" size={16} className="shrink-0" /></span>Tiga peran ini tetap. Ubah peran seseorang dari tab Pengguna.</p>
+        <div className="p-2 pt-4">{lockNote}</div>
       </div>
 
-      <section aria-labelledby="matriks-judul" className="flex min-w-0 flex-col overflow-hidden rounded-card border border-hairline bg-surface @4xl:col-span-3">
-        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 p-6 rule-b">
-          <div className="flex min-w-0 flex-col gap-1">
+      <section aria-labelledby="matriks-judul" className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-card border border-hairline bg-surface">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 px-6 pt-5 pb-4">
+          <div className="flex min-w-0 flex-col gap-0.5">
             <h2 id="matriks-judul" className="text-title font-title text-fg">Izin per peran</h2>
-            <p className="text-body text-muted">Tiap peran mencakup semua izin peran di bawahnya.</p>
+            <p className="text-caption text-muted">Tiap peran mencakup semua izin peran di bawahnya.</p>
           </div>
-          <div aria-hidden="true" className="flex flex-wrap items-center gap-4 text-caption text-muted">
+          <div aria-hidden="true" className="flex flex-wrap items-center gap-4 text-hint text-muted">
             <span className="flex items-center gap-2"><PermMark state="own" />Mulai di peran ini</span>
             <span className="flex items-center gap-2"><PermMark state="inherit" />Ikut dari bawah</span>
           </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-body">
+          <table className="w-full border-collapse text-caption">
             <thead>
-              <tr className="h-10 text-left text-caption text-muted">
-                <th scope="col" className="px-6 font-ctl">Izin</th>
+              <tr className="h-10 text-left text-hint text-muted rule-t rule-b">
+                <th scope="col" className="w-30 pl-6 font-ctl">Bagian</th>
+                <th scope="col" className="px-2 font-ctl">Izin</th>
                 {ROLES.map((r) => (
-                  <th key={r} scope="col" className={cn('w-24 px-2 text-center font-ctl', sel === r && 'bg-surface-accent text-fg')}>
+                  <th key={r} scope="col" className={cn('w-28 px-2 text-center font-ctl', sel === r && 'bg-surface-accent text-fg')}>
                     <button type="button" aria-pressed={sel === r} onClick={() => setSel(r)} className="cursor-pointer rounded-chip px-2 py-1 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{ROLE[r].label}</button>
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {PERMS.map((p) => (
-                <tr key={p.label} className="h-13 rule-t">
-                  <th scope="row" className="px-6 text-left font-body text-fg">{p.label}</th>
+              {rows.map(({ p, group, first }, i) => (
+                <tr key={p.label} className={cn('h-10', i < rows.length - 1 && 'rule-b')}>
+                  <td className="pl-6 text-muted">{first ? group : ''}</td>
+                  <th scope="row" className="px-2 text-left font-body text-fg">{p.label}</th>
                   {ROLES.map((r) => (
                     <td key={r} className={cn('px-2 text-center', sel === r && 'bg-surface-accent')}><PermMark state={permState(p, r)} /></td>
                   ))}
@@ -910,7 +958,7 @@ function RolesView({ users, ready, phone }: { users: AuditUser[]; ready: boolean
   )
 }
 
-// Chip filter kapsul 32: terpilih = latar aksen tipis + centang, jumlah sebagai teks di dalam chip
+// Chip filter kapsul 32 (hi-fi log-d): terpilih = latar aksen tipis, jumlah tersier di dalam chip
 function FilterChip({ selected, label, count, onClick }: { selected: boolean; label: string; count?: number; onClick: () => void }) {
   return (
     <button
@@ -919,13 +967,12 @@ function FilterChip({ selected, label, count, onClick }: { selected: boolean; la
       aria-checked={selected}
       onClick={onClick}
       className={cn(
-        'inline-flex h-8 coarse:h-11 shrink-0 cursor-pointer items-center gap-1 rounded-pill border px-3 text-body whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+        'inline-flex h-8 coarse:h-11 shrink-0 cursor-pointer items-center gap-1 rounded-pill border px-3 text-caption font-ctl whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         selected ? 'border-surface-accent bg-surface-accent text-accent' : 'border-border-emphasized bg-surface text-fg hover:bg-background-muted',
       )}
     >
-      {selected && <Check aria-hidden="true" size={16} className="shrink-0" />}
       {label}
-      {count !== undefined && <span className={cn('tabular-nums', selected ? 'text-accent' : 'text-muted')}>{count}</span>}
+      {count !== undefined && <span className={cn('font-body tabular-nums', selected ? 'text-accent' : 'text-subtle')}>{count}</span>}
     </button>
   )
 }
@@ -1133,9 +1180,12 @@ export default function Access({ user }: { user?: string }) {
   }
 
   // Pengguna: seleksi di URL (/akses/:username); pencarian dan filter peran lokal. Tombol Tambah membuka dialog.
+  // Layar lebar tanpa :username: pengguna pertama tampil di detail (hanya tampilan; URL tetap /akses).
   const search = useRoute((s) => s.search)
   const onUsers = tab === 'pengguna'
   const selUser = user ? users.find((u) => u.username === user) : undefined
+  const shownName = user ?? (phone ? undefined : filteredUsers[0]?.username)
+  const shownUser = selUser ?? (user ? undefined : filteredUsers[0])
   const showDetail = onUsers && !!user
   const closeDetail = () => {
     if (user) navigate(`/akses${search}`)
@@ -1146,7 +1196,7 @@ export default function Access({ user }: { user?: string }) {
   const ids = useMemo(() => filteredUsers.map((u) => u.username), [filteredUsers])
   const nav = useSplitNav({
     ids,
-    selectedId: onUsers ? (user ?? null) : null,
+    selectedId: onUsers ? (shownName ?? null) : null,
     onSelect: (name) => navigate(hrefOf(name), { replace: true }),
     onOpen: (name) => navigate(hrefOf(name)),
     onClear: closeDetail,
@@ -1159,11 +1209,11 @@ export default function Access({ user }: { user?: string }) {
   // Pilihan filter peran: jumlah per peran ikut di label setelah daftar termuat (bukan saat memuat)
   const roleLabel = (r: Role) => (usersState.status === 'ready' ? `${ROLE[r].label} (${users.filter((u) => u.role === r).length})` : ROLE[r].label)
   const usersHeader = (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 pb-2 lg:p-4 lg:rule-b">
       <div className="min-w-0 flex-1">
         <TextInput
           type="search"
-          size="md"
+          size={phone ? 'lg' : 'sm'}
           label="Cari nama atau username"
           isLabelHidden
           placeholder="Cari nama atau username"
@@ -1178,7 +1228,7 @@ export default function Access({ user }: { user?: string }) {
         <Selector
           label="Filter peran pengguna"
           isLabelHidden
-          size="md"
+          size="sm"
           value={userRole}
           onChange={(v) => setUserRole((v || 'semua') as 'semua' | Role)}
           options={[{ value: 'semua', label: 'Semua peran' }, ...[...ROLES].reverse().map((r) => ({ value: r, label: roleLabel(r) }))]}
@@ -1194,15 +1244,15 @@ export default function Access({ user }: { user?: string }) {
         loading={usersState.status === 'loading'}
         error={usersState.status === 'error' ? 'Server tidak merespons /api/audit/users. Log aktivitas tetap dapat dibuka' : null}
         onRetry={retryUsers}
-        className="px-split py-3"
+        className="py-3 lg:px-5"
         skeleton={<ListSkeleton label="Memuat daftar pengguna…" />}
       />
     ) : usersState.status === 'denied' ? (
-      <div className="px-split py-3">
+      <div className="py-3 lg:px-5">
         <EmptyState isCompact icon={<EmptyFigure name="Padlock" label="Padlock: khusus admin" />} title="Daftar pengguna khusus admin" description="Akun Anda tidak memiliki izin untuk membaca daftar pengguna." />
       </div>
     ) : filteredUsers.length === 0 ? (
-      <div className="px-split py-3">
+      <div className="py-3 lg:px-5">
         <EmptyState icon={users.length ? <EmptyFigure name="Sieve" label="Sieve: filter tanpa hasil" /> : <EmptyFigure name="Lockers" label="Lockers: belum ada pengguna" />}
           isCompact
           title={users.length ? 'Pengguna tidak ditemukan' : 'Belum ada pengguna'}
@@ -1211,42 +1261,63 @@ export default function Access({ user }: { user?: string }) {
         />
       </div>
     ) : (
-      <div ref={listRef} role="listbox" aria-label="Daftar pengguna" onKeyDown={nav.onKeyDown} className="fade-in">
-        {filteredUsers.map((u) => {
+      // Baris = tautan sungguhan berperan option (bisa dibuka di tab baru); tabindex bergulir dari useSplitNav.
+      // Terpilih (layar lebar) = isi nav + batang tinta 3 px di kiri; akun nonaktif = teks dan avatar redup.
+      <div ref={listRef} role="listbox" aria-label="Daftar pengguna" onKeyDown={nav.onKeyDown} className="fade-in flex flex-col">
+        {filteredUsers.map((u, i) => {
           const op = userOp(u.username)
           const off = !!u.disabled
+          const on = u.username === shownName
           return (
-            <SplitOption key={u.username} id={u.username} href={hrefOf(u.username)} selected={u.username === user} tabbable={u.username === nav.tabbableId} pending={op?.status} twoLine lead="3rem">
-              <ListRow
-                as="span"
-                leadWidth="2.25rem"
-                lead={<Avatar name={u.name} seed={u.username} size="md" className={cn(off && 'opacity-40')} />}
-                titleText={u.name}
-                title={
-                  <span className="flex min-w-0 items-baseline gap-2">
-                    <span className={cn('truncate', off && 'text-subtle')}>{u.name}</span>
-                    {u.username === myUsername && <span className="shrink-0 text-muted">Anda</span>}
-                  </span>
-                }
-                meta={
-                  <>
-                    <Meta className={cn('tabular-nums', off && 'text-subtle')} items={[`@${u.username}`]} />
-                    {op?.status === 'failed' && <span role="alert" className="text-caption text-error">{op.error}</span>}
-                  </>
-                }
-                trail={<RoleTag role={u.role} muted={off} />}
-                trailSub={<span className={cn('tabular-nums', off && 'text-subtle')}>{off ? 'Nonaktif' : u.last ? relTime(u.last, usersAt) : 'Belum masuk'}</span>}
-              />
-            </SplitOption>
+            <a
+              key={u.username}
+              data-id={u.username}
+              data-pending={op?.status}
+              href={hrefOf(u.username)}
+              role="option"
+              aria-selected={on}
+              tabIndex={u.username === nav.tabbableId ? 0 : -1}
+              onClick={(e) => onLinkClick(e)}
+              className={cn(
+                'relative flex min-h-16 items-center gap-3 py-3 text-fg no-underline outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent lg:pr-4 lg:pl-5',
+                i < filteredUsers.length - 1 && 'rule-b',
+                on ? 'lg:bg-nav-ind' : 'hover:bg-background-muted',
+              )}
+            >
+              {on && <span aria-hidden="true" className="absolute top-3 bottom-3 left-0 hidden w-0.75 rounded-full bg-ink lg:block" />}
+              <Avatar name={u.name} seed={u.username} size="md" className={cn(off && 'opacity-40')} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="flex min-w-0 items-baseline gap-2 text-body">
+                  <span className={cn('truncate font-ctl', off ? 'text-subtle' : 'text-fg')}>{u.name}</span>
+                  {u.username === myUsername && <span className="shrink-0 text-subtle">Anda</span>}
+                </span>
+                <span className={cn('truncate text-hint tabular-nums', off ? 'text-subtle' : 'text-muted')}>@{u.username}</span>
+                {op?.status === 'failed' && <span role="alert" className="text-caption text-error">{op.error}</span>}
+              </span>
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <RoleTag role={u.role} muted={off} />
+                <span className={cn('text-hint tabular-nums', off ? 'text-subtle' : 'text-muted')}>{off ? 'Nonaktif' : u.last ? relTime(u.last, usersAt) : 'Belum masuk'}</span>
+              </span>
+              <ChevronRight aria-hidden="true" size={20} className="shrink-0 text-subtle lg:hidden" />
+            </a>
           )
         })}
       </div>
     )
 
-  const usersDetail = selUser ? (
-    <UserDetail key={selUser.username} u={selUser} self={selUser.username === myUsername} now={usersAt} log={logState} names={names} onDone={retryUsers} />
+  const ready = usersState.status === 'ready'
+  const active = users.filter((u) => !u.disabled)
+  const neverIn = active.filter((u) => !u.last).length
+  const usersFoot = ready && users.length > 0 && (
+    <p className="hidden px-5 py-3 text-caption text-muted tabular-nums rule-t lg:block">
+      Aktif <span className="font-ctl text-fg">{active.length - neverIn}</span> · belum masuk <span className="font-ctl text-fg">{neverIn}</span> · nonaktif <span className="font-ctl text-fg">{users.length - active.length}</span>
+    </p>
+  )
+
+  const usersDetail = shownUser ? (
+    <UserDetail key={shownUser.username} u={shownUser} self={shownUser.username === myUsername} now={usersAt} log={logState} names={names} onDone={retryUsers} />
   ) : user ? (
-    <div className="w-full max-w-240 px-split py-4 sm:py-6">
+    <div className="lg:p-6">
       {usersState.status === 'ready' ? (
         <EmptyState icon={<EmptyFigure name="Query" label="Query: pengguna tidak ditemukan" page />}
           title="Pengguna tidak ditemukan"
@@ -1259,14 +1330,34 @@ export default function Access({ user }: { user?: string }) {
         <EmptyState icon={<EmptyFigure name="Query" label="Query: detail tidak tersedia" />} isCompact title="Detail tidak tersedia" description="Daftar pengguna belum bisa dimuat. Kembali ke daftar untuk mencoba lagi." />
       )}
     </div>
+  ) : usersState.status === 'loading' ? (
+    <div className="p-6"><ListSkeleton rows={4} label="Memuat detail pengguna" /></div>
   ) : (
-    <SplitEmpty figure="Lockers" label="Loker akun" title="Pilih pengguna" description="Pilih akun di daftar untuk melihat peran, izin, aktivitas, dan mengelolanya." />
+    <SplitEmpty figure="Lockers" label="Loker akun" title="Pilih pengguna" description="Pilih akun di daftar untuk melihat peran, aktivitas, dan mengelolanya." />
   )
 
-  const ready = usersState.status === 'ready'
   const meta = phone
-    ? (tab === 'log' && logState.status === 'ready' ? `${filteredLog.length} kejadian dalam ${RANGE_LABEL[hari]}` : ready ? `${users.length} pengguna · ${ROLES.length} peran` : `${ROLES.length} peran`)
-    : [ready && `${users.length} pengguna`, `${ROLES.length} peran`, 'hanya Admin yang bisa mengubah akses'].filter(Boolean).join(' · ')
+    ? tab === 'log'
+      ? (logState.status === 'ready' ? `${filteredLog.length} kejadian dalam ${RANGE_LABEL[hari]}` : 'Log aktivitas pengguna')
+      : tab === 'peran'
+        ? `${ROLES.length} peran · tiap peran mencakup yang di bawahnya`
+        : ready ? `${users.length} pengguna · ${ROLES.length} peran` : `${ROLES.length} peran`
+    : [CAMPUS.short, ready && `${users.length} pengguna`, `${ROLES.length} peran`, 'hanya Admin yang bisa mengubah akses'].filter(Boolean).join(' · ')
+
+  // Tombol utama selalu tampil, juga di ponsel (sebaris dengan judul) dan saat daftar dimuat (M8); hanya hilang bila akun tidak berhak
+  const addButton = usersState.status !== 'denied' && (
+    <Button
+      size="md"
+      variant="primary"
+      className="shrink-0"
+      label={phone ? 'Tambah' : 'Tambah pengguna'}
+      icon={<UserPlus aria-hidden="true" size={16} className="shrink-0" />}
+      isDisabled={usersState.status !== 'ready'}
+      aria-haspopup="dialog"
+      aria-expanded={adding}
+      onClick={() => setAdding(true)}
+    />
+  )
 
   const exportButton = (
     <Button
@@ -1280,56 +1371,61 @@ export default function Access({ user }: { user?: string }) {
     />
   )
 
-  const logToolbar = (
-    <div className="flex flex-col gap-3 p-4 rule-b">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 grow basis-64">
-          <TextInput
-            type="search"
-            label="Cari log audit"
-            isLabelHidden
-            size="md"
-            placeholder="Cari pengguna, aksi, atau objek"
-            value={cari}
-            onChange={setCari}
-            hasClear
-            startIcon={<Search aria-hidden="true" size={16} className="text-muted" />}
-          />
+  // Bilah log (hi-fi log-d): cari 320, chip jenis, rentang; di ponsel dua pilihan (jenis, rentang) tanpa cari dan ekspor.
+  const logToolbar = phone ? (
+    <div className="flex flex-col gap-2 pb-2">
+      <div className="grid grid-cols-2 gap-2">
+        <Selector label="Jenis aksi" isLabelHidden size="md" value={aksi} onChange={(v) => setAksi(v ?? 'semua')} options={ACTION_OPTIONS} hasSearch searchPlaceholder="Cari aksi…" width="100%" />
+        <Selector label="Rentang waktu" isLabelHidden size="md" value={hari} onChange={(v) => setHari((v || '30') as Range)} options={RANGES.map((r) => ({ value: r, label: RANGE_LABEL[r] }))} width="100%" />
+      </div>
+      {(aktor || cari) && (
+        <div className="flex items-center justify-between gap-2 text-caption text-muted">
+          <span className="min-w-0 truncate">{[aktor && `Aktor ${names.get(aktor) ?? aktor}`, cari && `Cari "${cari}"`].filter(Boolean).join(' · ')}</span>
+          <Button size="sm" variant="ghost" label="Reset" icon={<RotateCcw aria-hidden="true" size={16} className="shrink-0" />} onClick={resetAuditFilters} />
         </div>
+      )}
+    </div>
+  ) : (
+    <div className="flex flex-wrap items-center gap-2 py-4 pr-4 pl-6 rule-b">
+      <div className="w-80 max-w-full min-w-0">
+        <TextInput
+          type="search"
+          label="Cari log audit"
+          isLabelHidden
+          size="sm"
+          placeholder="Cari pengguna, aksi, atau objek"
+          value={cari}
+          onChange={setCari}
+          hasClear
+          startIcon={<Search aria-hidden="true" size={16} className="text-muted" />}
+        />
+      </div>
+      <div role="radiogroup" aria-label="Jenis aksi" className="flex flex-wrap items-center gap-2">
+        {ACTION_GROUPS.filter((g) => CHIP_GROUPS.includes(g.value)).map((g) => (
+          <FilterChip key={g.value} selected={aksi === g.value} label={g.chip} count={g.value === 'semua' ? undefined : groupCount(g.value)} onClick={() => setAksi(g.value)} />
+        ))}
+        {!CHIP_GROUPS.includes(aksi) && (
+          <FilterChip selected label={ACTION_GROUPS.find((g) => g.value === aksi)?.chip ?? ACTION[aksi] ?? aksi} count={filteredLog.length} onClick={() => setAksi('semua')} />
+        )}
+      </div>
+      <div className="ml-auto flex flex-wrap items-center gap-2">
         <Selector
           label="Aktor"
           isLabelHidden
-          size="md"
+          size="sm"
           value={aktor}
           onChange={(v) => setAktor(v ?? '')}
           options={[{ value: '', label: 'Semua aktor' }, ...actorOptions.map((a) => ({ value: a, label: names.get(a) ? `${names.get(a)} (@${a})` : a }))]}
           hasSearch
           searchPlaceholder="Cari aktor…"
         />
-        {phone ? (
-          <div className="grid w-full grid-cols-2 gap-3">
-            <Selector label="Jenis aksi" isLabelHidden size="md" value={aksi} onChange={(v) => setAksi(v ?? 'semua')} options={ACTION_OPTIONS} hasSearch searchPlaceholder="Cari aksi…" width="100%" />
-            <Selector label="Rentang waktu" isLabelHidden size="md" value={hari} onChange={(v) => setHari((v || '30') as Range)} options={RANGES.map((r) => ({ value: r, label: RANGE_LABEL[r] }))} width="100%" />
-          </div>
-        ) : (
-          <SegmentedControl size="md" label="Rentang waktu" value={hari} onChange={(v) => setHari(v as Range)}>
-            {RANGES.map((r) => <SegmentedControlItem key={r} value={r} label={RANGE_LABEL[r]} />)}
-          </SegmentedControl>
-        )}
+        <SegmentedControl size="sm" label="Rentang waktu" value={hari} onChange={(v) => setHari(v as Range)}>
+          {RANGES.map((r) => <SegmentedControlItem key={r} value={r} label={RANGE_LABEL[r]} />)}
+        </SegmentedControl>
         {hasAuditFilter && (
-          <Button size="md" variant="ghost" label="Reset" icon={<RotateCcw aria-hidden="true" size={16} className="shrink-0" />} onClick={resetAuditFilters} />
+          <Button size="sm" variant="ghost" label="Reset" icon={<RotateCcw aria-hidden="true" size={16} className="shrink-0" />} onClick={resetAuditFilters} />
         )}
       </div>
-      {!phone && (
-        <div role="radiogroup" aria-label="Jenis aksi" className="flex flex-wrap gap-2">
-          {ACTION_GROUPS.map((g) => (
-            <FilterChip key={g.value} selected={aksi === g.value} label={g.chip} count={g.value === 'semua' ? undefined : groupCount(g.value)} onClick={() => setAksi(g.value)} />
-          ))}
-          {!ACTION_GROUPS.some((g) => g.value === aksi) && (
-            <FilterChip selected label={ACTION[aksi] ?? aksi} count={filteredLog.length} onClick={() => setAksi('semua')} />
-          )}
-        </div>
-      )}
     </div>
   )
 
@@ -1377,8 +1473,8 @@ export default function Access({ user }: { user?: string }) {
         ) : (
           <div className="fade-in">
             {!phone && (
-              <div aria-hidden="true" className="flex h-10 items-center gap-4 px-6 text-caption text-muted rule-b">
-                <span className="w-16 shrink-0">Waktu</span>
+              <div aria-hidden="true" className="flex h-10 items-center gap-4 pr-4 pl-6 text-hint font-ctl text-muted rule-b">
+                <span className="w-14 shrink-0">Waktu</span>
                 <span className="flex-1">Kejadian</span>
                 <span className="w-24 shrink-0">Jenis</span>
                 <span className="w-4 shrink-0" />
@@ -1386,7 +1482,7 @@ export default function Access({ user }: { user?: string }) {
             )}
             {days.map((d) => (
               <section key={d.key} aria-label={d.label}>
-                <h3 className={cn('flex h-10 items-center text-caption text-muted', phone ? 'pt-2' : 'bg-background-muted px-6 rule-b')}>{d.label}</h3>
+                <h3 className={cn('flex items-center text-hint font-ctl text-muted', phone ? 'pt-4 pb-1' : 'h-8 bg-background-muted px-6 rule-b')}>{d.label}</h3>
                 <ul aria-label={`Log audit ${d.label}`} className="flex flex-col">
                   {d.items.map((x) => {
                     const open = openSeq === x.seq
@@ -1394,26 +1490,26 @@ export default function Access({ user }: { user?: string }) {
                     const kind = kindOf(x.action)
                     const actorName = x.user ?? 'sistem'
                     return (
-                      <li key={x.seq} className={cn('rule-b', open && 'bg-background-muted')}>
+                      <li key={x.seq} className={cn('rule-b', open && 'bg-nav-ind')}>
                         <button
                           type="button"
                           aria-expanded={open}
                           aria-controls={`log-${x.seq}`}
                           onClick={() => setOpenSeq(open ? null : x.seq)}
-                          className={cn('flex w-full cursor-pointer gap-4 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent', phone ? 'items-start py-4' : 'min-h-13 items-center px-6 py-3', !open && 'hover:bg-background-muted')}
+                          className={cn('flex w-full cursor-pointer gap-4 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent', phone ? 'items-start gap-3 py-3' : 'min-h-12 items-center py-2 pr-4 pl-6', !open && 'hover:bg-background-muted')}
                         >
-                          {!phone && <time dateTime={iso} title={iso} className="w-16 shrink-0 text-body text-muted tabular-nums">{time(x.t)}</time>}
-                          {x.user ? <Avatar name={names.get(actorName) ?? actorName} size={phone ? 'md' : 'sm'} /> : <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-avatar-fill text-muted', phone ? 'size-9' : 'size-6')}><History aria-hidden="true" size={14} className="shrink-0" /></span>}
-                          <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          {!phone && <time dateTime={iso} title={iso} className="w-14 shrink-0 text-caption text-muted tabular-nums">{time(x.t)}</time>}
+                          {x.user ? <Avatar name={names.get(actorName) ?? actorName} size={phone ? 'md' : 'sm'} /> : <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-avatar-fill text-muted', phone ? 'size-8' : 'size-6')}><History aria-hidden="true" size={14} className="shrink-0" /></span>}
+                          <span className={cn('flex min-w-0 flex-1 flex-col gap-0.5', phone ? 'text-body' : 'text-caption')}>
                             <Sentence x={x} names={names} />
-                            {phone && <span className="text-caption text-muted tabular-nums">{time(x.t)} · {kind}</span>}
+                            {phone && <span className="text-hint text-muted tabular-nums">{time(x.t)} · {kind}</span>}
                           </span>
                           {!phone && <span className="w-24 shrink-0"><KindTag kind={kind} /></span>}
-                          <ChevronDown aria-hidden="true" size={16} className={cn('shrink-0 text-muted transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
+                          {!phone && <ChevronDown aria-hidden="true" size={16} className={cn('shrink-0 text-subtle transition-transform motion-reduce:transition-none', open && 'rotate-180')} />}
                         </button>
                         {open && (
-                          <div id={`log-${x.seq}`} className={cn('pb-4', !phone && 'pl-26 pr-12')}>
-                            <dl className="grid grid-cols-1 gap-x-6 gap-y-2 rounded-tile border border-hairline bg-surface p-4 text-body sm:grid-cols-4">
+                          <div id={`log-${x.seq}`} className={cn('pb-3', !phone && 'ml-24 pr-6')}>
+                            <dl className="grid max-w-180 grid-cols-1 gap-x-4 gap-y-1 rounded-tile border border-hairline bg-surface px-4 py-3 text-caption sm:grid-cols-4">
                               <dt className="text-muted">Aksi</dt>
                               <dd className="text-fg sm:col-span-3">{ACTION[x.action] ?? x.action} <span className="text-muted">({x.action})</span></dd>
                               <dt className="text-muted">Aktor</dt>
@@ -1440,29 +1536,18 @@ export default function Access({ user }: { user?: string }) {
       </>
     )
 
+  // Kartu panel (layar lebar): sudut kartu, garis rambut, isi permukaan. Di bawah lg isi menempel ke halaman tanpa bingkai.
+  const PANEL = 'lg:rounded-card lg:border lg:border-hairline lg:bg-surface'
+
   return (
     <Shell crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Akses', href: user ? `/akses${search}` : undefined }, ...(user && onUsers ? [{ label: selUser?.name ?? user }] : [])]} bleed="split">
-      <div className="flex min-h-0 flex-col lg:h-full">
-        {/* Di layar sempit, saat detail pengguna terbuka, kop disembunyikan supaya detail (dengan tombol kembali) memenuhi layar */}
-        <SplitBand hideNarrow={showDetail}>
-          <PageHeader
-            title="Akses"
-            subtitle={<span className="tabular-nums">{meta}</span>}
-            // Tombol utama selalu tampil, juga di mobile dan saat daftar dimuat (M8); hanya hilang bila akun tidak berhak
-            actions={usersState.status !== 'denied' && (
-              <Button
-                size="md"
-                variant="primary"
-                className="phone:min-h-12"
-                label={phone ? 'Tambah' : 'Tambah pengguna'}
-                icon={<UserPlus aria-hidden="true" size={16} className="shrink-0" />}
-                isDisabled={usersState.status !== 'ready'}
-                aria-haspopup="dialog"
-                aria-expanded={adding}
-                onClick={() => setAdding(true)}
-              />
-            )}
-          />
+      <div className="flex min-h-0 flex-col px-split pt-4 pb-6 sm:pt-6 lg:h-full lg:px-10 lg:pt-8">
+        {/* Kop, peringatan, dan baris tab. Layar sempit dengan detail terbuka: kop disembunyikan supaya detail (dengan tombol kembali) memenuhi layar */}
+        <div className={cn('flex shrink-0 flex-col gap-4 lg:gap-6', showDetail && 'max-lg:hidden')}>
+          <div className="flex items-end justify-between gap-4">
+            <PageHeader title="Akses" subtitle={<span className="tabular-nums">{meta}</span>} className="min-w-0 flex-1" />
+            {addButton}
+          </div>
 
           {!bothDenied && failed24h > 0 && (
             <Notice
@@ -1473,7 +1558,7 @@ export default function Access({ user }: { user?: string }) {
           )}
 
           {!bothDenied && (
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="max-w-full overflow-x-auto rounded-pill bg-background-muted p-1 no-scrollbar phone:w-full">
                 <TabList value={tab} onChange={(v) => setTab(v as AccessTab)} role="tablist" className="w-max min-w-full">
                   <Tab value="pengguna" label="Pengguna" endContent={ready && !phone ? <span className="tabular-nums text-muted">{users.length}</span> : undefined} />
@@ -1484,7 +1569,7 @@ export default function Access({ user }: { user?: string }) {
               {tab === 'log' && !phone && exportButton}
             </div>
           )}
-        </SplitBand>
+        </div>
 
         <Modal
           label="Tambah pengguna"
@@ -1497,7 +1582,7 @@ export default function Access({ user }: { user?: string }) {
         </Modal>
 
         {bothDenied ? (
-          <div className="min-h-0 flex-1 overflow-y-auto px-split py-4 sm:py-6">
+          <div className="min-h-0 flex-1 overflow-y-auto pt-6">
             <EmptyState
               icon={<EmptyFigure name="Padlock" label="Padlock: akses terbatas untuk admin" page />}
               title="Akses terbatas untuk admin"
@@ -1506,39 +1591,44 @@ export default function Access({ user }: { user?: string }) {
             />
           </div>
         ) : (
-          <div className="flex-1 lg:min-h-0">
-            {/* M3: di bawah lg tanpa scroll bersarang, isi ikut scroll halaman. Tetap terpasang saat tab lain dibuka, supaya posisi gulir daftar terjaga */}
-            <div className={cn('lg:h-full', !onUsers && 'hidden')}>
-              <SplitPane
-                listLabel="Daftar pengguna"
-                detailLabel="Detail pengguna"
-                listHeader={usersHeader}
-                list={usersList}
-                detailRef={detailRef}
-                detailKey={user ?? ''}
-                showDetail={showDetail}
-                onBack={closeDetail}
-                backLabel="Pengguna"
-                detail={usersDetail}
-              />
+          <div className="flex min-h-0 flex-1 flex-col">
+            {/* Tetap terpasang saat tab lain dibuka, supaya posisi gulir daftar terjaga. Kolom daftar mulai tepat di bawah baris tab (e2e regresiGeser) */}
+            <div className={cn('flex min-h-0 flex-1 flex-col lg:flex-row lg:gap-4', !onUsers && 'hidden')}>
+              <section aria-label="Daftar pengguna" className={cn('flex min-h-0 flex-col pt-4 lg:w-100 lg:shrink-0 lg:pt-6', showDetail && 'max-lg:hidden')}>
+                <div className={cn('flex min-h-0 flex-1 flex-col lg:overflow-hidden', PANEL)}>
+                  {usersHeader}
+                  <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">{usersList}</div>
+                  {usersFoot}
+                </div>
+              </section>
+              <section
+                ref={detailRef}
+                tabIndex={-1}
+                aria-label="Detail pengguna"
+                className={cn('flex min-h-0 min-w-0 flex-1 flex-col focus:outline-none lg:pt-6', !showDetail && 'max-lg:hidden')}
+              >
+                {showDetail && (
+                  <div className="pb-2 lg:hidden">
+                    <Button size="md" variant="ghost" label="Pengguna" icon={<ChevronLeft aria-hidden="true" size={16} className="shrink-0" />} onClick={closeDetail} className="-ml-3" />
+                  </div>
+                )}
+                <div className={cn('flex min-h-0 flex-1 flex-col lg:overflow-y-auto lg:overscroll-contain', PANEL)}>{usersDetail}</div>
+              </section>
             </div>
             {tab !== 'pengguna' && (
               <div
                 role="region"
                 aria-label={tab === 'peran' ? 'Peran dan izin' : 'Log aktivitas'}
                 tabIndex={0}
-                className="px-split py-4 sm:py-6 lg:h-full lg:overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                className="min-h-0 flex-1 pt-4 lg:overflow-y-auto lg:pt-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
               >
-                <div className="@container max-w-300">
+                <div className="@container">
                   {tab === 'peran' && <RolesView users={users} ready={ready} phone={phone} />}
 
                   {tab === 'log' && (
-                    <div className="flex flex-col gap-4">
-                      {phone && <div className="flex justify-end">{exportButton}</div>}
-                      <section aria-label="Log audit" className={cn(!phone && 'overflow-hidden rounded-card border border-hairline bg-surface')}>
-                        {logBody}
-                      </section>
-                    </div>
+                    <section aria-label="Log audit" className={cn(!phone && 'overflow-hidden rounded-card border border-hairline bg-surface')}>
+                      {logBody}
+                    </section>
                   )}
                 </div>
               </div>

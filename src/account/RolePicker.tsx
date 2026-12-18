@@ -1,21 +1,25 @@
 import { useId, useState } from 'react'
 import { cn } from '../ui/cn'
+import { usePhone } from '../shell/phone'
 import { ROLE, ROLES, type Role } from './roles'
-import { ownPerms } from './rolePerms'
+import { ownPerms, ROLE_STEP } from './rolePerms'
 
 // Pilihan peran sebagai kartu radio (Tambah pengguna, Ubah peran). Radio asli name="role": terbaca FormData dan form WebMCP.
 // Tak terkontrol (defaultValue) atau terkontrol (value + onChange) untuk dialog dampak ganti peran.
+// Hi-fi 18 Des: wadah radius 16 garis emphasized, baris terpilih isi nav; desktop = deskripsi + jumlah izin di kanan,
+// ponsel = ringkas "+ ..." tanpa kolom kanan.
 export function RolePicker({ defaultValue = 'viewer', value, onChange, label }: { defaultValue?: Role; value?: Role; onChange?: (r: Role) => void; label: string }) {
   const id = useId()
+  const phone = usePhone()
   const [own, setOwn] = useState<Role>(defaultValue)
   const cur = value ?? own
   const pick = (r: Role) => { setOwn(r); onChange?.(r) }
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-col overflow-hidden rounded-tile border border-border-emphasized">
+    <div role="radiogroup" aria-label={label} className="flex flex-col overflow-hidden rounded-card border border-border-emphasized">
       {ROLES.map((r, i) => {
         const on = cur === r
         return (
-          <label key={r} className={cn('flex min-h-14 cursor-pointer items-start gap-3 px-4 py-3', i > 0 && 'rule-t', on && 'bg-background-muted')}>
+          <label key={r} className={cn('flex cursor-pointer items-start gap-3 px-4 py-3', i > 0 && 'rule-t', on && 'bg-nav-ind')}>
             <span className="relative flex h-5 w-4 shrink-0 items-center justify-center">
               <input
                 type="radio"
@@ -27,15 +31,15 @@ export function RolePicker({ defaultValue = 'viewer', value, onChange, label }: 
                 aria-describedby={`${id}-${r}-d`}
                 className="peer absolute inset-0 m-0 size-full cursor-pointer opacity-0"
               />
-              <span aria-hidden="true" className={cn('flex size-4 items-center justify-center rounded-full border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent', on ? 'border-ink bg-ink' : 'border-field-border bg-surface')}>
+              <span aria-hidden="true" className={cn('flex size-4 items-center justify-center rounded-full border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent', on ? 'border-ink bg-ink' : 'border-border-emphasized bg-surface')}>
                 {on && <span className="size-1.5 rounded-full bg-on-ink" />}
               </span>
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               <span id={`${id}-${r}`} className="text-body font-ctl text-fg">{ROLE[r].label}</span>
-              <span id={`${id}-${r}-d`} className="text-caption text-muted">{ROLE[r].desc}</span>
+              <span id={`${id}-${r}-d`} className="text-caption text-muted">{phone ? ROLE_STEP[r] : ROLE[r].desc}</span>
             </span>
-            <span className="shrink-0 text-caption text-muted tabular-nums">{i === 0 ? 'Dasar' : `+ ${ownPerms(r).length} izin`}</span>
+            {!phone && <span className="flex h-5 shrink-0 items-center text-hint text-subtle tabular-nums">{i === 0 ? 'Dasar' : `+ ${ownPerms(r).length} izin`}</span>}
           </label>
         )
       })}
