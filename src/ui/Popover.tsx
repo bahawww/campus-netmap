@@ -24,7 +24,7 @@ export interface PopoverProps {
   onOpenChange?: (open: boolean) => void
   /** Angka = px, string = lebar CSS. Dibatasi lebar layar dikurangi talang 16 px. */
   width?: number | string
-  /** Bawaan true: aria-modal. Tidak ada jebakan fokus (sama dengan Astryx). */
+  /** Bawaan true: aria-modal. Tidak ada jebakan fokus. */
   isModal?: boolean
   /** Diterima demi kompatibilitas; Radix tidak memakai tombol tutup tersembunyi. */
   hasCloseButton?: boolean

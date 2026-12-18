@@ -44,7 +44,7 @@ const menuCls = (kind: 'phone' | 'float' | 'plain', on: boolean) => cn(
   kind === 'float' && cn(CTL_FLOAT, 'h-10 w-10 coarse:nm-hit', on ? 'text-accent' : 'text-fg'),
   kind === 'plain' && cn('h-8 w-8 rounded-pill border-0 coarse:nm-hit', on ? 'bg-surface-accent text-accent' : 'bg-transparent text-fg hover:bg-surface-2'),
 )
-// Kapsul alat peta melayang (Pin isu, Putar ulang, Simulasi; dulu .nm-map-tools .astryx-toggle-button.nm-pill): 40 px, permukaan padat + garis rambut; aktif = aksen lembut di atas permukaan
+// Kapsul alat peta melayang (Pin isu, Putar ulang, Simulasi; dulu tombol toggle lama .nm-map-tools .nm-pill): 40 px, permukaan padat + garis rambut; aktif = aksen lembut di atas permukaan
 const TOOL_PILL = 'min-h-10 coarse:min-h-11 px-4 text-body border border-hairline !bg-surface shadow-2 hover:!bg-surface-2 aria-pressed:bg-linear-to-b aria-pressed:from-nav-ind aria-pressed:to-nav-ind'
 // Item menu aksi peta
 const ITEM = 'flex min-h-9 coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-ctl px-3 py-2 text-left text-body transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
@@ -426,7 +426,7 @@ function SimPanel({ data }: { data: Data }) {
     return new Set([...simDevices, ...imp.affected].map((id) => b.get(id))).size
   }, [imp, simDevices, data.devices])
   return (
-    <div role="status" className={cn('nm-material', 'enter text-caption bg-surface border rounded-card shadow-2 pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-fg border-warning/45')}>
+    <div role="status" className={cn('nm-material', 'enter text-caption border rounded-card shadow-2 pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-fg')}>
       <span aria-hidden="true" className="w-2 h-2 shrink-0 rounded-pill bg-warning" />
       <span className="font-title">Mode simulasi</span>
       {imp ? (
@@ -445,7 +445,7 @@ function PinPlaceBar() {
   const placing = usePinUi((s) => s.placing), togglePlacing = usePinUi((s) => s.togglePlacing)
   if (!placing) return null
   return (
-    <div role="status" className={cn('nm-material', 'enter text-caption bg-surface border rounded-card shadow-2 pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-fg border-warning/45')}>
+    <div role="status" className={cn('nm-material', 'enter text-caption border rounded-card shadow-2 pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-fg')}>
       <span aria-hidden="true" className="w-2 h-2 shrink-0 rounded-pill bg-warning" />
       <span className="font-title">Mode pin isu</span>
       <span>Klik titik di peta untuk menaruh pin.</span>
@@ -459,7 +459,7 @@ function PinPlaceBar() {
 // Pil judul di atas peta: gedung + lantai aktif (mode lihat; saat mengedit diganti bilah atas editor). Hanya label, tidak bisa diklik.
 function TitlePill({ name, floor }: { name: string; floor?: string }) {
   return (
-    <div className={cn('nm-material', 'text-body bg-surface border border-hairline shadow-2 text-fg rounded-pill pointer-events-none flex max-w-full items-center min-h-9 px-4')}>
+    <div className={cn('nm-material', 'text-body border border-hairline shadow-2 text-fg rounded-pill pointer-events-none flex max-w-full items-center min-h-9 px-4')}>
       <span className="font-title min-w-16 text-fg">{name}{floor ? <span className="font-body text-muted"> · {floor}</span> : null}</span>
     </div>
   )
@@ -919,7 +919,7 @@ function TwinBody() {
           </div>
           <div className={cn('pointer-events-none absolute top-3 right-16 bottom-36 z-6 w-80 flex-col lg:top-16', !inspHidden && 'flex', inspHidden && 'hidden')}>
             {viewInspector && selectedDevice && (
-              <section aria-label="Detail perangkat" className={cn('nm-material', 'bg-surface border border-hairline rounded-card shadow-2 text-fg pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden')}>
+              <section aria-label="Detail perangkat" className={cn('nm-material', 'border border-hairline rounded-card shadow-2 text-fg pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden')}>
                 <div className={cn('nm-scroll-fade-y', 'min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4')}>
                   <DeviceDetail device={selectedDevice} data={data} onBack={() => { const id = useMapStore.getState().selectedId; useMapStore.getState().select(null); if (id) refocus(TWIN_FOCUS.row(id), TWIN_FOCUS.search) }} onEdit={enterEditDevice} onPreloadEditor={() => void loadEditor()} />
                 </div>

@@ -80,7 +80,7 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
         )}
       </section>
 
-      {/* Panel terminal selalu gelap, di tema apa pun: tema Astryx bersarang bermode dark */}
+      {/* Panel terminal selalu gelap, di tema apa pun: tema bersarang bermode dark */}
       <section className="dark flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-bg text-fg" aria-label={`Keluaran konsol ${name}`}>
         <header className="flex items-center gap-2 border-b border-border px-3 py-2">
           <span className="text-micro flex-1 min-w-0 font-mono overflow-hidden text-ellipsis whitespace-nowrap">{name} · {info?.ip || 'tanpa IP'}</span>

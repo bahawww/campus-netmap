@@ -42,16 +42,17 @@ function violations(kind: 'scale' | 'full', skipPending = true): string[] {
 }
 
 describe('aturan sudut (docs/ui-radius.md)', () => {
-  // Satu sistem radius: token app sekali di tokens.css, dan token Astryx (container/element/inner) dipetakan ke sana, jadi Card Astryx = 18 di semua halaman
-  it('radius: skala Apple di tokens.css (chip 4, tile 12, ctl 10, card 18, pill 980); container/element/inner Astryx dipetakan ke token app', () => {
+  // Satu sistem radius: token app sekali di tokens.css; nama lama container/element/inner dipetakan ke skala yang sama
+  it('radius: skala Apple di tokens.css (chip 4, tile 12, ctl 10, card 18, pill 980); container/element/inner dipetakan ke token app', () => {
     const css = readFileSync('src/formwork/tokens.css', 'utf8')
     const defs = Object.fromEntries([...css.matchAll(/--radius-([a-z0-9]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]))
     expect(defs).toEqual({ chip: '4px', frame: 'var(--radius-card)', card: '18px', tile: '12px', ctl: '10px', pill: '980px', container: 'var(--radius-card)', element: 'var(--radius-ctl)', inner: 'calc(var(--radius-ctl) - 2px)' })
-    const theme = readFileSync('src/themes/netmap/netmap.css', 'utf8')
-    for (const [name, px] of [['inner', '8px'], ['element', '10px'], ['container', '18px']]) expect(theme).toContain(`--radius-${name}: ${px};`)
+    // Nilai @theme app/globals.css (utilitas rounded-*) sama dengan skala tokens.css
+    const globals = readFileSync('app/globals.css', 'utf8')
+    for (const [name, px] of [['ctl', '10px'], ['tile', '12px'], ['card', '18px']]) expect(globals).toMatch(new RegExp(`--radius-${name}: ${px};`))
   })
 
-  it('StyleX: radius angka hanya 0/1/2 (garis dan titik kecil) atau 999 (kapsul); selebihnya pakai token', () => {
+  it('objek gaya: radius angka hanya 0/1/2 (garis dan titik kecil) atau 999 (kapsul); selebihnya pakai token', () => {
     const bad = SRC.flatMap(([f, src]) => [...src.matchAll(/borderRadius:\s*['"]?(\d+)/g)].filter((m) => !['0', '1', '2', '999'].includes(m[1])).map((m) => `${f} ${m[0]}`))
     expect(bad).toEqual([])
   })

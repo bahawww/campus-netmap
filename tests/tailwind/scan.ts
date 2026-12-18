@@ -90,18 +90,6 @@ export function stripComments(src: string): string {
   return out
 }
 
-/** Kosongkan isi stylex.create/defineVars/createTheme/keyframes/defineConsts(...) (baris tetap). Berkas setengah-porting boleh masih memuat gaya StyleX lama. */
-export function stripStylexBlocks(code: string): string {
-  let out = code
-  const re = /\bstylex\.(?:create|defineVars|defineConsts|createTheme|keyframes)\s*\(/g
-  for (let m: RegExpExecArray | null; (m = re.exec(code));) {
-    const open = m.index + m[0].length - 1
-    const close = matchClose(code, open)
-    out = out.slice(0, open + 1) + out.slice(open + 1, close).replace(/[^\n]/g, ' ') + out.slice(close)
-  }
-  return out
-}
-
 /** Semua literal string dalam kode. Isi `${...}` template ikut diperiksa sebagai kode. */
 export function literals(code: string): { text: string; index: number }[] {
   const out: { text: string; index: number }[] = []

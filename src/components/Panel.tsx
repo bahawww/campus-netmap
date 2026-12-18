@@ -1,10 +1,8 @@
-// Panel Astryx untuk Ringkasan dan Pemantauan: judul, subjudul, meta kecil, dan footer dalam satu bentuk.
+// Panel aplikasi untuk Ringkasan dan Pemantauan: judul, subjudul, meta kecil, dan footer dalam satu bentuk.
 // Juga status berupa titik + teks (bukan pill merah berulang) dan tautan router yang tetap memakai gaya Button.
 import { forwardRef, useId, type AnchorHTMLAttributes, type ReactNode } from 'react'
 import { Card, StatusDot } from '../ui'
 import { onLinkClick } from '../router'
-import * as stylex from '@stylexjs/stylex' // transisi Fase 4: hapus xstyle
-import { withClass } from '../styles/ui'
 import { cn } from '../ui/cn'
 
 export type Tone = 'up' | 'warning' | 'down' | 'unknown' | 'neutral'
@@ -42,7 +40,6 @@ export function Panel({
   meta,
   footer,
   className,
-  xstyle,
   children,
   id,
   as: As = 'div',
@@ -53,7 +50,6 @@ export function Panel({
   meta?: ReactNode
   footer?: ReactNode
   className?: string
-  xstyle?: stylex.StyleXStyles // transisi Fase 4: hapus xstyle
   children: ReactNode
   id?: string
   as?: 'div' | 'section'
@@ -61,7 +57,7 @@ export function Panel({
 }) {
   const titleId = useId()
   return (
-    <As id={id} aria-labelledby={As === 'section' ? titleId : undefined} {...withClass(cn(container && '@container', 'flex min-w-0 flex-col', className), stylex.props(xstyle))}>
+    <As id={id} aria-labelledby={As === 'section' ? titleId : undefined} className={cn(container && '@container', 'flex min-w-0 flex-col', className)}>
       <Card padding={4} className="flex flex-col grow">
         <div className="flex flex-col grow gap-3">
           <div className="flex flex-col gap-2 @md:flex-row @md:items-start @md:justify-between @md:gap-3">

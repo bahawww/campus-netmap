@@ -21,12 +21,12 @@ type Own = {
   isDisabled?: boolean
   hasAutoFocus?: boolean
   hasSpellCheck?: boolean
-  /** Ganti `name` HTML; sama dengan Astryx. */
+  /** Ganti `name` HTML. */
   htmlName?: string
   className?: string
-  /** Pengganti `controlXstyle` Astryx: kelas untuk elemen <input>. */
+  /** Kelas untuk elemen <input>. */
   controlClassName?: string
-  /** Sama dengan `controlStyle` Astryx: gaya inline untuk elemen <input>. */
+  /** Gaya inline untuk elemen <input>. */
   controlStyle?: CSSProperties
 }
 export type TextInputProps = Own & Omit<ComponentPropsWithRef<'input'>, keyof Own | 'size' | 'children' | 'required' | 'autoFocus' | 'spellCheck' | 'name' | 'disabled' | 'style'>

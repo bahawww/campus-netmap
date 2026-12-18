@@ -4,7 +4,7 @@ import { cn } from './cn'
 import { Dialog } from './Dialog'
 import { strings } from './i18n'
 
-// Ikon 16 px menyusut bila dibiarkan: className shrink-0 dipasang di tiap pemakaian (penjaga iconShrink hanya mengenali stylex.props, jadi ukuran lewat konstanta)
+// Ikon 16 px menyusut bila dibiarkan: className shrink-0 dipasang di tiap pemakaian (ukuran lewat konstanta)
 const ICON = 16
 
 export interface SearchableItem<A = unknown> { id: string; label: string; auxiliaryData?: A }
@@ -21,7 +21,7 @@ export interface CommandPaletteContextValue {
   setHighlightedIndex: (i: number) => void
 }
 const Ctx = createContext<CommandPaletteContextValue | null>(null)
-/** null di luar palet (sama dengan Astryx). */
+/** null di luar palet. */
 export const useCommandPaletteContext = () => useContext(Ctx)
 const Ids = createContext({ list: '', option: (i: number) => `${i}` })
 
@@ -48,7 +48,7 @@ export function CommandPalette<I extends SearchableItem>({ isOpen, onOpenChange,
   const [hi, setHi] = useState(-1)
   const listId = useId()
   const results = useMemo(() => (search === '' && searchSource.bootstrap ? searchSource.bootstrap() : searchSource.search(search)), [searchSource, search])
-  // Sorotan dikosongkan per query (Astryx): pemanggil menyorot hasil teratas sendiri bila mau.
+  // Sorotan dikosongkan per query: pemanggil menyorot hasil teratas sendiri bila mau.
   const setSearch = (q: string) => { setSearchRaw((p) => { if (p !== q) setHi(-1); return q }) }
   const ctx: CommandPaletteContextValue = { search, setSearch, searchResults: results, selectableItems: results, isBusy: false, highlightedIndex: hi, setHighlightedIndex: setHi }
   const optionId = (i: number) => `${listId}-o${i}`

@@ -25,7 +25,7 @@ COPY package.json package-lock.json ./
 # Mengimpor salah satunya dari server/ akan gagal keras saat start, bukan diam-diam.
 RUN npm ci --omit=dev && npm cache clean --force \
  && cd node_modules \
- && rm -rf three lucide-react recharts es-toolkit @reduxjs @astryxdesign @fontsource-variable @lucasmarkes @radix-ui @stylexjs \
+ && rm -rf three lucide-react recharts es-toolkit @reduxjs @fontsource-variable @lucasmarkes @radix-ui \
            @next/swc-* @next/safe-image-optimization* @img sharp playwright playwright-core @playwright
 # node harus bisa menulis .next saat runtime (next() menyimpan cache prerender di .next/server)
 COPY --from=build --chown=node:node /app/.next ./.next

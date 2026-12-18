@@ -179,7 +179,7 @@ describe('TabList', () => {
 describe('Timestamp', () => {
   const now = Date.UTC(2026, 11, 17, 4, 26, 0)
   const rel = (sec: number) => formatRelative(now + sec * 1000, now)
-  it('relatif id-ID: ambang detik, menit, jam, hari, bulan, tahun (sama dengan Astryx)', () => {
+  it('relatif id-ID: ambang detik, menit, jam, hari, bulan, tahun', () => {
     expect(rel(0)).toBe('sekarang')
     expect(rel(-9)).toBe('sekarang')
     expect(rel(-10)).toBe('10 detik yang lalu')
@@ -292,7 +292,7 @@ describe('MetadataList, List, Breadcrumbs', () => {
   })
 })
 
-describe('EmptyState (paritas Astryx)', () => {
+describe('EmptyState: ukuran normal dan ringkas', () => {
   it('normal: padding 32/24 jarak 16, judul 17/24; ringkas: 16, jarak 8, judul 14/20 dan deskripsi 12/20', () => {
     const { container, rerender } = render(<EmptyState title="T" description="D" actions={<i />} />)
     const root = () => container.firstElementChild as HTMLElement

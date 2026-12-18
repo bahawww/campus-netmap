@@ -34,7 +34,7 @@ export function BottomNav() {
                 onClick={(e) => onLinkClick(e)}
                 aria-current={active ? 'page' : undefined}
                 style={{ WebkitTapHighlightColor: 'transparent' }}
-                className={cn('relative flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-start gap-1 pt-2 pb-1 text-caption font-title no-underline transition-colors duration-150 select-none ease-out focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-cta motion-reduce:transition-none short:justify-center short:pt-0 short:pb-0', active ? 'text-cta' : 'text-muted active:text-fg')}
+                className={cn('relative flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-start gap-1 pt-2 text-caption font-title no-underline transition-colors duration-150 select-none ease-out focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-cta motion-reduce:transition-none short:justify-center short:pt-0', active ? 'text-cta' : 'text-muted active:text-fg')}
               >
                 <span className={cn('relative grid h-8 w-14 flex-none place-items-center rounded-pill bg-transparent transition-colors duration-150 ease-out motion-reduce:transition-none', active && 'nm-nav-ind')}>
                   <Ic aria-hidden="true" className="size-6" />

@@ -1,5 +1,5 @@
 // Pegangan edit di atas peta (Marker): area sentuh diperbesar lewat ::after, layar sentuh lebih besar lagi.
-// Padanan Tailwind handle.* di src/styles/kit.ts. mid tidak membesar saat hover.
+// Kelas pegangan edit peta. mid tidak membesar saat hover.
 const BASE = 'relative touch-none after:absolute after:-inset-2 coarse:after:-inset-4 after:rounded-pill'
 const HOVER = 'hover:scale-125'
 const RING = 'ring-1 ring-border-strong'

@@ -51,7 +51,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     const np = readFileSync(new URL('../src/screens/NetworkPressure.tsx', import.meta.url), 'utf8')
     expect(np).toContain("useQueryState<Range>('rentang', '24h'")
     expect(src).not.toContain("import('../report')")
-    // Ringkasan v3: peta mini + panel "Perlu perhatian" (tanpa KPI hero), kartu Astryx
+    // Ringkasan v3: peta mini + panel "Perlu perhatian" (tanpa KPI hero), kartu Card src/ui
     expect(src).toContain('<Panel')
     expect(src).toContain('Perlu perhatian')
     expect(src).not.toContain('variant="hero"')
@@ -128,7 +128,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
 })
 
 describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 2026-11-30)', () => {
-  it('Ringkasan dan Pemantauan memakai Card Astryx lewat Panel, tanpa sparkline di stat tile', () => {
+  it('Ringkasan dan Pemantauan memakai Card src/ui lewat Panel, tanpa sparkline di stat tile', () => {
     for (const f of ['Overview', 'Monitoring']) {
       const src = readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8')
       // Ringkasan dan Pemantauan memakai ubin KPI dasbor (KpiTiles), bukan StatStrip; tanpa sparkline (spark)
@@ -140,19 +140,19 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
     expect(panel).toMatch(/import \{[^}]*\bCard\b[^}]*\} from '\.\.\/ui'/)
   })
 
-  it('kartu di halaman showcase memakai Panel (Card Astryx berjudul) atau Card Astryx tanpa variant plain', () => {
+  it('kartu di halaman showcase memakai Panel (Card berjudul) atau Card src/ui tanpa variant plain', () => {
     for (const f of ['MapPanel', 'Alarms', 'AlarmSplit', 'DeviceDetail', 'Laporan']) {
       const src = readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8')
       const panels = src.match(/<Panel(?=[\s>])/g) ?? []
       const cards = src.match(/<Card(?=[\s>])[^>]*/g) ?? []
       expect(panels.length + cards.length, f).toBeGreaterThan(0)
-      // Astryx Card tidak punya varian plain: transparent = kartu polos tanpa latar (Laporan, Access)
+      // Card src/ui tidak punya varian plain: transparent = kartu polos tanpa latar (Laporan, Access)
       for (const c of cards) expect(c, f).not.toMatch(/variant="plain"/)
     }
   })
 })
 
-describe('M6 — perangkat dan rak memakai primitif Astryx', () => {
+describe('M6 — perangkat dan rak memakai primitif src/ui', () => {
   const M6 = ['screens/Devices.tsx', 'screens/DeviceDetail.tsx', 'components/RackSection.tsx', 'components/PortGrid.tsx', 'components/RackElevation.tsx'] as const
   const files = Object.fromEntries(M6.map((f) => [f.split('/')[1], stripComments(readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'))]))
 

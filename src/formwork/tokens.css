@@ -1,9 +1,9 @@
-/* Satu sumber token: tema Astryx "netmap" (themes/netmap, satu biru #2B4FD6). File ini memberi nama app ke
-   variabel Astryx dan memuat kelas global nm-* yang tidak bisa ditulis dengan StyleX. Tidak ada hex di sini: warna peta/sinyal/keparahan ada di src/mapPalette.ts
-   (dipasang sebagai --map-ground, --sig-*, --sev-* oleh src/theme.ts). Mode gelap hanya lewat light-dark(). */
+/* Token app di luar @theme (app/globals.css): nama warna app, bayangan, bentuk, material, gerak, dan kelas global nm-*
+   yang butuh selektor anak, @property, scroll timeline, atau fallback @supports. Tidak ada hex di sini: warna peta/sinyal/keparahan
+   ada di src/mapPalette.ts (dipasang sebagai --map-ground, --sig-*, --sev-* oleh src/theme.ts). Mode gelap hanya lewat light-dark(). */
 
-/* Nama warna app. Komponen membacanya langsung (var(--color-muted), lihat c di src/styles/app.stylex.ts), jadi variabelnya harus ada di :root.
-   Nama --color-accent, -border, -error, -success, -warning, -neutral milik Astryx sendiri: tidak dideklarasikan ulang. */
+/* Nama warna app. Komponen membacanya langsung (var(--color-muted)), jadi variabelnya harus ada di :root.
+   Nama --color-accent, -border, -error, -success, -warning, -neutral ada di @theme app/globals.css: tidak dideklarasikan ulang. */
 :root {
   /* Halaman = background-body (#F5F5F7 / #000), kartu = background-surface (putih / #1C1C1E), sama di kedua mode */
   --color-bg: var(--color-background-body);
@@ -72,7 +72,11 @@
   --radius-tile: 12px;
   --radius-ctl: 10px;
   --radius-pill: 980px;
-  /* Bentuk: kartu 18, ubin/popover/menu 12, kontrol/baris/isian 10, pil 980. Satu-satunya definisi; app memakai r.* (app.stylex.ts). */
+  /* Nama lama untuk wadah, kontrol, dan jempol bersegmen (10 - sisipan 2), dipetakan ke skala yang sama */
+  --radius-container: var(--radius-card);
+  --radius-element: var(--radius-ctl);
+  --radius-inner: calc(var(--radius-ctl) - 2px);
+  /* Bentuk: kartu 18, ubin/popover/menu 12, kontrol/baris/isian 10, pil 980. Satu-satunya definisi. */
 
   /* Garis rambut: satu warna transparan, terbaca di atas halaman maupun kartu */
   --hairline: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
@@ -113,7 +117,7 @@
   --z-toast: 60;
 
   /* Garis rambut struktur (PLAN D9). Nama --rule-*, bukan --hairline-* (namespace itu milik figur Hairline).
-     Satu garis untuk seluruh app (docs/design-rules.md §4): warna = --hairline (sama dengan border tema Astryx), tebal 1px di semua layar,
+     Satu garis untuk seluruh app (docs/design-rules.md §4): warna = --hairline (sama dengan --color-border), tebal 1px di semua layar,
      supaya garis bilah atas, sidebar, daftar, dan kartu tidak lagi tiga abu berbeda. */
   --rule-w: 1px;
   --rule-color: var(--hairline);
@@ -155,9 +159,9 @@
   100% { --fade-l: 24px; --fade-r: 0px; }
 }
 
-/* ---- Kelas CSS biasa (bukan Tailwind) untuk utilitas yang tidak bisa StyleX: selektor anak, @property, scroll timeline,
-   fallback @supports. Satu-satunya kelas global app selain kelas pihak ketiga; dipakai lewat withClass() (src/styles/ui.ts).
-   Di @layer utilities (di atas StyleX, src/layers.css) supaya menang atas gaya komponen. */
+/* ---- Kelas CSS biasa (nm-*) untuk yang tidak bisa ditulis sebagai utilitas Tailwind: selektor anak, @property, scroll timeline,
+   fallback @supports. Satu-satunya kelas global app selain kelas pihak ketiga.
+   Di @layer utilities (src/layers.css) supaya menang atas gaya komponen. */
 @layer utilities {
   /* Material vibrancy ala Apple: hanya chrome (bilah atas, bilah tab, kontrol peta, popover, palet, kartu alarm).
      Latar 82% + saturate(180%) blur(24px) + garis rambut + bayangan lembut. Tanpa sorotan dalam, tanpa tepi berkilau. */
@@ -166,16 +170,6 @@
     -webkit-backdrop-filter: var(--material-filter);
     backdrop-filter: var(--material-filter);
     border-color: var(--hairline);
-  }
-  /* Popover, menu tarik-turun, daftar pilihan, kartu hover, dan palet perintah (dialog berlabel "Pencarian cepat", src/components/CommandPalette.tsx):
-     padat, tanpa blur. Panel berisi teks di atas teks: 82% + blur tetap menampakkan tulisan di belakang (kaca murah), dan popover di dalam
-     bilah atas (yang sudah ber-backdrop-filter) hanya mengaburkan bilah itu. Vibrancy hanya untuk chrome tipis (.nm-material). */
-  :is(.astryx-popover, .astryx-dropdown-menu, .astryx-selector-popup, .astryx-hover-card) {
-    background-color: var(--material-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    border-color: var(--hairline);
-    box-shadow: var(--shadow-3);
   }
   /* Panel melayang di atas peta: material + radius kartu + bayangan */
   .nm-map-float {
@@ -186,9 +180,9 @@
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-2);
   }
-  /* Popup MapLibre (MapView, PinsLayer): DOM pihak ketiga, tidak terjangkau StyleX */
+  /* Popup MapLibre (MapView, PinsLayer): DOM pihak ketiga, tidak terjangkau kelas Tailwind */
   .nm-popup { font-family: var(--font-sans); font-size: var(--text-caption); line-height: var(--text-caption--line-height); color: var(--color-fg); }
-  .nm-popup .maplibregl-popup-close-button { width: 1.5rem; height: 1.5rem; border-radius: var(--radius-element); font-size: 1rem; line-height: 1.5; color: var(--color-muted); }
+  .nm-popup .maplibregl-popup-close-button { width: 1.5rem; height: 1.5rem; border-radius: var(--radius-ctl); font-size: 1rem; line-height: 1.5; color: var(--color-muted); }
   .nm-popup .maplibregl-popup-content { padding-inline: 0.75rem; padding-block: 0.625rem; }
   /* Opsi alat editor (Toolbar): anak langsung tidak dipadatkan; di ponsel snap + kontrol 44 px (anak = internal Selector/kit) */
   :is(.nm-tool-options > *) { flex-shrink: 0; }
@@ -196,10 +190,6 @@
   .nm-tool-options-m button, .nm-tool-options-m input { min-height: 2.75rem; }
   /* Pil kaca yang bisa diklik: hover harus menang atas latar kaca .nm-map-float (sama-sama layer utilities) */
   @media (hover: hover) { :is(.nm-map-float, .nm-material).nm-float-hover:hover { background-color: var(--color-surface); } }
-  /* Sakelar sejajar tombol sekunder (Jalur dari sini, Label kabel, Lapisan peta): pil berisi saat mati juga, jadi tetap terbaca
-     sebagai tombol; menyala = isian aksen tipis + garis aksen, teks tetap warna utama (kontras AA di kedua skema) */
-  .nm-toggle-pill.astryx-toggle-button { border-radius: var(--radius-pill); background-color: var(--fill-secondary-btn); }
-  .nm-toggle-pill.astryx-toggle-button[data-is-pressed=true] { background-color: var(--color-surface-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
   .nm-panel-foot > [data-variant=ghost]:is([data-size=sm], [data-size=md], [data-size=lg]):first-child { margin-inline-start: -0.75rem; }
   /* Ponsel: kaki kartu bisa membungkus, jadi SETIAP tombol ghost ditarik ke tepi isi (yang turun ke baris kedua juga mulai di tepi);
      satu baris = kedua ujung, baris tunggal di baris kedua = rata kiri */
@@ -207,14 +197,6 @@
     .nm-panel-foot:not(:has(> :not([data-variant]))) { justify-content: space-between; } /* hanya kaki berisi tombol saja */
     .nm-panel-foot > [data-variant=ghost]:is([data-size=sm], [data-size=md], [data-size=lg]) { margin-inline-start: -0.75rem; }
   }
-  /* Satu bentuk kolom cari (resep bilah atas): isian tersier tanpa garis; garis aksen hanya saat fokus */
-  .astryx-text-input:has(> input[type=search]) { background-color: var(--fill-tertiary); }
-  .astryx-text-input:has(> input[type=search]):not(:focus-within) { border-color: transparent; }
-  /* Isi bar Peringatan = warna status Peringatan (titik status), di kedua tema */
-  .astryx-progress-bar-fill[data-variant=warning] { background-color: var(--color-warning); }
-  /* Pilihan peran: tombol radio di baris pertama label, bukan di tengah blok label + deskripsi */
-  .astryx-radio-list > .astryx-item { align-items: flex-start; }
-  .astryx-radio-list > .astryx-item [data-astryx-press-box] { margin-top: 2px; }
   @media (width < 40rem) { .nm-fill-kids > * { flex: 1; } }
   /* Baris atas desktop tanpa aksi halaman: buang, jangan sisakan celah kosong (status koneksi dan alarm kritis ada di bilah atas) */
   [data-toprow]:has(> [data-actions]:empty) { display: none; }
@@ -350,95 +332,9 @@
   [data-glide-ready] [role=option][aria-selected=true] { background-color: transparent; }
 }
 
-/* M3 tab-glide: garis bawah tab Astryx diluncurkan oleh src/components/Glide.tsx (WAAPI transform pada
-   .astryx-tab-indicator bawaan). Indikator digambar ulang sebagai pil aksen lembut di belakang label (bukan garis bawah). */
-.astryx-tab-list { gap: 2px; }
-.astryx-tab-list .astryx-tab { min-height: 40px; padding-inline: 14px; isolation: isolate; border-radius: 999px; font-weight: 500; }
-.astryx-tab-list .astryx-tab[aria-selected=true], .astryx-tab-list .astryx-tab[aria-current=true] { color: var(--color-accent); font-weight: 600; }
-.astryx-tab-list .astryx-tab .astryx-tab-indicator {
-  position: absolute; inset: 4px 0; z-index: -1; height: auto; width: auto;
-  border: 0; border-radius: 999px; background: var(--nav-ind);
-}
-
-/* Radius Astryx dipetakan ke token app: Card/Section = kartu 18, kontrol = 10, jempol bersegmen = 8 (10 - sisipan 2). */
-[data-astryx-theme] { --radius-container: var(--radius-card); --radius-element: var(--radius-ctl); --radius-inner: calc(var(--radius-ctl) - 2px); }
-
-/* Grid 4/8 pt: tema netmap (dial spacing "compact") memakai langkah 3,5 px (0.219rem), jadi padding semua komponen Astryx
-   jatuh di luar grid (10,5 / 14 / 21 px). Dipetakan ulang ke kelipatan 4 px di elemen tema; tanpa layer supaya menang atas tema. */
-[data-astryx-theme] {
-  --spacing-0-5: 0.125rem; --spacing-1: 0.25rem; --spacing-1-5: 0.375rem; --spacing-2: 0.5rem; --spacing-3: 0.75rem; --spacing-4: 1rem;
-  --spacing-5: 1.25rem; --spacing-6: 1.5rem; --spacing-7: 1.75rem; --spacing-8: 2rem; --spacing-9: 2.25rem; --spacing-10: 2.5rem;
-  --spacing-11: 2.75rem; --spacing-12: 3rem;
-}
-
-/* Palet perintah ditambatkan di atas (15vh): kolom isian tidak melompat saat jumlah hasil berubah */
-
-/* Layar sentuh: semua ukuran kontrol Astryx 44 px (target sentuh WCAG 2.5.5). Dipasang di [data-astryx-theme], elemen yang sama
-   tempat tema menaruh --size-element-*; tanpa layer supaya menang atas @layer astryx-theme (di :root kalah oleh pewarisan). */
-@media (pointer: coarse) {
-  .astryx-tab-list .astryx-tab { min-height: 44px; }
-  [data-astryx-theme] { --size-element-sm: 44px; --size-element-md: 44px; --size-element-lg: 48px; }
-}
-
-/* Kontrol bersegmen gaya iOS: trek = tinggi kontrol, sisipan 2 px, jadi trek radius-ctl 10 dan jempol 8 (konsentris).
-   Tinggi segmen = ukuran kontrol - 4 px: trek 44 dan jempol 40 di layar sentuh (sm dan md) tanpa kelas tambahan per halaman. */
-.astryx-segmented-control { padding: 2px; --_segmented-control-padding: 2px; --_segmented-control-radius: var(--radius-ctl); }
-.astryx-segmented-control-item[data-size="sm"] { height: calc(var(--size-element-sm) - 4px); }
-.astryx-segmented-control-item[data-size="md"] { height: calc(var(--size-element-md) - 4px); }
-.astryx-segmented-control-item[data-size="lg"] { height: calc(var(--size-element-lg) - 4px); }
-/* Jempol bersegmen terpilih membaca satu token di kedua skema (gelap: #636366, sama dengan sakelar Alarm/Log ponsel) */
-.astryx-segmented-control-item[data-selected="selected"] { background-color: var(--seg-thumb); }
-/* Tabel Astryx: sel isi kolom pertama/terakhir berpadding sama dengan kepala (16 px), jadi teks sel segaris dengan kepala dan judul kartu */
-.astryx-table-cell:first-child { padding-inline-start: 1rem; }
-.astryx-table-cell:last-child { padding-inline-end: 1rem; }
-/* Kepala tanpa tombol urut (Log aktivitas) ikut 16 px; kepala bertombol urut (Laporan) sudah segaris lewat tombolnya */
-.astryx-table-header-cell:first-child:not(:has(button)) { padding-inline-start: 1rem; }
-.astryx-table-header-cell:last-child:not(:has(button)) { padding-inline-end: 1rem; }
-/* Palet: baris aktif papan ketik terlihat (isian netral bersudut kontrol), bukan hanya warna teks */
 /* Perluasan area sentuh tanpa mengubah ukuran visual: sisipan negatif = (44 - ukuran visual) / 2. Jangan dipakai bila menimpa target tetangga. */
 .nm-hit { position: relative; }
 .nm-hit::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)) min(0px, calc((100% - 44px) / 2)); }
-/* layout fill: lebar segmen mengikuti label lalu sisa ruang dibagi rata (Astryx: basis 0 = lebar sama), jadi "Peringatan 3" tidak
-   dipotong elipsis selagi segmen pendek di sebelahnya masih longgar */
-.astryx-segmented-control-item { flex-basis: auto; }
-
-/* Layar sentuh: seluruh kotak isian (44) jadi area ketik; dulu hanya baris teks 24 px di dalam kotak. Margin -1 menembus garis tepi 1 px. */
-@media (pointer: coarse) {
-  .astryx-text-input { padding-block: 0; }
-  .astryx-text-input > input { align-self: stretch; height: auto; margin-block: -1px; }
-}
 /* Panel ponsel (lonceng) di layar lebar tanpa pointer kasar: kontrol md 44, lg 48 */
 .nm-phone-ctl { --size-element-sm: 44px; --size-element-md: 44px; --size-element-lg: 48px; }
-/* Ponsel tanpa pointer kasar: tombol Astryx di panel ponsel tetap berarea sentuh 46 (sama dengan aturan coarse di bawah) */
-@media (width < 64rem) {
-  .nm-phone-ctl .astryx-button { position: relative; }
-  .nm-phone-ctl .astryx-button::after { content: ""; position: absolute; inset: min(0px, calc((100% - 46px) / 2)) min(0px, calc((100% - 46px) / 2)); }
-}
-/* Pegangan lembar bawah Astryx: 32x4 radius 2, jarak atas 8 (spesifikasi ponsel) */
-.astryx-bottom-sheet-handle { width: 32px; height: 4px; border-radius: 2px; margin: 8px auto 0; }
-/* Layar sentuh: radio dan kotak centang memenuhi seluruh baris Astryx (.astryx-item), jadi seluruh baris jadi target, bukan kotak 24 px */
-@media (pointer: coarse) {
-  .astryx-item div:has(> input[type="radio"], > input[type="checkbox"]) { position: static; }
-  .astryx-item input[type="radio"], .astryx-item input[type="checkbox"] { inset: 1px 0; width: 100%; height: calc(100% - 2px); }
-}
-/* Ponsel: ukuran teks Astryx terkecil (xs 10, 2xs 8, ...) naik ke minimum mutlak 11 px. Pasangan atribut menang atas tema (@scope). */
-@media (width < 64rem) {
-  [data-astryx-theme][data-astryx-theme] { --font-size-xs: 11px; --font-size-2xs: 11px; --font-size-3xs: 11px; --font-size-4xs: 11px; }
-}
-/* Layar sentuh: perluas area sentuh semua kontrol Astryx ke 46 px (44 + 2 untuk pembulatan probe) lewat ::after tanpa mengubah tata letak.
-   @layer components: di bawah stylex, jadi position absolut/sticky dari xstyle app tetap menang atas position: relative di sini.
-   Sisipan = min(0, (100% - 46px) / 2): kontrol >= 46 tidak melebar. Jarak tetangga >= 8 menjamin tidak ada tumpang tindih. */
-@layer components {
-  @media (pointer: coarse) {
-    :is(.astryx-button, .astryx-tab, .astryx-segmented-control-item, .astryx-toggle-button, .astryx-checkbox, .astryx-radio, .astryx-switch, .astryx-chip) { position: relative; }
-    :is(.astryx-button, .astryx-tab, .astryx-segmented-control-item, .astryx-toggle-button, .astryx-checkbox, .astryx-radio, .astryx-switch, .astryx-chip)::after {
-      content: ""; position: absolute; inset: min(0px, calc((100% - 46px) / 2)) min(0px, calc((100% - 46px) / 2));
-    }
-  }
-  @media (width < 64rem) {
-  /* Kelas atomik Astryx font-size: 10px (badge/label kecil, dipin di astryx-pins.css) naik ke 11 */
-  .x1k6wstc { font-size: 11px; }
-  }
-}
-
 .nm-map-tools .nm-seg36 { display: inline-flex; padding: 1px; border: 1px solid var(--hairline); border-radius: 999px; background: var(--color-background-surface); box-shadow: var(--shadow-2); }

@@ -3,7 +3,6 @@ import { Button, Kbd, Skeleton } from '../ui'
 import { ArrowLeft, ChevronRight } from '../icons'
 import { durations, easings, prefersReducedMotion } from '../formwork/motionTokens'
 import { onLinkClick } from '../router'
-import * as stylex from '@stylexjs/stylex'
 import { EmptyFigure, type FigureName } from './EmptyFigure'
 import { cn } from '../ui/cn'
 import './SplitPane.css'
@@ -152,7 +151,7 @@ export function SplitPane({
 
 // Pita halaman panel terbelah. Diekspor terpisah untuk halaman yang tabnya berganti antara tampilan terbelah dan bukan
 // (Alarm, Akses): pita dipasang di luar SplitPane supaya TabList tidak remount dan garis tabnya tetap meluncur.
-// Tab di dalam pita duduk rata di garis rambut bawahnya (pb-0) dan ditarik sebesar padding tab (--spacing-3 Astryx, bisa
+// Tab di dalam pita duduk rata di garis rambut bawahnya (pb-0) dan ditarik sebesar padding tab (--spacing-3, bisa
 // dirapatkan lokal di TabList) supaya teks tab pertama segaris dengan h1. hideNarrow: di bawah lg dengan detail terbuka, pita disembunyikan.
 export function SplitBand({ hideNarrow, children }: { hideNarrow?: boolean; children: ReactNode }) {
   return (
@@ -181,7 +180,7 @@ export function SplitEmpty({ figure, label, title, description }: { figure: Figu
 // Baris daftar: tautan sungguhan (bisa dibuka di tab baru) berperan option. Tabindex berjalan (roving) dari useSplitNav;
 // content-visibility membuat daftar panjang (500 alarm) murah tanpa virtualisasi, dan fokus/gulir tetap bekerja.
 // tree: anak di bawah induk (mis. alarm terdampak), siku garis rambut di indentasi 20px. Lead baris = titik 8px rata kiri.
-export function SplitOption({ id, href, selected, tabbable, pending, tree, twoLine, lead, children, className, xstyle }: {
+export function SplitOption({ id, href, selected, tabbable, pending, tree, twoLine, lead, children, className }: {
   id: string
   href: string
   selected: boolean
@@ -192,9 +191,7 @@ export function SplitOption({ id, href, selected, tabbable, pending, tree, twoLi
   twoLine?: boolean // judul + meta: baris ponsel min 72 (satu baris min 56)
   children: ReactNode
   className?: string
-  xstyle?: stylex.StyleXStyles // transisi Fase 4: hapus xstyle
 }) {
-  const sx = stylex.props(xstyle)
   return (
     <a
       data-id={id}
@@ -203,7 +200,7 @@ export function SplitOption({ id, href, selected, tabbable, pending, tree, twoLi
       role="option"
       aria-selected={selected}
       tabIndex={tabbable ? 0 : -1}
-      style={{ ...(lead ? ({ '--row-lead': lead } as CSSProperties) : null), ...sx.style }}
+      style={lead ? ({ '--row-lead': lead } as CSSProperties) : undefined}
       onClick={(e) => onLinkClick(e)}
       className={cn(
         'nm-split-option relative block min-h-11 mx-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
@@ -213,7 +210,6 @@ export function SplitOption({ id, href, selected, tabbable, pending, tree, twoLi
         tree && (tree === 'mid' ? 'tree-mid' : 'tree-last'),
         tree && 'nm-split-tree',
         className,
-        sx.className,
       )}
     >
       {children}

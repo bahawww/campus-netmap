@@ -43,7 +43,6 @@ import { STATUS_LABEL } from '../labels'
 import { useOverview } from '../overviewHooks'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { enterDelay } from '../formwork/styles'
-import { u } from '../styles/ui'
 import { cn } from '../ui/cn'
 import { Button, EmptyState, IconButton, SegmentedControl, SegmentedControlItem, Skeleton, StatusDot, Table, Text } from '../ui'
 
@@ -352,7 +351,7 @@ function Monitoring({ data }: { data: Data }) {
             footer={
               <Button
                 label="Triase di Alarm"
-                className="-ms-3" // tarik ke tepi isi panel (dulu aturan CSS .nm-panel-foot lewat data-variant Astryx)
+                className="-ms-3" // tarik ke tepi isi panel (dulu aturan CSS .nm-panel-foot lewat data-variant)
                 variant="ghost"
                 size="sm"
                 href="/alarm"
@@ -521,7 +520,7 @@ function Monitoring({ data }: { data: Data }) {
                     <GroupRow
                       key={`${e.t}-${e.id}-${i}`}
                       first={i === 0}
-                      xstyle={extra && u.enter} // transisi Fase 4: hapus xstyle (GroupRow di dashUi.tsx belum punya className)
+                      className={extra ? 'enter' : undefined}
                       style={extra ? enterDelay(i - EVENTS_SHOWN) : undefined}
                       lead={<StatusDot variant={up ? 'success' : 'error'} label={up ? 'Pulih' : 'Mati'} />}
                       title={`${e.name} ${up ? 'kembali normal' : 'tidak merespons'}`}

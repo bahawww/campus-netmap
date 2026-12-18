@@ -1,6 +1,4 @@
-import * as stylex from '@stylexjs/stylex' // transisi Fase 4: hapus xstyle
 import { AlertTriangle } from '../icons'
-import { withClass } from '../styles/ui'
 import { Button } from '../ui'
 import { cn } from '../ui/cn'
 
@@ -11,19 +9,17 @@ export function ErrorState({
   retryLabel = 'Coba lagi',
   onRetry,
   className,
-  xstyle,
 }: {
   title: string
   description?: string
   retryLabel?: string
   onRetry?: () => void
   className?: string
-  xstyle?: stylex.StyleXStyles // transisi Fase 4: hapus xstyle
 }) {
   return (
     <div
       role="alert"
-      {...withClass(cn('enter text-caption flex items-start gap-3 rounded-card border border-error-fill/40 bg-surface-error px-4 py-3 text-error-fill', className), stylex.props(xstyle))}
+      className={cn('enter text-caption flex items-start gap-3 rounded-card border border-error-fill/40 bg-surface-error px-4 py-3 text-error-fill', className)}
     >
       <AlertTriangle className="relative top-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">

@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { Tooltip } from './Tooltip'
 import { cn } from './cn'
 
-// Pengganti Timestamp Astryx (locale id-ID, zona waktu browser). value = detik Unix atau string ISO.
+// Timestamp (locale id-ID, zona waktu browser). value = detik Unix atau string ISO.
 // format 'relative': "sekarang", "45 detik yang lalu", "kemarin", "dalam 1 menit". 'date_time': "17 Des 2026, 4.26".
-// Tooltip: tanggal lengkap + zona (Astryx juga punya tombol Salin di kartu hover; tidak dipakai di sini).
+// Tooltip: tanggal lengkap + zona (tanpa tombol Salin di kartu hover).
 export type TimestampFormat = 'relative' | 'date_time'
 
 const LOCALE = 'id-ID'

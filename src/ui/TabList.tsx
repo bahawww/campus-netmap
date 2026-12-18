@@ -2,8 +2,8 @@ import { createContext, useContext, useState, type KeyboardEvent, type ReactNode
 import { cn } from './cn'
 import { FOCUS } from './control'
 
-// Pengganti TabList/Tab Astryx: tab kapsul, indikator aksen memudar per tab, aktivasi manual (panah/Home/End hanya menggeser fokus, Enter/Spasi memilih),
-// tabindex bergulir mengikuti fokus (tab terpilih saat fokus di luar daftar). (xstyle '--spacing-3': 4px di Access dan Alarm tidak berpengaruh pada Tab Astryx, jadi tidak ada padanannya.)
+// TabList/Tab: tab kapsul, indikator aksen memudar per tab, aktivasi manual (panah/Home/End hanya menggeser fokus, Enter/Spasi memilih),
+// tabindex bergulir mengikuti fokus (tab terpilih saat fokus di luar daftar).
 type Ctx = { value: string; onChange: (v: string) => void; focused: string | null }
 const TabCtx = createContext<Ctx | null>(null)
 

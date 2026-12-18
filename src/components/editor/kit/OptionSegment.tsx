@@ -12,7 +12,7 @@ export interface OptionSegmentProps {
   mobile?: boolean
 }
 
-// Lebar mengikuti isi (layout hug): label tidak dipotong. kbd ditempel ke teks label karena Astryx hanya menerima label string.
+// Lebar mengikuti isi (layout hug): label tidak dipotong. kbd ditempel ke teks label karena segmen hanya menerima label string.
 export function OptionSegment({ label, value, onChange, options, size = 'sm', mobile = false }: OptionSegmentProps) {
   return (
     <SegmentedControl label={label} value={value} onChange={onChange} size={size} layout="hug" className={mobile ? 'whitespace-nowrap min-h-11 w-max max-w-none' : 'whitespace-nowrap max-w-full'}>

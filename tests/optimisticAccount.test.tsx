@@ -10,7 +10,7 @@ vi.mock('../src/account/AgentTokens', () => ({ AgentTokens: () => null }))
 vi.mock('../src/collab', () => ({ useMe: () => ({ name: 'Budi', username: 'budi', role: 'editor' }) }))
 const { default: Account } = await import('../src/screens/Account')
 
-// Input Astryx terkontrol: ubah lewat event change seperti pengguna sungguhan
+// TextInput src/ui terkontrol: ubah lewat event change seperti pengguna sungguhan
 const openPw = () => fireEvent.click(screen.getByRole('button', { name: 'Ganti' }))
 const fill = (label: string, value: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value } }) }
 const submit = () => fireEvent.submit(screen.getByRole('button', { name: 'Ganti kata sandi' }).closest('form')!)

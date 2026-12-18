@@ -506,7 +506,7 @@ export default function Alarms({ id }: { id?: string }) {
 
           {/* Di bawah sm ketiga tab muat tanpa gulir: token jarak tab (padding dan inset garis) dirapatkan lokal */}
           {/* M4: bila tab tetap tidak muat (layar sempit), tab bisa digeser horizontal, tidak terpotong */}
-          {/* -mb-3: SplitBand memberi padding bawah 12 px kecuali berisi .astryx-tab-list (:has); selektor itu tak lagi cocok dengan TabList baru */}
+          {/* -mb-3: SplitBand memberi padding bawah 12 px kecuali berisi daftar tab lama (:has); selektor itu tak cocok dengan TabList baru */}
           <div className="-mx-1 -mb-3 overflow-x-auto px-1 no-scrollbar">
           <TabList role="tablist" aria-label="Tampilan alarm" value={tab} onChange={(v) => onTab(v as AlarmTab)} className={cn('w-max min-w-full', tabsReady ? 'fade-in' : 'invisible')}>
             <Tab value="aktif" panelId="alarm-tabpanel" label="Aktif" endContent={counts.semua > 0 ? <Ticker value={counts.semua} /> : undefined} />

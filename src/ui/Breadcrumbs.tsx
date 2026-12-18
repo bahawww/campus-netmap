@@ -2,7 +2,7 @@ import { Children, cloneElement, isValidElement, type MouseEvent, type ReactElem
 import { cn } from './cn'
 import { FOCUS } from './control'
 
-// Pengganti Breadcrumbs/BreadcrumbItem Astryx. Pemisah dipasang sebelum tiap item kecuali yang pertama.
+// Breadcrumbs/BreadcrumbItem: jejak navigasi. Pemisah dipasang sebelum tiap item kecuali yang pertama.
 type ItemProps = {
   href?: string
   isCurrent?: boolean

@@ -1,7 +1,7 @@
 import { UserRound } from '../icons'
 import { cn } from './cn'
 
-// Pengganti Avatar Astryx: lingkaran isian netral + inisial (huruf pertama kata pertama dan terakhir, kapital).
+// Avatar: lingkaran isian netral + inisial (huruf pertama kata pertama dan terakhir, kapital).
 export type AvatarSize = 'sm' | 'md' | 'lg'
 const BOX: Record<AvatarSize, { cls: string; px: number }> = { sm: { cls: 'size-6', px: 24 }, md: { cls: 'size-9', px: 36 }, lg: { cls: 'size-12', px: 48 } }
 

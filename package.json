@@ -14,8 +14,6 @@
     "typecheck": "tsc -p tsconfig.app.json --noEmit --incremental false && tsc -p tsconfig.node.json --noEmit --incremental false && tsc -p tsconfig.e2e.json --noEmit --incremental false && tsc -p tsconfig.next.json --noEmit --incremental false"
   },
   "dependencies": {
-    "@astryxdesign/core": "0.7.17",
-    "@astryxdesign/theme-neutral": "0.7.17",
     "@fontsource-variable/geist-mono": "^5.3.0",
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
@@ -27,7 +25,6 @@
     "@radix-ui/react-select": "^2.5.0",
     "@radix-ui/react-toggle-group": "^1.2.5",
     "@radix-ui/react-tooltip": "^1.5.0",
-    "@stylexjs/stylex": "0.19.2",
     "graphology": "^0.26.0",
     "lucide-react": "1.81.0",
     "net-snmp": "^3.29.3",
@@ -42,11 +39,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.17",
-    "@babel/core": "^7.28.0",
     "@playwright/test": "^1.66.0",
-    "@stylexjs/babel-plugin": "^0.19.2",
-    "@stylexjs/postcss-plugin": "^0.19.2",
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/dom": "10.4.1",
     "@testing-library/react": "16.3.2",

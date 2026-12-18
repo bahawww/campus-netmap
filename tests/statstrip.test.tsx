@@ -7,7 +7,7 @@ const { StatStrip } = await import('../src/formwork/StatStrip')
 
 afterEach(() => cleanup())
 
-// StyleX membuang shorthand border-top/right/bottom: garis tipis harus ditulis longhand, kalau tidak kelasnya hilang diam-diam.
+// Garis tipis per sisi wajib punya kelas border sendiri (border-r/border-b), kalau tidak garisnya hilang diam-diam.
 it('StatStrip: ubin bersudut kartu tanpa garis luar; garis kanan/bawah sel benar-benar punya kelas border', () => {
   const items = [0, 1, 2, 3].map((i) => ({ id: String(i), label: `L${i}`, value: String(i) }))
   const { container } = render(<StatStrip items={items} label="Ringkas" />)

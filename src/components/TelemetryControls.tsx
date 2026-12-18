@@ -1,8 +1,6 @@
 import { MAP } from '../mapPalette'
 import { COLOR_MODES, legendFor, useColorMode, type ColorMode } from '../telemetry'
 import { useTheme } from '../theme'
-import * as stylex from '@stylexjs/stylex'
-import { withClass } from '../styles/ui'
 import { cn } from '../ui/cn'
 import { SegmentedControl, SegmentedControlItem } from '../ui'
 
@@ -11,11 +9,9 @@ import { SegmentedControl, SegmentedControlItem } from '../ui'
 export function TelemetryControls({
   compact = false,
   className,
-  xstyle,
 }: {
   compact?: boolean
   className?: string
-  xstyle?: stylex.StyleXStyles // transisi Fase 4: hapus xstyle
 }) {
   const mode = useColorMode((s) => s.mode)
   const setMode = useColorMode((s) => s.setMode)
@@ -24,7 +20,7 @@ export function TelemetryControls({
   const legend = legendFor(mode, pal)
 
   return (
-    <div {...withClass(cn('flex flex-col gap-1', className), stylex.props(xstyle))} data-testid="telemetry-controls">
+    <div className={cn('flex flex-col gap-1', className)} data-testid="telemetry-controls">
       <div className="flex flex-wrap items-center gap-1">
         {!compact && <span className="text-micro text-muted">Warna</span>}
         <SegmentedControl size="sm" label="Mode warna telemetri" value={mode} onChange={(v) => setMode(v as ColorMode)}>

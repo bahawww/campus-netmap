@@ -41,7 +41,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
     }
   })
 
-  it('Alarms.tsx memakai Astryx TabList/SegmentedControl/Table, hapus seketika dengan Urungkan (tanpa dialog), dan Selector/DateTimeInput di form', () => {
+  it('Alarms.tsx memakai TabList/SegmentedControl/Table src/ui, hapus seketika dengan Urungkan (tanpa dialog), dan Selector/DateTimeInput di form', () => {
     const src = read('src/screens/Alarms.tsx')
     expect(src).toContain('<TabList')
     expect(src).toContain('<Tab ')

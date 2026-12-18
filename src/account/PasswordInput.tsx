@@ -8,7 +8,7 @@ import { randomPassword } from './roles'
 // Isian sandi (label di atas, error di bawah field) dengan tampilkan/sembunyikan dan, bila `generate`, buat sandi acak + salin.
 // Tombol mata duduk di ujung kanan kotak isian (bukan melayang di sampingnya); Buat acak menempel sejajar kotak isian.
 // Bukan InputGroup: grup ikut berlabel sama sehingga getByLabelText menemukan dua elemen.
-// Pesan error Astryx mengalir di bawah kotak, jadi tombol diukur ke atas kotak isian (offsetTop), bukan ke dasar field.
+// Pesan error field mengalir di bawah kotak, jadi tombol diukur ke atas kotak isian (offsetTop), bukan ke dasar field.
 // Nilai dipegang state (controlled) dan tetap terkirim lewat FormData karena `htmlName`.
 export function PasswordInput({
   label,

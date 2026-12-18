@@ -13,16 +13,12 @@ const SRC_DIR = join(ROOT, 'src')
 // Allowlist sumber warna tunggal & utilitas matematis/kanvas SDF (PLAN.md §9.3)
 const HEX_ALLOWLIST = new Set([
   'src/formwork/tokens.css',
-  'src/styles/app.stylex.ts',
   'src/mapPalette.ts',
   'src/plan.ts',
   'src/basemap.ts',
   'src/deviceIcons.ts',
   'src/textOn.ts',
   'src/shell/BottomNav.tsx', // shadow-sm segmen sub-menu: warna 10% hitam persis seperti Tailwind
-  // keluaran generate `astryx theme` (sumber: themes/netmap/*.json, di-regenerasi, bukan diedit tangan)
-  'src/themes/netmap/netmap.css',
-  'src/themes/netmap/netmap.js',
 ])
 
 function walkSrc(dir: string): string[] {

@@ -47,7 +47,7 @@ export function parseTime(s: string): string {
   return h < 24 && mi < 60 ? `${p2(h)}:${p2(mi)}` : ''
 }
 
-// Dua segmen pil (tanggal | waktu) seperti Astryx. Pemilih: tombol kalender membuka pemilih native (tanpa popover kalender buatan sendiri).
+// Dua segmen pil (tanggal | waktu). Pemilih: tombol kalender membuka pemilih native (tanpa popover kalender buatan sendiri).
 export function DateTimeInput({ label, size = 'md', value, onChange, isLabelHidden, isRequired, isDisabled, description, status, width, className }: DateTimeInputProps) {
   const id = useId()
   const { d, t } = split(value)

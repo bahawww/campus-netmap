@@ -1,6 +1,4 @@
 import { useEffect, useRef, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
-import * as stylex from '@stylexjs/stylex'
-import { withClass } from '../../../styles/ui'
 import { cn } from '../../../ui/cn'
 
 const SEL = '[data-kit-tool]:not(:disabled)'
@@ -13,11 +11,10 @@ export interface DockProps {
   label: string
   children: ReactNode
   className?: string
-  xstyle?: stylex.StyleXStyles // transisi Fase 4: hapus xstyle
 }
 
 // role=toolbar: satu tombol alat ber-tabindex 0 (yang aktif, atau yang terakhir fokus), panah kiri/kanan/Home/End pindah antar tombol
-export function Dock({ label, children, className, xstyle }: DockProps) {
+export function Dock({ label, children, className }: DockProps) {
   const ref = useRef<HTMLDivElement>(null)
   const items = () => Array.from(ref.current?.querySelectorAll<HTMLElement>(SEL) ?? [])
   const rove = (cur?: HTMLElement) => {
@@ -37,5 +34,5 @@ export function Dock({ label, children, className, xstyle }: DockProps) {
     e.stopPropagation()
     all[to].focus()
   }
-  return <div ref={ref} role="toolbar" aria-label={label} onFocus={onFocus} onKeyDown={onKeyDown} {...withClass(cn('flex items-center gap-0.5', className), stylex.props(xstyle))}>{children}</div>
+  return <div ref={ref} role="toolbar" aria-label={label} onFocus={onFocus} onKeyDown={onKeyDown} className={cn('flex items-center gap-0.5', className)}>{children}</div>
 }

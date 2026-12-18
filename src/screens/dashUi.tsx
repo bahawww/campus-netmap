@@ -1,28 +1,17 @@
 // Primitif dasbor Ringkasan + Pemantauan (hanya dipakai dua halaman ini): ubin KPI berkartu, daftar berkelompok gaya iOS
 // (baris inset, garis rambut yang mulai setelah lead, chevron), dan gaya kartu 18px untuk Panel bersama.
-// Semua warna lewat token peran; radius lewat r.* (kartu 18 / ubin 12 / kontrol 10), sama dengan Card Astryx di semua halaman.
+// Semua warna lewat token peran; radius lewat rounded-card / rounded-tile / rounded-ctl (18 / 12 / 10), sama dengan Card di semua halaman.
 import type { MouseEvent, ReactNode } from 'react'
-import * as stylex from '@stylexjs/stylex'
 import { ChevronRight } from '../icons'
 import { onLinkClick } from '../router'
-import { r } from '../styles/app.stylex'
 import { cn } from '../ui/cn'
-import { withClass } from '../styles/ui'
 import { Ticker } from '../components/Row'
 import { StatusDot } from '../ui'
-
-const SHADOW_1 = 'var(--shadow-1)'
 
 // Pembungkus Panel: bayangan lembut + radius sama dengan Card di dalamnya. Tema gelap: bayangan nyaris tak terlihat, permukaan + garis rambut yang bekerja
 export const DASH_CARD = 'rounded-card shadow-1'
 // Kotak dalam kartu (peta): 12px
 export const DASH_TILE = 'rounded-tile'
-
-// transisi Fase 4: hapus dash (Monitoring, NetworkPressure masih memakainya lewat xstyle); gantinya DASH_CARD/DASH_TILE
-export const dash = stylex.create({
-  card: { borderRadius: r.card, boxShadow: SHADOW_1 },
-  tile: { borderRadius: r.tile },
-})
 
 export type Tone = 'down' | 'warn' | 'up' | 'neutral'
 const DOT: Record<Tone, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', neutral: 'neutral' }
@@ -69,7 +58,6 @@ export function GroupRow({
   onHover,
   after,
   className,
-  xstyle,
   style,
 }: {
   first?: boolean
@@ -83,7 +71,6 @@ export function GroupRow({
   onHover?: (on: boolean) => void // sorot pasangan baris di tempat lain (gedung di peta) saat baris disorot/difokus
   after?: ReactNode
   className?: string
-  xstyle?: stylex.StyleXStyles // transisi Fase 4: hapus xstyle
   style?: React.CSSProperties
 }) {
   const body = (
@@ -98,7 +85,7 @@ export function GroupRow({
     </>
   )
   return (
-    <li {...withClass(cn('relative flex items-center gap-1', className), stylex.props(xstyle))} style={style}>
+    <li className={cn('relative flex items-center gap-1', className)} style={style}>
       {!first && <span aria-hidden="true" className={cn('rule-t pointer-events-none absolute top-0 right-2', lead !== undefined ? 'left-7' : 'left-2')} />}
       {href ? (
         <a

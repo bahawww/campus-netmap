@@ -82,7 +82,7 @@ export default function Lapisan({ ctx, noCheck }: { ctx: EditorCtx; noCheck?: bo
       {view === 'issues' ? (
         <>
           <header className="flex h-10 shrink-0 items-center gap-1 border-b border-border px-2">
-            {/* native: baris tombol kembali rapat 28 px; Button Astryx lebih lebar dan bergeser */}
+            {/* native: baris tombol kembali rapat 28 px; Button aplikasi lebih lebar dan bergeser */}
             <button type="button" onClick={() => setView('tree')} className="flex h-7 coarse:min-h-11 cursor-pointer items-center gap-2 rounded-pill px-2 text-fg text-caption hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent">
               <ArrowLeft aria-hidden size={16} /> Lapisan
             </button>

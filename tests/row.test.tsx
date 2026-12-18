@@ -10,7 +10,7 @@ const { SplitEmpty } = await import('../src/components/SplitPane')
 
 afterEach(() => cleanup())
 
-// Kelas StyleX atomik tidak terbaca artinya di happy-dom: yang diuji = kelas tambahan muncul/hilang di kondisi yang tepat
+// happy-dom tidak menghitung gaya dari kelas Tailwind: yang diuji = kelas tambahan muncul/hilang di kondisi yang tepat
 const cls = (e: Element | null | undefined) => new Set((e?.getAttribute('class') ?? '').split(' ').filter(Boolean))
 const extra = (a: Element | null | undefined, b: Element | null | undefined) => [...cls(a)].filter((k) => !cls(b).has(k)) // kelas di a yang tidak ada di b
 const lastItemOf = (items: string[]) => { const host = document.body.appendChild(document.createElement('div')); const { unmount } = render(<Meta items={items} />, { container: host }); const k = cls(host.firstElementChild!.lastElementChild); unmount(); host.remove(); return k }

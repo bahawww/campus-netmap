@@ -1,7 +1,7 @@
 // Pagar palet (PLAN.md §3, §9.2). Port dari .scratch/ui-overhaul/palette-check.py:
 // kontras WCAG 2.x + simulasi deuteranopia Machado 2009 (ΔE76).
 // Dua lapis: (1) palet target "Batu & Petrol" harus lolos semua aturan, (2) tokens.css nyata
-// (2) token tema Astryx "netmap" (satu sumber UI) dicek dengan aturan yang sama.
+// (2) token tema "netmap" di @theme app/globals.css (satu sumber UI) dicek dengan aturan yang sama.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { MAP } from '../src/mapPalette'
@@ -84,12 +84,12 @@ function mapViolations(p: Mode): string[] {
   return out
 }
 
-// Token nyata = variabel light-dark() pada tema Astryx netmap (hasil build), dipetakan ke nama app seperti tokens.css.
-const theme = readFileSync(new URL('../src/themes/netmap/netmap.css', import.meta.url), 'utf8')
+// Token nyata = variabel light-dark() di @theme app/globals.css (satu sumber warna), dipetakan ke nama app seperti tokens.css.
+const theme = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8')
 const pair = (name: string): [string, string] => {
   const m = new RegExp(`--color-${name}: light-dark\\((#[0-9a-fA-F]{6,8}), (#[0-9a-fA-F]{6,8})\\);`).exec(theme)
   if (m) return [m[1], m[2]]
-  // Nilai sama di kedua mode: tema menulisnya sekali tanpa light-dark()
+  // Nilai sama di kedua mode: ditulis sekali tanpa light-dark()
   const one = new RegExp(`--color-${name}: (#[0-9a-fA-F]{6,8});`).exec(theme)
   if (!one) throw new Error(`token tema --color-${name} tidak ada`)
   return [one[1], one[1]]
