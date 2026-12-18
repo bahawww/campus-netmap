@@ -1,10 +1,8 @@
 // Pagar palet (PLAN.md §3, §9.2). Port dari .scratch/ui-overhaul/palette-check.py:
 // kontras WCAG 2.x + simulasi deuteranopia Machado 2009 (ΔE76).
 // Dua lapis: (1) palet target "Batu & Petrol" harus lolos semua aturan, (2) tokens.css nyata
-// dicek dengan aturan yang sama; pelanggaran yang sudah ada sebelum fase 2 dicatat di KNOWN dan
-// hanya boleh berkurang. Fase 2 harus mengosongkan KNOWN.
+// (2) token tema "netmap" di @theme app/globals.css (satu sumber UI) dicek dengan aturan yang sama.
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import { MAP } from '../src/mapPalette'
 
 type Hex = string
@@ -85,175 +83,74 @@ function mapViolations(p: Mode): string[] {
   return out
 }
 
-// Palet target: arah Apple (PALETTE-REVAMP.md), disetel agar lolos AA.
-const TARGET: Record<'light' | 'dark', Mode> = {
-  light: {
-    bg: '#FFFFFF', surface: '#F5F5F7', 'surface-2': '#E8E8ED', fg: '#1D1D1F', muted: '#5E5E63', subtle: '#636368',
-    neutral: '#86868B', border: '#D2D2D7', 'border-strong': '#86868B', accent: '#0066CC', success: '#0B7550',
-    warning: '#8A5300', error: '#B8283A', 'surface-accent': '#E8F1FC', 'surface-success': '#E2F2EB',
-    'surface-warning': '#FBEEDA', 'surface-error': '#FBE6E9', 'accent-fill': '#0071E3', 'error-fill': '#B8283A',
-    'success-fill': '#0B7550', 'warning-fill': '#8A5300', 'on-fill': '#FFFFFF', ink: '#1D1D1F', 'on-ink': '#F5F5F7',
-    'chart-1': '#0071E3', 'chart-2': '#0F7D8A', 'chart-3': '#636368', 'chart-4': '#4F6B2A', 'chart-5': '#8A4F7D',
-    cta: '#0071E3', 'cta-hover': '#006EDB', 'on-cta': '#FFFFFF',
-  },
-  dark: {
-    bg: '#0A0A0C', surface: '#161617', 'surface-2': '#1D1D1F', fg: '#F5F5F7', muted: '#A1A1A6', subtle: '#8E8E93',
-    neutral: '#6E6E73', border: '#2C2C2E', 'border-strong': '#6E6E73', accent: '#2997FF', success: '#34D399',
-    warning: '#F0913A', error: '#F87171', 'surface-accent': '#0D2340', 'surface-success': '#0E2A24',
-    'surface-warning': '#2A1C10', 'surface-error': '#2E1520', 'accent-fill': '#0071E3', 'error-fill': '#B8283A',
-    'success-fill': '#11744F', 'warning-fill': '#8A5300', 'on-fill': '#FFFFFF', ink: '#2C2C2E', 'on-ink': '#F5F5F7',
-    'chart-1': '#2997FF', 'chart-2': '#4CC3CF', 'chart-3': '#A1A1A6', 'chart-4': '#9CC062', 'chart-5': '#D99BD0',
-    cta: '#0071E3', 'cta-hover': '#006EDB', 'on-cta': '#FFFFFF',
-  },
+// Token nyata = variabel light-dark() di @theme app/globals.css (satu sumber warna), dipetakan ke nama app seperti tokens.css.
+const theme = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8')
+const pair = (name: string): [string, string] => {
+  const m = new RegExp(`--color-${name}: light-dark\\((#[0-9a-fA-F]{6,8}), (#[0-9a-fA-F]{6,8})\\);`).exec(theme)
+  if (m) return [m[1], m[2]]
+  // Nilai sama di kedua mode: ditulis sekali tanpa light-dark()
+  const one = new RegExp(`--color-${name}: (#[0-9a-fA-F]{6,8});`).exec(theme)
+  if (!one) throw new Error(`token tema --color-${name} tidak ada`)
+  return [one[1], one[1]]
 }
-const TARGET_MAP: Record<'light' | 'dark', Mode> = {
-  light: { ground: '#F2F2F5', normal: '#3A3A3F', unknown: '#86868B', maint: '#8A6A8C', warn: '#A66800', down: '#C42B3B' },
-  dark: { ground: '#111113', normal: '#C7C7CC', unknown: '#6E6E73', maint: '#C08DBA', warn: '#F0913A', down: '#FF6B6B' },
-}
-
-const HEX_6_OR_8 = /^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/
-
-// Token warna wajib di :root dan .dark (PLAN §3.1 + §3.3).
-const REQUIRED_TOKENS = [
-  'bg', 'surface', 'surface-2', 'fg', 'muted', 'subtle', 'neutral', 'border', 'border-strong',
-  'accent', 'success', 'warning', 'error',
-  'surface-accent', 'surface-success', 'surface-warning', 'surface-error',
-  'accent-fill', 'error-fill', 'success-fill', 'warning-fill', 'on-fill',
-  'ink', 'on-ink',
-  'cta', 'cta-hover', 'on-cta',
-  'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5',
-] as const
-
-/** Ambil semua deklarasi dengan prefiks tertentu dari blok :root dan .dark di tokens.css. */
-function parsePrefixed(css: string, prefix: RegExp): Record<'light' | 'dark', Record<string, string>> {
-  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '')
-  const block = (sel: RegExp) => {
-    const m = clean.match(sel)
-    const mode: Record<string, string> = {}
-    if (!m) return mode
-    for (const [, k, v] of m[1].matchAll(prefix)) mode[k] = v
-    return mode
+const appTokens = (i: 0 | 1): Mode => {
+  const t = (n: string) => pair(n)[i]
+  // bg = halaman (background-body), surface = kartu (background-surface), sama dengan pemetaan di tokens.css
+  return {
+    bg: t('background-body'), surface: t('background-surface'),
+    fg: t('text-primary'), muted: t('text-secondary'), 'border-strong': t('icon-secondary'),
+    accent: t('accent'), success: t('success'), warning: t('warning'), error: t('error'),
+    cta: t('accent'), 'on-cta': t('on-accent'),
   }
-  return { light: block(/:root\s*\{([^}]*)\}/), dark: block(/(?:^|\n)\.dark\s*\{([^}]*)\}/) }
 }
 
-/** Ambil semua deklarasi `--fw-*` mentah dari blok :root dan .dark di tokens.css. */
-function parseRawTokens(css: string): Record<'light' | 'dark', Record<string, string>> {
-  return parsePrefixed(css, /--fw-([\w-]+):\s*([^;]+?)\s*;/g)
-}
-
-/** Ambil `--fw-*` (hex 6/8 digit) dari blok :root dan .dark di tokens.css. */
-export function parseTokens(css: string): Record<'light' | 'dark', Mode> {
-  const raw = parseRawTokens(css)
-  const onlyHex = (entries: Record<string, string>): Mode =>
-    Object.fromEntries(Object.entries(entries).filter(([, v]) => HEX_6_OR_8.test(v)))
-  return { light: onlyHex(raw.light), dark: onlyHex(raw.dark) }
-}
-
-// Semua pasangan harus lolos sejak fase 2 (KNOWN kosong).
-const KNOWN: Record<'light' | 'dark', string[]> = {
-  light: [],
-  dark: [],
-}
-
-describe('palet target Batu & Petrol (PLAN §3)', () => {
-  for (const mode of ['light', 'dark'] as const) {
-    it(`${mode}: semua teks ≥ 4,5:1, grafis ≥ 3:1, fill & ink lolos`, () => {
-      expect(violations(TARGET[mode])).toEqual([])
-    })
-    it(`${mode}: sinyal peta ≥ 3:1 di ground, deutan normal/down ≥ 30`, () => {
-      expect(mapViolations(TARGET_MAP[mode])).toEqual([])
-    })
-  }
-  it('angka kunci sama dengan PLAN §3 (cek port tidak menyimpang dari palette-check.py)', () => {
-    expect(contrast(TARGET.light.fg, TARGET.light.bg)).toBeCloseTo(16.83, 1)
-    expect(contrast(TARGET.dark.warning, TARGET.dark.bg)).toBeCloseTo(8.3, 1)
-    expect(deutanDE(TARGET_MAP.light.normal, TARGET_MAP.light.down)).toBeCloseTo(45.3, 0)
-    expect(deutanDE(TARGET_MAP.dark.normal, TARGET_MAP.dark.down)).toBeCloseTo(39.2, 0)
-  })
-})
-
-describe('tokens.css nyata', () => {
+describe('tema netmap', () => {
   const css = readFileSync(new URL('../src/formwork/tokens.css', import.meta.url), 'utf8')
-  const raw = parseRawTokens(css)
-  const tokens = parseTokens(css)
-  for (const mode of ['light', 'dark'] as const) {
-    it(`${mode}: semua deklarasi --fw-* berupa hex 6/8 digit`, () => {
-      const invalid = Object.entries(raw[mode])
-        .filter(([, v]) => !HEX_6_OR_8.test(v))
-        .map(([k, v]) => `--fw-${k}: ${v}`)
-      expect(invalid, 'deklarasi --fw-* harus hex 6/8 digit (bukan rgb/hsl/hex 3 digit/var)').toEqual([])
+  for (const [mode, i] of [['light', 0], ['dark', 1]] as const) {
+    it(`${mode}: teks ≥ 4,5:1, grafis ≥ 3:1, tombol utama lolos`, () => {
+      // Pengecualian sadar (keputusan pemilik 14 Des 2026): tombol utama gelap = biru sistem Apple #0A84FF padat + teks putih
+      // (3,65:1, lolos 3:1 komponen UI, di bawah 4,5:1 teks). Satu-satunya pelanggaran yang diterima; selain itu tetap ketat.
+      const ok = mode === 'dark' ? (v: string) => !/^on-cta\/cta 3\.6\d < 4\.5$/.test(v) : () => true
+      expect(violations(appTokens(i)).filter(ok)).toEqual([])
     })
-    it(`${mode}: semua token wajib tersedia`, () => {
-      const missing = REQUIRED_TOKENS.filter((k) => !tokens[mode][k])
-      expect(missing, 'token wajib hilang').toEqual([])
-    })
-    it(`${mode}: tidak ada pelanggaran baru (ratchet KNOWN)`, () => {
-      const got = violations(tokens[mode]).map((v) => v.split(' ')[0])
-      expect(got.filter((v) => !KNOWN[mode].includes(v)), 'pelanggaran baru').toEqual([])
-      expect(KNOWN[mode].filter((v) => !got.includes(v)), 'sudah lolos: hapus dari KNOWN').toEqual([])
-    })
-  }
-  it('src/mapPalette.ts == tokens.css (--map-*, --sig-*, --fw-*) dan lolos aturan sinyal peta', () => {
-    const mapCss = parsePrefixed(css, /--(map-ground|sig-[\w-]+):\s*([^;]+?)\s*;/g)
-    const surfaceKeys = [
-      ['bg', 'bg'],
-      ['surface', 'surface'],
-      ['surface2', 'surface-2'],
-      ['fg', 'fg'],
-      ['muted', 'muted'],
-      ['subtle', 'subtle'],
-      ['border', 'border'],
-      ['borderStrong', 'border-strong'],
-      ['ink', 'ink'],
-      ['onInk', 'on-ink'],
-      ['surfaceWarn', 'surface-warning'],
-      ['surfaceError', 'surface-error'],
-      ['accentFill', 'accent-fill'],
-      ['errorFill', 'error-fill'],
-      ['onFill', 'on-fill'],
-    ] as const
-    for (const mode of ['light', 'dark'] as const) {
-      const pal = MAP[mode]
-      const cssMap = mapCss[mode]
-      expect(cssMap['map-ground']?.toUpperCase()).toBe(pal.ground.toUpperCase())
-      for (const k of ['normal', 'unknown', 'maint', 'warn', 'down', 'select'] as const) {
-        expect(cssMap[`sig-${k}`]?.toUpperCase(), `${mode} --sig-${k}`).toBe(pal.sig[k].toUpperCase())
-      }
-      for (const [surfKey, fwKey] of surfaceKeys) {
-        expect(tokens[mode][fwKey]?.toUpperCase(), `${mode} --fw-${fwKey}`).toBe(pal.surface[surfKey].toUpperCase())
-      }
+    it(`${mode}: mapPalette sejalan dengan tema (bg, surface, fg, accent) dan sinyal peta lolos`, () => {
+      const t = appTokens(i), pal = MAP[mode]
+      for (const [k, v] of [['bg', t.bg], ['surface', t.surface], ['fg', t.fg]] as const) expect(pal.surface[k].toUpperCase(), k).toBe(v.toUpperCase())
+      expect(pal.sig.select.toUpperCase()).toBe(t.accent.toUpperCase())
       expect(mapViolations({ ground: pal.ground, ...pal.sig })).toEqual([])
       expect(contrast(pal.sig.select, pal.ground)).toBeGreaterThanOrEqual(3)
-    }
+    })
+    it(`${mode}: tombol CTA tidak terbaca sebagai peringatan (deuteranopia ΔE ≥ 15 dari warning, sig-warn)`, () => {
+      const t = appTokens(i)
+      for (const v of [t.warning, MAP[mode].sig.warn]) expect(deutanDE(t.cta, v)).toBeGreaterThanOrEqual(15)
+    })
+  }
+  it('tokens.css tanpa hex: semua warna lewat tema atau mapPalette', () => {
+    expect(css.replace(/\/\*[\s\S]*?\*\//g, '').match(/#[0-9a-fA-F]{3,8}\b/g)?.filter((h) => h !== '#000') ?? []).toEqual([]) // #000 = topeng pudar, bukan warna
   })
-  it('kaca (--glass-alpha): teks tetap ≥ 4,5:1 di atas latar terburuk hitam/putih', () => {
-    const m = css.match(/--glass-alpha:\s*([\d.]+)%/)
-    expect(m, '--glass-alpha di tokens.css').not.toBeNull()
-    const alpha = Math.round((Number(m![1]) / 100) * 255).toString(16).padStart(2, '0')
+  it('material (--material-bg): teks tetap ≥ 4,5:1 di atas isi yang bisa ada di bawah chrome (peta, halaman, kartu)', () => {
+    const m = css.match(/--material-bg:\s*light-dark\(rgba\(([\d\s,.]+)\),\s*rgba\(([\d\s,.]+)\)\)/)
+    expect(m, '--material-bg di tokens.css').not.toBeNull()
     const bad: string[] = []
-    for (const mode of ['light', 'dark'] as const)
-      for (const under of ['#000000', '#FFFFFF'])
-        for (const t of ['fg', 'muted', 'subtle']) {
-          const r = contrast(tokens[mode][t], flatten(tokens[mode].bg + alpha, under))
-          if (r < 4.5) bad.push(`${mode} ${t} di atas ${under}: ${r.toFixed(2)}`)
+    for (const [mode, i] of [['light', 0], ['dark', 1]] as const) {
+      const [r, g, b, a] = m![i + 1].split(',').map(Number)
+      const hex = '#' + [r, g, b, Math.round(a * 255)].map((x) => x.toString(16).padStart(2, '0')).join('')
+      const p = appTokens(i), base = MAP[mode].basemap
+      const unders = [p.bg, p.surface, base.land, base.water, base.park, base.building, base.roadMajor, base.roadMinor, MAP[mode].ground]
+      for (const under of unders)
+        for (const t of ['fg', 'muted']) {
+          const ratio = contrast(p[t], flatten(hex, under))
+          if (ratio < 4.5) bad.push(`${mode} ${t} di atas ${under}: ${ratio.toFixed(2)}`)
         }
+    }
     expect(bad).toEqual([])
   })
-  it('spec: tanpa abu murni/hitam (r=g=b, kecuali #FFFFFF) di tokens.css dan mapPalette.ts', () => {
+  it('spec: tanpa abu murni (r=g=b, kecuali #FFFFFF dan #000000 halaman gelap) di mapPalette.ts', () => {
     const map = readFileSync(new URL('../src/mapPalette.ts', import.meta.url), 'utf8').split('const LEGACY_DEF')[0]
-    const gray = [...`${css}\n${map}`.matchAll(/#([0-9a-fA-F]{6})\b/g)]
+    const gray = [...map.matchAll(/#([0-9a-fA-F]{6})\b/g)]
       .map((m) => m[1].toUpperCase())
-      .filter((h) => h !== 'FFFFFF' && h.slice(0, 2) === h.slice(2, 4) && h.slice(2, 4) === h.slice(4, 6))
+      .filter((h) => h !== 'FFFFFF' && h !== '000000' && h.slice(0, 2) === h.slice(2, 4) && h.slice(2, 4) === h.slice(4, 6))
     expect(gray).toEqual([])
-  })
-  it('tombol CTA tidak terbaca sebagai peringatan (deuteranopia ΔE ≥ 15 dari warning, warning-fill, sig-warn)', () => {
-    const sigWarn = parsePrefixed(css, /--(sig-warn):\s*([^;]+?)\s*;/g)
-    for (const mode of ['light', 'dark'] as const) {
-      const p = tokens[mode]
-      for (const [k, v] of [['warning', p.warning], ['warning-fill', p['warning-fill']], ['sig-warn', sigWarn[mode]['sig-warn']]] as const)
-        expect(deutanDE(p.cta, v), `${mode} cta vs ${k}`).toBeGreaterThanOrEqual(15)
-    }
   })
   it('warna kolaborator (peer) terpisah ≥ ΔE76 15 di deuteranopia dan ≥ 20 dari sig-down/sig-warn', () => {
     for (const mode of ['light', 'dark'] as const) {

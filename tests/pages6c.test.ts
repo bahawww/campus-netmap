@@ -1,11 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
-
 const PAGES = [
-  ['src/pages/Laporan.tsx', readFileSync(new URL('../src/pages/Laporan.tsx', import.meta.url), 'utf8')],
-  ['src/pages/Access.tsx', readFileSync(new URL('../src/pages/Access.tsx', import.meta.url), 'utf8')],
+  ['src/screens/Laporan.tsx', readFileSync(new URL('../src/screens/Laporan.tsx', import.meta.url), 'utf8')],
+  ['src/screens/Access.tsx', readFileSync(new URL('../src/screens/Access.tsx', import.meta.url), 'utf8')],
 ] as const
 
 const stripComments = (src: string) => src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -44,8 +42,9 @@ describe('Fase 6c: pagar kebersihan token & anti-slop', () => {
 
 describe('W6: pengguna & akun di dalam SPA', () => {
   const shellSrc = readFileSync(new URL('../src/shell/Shell.tsx', import.meta.url), 'utf8')
-  const accountSrc = readFileSync(new URL('../src/pages/Account.tsx', import.meta.url), 'utf8')
-  const appSrc = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  const accountSrc = readFileSync(new URL('../src/screens/Account.tsx', import.meta.url), 'utf8')
+  const routesSrc = readFileSync(new URL('../src/routes/routes.tsx', import.meta.url), 'utf8')
+  const akunPage = readFileSync(new URL('../app/(shell)/akun/page.tsx', import.meta.url), 'utf8')
   const accessSrc = PAGES[1][1]
 
   it('tool WebMCP dari halaman server lama pindah ke form SPA dengan nama & deskripsi yang sama, masing-masing sekali', () => {
@@ -63,23 +62,26 @@ describe('W6: pengguna & akun di dalam SPA', () => {
   })
 
   it('Akun saya = rute /akun di dalam Shell: ganti sandi lewat /api/account/password, satu-satunya /logout', () => {
-    expect(appSrc).toContain("path === '/akun' ? <Account />")
+    expect(akunPage).toContain('<AccountRoute />')
+    expect(routesSrc).toContain("useMatch('account')")
+    expect(routesSrc).toContain('<Account />')
     expect(accountSrc).toContain('<Shell')
     expect(accountSrc).toContain("'/api/account/password'")
     expect(stripComments(accountSrc).match(/href="\/logout"/g)).toHaveLength(1)
   })
 
-  it('kaki sidebar hanya tautan ke /akun: tanpa form, tanpa Keluar, tanpa /account', () => {
+  it('H26: menu avatar berisi Akun saya (/akun) dan satu Keluar (/logout); tanpa form, tanpa /account', () => {
     const code = stripComments(shellSrc)
-    expect(code).toContain('href="/akun"')
-    expect(code).not.toContain('href="/account"')
-    expect(code).not.toContain('/logout')
+    expect(code).toContain("link('/akun', 'Akun saya'")
+    expect(code).not.toContain("href=\"/account\"")
+    expect(code).not.toContain("'/account'")
+    expect(code.match(/href="\/logout"/g)).toHaveLength(1)
     expect(code).not.toContain('<form')
   })
 
   it('semua Card di Akses polos', () => {
     const cards = [...stripComments(accessSrc).matchAll(/<Card\b[^>]*>/g)].map((m) => m[0])
-    expect(cards.length).toBeGreaterThan(0)
+    // Panel lokal Akses tidak lagi memakai Card (overflow:clip memotong huruf kop); bila ada Card lagi, harus polos
     for (const c of cards) expect(c).toContain('variant="transparent"')
   })
 
@@ -106,9 +108,10 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
     }
     expect(laporanSrc).toContain('<TableSkeleton')
     expect(laporanSrc).not.toContain('title="Memuat laporan"')
-    expect(laporanSrc).toContain('<Banner')
-    expect(laporanSrc).toContain('onClick={retry}')
-    expect(laporanSrc).toContain('@3xl:hidden') // daftar kartu saat wadah detail sempit (bebas gulir horizontal di 390px)
+    // Galat memuat lewat DataState (batas waktu + Coba lagi terbatas), bukan Banner sendiri
+    expect(laporanSrc).toContain('<DataState')
+    expect(laporanSrc).toContain('onRetry={retry}')
+    expect(laporanSrc).toContain('@3xl:hidden') // ul kartu: display none dari @container (width >= 48rem); daftar kartu saat wadah detail sempit (bebas gulir horizontal di 390px)
     expect(laporanSrc).toContain('role="listbox"') // daftar gedung panel terbelah (/laporan/:gedung)
   })
 
@@ -127,8 +130,8 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
     expect(accessSrc).toContain('toast.success')
     expect(accessSrc).toContain('toast.error')
     // ErrorState lokal untuk masing-masing sumber + TableSkeleton + CTA Admin + EmptyState non-admin
-    expect(accessSrc).toContain('onClick={retryUsers}')
-    expect(accessSrc).toContain('onClick={retryLog}')
+    expect(accessSrc).toContain('onRetry={retryUsers}')
+    expect(accessSrc).toContain('onRetry={retryLog}')
     expect(accessSrc).toContain('<TableSkeleton')
     // Kelola pengguna di dalam app (tab ?tab=pengguna|log), bukan lagi tautan ke halaman server /admin
     expect(accessSrc).not.toContain('href="/admin"')
@@ -154,13 +157,13 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
       }
     }
     if (typeof g.requestAnimationFrame === 'undefined') {
-      g.requestAnimationFrame = () => 0 // dipakai Astryx saat modul dimuat
+      g.requestAnimationFrame = () => 0 // dipakai primitif UI saat modul dimuat
     }
     if (typeof g.window === 'undefined') {
       g.window = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {} }
     }
 
-    const { default: Laporan } = await import('../src/pages/Laporan')
+    const { default: Laporan } = await import('../src/screens/Laporan')
     const laporanHtml = renderToStaticMarkup(createElement(Laporan))
     expect(laporanHtml).toContain('<h1')
     expect(laporanHtml).toContain('Laporan')
@@ -169,7 +172,7 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
     expect(laporanHtml).toContain('SLA CSV')
     expect(laporanHtml).toContain('Label QR perangkat (.pdf)')
 
-    const { default: Access } = await import('../src/pages/Access')
+    const { default: Access } = await import('../src/screens/Access')
     const accessHtml = renderToStaticMarkup(createElement(Access))
     expect(accessHtml).toContain('<h1')
     expect(accessHtml).toContain('Akses')
@@ -178,5 +181,5 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
     expect(accessHtml).toContain('role="tablist"')
     expect(accessHtml).toContain('Log aktivitas')
     expect(accessHtml).not.toContain('Memuat tabel log audit')
-  }, 30_000) // render halaman memuat seluruh pohon modul Astryx: ~4,5 dtk sendirian, lebih di bawah beban paralel
+  }, 30_000) // render halaman memuat seluruh pohon modul layar dan src/ui: ~4,5 dtk sendirian, lebih di bawah beban paralel
 })

@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { DEFAULT_SECTION, type SectionRange, type SectionState } from '../../src/components/twin3dSection'
 import { EXPLODE_MAX } from '../../src/links'

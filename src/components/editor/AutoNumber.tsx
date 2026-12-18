@@ -1,14 +1,12 @@
 import { useRef, useEffect, useState } from 'react'
-import { TextInput } from '@astryxdesign/core/TextInput'
+import { TextInput, Button, SegmentedControl, SegmentedControlItem } from '../../ui'
 import { useDataStore } from '../../dataStore'
 import { duplicates, planNumbering, readingOrder } from '../../autoNumber'
 import { useAutoNumberOpen } from '../../autoNumberActions'
 import { center, open, type Pt } from '../../geo'
-import { hint } from '../../ui'
-import { Button } from '@astryxdesign/core/Button'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { type EditorCtx } from './ctx'
 import { NumScrub, PropRow } from './kit'
+import { cn } from '../../ui/cn'
 
 type Target = 'code' | 'name'
 type Order = 'pos' | 'pick'
@@ -75,38 +73,38 @@ export default function AutoNumber({ ctx }: { ctx: EditorCtx }) {
   const apply = () => renameMany(changed.map((p) => ({ id: p.id, field: eff, value: p.next })))
 
   return (
-    <div ref={ref} className="flex flex-col gap-1.5">
+    <div ref={ref} className="flex flex-col gap-2">
         {hasRooms
-          ? <SegmentedControl className="pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_[role=radio]]:min-h-11" label="Target" value={eff} onChange={(v) => setTarget2(v as typeof eff)} size="sm" layout="fill"><SegmentedControlItem value="code" label="Kode ruangan" /><SegmentedControlItem value="name" label="Nama" /></SegmentedControl>
-          : <p className={hint}>Perangkat hanya bisa diberi nama.</p>}
+          ? <SegmentedControl label="Target" value={eff} onChange={(v) => setTarget2(v as typeof eff)} size="sm" layout="fill"><SegmentedControlItem value="code" label="Kode ruangan" /><SegmentedControlItem value="name" label="Nama" /></SegmentedControl>
+          : <p className="text-caption leading-relaxed text-muted">Perangkat hanya bisa diberi nama.</p>}
         <TextInput label="Pola" size="sm" value={pattern} onChange={setPat} description={`Token: ${TOKENS}`} />
         <PropRow label="Mulai"><NumScrub label="" ariaLabel="Mulai" value={start} min={0} onCommit={(v) => setStart(Math.round(v))} /></PropRow>
         <PropRow label="Langkah"><NumScrub label="" ariaLabel="Langkah" value={step} min={1} onCommit={(v) => setStep(Math.round(v))} /></PropRow>
-        <SegmentedControl className="pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_[role=radio]]:min-h-11" label="Urutan" value={order} onChange={(v) => setOrder(v as typeof order)} size="sm" layout="fill"><SegmentedControlItem value="pos" label="Posisi di denah" /><SegmentedControlItem value="pick" label="Urutan pilih" /></SegmentedControl>
-        {lockedN > 0 && <p className={hint}>{lockedN} ruangan terkunci dilewati.</p>}
-        {eff === 'code' && selDevs.length > 0 && <p className={hint}>Perangkat tidak punya kode; hanya ruangan yang diberi nomor.</p>}
-        {items.length === 0 && <p className={hint}>Tidak ada objek yang bisa diberi nomor.</p>}
+        <SegmentedControl label="Urutan" value={order} onChange={(v) => setOrder(v as typeof order)} size="sm" layout="fill"><SegmentedControlItem value="pos" label="Posisi di denah" /><SegmentedControlItem value="pick" label="Urutan pilih" /></SegmentedControl>
+        {lockedN > 0 && <p className="text-caption leading-relaxed text-muted">{lockedN} ruangan terkunci dilewati.</p>}
+        {eff === 'code' && selDevs.length > 0 && <p className="text-caption leading-relaxed text-muted">Perangkat tidak punya kode; hanya ruangan yang diberi nomor.</p>}
+        {items.length === 0 && <p className="text-caption leading-relaxed text-muted">Tidak ada objek yang bisa diberi nomor.</p>}
         {plan.length > 0 && (
           <table className="my-2 w-full text-caption">
             <thead>
-              <tr className="text-left text-(--color-muted)">
-                <th className="font-title py-1 font-normal">Lama</th>
-                <th className="font-title py-1 font-normal">Baru</th>
+              <tr className="text-left text-muted">
+                <th className="py-1 font-title">Lama</th>
+                <th className="py-1 font-title">Baru</th>
               </tr>
             </thead>
             <tbody>
               {plan.slice(0, PREVIEW).map((p) => (
-                <tr key={p.id} className={dup.includes(p.next) ? 'text-(--color-warning)' : 'text-(--color-fg)'}>
-                  <td className="py-0.5">{byId.get(p.id)?.old || '—'}</td>
-                  <td className="py-0.5 font-title">{p.next}</td>
+                <tr key={p.id} className={cn(dup.includes(p.next) ? 'text-warning' : 'text-fg')}>
+                  <td style={{ paddingBlock: 2 }}>{byId.get(p.id)?.old || '—'}</td>
+                  <td className="font-title" style={{ paddingBlock: 2 }}>{p.next}</td>
                 </tr>
               ))}
-              {plan.length > PREVIEW && <tr><td colSpan={2} className="py-0.5 text-(--color-muted)">+{plan.length - PREVIEW} lagi</td></tr>}
+              {plan.length > PREVIEW && <tr><td colSpan={2} className="text-muted" style={{ paddingBlock: 2 }}>+{plan.length - PREVIEW} lagi</td></tr>}
             </tbody>
           </table>
         )}
-        {dup.length > 0 && <p className="text-caption text-(--color-warning)">Bentrok dengan nilai yang sudah ada atau sesama dalam rencana: {dup.join(', ')}.</p>}
-        <Button className="pointer-coarse:min-h-11" label={`Terapkan ke ${changed.length} objek`} variant="primary" size="sm" isDisabled={changed.length === 0} onClick={apply} />
+        {dup.length > 0 && <p className="text-caption text-warning">Bentrok dengan nilai yang sudah ada atau sesama dalam rencana: {dup.join(', ')}.</p>}
+        <Button className="coarse:min-h-11" label={`Terapkan ke ${changed.length} objek`} variant="primary" size="sm" isDisabled={changed.length === 0} onClick={apply} />
     </div>
   )
 }

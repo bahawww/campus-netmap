@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { deviceId, freeIp } from '../src/dataUtil'
 
 describe('IP & ID perangkat baru', () => {

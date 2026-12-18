@@ -1,19 +1,16 @@
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
 import { durations } from '../src/formwork/motionTokens'
 import { ConfirmAction } from '../src/components/ConfirmAction'
-import { cx } from '../src/ui'
+import { cx } from '../src/cx'
 import * as formworkStyles from '../src/formwork/styles'
-import * as legacyUi from '../src/ui'
 
 // src/components/ui/ sudah dihapus (M10a): cakupan pindah ke bridgeFiles dan primitif baru di src/components/
-const uiFiles: ReadonlyArray<readonly [string, string]> = []
 
 const bridgeFiles = [
   ['src/formwork/styles.ts', readFileSync(new URL('../src/formwork/styles.ts', import.meta.url), 'utf8')],
-  ['src/ui.ts', readFileSync(new URL('../src/ui.ts', import.meta.url), 'utf8')],
+  ['src/textOn.ts', readFileSync(new URL('../src/textOn.ts', import.meta.url), 'utf8')],
   ['src/cx.ts', readFileSync(new URL('../src/cx.ts', import.meta.url), 'utf8')],
   ['src/toast.tsx', readFileSync(new URL('../src/toast.tsx', import.meta.url), 'utf8')],
   ['src/components/PageHeader.tsx', readFileSync(new URL('../src/components/PageHeader.tsx', import.meta.url), 'utf8')],
@@ -27,20 +24,9 @@ const ALL_PRIMITIVE_FILES = [
   ...bridgeFiles,
 ]
 
-describe('kontrak kelas isian native & helper jembatan (src/ui.ts)', () => {
-  it('input/inputSm/select memakai token peran dan tinggi 8/7; select menambah kursor pointer', () => {
-    expect(legacyUi.input).toContain('h-8')
-    expect(legacyUi.input).toContain('border-(--color-border-strong)')
-    expect(legacyUi.input).toContain('focus-visible:outline-2')
-    expect(legacyUi.input).toContain('pointer-coarse:min-h-11')
-    expect(legacyUi.inputSm).toContain('h-7')
-    expect(legacyUi.select).toContain(legacyUi.input)
-    expect(legacyUi.select).toContain('cursor-pointer')
-  })
-
+describe('kontrak kelas isian native & helper jembatan (src/cx.ts)', () => {
   it('cx membuang nilai falsy dan menggabungkan kelas dengan spasi', () => {
     expect(cx('a', false, null, undefined, 0, 'b')).toBe('a b')
-    expect(legacyUi.cx).toBe(cx)
   })
 })
 
@@ -53,7 +39,7 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
     ['kelas slop (backdrop-blur/rounded-2xl/shadow-xs/shadow-2xl/transition-all)', /\b(?:backdrop-blur|rounded-2xl|shadow-xs|shadow-2xl|transition-all)\b/],
   ]
 
-  it('tidak ada kelas/token terlarang di src/components/ui/*, formwork/styles.ts, src/ui.ts, src/cx.ts, src/toast.tsx, dan primitif yang dipindah ke src/components/', () => {
+  it('tidak ada kelas/token terlarang di src/components/ui/*, formwork/styles.ts, src/textOn.ts, src/cx.ts, src/toast.tsx, dan primitif yang dipindah ke src/components/', () => {
     const hits: string[] = []
     for (const [file, src] of ALL_PRIMITIVE_FILES) {
       const codeOnly = src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -65,10 +51,13 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
     expect(hits).toEqual([])
   })
 
-  it('DeviceStatus memakai label Indonesia dan titik StatusDot (tanpa pil berwarna penuh)', () => {
+  it('DeviceStatus memakai label Indonesia dan titik status (tanpa pil berwarna penuh)', () => {
     const src = readFileSync(new URL('../src/components/DeviceStatus.tsx', import.meta.url), 'utf8')
-    for (const label of ['Normal', 'Mati', 'Peringatan', 'Tak diketahui', 'Pemeliharaan']) {
-      expect(src).toContain(`'${label}'`)
+    // label datang dari peta bersama STATUS_LABEL (labels.ts), bukan salinan lokal
+    const labels = readFileSync(new URL('../src/labels.ts', import.meta.url), 'utf8')
+    expect(src).toContain('STATUS_LABEL')
+    for (const label of ['Normal', 'Mati', 'Peringatan', 'Tanpa data', 'Pemeliharaan']) {
+      expect(labels).toContain(`'${label}'`)
     }
     expect(src).toContain('<StatusDot')
     expect(src).not.toMatch(/surface-(?:success|warning|error)\)|-fill\)/)
@@ -81,29 +70,35 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
 
 describe('primitif showcase Opsi 0: Toast, motion', () => {
   const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el)
+  const box = (h: string) => /<div[^>]*role="group"[^>]*>/.exec(h)?.[0].match(/class="([^"]*)"/)?.[1] ?? ''
 
-  it('Toast dirender Astryx (useToast + LayerProvider); tombol aksi memakai Button Astryx, tanpa pil tinta buatan sendiri', () => {
+  it('Toast dirender src/ui (useToast + LayerProvider); tombol aksi memakai Button src/ui, tanpa pil tinta buatan sendiri', () => {
     const src = readFileSync(new URL('../src/toast.tsx', import.meta.url), 'utf8')
-    expect(src).toContain("from '@astryxdesign/core/Toast'")
-    expect(src).toContain("from '@astryxdesign/core/Button'")
+    expect(src).toMatch(/\buseToast\b[^;]*from '\.\/ui'/)
+    expect(src).toMatch(/\bButton\b[^;]*from '\.\/ui'/)
     expect(src).not.toContain('rounded-full bg-(--color-ink)')
     expect(src).not.toContain('ON_INK_BTN')
   })
 
-  it('token stagger 40ms sama di motionTokens.ts dan tokens.css; utilitas enter mati di reduced-motion', () => {
+  it('token stagger 40ms sama di motionTokens.ts dan tokens.css; enterDelay memasang indeks --i', () => {
     const css = readFileSync(new URL('../src/formwork/tokens.css', import.meta.url), 'utf8')
     expect(durations.stagger).toBe('40ms')
     expect(css).toContain(`--motion-stagger: ${durations.stagger};`)
-    const util = css.slice(css.indexOf('@utility enter'))
-    expect(util).toMatch(/animation-delay: calc\(min\(var\(--i, 0\), 8\) \* var\(--motion-stagger\)\)/)
-    expect(util.slice(0, util.indexOf('\n}'))).toMatch(/prefers-reduced-motion: reduce\) \{ animation: none; \}/)
     expect(formworkStyles.enterDelay(3)).toEqual({ '--i': 3 })
-    expect(formworkStyles.enterCls).toBe('enter')
   })
 
-  it('kerangka muat memakai Skeleton Astryx', () => {
+  it('utilitas enter (@utility di app/globals.css): jeda bertahap dari --i, mati di reduced-motion', () => {
+    const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8')
+    const start = css.indexOf('@utility enter {')
+    expect(start).toBeGreaterThan(-1)
+    const enter = css.slice(start, css.indexOf('\n}', start))
+    expect(enter).toContain('animation-delay: calc(min(var(--i, 0), 8) * var(--motion-stagger));')
+    expect(enter).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ animation: none; \}/)
+  })
+
+  it('kerangka muat memakai Skeleton src/ui', () => {
     const skel = readFileSync(new URL('../src/components/Skeletons.tsx', import.meta.url), 'utf8')
-    expect(skel).toContain("from '@astryxdesign/core/Skeleton'")
+    expect(skel).toMatch(/\bSkeleton\b[^;]*from '\.\.\/ui'/)
   })
 
   it('ConfirmAction merender tombol pemicu saat diam dan konfirmasi inline dengan aria-live="polite" saat terbuka', () => {
@@ -129,7 +124,8 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
     expect(openDanger).toContain('aria-live="polite"')
     expect(openDanger).toContain('Hapus denah latar?')
     expect(openDanger).toContain('Ruangan tetap aman.')
-    expect(openDanger).toContain('bg-(--color-surface-error)')
+    const openPlain = html(createElement(ConfirmAction, { open: true, question: 'Hapus denah latar?', confirmText: 'Hapus', onConfirm: () => {} }))
+    expect(box(openDanger)).not.toBe(box(openPlain)) // danger memberi tint error: kelas kotak berbeda
     expect(openDanger).toContain('>Hapus<')
     expect(openDanger).toContain('>Batal<')
 
@@ -139,7 +135,8 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
       confirmText: 'Terapkan',
       onConfirm: () => {},
     }))
-    expect(openNormal).toContain('bg-(--color-surface)')
+    expect(box(openNormal)).toBe(box(openPlain)) // tanpa danger: kelas kotak sama dengan konfirmasi biasa lain
+    expect(box(openNormal)).not.toBe('')
     expect(openNormal).toContain('>Terapkan<')
     expect(openNormal).toContain('>Batal<')
   })

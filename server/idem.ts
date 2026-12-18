@@ -5,22 +5,33 @@ import { db } from './db.ts'
 const TTL = 10 * 60_000
 const MAX_KEY = 128
 
+// Inti idempotensi tanpa HTTP (dipakai juga MCP apply_changes dengan "<id pengguna> <token rencana>" sebagai kunci).
+// Pemanggil wajib memasukkan id pengguna ke key supaya kunci yang sama dari akun lain tidak memutar ulang respons.
+// key null = tanpa idempotensi. Hasil: [status, body, replayed]; replayed = jawaban tersimpan, tanpa menulis lagi.
 // write harus sinkron (node:sqlite sinkron): cek kunci dan tulis tidak bisa disela request lain.
 // write mengembalikan [status, body]; status >= 300 (galat validasi, izin) tidak disimpan supaya retry dievaluasi ulang.
+export function idemRun(route: string, key: string | null, write: () => [number, unknown]): [number, unknown, boolean] {
+  const k = key === null ? null : `${route} ${key}`
+  if (k) {
+    const hit = db.prepare('SELECT status, body FROM idem WHERE k = ? AND t > ?').get(k, Date.now() - TTL) as { status: number; body: string } | undefined
+    if (hit) return [hit.status, JSON.parse(hit.body), true]
+  }
+  const [status, out] = write()
+  if (k && status < 300) {
+    const now = Date.now()
+    db.prepare('DELETE FROM idem WHERE t <= ?').run(now - TTL)
+    db.prepare('INSERT OR REPLACE INTO idem (k, t, status, body) VALUES (?, ?, ?, ?)').run(k, now, status, JSON.stringify(out))
+  }
+  return [status, out, false]
+}
+
 export function idempotent(req: IncomingMessage, res: ServerResponse, route: string, write: () => [number, unknown]) {
   const h = req.headers['idempotency-key']
   if (h !== undefined && (typeof h !== 'string' || !h || h.length > MAX_KEY)) return void send(res, 400, { error: 'Idempotency-Key tidak valid' })
-  const key = typeof h === 'string' ? `${route} ${h}` : null
-  if (key) {
-    const hit = db.prepare('SELECT status, body FROM idem WHERE k = ? AND t > ?').get(key, Date.now() - TTL) as { status: number; body: string } | undefined
-    if (hit) { res.writeHead(hit.status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'idempotent-replayed': 'true' }); return void res.end(hit.body) }
-  }
-  const [status, out] = write()
-  if (key && status < 300) {
-    const now = Date.now()
-    db.prepare('DELETE FROM idem WHERE t <= ?').run(now - TTL)
-    db.prepare('INSERT OR REPLACE INTO idem (k, t, status, body) VALUES (?, ?, ?, ?)').run(key, now, status, JSON.stringify(out))
-  }
+  // Kunci dicakup per pengguna: kunci yang sama dari akun lain tidak boleh memutar ulang respons akun ini.
+  const uid = (req as { user?: { id?: number } }).user?.id ?? 0
+  const [status, out, replayed] = idemRun(route, typeof h === 'string' ? `${uid} ${h}` : null, write)
+  if (replayed) { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'idempotent-replayed': 'true' }); return void res.end(JSON.stringify(out)) }
   send(res, status, out)
 }
 

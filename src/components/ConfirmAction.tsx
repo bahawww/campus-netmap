@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { Button } from '@astryxdesign/core/Button'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import { cx } from '../ui'
+import { Button, IconButton } from '../ui'
+import { cn } from '../ui/cn'
 
 export interface ConfirmActionProps {
   /** Teks tombol pemicu (juga aria-label bila iconOnly). Opsional bila mode terkontrol (`open`). */
@@ -40,7 +39,7 @@ export interface ConfirmActionProps {
 const VARIANT = { primary: 'primary', cta: 'primary', secondary: 'secondary', ghost: 'ghost', danger: 'destructive', 'danger-solid': 'destructive' } as const
 
 // Konfirmasi inline di tempat (tanpa modal/popover): klik pertama membuka pertanyaan + [Aksi] [Batal], fokus ke Batal, Esc = batal.
-// Astryx belum punya konfirmasi inline; Popover mengubahnya jadi melayang, jadi strukturnya tetap di sini.
+// Popover akan mengubahnya jadi melayang, jadi strukturnya tetap di sini.
 export function ConfirmAction({
   label,
   question,
@@ -129,6 +128,9 @@ export function ConfirmAction({
     }
   }
 
+  // lg tidak dipakai; konfirmasi satu tingkat dengan pemicunya
+  const tier = size === 'lg' ? 'md' : size
+
   if (!isOpen) {
     if (controlled) return null
     const trigger = iconOnly && icon
@@ -138,7 +140,7 @@ export function ConfirmAction({
           label={label ?? confirmText}
           icon={icon}
           variant={iconVariant === 'map' ? 'secondary' : iconVariant}
-          size={size}
+          size={tier}
           tooltip={title}
           isDisabled={disabled || loading}
           onClick={arm}
@@ -149,7 +151,7 @@ export function ConfirmAction({
           ref={triggerRef}
           label={label ?? ''}
           variant={variant ? VARIANT[variant] : danger ? 'destructive' : 'secondary'}
-          size={size}
+          size={tier}
           icon={icon}
           tooltip={title}
           isDisabled={disabled}
@@ -157,10 +159,10 @@ export function ConfirmAction({
           onClick={arm}
         />
       )
-    return <span className={cx('inline-flex', className, triggerClassName)}>{trigger}</span>
+    return <span className={cn('inline-flex', className, triggerClassName)}>{trigger}</span>
   }
 
-  const actionSize = size === 'lg' ? 'md' : 'sm'
+  const actionSize = tier
 
   return (
     <div
@@ -168,17 +170,11 @@ export function ConfirmAction({
       aria-label={question}
       onClick={stopPropagation ? (e) => e.stopPropagation() : undefined}
       onKeyDown={onBoxKeyDown}
-      className={cx(
-        'enter flex w-full flex-col gap-2 rounded-card border p-3 text-left',
-        danger
-          ? 'border-(--color-error)/30 bg-(--color-surface-error)'
-          : 'border-(--color-border) bg-(--color-surface)',
-        className,
-      )}
+      className={cn('enter flex w-full flex-col gap-2 rounded-card border p-3 text-left', danger ? 'border-error/30 bg-surface-error' : 'border-border bg-surface', className)}
     >
       <div aria-live="polite" className="min-w-0">
-        <p className="text-caption font-title text-(--color-fg)">{question}</p>
-        {body && <p className="mt-1 text-caption whitespace-pre-line text-(--color-muted)">{body}</p>}
+        <p className="text-caption font-title text-fg">{question}</p>
+        {body && <p className="mt-1 whitespace-pre-line text-muted text-caption">{body}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button label={confirmText} variant={danger ? 'destructive' : 'primary'} size={actionSize} isDisabled={disabled || loading} onClick={confirm} />

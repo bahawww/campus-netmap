@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { areaM2, distM, fitsBuilding, inBuilding, pointInRing, polysOverlap, rectAround, rectRing, rotatePt, sizeM, zRoute, type Pt } from '../src/geo'
 
 const C: Pt = [110.4343, -7.0528]

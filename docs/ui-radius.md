@@ -1,6 +1,10 @@
 # Aturan sudut (border radius)
 
-Satu sumber kebenaran untuk sudut semua elemen di campus-netmap. Token ada di `src/formwork/tokens.css`, kelas Tailwind `rounded-<token>`.
+Satu sumber kebenaran untuk sudut semua elemen di campus-netmap.
+
+> **Semua kontrol interaktif kapsul (15 Des 2026):** tombol (semua varian), tombol ikon, input toolbar, Segmented (trek + jempol), Selector, ToggleButton, chip, dan pil tab memakai `--radius-pill` / tema 9999px; kartu, panel, dialog, baris daftar dan peta tetap persegi panjang membulat. Aturan 5 di bawah tidak berlaku lagi.
+>
+> **Arah Apple (14 Des 2026) menggantikan nilai di bawah:** `--radius-card` 18px (kartu, panel, popover), `--radius-tile` 12px (KPI tile, blok isi), `--radius-ctl` 10px (tombol toolbar, input), `--radius-inset` = ctl − 2 (8px), `--radius-pill` 980px. CTA utama dan tombol sekunder sekarang kapsul (aturan 5 dicabut untuk tombol teks utama/sekunder). Semua nilai ada di blok `@theme` `app/globals.css` (juga `--radius-chip` 4px, `--radius-frame` = card, `--radius-check` 8px); skala radius bawaan Tailwind direset, jadi hanya kelas `rounded-<token>` ini yang ada (dijaga aturan 8 di `tests/tailwind/rules.ts`).
 
 ## Skala
 
@@ -25,7 +29,7 @@ Nilai arbitrer (`rounded-[…]`) dan skala bawaan Tailwind (`rounded`, `rounded-
 5. **Kontrol interaktif tidak memakai kapsul.** Tombol, input, dan pill yang bisa diklik memakai `ctl` (atau `chip`/`inset` sesuai aturan 2), supaya semua kontrol punya sudut yang sama. Kapsul dipakai untuk status, bukan aksi. Pengecualian: tombol × kecil di dalam badge kapsul ikut kapsul (konsentris).
 6. **Ukuran ikut skala.** Elemen ≤ 20px tinggi memakai `chip` atau `full`; kontrol 28–44px memakai `ctl`; permukaan memakai `card`/`frame`.
 7. **Fokus mengikuti bentuk.** Outline fokus mengikuti radius elemen (bawaan browser); jangan beri radius khusus pada outline.
-8. **Menu dan dropdown.** Wadah `card` dengan jarak `p-1`, item `ctl` (12 − 4 = 8). Jangan pakai `p-2` + item `chip`, supaya semua menu sama.
+8. **Menu dan dropdown.** Wadah `card` dengan jarak `p-1`, item `ctl` (card 12 − p-1 4 = 8 = ctl). Jangan pakai `p-2` + item `chip`, supaya semua menu sama.
 9. **Swatch legenda persegi** memakai `rounded-none`; `chip` pada kotak 8px membuatnya jadi lingkaran.
 10. **Satu radius per elemen.** Jangan campur radius per sudut kecuali elemen menempel ke sisi wadah (misal header kartu yang di-clip: pakai `overflow-hidden` pada wadah, bukan radius per sudut).
 

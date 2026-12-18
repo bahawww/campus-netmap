@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { cableGrid, routeOnGrid, type CableFloor } from '../../src/cableRoute'
 import { mPerDeg, rectRing, type Pt } from '../../src/geo'

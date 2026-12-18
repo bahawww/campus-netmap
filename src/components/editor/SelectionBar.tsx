@@ -5,8 +5,8 @@ import { editorActions } from '../../editorActions'
 import { menuItems, menuKind } from '../../editorMenu'
 import { useEditor } from '../../editorStore'
 import { Copy, ListChecks, MoreHorizontal, RotateCw, Trash, X, type Icon } from '../../icons'
-import { cx, floating } from '../../ui'
 import { ActionRow } from './kit'
+import { cn } from '../../ui/cn'
 
 // Aksi pilihan yang paling sering dipakai; sumbernya registry (sama dengan menu klik-kanan)
 const QUICK: { id: string; label: string; icon: Icon; danger?: boolean }[] = [
@@ -14,8 +14,6 @@ const QUICK: { id: string; label: string; icon: Icon; danger?: boolean }[] = [
   { id: 'duplicate', label: 'Duplikat', icon: Copy },
   { id: 'rotate-cw', label: 'Putar', icon: RotateCw },
 ]
-
-const btn = 'grid size-11 flex-none cursor-pointer place-items-center rounded-ctl transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) enabled:hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-40'
 
 // Bilah pilihan mengambang untuk ponsel: jumlah terpilih, aksi cepat, "Pilih banyak", "Lainnya" (menu klik-kanan sebaris), dan lepas pilihan
 export default function SelectionBar() {
@@ -36,26 +34,26 @@ export default function SelectionBar() {
 
   return (
     <div className="pointer-events-auto w-full">
-      <div role="region" aria-label="Pilihan" className={cx(floating, 'enter flex flex-col gap-1 p-1.5 text-caption')}>
+      <div role="region" aria-label="Pilihan" className="enter bg-surface border border-hairline rounded-card shadow-2 text-fg flex flex-col gap-1 p-2 text-caption">
         <div className="flex flex-wrap items-center gap-1">
-          <span className="min-w-0 flex-1 px-1"><span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-(--color-accent-fill) px-1.5 font-title text-caption text-(--color-on-fill) tabular-nums" title={`${ids.length} terpilih`}>{ids.length}<span className="sr-only"> terpilih</span></span></span>
+          <span className="min-w-0 flex-1 px-1"><span className="inline-flex h-6 min-w-6 items-center justify-center rounded-pill bg-accent-fill px-2 text-on-fill tabular-nums font-title text-caption" title={`${ids.length} terpilih`}>{ids.length}<span className="sr-only"> terpilih</span></span></span>
           {quick.map(({ id, label, icon: Ic, danger, act }) => (
-            <button key={id} type="button" aria-label={label} title={label} disabled={!act?.enabled()} onClick={() => act?.run()} className={cx(btn, danger ? 'text-(--color-error)' : 'text-(--color-fg)')}>
-              <Ic aria-hidden="true" className="size-5" />
+            <button key={id} type="button" aria-label={label} title={label} disabled={!act?.enabled()} onClick={() => act?.run()} className={cn('grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 enabled:hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', danger ? 'text-error' : 'text-fg')}>
+              <Ic aria-hidden="true" className="w-5 h-5" />
             </button>
           ))}
-          <button type="button" aria-label="Pilih banyak" aria-pressed={multiTap} title="Ketuk objek untuk menambah atau mengurangi pilihan" onClick={() => useEditor.getState().setMultiTap(!multiTap)} className={cx(btn, multiTap ? 'bg-(--color-surface-accent) text-(--color-accent)' : 'text-(--color-fg)')}>
-            <ListChecks aria-hidden="true" className="size-5" />
+          <button type="button" aria-label="Pilih banyak" aria-pressed={multiTap} title="Ketuk objek untuk menambah atau mengurangi pilihan" onClick={() => useEditor.getState().setMultiTap(!multiTap)} className={cn('grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', !multiTap && 'enabled:hover:bg-surface text-fg', multiTap ? 'bg-surface-accent text-accent enabled:hover:bg-surface' : 'enabled:hover:bg-surface text-fg')}>
+            <ListChecks aria-hidden="true" className="w-5 h-5" />
           </button>
-          <button type="button" aria-label="Aksi lain" aria-expanded={more} title="Aksi lain" onClick={() => setMore((m) => !m)} className={cx(btn, more ? 'bg-(--color-surface-accent) text-(--color-accent)' : 'text-(--color-fg)')}>
-            <MoreHorizontal aria-hidden="true" className="size-5" />
+          <button type="button" aria-label="Aksi lain" aria-expanded={more} title="Aksi lain" onClick={() => setMore((m) => !m)} className={cn('grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', !more && 'enabled:hover:bg-surface text-fg', more ? 'bg-surface-accent text-accent enabled:hover:bg-surface' : 'enabled:hover:bg-surface text-fg')}>
+            <MoreHorizontal aria-hidden="true" className="w-5 h-5" />
           </button>
-          <button type="button" aria-label="Lepas pilihan" title="Lepas pilihan" onClick={() => useEditor.getState().select([])} className={cx(btn, 'text-(--color-fg)')}>
-            <X aria-hidden="true" className="size-5" />
+          <button type="button" aria-label="Lepas pilihan" title="Lepas pilihan" onClick={() => useEditor.getState().select([])} className="grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 enabled:hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent text-fg">
+            <X aria-hidden="true" className="w-5 h-5" />
           </button>
         </div>
         {more && (
-          <div className="max-h-[min(36dvh,18rem)] overflow-y-auto overscroll-contain border-t border-(--color-border) pt-1">
+          <div className="overflow-y-auto overscroll-contain border-t border-border pt-1" style={{ maxHeight: 'min(36dvh, 18rem)' }}>
             {rest.map((a) => (
               <ActionRow key={a.id} icon={a.icon} label={a.label} danger={a.danger} onClick={() => { setMore(false); a.run() }} />
             ))}

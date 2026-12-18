@@ -45,8 +45,9 @@ const nameOf = (id: string) => {
 }
 
 // Urutan aman: moveToLevel → setLevel → select (setLevel memangkas pilihan ke lantai baru)
-export function moveSelectionFloor(dir: 1 | -1): { moved: string[]; skipped: string[] } | null {
-  const to = neighborLevel(dir)
+export const moveSelectionFloor = (dir: 1 | -1) => moveSelectionTo(neighborLevel(dir))
+
+export function moveSelectionTo(to: number | undefined): { moved: string[]; skipped: string[] } | null {
   const { rooms, devices } = selectedItems()
   if (to === undefined || !(rooms.length + devices.length)) return null
   const items = [...rooms, ...devices].map((f) => ({ id: f.properties.id }))

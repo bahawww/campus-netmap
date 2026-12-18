@@ -1,12 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import * as Y from 'yjs'
 import { mPerDeg, rectRing, type Pt } from '../src/geo'
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati (store tetap jalan lokal di Y.Doc)
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { maps, provider, undoManager, ydoc, LOCAL, SEED } = await import('../src/collab')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { maps, provider, undoManager, ydoc, LOCAL, SEED } = require('../src/collab')
 const m = mPerDeg(-7.05)
 const P = (x: number, y: number): Pt => [110.43 + x / m.x, -7.05 + y / m.y]
 const ring = (pts: Pt[]) => [[...pts, pts[0]]]
@@ -28,10 +27,12 @@ function seed() {
   undoManager.clear()
 }
 
-provider.synced = true
-provider.disconnect()
-seed()
-await useDataStore.getState().load()
+beforeAll(async () => {
+  provider.synced = true
+  provider.disconnect()
+  seed()
+  await useDataStore.getState().load()
+})
 
 const S = () => useDataStore.getState()
 const D = () => S().data!

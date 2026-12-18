@@ -1,12 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
-import { Button } from '@astryxdesign/core/Button'
-import { Kbd } from '@astryxdesign/core/Kbd'
-import { ArrowLeft } from '../icons'
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type Ref } from 'react'
+import { Button, Kbd, Skeleton } from '../ui'
+import { ArrowLeft, ChevronRight } from '../icons'
 import { durations, easings, prefersReducedMotion } from '../formwork/motionTokens'
 import { onLinkClick } from '../router'
-import { cx } from '../ui'
-import { Skeleton } from '@astryxdesign/core/Skeleton'
 import { EmptyFigure, type FigureName } from './EmptyFigure'
+import { cn } from '../ui/cn'
+import './SplitPane.css'
 
 // Panel terbelah gaya Linear/Mail: daftar di kiri (gulir sendiri), detail di kanan. Di bawah lg keduanya jadi dua tampilan
 // bergantian (showDetail) dengan tombol kembali. Posisi gulir daftar dijaga saat detail menutupnya.
@@ -25,6 +24,7 @@ export function SplitPane({
   onBack,
   backLabel,
   band,
+  listKey,
 }: {
   listLabel: string
   detailLabel: string
@@ -37,6 +37,7 @@ export function SplitPane({
   onBack: () => void
   backLabel: string
   band?: ReactNode
+  listKey?: string // berganti saat saringan/urutan berganti: daftar digulir kembali ke atas supaya hasil pertama terlihat
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -49,6 +50,13 @@ export function SplitPane({
     if (!showDetail && scrollRef.current) scrollRef.current.scrollTop = saved.current
   }, [showDetail])
   useLayoutEffect(() => { detailRef.current?.scrollTo(0, 0) }, [detailKey, detailRef])
+  const prevListKey = useRef(listKey)
+  useLayoutEffect(() => {
+    if (prevListKey.current === listKey) return
+    prevListKey.current = listKey
+    saved.current = 0
+    scrollRef.current?.scrollTo(0, 0)
+  }, [listKey])
 
   // M5 detail-enter: isi detail memudar masuk saat seleksi berganti. Hanya opacity (detail bisa memuat peta), tanpa remount.
   useEffect(() => {
@@ -76,9 +84,9 @@ export function SplitPane({
         return
       }
       const b = box.getBoundingClientRect()
-      const r = sel.getBoundingClientRect()
-      const top = r.top - b.top
-      layer.style.clipPath = `inset(${top}px 0 ${Math.max(0, b.height - top - r.height)}px 0)`
+      const rect = sel.getBoundingClientRect()
+      const top = rect.top - b.top
+      layer.style.clipPath = `inset(${top}px 0.5rem ${Math.max(0, b.height - top - rect.height)}px 0.5rem round var(--radius-ctl))`
       layer.style.opacity = '1'
       if (box.dataset.glideReady === undefined) {
         box.dataset.glideReady = ''
@@ -95,45 +103,46 @@ export function SplitPane({
   }, [detailKey, showDetail])
 
   return (
-    <div className="flex h-full min-h-0 w-full min-w-0 flex-col bg-(--color-bg) print:block print:h-auto">
+    // M3: di bawah lg (ponsel, tablet) tidak ada scroll bersarang: daftar dan detail ikut scroll halaman.
+    // Mulai lg baru dua kolom dengan scroll masing-masing.
+    <div data-split className="flex min-h-0 w-full min-w-0 flex-col bg-split print:block print:h-auto lg:h-full">
       {band && <SplitBand hideNarrow={showDetail}>{band}</SplitBand>}
-      <div className="flex min-h-0 min-w-0 flex-1 print:block">
+      <div className="flex min-w-0 flex-1 print:block lg:min-h-0">
         {/* Lebar daftar = 22rem/24rem isi + 2 x 0,75rem: inset 2rem (sm+) tidak memotong meta baris yang muat di inset 1,25rem */}
         <section
           aria-label={listLabel}
-          className={cx(
-            'flex min-h-0 min-w-0 flex-1 flex-col lg:w-94 lg:flex-none lg:rule-r xl:w-102',
-            showDetail && 'max-lg:hidden',
-            'print:hidden',
-          )}
+          className={cn('flex min-h-0 min-w-0 flex-1 flex-col print:hidden lg:w-94 lg:flex-none lg:rule-r xl:w-102', showDetail && 'max-lg:hidden')}
         >
-          <div className="flex shrink-0 flex-col gap-2 rule-b px-(--split-x) py-3">{listHeader}</div>
+          <div className="flex shrink-0 flex-col gap-2 px-split py-3 rule-b">{listHeader}</div>
           <div
             ref={scrollRef}
             onScroll={(e) => { if (!showDetail) saved.current = e.currentTarget.scrollTop }}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            className="relative lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
           >
             {/* Lapisan luncur membentang setinggi daftar (wadah relatif), di bawah baris (z negatif dalam konteks z-0) */}
             <div ref={listRef} className="relative z-0">
               <div
                 ref={glideRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 -z-10 border-l-3 border-l-(--color-accent) bg-(--color-surface-accent) opacity-0 data-glide-anim:transition-[clip-path] data-glide-anim:duration-(--motion-dur-glide) data-glide-anim:ease-(--motion-ease-out) print:hidden"
+                className="nm-split-glide pointer-events-none absolute inset-0 -z-10 bg-surface-accent opacity-0 print:hidden"
               />
               {list}
             </div>
+            {/* M2: ruang di bawah daftar setinggi tombol bulat bar bawah yang naik, supaya baris terakhir tidak tertutup */}
+            <div aria-hidden="true" className="h-8 lg:hidden print:hidden" />
           </div>
         </section>
         <section
           ref={detailRef}
           tabIndex={-1}
           aria-label={detailLabel}
-          className={cx('min-h-0 min-w-0 flex-1 overflow-y-auto focus:outline-none print:overflow-visible', !showDetail && 'max-lg:hidden print:block')}
+          className={cn('relative min-w-0 flex-1 lg:overscroll-contain lg:min-h-0 lg:overflow-y-auto focus:outline-none print:overflow-y-visible print:overflow-x-visible', !showDetail && 'max-lg:hidden print:block')}
         >
-          <div className="sticky top-0 z-10 rule-b bg-(--color-bg) p-2 lg:hidden print:hidden">
-            <Button label={backLabel} variant="ghost" icon={<ArrowLeft aria-hidden="true" className="size-4" />} onClick={onBack} />
+          <div className="sticky top-0 z-10 bg-split p-2 rule-b lg:hidden print:hidden">
+            <Button label={backLabel} variant="ghost" size="md" icon={<ArrowLeft aria-hidden="true" size={16} />} onClick={onBack} />
           </div>
           {detail}
+          <div aria-hidden="true" className="h-8 lg:hidden print:hidden" />
         </section>
       </div>
     </div>
@@ -142,11 +151,11 @@ export function SplitPane({
 
 // Pita halaman panel terbelah. Diekspor terpisah untuk halaman yang tabnya berganti antara tampilan terbelah dan bukan
 // (Alarm, Akses): pita dipasang di luar SplitPane supaya TabList tidak remount dan garis tabnya tetap meluncur.
-// Tab di dalam pita duduk rata di garis rambut bawahnya (pb-0) dan ditarik sebesar padding tab (--spacing-3 Astryx, bisa
+// Tab di dalam pita duduk rata di garis rambut bawahnya (pb-0) dan ditarik sebesar padding tab (--spacing-3, bisa
 // dirapatkan lokal di TabList) supaya teks tab pertama segaris dengan h1. hideNarrow: di bawah lg dengan detail terbuka, pita disembunyikan.
 export function SplitBand({ hideNarrow, children }: { hideNarrow?: boolean; children: ReactNode }) {
   return (
-    <div className={cx('flex shrink-0 flex-col gap-3 rule-b px-(--split-x) pt-4 pb-3 sm:pt-6 has-[.astryx-tab-list]:pb-0 [&>.astryx-tab-list]:-ms-(--spacing-3)', hideNarrow && 'max-lg:hidden', 'print:border-0')}>
+    <div className={cn('nm-band-tabs flex shrink-0 flex-col gap-3 bg-split px-split pt-4 sm:pt-6 rule-b print:border-b-0', hideNarrow && 'max-lg:hidden')}>
       {children}
     </div>
   )
@@ -155,12 +164,12 @@ export function SplitBand({ hideNarrow, children }: { hideNarrow?: boolean; chil
 // Detail kosong (D10): figur, judul, deskripsi, dan petunjuk tombol, titik tengah di sekitar 40% tinggi panel.
 export function SplitEmpty({ figure, label, title, description }: { figure: FigureName; label: string; title: string; description?: ReactNode }) {
   return (
-    <div className="grid min-h-full grid-rows-[2fr_auto_3fr] px-6 py-8">
+    <div className="grid min-h-full px-6 py-8" style={{ gridTemplateRows: '2fr auto 3fr' }}>
       <div className="row-start-2 flex flex-col items-center gap-3 text-center">
         <EmptyFigure name={figure} label={label} page surface="var(--color-bg)" />
-        <p className="text-title font-title text-(--color-fg)">{title}</p>
-        {description && <p className="max-w-sm text-body text-(--color-muted)">{description}</p>}
-        <p className="flex items-center gap-1.5 text-caption text-(--color-muted)">
+        <p className="text-title font-title text-fg">{title}</p>
+        {description && <p className="max-w-96 text-body text-muted">{description}</p>}
+        <p className="flex items-center gap-2 text-caption text-muted">
           <Kbd keys="j" /> <Kbd keys="k" /> atau panah untuk berpindah
         </p>
       </div>
@@ -171,14 +180,15 @@ export function SplitEmpty({ figure, label, title, description }: { figure: Figu
 // Baris daftar: tautan sungguhan (bisa dibuka di tab baru) berperan option. Tabindex berjalan (roving) dari useSplitNav;
 // content-visibility membuat daftar panjang (500 alarm) murah tanpa virtualisasi, dan fokus/gulir tetap bekerja.
 // tree: anak di bawah induk (mis. alarm terdampak), siku garis rambut di indentasi 20px. Lead baris = titik 8px rata kiri.
-export function SplitOption({ id, href, selected, tabbable, rule, pending, tree, children, className }: {
+export function SplitOption({ id, href, selected, tabbable, pending, tree, twoLine, lead, children, className }: {
   id: string
   href: string
   selected: boolean
   tabbable: boolean
-  rule?: string // warna garis kiri saat tidak terpilih (mis. status alarm)
   pending?: string // status op tertunda (data-pending): garis putus = belum dikonfirmasi server
   tree?: 'mid' | 'last'
+  lead?: string // lebar elemen lead (ikon/titik/avatar + jarak) sebelum teks judul: pemisah baris mulai di tepi teks, bukan tepi lead
+  twoLine?: boolean // judul + meta: baris ponsel min 72 (satu baris min 56)
   children: ReactNode
   className?: string
 }) {
@@ -190,19 +200,21 @@ export function SplitOption({ id, href, selected, tabbable, rule, pending, tree,
       role="option"
       aria-selected={selected}
       tabIndex={tabbable ? 0 : -1}
+      style={lead ? ({ '--row-lead': lead } as CSSProperties) : undefined}
       onClick={(e) => onLinkClick(e)}
-      className={cx(
-        'block min-h-11 rule-b border-l-3 py-2.5 pr-(--split-x) transition-[background-color] duration-(--motion-dur-fast) ease-(--motion-ease-out) [contain-intrinsic-size:auto_4rem] [content-visibility:auto] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-accent)',
-        selected ? 'border-l-(--color-accent) bg-(--color-surface-accent)' : cx(rule || 'border-l-transparent', 'hover:bg-(--color-surface)'),
-        // Siku: garis tegak tepat di bawah pusat titik lead induk (isi mulai di --split-x, titik 8px rata kiri: pusat +4px dari
-        // tepi isi = --split-x + 1px di kotak padding setelah garis kiri 3px); garis datar 12px berhenti ~4px sebelum titik anak (indentasi 20px).
-        tree
-          ? cx(tree === 'mid' ? 'tree-mid' : 'tree-last', 'pl-[calc(var(--split-x)_+_17px)] [--tree-w:12px] [--tree-x:calc(var(--split-x)_+_1px_-_var(--rule-w)/2)]')
-          : 'pl-[calc(var(--split-x)_-_3px)]', // isi mulai tepat di --split-x setelah garis kiri 3px
+      className={cn(
+        'nm-split-option relative block min-h-11 mx-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+        twoLine ? 'max-lg:min-h-18' : 'max-lg:min-h-14',
+        // Pilihan ala iOS: pil bersudut kontrol; sudut hanya pada baris terpilih (garis pemisah baris biasa tetap lurus)
+        selected ? 'rounded-ctl bg-surface-accent' : 'hover:bg-fill-tertiary',
+        tree && (tree === 'mid' ? 'tree-mid' : 'tree-last'),
+        tree && 'nm-split-tree',
         className,
       )}
     >
       {children}
+      {/* Layar sempit: baris membuka halaman detail, jadi diberi chevron seperti daftar iOS (Akun) */}
+      <ChevronRight aria-hidden="true" size={20} className="shrink-0 pointer-events-none absolute end-2 top-1/2 block -translate-y-1/2 text-muted lg:hidden" />
     </a>
   )
 }
@@ -211,7 +223,7 @@ export function ListSkeleton({ rows = 8, label }: { rows?: number; label: string
   return (
     <div role="status" aria-label={label} className="flex flex-col">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex flex-col gap-2 rule-b px-(--split-x) py-3">
+        <div key={i} className="flex flex-col gap-2 px-split py-3 rule-b">
           <Skeleton width="67%" height={16} />
           <Skeleton width="50%" height={14} />
         </div>
@@ -220,3 +232,4 @@ export function ListSkeleton({ rows = 8, label }: { rows?: number; label: string
     </div>
   )
 }
+

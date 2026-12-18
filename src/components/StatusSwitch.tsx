@@ -1,7 +1,6 @@
 import { useDataStore } from '../dataStore'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
 import type { DeviceProps } from '../types'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { SegmentedControl, SegmentedControlItem, StatusDot } from '../ui'
 
 type SimMode = 'ping' | 'up' | 'down'
 

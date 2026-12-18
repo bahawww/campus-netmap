@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
 import { classifyTopology, patternHealth, type PatternKind } from '../src/topology/classify'
-import type { TEdge, TNode } from '../src/topology/layout'
+import type { TEdge, TNode } from '../src/topology/rings'
 
 // r = router (tier 0), s = switch (1), a = AP (2)
 const N = (...ids: string[]): TNode[] => ids.map((id) => ({ id, name: id, tier: id[0] === 'r' ? 0 : id[0] === 's' ? 1 : 2 }))

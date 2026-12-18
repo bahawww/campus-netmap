@@ -1,0 +1,33 @@
+import './globals'
+import type { Metadata, Viewport } from 'next'
+import type { ReactNode } from 'react'
+
+// Tanpa metadata.title: halaman dinamis mengalirkan metadata setelah hidrasi dan menimpa document.title yang diset Shell per halaman.
+// Judul awal diset skrip kepala di bawah.
+export const metadata: Metadata = {
+  icons: {
+    icon: [
+      { url: '/favicon.svg?v=2', type: 'image/svg+xml' },
+      { url: '/favicon.ico?v=2', sizes: '48x48' },
+    ],
+    apple: '/apple-touch-icon.png?v=2',
+  },
+}
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#2B4FD6', colorScheme: 'light dark' }
+
+const darkInit = `document.title="Campus NetMap";try{var t=localStorage.getItem("netmap-theme");if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`
+// Pseudo-kelas WebMCP: lightningcss membuang aturan dengan pseudo-kelas yang tidak dikenalnya, jadi aturan ini tidak boleh lewat src/index.css.
+// <style> mentah di layout dikirim apa adanya ke browser.
+const webmcpCss = `form:tool-form-active{outline:2px solid var(--color-accent);outline-offset:2px;border-radius:var(--radius-element);background-color:color-mix(in oklch,var(--color-accent) 8%,transparent)}:tool-submit-active{outline:2px solid var(--color-accent);outline-offset:2px;box-shadow:0 0 0 4px color-mix(in oklch,var(--color-accent) 25%,transparent)}`
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="id" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: darkInit }} />
+        <style dangerouslySetInnerHTML={{ __html: webmcpCss }} />
+      </head>
+      <body><div id="root">{children}</div></body>
+    </html>
+  )
+}

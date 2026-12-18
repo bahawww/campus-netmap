@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { uid } from '../../src/uid'
 import { deviceId, newId } from '../../src/dataUtil'

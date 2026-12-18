@@ -1,30 +1,30 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 // Grup Editor di palette: ikon dan pintasan diambil dari registry, sama persis dengan baris menu klik-kanan (ActionRow).
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Trash } from '../src/icons'
 
-const fake = vi.hoisted(() => ({ id: 'delete', label: 'Hapus', group: 'Ubah', shortcut: 'Ctrl+Shift+V', keywords: '', surfaces: ['menu', 'palette'], enabled: () => true, run: () => {} }))
 
-vi.mock('../src/dataStore', () => {
+jest.mock('../src/dataStore', () => {
   const data = { buildings: [], devices: { features: [] }, rooms: { features: [] } }
   return { useDataStore: (sel: (s: { data: unknown }) => unknown) => sel({ data }) }
 })
-vi.mock('../src/live', () => ({ useLiveDevices: () => ({}), effStatus: () => 'up' }))
-vi.mock('../src/alarms', () => ({ useAlarms: (sel: (s: { active: unknown[]; maint: string[] }) => unknown) => sel({ active: [], maint: [] }), isOpen: () => false }))
-vi.mock('../src/collab', () => ({ useMe: (sel: (s: { role: string }) => unknown) => sel({ role: 'admin' }) }))
-vi.mock('../src/theme', () => ({ useTheme: (sel: (s: { mode: string; cycle: () => void }) => unknown) => sel({ mode: 'light', cycle: () => {} }) }))
-vi.mock('../src/editorStore', () => ({ useEditor: { getState: () => ({ editing: true }) } }))
-vi.mock('../src/router', () => ({ navigate: vi.fn(), devicePath: (id: string) => `/perangkat/${id}` }))
-vi.mock('../src/editorActions', async () => {
-  const { Trash: icon } = await import('../src/icons')
-  return { editorActions: () => [{ ...fake, icon }] }
+jest.mock('../src/live', () => ({ useLiveDevices: () => ({}), effStatus: () => 'up' }))
+jest.mock('../src/alarms', () => ({ useAlarms: (sel: (s: { active: unknown[]; maint: string[] }) => unknown) => sel({ active: [], maint: [] }), isOpen: () => false }))
+jest.mock('../src/collab', () => ({ useMe: (sel: (s: { role: string }) => unknown) => sel({ role: 'admin' }) }))
+jest.mock('../src/theme', () => ({ useTheme: (sel: (s: { mode: string; cycle: () => void }) => unknown) => sel({ mode: 'light', cycle: () => {} }) }))
+jest.mock('../src/editorStore', () => ({ useEditor: { getState: () => ({ editing: true }) } }))
+jest.mock('../src/router', () => ({ navigate: jest.fn(), devicePath: (id: string) => `/perangkat/${id}` }))
+jest.mock('../src/editorActions', () => {
+  const fake = { id: 'delete', label: 'Hapus', group: 'Ubah', shortcut: 'Ctrl+Shift+V', keywords: '', surfaces: ['menu', 'palette'], enabled: () => true, run: () => {} }
+  const { Trash: icon } = jest.requireActual('../src/icons')
+  return { editorActions: () => [{ ...fake, icon }], __fake: fake }
 })
 
-const { default: CommandPalette } = await import('../src/components/CommandPalette')
-const { ActionRow } = await import('../src/components/editor/kit')
-const { actionKbd } = await import('../src/editorKeys')
-
+const fake = jest.requireMock('../src/editorActions').__fake
+require('../src/editorPalette')
+const { default: CommandPalette } = require('../src/components/CommandPalette')
+const { ActionRow } = require('../src/components/editor/kit')
+const { actionKbd } = require('../src/editorKeys')
 afterEach(cleanup)
 
 describe('palette grup Editor', () => {

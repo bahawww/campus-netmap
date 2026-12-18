@@ -1,11 +1,9 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-const { useDataStore } = await import('../src/dataStore')
-const { DeviceInspector } = await import('../src/components/inspectors')
-
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { useDataStore } = require('../src/dataStore')
+const { DeviceInspector } = require('../src/components/inspectors')
 afterEach(cleanup)
 
 describe('UI RF di inspektur perangkat', () => {
@@ -15,7 +13,7 @@ describe('UI RF di inspektur perangkat', () => {
       geometry: { type: 'Point' as const, coordinates: [110.43, -7.05] },
       properties: { id: 'ap-test', building: 'b1', level: 0, type: 'ap' as const, name: 'AP-1', ip: '10.0.1.10', status: 'up' as const, room: 'R1' },
     }
-    const updateSpy = vi.fn()
+    const updateSpy = jest.fn()
     useDataStore.setState({
       data: {
         buildings: [{ id: 'b1', name: 'B1', center: [110.43, -7.05], zoom: 19, outline: [[110.429, -7.051], [110.431, -7.051], [110.431, -7.049], [110.429, -7.049]], floors: [{ level: 0, name: 'L1' }] }],

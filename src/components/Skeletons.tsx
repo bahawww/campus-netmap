@@ -1,4 +1,4 @@
-import { Skeleton } from '@astryxdesign/core/Skeleton'
+import { Skeleton } from '../ui'
 
 // Kerangka muat per layar: bentuknya meniru konten asli (grid 4px), tanpa dekorasi baru.
 export function TableSkeleton({ rows = 5, cols = 4, label = 'Memuat tabel…' }: { rows?: number; cols?: number; label?: string }) {
@@ -39,12 +39,12 @@ export function PanelSkeleton({ label = 'Memuat data…' }: { label?: string }) 
 
 export function DeviceHistorySkeleton() {
   return (
-    <div role="status" aria-label="Memuat riwayat perangkat" className="mt-4 space-y-2 border-t border-(--color-border) pt-3">
-      <div className="flex items-center justify-between">
+    <div role="status" aria-label="Memuat riwayat perangkat" className="mt-4 border-t border-hairline pt-3">
+      <div className="flex items-center justify-between mb-2">
         <Skeleton width={112} height={16} />
         <Skeleton width={64} height={16} />
       </div>
-      <Skeleton width="100%" height={40} />
+      <Skeleton width="100%" height={40} className="mb-2" />
       <span className="sr-only">Memuat riwayat perangkat…</span>
     </div>
   )
@@ -52,15 +52,15 @@ export function DeviceHistorySkeleton() {
 
 export function MonitoringSkeleton() {
   return (
-    <div role="status" aria-label="Memuat dashboard monitoring" className="space-y-4 p-6 pt-16">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div role="status" aria-label="Memuat dashboard monitoring">
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Skeleton width="100%" height={96} />
         <Skeleton width="100%" height={96} />
         <Skeleton width="100%" height={96} />
         <Skeleton width="100%" height={96} />
       </div>
-      <Skeleton width="100%" height={224} />
-      <Skeleton width="100%" height={256} />
+      <Skeleton width="100%" height={224} className="mb-4" />
+      <Skeleton width="100%" height={256} className="mb-4" />
       <span className="sr-only">Memuat dashboard monitoring…</span>
     </div>
   )

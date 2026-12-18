@@ -22,10 +22,11 @@ export function Fold({ icon, label, children, defaultOpen = false, open, onOpenC
     <div>
       <ActionRow icon={icon} label={label} expanded={isOpen} onClick={() => { setOwn(!isOpen); onOpenChange?.(!isOpen) }} />
       {isOpen && (
-        <div className="flex flex-col gap-1.5 pt-1 pb-2 pl-2">
-          <Suspense fallback={<p className="flex h-8 items-center text-caption text-(--color-muted)">Memuat…</p>}>{children}</Suspense>
+        <div className="flex flex-col gap-2 pt-1 pb-2 pl-2">
+          <Suspense fallback={<p className="flex h-8 items-center text-muted text-caption">Memuat…</p>}>{children}</Suspense>
         </div>
       )}
     </div>
   )
 }
+

@@ -1,5 +1,5 @@
-import type { ServerResponse } from 'node:http'
 import type { ServerPlugin } from './host.ts'
+import { json } from './http.ts'
 import { db } from './db.ts'
 import { readTopo } from './metrics/index.ts'
 
@@ -37,7 +37,6 @@ export function statusAt(ids: string[], t: number): Record<string, PastStatus> {
 export const statusMarks = (): StatusMark[] =>
   (db.prepare('SELECT t, status FROM status_events ORDER BY t DESC, seq DESC LIMIT ?').all(MAX_MARKS) as unknown as StatusMark[]).reverse()
 
-const json = (res: ServerResponse, code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
 
 // GET /api/status/at?t=<ms> dan GET /api/status/range (viewer: gerbang login sudah di depan semua /api)
 export function timeTravel(): ServerPlugin {

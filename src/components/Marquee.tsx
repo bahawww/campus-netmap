@@ -15,7 +15,7 @@ export default function Marquee() {
     const m = map.getMap()
     const el = m.getCanvasContainer()
     const box = document.createElement('div')
-    box.className = 'pointer-events-none absolute z-5 rounded-none border border-(--color-sig-select) bg-(--color-sig-select)/15'
+    box.className = 'pointer-events-none absolute z-5 rounded-none border border-sig-select bg-sig-select/15'
     box.style.display = 'none'
     el.appendChild(box)
     let start: { x: number; y: number } | null = null

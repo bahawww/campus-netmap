@@ -1,11 +1,9 @@
-// Panel Astryx untuk Ringkasan dan Pemantauan: judul, subjudul, meta kecil, dan footer dalam satu bentuk.
+// Panel aplikasi untuk Ringkasan dan Pemantauan: judul, subjudul, meta kecil, dan footer dalam satu bentuk.
 // Juga status berupa titik + teks (bukan pill merah berulang) dan tautan router yang tetap memakai gaya Button.
 import { forwardRef, useId, type AnchorHTMLAttributes, type ReactNode } from 'react'
-import { Card } from '@astryxdesign/core/Card'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { Text } from '@astryxdesign/core/Text'
+import { Card, StatusDot } from '../ui'
 import { onLinkClick } from '../router'
-import { cx } from '../ui'
+import { cn } from '../ui/cn'
 
 export type Tone = 'up' | 'warning' | 'down' | 'unknown' | 'neutral'
 const DOT: Record<Tone, 'success' | 'warning' | 'error' | 'neutral'> = {
@@ -19,9 +17,9 @@ const DOT: Record<Tone, 'success' | 'warning' | 'error' | 'neutral'> = {
 // Titik status + teks; warna hanya di titik, teks tetap netral agar baris tidak berteriak
 export function StatusText({ tone, label }: { tone: Tone; label: string }) {
   return (
-    <span className="inline-flex min-w-0 shrink-0 items-center gap-1.5">
+    <span className="inline-flex min-w-0 shrink-0 items-center gap-2">
       <StatusDot variant={DOT[tone]} label={label} />
-      <Text as="span" type="supporting" color="secondary">{label}</Text>
+      <span aria-hidden="true" className="text-caption text-muted">{label}</span>
     </span>
   )
 }
@@ -59,20 +57,20 @@ export function Panel({
 }) {
   const titleId = useId()
   return (
-    <As id={id} aria-labelledby={As === 'section' ? titleId : undefined} className={cx(container && '@container', 'flex min-w-0 flex-col', className)}>
-      <Card padding={4}>
-        <div className="flex flex-col gap-3">
+    <As id={id} aria-labelledby={As === 'section' ? titleId : undefined} className={cn(container && '@container', 'flex min-w-0 flex-col', className)}>
+      <Card padding={4} className="flex flex-col grow">
+        <div className="flex flex-col grow gap-3">
           <div className="flex flex-col gap-2 @md:flex-row @md:items-start @md:justify-between @md:gap-3">
             <div className="flex min-w-0 flex-col">
-              <h2 id={titleId} className="text-title font-title text-(--color-fg)">{title}</h2>
+              <h2 id={titleId} className="text-title font-title text-fg">{title}</h2>
               {subtitle && (
-                <p className="line-clamp-2 text-caption text-(--color-muted)" title={typeof subtitle === 'string' ? subtitle : undefined}>{subtitle}</p>
+                <p className="line-clamp-2 text-caption text-muted" title={typeof subtitle === 'string' ? subtitle : undefined}>{subtitle}</p>
               )}
             </div>
             {meta && <div className="flex shrink-0 flex-wrap items-center gap-2">{meta}</div>}
           </div>
           {children}
-          {footer && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rule-t pt-3 [&>[data-variant=ghost][data-size=sm]:first-child]:-ms-3">{footer}</div>}
+          {footer && <div className="nm-panel-foot rule-t mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3">{footer}</div>}
         </div>
       </Card>
     </As>

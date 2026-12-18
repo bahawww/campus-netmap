@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import HistoryPanel from '../src/components/HistoryPanel'
 import DiffBar from '../src/components/DiffBar'
 import { LOCAL, maps, undoManager, useMe, useUndo, ydoc } from '../src/collab'
@@ -84,7 +83,7 @@ describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
   afterEach(() => {
     unpinOnline()
     cleanup()
-    vi.restoreAllMocks()
+    jest.restoreAllMocks()
     useDiffStore.getState().exit()
     useMe.setState({ role: null })
     undoManager.clear()
@@ -106,8 +105,8 @@ describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
   })
 
   it('HistoryPanel: klik Bandingkan dengan sekarang menampilkan ringkasan jumlah, tidak mengubah dataStore, dan Keluar kembali normal', async () => {
-    vi.spyOn(api, 'versions').mockResolvedValue(VERS)
-    vi.spyOn(api, 'versionData').mockResolvedValue(SNAP)
+    jest.spyOn(api, 'versions').mockResolvedValue(VERS)
+    jest.spyOn(api, 'versionData').mockResolvedValue(SNAP)
 
     render(<HistoryPanel />)
     const details = screen.getByText('Riwayat & versi').closest('details')!
@@ -160,8 +159,8 @@ describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
     const UNDO: VersionInfo = { ...VERS[0], id: '1700000009999', label: 'Sebelum dikembalikan', t: 1700000009999 }
     // versi UNDO baru muncul hanya setelah restore terkirim; urutan fetch daftar versi tidak boleh menentukan hasil tes
     let restored = false
-    vi.spyOn(api, 'versions').mockImplementation(async () => (restored ? [UNDO, ...VERS] : VERS))
-    vi.spyOn(api, 'restore').mockImplementation(async () => { restored = true; return new Response(JSON.stringify({ ok: true }), { status: 200 }) })
+    jest.spyOn(api, 'versions').mockImplementation(async () => (restored ? [UNDO, ...VERS] : VERS))
+    jest.spyOn(api, 'restore').mockImplementation(async () => { restored = true; return new Response(JSON.stringify({ ok: true }), { status: 200 }) })
 
     render(<HistoryPanel />)
     const details = screen.getByText('Riwayat & versi').closest('details')!
@@ -186,8 +185,8 @@ describe('diff unit & UI (HistoryPanel + DiffBar)', () => {
     ydoc.transact(() => { maps.devices.set('d-test', { id: 'd-test', v: 1 }) }, LOCAL)
     expect(undoManager.undoStack.length).toBe(1)
 
-    vi.spyOn(api, 'versions').mockResolvedValue(VERS)
-    vi.spyOn(api, 'restore').mockResolvedValue(new Response(JSON.stringify({ error: 'gagal' }), { status: 500 }))
+    jest.spyOn(api, 'versions').mockResolvedValue(VERS)
+    jest.spyOn(api, 'restore').mockResolvedValue(new Response(JSON.stringify({ error: 'gagal' }), { status: 500 }))
 
     render(<HistoryPanel />)
     const details = screen.getByText('Riwayat & versi').closest('details')!

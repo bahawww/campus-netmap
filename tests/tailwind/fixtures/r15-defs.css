@@ -1,0 +1,2 @@
+/* Pendamping r15-var.tsx: mendefinisikan --color-surface (CSS app selain globals dilarang hex, tanpa warna di sini) */
+:root { --color-surface: Canvas; }

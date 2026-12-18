@@ -1,4 +1,4 @@
-import { Switch } from '@astryxdesign/core/Switch'
+import { Switch } from '../../../ui'
 import { PropRow } from './PropRow'
 
 export interface SwitchRowProps {
@@ -12,7 +12,7 @@ export interface SwitchRowProps {
 
 export const SwitchRow = ({ label, value, onChange, disabled, kbd }: SwitchRowProps) => (
   <PropRow label={label}>
-    {kbd && <kbd className="rounded-chip border border-(--color-border) bg-(--color-surface) px-1 font-mono text-micro text-(--color-muted)">{kbd}</kbd>}
-    <Switch label={label} isLabelHidden value={value} onChange={onChange} isDisabled={disabled} size="sm" className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" />
+    {kbd && <kbd className="rounded-chip border border-border bg-surface px-1 font-mono text-muted text-micro">{kbd}</kbd>}
+    <Switch label={label} isLabelHidden value={value} onChange={onChange} isDisabled={disabled} size="sm" />
   </PropRow>
 )

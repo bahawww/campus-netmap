@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { issueAnchor, issueRadius, issuesToGeoJSON, useIssues, type Issue } from '../src/checks'
 import { close, halfwayAlong, rectRing, type Pt } from '../src/geo'
 import type { Data } from '../src/dataStore'

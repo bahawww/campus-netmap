@@ -1,4 +1,4 @@
-import type { AccessData, Anomaly, AnomalyHistory, AnomalyRecord, DeviceDetail, DeviceMetric, Health, LinkMetric, MetricEvent, Range, Summary, Throughput } from '../../src/metrics/types.ts'
+import type { Anomaly, DeviceDetail, DeviceMetric, Health, LinkMetric, MetricEvent, Range, Summary, Throughput } from '../../src/metrics/types.ts'
 import type { MetricsInput, MetricsProvider, TopoDevice } from './provider.ts'
 
 // Metrik dummy untuk prototipe dashboard, sampai SNMP tersedia (server/metrics/snmp.ts).
@@ -88,7 +88,7 @@ function links(i: MetricsInput): LinkMetric[] {
     const backbone = !!core || l.kind === 'fiber'
     const utilPct = Math.round(backbone ? between(r, 18, 94) : between(r, 3, 60))
     const name = core ? `${core.name} ke ${other.name}` : `${a.name} ke ${b.name}`
-    return [{ id: l.id, a: l.a, b: l.b, name, utilPct, capacityGbps: backbone ? 1 : 1, backbone, note: utilPct > 85 ? 'Di atas ambang 85%' : utilPct > 70 ? 'Jam kuliah pagi' : 'Normal' }]
+    return [{ id: l.id, a: l.a, b: l.b, name, utilPct, capacityGbps: backbone ? 1 : 1, backbone, note: utilPct > 85 ? 'Padat' : utilPct > 70 ? 'Jam kuliah pagi' : 'Normal' }]
   }).sort((x, y) => Number(y.backbone) - Number(x.backbone) || y.utilPct - x.utilPct)
 }
 
@@ -104,10 +104,9 @@ function events(i: MetricsInput): MetricEvent[] {
   return out.sort((a, b) => b.t - a.t).slice(0, 6)
 }
 
-const spark = (key: string, n: number, lo: number, hi: number, trend = 0) => { const r = rng(key); return Array.from({ length: n }, (_, k) => round(between(r, lo, hi) + trend * k, 2)) }
 
 function summary(i: MetricsInput): Summary {
-  const devs = deviceMetrics(i), an = pickAnomalies(i), tp = throughput(i, '24h')
+  const devs = deviceMetrics(i), an = pickAnomalies(i)
   const online = devs.filter((d) => d.health !== 'down').length
   const lat = devs.filter((d) => d.latencyMs !== null).map((d) => d.latencyMs as number)
   const latencyMs = lat.length ? round(lat.reduce((s, v) => s + v, 0) / lat.length) : 0
@@ -120,10 +119,9 @@ function summary(i: MetricsInput): Summary {
   const critical = an.filter((a) => a.severity === 'critical').length
   return {
     source: 'dummy', at: i.now, pollSec: 30,
-    online, total: devs.length, offline: devs.length - online, onlineSpark: spark('s-on', 8, online - 2, online + 0.5),
-    latencyMs, latencyDelta: -1.2, latencySpark: spark('s-lat', 8, latencyMs, latencyMs + 2, -0.2), latencyTarget: 20,
-    peakGbps: tp.peak.value, peakDeltaPct: 12, peakAt: tp.peak.at, throughputSpark: tp.inbound.slice(-8),
-    anomalies: an.length, critical, warnings: an.length - critical, anomalyDelta: 2, anomalySpark: spark('s-an', 8, 0, 2, 0.15),
+    online, total: devs.length, offline: devs.length - online,
+    latencyMs, latencyDelta: -1.2, latencyTarget: 20,
+    anomalies: an.length, critical,
     buildings, nodes: i.topo.devices.length, links: i.topo.links.length,
   }
 }
@@ -172,74 +170,33 @@ function device(i: MetricsInput, id: string): DeviceDetail | null {
     if (k === 4) return { name: `Gi1/0/${Math.min(portTotal, 24)}`, vlan: '30', status: 'down', utilPct: 0, errors: `${Math.round(between(pr, 40, 400))} CRC` }
     return { name: `Gi1/0/${[3, 7, 18][k - 1] ?? k}`, vlan: String([10, 20, 30][k % 3]), status: 'up', utilPct: Math.round(between(pr, 2, 30)), errors: '0' }
   }
+  // H17: kirim semua port (bukan hanya 5) agar "Tampilkan semua" di klien menampilkan jumlah yang sama dengan total.
+  // Lima baris pertama tetap baris yang menarik (uplink, anomali, error); sisanya port akses biasa dengan nomor yang belum dipakai.
   const rows = Array.from({ length: Math.min(5, portTotal) }, (_, k) => portRow(k))
+  const used = new Set(rows.map((x) => x.name))
+  for (let n = 1; rows.length < Math.min(portTotal, 48) && n <= 48; n++) {
+    const name = `Gi1/0/${n}`
+    if (used.has(name)) continue
+    used.add(name)
+    const pr = rng(`port:${id}:extra:${n}`)
+    rows.push(m.health === 'down'
+      ? { name, vlan: String([10, 20, 30][n % 3]), status: 'down', utilPct: 0, errors: '0' }
+      : { name, vlan: String([10, 20, 30][n % 3]), status: 'up', utilPct: Math.round(between(pr, 0, 25)), errors: '0' })
+  }
   const recommendations = a ? [
     { title: `Cek klien di ${rows[1]?.name ?? 'port anomali'}`, detail: `VLAN 20, sumber trafik ${kindOf(d.type).metric} terbesar` },
     { title: 'Terapkan rate limit sementara', detail: 'Batas per port selama investigasi' },
-    { title: 'Pantau skor 15 menit', detail: `Tutup otomatis jika skor turun di bawah ${THRESHOLD.toFixed(2)}` },
+    { title: 'Pantau skor 15 menit', detail: `Tutup otomatis jika skor turun di bawah ${THRESHOLD.toLocaleString('id-ID', { minimumFractionDigits: 2 })}` },
   ] : []
   return {
     device: { ...m, room: d.room, buildingName: (b?.name ?? d.building).trim(), floorName: (b?.floors.find((f) => f.level === d.level)?.name ?? `Lantai ${d.level + 1}`).trim() },
     stats: { cpu, cpuDelta: cpu - cpuAvg7d, cpuAvg7d, mem: Math.round(between(r, 30, 70)), memDelta: 2, memTotalGb, latency: m.latencyMs ?? 0, latencyDelta: round((m.latencyMs ?? 0) - baseline), baseline, uptimeDays, lastReboot },
-    info: { role, model, firmware, vlans: '10, 20, 30', uplink: up ? `Te1/1/1 ke ${up.name}` : 'Tidak ada', polling: 'Data dummy, tiap 30 dtk' },
+    info: { role, model, firmware, vlans: '10, 20, 30', uplink: up ? `Te1/1/1 ke ${up.name}` : 'Tidak ada', polling: 'Tiap 30 detik' },
     anomaly, ports: { total: portTotal, rows }, recommendations,
   }
 }
 
-// Riwayat anomali 7 hari: anomali aktif + kejadian lampau pada perangkat peta, jumlah per hari untuk grafik
-function anomalyHistory(i: MetricsInput): AnomalyHistory {
-  const active = pickAnomalies(i)
-  const day = 86_400_000, today = Math.floor(i.now / day) * day
-  const names = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
-  const handlers = ['Rizky (NOC)', 'Dewi (NOC)', 'admin-noc', 'Bagas (Jaringan)']
-  const devs = i.topo.devices
-  const past: AnomalyRecord[] = devs.length ? Array.from({ length: 18 }, (_, k) => {
-    const r = rng(`hist:${k}`)
-    const d = devs[Math.floor(r() * devs.length)]
-    const score = round(between(r, 0.8, 0.97), 2)
-    const t = i.now - Math.round(between(r, 0.15, 6.9) * day)
-    const durationMin = Math.round(between(r, 4, 95))
-    return { id: `h-${k}`, device: d.id, deviceName: d.name, title: kindOf(d.type).title, detail: d.name, score, threshold: THRESHOLD, severity: score >= 0.9 ? 'critical' : 'warning', t, state: r() > 0.2 ? 'ditutup' : 'ditangani', handler: handlers[Math.floor(r() * handlers.length)], durationMin }
-  }) : []
-  const items: AnomalyRecord[] = [...active.map((a) => ({ ...a, state: 'aktif' as const, durationMin: Math.max(1, Math.round((i.now - a.t) / MIN)) })), ...past].sort((a, b) => b.t - a.t)
-  const days = Array.from({ length: 7 }, (_, k) => {
-    const start = today - (6 - k) * day, inDay = items.filter((x) => x.t >= start && x.t < start + day)
-    const wd = new Date(start + 7 * 3_600_000).getUTCDay() // hari di WIB
-    return { label: names[(wd + 6) % 7].slice(0, 3), critical: inDay.filter((x) => x.severity === 'critical').length, warning: inDay.filter((x) => x.severity === 'warning').length }
-  })
-  const closed = past.filter((x) => x.state === 'ditutup')
-  return { days, items, mttrMin: closed.length ? Math.round(closed.reduce((s, x) => s + x.durationMin, 0) / closed.length) : 0, falsePositivePct: 12 }
-}
-
-// Pengguna & peran contoh untuk halaman Akses (nama fiktif, bukan akun login sebenarnya)
-function access(i: MetricsInput): AccessData {
-  const people: [string, string, 'admin' | 'editor' | 'viewer', string][] = [
-    ['Bahar Rizqi', 'bahar', 'admin', 'Tim TA'], ['Rizky Pratama', 'rizky', 'admin', 'NOC'], ['Dewi Lestari', 'dewi', 'editor', 'NOC'],
-    ['Bagas Saputra', 'bagas', 'editor', 'Jaringan'], ['Nadia Putri', 'nadia', 'editor', 'Jaringan'], ['Andi Wijaya', 'andi', 'viewer', 'Helpdesk'],
-    ['Sari Utami', 'sari', 'viewer', 'Helpdesk'], ['Fajar Nugroho', 'fajar', 'viewer', 'Dosen pembimbing'], ['Lina Marlina', 'lina', 'viewer', 'Laboran'],
-    ['Teguh Santoso', 'teguh', 'editor', 'Jaringan'],
-  ]
-  const users = people.map(([name, username, role, team], k) => {
-    const r = rng(`user:${username}`)
-    return { id: `u-${k}`, name, username, role, team, lastSeen: i.now - Math.round(between(r, 0.02, k > 7 ? 400 : 60)) * 3_600_000 / 10, mfa: role !== 'viewer' || r() > 0.5, active: k !== 8 }
-  })
-  const count = (r: string) => users.filter((u) => u.role === r).length
-  const roles: AccessData['roles'] = [
-    { role: 'admin', label: 'Admin', count: count('admin'), perms: ['Kelola pengguna', 'Edit peta', 'Pulihkan versi', 'Lihat metrik'] },
-    { role: 'editor', label: 'Editor', count: count('editor'), perms: ['Edit peta', 'Tandai anomali', 'Lihat metrik'] },
-    { role: 'viewer', label: 'Viewer', count: count('viewer'), perms: ['Lihat peta', 'Lihat metrik'] },
-  ]
-  const dev = (k: number) => i.topo.devices[k % Math.max(1, i.topo.devices.length)]?.name ?? 'perangkat'
-  const acts: [string, string, string][] = [
-    ['dewi', 'mengedit posisi', dev(3)], ['rizky', 'menandai ditangani', `anomali ${dev(5)}`], ['bahar', 'menyimpan versi peta', 'Sebelum migrasi VLAN'],
-    ['bagas', 'menambah kabel', `${dev(1)} ke ${dev(2)}`], ['andi', 'masuk', 'dari 10.10.30.21'], ['nadia', 'mengubah nama ruang', 'LB.03'],
-    ['rizky', 'mengubah peran', 'teguh menjadi editor'], ['sari', 'mengekspor laporan', 'PDF inventaris'],
-  ]
-  const activity = acts.map(([user, action, target], k) => ({ id: `act-${k}`, t: Math.floor(i.now / MIN) * MIN - (k * 37 + 6) * MIN, user, action, target }))
-  return { users, roles, activity }
-}
-
 export const dummyProvider: MetricsProvider = {
   source: 'dummy',
-  summary, devices: deviceMetrics, device, links, throughput, events, anomalies: pickAnomalies, anomalyHistory, access,
+  summary, devices: deviceMetrics, device, links, throughput, events, anomalies: pickAnomalies,
 }

@@ -6,6 +6,7 @@ import { undoManager } from './collab'
 import { fillPorts, planUplinks, type Uplink } from './autoConnect'
 import { toast } from './toast'
 import type { LinkKind } from './types'
+import { LINK_KIND_LABEL } from './labels'
 
 const S = () => useDataStore.getState()
 
@@ -49,7 +50,7 @@ export function runAutoConnect(items: Uplink[], route = false) {
   toast.success(`${ids.length} kabel dibuat${route ? `, ${routed} dirutekan` : ''}${skip ? `; ${skip} dilewati` : ''}`)
 }
 
-const KINDS: [LinkKind, string][] = [['utp', 'UTP'], ['fiber', 'fiber'], ['wireless', 'nirkabel']]
+const KINDS = (['utp', 'fiber', 'wireless'] as const).map((k): [LinkKind, string] => [k, LINK_KIND_LABEL[k]])
 
 export const cablingActions: EditorAction[] = [
   {

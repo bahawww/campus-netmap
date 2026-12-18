@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { buildGraph, findSpof, impactOf, spofRisks, useAnalysis } from '../src/analysis'
 import type { Devices, Link } from '../src/types'
 

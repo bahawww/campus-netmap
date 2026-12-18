@@ -1,19 +1,18 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mPerDeg, rectRing, type Pt } from '../src/geo'
 import { matchKeys, RESERVED } from '../src/editorKeys'
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati (store tetap jalan lokal di Y.Doc)
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-const { useDataStore } = await import('../src/dataStore')
-const { useMapStore } = await import('../src/store')
-const { useEditor } = await import('../src/editorStore')
-const { maps, provider, undoManager, ydoc, SEED } = await import('../src/collab')
-const { useEditorCtx } = await import('../src/components/editor/ctx')
-const { default: SelectionInspector } = await import('../src/components/editor/Properti')
-const { inspActions, useRenameFocus } = await import('../src/inspActions')
-
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { useDataStore } = require('../src/dataStore')
+const { useMapStore } = require('../src/store')
+const { useEditor } = require('../src/editorStore')
+const { maps, provider, undoManager, ydoc, SEED } = require('../src/collab')
+const { useEditorCtx } = require('../src/components/editor/ctx')
+const { default: SelectionInspector } = require('../src/components/editor/Properti')
+const { inspActions, useRenameFocus } = require('../src/inspActions')
 const m = mPerDeg(-7.05)
 const P = (x: number, y: number): Pt => [110.43 + x / m.x, -7.05 + y / m.y]
 const dev = (id: string, type: string, extra: object = {}) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: P(4, 4) }, properties: { id, building: 'b1', level: 0, type, name: id.toUpperCase(), ip: `10.0.1.${id.length + 20}${id.slice(-1)}`, status: 'up', room: 'R1', ...extra } })
@@ -31,7 +30,9 @@ function seed() {
 provider.synced = true
 provider.disconnect()
 seed()
-await useDataStore.getState().load()
+beforeAll(async () => {
+  await useDataStore.getState().load()
+})
 
 const D = () => useDataStore.getState().data!
 const props = (id: string) => D().devices.features.find((f) => f.properties.id === id)!.properties

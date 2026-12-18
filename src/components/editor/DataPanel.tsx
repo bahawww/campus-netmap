@@ -2,9 +2,8 @@ import { useState } from 'react'
 import HistoryPanel from '../HistoryPanel'
 import Leaderboard from '../Leaderboard'
 import type { Data } from '../../dataStore'
-import { cx, h2, tools } from '../../ui'
 import { ArrowLeft } from '../../icons'
-import { Button } from '@astryxdesign/core/Button'
+import { Button } from '../../ui'
 import { ConfirmAction } from '../ConfirmAction'
 import { toast } from '../../toast'
 import { csvCell } from '../../report'
@@ -22,19 +21,19 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
   const [pendingImport, setPendingImport] = useState<Data | null>(null)
   return (
     <div>
-      <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
-        <Button label="Kembali" variant="ghost" size="sm" className="-ml-1.5" icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={() => setShowData(false)} />
-        <span className="text-caption font-title text-(--color-fg)">Data &amp; riwayat</span>
+      <div className="mb-3 flex items-center justify-between gap-2 border-b border-border pb-2">
+        <Button label="Kembali" variant="ghost" size="sm" className="-ml-2" icon={<ArrowLeft aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={() => setShowData(false)} />
+        <span className="text-caption font-title text-fg">Data &amp; riwayat</span>
       </div>
-      <h2 className={cx(h2, 'mt-0')}>Ekspor &amp; impor</h2>
-      <div className={tools}>
-        <Button className="pointer-coarse:min-h-11" label="Ekspor JSON" variant="secondary" size="md" onClick={() => {
+      <h2 className="text-caption mt-5 mb-2 font-title text-fg">Ekspor &amp; impor</h2>
+      <div className="my-2 flex flex-wrap gap-2">
+        <Button className="min-w-0 flex-1 coarse:min-h-11" label="Ekspor JSON" variant="secondary" size="sm" onClick={() => {
           const a = document.createElement('a')
           a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }))
           a.download = 'netmap-export.json'
           a.click()
         }} />
-        <Button className="pointer-coarse:min-h-11" label="Ekspor CSV" variant="secondary" size="md" onClick={() => {
+        <Button className="min-w-0 flex-1 coarse:min-h-11" label="Ekspor CSV" variant="secondary" size="sm" onClick={() => {
           const bn = (id: string) => data.buildings.find((b) => b.id === id)
           const fl = (id: string, lv: number) => bn(id)?.floors.find((f) => f.level === lv)?.name ?? lv
           download('netmap-perangkat.csv', csv([['id', 'nama', 'jenis', 'model', 'ip', 'mac', 'port', 'status', 'gedung', 'lantai', 'ruang', 'catatan'],
@@ -42,7 +41,7 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
           download('netmap-kabel.csv', csv([['id', 'dari', 'port_dari', 'ke', 'port_ke', 'jenis', 'label', 'panjang_m'],
             ...data.links.map((l) => [l.id, devName(l.a), l.portA ?? '', devName(l.b), l.portB ?? '', l.kind, l.label ?? '', lenOf(l).toFixed(1)])]), 'text/csv')
         }} />
-        <label className="inline-flex h-8 flex-1 cursor-pointer pointer-coarse:h-11 items-center justify-center rounded-ctl border border-(--color-border-strong) bg-(--color-bg) px-3 text-body font-title whitespace-nowrap text-(--color-fg) hover:bg-(--color-surface)">Impor JSON
+        <label className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-pill border border-border-strong bg-bg px-3 whitespace-nowrap text-fg coarse:h-11 hover:bg-surface text-body font-title">Impor JSON
           <input type="file" accept="application/json" hidden onChange={async (e) => {
             const f = e.target.files?.[0]
             e.target.value = ''

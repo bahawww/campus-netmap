@@ -1,14 +1,13 @@
+import { stubGlobal } from './helpers/jestCompat'
 import { readFileSync } from 'node:fs'
-import { describe, expect, it, vi } from 'vitest'
 import { buildCoverageGrid, computeCoverage, DEAD_DBM, DEFAULT_TX, WALL_DB } from '../src/coverage'
 import { buildCoverageTextureData } from '../src/components/coverage3d'
 import { open, type Pt } from '../src/geo'
 import { MAP } from '../src/mapPalette'
 import type { Building, Devices, Rooms } from '../src/types'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { planAps } = await import('../src/apPlanner')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { planAps } = require('../src/apPlanner')
 const loadJson = <T>(p: string): T => JSON.parse(readFileSync(p, 'utf8')) as T
 
 const ccw = (a: Pt, b: Pt, c: Pt) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])

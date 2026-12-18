@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { duplicates, formatPattern, planNumbering, readingOrder } from '../../src/autoNumber'
 import { mPerDeg, type Pt } from '../../src/geo'

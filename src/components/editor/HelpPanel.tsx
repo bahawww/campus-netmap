@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { ArrowLeft } from '../../icons'
 import { editorActions, type ActionGroup } from '../../editorActions'
-import { cx, kbd } from '../../ui'
-import { Button } from '@astryxdesign/core/Button'
+import { Button } from '../../ui'
+import { cn } from '../../ui/cn'
 
 // Tombol dan gestur yang bukan aksi registry; pintasan aksi digenerate dari registry (KeyTable di bawah)
 const SPECIAL: [string, string][] = [
@@ -25,7 +25,7 @@ const FEATURES: [string, string][] = [
   ['Gedung > lantai > ruangan', 'Tiga level dengan warna berbeda. Ruangan, perangkat, dan pintu tidak bisa keluar dari denah gedung; gedung tidak boleh saling menimpa.'],
   ['Overview', 'Awal: semua gedung tersorot. Zoom dekat = langsung terlihat isi lantai dasar semua gedung. Klik gedung (di peta atau daftar) untuk masuk; zoom out manual = kembali ke overview.'],
   ['Mode fokus', 'Peta dasar diganti kanvas netral berisi grid per meter dan penggaris (titik nol di pojok kiri-bawah gedung). Di luar denah gedung diredam. Garis bidik mengikuti kursor.'],
-  ['Tangga', 'Pilih bentuk (lurus, bordes tengah, U) dan lantai tujuan di toolbar, lalu gambar kotaknya mulai dari ujung bawah: tangga tampil di semua lantai dari asal sampai tujuan dengan jejak yang sama. Geser, ubah ukuran, atau ganti bentuk di satu lantai = semua lantai ikut. Klik tangga untuk melihat jumlah anak tangga dan peringatan kenyamanan; ubah rentang lantai (Dari / Sampai), bentuk, atau arah di panel kiri.'],
+  ['Tangga', 'Alat Tangga (T), pilih lantai tujuan di toolbar. Cara paling mudah: klik 2× di ujung bawah tangga (atau klik lalu Enter; di ponsel ketuk lalu "Taruh di sini"): tangga ukuran nyaman langsung jadi dan arahnya dipilih sendiri supaya muat di lantai. Bisa juga gambar kotak mulai dari ujung bawah; kotak yang terlalu kecil diperbesar sendiri sejauh muat. Bentuk bawaan Otomatis: jumlah anak tangga, tinggi tanjakan, lebar injakan, dan bordes dihitung sendiri (lurus, bordes tengah, atau U). Tangga tampil di semua lantai dari asal sampai tujuan dengan jejak yang sama: geser, ubah ukuran, atau ganti bentuk di satu lantai = semua lantai ikut. Klik tangga untuk melihat ringkasannya; kalau jejaknya sempit, tekan "Perbesar otomatis". Rentang lantai (Dari / Sampai), bentuk, dan arah ada di panel kiri.'],
   ['Belah ruangan', 'Alat pisau (S): garis dua klik membelah ruangan terpilih, atau semua ruangan yang ditembus penuh. Hasil belahan memakai nama "Nama (2)"; kode dikosongkan, pintu dan perangkat ikut ke bagian yang sesuai. Satu Undo membatalkan semuanya. Tangga, void, dan ruangan terkunci tidak bisa dibelah.'],
   ['Layer', 'Tab Alat > Layer: sembunyikan atau kunci per kategori (ruangan, koridor, tangga, void, pintu, perangkat, kabel, label, denah latar). Objek di layer tersembunyi/terkunci tidak ikut klik, Ctrl+A, Tab, atau kotak pilih. Hanya tampilanmu, tersimpan di browser.'],
   ['Pintu', 'Menempel di sisi ruangan, bisa digeser sepanjang sisi, lebar bisa diatur. Ikut bergerak/terhapus bersama ruangannya.'],
@@ -37,13 +37,13 @@ const FEATURES: [string, string][] = [
   ['Kabel antar lantai & gedung', 'Alat Kabel: klik perangkat asal, ganti lantai/gedung, klik perangkat tujuan. Atau pilih perangkat > "Sambung kabel ke perangkat…". Antar lantai tampil sebagai cincin (klik = lompat ke ujung lain); antar gedung (backbone) tampil sebagai garis tebal di peta. Panjang termasuk kenaikan vertikal (3,5 m/lantai; backbone turun ke lantai dasar). Panel "Backbone & antar lantai" memantau statusnya.'],
   ['Status live', 'Server mem-ping IP semua perangkat tiap 15 detik (Mati setelah 2 kali gagal). Titik perangkat bergaris merah = Mati, riwayat naik/turun di panel kiri. Saklar "Pakai status hasil ping" bisa dimatikan.'],
   ['Analisis jaringan', 'Jalur kabel terpendek antar dua perangkat (meter, hop) dan dampak jika satu perangkat mati; hasilnya disorot di peta dan di diagram topologi.'],
-  ['Topologi', 'Tab "Topologi": diagram otomatis router, switch, dan AP. Klik perangkat untuk membukanya di peta.'],
+  ['Topologi', 'Tab "Topologi": pohon router, switch, dan AP dari gateway. Klik perangkat untuk melihat detailnya; saat Simulasi, klik perangkat atau kabel untuk menganggapnya mati.'],
   ['Coverage WiFi', 'Perkiraan sinyal AP per lantai (heatmap), memperhitungkan tembok dan daya pancar AP. Persentase area tanpa sinyal layak ikut dihitung.'],
   ['Rencana AP otomatis', 'Di Properti lantai > Isi lantai > "Rencana AP otomatis": hitung titik AP baru secara greedy memakai model sinyal yang sama dengan heatmap, pratinjau penanda bernomor di peta, lalu terapkan sekaligus dalam satu langkah undo.'],
   ['Port', 'Kotak port per perangkat: hijau = terpakai, merah = bentrok. Di mode edit bisa isi VLAN/catatan per port dan memasang kabel ke port.'],
   ['Laporan', 'PDF denah per lantai + tabel, dan Excel inventaris perangkat/kabel (panel kiri > Laporan).'],
   ['Riwayat & versi', 'Log siapa mengubah apa, snapshot otomatis tiap ±5 menit, simpan versi bernama, dan kembalikan seluruh data ke versi lama (di panel editor).'],
-  ['Periksa denah', 'Tab "Periksa" di panel kiri: daftar masalah di semua gedung (IP ganda/tidak valid, MAC salah, port kelebihan, perangkat di luar ruangan, ruangan tanpa nama atau saling menimpa, tangga tanpa tujuan atau tidak nyaman). Klik = buka objeknya.'],
+  ['Periksa denah', 'Tab "Periksa" di panel kiri: daftar masalah di semua gedung (IP ganda/tidak valid, MAC salah, port kelebihan, perangkat di luar ruangan, ruangan tanpa nama atau saling menimpa, tangga hanya di satu lantai atau melompati lantai). Klik = buka objeknya.'],
   ['Cari', 'Tab "Cari": cari ruangan (nama, kode, fungsi) dan perangkat (nama, IP, MAC, model) di semua gedung. Klik hasil = pindah ke lantainya dan memilihnya.'],
   ['Lantai', 'Urutan lantai bisa ditukar (naik/turun). Lantai baru bisa disisipkan di bawah lantai aktif, termasuk di paling bawah untuk basement. Tinggi tiap lantai bisa diatur (bawaan 3,5 m) dan dipakai untuk panjang kabel antar lantai serta jumlah anak tangga.'],
   ['Info ruangan', 'Ruangan punya kode/nomor, fungsi, dan kapasitas. Kode tampil di label peta; ukuran dan luas tampil di bawah nama saat zoom dekat (bisa dimatikan di Lapisan > Tampilan).'],
@@ -75,48 +75,48 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
     <>
       {GROUPS.map((g) => {
         const rows = shown.filter((a) => a.group === g).map((a): [string, string] => [a.shortcut!, a.label])
-        return rows.length > 0 && <div key={g}><h4 className="mt-3 mb-0.5 text-micro text-(--color-muted)">{g}</h4><KeyTable rows={rows} /></div>
+        return rows.length > 0 && <div key={g}><h4 className="text-micro mt-3 text-muted" style={{ marginBottom: 2 }}>{g}</h4><KeyTable rows={rows} /></div>
       })}
-      <h4 className="mt-3 mb-0.5 text-micro text-(--color-muted)">Tombol dan gestur lain</h4>
+      <h4 className="text-micro mt-3 text-muted" style={{ marginBottom: 2 }}>Tombol dan gestur lain</h4>
       <KeyTable rows={SPECIAL} />
     </>
   )
   return (
     <section aria-label="Bantuan & pintasan editor">
-      <div className="mb-3 flex items-center justify-between gap-2 border-b border-(--color-border) pb-2">
-        <Button label="Kembali" variant="ghost" size="sm" className={cx('-ml-1.5', touch && 'min-h-11')} icon={<ArrowLeft aria-hidden="true" className="size-4 shrink-0" />} onClick={onClose} />
-        <h2 className="text-caption font-title text-(--color-fg)">Bantuan &amp; pintasan editor</h2>
+      <div className="mb-3 flex items-center justify-between gap-2 border-b border-border pb-2">
+        <Button label="Kembali" variant="ghost" size="sm" className={cn('-ml-2', touch && 'min-h-11')} icon={<ArrowLeft aria-hidden="true" size={16} className="shrink-0" />} onClick={onClose} />
+        <h2 className="text-caption font-title text-fg">Bantuan &amp; pintasan editor</h2>
       </div>
       {touch && (
         <>
-          <h3 className="mb-1 text-micro font-title text-(--color-muted)">Gerakan sentuh</h3>
-          <dl className="mb-5 space-y-2">
+          <h3 className="text-micro mb-1 text-muted font-title">Gerakan sentuh</h3>
+          <dl className="mb-5">
             {TOUCH.map(([t, d]) => (
-              <div key={t}>
-                <dt className="text-body font-title text-(--color-fg)">{t}</dt>
-                <dd className="text-caption leading-relaxed text-(--color-muted)">{d}</dd>
+              <div key={t} className="not-last:mb-2">
+                <dt className="text-body font-title text-fg">{t}</dt>
+                <dd className="text-caption leading-relaxed text-muted">{d}</dd>
               </div>
             ))}
           </dl>
         </>
       )}
-      <h3 className="mb-1 text-micro font-title text-(--color-muted)">Fitur penting</h3>
-      <dl className="space-y-2">
+      <h3 className="text-micro mb-1 text-muted font-title">Fitur penting</h3>
+      <dl className="m-0">
         {FEATURES.map(([t, d]) => (
-          <div key={t}>
-            <dt className="text-body font-title text-(--color-fg)">{t}</dt>
-            <dd className="text-caption leading-relaxed text-(--color-muted)">{d}</dd>
+          <div key={t} className="not-last:mb-2">
+            <dt className="text-body font-title text-fg">{t}</dt>
+            <dd className="text-caption leading-relaxed text-muted">{d}</dd>
           </div>
         ))}
       </dl>
       {touch ? (
         <details className="mt-5">
-          <summary className="flex min-h-11 cursor-pointer items-center text-micro font-title text-(--color-muted)">Pintasan keyboard (keyboard fisik)</summary>
+          <summary className="text-micro font-title flex min-h-11 cursor-pointer items-center text-muted">Pintasan keyboard (keyboard fisik)</summary>
           {keys}
         </details>
       ) : (
         <>
-          <h3 className="mt-5 mb-1 text-micro font-title text-(--color-muted)">Pintasan keyboard</h3>
+          <h3 className="text-micro mb-1 text-muted font-title mt-5">Pintasan keyboard</h3>
           {keys}
         </>
       )}
@@ -126,14 +126,14 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
 
 function KeyTable({ rows }: { rows: [string, string][] }) {
   return (
-    <table className="w-full text-caption">
+    <table className="text-caption w-full">
       <tbody>
         {rows.map(([k, d]) => (
-          <tr key={`${k}|${d}`} className="border-b border-(--color-border)/50 last:border-0">
-            <td className="py-1.5 pr-2.5 align-top">
-              <kbd className={cx(kbd, 'inline-block whitespace-normal')}>{k}</kbd>
+          <tr key={`${k}|${d}`} className="border-b border-border/50 last:border-b-0">
+            <td className="py-2 pr-3 align-top">
+              <kbd className="text-micro rounded-chip border border-border bg-surface px-2 py-px font-mono whitespace-nowrap text-fg inline-block">{k}</kbd>
             </td>
-            <td className="py-1.5 text-(--color-muted)">{d}</td>
+            <td className="py-2 text-muted">{d}</td>
           </tr>
         ))}
       </tbody>

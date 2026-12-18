@@ -4,7 +4,7 @@ import type { Tone } from '../formwork/styles'
 
 export type { Role }
 
-// Nada lama dipetakan ke varian Badge Astryx (accent = info, biru brand yang dipakai jarang)
+// Nada lama dipetakan ke varian Badge (accent = info, biru brand yang dipakai jarang)
 export const toneVariant = (t: Tone): 'info' | 'success' | 'warning' | 'error' | 'neutral' => (t === 'accent' ? 'info' : t)
 
 export const ROLES: readonly Role[] = ['viewer', 'editor', 'admin']

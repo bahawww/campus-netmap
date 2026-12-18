@@ -65,8 +65,8 @@ export default function Ruler({ mapRef, outline }: { mapRef: RefObject<MapRef | 
         {ys.map((v) => <g key={v}><line y1={py(v)} y2={py(v)} x1={R - 10} x2={R} stroke={tk} /><text transform={`translate(10 ${py(v) - 3}) rotate(-90)`} fontSize="10" fill={tx}>{fmt(v)}</text></g>)}
         {cp && <line y1={cp.y} y2={cp.y} x1="0" x2={R} stroke={sel} strokeWidth="2" />}
       </svg>
-      <div className="absolute top-0 left-0 size-5.5 border-r border-b border-(--color-border) bg-(--color-surface-2) text-center text-micro leading-5.5 text-(--color-muted)">m</div>
-      {cp && <><div className="absolute top-5.5 bottom-0 w-0 border-l border-dashed border-(--color-sig-select)/60" style={{ left: cp.x }} /><div className="absolute right-0 left-5.5 h-0 border-t border-dashed border-(--color-sig-select)/60" style={{ top: cp.y }} /></>}
+      <div className="absolute top-0 left-0 h-5.5 w-5.5 border-r border-b border-border bg-surface-2 text-center leading-5.5 text-muted text-micro">m</div>
+      {cp && <><div className="absolute top-5.5 bottom-0 w-0 border-l border-dashed border-sig-select/60" style={{ left: cp.x }} /><div className="absolute right-0 left-5.5 h-0 border-t border-dashed border-sig-select/60" style={{ top: cp.y }} /></>}
     </div>
   )
 }

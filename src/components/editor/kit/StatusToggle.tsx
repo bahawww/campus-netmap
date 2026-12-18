@@ -1,4 +1,4 @@
-import { cx } from '../../../ui'
+import { cn } from '../../../ui/cn'
 
 export interface StatusToggleProps {
   label: string
@@ -17,13 +17,10 @@ export function StatusToggle({ label, on, onChange, detail, title }: StatusToggl
       aria-pressed={on}
       title={title}
       onClick={() => onChange(!on)}
-      className={cx(
-        'flex h-7 cursor-pointer items-center gap-1.5 rounded-ctl px-2 text-caption font-title whitespace-nowrap transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) pointer-coarse:h-11',
-        on ? 'text-(--color-fg)' : 'text-(--color-muted)',
-      )}
+      className={cn('flex h-7 cursor-pointer items-center gap-2 rounded-pill px-2 whitespace-nowrap coarse:h-11 hover:bg-surface text-caption font-title transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', on ? 'text-fg' : 'text-muted')}
     >
-      <span aria-hidden className={cx('size-1.5 shrink-0 rounded-full', on ? 'bg-(--color-accent)' : 'border border-(--color-muted)')} />
-      {label}{detail && <span className="font-normal tabular-nums">{detail}</span>}
+      <span aria-hidden className={cn('h-1.5 w-1.5 shrink-0 rounded-pill', on ? 'bg-accent' : 'border border-muted')} />
+      {label}{detail && <span className="font-body tabular-nums">{detail}</span>}
     </button>
   )
 }

@@ -5,7 +5,8 @@ import { replaceSearch } from '../router'
 import { VIEW_NAME_MAX, mergeTwinViewQuery, type TwinView, type TwinViewState } from '../twinView'
 import { toast } from '../toast'
 
-const btn = 'h-7 rounded-ctl px-2 text-micro font-title text-(--color-fg) hover:bg-(--color-surface-2) focus-visible:outline-2 focus-visible:outline-(--color-accent) disabled:opacity-40 pointer-coarse:h-9 pointer-coarse:px-2.5'
+// Tombol kecil: pil sekunder, sama dengan aksi Kontrol 3D di atasnya
+const BTN = 'h-ctl-sm rounded-pill px-3 text-fg bg-surface-2 coarse:px-4 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 text-caption font-title'
 
 function copyText(text: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -55,12 +56,13 @@ export function TwinViewBar({ onCapture, onGo }: {
     toast.success('Preset tim disimpan')
   }
 
+    // native: tombol-chip bilah alat 3D (ukuran 28px, grup preset) dan isian nama preset per-ketik; Button sm lebih tinggi
   return (
-    <div className="flex flex-col gap-1 border-t border-(--color-border) pt-1.5">
+    <div className="flex flex-col gap-1 border-t border-border pt-2">
       <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
-          className={btn}
+          className={BTN}
           onClick={onCopyLink}
           title="Salin URL lengkap tampilan 3D sekarang (gedung, lantai, mode, terurai, overlay, kamera)"
         >
@@ -69,7 +71,7 @@ export function TwinViewBar({ onCapture, onGo }: {
         {editable && !adding && (
           <button
             type="button"
-            className={btn}
+            className={BTN}
             onClick={() => { setName(''); setAdding(true) }}
             title="Simpan tampilan sekarang sebagai preset bersama tim"
           >
@@ -88,20 +90,20 @@ export function TwinViewBar({ onCapture, onGo }: {
             placeholder={`Preset ${views.length + 1}`}
             aria-label="Nama preset tim"
             autoFocus
-            className="h-7 min-w-0 flex-1 rounded-ctl border border-(--color-border) bg-(--color-bg) px-2 text-micro text-(--color-fg) focus-visible:outline-2 focus-visible:outline-(--color-accent)"
+            className="h-ctl-sm min-w-0 flex-1 rounded-pill border border-border bg-bg px-2 text-fg focus-visible:outline-2 focus-visible:outline-accent text-caption"
           />
-          <button type="submit" className={btn}>Simpan</button>
-          <button type="button" className={btn} onClick={() => setAdding(false)} aria-label="Batal simpan preset">×</button>
+          <button type="submit" className={BTN}>Simpan</button>
+          <button type="button" className={BTN} onClick={() => setAdding(false)} aria-label="Batal simpan preset">×</button>
         </form>
       )}
       {views.length > 0 && (
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Preset tim">
-          <span className="text-micro text-(--color-muted)">Tim:</span>
+          <span className="text-caption text-muted">Tim:</span>
           {views.map((v) => (
-            <span key={v.id} className="inline-flex items-center overflow-hidden rounded-ctl bg-(--color-surface-2)">
-              <button type="button" className={btn} onClick={() => onGo(v)} title={`Terapkan preset tim "${v.name}"`}>{v.name}</button>
+            <span key={v.id} className="inline-flex items-center overflow-hidden rounded-pill bg-surface-2">
+              <button type="button" className={BTN} onClick={() => onGo(v)} title={`Terapkan preset tim "${v.name}"`}>{v.name}</button>
               {editable && (
-                <button type="button" className="h-7 px-1 text-micro text-(--color-muted) hover:text-(--color-error) pointer-coarse:h-9 pointer-coarse:px-2" onClick={() => removeView(v.id)} aria-label={`Hapus preset ${v.name}`}>×</button>
+                <button type="button" className="h-ctl-sm px-1 text-muted coarse:px-2 hover:text-error text-caption" onClick={() => removeView(v.id)} aria-label={`Hapus preset ${v.name}`}>×</button>
               )}
             </span>
           ))}

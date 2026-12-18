@@ -1,4 +1,3 @@
-import { beforeEach, describe, expect, it } from 'vitest'
 import { buildGraph } from '../src/analysis'
 import { cablePath3d, CABLE_CEIL_Z } from '../src/components/cables3d'
 import { BOOKMARK_MAX, addBookmark, buildIncidentStops, clampExplode, floorTier, loadBookmarks, nextExplodePreset, saveBookmarks, traceCable, tracePath, type CamBookmark } from '../src/components/twin3d'

@@ -1,5 +1,4 @@
 import * as fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
 import type { Data } from '../../src/dataStore'
 import { DIFF_KINDS, canonicalJson, diffData, diffLookup } from '../../src/diff'
 import type { Building, DeviceType, Link, LinkKind } from '../../src/types'

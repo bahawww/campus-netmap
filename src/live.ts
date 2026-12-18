@@ -44,14 +44,26 @@ export const authed = (r: Response) => {
   return r
 }
 
-// Sumber metrik dummy (showcase): status peta diisi dari /api/metrics (src/metrics/client.ts), poll /api/status berhenti
-export const liveOverride = { on: false }
+// Sumber metrik dummy (showcase): /api/metrics mengisi status perangkat yang TIDAK dipantau ping. Hasil ping selalu menang,
+// jadi perangkat yang 'Mati' di kapsul alarm (monitor ping) tidak pernah tampil 'Normal' di peta, topologi, atau palette.
+let fill: Record<string, LiveState> = {}
+let ping: Record<string, LiveState> = {}
+const publish = (extra: Partial<ReturnType<typeof useLive.getState>>) => {
+  const devices = { ...fill, ...ping }
+  const prev = useLive.getState()
+  useLive.setState({ ...extra, devices, stable: sameStatus(prev.stable, devices) ? prev.stable : devices })
+}
+/** Status cadangan dari metrik dummy; tidak pernah menimpa hasil ping. */
+export function setLiveFill(map: Record<string, LiveState>) {
+  fill = map
+  publish({ ok: true, at: Date.now() })
+}
 
 export const LIVE_POLL_MS = 10_000
 let timer: ReturnType<typeof setInterval> | undefined
 let seq = 0, applied = 0 // nomor urut poll: respons lebih lama yang tiba belakangan tidak boleh menimpa yang lebih baru
 export async function refreshLive(force = false) {
-  if ((!force && document.hidden) || liveOverride.on) return
+  if (!force && document.hidden) return
   const mine = ++seq
   try {
     const r = authed(await fetch('/api/status'))
@@ -60,7 +72,8 @@ export async function refreshLive(force = false) {
     if (mine < applied) return
     applied = mine
     const prev = useLive.getState()
-    useLive.setState({ devices: j.devices, stable: sameStatus(prev.stable, j.devices) ? prev.stable : j.devices, events: sameEvents(prev.events, j.events) ? prev.events : j.events, ok: prev.ok ? prev.ok : true, source: j.source ?? 'server', seen: j.seen || undefined, stale: !!j.stale, at: Date.now() })
+    ping = j.devices
+    publish({ events: sameEvents(prev.events, j.events) ? prev.events : j.events, ok: prev.ok ? prev.ok : true, source: j.source ?? 'server', seen: j.seen || undefined, stale: !!j.stale, at: Date.now() })
   } catch { if (mine > applied) useLive.setState({ ok: false }) }
 }
 export function startLive() {

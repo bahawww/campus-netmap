@@ -1,11 +1,9 @@
-import { TextInput } from '@astryxdesign/core/TextInput'
+import { TextInput, Selector } from '../../../ui'
 import { useState } from 'react'
-import { Selector } from '@astryxdesign/core/Selector'
 import { Building2, LayoutGrid, Merge, Plus, SquareDashed, X } from '../../../icons'
 import { sizeM, type Pt } from '../../../geo'
 import { num, unit } from '../../../format'
 import { resolveStoredColor } from '../../../mapPalette'
-import { err, hint } from '../../../ui'
 import type { ColumnMode, FacadeMode } from '../../../types'
 import { ConfirmAction } from '../../ConfirmAction'
 import { ActionRow, ChipButton, OptionSegment, PropRow, PropSection, Swatches, SwitchRow } from '../kit'
@@ -45,12 +43,12 @@ export function BuildingProps({ ctx }: { ctx: EditorCtx }) {
 function Facade({ ctx }: { ctx: EditorCtx }) {
   const { building, updateBuilding } = ctx
   return (
-    <div className="flex flex-col gap-1.5 py-1 pl-2">
+    <div className="flex flex-col gap-2 py-1 pl-2">
       <Selector label="Fasad kaca 3D" size="sm" value={building.facade ?? 'auto'} onChange={(v) => updateBuilding(building.id, { facade: v === 'auto' ? undefined : (v as FacadeMode) })}
         options={[{ value: 'auto', label: 'Otomatis (gedung ≥ 3 lantai)' }, { value: 'glass', label: 'Selalu kaca' }, { value: 'none', label: 'Tanpa fasad kaca' }]} />
       <Selector label="Kolom struktur 3D" size="sm" value={building.columns ?? 'auto'} onChange={(v) => updateBuilding(building.id, { columns: v === 'auto' ? undefined : (v as ColumnMode) })}
         options={[{ value: 'auto', label: 'Otomatis (sudut & bentang)' }, { value: 'corners', label: 'Sudut utama saja' }, { value: 'none', label: 'Tanpa kolom' }]} />
-      <p className={hint}>Ruangan dengan material tembok Kaca tetap dirender berkaca di 3D meski fasad gedung dimatikan.</p>
+      <p className="text-caption leading-relaxed text-muted">Ruangan dengan material tembok Kaca tetap dirender berkaca di 3D meski fasad gedung dimatikan.</p>
     </div>
   )
 }
@@ -59,9 +57,9 @@ function MergeDelete({ ctx }: { ctx: EditorCtx }) {
   const { data, building, mergeBl, setMergeBl, mergeMsg, setMergeMsg, mergeBuildings, removeBuilding, setBuilding } = ctx
   const ids = mergeBl.filter((id) => data.buildings.some((b) => b.id === id))
   return (
-    <div className="flex flex-col gap-1.5 py-1 pl-2">
+    <div className="flex flex-col gap-2 py-1 pl-2">
       {data.buildings.length > 1 ? <>
-        <p className={hint}>Centang gedung lain untuk digabung ke &ldquo;{building.name}&rdquo;. Denah harus bersentuhan; lantai selevel disatukan.</p>
+        <p className="text-caption leading-relaxed text-muted">Centang gedung lain untuk digabung ke &ldquo;{building.name}&rdquo;. Denah harus bersentuhan; lantai selevel disatukan.</p>
         {data.buildings.filter((b) => b.id !== building.id).map((b) => (
           <SwitchRow key={b.id} label={b.name} value={mergeBl.includes(b.id)} onChange={(v) => setMergeBl(v ? [...mergeBl, b.id] : mergeBl.filter((x) => x !== b.id))} />
         ))}
@@ -69,7 +67,7 @@ function MergeDelete({ ctx }: { ctx: EditorCtx }) {
           variant="secondary"
           size="sm"
           disabled={!ids.length}
-          icon={<Merge aria-hidden="true" className="size-4 shrink-0" />}
+          icon={<Merge aria-hidden="true" className="w-4 h-4 shrink-0" />}
           label={`Gabungkan ${ids.length || ''} gedung`}
           question={`Gabungkan ${ids.length} gedung ke "${building.name}"?`}
           body="Denah disatukan, lantai selevel digabung, gedung lainnya dihapus."
@@ -81,8 +79,8 @@ function MergeDelete({ ctx }: { ctx: EditorCtx }) {
             if (ok) setMergeBl([])
           }}
         />
-        {mergeMsg && <p className={err}>{mergeMsg}</p>}
-      </> : <p className={hint}>Gabung butuh minimal 2 gedung.</p>}
+        {mergeMsg && <p className="text-caption font-title text-error">{mergeMsg}</p>}
+      </> : <p className="text-caption leading-relaxed text-muted">Gabung butuh minimal 2 gedung.</p>}
       <DangerRow label={`Hapus gedung “${building.name}”`} disabled={data.buildings.length < 2} question={`Hapus gedung "${building.name}"?`} body="Beserta semua lantai, ruangan, dan perangkatnya." confirmText="Hapus" onConfirm={() => {
           const next = data.buildings.find((b) => b.id !== building.id)!
           removeBuilding(building.id)
@@ -110,7 +108,7 @@ export function BuildingModeProps({ ctx }: { ctx: EditorCtx }) {
       ) : (
         <>
           <PropSection title="Denah gedung">
-            <p className={hint}>Ruangan dan perangkat tidak bisa keluar dari denah ini.</p>
+            <p className="text-caption leading-relaxed text-muted">Ruangan dan perangkat tidak bisa keluar dari denah ini.</p>
             <PropRow label="Gedung baru">
               <ChipButton icon={Plus} label="Kotak" pressed={tool === 'brect' && !ed.holeMode} onClick={() => setTool('brect')} />
               <ChipButton icon={Plus} label="Poligon" pressed={tool === 'bpoly' && !ed.holeMode} onClick={() => setTool('bpoly')} />
@@ -119,12 +117,12 @@ export function BuildingModeProps({ ctx }: { ctx: EditorCtx }) {
               <ChipButton icon={SquareDashed} label="Kotak" pressed={tool === 'brect' && ed.holeMode} onClick={() => ed.startHole(false)} />
               <ChipButton icon={SquareDashed} label="Poligon" pressed={tool === 'bpoly' && ed.holeMode} onClick={() => ed.startHole(true)} />
             </PropRow>
-            {(tool === 'brect' || tool === 'bpoly') && <p className={hint}>
+            {(tool === 'brect' || tool === 'bpoly') && <p className="text-caption leading-relaxed text-muted">
               {ed.holeMode ? 'Gambar halaman dalam (area terbuka di tengah gedung) di dalam denah gedung ini. Tidak boleh menimpa ruangan atau perangkat. ' : ''}
               {tool === 'brect' ? 'Klik dua sudut.' : 'Klik tiap sudut. Enter atau klik dua kali = selesai.'}
             </p>}
             {tool === 'bpoly' && (
-              <div className="flex gap-1.5">
+              <div className="flex gap-2">
                 <ChipButton label={`Selesai (${draft.length} titik)`} disabled={draft.length < 3} onClick={ed.finishPoly} />
                 <ChipButton label="Batal" onClick={ed.cancelDraft} />
               </div>
@@ -142,3 +140,4 @@ export function BuildingModeProps({ ctx }: { ctx: EditorCtx }) {
     </>
   )
 }
+

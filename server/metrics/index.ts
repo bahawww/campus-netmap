@@ -62,8 +62,6 @@ export function metrics(source = process.env.METRICS_SOURCE || 'dummy'): ServerP
         if (path === '/links') return json(res, 200, provider.links(input))
         if (path === '/events') return json(res, 200, provider.events(input))
         if (path === '/anomalies') return json(res, 200, provider.anomalies(input))
-        if (path === '/anomalies/history') return json(res, 200, provider.anomalyHistory(input))
-        if (path === '/access') return json(res, 200, provider.access(input))
         if (path === '/throughput') {
           const range = url.searchParams.get('range') ?? '24h'
           if (!RANGES.includes(range as Range)) return json(res, 400, { error: 'range harus 1h, 24h, atau 7d' })

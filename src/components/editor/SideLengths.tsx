@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useDataStore } from '../../dataStore'
 import { distM, simpleRing, type Pt } from '../../geo'
 import { Ruler } from '../../icons'
-import { err, hint } from '../../ui'
 import { Fold, NumScrub, PropRow } from './kit'
 
 // Sisi i (titik i → i+1) dibuat sepanjang len meter: titik ujung digeser searah sisi. null = panjang ≤ 0 atau ring jadi bersilang.
@@ -36,8 +35,8 @@ export function SideLengths({ id, pts, locked }: { id: string; pts: Pt[]; locked
           <NumScrub label="" ariaLabel={`Sisi ${i + 1} (m)`} value={distM(p, pts[(i + 1) % pts.length])} digits={2} step={0.1} min={0.1} unit="m" disabled={locked} onCommit={(v) => commit(i, v)} />
         </PropRow>
       ))}
-      {msg && <p className={err} role="alert">{msg}</p>}
-      <p className={hint}>Titik ujung sisi digeser searah sisinya; titik lain tetap.</p>
+      {msg && <p className="text-caption font-title text-error" role="alert">{msg}</p>}
+      <p className="text-caption leading-relaxed text-muted">Titik ujung sisi digeser searah sisinya; titik lain tetap.</p>
     </Fold>
   )
 }

@@ -1,22 +1,19 @@
-import { StatusDot } from '@astryxdesign/core/StatusDot'
+import { StatusDot } from '../ui'
+import { cn } from '../ui/cn'
+import { STATUS_LABEL } from '../labels'
 
 export type DeviceStatusTone = 'up' | 'down' | 'warning' | 'unknown' | 'maintenance'
 
-// Label status bahasa Indonesia; titik + teks, tanpa pil berwarna penuh
-const STATUS: Record<DeviceStatusTone, { variant: 'success' | 'warning' | 'error' | 'neutral'; label: string }> = {
-  up: { variant: 'success', label: 'Normal' },
-  down: { variant: 'error', label: 'Mati' },
-  warning: { variant: 'warning', label: 'Peringatan' },
-  unknown: { variant: 'neutral', label: 'Tak diketahui' },
-  maintenance: { variant: 'neutral', label: 'Pemeliharaan' },
-}
+// Status rumah: titik 8 px + kata (Normal/Peringatan/Mati), sama dengan palet, Ringkasan, dan Pemantauan
+const STATUS: Record<DeviceStatusTone, string> = STATUS_LABEL
+const DOT: Record<DeviceStatusTone, 'success' | 'warning' | 'error' | 'neutral'> = { up: 'success', warning: 'warning', down: 'error', unknown: 'neutral', maintenance: 'neutral' }
 
 export function DeviceStatus({ tone, label, className }: { tone: DeviceStatusTone; label?: string; className?: string }) {
-  const s = STATUS[tone]
+  const word = label ?? STATUS[tone]
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-caption tabular-nums text-(--color-fg) ${className ?? ''}`}>
-      <StatusDot variant={s.variant} label={label ?? s.label} />
-      {label ?? s.label}
+    <span className={cn('inline-flex shrink-0 items-center gap-2 whitespace-nowrap tabular-nums text-fg text-caption', className)}>
+      <StatusDot variant={DOT[tone]} label={word} />
+      <span aria-hidden="true">{word}</span>
     </span>
   )
 }

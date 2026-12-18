@@ -1,33 +1,35 @@
 import { useEffect, useRef } from 'react'
-import { Selector } from '@astryxdesign/core/Selector'
+import { Selector } from '../ui'
 import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
 import { useEditorStable, type Tool } from '../editorStore'
 import { editorActions, type EditorAction } from '../editorActions'
-import type { DeviceType, LinkKind, StairShape } from '../types'
+import type { DeviceType, LinkKind } from '../types'
+import type { StairPref } from '../../server/stairCalc.ts'
 import { SHAPES } from '../stairs'
-import { cx, floating } from '../ui'
 import { LINKS } from './editorConsts'
 import { EDIT_3D_TOOLS, useEdit3d } from './twin3dEdit'
 import { Dock, NumScrub, OptionSegment, StatusToggle, ToolButton, ToolGroup } from './editor/kit'
+import { cn } from '../ui/cn'
+import './mapChrome.css'
 
 const NO_FLOORS: { level: number; name: string }[] = []
 const SHAPE_TOOLS: Tool[] = ['rect', 'poly', 'brect', 'bpoly']
 const DEVICE_SHORT: Partial<Record<DeviceType, string>> = { ap: 'AP' }
 
-// Opsi tangga baru: bentuk, lantai tujuan (lantai di antaranya ikut), landai. Tujuan "Otomatis" = lantai di atas (atau di bawah kalau ini lantai teratas).
-function StairOptions({ mobile = false }: { mobile?: boolean }) {
+// Opsi tangga baru: bentuk (bawaan Otomatis: dipilih dari ukuran jejak), lantai tujuan (lantai di antaranya ikut), landai. Tujuan "Otomatis" = lantai di atas (atau di bawah kalau ini lantai teratas).
+function StairOptions() {
   const ed = useEditorStable()
   const level = useMapStore((s) => s.level)
   const floors = useDataStore((s) => s.data?.buildings.find((b) => b.id === useMapStore.getState().buildingId)?.floors ?? NO_FLOORS)
   const auto = [level + 1, level - 1].map((l) => floors.find((f) => f.level === l)).find(Boolean) // lantai yang dipakai bila tujuan otomatis
   return (
     <>
-      <Selector label="Bentuk tangga (T = ganti)" isLabelHidden size={mobile ? 'md' : 'sm'} variant="input" width={150} value={ed.stairKind} onChange={(v) => ed.setStairKind(v as StairShape)} options={SHAPES.map(([k, t]) => ({ value: k, label: `Tangga ${t.toLowerCase()}` }))} />
+      <Selector label="Bentuk tangga (T = ganti)" isLabelHidden size="sm" variant="input" width={150} value={ed.stairKind} onChange={(v) => ed.setStairKind(v as StairPref)} options={SHAPES.map(([k, t]) => ({ value: k, label: `Tangga ${t.toLowerCase()}` }))} />
       <Selector
         label="Lantai tujuan tangga"
         isLabelHidden
-        size={mobile ? 'md' : 'sm'}
+        size="sm"
         variant="input"
         width={200}
         value={ed.stairTo === null ? 'auto' : String(ed.stairTo)}
@@ -53,7 +55,7 @@ function ToolOptions({ lockAction, bmode, mobile = false }: { lockAction?: Edito
   } else if (ed.tool === 'device') {
     body = <OptionSegment label="Jenis perangkat" size="sm" mobile={mobile} value={ed.deviceType} onChange={(v) => ed.setTool('device', v as DeviceType)} options={DEVICES().map(([t, label, icon, n]) => ({ value: t, label: DEVICE_SHORT[t] ?? label, icon, kbd: n }))} />
   } else if (ed.tool === 'stair') {
-    body = <StairOptions mobile={mobile} />
+    body = <StairOptions />
     wide = true
   } else if (ed.tool === 'door') {
     body = <NumScrub label="Lebar" ariaLabel="Lebar pintu baru" unit="m" value={ed.doorWidth} step={0.1} min={0.4} digits={1} onCommit={ed.setDoorWidth} />
@@ -63,18 +65,15 @@ function ToolOptions({ lockAction, bmode, mobile = false }: { lockAction?: Edito
   const lock = !bmode && lockAction && ed.tool !== 'select' && ed.tool !== 'ruler' && ed.tool !== 'pin'
   if (!body && !lock) return null
   return (
+    // nm-tool-options(-m): selektor anak (shrink-0, snap-start, min-h-11 di ponsel) ada di CSS biasa karena anaknya komponen lain
     <div
       role="group"
       aria-label="Opsi alat"
-      className={mobile
-        // baris sendiri di atas strip alat, bergulir horizontal; kontrol ≥44 px (input/tombol di dalamnya)
-        ? 'flex w-full min-w-0 snap-x items-center gap-2 overflow-x-auto border-b border-(--color-border) px-2 py-1.5 [scrollbar-width:none] *:shrink-0 *:snap-start [&_button]:min-h-11 [&_input]:min-h-11 [@media(max-height:500px)]:w-auto [@media(max-height:500px)]:max-w-[55%] [@media(max-height:500px)]:border-b-0 [@media(max-height:500px)]:border-l'
-        : cx(
-          'flex min-w-0 items-center gap-2 *:shrink-0', // opsi tidak dipadatkan sampai labelnya terpotong; baris bergulir di ponsel
-          wide
-            ? 'basis-full border-t border-(--color-border) pt-1.5 max-[700px]:overflow-x-auto'
-            : '@max-[699px]:basis-full @max-[699px]:border-t @max-[699px]:border-(--color-border) @max-[699px]:pt-1.5 @min-[700px]:ml-1 @min-[700px]:border-l @min-[700px]:border-(--color-border) @min-[700px]:pl-2 max-[700px]:basis-full max-[700px]:overflow-x-auto',
-        )}
+      // baris sendiri di atas strip alat, bergulir horizontal; kontrol ≥44 px (input/tombol di dalamnya)
+      // opsi tidak dipadatkan sampai labelnya terpotong; baris bergulir di ponsel
+      className={cn(mobile ? 'nm-tool-options nm-tool-options-m' : 'nm-tool-options',
+        mobile ? 'flex w-full short:w-auto min-w-0 snap-x snap-proximity items-center gap-2 overflow-x-auto px-2 py-2 no-scrollbar short:max-w-11/20 border-border border-b short:border-b-0 short:border-l'
+          : cn('flex min-w-0 items-center gap-2', wide ? 'basis-full pt-2 border-border border-t phone:overflow-x-auto' : 'nm-tb-opt'))}
     >
       {body}
       {lock && lockAction && <StatusToggle label={lockAction.label} on={ed.toolLock} onChange={() => lockAction.run()} title={`${lockAction.hint ?? lockAction.label} (${lockAction.shortcut})`} />}
@@ -111,7 +110,7 @@ export default function Toolbar({ side = 'top', mobile = false }: { side?: 'top'
     if (mobile) scrollRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
   }, [ed.tool, mobile])
   const dock = (
-    <Dock label="Alat gambar" className={mobile ? 'w-max min-w-full flex-nowrap' : 'min-w-0 flex-wrap max-[700px]:flex-nowrap'}>
+    <Dock label="Alat gambar" className={mobile ? 'w-max min-w-full flex-nowrap' : 'min-w-0 flex-wrap phone:flex-nowrap'}>
       <ToolGroup>{btn('select')}</ToolGroup>
       {!in3d && <ToolGroup>
         {shapeAct && <ToolButton icon={shapeAct.icon!} label={bmode ? bTarget : 'Ruangan'} kbd="B" hasVariants active={SHAPE_TOOLS.includes(ed.tool)} mobile={mobile} onClick={shapeAct.run} />}
@@ -129,17 +128,17 @@ export default function Toolbar({ side = 'top', mobile = false }: { side?: 'top'
   )
   if (mobile) {
     return (
-      <div className="@container pointer-events-none flex w-full flex-col items-center">
-        <div className={cx(floating, 'pointer-events-auto flex w-full min-w-0 flex-col overflow-hidden [@media(max-height:500px)]:flex-row-reverse [@media(max-height:500px)]:items-center')}>
+      <div className="pointer-events-none flex w-full flex-col items-center @container">
+        <div className={cn('nm-map-float', 'pointer-events-auto flex w-full min-w-0 flex-col overflow-hidden short:flex-row-reverse short:items-center')}>
           <ToolOptions lockAction={lockAction} bmode={bmode} mobile />
-          <div ref={scrollRef} className="w-full min-w-0 snap-x overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [@media(max-height:500px)]:flex-1">{dock}</div>
+          <div ref={scrollRef} className="w-full min-w-0 snap-x snap-proximity overflow-x-auto px-1 py-1 no-scrollbar short:flex-1">{dock}</div>
         </div>
       </div>
     )
   }
   return (
-    <div className="@container pointer-events-none flex w-full flex-col items-center">
-      <div className={cx(floating, 'pointer-events-auto flex w-max max-w-full flex-wrap items-center gap-y-1 p-1 max-[700px]:w-full max-[700px]:overflow-x-auto', side === 'bottom' && '@max-[699px]:justify-center')}>
+    <div className="pointer-events-none flex w-full flex-col items-center @container">
+      <div className={cn('nm-map-float pointer-events-auto flex w-max phone:w-full max-w-full flex-wrap items-center gap-y-1 p-1 phone:overflow-x-auto', side === 'bottom' && 'nm-tb-bottom')}>
         {dock}
         <ToolOptions lockAction={lockAction} bmode={bmode} />
       </div>

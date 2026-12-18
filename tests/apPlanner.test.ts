@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { computeCoverage, DEFAULT_TX } from '../src/coverage'
 import { findIssues } from '../src/checks'
 import { close, inBuilding, mPerDeg, open, pointInRing, rectRing, type Pt } from '../src/geo'
@@ -6,12 +6,12 @@ import type { Building, Devices, Rooms } from '../src/types'
 import { roomAt } from '../src/dataUtil'
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati agar store berjalan lokal di Y.Doc
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { useEditor } = await import('../src/editorStore')
-const { useMapStore } = await import('../src/store')
-const { maps, provider, undo, undoManager, ydoc } = await import('../src/collab')
-const { apPlannerActions, useApPlannerOpen } = await import('../src/apPlannerActions')
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { useEditor } = require('../src/editorStore')
+const { useMapStore } = require('../src/store')
+const { maps, provider, undo, undoManager, ydoc } = require('../src/collab')
+const { apPlannerActions, useApPlannerOpen } = require('../src/apPlannerActions')
 const {
   apPlanPreviewGeoJson,
   applyPlannedAps,
@@ -19,7 +19,7 @@ const {
   formatApName,
   nextApStart,
   planAps,
-} = await import('../src/apPlanner')
+} = require('../src/apPlanner')
 
 const LAT0 = -7.05
 const LNG0 = 110.43
@@ -83,7 +83,9 @@ function seedFixture(fx: { building: Building; rooms: Rooms; devices: Devices })
 provider.synced = true
 provider.disconnect()
 seedFixture(fixture40x20())
-await useDataStore.getState().load()
+beforeAll(async () => {
+  await useDataStore.getState().load()
+})
 
 describe('planAps', () => {
   it('lantai 40×20 m bertembok tanpa AP: mencapai target <= 5%, cocok dengan computeCoverage (<= 0,5 pp), dan < 1 detik', () => {

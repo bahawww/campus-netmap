@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
 import PortGrid from '../src/components/PortGrid'
 import { bomRows } from '../src/report'
 import type { Data } from '../src/dataStore'
@@ -33,18 +32,18 @@ describe('PortGrid PoE & BOM laporan', () => {
     const names = { sw1: 'Switch 1', ap1: 'AP 1', ap2: 'AP 2' }
 
     const { rerender } = render(<PortGrid dev={sw} links={links} names={names} devices={[sw, ap1, ap2]} />)
-    expect(screen.getByText((_, el) => el?.tagName === 'SMALL' && el.textContent === '15,0 W / 100 W (15 %)')).toBeTruthy()
+    expect(screen.getByText((_, el) => el?.tagName === 'SMALL' && el.textContent === '15,0 W / 100 W (15%)')).toBeTruthy()
     expect(screen.getByRole('progressbar', { name: 'Pemakaian PoE' }).getAttribute('aria-valuenow')).toBe('15')
 
     // Ubah l3 ke utp -> 15 + 75 = 90 W (90%, hampir penuh)
     const linksWarn: Link[] = [links[0], links[1], { ...links[2], kind: 'utp' }]
     rerender(<PortGrid dev={sw} links={linksWarn} names={names} devices={[sw, ap1, ap2]} />)
-    expect(screen.getByText(/90,0\sW \/ 100\sW \(90\s%\) · hampir penuh/)).toBeTruthy()
+    expect(screen.getByText(/90,0\sW \/ 100\sW \(90%\) · hampir penuh/)).toBeTruthy()
 
     // Tambah AP 15W -> 105 W (melebihi anggaran)
     const ap3 = dev('ap3', 'ap')
     rerender(<PortGrid dev={sw} links={[...linksWarn, { id: 'l4', a: 'sw1', b: 'ap3', kind: 'utp' }]} names={names} devices={[sw, ap1, ap2, ap3]} />)
-    expect(screen.getByText(/105,0\sW \/ 100\sW \(105\s%\) · melebihi anggaran/)).toBeTruthy()
+    expect(screen.getByText(/105,0\sW \/ 100\sW \(105%\) · melebihi anggaran/)).toBeTruthy()
   })
 
   it('bomRows menghasilkan jumlah dan panjang kabel per jenis untuk laporan', () => {

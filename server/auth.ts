@@ -66,20 +66,27 @@ export function bootstrapAdmin(user?: string, pass?: string) {
 }
 
 // ---- Sesi: cookie berisi token acak, database hanya menyimpan sha256-nya
-const sha = (s: string) => createHash('sha256').update(s).digest('hex')
+export const sha = (s: string) => createHash('sha256').update(s).digest('hex')
 const sidOf = (req: IncomingMessage) => /(?:^|;\s*)netmap_sid=([0-9a-f]{48})/.exec(req.headers.cookie ?? '')?.[1]
 export function userOf(req: IncomingMessage): User | null {
   const sid = sidOf(req)
   if (!sid) return null
   return (db.prepare('SELECT u.id, u.username, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.sid = ? AND s.expires > ? AND u.disabled = 0').get(sha(sid), Date.now()) as User | undefined) ?? null
 }
+// Flag Secure cookie sesi (audit S4): NETMAP_COOKIE_SECURE=1 selalu memasangnya (produksi di balik HTTPS),
+// tanpa env tetap mengikuti X-Forwarded-Proto dari proxy supaya akses HTTP lokal (dev, port langsung) tetap bisa login
+export const cookieSecure = (req: Pick<IncomingMessage, 'headers'>) => process.env.NETMAP_COOKIE_SECURE === '1' || req.headers['x-forwarded-proto'] === 'https'
 export const reqUser = (req: IncomingMessage) => (req as IncomingMessage & { user?: User | null }).user ?? null
 
 // ---- Batas login gagal per 15 menit (di memori): 10 per username, 50 per IP (di balik proxy banyak orang bisa berbagi satu IP)
 const WINDOW = 15 * 60_000
 const fails = new Map<string, { n: number; until: number }>()
 const blocked = (k: string) => { const f = fails.get(k); return !!f && f.until > Date.now() && f.n >= (k.startsWith('ip:') ? 50 : 10) }
-const fail = (k: string) => { const f = fails.get(k), now = Date.now(); fails.set(k, f && f.until > now ? { n: f.n + 1, until: f.until } : { n: 1, until: now + WINDOW }) }
+const MAX_FAILS = 10_000 // tiap username/IP baru menambah entri; tanpa pembersihan map tumbuh terus selama server hidup
+const fail = (k: string) => { const f = fails.get(k), now = Date.now(); fails.set(k, f && f.until > now ? { n: f.n + 1, until: f.until } : { n: 1, until: now + WINDOW }); if (fails.size > MAX_FAILS) pruneFails(now) }
+// Hapus hitungan yang jendelanya sudah lewat; mengembalikan sisa entri (dipakai test)
+export function pruneFails(now = Date.now()) { for (const [k, f] of fails) if (f.until <= now) fails.delete(k); return fails.size }
+export const noteFail = fail // untuk test: catat satu kegagalan tanpa lewat HTTP
 // Alamat loopback/privat (127/8, ::1, 10/8, 172.16/12, 192.168/16, fc00::/7), termasuk bentuk ::ffff:a.b.c.d
 export function isPrivateAddr(addr: string) {
   const a = addr.toLowerCase().replace(/^::ffff:/, '')
@@ -111,58 +118,99 @@ export function safeReturnTo(raw: string | null | undefined): string {
 
 // ---- HTML kecil untuk halaman server (login)
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-const ICONS = ['/favicon.svg', '/favicon.ico', '/apple-touch-icon.png', '/fonts/plus-jakarta-sans.woff2'] // aset publik: boleh diambil sebelum login
-// Garis kontur topografi dekoratif (mask SVG; warnanya ikut aksen lewat CSS). Murni hiasan, tanpa data kampus.
-const TOPO = (() => {
-  const paths: string[] = []
-  for (const [cx, cy, n, r0, dr, ph] of [[300, 260, 11, 40, 34, 0.7], [900, 560, 12, 36, 36, 2.1]] as const)
+const ICONS = ['/favicon.svg', '/favicon.ico', '/apple-touch-icon.png', '/fonts/inter.woff2'] // aset publik: boleh diambil sebelum login
+// Logo "Cermin Kembar" ditanam langsung (bukan <img src=/favicon.svg>), supaya tidak tertahan cache browser
+// yang masih menyimpan logo kubus lama. Bentuknya sama dengan LogoMark di src/shell/Shell.tsx; warnanya ikut aksen.
+const LOGO = '<svg class="brand-logo" viewBox="0 0 64 64" width="40" height="40" aria-hidden="true" focusable="false"><path d="M29.6 5.4L29.6 58.6L7.75 46L7.75 18Z"/><path fill-rule="evenodd" d="M34.4 5.4L56.25 18L56.25 46L34.4 58.6ZM39.86 45.3L50.79 39L50.79 25L39.86 18.7Z"/></svg>'
+// Naikkan angka ini setiap kali ikon di public/ diganti, agar browser mengambil berkas baru.
+export const ICON_V = '2'
+// Opsi F: deretan gedung kampus isometrik di dasar halaman login, dengan AP di atap dan tautan nirkabel putus-putus.
+// Sudut 30° sama dengan sisi miring segi enam logo. Murni hiasan (aria-hidden), tanpa data kampus; warnanya ikut aksen lewat CSS (currentColor).
+const SKYLINE = (() => {
+  const C = Math.cos(Math.PI / 6), f = (n: number) => +n.toFixed(1)
+  const pt = (x: number, y: number) => `${f(x)} ${f(y)}`
+  const poly = (cls: string, ps: [number, number][]) => `<path class="${cls}" d="M${ps.map(([x, y]) => pt(x, y)).join('L')}Z"/>`
+  // [x sudut depan, y sudut depan (tanah), lebar (kiri), dalam (kanan), tinggi, jumlah lantai]
+  const blds: [number, number, number, number, number, number][] = [
+    [96, 194, 60, 46, 64, 3], [236, 197, 86, 58, 92, 4], [372, 189, 50, 40, 56, 2], [524, 197, 108, 66, 84, 4],
+    [684, 195, 58, 56, 112, 6], [826, 190, 88, 50, 76, 3], [964, 197, 70, 58, 104, 5], [1104, 193, 58, 44, 70, 3],
+  ]
+  const out: string[] = [], aps: [number, number][] = []
+  for (const [fx, fy, w, d, h, n] of [...blds].sort((a, b) => a[1] - b[1])) {
+    const L: [number, number] = [fx - w * C, fy - w / 2], R: [number, number] = [fx + d * C, fy - d / 2]
+    const up = ([x, y]: [number, number], z = h): [number, number] => [x, y - z]
+    const B: [number, number] = [L[0] + R[0] - fx, L[1] + R[1] - fy], F: [number, number] = [fx, fy]
+    out.push(poly('l', [L, F, up(F), up(L)]), poly('r', [F, R, up(R), up(F)]), poly('t', [up(L), up(F), up(R), up(B)]))
+    // Jendela: satu pita per lantai di kedua sisi
+    const rowH = h / n
     for (let i = 0; i < n; i++) {
-      const r = r0 + i * dr, pts: string[] = []
-      for (let k = 0; k <= 72; k++) {
-        const t = (k / 72) * Math.PI * 2
-        const w = 1 + 0.16 * Math.sin(3 * t + ph + i * 0.35) + 0.08 * Math.sin(5 * t + ph * 2 - i * 0.2)
-        pts.push(`${k ? 'L' : 'M'}${(cx + r * w * 1.25 * Math.cos(t)).toFixed(1)} ${(cy + r * w * Math.sin(t)).toFixed(1)}`)
+      const z1 = rowH * i + rowH * 0.32, z2 = rowH * i + rowH * 0.68
+      for (const [a, b, cols] of [[L, F, Math.max(2, Math.round(w / 22))], [F, R, Math.max(2, Math.round(d / 22))]] as const) {
+        for (let k = 0; k < cols; k++) {
+          const t1 = (k + 0.25) / cols, t2 = (k + 0.75) / cols
+          const at = (t: number, z: number): [number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - z]
+          out.push(poly('w', [at(t1, z1), at(t2, z1), at(t2, z2), at(t1, z2)]))
+        }
       }
-      paths.push(`<path d="${pts.join('')}Z"/>`)
     }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="#000" stroke-width="1.2">${paths.join('')}</g></svg>`
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+    // Titik akses di tengah atap
+    const top = up(F), back = up(B), cx = (top[0] + back[0]) / 2, cy = (top[1] + back[1]) / 2
+    out.push(`<path class="m" d="M${pt(cx, cy)}V${f(cy - 12)}"/><circle class="halo" cx="${f(cx)}" cy="${f(cy - 14)}" r="7"/><circle class="ap" cx="${f(cx)}" cy="${f(cy - 14)}" r="3"/>`)
+    aps.push([cx, cy - 14])
+  }
+  aps.sort((a, b) => a[0] - b[0])
+  for (let i = 1; i < aps.length; i++) {
+    const [x1, y1] = aps[i - 1], [x2, y2] = aps[i]
+    out.push(`<path class="link" d="M${pt(x1, y1)}Q${pt((x1 + x2) / 2, Math.min(y1, y2) - 22)} ${pt(x2, y2)}"/>`)
+  }
+  return `<svg class="skyline" viewBox="0 0 1200 200" aria-hidden="true" focusable="false">${out.join('')}</svg>`
 })()
 const page = (title: string, body: string) => {
   // sinkron dengan tokens.css
-  const darkVars = '--bg:#12141A;--surface:#191C24;--surface2:#222631;--card:#191C24;--fg:#EEF0F4;--muted:#A3A7B2;--ph:#9B9FAA;--line:#2B2F3B;--line2:#6A6F7C;--acc:#4962D1;--acc2:#7A91E6;--ok:#5FC48A;--warn:#E3A04A;--err:#F0877F;--field:#222631;--hover:#222631;--chip:#222631;--chipadm:#1B2347;--chipon:#15291F;--chipwarn:#2B2012;--chipoff:#3A1E22;--avbg:#1B2347;--pop:#191C24;--ring:rgb(122 145 230/.28);--cta:#4962D1;--ctah:#3A51B8;--oncta:#FFFFFF;--hero:#12141A;--mapground:#0D0F14;--topo:.14;--elev:0 8px 24px -8px rgb(6 7 10/.6);color-scheme:dark'
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#4962D1"><title>${esc(title)} · NetTwin Kampus</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  const darkVars = '--bg:#000000;--surface:#1C1C1E;--surface2:#2C2C2E;--card:#1C1C1E;--fg:#F5F5F7;--muted:#A1A1A6;--ph:#8E8E93;--line:#38383A;--line2:#8E8E93;--acc:#0A84FF;--acc2:#2997FF;--ok:#30D158;--warn:#FF9F0A;--err:#FF453A;--field:#1C1C1E;--hover:#2C2C2E;--chip:#2C2C2E;--chipadm:#0A2540;--chipon:#0F2A17;--chipwarn:#33240F;--chipoff:#3A1A18;--avbg:#0A2540;--pop:#2C2C2E;--ring:rgb(10 132 255/.35);--cta:#0A84FF;--ctah:#409CFF;--oncta:#FFFFFF;--hero:#000000;--mapground:#1A1A1C;--elev:0 0 0 1px rgb(255 255 255/.06);color-scheme:dark'
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#F5F5F7"><title>${esc(title)} · Campus NetMap</title><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=${ICON_V}"><link rel="icon" href="/favicon.ico?v=${ICON_V}" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=${ICON_V}">
 <script>try{localStorage.removeItem('fw.me.role')}catch(e){}try{var t=localStorage.getItem('netmap-theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');else if(t==='light')document.documentElement.classList.add('light')}catch(e){}</script>
 <style>/* sinkron dengan tokens.css */
-:root{--topo-img:${TOPO}}
-@font-face{font-family:'Plus Jakarta Sans';src:url(/fonts/plus-jakarta-sans.woff2) format('woff2');font-weight:200 800;font-display:swap}
-:root{--bg:#FFFFFF;--surface:#F5F6F8;--surface2:#EBEDF1;--card:#FFFFFF;--fg:#191C24;--muted:#50545E;--ph:#5A5E68;--line:#DDE0E6;--line2:#6F737D;--acc:#4962D1;--acc2:#4962D1;--ok:#1F6F48;--warn:#8A5300;--err:#B3362F;--field:#F5F6F8;--hover:#EBEDF1;--chip:#F5F6F8;--chipadm:#ECEFFB;--chipon:#E3EFE3;--chipwarn:#F6EAD0;--chipoff:#F6E1DC;--avbg:#ECEFFB;--pop:#FFFFFF;--ring:rgb(73 98 209/.22);--cta:#4962D1;--ctah:#3A51B8;--oncta:#FFFFFF;--hero:#F3F4F7;--mapground:#F3F4F7;--topo:.11;--elev:0 1px 2px rgb(25 28 36/.04),0 8px 24px -8px rgb(25 28 36/.12);color-scheme:light}
+@font-face{font-family:'Inter Variable';src:url(/fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:swap}
+:root{--bg:#FFFFFF;--surface:#F5F5F7;--surface2:#E8E8ED;--card:#FFFFFF;--fg:#1D1D1F;--muted:#67676C;--ph:#6E6E73;--line:#D2D2D7;--line2:#86868B;--acc:#0066CC;--acc2:#0066CC;--ok:#1F7A35;--warn:#B25000;--err:#D70015;--field:#FFFFFF;--hover:#F5F5F7;--chip:#F5F5F7;--chipadm:#E8F1FB;--chipon:#E3F1E6;--chipwarn:#F6E9DF;--chipoff:#FAE0E2;--avbg:#E8F1FB;--pop:#FFFFFF;--ring:rgb(0 113 227/.25);--cta:#0071E3;--ctah:#0077ED;--oncta:#FFFFFF;--hero:#F5F5F7;--mapground:#F2F2F4;--elev:0 1px 2px rgb(0 0 0/.04),0 12px 40px rgb(0 0 0/.08);color-scheme:light}
 .dark{${darkVars}}
 @media(prefers-color-scheme:dark){:root:not(.light){${darkVars}}}
-*{box-sizing:border-box}html,body{overflow-x:clip}body{font:500 14px/1.5 'Plus Jakarta Sans Variable','Plus Jakarta Sans',system-ui,sans-serif;margin:0;background:var(--hero);color:var(--fg);-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}html,body{overflow-x:clip}body{font:400 14px/1.45 -apple-system,BlinkMacSystemFont,'SF Pro Text','Inter Variable','Segoe UI Variable',Roboto,system-ui,sans-serif;margin:0;background:var(--hero);color:var(--fg);-webkit-font-smoothing:antialiased}
 main{max-width:960px;margin:0 auto;padding:36px 20px 48px}main.srv-narrow{max-width:680px}
-h1{font-size:24px;font-weight:700;line-height:1.25;letter-spacing:-.02em;margin:0}h2{font-size:15px;font-weight:600;line-height:1.35;letter-spacing:-.01em;margin:0 0 14px}
+h1{font-size:24px;font-weight:600;line-height:1.25;letter-spacing:-.02em;margin:0}h2{font-size:15px;font-weight:600;line-height:1.35;letter-spacing:-.01em;margin:0 0 14px}
 a{color:var(--acc2);text-decoration-color:var(--line2);text-underline-offset:3px}a.back{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;text-decoration:none;color:var(--acc2)}a.back:hover{text-decoration:underline}
 .nav-top{margin-bottom:16px}.muted{color:var(--muted);font-size:13px}.w{font-weight:600}.note{margin:14px 0 0}
-input,select,button{font:inherit;font-size:14px;min-height:40px;padding:8px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--field);color:var(--fg)}
+input,select,button{font:inherit;font-size:14px;min-height:40px;padding:8px 12px;border:1px solid var(--line2);border-radius:980px;background:var(--field);color:var(--fg)}
 input::placeholder{color:var(--ph)}input:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--ring)}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button{cursor:pointer;font-weight:600;border-radius:980px;padding:8px 18px;background:var(--card);color:var(--fg);transition:background-color .15s,border-color .15s,transform .15s}
 button:hover:not(:disabled){background:var(--hover)}button:active:not(:disabled){transform:scale(.98)}button:disabled{opacity:.5;cursor:default}
-form.box button,form.row>button:last-child,.add button{background:var(--cta);border-color:transparent;color:var(--oncta);box-shadow:none}
-form.box button:hover:not(:disabled),form.row>button:last-child:hover:not(:disabled),.add button:hover:not(:disabled){background:var(--ctah);border-color:transparent}
+form.box button[type=submit],form.row>button:last-child,.add button{background:var(--cta);border-color:transparent;color:var(--oncta);box-shadow:none}
+form.box button[type=submit]:hover:not(:disabled),form.row>button:last-child:hover:not(:disabled),.add button:hover:not(:disabled){background:var(--ctah);border-color:transparent}
 button.danger{color:var(--err);border-color:var(--err);background:var(--card)}button.danger:hover:not(:disabled){background:var(--chipoff)}
 main.login{position:relative;isolation:isolate;display:grid;place-items:center;max-width:none;min-height:100dvh;margin:0;padding:40px 20px;background:var(--hero)}
-main.login::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--acc2);opacity:var(--topo);-webkit-mask:var(--topo-img) center/cover no-repeat;mask:var(--topo-img) center/cover no-repeat;pointer-events:none}
+main.login{--sky:clamp(720px,100vw,1440px);padding-bottom:calc(var(--sky)/6 + 24px)}
+main.login .skyline{position:absolute;left:50%;bottom:0;z-index:-1;display:block;width:var(--sky);height:auto;transform:translateX(-50%);color:var(--acc2);pointer-events:none;-webkit-mask:linear-gradient(90deg,transparent,black 10%,black 90%,transparent);mask:linear-gradient(90deg,transparent,black 10%,black 90%,transparent)}
+.skyline .l,.skyline .r,.skyline .t{fill:currentColor;stroke:currentColor;stroke-opacity:.45;stroke-width:1;stroke-linejoin:round}.skyline .l{fill-opacity:.2}.skyline .r{fill-opacity:.12}.skyline .t{fill-opacity:.06}
+.skyline .w{fill:currentColor;fill-opacity:.3}.skyline .m{stroke:currentColor;stroke-width:1.5;stroke-linecap:round}.skyline .ap{fill:currentColor}.skyline .halo{fill:currentColor;fill-opacity:.18}
+.skyline .link{fill:none;stroke:currentColor;stroke-width:1.5;stroke-dasharray:4 6;stroke-linecap:round;opacity:.7}
 form.box .field-err{margin:8px 0 0;font-size:13px;font-weight:600;color:var(--err)}
 form.box input[aria-invalid=true]{border-color:var(--err)}
-form.box button[disabled]{opacity:.7;cursor:progress}
-form.box{width:min(392px,100%);margin:0;padding:36px 32px;background:var(--card);border-radius:18px;border:1px solid var(--line);box-shadow:var(--elev)}
-form.box .brand-logo{width:44px;height:44px;display:block}
-form.box h1{margin:18px 0 6px}form.box>p.muted{margin:0 0 22px;font-size:14px}
-form.box label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:14px}
-form.box input{width:100%;min-height:44px;padding:10px 14px;margin-top:6px}
-form.box button{width:100%;min-height:44px;margin-top:24px;padding:10px 20px}
+form.box button[type=submit][disabled]{opacity:.7;cursor:progress}
+form.box{width:min(392px,100%);margin:0;padding:36px 32px;background:var(--card);border-radius:18px;border:0;box-shadow:var(--elev)}
+form.box .brand{display:flex;align-items:center;gap:12px;margin:0 0 6px}form.box .brand-logo{width:40px;height:40px;display:block;flex:none;fill:var(--acc)}
+form.box h1{margin:0}form.box .stage{display:inline-flex;align-items:center;margin-left:auto;padding:2px 8px;border-radius:980px;font-size:12px;font-weight:600;background:var(--chipwarn);color:var(--warn)}form.box .stage[hidden]{display:none}
+form.box>p.muted{margin:12px 0 22px;font-size:14px;text-wrap:balance}
+form.box .pw{position:relative;display:block}form.box .pw input{padding-right:112px}
+form.box .pw .reveal{position:absolute;right:4px;bottom:4px;min-height:36px;height:36px;margin:0;padding:0 12px;border:0;border-radius:980px;background:transparent;color:var(--acc2);font-size:13px}
+form.box .pw .reveal:hover:not(:disabled){background:var(--hover)}
+form.box .pw-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:14px}form.box .pw-head label{margin-top:0}
+form.box .forgot{min-height:24px;margin:0;padding:2px 0;border:0;border-radius:4px;background:none;color:var(--acc2);font-size:13px}
+form.box .forgot:hover:not(:disabled){background:none;text-decoration:underline;text-underline-offset:3px}
+form.box .hint{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--chipadm);font-size:13px;color:var(--fg)}form.box .hint[hidden]{display:none}
+form.box label{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:14px}
+form.box input{width:100%;min-height:44px;padding:10px 14px;margin-top:6px;border-radius:980px;background:var(--card)}
+form.box button[type=submit]{width:100%;min-height:44px;margin-top:24px;padding:10px 20px;border-radius:980px;font-weight:500;font-size:15px}
 .err{color:var(--err);font-weight:600}.ok{color:var(--ok);font-weight:600}
 .banner{margin:0 0 16px;padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.45}
 .banner.err{background:var(--chipoff);color:var(--err)}.banner.ok{background:var(--chipon);color:var(--ok)}
@@ -193,14 +241,21 @@ details.more summary{cursor:pointer;list-style:none;display:inline-flex;align-it
 details.more summary::-webkit-details-marker{display:none}details.more summary:hover,details.more[open] summary{background:var(--hover)}
 details.more .pop{position:absolute;right:0;z-index:5;margin-top:8px;width:276px;padding:14px;background:var(--pop);border-radius:14px;border:1px solid var(--line);box-shadow:var(--elev);display:flex;flex-direction:column;gap:10px;text-align:left}
 details.more .pop form{display:flex;gap:8px;margin:0}details.more .pop input{flex:1;min-width:0}
-@media(max-width:719.98px){main{padding:24px 16px 40px}main.login{padding:24px 16px 40px}form.box{max-width:400px;padding:28px 22px}.card{padding:20px 16px}.card.flush{overflow-x:auto}table{min-width:560px}details.more .pop{right:0}}
+@media(max-width:719.98px){main{padding:24px 16px 40px}main.login{padding:24px 16px calc(var(--sky)/6 + 24px)}form.box{max-width:400px;padding:28px 22px}form.box input,form.box button[type=submit]{min-height:48px}form.box .pw .reveal{height:40px;min-height:40px}.card{padding:20px 16px}.card.flush{overflow-x:auto}table{min-width:560px}details.more .pop{right:0}}
+@media(pointer:coarse){form.box .forgot{min-height:44px;margin:-10px 0;padding:10px 0}form.box .pw .reveal{height:44px;min-height:44px;bottom:2px}}
+@media(max-width:639.98px){main.login{place-items:start center;padding:48px 16px calc(var(--sky)/6 + 24px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.pulse-ring{opacity:.28;transform:none}}</style></head><body>${body}</body></html>`
 }
-export const loginPage = (err: string, returnTo = '/') => {
+// user: nama yang diketik sebelumnya (galat) tetap terisi; fokus pindah ke kata sandi, jadi cukup ketik ulang sandinya
+export const loginPage = (err: string, returnTo = '/', user = '') => {
   const safe = safeReturnTo(returnTo)
   const hidden = safe !== '/' ? `<input type="hidden" name="returnTo" value="${esc(safe)}">` : ''
   const bad = err ? ' aria-invalid="true" aria-describedby="login-err"' : ''
-  return page('Masuk', `<main class="login"><form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to NetTwin Kampus with username and password." onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Memeriksa…'">${hidden}<img class="brand-logo" src="/favicon.svg" alt="" width="44" height="44"><h1>NetTwin Kampus</h1><p class="muted">Masuk untuk membuka pemantauan jaringan kampus.</p><label>Pengguna<input name="user" autocomplete="username" autofocus required${bad}></label><label>Kata sandi<input name="pass" type="password" autocomplete="current-password" required${bad}></label>${err ? `<p id="login-err" class="field-err" role="alert">${esc(err)}</p>` : ''}<button>Masuk</button></form></main>`)
+  // Opsi F: tombol teks Tampilkan/Sembunyikan, "Lupa kata sandi?" di samping label (tidak ada alur reset mandiri:
+  // membuka petunjuk untuk menghubungi admin jaringan), badge Alpha bila alamat alpha.*, gedung isometrik di bawah.
+  const toggle = "var i=document.getElementById('login-pass'),s=i.type==='password';i.type=s?'text':'password';this.setAttribute('aria-pressed',s);this.setAttribute('aria-label',s?'Sembunyikan kata sandi':'Tampilkan kata sandi');this.textContent=s?'Sembunyikan':'Tampilkan'"
+  const forgot = "var p=document.getElementById('login-forgot'),o=p.hidden;p.hidden=!o;this.setAttribute('aria-expanded',o)"
+  return page('Masuk', `<main class="login"><form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to Campus NetMap with username and password." onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Memeriksa…'">${hidden}<div class="brand">${LOGO}<h1>Campus NetMap</h1><span class="stage" id="stage" hidden>Alpha</span></div><script>if(/^alpha[.-]/.test(location.hostname))document.getElementById('stage').hidden=false</script><p class="muted">Masuk untuk memantau jaringan kampus.</p><label>Nama pengguna<input name="user" autocomplete="username"${err ? '' : ' autofocus'} required placeholder="mis. budi" value="${esc(user)}"${bad}></label><div class="pw-head"><label for="login-pass">Kata sandi</label><button type="button" class="forgot" aria-expanded="false" aria-controls="login-forgot" onclick="${forgot}">Lupa kata sandi?</button></div><span class="pw"><input id="login-pass" name="pass" type="password" autocomplete="current-password"${err ? ' autofocus' : ''} required${bad}><button type="button" class="reveal" aria-controls="login-pass" aria-label="Tampilkan kata sandi" aria-pressed="false" onclick="${toggle}">Tampilkan</button></span><p id="login-forgot" class="hint" hidden>Kata sandi dan akun diatur oleh admin jaringan. Hubungi admin untuk mengatur ulang kata sandi.</p>${err ? `<p id="login-err" class="field-err" role="alert">${esc(err)}</p>` : ''}<button type="submit">Masuk</button></form>${SKYLINE}</main>`)
 }
 const html = (res: ServerResponse, code: number, body: string) => { res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body) }
 const fail500 = (res: ServerResponse, e: unknown) => { console.error('netmap: auth', e); if (!res.headersSent) { res.writeHead(500, { 'content-type': 'text/plain' }) } res.end('Kesalahan server') }
@@ -292,18 +347,18 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
          try {
           const name = (f.get('user') ?? '').slice(0, 64), ip = clientIp(req)
           const returnTo = safeReturnTo(f.get('returnTo'))
-          if (blocked(`ip:${ip}`) || blocked(`u:${name.toLowerCase()}`)) return html(res, 429, loginPage('Terlalu banyak percobaan. Coba lagi 15 menit lagi.', returnTo))
+          if (blocked(`ip:${ip}`) || blocked(`u:${name.toLowerCase()}`)) return html(res, 429, loginPage('Terlalu banyak percobaan. Coba lagi 15 menit lagi.', returnTo, name))
           const u = users.byName(name)
           fail(`ip:${ip}`); fail(`u:${name.toLowerCase()}`) // dihitung sebelum await: tebakan paralel tak lolos cek blocked bersamaan
           const good = (await checkPass(f.get('pass') ?? '', u?.hash ?? DUMMY)) && !!u && !u.disabled
           // Hanya username (yang berbentuk username sah, supaya sandi yang salah ketik di kolom user tidak tersimpan), tidak pernah sandi
-          if (!good) { audit(USERNAME.test(name) ? name : '(tidak valid)', 'login.gagal', null, ip); return html(res, 401, loginPage('User atau password salah', returnTo)) }
+          if (!good) { audit(USERNAME.test(name) ? name : '(tidak valid)', 'login.gagal', null, ip); return html(res, 401, loginPage('Nama pengguna atau kata sandi salah', returnTo, name)) }
           const f2 = fails.get(`ip:${ip}`); if (f2 && --f2.n <= 0) fails.delete(`ip:${ip}`) // berhasil: hitungan IP dikembalikan
           const sid = randomBytes(24).toString('hex'), now = Date.now()
           db.prepare('INSERT INTO sessions (sid, user_id, created, expires) VALUES (?, ?, ?, ?)').run(sha(sid), u.id, now, now + SESSION_MS)
           fails.delete(`u:${name.toLowerCase()}`)
           audit(u, 'login', null, ip)
-          const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
+          const secure = cookieSecure(req) ? '; Secure' : ''
           redirect(res, returnTo, `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_MS / 1000}${secure}`)
          } catch (e) { fail500(res, e) }
         }, 1000))
@@ -332,8 +387,11 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
           if (req.method !== 'POST') return json(res, 405, { ok: false, message: 'Metode tidak didukung' })
           return void jsonFields(req).then(async (f) => {
             if (!f) return json(res, 400, { ok: false, message: 'Body JSON tidak valid' })
-            const full = users.byName(user.username)!
+            const full = users.byName(user.username)!, pk = `pw:${user.id}` // sesi curian tidak boleh menebak sandi lama tanpa batas
+            if (blocked(pk)) return json(res, 429, { ok: false, message: 'Terlalu banyak percobaan. Coba lagi 15 menit lagi.' })
+            fail(pk) // dihitung sebelum await, sama seperti login
             if (!(await checkPass(f.get('old') ?? '', full.hash))) return json(res, 400, { ok: false, message: 'Kata sandi sekarang salah' })
+            fails.delete(pk)
             const pass = f.get('pass') ?? ''
             if (pass.length < 8) return json(res, 400, { ok: false, message: 'Kata sandi minimal 8 karakter' })
             users.setPass(user.id, pass)

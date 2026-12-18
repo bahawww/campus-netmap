@@ -1,15 +1,17 @@
 import { bbox, linkPath, mPerDeg, open, type Pt } from './geo'
-import { stairInfo, stairLines } from './stairs'
+import { stairInfo } from './stairs'
+import { stairPlan2d } from './stairPlan2d'
 import { linkMeta } from './links'
 import { cableBom } from './poe'
 import type { Data } from './dataStore'
 import { effStatus, type LiveState } from './live'
 import { floorName } from './dataUtil'
+import { LINK_KIND_LABEL } from './labels'
 import { MAP, resolveStoredColor } from './mapPalette'
 
 // Laporan: Excel (inventaris perangkat + daftar kabel) dan PDF (denah per lantai + tabel). Library dimuat saat dibutuhkan.
 const TYPE: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
-const KIND: Record<string, string> = { utp: 'UTP', fiber: 'Fiber', wireless: 'Wireless' }
+const KIND: Record<string, string> = LINK_KIND_LABEL
 
 // Tiap baris membawa id gedung sumbernya (b) supaya filter per gedung tidak bergantung pada teks tabel.
 function rows(d: Data, live: Record<string, LiveState> = {}) {
@@ -34,7 +36,7 @@ export const DEVICE_HEAD = ['Nama', 'Jenis', 'Gedung', 'Lantai', 'Ruang', 'IP', 
 export const CABLE_HEAD = ['Label', 'Jenis', 'Dari', 'Port', 'Ke', 'Port', 'Panjang (m)', 'Lokasi A', 'Lokasi B']
 export const BOM_HEAD = ['Jenis', 'Jumlah', 'Total Panjang (m)']
 
-/** Baris ringkasan BOM kabel per jenis (UTP, Fiber, Wireless, Total Kabel Fisik). */
+/** Baris ringkasan BOM kabel per jenis (UTP, Fiber, Nirkabel, Total Kabel Fisik). */
 export function bomRows(d: Data, only?: { building: string }): (string | number)[][] {
   const dev = new Map(d.devices.features.map((f) => [f.properties.id, f]))
   const links = only ? d.links.filter((l) => dev.get(l.a)?.properties.building === only.building || dev.get(l.b)?.properties.building === only.building) : d.links
@@ -42,7 +44,7 @@ export function bomRows(d: Data, only?: { building: string }): (string | number)
   return [
     ['UTP', bom.utp.count, Number(bom.utp.meters.toFixed(1))],
     ['Fiber', bom.fiber.count, Number(bom.fiber.meters.toFixed(1))],
-    ['Wireless', bom.wireless.count, Number(bom.wireless.meters.toFixed(1))],
+    [LINK_KIND_LABEL.wireless, bom.wireless.count, Number(bom.wireless.meters.toFixed(1))],
     ['Total Kabel Fisik (UTP + Fiber)', bom.utp.count + bom.fiber.count, Number(bom.wiredMeters.toFixed(1))],
   ]
 }
@@ -83,7 +85,7 @@ export function exportSlaCsv(rows: SlaCsvRow[], days: number, target: number) {
   const fix = (v: number | null, d: number) => (v === null ? '' : v.toFixed(d))
   const line = (r: SlaCsvRow, dev: boolean) => [r.building, dev ? r.name : '', fix(r.uptime, 3), fix(r.rtt, 1), r.incidents, Math.round(r.longestDown / 60_000), r.coverage.toFixed(1), r.uptime !== null && r.uptime < target ? 'Di bawah target' : ''].map(csvCell).join(',')
   const body = rows.flatMap((b) => [line(b, false), ...(b.devices ?? []).map((d) => line(d, true))])
-  const head = 'Gedung,Perangkat,Uptime (%),RTT rata-rata (ms),Insiden,Down terlama (menit),Cakupan data (%),Catatan'
+  const head = 'Gedung,Perangkat,Uptime (%),RTT rata-rata (ms),Insiden,Mati terlama (menit),Cakupan data (%),Catatan'
   download(new Blob(['\ufeff' + [head, ...body].join('\r\n')], { type: 'text/csv;charset=utf-8' }), `netmap-sla-${days}hari-${stamp()}.csv`)
 }
 
@@ -166,14 +168,22 @@ export async function exportPdf(d: Data, only?: { building: string }, live: Reco
         if (p.kind === 'void') { doc.setDrawColor(...hex(PDF_PAL.room.voidHatch)); doc.line(X([bb.minX, 0]), Y([0, bb.maxY]), X([bb.maxX, 0]), Y([0, bb.minY])); doc.line(X([bb.minX, 0]), Y([0, bb.minY]), X([bb.maxX, 0]), Y([0, bb.maxY])) }
         else if (p.kind !== 'corridor' && p.name) { doc.setFontSize(6); doc.setTextColor(...hex(PDF_PAL.room.text)); doc.text(p.name, cx, cy, { align: 'center', maxWidth: Math.abs(X([bb.maxX, 0]) - X([bb.minX, 0])) }) }
       }
-      // Anak tangga + panah arah dari lantai ini (bagian bordes tanpa garis)
-      doc.setLineWidth(0.15)
+      // Simbol denah tangga (src/stairPlan2d.ts): injakan, garis potong, garis jalan + panah, bagian di atas bidang potong putus-putus, teks NAIK/TURUN
       for (const f of d.rooms.features.filter(here)) {
         const p = f.properties, it = info.get(p.id)
         if (p.kind !== 'stair') continue
+        const plan = stairPlan2d(f, it)
         doc.setDrawColor(...hex(PDF_PAL.room.stairLine))
-        for (const line of stairLines(f, it)) line.slice(1).forEach((q, i) => doc.line(X(line[i]), Y(line[i]), X(q), Y(q)))
+        for (const l of plan.lines) {
+          doc.setLineWidth(l.role === 'walk' || l.role === 'head' ? 0.22 : 0.15)
+          doc.setLineDashPattern(l.role === 'hidden' ? [0.6, 0.4] : [], 0)
+          l.coords.slice(1).forEach((q, i) => doc.line(X(l.coords[i]), Y(l.coords[i]), X(q), Y(q)))
+        }
+        doc.setLineDashPattern([], 0)
+        doc.setFontSize(Math.min(5, Math.max(2.5, 0.28 * s * 2.835))); doc.setTextColor(...hex(PDF_PAL.room.stairLine)) // ±28 cm di kertas (1 mm = 2,835 pt)
+        for (const t of plan.labels) doc.text(t.text, X(t.pt), Y(t.pt), { align: 'center', baseline: 'middle', angle: -t.angleDeg })
       }
+      doc.setLineWidth(0.15)
       // Pintu
       doc.setDrawColor(...hex(PDF_PAL.room.door)); doc.setLineWidth(0.7)
       for (const f of d.doors.features.filter(here)) { const [a, c] = f.geometry.coordinates as Pt[]; doc.line(X(a), Y(a), X(c), Y(c)) }
@@ -214,7 +224,7 @@ export async function exportPdf(d: Data, only?: { building: string }, live: Reco
   doc.setFontSize(13); doc.setTextColor(...hex(PDF_PAL.surface.fg)); doc.text('Daftar kabel', M, M + 4)
   const bom = bomRows(d, only)
   doc.setFontSize(8); doc.setTextColor(...hex(PDF_PAL.surface.muted))
-  doc.text(`BOM: UTP ${bom[0][1]} (${bom[0][2]} m) · Fiber ${bom[1][1]} (${bom[1][2]} m) · Wireless ${bom[2][1]} · Total fisik ${bom[3][2]} m`, M, M + 9)
+  doc.text(`BOM: UTP ${bom[0][1]} (${bom[0][2]} m) · Fiber ${bom[1][1]} (${bom[1][2]} m) · Nirkabel ${bom[2][1]} · Total fisik ${bom[3][2]} m`, M, M + 9)
   autoTable(doc, { head: [CABLE_HEAD], body: cables.filter(keep).map((x) => x.row.map(String)), startY: M + 13, styles: { font, fontSize: 7 }, headStyles: { fillColor: hex(PDF_PAL.surface.accentFill) }, margin: { left: M, right: M } })
 
   download(doc.output('blob'), `netmap-denah-${stamp()}.pdf`)

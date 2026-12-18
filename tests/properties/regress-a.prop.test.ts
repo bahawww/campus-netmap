@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from '../helpers/jestCompat'
 import fc from 'fast-check'
 import { MercatorCoordinate } from 'maplibre-gl'
 import { distM, mPerDeg, rectAround, rectRing, type Pt } from '../../src/geo'
@@ -8,13 +8,12 @@ import { belowRoomsOf, categoryOf, voidRingsOf, type LayerCat } from '../../src/
 import type { Building, Rooms } from '../../src/types'
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati, store tetap jalan lokal di Y.Doc
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../../src/dataStore')
-const { useEditor, roomsHere, devicesHere, view } = await import('../../src/editorStore')
-const { coreActions } = await import('../../src/editorCoreActions')
-const { useMapStore } = await import('../../src/store')
-const { maps, provider, undoManager, ydoc } = await import('../../src/collab')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../../src/dataStore')
+const { useEditor, roomsHere, devicesHere, view } = require('../../src/editorStore')
+const { coreActions } = require('../../src/editorCoreActions')
+const { useMapStore } = require('../../src/store')
+const { maps, provider, undoManager, ydoc } = require('../../src/collab')
 provider.synced = true
 provider.disconnect()
 
@@ -70,7 +69,9 @@ async function seedBase(rooms: Room[] = [], devices: ReturnType<typeof mkDev>[] 
   undoManager.clear()
 }
 
-await seedBase()
+beforeAll(async () => {
+  await seedBase()
+})
 
 describe('regresi bug terdahulu (properti)', () => {
   it('17a076e: round-trip building->local->lngLat meleset < 1 cm untuk koordinat acak di Indonesia (lat -11..6)', () => {
@@ -194,6 +195,12 @@ describe('regresi bug terdahulu (properti)', () => {
       ),
       { numRuns: 50 },
     )
+  })
+
+  it('importAll kampus kosong (tanpa gedung) tidak melempar dan menghasilkan 0 gedung', () => {
+    const empty = { buildings: [], rooms: { type: 'FeatureCollection', features: [] }, devices: { type: 'FeatureCollection', features: [] }, links: [] }
+    expect(() => useDataStore.getState().importAll(empty as never)).not.toThrow()
+    expect(useDataStore.getState().data!.buildings).toHaveLength(0)
   })
 
   it('81d712c: importAll dengan JSON parsial/lama acak tidak pernah melempar dan selalu menghasilkan bentuk data valid', () => {

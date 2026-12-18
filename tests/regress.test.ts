@@ -1,6 +1,6 @@
+import { stubGlobal, unstubAllGlobals } from './helpers/jestCompat'
 import { MercatorCoordinate } from 'maplibre-gl'
 import fc from 'fast-check'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { localFrame } from '../src/components/twin3dGeom'
 import { mPerDeg, rectRing, type Pt } from '../src/geo'
 import { migrateStairs, stairIndex } from '../src/stairs'
@@ -8,13 +8,13 @@ import type { Building, Rooms } from '../src/types'
 
 // Regresi dari perbaikan lama yang belum punya uji (lihat docs/invariants.md, "Regresi dari perbaikan lama").
 // collab.ts membuka WebSocket saat diimpor: beri location palsu ke port mati (store tetap jalan lokal di Y.Doc)
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { useEditor, roomsHere, devicesHere } = await import('../src/editorStore')
-const { useMapStore } = await import('../src/store')
-const { maps, ydoc, provider, undoManager } = await import('../src/collab')
-const { useToastStore } = await import('../src/toast')
-const { useMetrics, refreshMetrics } = await import('../src/metrics/client')
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { useEditor, roomsHere, devicesHere } = require('../src/editorStore')
+const { useMapStore } = require('../src/store')
+const { maps, ydoc, provider, undoManager } = require('../src/collab')
+const { useToastStore } = require('../src/toast')
+const { useMetrics, refreshMetrics } = require('../src/metrics/client')
 provider.synced = true
 
 const D = () => useDataStore.getState().data!
@@ -36,7 +36,7 @@ function seed(rooms: ReturnType<typeof room>[], devices: ReturnType<typeof dev>[
 }
 
 seed([room('r0')], [])
-await useDataStore.getState().load() // pasang pengamat Yjs → store (dokumen sudah terisi, tanpa fetch)
+beforeAll(async () => { await useDataStore.getState().load() }) // pasang pengamat Yjs → store (dokumen sudah terisi, tanpa fetch)
 
 describe('regresi perbaikan lama', () => {
   it('17a076e: localFrame sama dengan proyeksi Mercator (model = translate(jangkar)·scale(s,−s,s))', () => {
@@ -131,26 +131,26 @@ describe('regresi migrasi tangga', () => {
 })
 
 describe('ba29861: metrik coba lagi tiap 5 detik saat polling gagal', () => {
-  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' }) })
+  afterEach(() => { jest.useRealTimers(); unstubAllGlobals(); stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' }) })
   it('gagal → ulang setelah 5 dtk (bukan 30), satu timer saja, dan berhenti saat berhasil', async () => {
-    vi.useFakeTimers()
+    jest.useFakeTimers()
     let ok = false
-    const f = vi.fn(async () => (ok ? { ok: true, status: 200, headers: new Headers(), json: async () => ({ source: 'snmp' }) } : { ok: false, status: 503, headers: new Headers(), json: async () => ({}) }))
-    vi.stubGlobal('fetch', f)
+    const f = jest.fn(async () => (ok ? { ok: true, status: 200, headers: new Headers(), json: async () => ({ source: 'snmp' }) } : { ok: false, status: 503, headers: new Headers(), json: async () => ({}) }))
+    stubGlobal('fetch', f)
     await refreshMetrics(); await refreshMetrics() // dua kegagalan beruntun tidak menumpuk timer
     expect(useMetrics.getState().error).toMatch(/503/)
     const n1 = f.mock.calls.length
-    await vi.advanceTimersByTimeAsync(4_900)
+    await jest.advanceTimersByTimeAsync(4_900)
     expect(f.mock.calls.length).toBe(n1)
-    await vi.advanceTimersByTimeAsync(200)
+    await jest.advanceTimersByTimeAsync(200)
     expect(f.mock.calls.length).toBeGreaterThan(n1) // coba lagi
     const n2 = f.mock.calls.length
     ok = true
-    await vi.advanceTimersByTimeAsync(5_100)
+    await jest.advanceTimersByTimeAsync(5_100)
     expect(f.mock.calls.length).toBeGreaterThan(n2)
-    await vi.advanceTimersByTimeAsync(20_000)
+    await jest.advanceTimersByTimeAsync(20_000)
     const n3 = f.mock.calls.length
-    await vi.advanceTimersByTimeAsync(20_000)
+    await jest.advanceTimersByTimeAsync(20_000)
     expect(f.mock.calls.length).toBe(n3) // sukses: tak ada percobaan ulang lagi
     expect(useMetrics.getState().error).toBeUndefined()
   })

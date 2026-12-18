@@ -1,0 +1,4 @@
+/* Pelanggaran aturan 2: CSS di app/ selain globals.css memakai hex */
+.kartu {
+  color: #123456;
+}

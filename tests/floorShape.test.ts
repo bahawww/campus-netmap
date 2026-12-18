@@ -1,14 +1,12 @@
-import { describe, expect, it, vi } from 'vitest'
-import { floorShape, rectRing, type Pt } from '../src/geo'
+import { stubGlobal } from './helpers/jestCompat'
+import { floorShape, rectRing } from '../src/geo'
 
 // Bentuk lantai per lantai: lantai bawah boleh lebih kecil dari lantai atas (Floor.outline di dalam denah gedung)
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { maps, ydoc, provider } = await import('../src/collab')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { maps, ydoc, provider } = require('../src/collab')
 const BIG = rectRing([0, 0], [0.002, 0.002]) // denah gedung = selubung (lantai 3)
 const SMALL = rectRing([0, 0], [0.001, 0.001]) // lantai 1 lebih kecil
-const ring = (pts: Pt[]) => [[...pts, pts[0]]]
 const put = (items: { id: string; v: unknown }[], m: Map<string, unknown>) => { m.clear(); items.forEach((i) => m.set(i.id, i.v)) }
 function seed(floors: unknown[]) {
   ydoc.transact(() => {
@@ -23,7 +21,7 @@ const B = () => S().data!.buildings.find((b) => b.id === 'b1')!
 provider.synced = true
 provider.disconnect()
 seed([{ level: 0, name: 'L1' }])
-await S().load()
+beforeAll(async () => { await S().load() })
 
 describe('floorShape', () => {
   it('tanpa Floor.outline: ikut denah gedung', () => {

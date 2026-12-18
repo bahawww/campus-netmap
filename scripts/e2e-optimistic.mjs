@@ -108,7 +108,7 @@ const ACTIONS = [
     trigger: async (page, p, arm) => {
       await page.getByRole('textbox', { name: /^Judul/ }).fill(`E2E jadwal ${p.n}`)
       await choose(page, page.getByRole('combobox', { name: /^Cakupan/ }), 'all', 'Semua')
-      // Mulai/Selesai: pemilih tanggal+jam Astryx; bawaan form (sekarang s.d. +2 jam) sudah valid
+      // Mulai/Selesai: pemilih tanggal+jam; bawaan form (sekarang s.d. +2 jam) sudah valid
       await arm()
       await page.getByRole('button', { name: 'Jadwalkan', exact: true }).click()
     },

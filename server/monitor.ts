@@ -2,14 +2,17 @@ import { execFile } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { IncomingMessage } from 'node:http'
 import type { ServerPlugin } from './host.ts'
+import { json } from './http.ts'
 import { dataDir, db, meta, tx } from './db.ts'
 import { doc } from './doc.ts'
 import { pruneAudit } from './audit.ts'
+import { isQuiet, pruneNotifications } from './notifications.ts'
 import { correlate, escalate, MAX_ESCALATIONS, onStatus } from './alarms.ts'
 import { releaseSuppressed, statusChange } from './maintenance.ts'
 import { fetchLnms, matchDevices, type LnmsAlert, type LnmsDevice, type LnmsPorts } from './librenms.ts'
+import { getVendorHub } from './vendors/index.ts'
 
 // Pemantau status perangkat. Tiga sumber (dipilih otomatis, yang pertama tersedia):
 // - librenms: NETMAP_LIBRENMS_URL + NETMAP_LIBRENMS_TOKEN diisi. Tiap LNMS_INTERVAL server mengambil perangkat, alert, dan port
@@ -19,6 +22,8 @@ import { fetchLnms, matchDevices, type LnmsAlert, type LnmsDevice, type LnmsPort
 //   Bila token diisi, server memakai mode probe: hasil probe dipakai, server tidak ping sendiri, dan bila probe tidak melapor
 //   lebih dari PROBE_STALE semua status menjadi 'unknown' (bukan DOWN massal).
 // - server: tanpa token, server ping sendiri tiap INTERVAL (hanya benar bila server bisa menjangkau IP perangkat).
+// - vendors: hanya bila diminta eksplisit (NETMAP_MONITOR_SOURCE=vendors + NETMAP_VENDOR_MODE=mock|live). Status dari lapisan
+//   adapter multi-vendor (server/vendors/: SNMP generik, MikroTik REST, Cisco, LibreNMS). Mengalahkan tiga sumber di atas.
 // Status DOWN setelah 2 kali gagal berturut-turut. Kejadian, keadaan, dan agregat RTT per jam tersimpan di SQLite.
 const INTERVAL = 15_000
 const PROBE_STALE = 3 * INTERVAL + 15_000
@@ -49,6 +54,9 @@ const TG_TOKEN = process.env.NETMAP_TELEGRAM_TOKEN, TG_CHAT = process.env.NETMAP
 const TG_ESCALATE = process.env.NETMAP_TELEGRAM_ESCALATE_CHAT || TG_CHAT
 const ESCALATE_MIN = process.env.NETMAP_ESCALATE_MIN ? Number(process.env.NETMAP_ESCALATE_MIN) : 15 // menit; kosong = 15, 0 = mati
 const outbox = new Map<string, string[]>()
+// Jam tenang (NETMAP_QUIET_HOURS, mis. 22-06): pesan pulih tidak dikirim dan pengingat eskalasi ditunda; DOWN baru tetap dikirim
+const quiet = () => isQuiet(process.env.NETMAP_QUIET_HOURS)
+
 function notify(line: string, log: (s: string) => void, chat = TG_CHAT) {
   if (!TG_TOKEN || !chat) return
   const box = outbox.get(chat)
@@ -58,13 +66,12 @@ function notify(line: string, log: (s: string) => void, chat = TG_CHAT) {
     const lines = outbox.get(chat)!
     outbox.delete(chat)
     const text = (lines.length > 30 ? [...lines.slice(0, 30), `… dan ${lines.length - 30} lainnya`] : lines).join('\n')
-    fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: `Campus Netmap\n${text}` }) })
+    fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: `Campus NetMap\n${text}` }) })
       .then((r) => { if (!r.ok) log(`netmap: Telegram ${r.status}`) }, (e) => log(`netmap: Telegram gagal: ${e}`))
   }, 30_000)
 }
 
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y) }
-const json = (res: ServerResponse, code: number, v: unknown) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
 const TOO_BIG = Symbol('too big')
 // Badan melebihi batas: berhenti mengumpulkan dan selesai dengan TOO_BIG (dulu req.destroy() membuat promise menggantung)
 const body = (req: IncomingMessage, max: number) => new Promise<unknown>((done) => {
@@ -83,9 +90,16 @@ export function monitor(): ServerPlugin {
       const lnmsUrl = process.env.NETMAP_LIBRENMS_URL ?? '', lnmsToken = process.env.NETMAP_LIBRENMS_TOKEN ?? ''
       const lnmsCfg = lnmsUrl && lnmsToken ? { url: lnmsUrl, token: lnmsToken, publicUrl: (process.env.NETMAP_LIBRENMS_PUBLIC_URL || lnmsUrl).replace(/\/$/, '') } : null
       if ((lnmsUrl || lnmsToken) && !lnmsCfg) log('netmap: isi NETMAP_LIBRENMS_URL dan NETMAP_LIBRENMS_TOKEN berdua; mode LibreNMS tidak aktif')
-      const probeMode = !lnmsCfg && probeToken.length >= 16
+      // Lapisan vendor sebagai sumber status hanya bila diminta; tanpa NETMAP_MONITOR_SOURCE perilaku lama tidak berubah
+      const wantVendors = process.env.NETMAP_MONITOR_SOURCE === 'vendors'
+      const vhub = wantVendors ? getVendorHub(log) : null
+      if (wantVendors && !vhub?.enabled) log('netmap: NETMAP_MONITOR_SOURCE=vendors butuh NETMAP_VENDOR_MODE=mock atau live; sumber vendor tidak aktif')
+      const vendorMode = !!vhub?.enabled
+      const probeMode = !vendorMode && !lnmsCfg && probeToken.length >= 16
       if (probeToken && probeToken.length < 16) log('netmap: NETMAP_PROBE_TOKEN minimal 16 karakter; mode probe tidak aktif')
-      const mode: 'librenms' | 'probe' | 'server' = lnmsCfg ? 'librenms' : probeMode ? 'probe' : 'server'
+      const mode: 'vendors' | 'librenms' | 'probe' | 'server' = vendorMode ? 'vendors' : lnmsCfg ? 'librenms' : probeMode ? 'probe' : 'server'
+      const VENDOR_STALE = 3.5 * (vhub?.cfg.intervalMs ?? 60_000)
+      let vendorSeen = 0
       // Data LibreNMS terakhir untuk dashboard (hanya field aman, lihat server/librenms.ts)
       let lnms: { at: number; error: string; devices: Record<string, LnmsDevice & { url: string; ports?: LnmsPorts }>; alerts: (LnmsAlert & { netmap?: string })[]; unmatchedNet: string[]; unmatchedLnms: LnmsDevice[] } = { at: 0, error: '', devices: {}, alerts: [], unmatchedNet: [], unmatchedLnms: [] }
 
@@ -105,8 +119,9 @@ export function monitor(): ServerPlugin {
       const state = new Map<string, LiveState>()
       for (const r of db.prepare('SELECT id, data FROM device_status').all() as { id: string; data: string }[]) state.set(r.id, JSON.parse(r.data))
       let probeSeen = Number(meta.get('probe_seen') ?? 0), probeWasStale = false
-      const seen = () => (mode === 'librenms' ? lnms.at : mode === 'probe' ? probeSeen : Date.now())
-      const isStale = () => mode !== 'server' && Date.now() - seen() > (mode === 'librenms' ? LNMS_STALE : PROBE_STALE)
+      const seen = () => (mode === 'librenms' ? lnms.at : mode === 'vendors' ? vendorSeen : mode === 'probe' ? probeSeen : Date.now())
+      const isStale = () => mode !== 'server' && Date.now() - seen() > (mode === 'librenms' ? LNMS_STALE : mode === 'vendors' ? VENDOR_STALE : PROBE_STALE)
+      const sourceName = mode === 'librenms' ? 'LibreNMS' : mode === 'vendors' ? 'Adapter vendor' : 'Probe kampus'
 
       const putState = db.prepare('INSERT OR REPLACE INTO device_status (id, data) VALUES (?, ?)')
       const putEvent = db.prepare('INSERT INTO status_events (t, id, name, status) VALUES (?, ?, ?, ?)')
@@ -119,7 +134,7 @@ export function monitor(): ServerPlugin {
       // immediate: sumber yang sudah menunda sendiri (LibreNMS) langsung DOWN tanpa menunggu 2 kegagalan
       // exclusive: perangkat yang tidak ada di hasil ini tidak dipantau sumber ini (LibreNMS: tidak cocok / disabled) → statusnya dibuang
       const apply = (results: Result[], immediate = false, exclusive = false) => {
-        const devs = new Map((mode === 'librenms' ? allDevs() : targets()).map((d) => [d.id, d]))
+        const devs = new Map((mode === 'librenms' || mode === 'vendors' ? allDevs() : targets()).map((d) => [d.id, d]))
         const inRes = new Set(results.map((r) => r.id))
         const now = Date.now(), hour = Math.floor(now / 3_600_000)
         const fresh: Dev[] = [] // baru DOWN dan perlu notifikasi: dikirim setelah korelasi, satu baris per akar
@@ -139,7 +154,7 @@ export function monitor(): ServerPlugin {
             if (next !== cur.status) {
               cur.status = next; cur.since = now
               putEvent.run(now, r.id, d.name, next)
-              if (statusChange(r.id, d.building ?? '', d.name, next, now)) { if (next === 'down') fresh.push(d); else notify(`🟢 UP  ${d.name} (${d.ip})`, log) }
+              if (statusChange(r.id, d.building ?? '', d.name, next, now)) { if (next === 'down') fresh.push(d); else if (!quiet()) notify(`🟢 UP  ${d.name} (${d.ip})`, log) }
             }
             putState.run(r.id, JSON.stringify(cur))
           }
@@ -181,6 +196,7 @@ export function monitor(): ServerPlugin {
       }
       // Eskalasi alarm yang belum di-ack, ikut tick monitor (semua mode)
       const escalateTick = () => {
+        if (quiet()) return // jam tenang: pengingat ditahan, hitungannya tidak terpakai
         const now = Date.now()
         for (const a of escalate(ESCALATE_MIN, now)) notify(`⏫ Belum ditangani ${Math.round((now - a.opened) / 60_000)} mnt  ${a.name || a.device} (eskalasi ${a.escalations}/${MAX_ESCALATIONS})`, log, TG_ESCALATE)
       }
@@ -189,7 +205,7 @@ export function monitor(): ServerPlugin {
         if (mode !== 'server') {
           if (mode === 'librenms' && !running) { running = true; try { await pollLnms() } finally { running = false } }
           const stale = isStale()
-          if (stale !== probeWasStale && seen()) notify(stale ? `⚠️ ${mode === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}: status perangkat tidak diketahui` : `✅ ${mode === 'librenms' ? 'LibreNMS' : 'Probe kampus'} tersambung lagi`, log)
+          if (stale !== probeWasStale && seen()) notify(stale ? `⚠️ ${mode === 'librenms' ? 'LibreNMS tidak bisa diakses' : mode === 'vendors' ? 'Adapter vendor tidak mendapat jawaban' : 'Probe kampus tidak melapor'}: status perangkat tidak diketahui` : `✅ ${sourceName} tersambung lagi`, log)
           probeWasStale = stale
           return
         }
@@ -209,17 +225,32 @@ export function monitor(): ServerPlugin {
         db.prepare('DELETE FROM status_events WHERE t < ?').run(cut * 3_600_000)
         db.prepare('DELETE FROM status_events WHERE seq <= (SELECT MAX(seq) FROM status_events) - ?').run(MAX_EVENTS)
         pruneAudit()
+        pruneNotifications()
       }
+      // Mode vendors: tiap putaran poll VendorHub menjadi satu putaran apply(). ok = UP, down = gagal (DOWN setelah 2 kali),
+      // error/unmanaged = tidak diketahui (status dibuang, sama seperti perangkat yang tidak cocok di LibreNMS).
+      // Putaran tanpa satu pun jawaban (semua adapter error) tidak diterapkan: status lama dibiarkan lalu menjadi stale.
+      const offRound = vendorMode ? vhub!.onRound((r) => {
+        const results: Result[] = []
+        for (const e of r.entries.values()) {
+          if (e.result.kind === 'ok') results.push({ id: e.id, ok: true, rtt: e.result.snapshot.rttMs ?? undefined })
+          else if (e.result.kind === 'down') results.push({ id: e.id, ok: false })
+        }
+        if (!results.length) return
+        vendorSeen = r.at
+        apply(results, false, true)
+      }) : null
+      if (vendorMode) vhub!.start()
       const timer = setInterval(() => tick().catch((e) => log(String(e))), mode === 'librenms' ? LNMS_INTERVAL : INTERVAL)
       const hk = setInterval(housekeeping, 3_600_000)
       const first = setTimeout(() => { housekeeping(); tick().catch(() => undefined) }, mode === 'librenms' ? 500 : 3000)
-      server.httpServer?.on('close', () => { clearInterval(timer); clearInterval(hk); clearTimeout(first) })
+      server.httpServer?.on('close', () => { clearInterval(timer); clearInterval(hk); clearTimeout(first); offRound?.() })
 
       // GET /api/status → keadaan terkini + 200 kejadian terakhir (login dijaga oleh plugin auth)
       server.middlewares.use('/api/status', (_req, res) => {
         const events = (db.prepare('SELECT t, id, name, status FROM status_events ORDER BY seq DESC LIMIT 200').all() as unknown as StatusEvent[]).reverse()
         const stale = isStale()
-        json(res, 200, { devices: stale ? {} : Object.fromEntries(state), events, interval: mode === 'librenms' ? LNMS_INTERVAL : INTERVAL, now: Date.now(), source: mode, seen: mode === 'server' ? undefined : seen(), stale })
+        json(res, 200, { devices: stale ? {} : Object.fromEntries(state), events, interval: mode === 'librenms' ? LNMS_INTERVAL : mode === 'vendors' ? vhub!.cfg.intervalMs : INTERVAL, now: Date.now(), source: mode, seen: mode === 'server' ? undefined : seen(), stale })
       })
 
       // GET /api/history/<id>?hours=168 → agregat per jam (uptime & RTT) untuk satu perangkat

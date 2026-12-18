@@ -1,4 +1,4 @@
-// Aturan isian akun. Sama dengan atribut HTML (required/minLength/maxLength/pattern) yang hilang saat pindah ke TextInput Astryx.
+// Aturan isian akun. Sama dengan atribut HTML (required/minLength/maxLength/pattern) yang tidak dipasang langsung oleh TextInput.
 export const PW_MIN = 8
 const USERNAME_RE = /^[A-Za-z0-9._-]{2,32}$/
 
@@ -7,7 +7,7 @@ export type PwErrs = { old?: string; pass?: string; confirm?: string }
 
 /** Sandi baru: wajib dan minimal 8 karakter. */
 export function newPassError(v: string): string | undefined {
-  if (!v) return 'Sandi wajib diisi.'
+  if (!v) return 'Kata sandi wajib diisi.'
   if (v.length < PW_MIN) return `Minimal ${PW_MIN} karakter.`
   return undefined
 }
@@ -26,12 +26,12 @@ export function userErrors(v: { name: string; username: string; pass: string }):
 /** Ganti sandi: sandi lama wajib, sandi baru minimal 8, ulangan wajib minimal 8 dan harus sama. */
 export function pwErrors(v: { old: string; pass: string; confirm: string }): PwErrs {
   const e: PwErrs = {}
-  if (!v.old) e.old = 'Sandi sekarang wajib diisi.'
+  if (!v.old) e.old = 'Kata sandi sekarang wajib diisi.'
   const pe = newPassError(v.pass)
-  if (pe) e.pass = v.pass ? pe : 'Sandi baru wajib diisi.'
-  if (!v.confirm) e.confirm = 'Ulangi sandi baru.'
+  if (pe) e.pass = v.pass ? pe : 'Kata sandi baru wajib diisi.'
+  if (!v.confirm) e.confirm = 'Ulangi kata sandi baru.'
   else if (v.confirm.length < PW_MIN) e.confirm = `Minimal ${PW_MIN} karakter.`
-  else if (v.confirm !== v.pass) e.confirm = 'Sandi baru dan ulangannya tidak sama.'
+  else if (v.confirm !== v.pass) e.confirm = 'Kata sandi baru dan ulangannya tidak sama.'
   return e
 }
 

@@ -1,17 +1,16 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { center, linkPath, mPerDeg, pointInRing, rectRing, type Pt } from '../src/geo'
 
 // collab.ts membuka WebSocket saat diimpor: beri location palsu ke port mati (store tetap jalan lokal di Y.Doc)
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { cableGrid, routeOnGrid } = await import('../src/cableRoute')
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { cableGrid, routeOnGrid } = require('../src/cableRoute')
 type Floor = Parameters<typeof cableGrid>[0]
 const routeCable = (a: Pt, b: Pt, f: Floor, o?: { cellM?: number; budgetMs?: number }) => { const g = cableGrid(f, o?.cellM); return g && routeOnGrid(g, a, b, o?.budgetMs) }
-const { cableRouteActions } = await import('../src/cableRouteActions')
-const { useDataStore } = await import('../src/dataStore')
-const { useEditor } = await import('../src/editorStore')
-const { useMapStore } = await import('../src/store')
-const { maps, ydoc, provider, undo } = await import('../src/collab')
-
+const { cableRouteActions } = require('../src/cableRouteActions')
+const { useDataStore } = require('../src/dataStore')
+const { useEditor } = require('../src/editorStore')
+const { useMapStore } = require('../src/store')
+const { maps, ydoc, provider, undo } = require('../src/collab')
 // Bangun poligon dalam meter relatif terhadap titik referensi [0, -7]
 const ORIGIN: Pt = [107.6, -6.9]
 const M = mPerDeg(ORIGIN[1])
@@ -152,7 +151,7 @@ function seedStore() {
 provider.synced = true
 provider.disconnect()
 seedStore()
-await useDataStore.getState().load()
+beforeAll(async () => { await useDataStore.getState().load() })
 
 describe('routeCable', () => {
   it('rute mengikuti koridor L, tidak memotong lewat ruangan', () => {

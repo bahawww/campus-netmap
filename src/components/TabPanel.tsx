@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-// Isi tab untuk Astryx TabList: panelId Tab harus sama dengan `${idPrefix}-panel-${id}`
+// Isi tab untuk TabList (src/ui): panelId Tab harus sama dengan `${idPrefix}-panel-${id}`
 export function TabPanel<T extends string>({
   id,
   value,

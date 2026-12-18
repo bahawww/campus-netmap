@@ -1,17 +1,16 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as checks from '../src/checks'
 import type { Data } from '../src/dataStore'
 import { rectRing } from '../src/geo'
 import type { EditorCtx } from '../src/components/editor/ctx'
 
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-const { useDataStore } = await import('../src/dataStore')
-const { useMapStore } = await import('../src/store')
-const { useEditorCtx } = await import('../src/components/editor/ctx')
-const { default: CheckTab } = await import('../src/components/editor/CheckTab')
-
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { useDataStore } = require('../src/dataStore')
+const { useMapStore } = require('../src/store')
+const { useEditorCtx } = require('../src/components/editor/ctx')
+const { default: CheckTab } = require('../src/components/editor/CheckTab')
 const DATA: Data = {
   buildings: [
     {
@@ -48,20 +47,20 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  vi.useRealTimers()
-  vi.restoreAllMocks()
+  jest.useRealTimers()
+  jest.restoreAllMocks()
 })
 
 describe('CheckTab dan store useIssues', () => {
   it('menampilkan status bersih saat tidak ada masalah', () => {
-    const ctx = { data: DATA, goTo: vi.fn() } as unknown as EditorCtx
+    const ctx = { data: DATA, goTo: jest.fn() } as unknown as EditorCtx
     render(<CheckTab ctx={ctx} />)
     expect(screen.getByText('Periksa denah (0)')).toBeTruthy()
     expect(screen.getByText('Tidak ada masalah ditemukan.')).toBeTruthy()
   })
 
   it('menampilkan daftar err dan warn dari useIssues dengan label gedung/lantai dan memanggil goTo saat diklik', () => {
-    const goTo = vi.fn()
+    const goTo = jest.fn()
     const issues: checks.Issue[] = [
       { key: 'badip-d1', sev: 'err', text: 'SW1: IP tidak valid', bid: 'b1', level: 0, ids: ['d1'] },
       { key: 'nm-r1', sev: 'warn', text: 'Ruangan tanpa nama', bid: 'b1', level: 1, ids: ['r1'] },
@@ -88,8 +87,8 @@ describe('CheckTab dan store useIssues', () => {
   it('tombol Perbaiki: IP diganti lewat updateDevices, ruangan tanpa nama dibuka + minta fokus nama; isu lain tanpa tombol', async () => {
     const { useRenameFocus } = await import('../src/inspActions')
     useRenameFocus.getState().clear()
-    const goTo = vi.fn()
-    const upd = vi.fn(), orig = useDataStore.getState().updateDevices
+    const goTo = jest.fn()
+    const upd = jest.fn(), orig = useDataStore.getState().updateDevices
     useDataStore.setState({ updateDevices: upd })
     checks.useIssues.setState({ issues: [
       { key: 'badip-d1', sev: 'err', text: 'SW1: IP tidak valid', bid: 'b1', level: 0, ids: ['d1'] },
@@ -108,18 +107,18 @@ describe('CheckTab dan store useIssues', () => {
   })
 
   it('useEditorCtx mengisi useIssues setelah jeda 400 ms tanpa menghitung ulang di CheckTab', () => {
-    vi.useFakeTimers()
-    const setSpy = vi.spyOn(checks.useIssues.getState(), 'setIssues')
+    jest.useFakeTimers()
+    const setSpy = jest.spyOn(checks.useIssues.getState(), 'setIssues')
     useDataStore.setState({ data: DATA })
 
     const { result } = renderHook(() => useEditorCtx())
     expect(checks.useIssues.getState().issues).toEqual([])
     expect(setSpy).not.toHaveBeenCalled()
 
-    act(() => { vi.advanceTimersByTime(399) })
+    act(() => { jest.advanceTimersByTime(399) })
     expect(setSpy).not.toHaveBeenCalled()
 
-    act(() => { vi.advanceTimersByTime(1) })
+    act(() => { jest.advanceTimersByTime(1) })
     expect(setSpy).toHaveBeenCalledTimes(1)
     expect(checks.useIssues.getState().issues).toEqual(checks.findIssues(DATA))
 
@@ -131,11 +130,11 @@ describe('CheckTab dan store useIssues', () => {
   })
 
   it('useEditorCtx mengosongkan useIssues saat unmount', () => {
-    vi.useFakeTimers()
+    jest.useFakeTimers()
     useDataStore.setState({ data: DATA })
 
     const { unmount } = renderHook(() => useEditorCtx())
-    act(() => { vi.advanceTimersByTime(400) })
+    act(() => { jest.advanceTimersByTime(400) })
     expect(checks.useIssues.getState().issues).toEqual(checks.findIssues(DATA))
 
     unmount()

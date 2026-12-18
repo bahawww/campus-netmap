@@ -14,8 +14,8 @@ export default function MobileMore({ ctx }: { ctx: EditorCtx }) {
         <SwitchRow label="Snap" value={ed.snapOn} onChange={ed.toggleSnap} />
         <SwitchRow label="Ortho 45°" value={ed.ortho} onChange={ed.toggleOrtho} />
         <SwitchRow label="Magnet" value={ed.wallMagnet} onChange={ed.toggleWallMagnet} />
-        <div className="flex flex-col gap-1.5 py-1">
-          <span className="text-caption text-(--color-muted)">Grid snap</span>
+        <div className="flex flex-col gap-2 py-1">
+          <span className="text-caption text-muted">Grid snap</span>
           <OptionSegment label="Grid snap" mobile value={String(ed.grid)} onChange={(v) => ed.setGrid(Number(v))} options={GRIDS.map((g) => ({ value: g, label: g === '0' ? 'Mati' : `${g.replace('.', ',')} m` }))} />
         </div>
       </PropSection>
@@ -27,3 +27,4 @@ export default function MobileMore({ ctx }: { ctx: EditorCtx }) {
     </div>
   )
 }
+

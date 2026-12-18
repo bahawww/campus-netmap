@@ -4,10 +4,9 @@ import { useDataStore } from '../dataStore'
 import type { DeviceProps, Link } from '../types'
 import { portConflict } from '../links'
 import { poeUsage } from '../poe'
-import { Selector } from '@astryxdesign/core/Selector'
-import { TextInput } from '@astryxdesign/core/TextInput'
-import { cx } from '../ui'
+import { Selector, TextInput } from '../ui'
 import { pct, unit } from '../format'
+import { cn } from '../ui/cn'
 
 // Panel port: kotak per port (hijau = terpakai, merah = bentrok/lebih dari satu kabel, abu = kosong). Klik port untuk lihat/ubah VLAN, catatan, dan memasang kabel.
 const num = (s?: string) => { const m = /(\d+)\s*$/.exec(s ?? ''); return m ? Number(m[1]) : null }
@@ -35,48 +34,41 @@ export default function PortGrid({ dev, links, names, devices, editable }: { dev
   return (
     <div className="my-2 text-caption">
       <div className="flex flex-wrap items-center gap-1">
-        <strong className="font-title text-(--color-fg)">Port</strong>
-        <small className="text-(--color-muted) tabular-nums">
-          {used}/{total || '?'} terpakai{loose.length ? ` · ${loose.length} kabel tanpa nomor port` : ''}
-        </small>
+        <strong className="font-title text-fg">Port</strong>
+        <span className="text-muted tabular-nums">
+          {total ? `${used}/${total} terpakai` : `${used} terpakai · jumlah port belum diisi`}{loose.length ? ` · ${loose.length} kabel tanpa nomor port` : ''}
+        </span>
         {over && (
-          <small className="inline-flex items-center gap-1 text-(--color-error)">
-            <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
+          <small className="inline-flex items-center gap-1 text-error">
+            <AlertTriangle aria-hidden="true" className="w-4 h-4 shrink-0" />
             melebihi jumlah port
           </small>
         )}
       </div>
-      <div className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(28px,1fr))] gap-1">
+      <div className="mt-1 grid gap-1" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(28px,1fr))' }}>
         {Array.from({ length: total }, (_, i) => i + 1).map((n) => {
           const ls = byPort.get(n) ?? []
-          const cls = clash(ls)
-            ? 'border-(--color-error) bg-(--color-surface-error) text-(--color-error)'
-            : ls.length
-              ? 'border-(--color-success)/50 bg-(--color-surface-success) text-(--color-success)'
-              : 'border-(--color-border) bg-(--color-surface) text-(--color-muted)'
+          const cls = clash(ls) ? 'border-error bg-surface-error text-error' : ls.length ? 'border-success/50 bg-surface-success text-success' : 'border-border bg-surface text-muted'
           const v = dev.portInfo?.[String(n)]?.vlan
           return (
             <button
               key={n}
               type="button"
+              // native: petak port (tile)
               aria-pressed={sel === n}
-              className={cx(
-                'relative min-h-7 cursor-pointer rounded-ctl border py-1 text-micro font-title transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) hover:brightness-95 focus-visible:outline-2 focus-visible:outline-(--color-accent) pointer-coarse:min-h-11',
-                cls,
-                sel === n && 'outline-2 outline-(--color-accent)',
-              )}
+              className={cn('relative min-h-7 cursor-pointer rounded-ctl border py-1 text-micro font-title transition-colors duration-fast ease-out hover:brightness-95 focus-visible:outline-2 focus-visible:outline-accent coarse:min-h-11', cls, sel === n && 'outline-2 outline-accent')}
               onClick={() => setSel(sel === n ? null : n)}
               title={ls.length ? ls.map((l) => `→ ${names[side(l).peer] ?? side(l).peer} (${(l.a === dev.id ? l.portB : l.portA) || '?'})`).join('\n') : 'kosong'}
             >
-              {n}{v ? <i className="block text-micro leading-none text-(--color-muted) not-italic">{v}</i> : null}
+              {n}{v ? <i className="block text-micro leading-none text-muted not-italic">{v}</i> : null}
             </button>
           )
         })}
       </div>
       {sel !== null && (
-        <div className="enter mt-2 flex flex-col gap-2 rounded-ctl bg-(--color-surface) p-3">
-          <div><strong className="font-title text-(--color-fg)">Port {sel}</strong> {cur.length === 0 && <small className="text-(--color-muted)">kosong</small>}</div>
-          {cur.map((l) => <div key={l.id}>→ {names[side(l).peer] ?? side(l).peer} <small className="text-(--color-muted)">port {(l.a === dev.id ? l.portB : l.portA) || '?'} · {l.kind}{cur.length > 1 ? ' · bentrok' : ''}</small></div>)}
+        <div className="enter mt-2 flex flex-col gap-2 rounded-ctl bg-surface p-3">
+          <div><strong className="font-title text-fg">Port {sel}</strong> {cur.length === 0 && <small className="text-muted">kosong</small>}</div>
+          {cur.map((l) => <div key={l.id}>→ {names[side(l).peer] ?? side(l).peer} <small className="text-muted">port {(l.a === dev.id ? l.portB : l.portA) || '?'} · {l.kind}{cur.length > 1 ? ' · bentrok' : ''}</small></div>)}
           {editable ? (
             <>
               <TextInput label="VLAN" size="sm" value={info?.vlan ?? ''} placeholder="mis. 10" onChange={(v) => setInfo({ vlan: v })} />
@@ -92,24 +84,24 @@ export default function PortGrid({ dev, links, names, devices, editable }: { dev
                 />
               )}
             </>
-          ) : (info?.vlan || info?.note) && <div><small className="text-(--color-muted)">{info.vlan ? `VLAN ${info.vlan}` : ''}{info.vlan && info.note ? ' · ' : ''}{info.note ?? ''}</small></div>}
+          ) : (info?.vlan || info?.note) && <div><small className="text-muted">{info.vlan ? `VLAN ${info.vlan}` : ''}{info.vlan && info.note ? ' · ' : ''}{info.note ?? ''}</small></div>}
         </div>
       )}
       {showPoe && poe && (
-        <div className="mt-2 border-t border-(--color-border) pt-2">
+        <div className="mt-2 border-t border-border pt-2">
           <div className="flex flex-wrap items-center justify-between gap-1">
-            <strong className="font-title text-(--color-fg)">PoE</strong>
-            <small className={cx('tabular-nums', poe.over ? 'text-(--color-error)' : poe.warn ? 'text-(--color-warning)' : 'text-(--color-muted)')}>
+            <strong className="font-title text-fg">PoE</strong>
+            <small className={cn('tabular-nums', poe.over && 'text-error', !poe.over && poe.warn && 'text-warning', !poe.over && !poe.warn && 'text-muted')}>
               {poe.budget !== null
                 ? `${unit(poe.used, 'W', 1)} / ${unit(poe.budget, 'W')} (${pct(poe.pct ?? 0, 0)})${poe.over ? ' · melebihi anggaran' : poe.warn ? ' · hampir penuh' : ''}`
                 : `${unit(poe.used, 'W', 1)} terpakai`}
             </small>
           </div>
           {poe.budget !== null && (
-            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-(--color-surface)" role="progressbar" aria-label="Pemakaian PoE" aria-valuenow={Math.round(poe.used)} aria-valuemin={0} aria-valuemax={poe.budget}>
+            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-pill bg-surface" role="progressbar" aria-label="Pemakaian PoE" aria-valuenow={Math.round(poe.used)} aria-valuemin={0} aria-valuemax={poe.budget}>
               <div
-                className={cx('h-full rounded-full transition-[width] duration-(--motion-dur-fast) ease-(--motion-ease-out)', poe.over ? 'bg-(--color-error-fill)' : poe.warn ? 'bg-(--color-warning-fill)' : 'bg-(--color-success-fill)')}
-                style={{ width: `${Math.min(100, poe.pct ?? 0)}%` }}
+                className={cn('h-full rounded-pill duration-fast ease-out', poe.over ? 'bg-error-fill' : poe.warn ? 'bg-warning-fill' : 'bg-success-fill')}
+                style={{ width: `${Math.min(100, poe.pct ?? 0)}%`, transitionProperty: 'width' }}
               />
             </div>
           )}

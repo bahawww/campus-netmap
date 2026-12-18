@@ -30,4 +30,6 @@ export const FLOOR_SWATCHES = (def: string) => [def, ...TINTS]
 export const swatchValue = (hex: string, def: string) => (hex.toLowerCase() === def.toLowerCase() ? undefined : hex)
 
 // Tumpukan lipatan (Fold) di Properti: satu garis bawah untuk sekelompok bagian
-export const stack = 'border-b border-(--color-border) px-3.5 py-1'
+
+// Baris bergaris bawah panel properti: className={STACK}
+export const STACK = 'border-b border-border px-4 py-1'

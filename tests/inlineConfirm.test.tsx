@@ -1,14 +1,13 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ConfirmAction } from '../src/components/ConfirmAction'
 
 afterEach(cleanup)
 
 describe('ConfirmAction (konfirmasi inline)', () => {
   it('klik pemicu menampilkan pertanyaan + body + Hapus & Batal, fokus ke Batal; Batal kembali ke pemicu', () => {
-    const onConfirm = vi.fn()
-    const onCancel = vi.fn()
+    const onConfirm = jest.fn()
+    const onCancel = jest.fn()
     render(<ConfirmAction label="Hapus denah" question="Hapus denah latar?" body="Ruangan tetap aman." confirmText="Hapus" danger onConfirm={onConfirm} onCancel={onCancel} />)
 
     expect(screen.queryByText('Hapus denah latar?')).toBeNull()
@@ -26,7 +25,7 @@ describe('ConfirmAction (konfirmasi inline)', () => {
   })
 
   it('konfirmasi memanggil onConfirm tepat sekali lalu menutup', () => {
-    const onConfirm = vi.fn()
+    const onConfirm = jest.fn()
     render(<ConfirmAction label="Hapus gedung" question="Hapus gedung A?" confirmText="Hapus" danger onConfirm={onConfirm} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Hapus gedung' }))
@@ -37,8 +36,8 @@ describe('ConfirmAction (konfirmasi inline)', () => {
   })
 
   it('Escape membatalkan tanpa memanggil onConfirm', () => {
-    const onConfirm = vi.fn()
-    const onCancel = vi.fn()
+    const onConfirm = jest.fn()
+    const onCancel = jest.fn()
     render(<ConfirmAction label="Kembalikan" question="Kembalikan data?" confirmText="Kembalikan" danger onConfirm={onConfirm} onCancel={onCancel} />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Kembalikan' }))
@@ -50,7 +49,7 @@ describe('ConfirmAction (konfirmasi inline)', () => {
   })
 
   it('disabled menyembunyikan konfirmasi yang sedang terbuka', () => {
-    const onConfirm = vi.fn()
+    const onConfirm = jest.fn()
     const { rerender } = render(<ConfirmAction label="Hapus lantai" question="Hapus Lantai 2?" confirmText="Hapus" danger onConfirm={onConfirm} />)
     fireEvent.click(screen.getByRole('button', { name: 'Hapus lantai' }))
     expect(screen.getByRole('group')).toBeTruthy()
@@ -61,8 +60,8 @@ describe('ConfirmAction (konfirmasi inline)', () => {
   })
 
   it('mode terkontrol (open / onOpenChange) tanpa pemicu sendiri', () => {
-    const onConfirm = vi.fn()
-    const onOpenChange = vi.fn()
+    const onConfirm = jest.fn()
+    const onOpenChange = jest.fn()
     const { container, rerender } = render(<ConfirmAction open={false} onOpenChange={onOpenChange} question="Ganti semua data peta?" confirmText="Ganti" danger onConfirm={onConfirm} />)
     expect(container.innerHTML).toBe('')
 

@@ -1,10 +1,10 @@
 import { useEffect, useRef, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { cx } from '../../../ui'
+import { cn } from '../../../ui/cn'
 
 const SEL = '[data-kit-tool]:not(:disabled)'
 
 export const ToolGroup = ({ children, label }: { children: ReactNode; label?: string }) => (
-  <div role="group" aria-label={label} className="flex items-center gap-0.5 border-l border-(--color-border) pl-1 first:border-l-0 first:pl-0 [&:not(:first-child)]:ml-1">{children}</div>
+  <div role="group" aria-label={label} className="flex items-center gap-0.5 border-l border-border pl-1 ml-1 first:border-l-0 first:pl-0 first:ml-0">{children}</div>
 )
 
 export interface DockProps {
@@ -34,5 +34,5 @@ export function Dock({ label, children, className }: DockProps) {
     e.stopPropagation()
     all[to].focus()
   }
-  return <div ref={ref} role="toolbar" aria-label={label} onFocus={onFocus} onKeyDown={onKeyDown} className={cx('flex items-center gap-0.5', className)}>{children}</div>
+  return <div ref={ref} role="toolbar" aria-label={label} onFocus={onFocus} onKeyDown={onKeyDown} className={cn('flex items-center gap-0.5', className)}>{children}</div>
 }

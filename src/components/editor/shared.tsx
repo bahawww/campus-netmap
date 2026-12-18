@@ -1,8 +1,6 @@
 import { useEditorStable } from '../../editorStore'
 import { FlipHorizontal2, FlipVertical2, RotateCcw, RotateCw, UndoLeftRound, UndoRightRound, type Icon } from '../../icons'
 
-const btn = 'grid size-[30px] shrink-0 cursor-pointer place-items-center rounded-ctl text-(--color-fg) transition-colors duration-(--motion-dur-fast) hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-(--color-accent) motion-reduce:transition-none pointer-coarse:size-11 pointer-coarse:size-11'
-
 // Satu baris ikon putar & balik untuk pilihan aktif (ruangan terpilih, atau denah gedung di mode gedung); ikon tiap arah beda
 export function RotateFlip({ title }: { title?: string }) {
   const ed = useEditorStable()
@@ -17,7 +15,7 @@ export function RotateFlip({ title }: { title?: string }) {
   return (
     <div role="group" aria-label="Putar & balik" title={title} className="flex flex-nowrap items-center gap-0.5">
       {items.map(([Ic, t, run]) => (
-        <button key={t} type="button" aria-label={t} title={t} onClick={run} className={btn}><Ic aria-hidden className="size-4" /></button>
+        <button key={t} type="button" aria-label={t} title={t} onClick={run} className="grid h-7.5 w-7.5 coarse:h-11 coarse:w-11 shrink-0 cursor-pointer place-items-center rounded-pill text-fg hover:bg-surface transition-colors duration-fast motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-accent"><Ic aria-hidden className="w-4 h-4" /></button>
       ))}
     </div>
   )

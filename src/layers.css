@@ -1,2 +1,3 @@
-/* Urutan layer dideklarasikan sekali di sini. Harus jadi import pertama (main.tsx): peringkat layer ditentukan stylesheet pertama yang menyebutnya. */
-@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+/* Urutan layer dideklarasikan sekali di sini. Harus jadi import pertama (app/globals.ts): peringkat layer ditentukan stylesheet pertama yang menyebutnya. */
+/* Tailwind: theme.css -> `theme`, utilities.css -> `utilities` (app/globals.css), tanpa preflight. `utilities` paling akhir supaya kelas Tailwind menang atas components. */
+@layer reset, theme, base, components, utilities;

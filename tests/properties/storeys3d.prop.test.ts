@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
-import { SLAB_H, STEP_CLEAR, buildStoreys3d, wallQuad } from '../../src/components/storeys3d'
+import { SLAB_H, buildStoreys3d, wallQuad } from '../../src/components/storeys3d'
 import { CABLE_CEIL_Z, cablePath3d, pickProjectedCable, type ScreenPt } from '../../src/components/cables3d'
 import { LABEL_Z_OFFSET, labelZParts, overlaps } from '../../src/components/labels3d'
 import { areaM2, distM, mPerDeg, rectAround, rectRing, type Pt } from '../../src/geo'
@@ -38,7 +37,7 @@ describe('properti storeys3d, elevasi & kabel 3D (src/components/storeys3d.ts, s
     )
   })
 
-  it('puncak anak tangga teratas selalu STEP_CLEAR di bawah atas pelat lantai tujuan di semua nilai explode k (commit 925a45e, 04f7c8f)', () => {
+  it('puncak bagian tangga tertinggi tepat di (tidak melewati) muka atas pelat lantai tujuan di semua nilai explode k (commit 925a45e, 04f7c8f)', () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 2, max: 6 }),
@@ -73,7 +72,9 @@ describe('properti storeys3d, elevasi & kabel 3D (src/components/storeys3d.ts, s
             expect(steps.length).toBeGreaterThan(0)
             const maxTop = Math.max(...steps.map((s) => topAt(s.properties, k)))
             const aboveSlabTop = elevation('b1', lv + 1) * f + SLAB_H
-            expect(aboveSlabTop - maxTop).toBeCloseTo(STEP_CLEAR, 6)
+            expect(maxTop).toBeLessThanOrEqual(aboveSlabTop + 1e-9)
+            // tanjakan terakhir naik tepat ke muka atas pelat tujuan: landai/sisa jejak rata menyentuhnya, anak tangga terakhir satu tanjakan di bawahnya
+            expect(aboveSlabTop - maxTop).toBeLessThanOrEqual(0.181 * f + 1e-9)
           }
         },
       ),

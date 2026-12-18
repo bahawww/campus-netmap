@@ -1,29 +1,32 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import fc from 'fast-check'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
 // Regresi perbaikan lama yang logikanya ada di komponen (lihat docs/invariants.md, "Regresi dari perbaikan lama").
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati, store tetap jalan lokal.
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
 // MapView menarik maplibre/WebGL; cukup penampung
-vi.mock('../src/components/MapView', () => ({ default: () => null }))
-const { useMetrics } = await import('../src/metrics/client')
-const { useLive } = await import('../src/live')
-const { useSync } = await import('../src/collab')
-const { default: Shell } = await import('../src/shell/Shell')
-const { default: ContextMenu } = await import('../src/components/editor/ContextMenu')
-const { useEditor } = await import('../src/editorStore')
-const { useDataStore } = await import('../src/dataStore')
-const { useAlarms } = await import('../src/alarms')
-const { campusBearing } = await import('../src/pages/MapPanel')
-const { createLabels3dLayer } = await import('../src/components/labels3d')
-const { useEditorCtx } = await import('../src/components/editor/ctx')
-const { LOCAL, maps, undoManager, ydoc } = await import('../src/collab')
-const { AlarmSplit } = await import('../src/pages/AlarmSplit')
+jest.mock('../src/components/MapView', () => ({ __esModule: true, default: () => null }))
+const { useMetrics } = require('../src/metrics/client')
+const { useLive } = require('../src/live')
+const { useSync } = require('../src/collab')
+const { default: Shell } = require('../src/shell/Shell')
+const { resetConnectionCheck } = require('../src/connection')
+const { default: ContextMenu } = require('../src/components/editor/ContextMenu')
+const { useEditor } = require('../src/editorStore')
+const { useDataStore } = require('../src/dataStore')
+const { useAlarms } = require('../src/alarms')
+const { campusBearing } = require('../src/screens/MapPanel')
+const { createLabels3dLayer } = require('../src/components/labels3d')
+const { useEditorCtx } = require('../src/components/editor/ctx')
+const { LOCAL, maps, undoManager, ydoc, provider } = require('../src/collab')
+const { AlarmSplit } = require('../src/screens/AlarmSplit')
 type Alarm = import('../src/alarms').Alarm
 
 afterEach(cleanup)
+// Jest + happy-dom menunggu semua timer jendela selesai saat teardown; loop sambung-ulang y-websocket ke port mati
+// tidak pernah berhenti sendiri, jadi hentikan provider setelah semua tes.
+afterAll(() => provider.disconnect())
 
 const alarm = (over: Partial<Alarm> = {}): Alarm => ({ id: 7, device: 'sw1', name: 'SW-1', kind: 'down', opened: 1_000, state: 'open', ack_by: null, ack_at: null, resolved_at: null, note: null, suppressed: 0, parent: null, escalations: 0, ...over })
 const split = (a: Alarm) => render(
@@ -38,18 +41,24 @@ describe('b8fd241 alarm: angka 0 tidak nyasar di detail', () => {
     const texts: string[] = []
     for (let n = w.nextNode(); n; n = w.nextNode()) texts.push(n.textContent ?? '')
     expect(texts.filter((t) => t.trim() === '0')).toEqual([]) // `0 && <JSX/>` mencetak teks "0"
-    expect(screen.queryByText(/Diredam oleh window maintenance/)).toBeNull()
+    expect(screen.queryByText(/Diredam oleh jendela pemeliharaan/)).toBeNull()
   })
   it('alarm diredam (suppressed = 1) menampilkan pemberitahuan maintenance', () => {
     split(alarm({ suppressed: 1 }))
-    expect(screen.getByText(/Diredam oleh window maintenance/)).toBeTruthy()
+    expect(screen.getByText(/Diredam oleh jendela pemeliharaan/)).toBeTruthy()
   })
 })
 
 describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
-  const pill = () => screen.getByRole('button', { name: /Status koneksi/ }).textContent
+  // Teks terlihat di layar lebar; label pendek ponsel (M6) aria-hidden dan tidak dihitung
+  const visibleText = (el: Element) => {
+    const c = el.cloneNode(true) as Element
+    c.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove())
+    return c.textContent
+  }
+  const pill = () => visibleText(screen.getByRole('button', { name: /Status koneksi/ }))
   const setup = (m: { error?: string }, l: { ok: boolean; enabled: boolean }, sync: 'online' | 'offline') => {
-    useMetrics.setState({ error: m.error, summary: undefined })
+    useMetrics.setState({ error: m.error, summary: { source: 'snmp' } as never })
     useLive.setState({ ...l, stale: false })
     useSync.setState({ status: sync })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
@@ -62,9 +71,40 @@ describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
     setup({}, { ok: false, enabled: false }, 'online'); expect(pill()).toBe('Live')
   })
   it('kolaborasi terputus: Offline', () => { setup({}, { ok: true, enabled: true }, 'offline'); expect(pill()).toBe('Offline') })
+  it('F5: sumber belum diketahui, teks terlihat dan teks pembaca layar sama (Memeriksa)', () => {
+    useMetrics.setState({ error: undefined, summary: undefined })
+    useLive.setState({ ok: true, enabled: true, stale: false })
+    useSync.setState({ status: 'online' })
+    resetConnectionCheck()
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    const btn = screen.getByRole('button', { name: /Status koneksi/ })
+    expect(visibleText(btn)).toBe('Memeriksa')
+    expect(btn.getAttribute('aria-label')).toContain('Memeriksa')
+  })
 })
 
-describe('e3ad5b6 shell: isi halaman ada di <main> Astryx di semua mode bleed', () => {
+describe('P1 shell: header', () => {
+  it('breadcrumb mulai dari halaman (tanpa nama produk), judul tab memakai Campus NetMap', () => {
+    render(<Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm' }]}>isi</Shell>)
+    const bc = screen.getByRole('navigation', { name: 'Breadcrumb' })
+    expect(bc.textContent).toBe('Alarm')
+    expect(document.title).toBe('Alarm · Campus NetMap')
+  })
+  it('H26: avatar membuka menu dengan Akun saya, Tema, dan Keluar', async () => {
+    const { useMe } = await import('../src/collab')
+    useMe.setState({ name: 'Bahar', username: 'bahar', role: 'admin' })
+    render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    const trigger = screen.getByRole('button', { name: /Menu akun: Bahar/ })
+    expect(trigger.getAttribute('aria-haspopup')).toBeTruthy()
+    act(() => { fireEvent.click(trigger) })
+    expect(await screen.findByText('Akun saya')).toBeTruthy()
+    expect(screen.getAllByText('Akses').length).toBeGreaterThan(1) // sidebar + menu avatar
+    expect(screen.getByText('Keluar')).toBeTruthy()
+    expect(screen.getByRole('radio', { name: 'Gelap' })).toBeTruthy()
+  })
+})
+
+describe('e3ad5b6 shell: isi halaman ada di <main> Shell di semua mode bleed', () => {
   it.each([[false], [true], ['split' as const]])('isi dirender di dalam main (bleed=%s)', (bleed) => {
     render(<Shell crumbs={[{ label: 'X' }]} bleed={bleed}>isi</Shell>)
     expect(screen.getByRole('main').textContent).toContain('isi')
@@ -98,11 +138,14 @@ describe('D8 sidebar otomatis rail di 1024-1279', () => {
     expect(matchMedia('(min-width: 1024px) and (max-width: 1279.98px)').matches).toBe(true)
     useAlarms.setState({ active: [alarm({ id: 1 })] })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
-    expect(screen.getAllByRole('link', { name: 'Alarm, 1 terbuka' })[0].textContent).not.toContain('1') // rail: badge tersembunyi
+    // Rail 56px (opsi A); jumlah alarm tetap terlihat di atas ikon
+    expect(document.querySelector('nav[style*="width: 56px"]')).not.toBeNull()
+    expect(screen.getAllByRole('link', { name: 'Alarm, 1 terbuka' })[0].textContent).toContain('1')
     expect(localStorage.getItem('fw.rail')).toBeNull()
     cleanup()
     sessionStorage.setItem('fw.rail.narrow', '0')
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    expect(document.querySelector('nav[style*="width: 240px"]')).not.toBeNull()
     expect(screen.getAllByRole('link', { name: 'Alarm, 1 terbuka' })[0].textContent).toContain('1')
     expect(localStorage.getItem('fw.rail')).toBeNull()
     sessionStorage.removeItem('fw.rail.narrow')

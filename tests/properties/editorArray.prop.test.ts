@@ -1,12 +1,11 @@
+import { stubGlobal } from '../helpers/jestCompat'
 import fc from 'fast-check'
-import { describe, expect, it, vi } from 'vitest'
 import { mPerDeg, pointInRing, rectRing, rotatePt, type Pt } from '../../src/geo'
 import { arbOrigin } from './_arb'
 
 // editorArray mengimpor data store → collab membuka WebSocket: arahkan ke port mati
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { corridorApPoints } = await import('../../src/editorArray')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { corridorApPoints } = require('../../src/editorArray')
 // Koridor persegi panjang berputar acak: panjang L ≥ 1,5× lebar supaya sisi terpanjang jelas
 const arbCorridor = fc.tuple(
   arbOrigin,

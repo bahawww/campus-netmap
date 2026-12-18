@@ -1,5 +1,4 @@
-// @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest'
+/** @jest-environment @happy-dom/jest-environment */
 import { cleanup, render, screen } from '@testing-library/react'
 import Toolbar from '../src/components/Toolbar'
 import { useEditor } from '../src/editorStore'

@@ -9,10 +9,11 @@ import { fixStairs, stairOps, type NewStair } from './dataStairs'
 import { floorOutlineError } from './dataFloor'
 import { splitOps, type SplitCut, type SplitResult } from './dataSplit'
 import { pinOps } from './dataPins'
+import { fitServer } from './serverFit'
 import { bulkOps, type DevicePatch, type MoveItem, type MoveResult, type NewLink } from './dataBulk'
 import { cableGrid, routeOnGrid, type CableGrid } from './cableRoute'
 import { authed } from './live'
-import { LOCAL, SEED, logArr, maps, me, undoManager, whenSynced, ydoc } from './collab'
+import { LOCAL, SEED, logArr, maps, me, provider, undoManager, whenSynced, ydoc } from './collab'
 import { uid } from './uid'
 import { VIEW_NAME_MAX, normalizeTwinView, type TwinView, type TwinViewState } from './twinView'
 
@@ -92,7 +93,11 @@ export interface DataState {
   importAll: (d: Data) => void
 }
 
-const url = (f: string) => `${import.meta.env.BASE_URL}data/${f}`
+// Preset tampilan milik gedung `bid` dipindah ke level baru (operasi lantai); preset gedung lain tidak disentuh
+const viewsAt = (views: TwinView[] | undefined, bid: string, to: (l: number) => number): TwinView[] | undefined =>
+  views?.map((v) => (v.bid === bid && to(v.level) !== v.level ? { ...v, level: to(v.level) } : v))
+
+const url = (f: string) => `/data/${f}`
 // Buang kabel yang salah satu ujungnya sudah tidak ada
 const prune = (d: Data): Data => {
   const ids = new Set(d.devices.features.map((f) => f.properties.id))
@@ -126,7 +131,7 @@ function pushDiff<T>(m: (typeof maps)['rooms'], prev: T[], next: T[], key: (x: T
     const k = key(x)
     seen.add(k)
     const old = before.get(k)
-    if (old !== x) { m.set(k, x); changes.push({ op: old === undefined ? 'tambah' : 'ubah', kind, name: name(x) }) }
+    if (old !== x) { m.set(k, fitServer(kind, x)); changes.push({ op: old === undefined ? 'tambah' : 'ubah', kind, name: name(x) }) }
   }
   before.forEach((x, k) => { if (!seen.has(k)) { m.delete(k); changes.push({ op: 'hapus', kind, name: name(x) }) } })
 }
@@ -147,7 +152,7 @@ function logChanges() {
 // Data lama belum punya id ruangan/gedung atau denah gedung: lengkapi sebelum disemai ke dokumen bersama
 function normalize(b: unknown, rooms: Rooms, devices: Devices, links: Link[], doors: Doors, pins: SpatialPin[] = []): Data {
   const buildings: Building[] = Array.isArray(b) ? b : [b as Building] // format lama: satu gedung
-  const first = buildings[0].id
+  const first = buildings[0]?.id // kampus kosong (impor/seed tanpa gedung): tidak ada gedung bawaan
   rooms.features.forEach((f) => { f.properties.id ??= newId(); f.properties.building ??= first })
   devices.features.forEach((f) => { f.properties.building ??= first })
   // Level lantai berkas lama/manual bisa berlubang (0,2) atau tak urut: server menolak gedung yang levelnya bukan 0..n-1 (invarian 1),
@@ -390,6 +395,7 @@ export const useDataStore = create<DataState>()((set, get) => {
           devices: { ...d.devices, features: d.devices.features.map(up) },
           doors: { ...d.doors, features: d.doors.features.map(up) },
           pins: (d.pins ?? []).map((p) => (p.building === bid && p.level >= level ? { ...p, level: p.level + 1 } : p)),
+          views: viewsAt(d.views, bid, (l) => (l >= level ? l + 1 : l)),
         }, bid)
         if (!next) return d
         ok = true
@@ -412,6 +418,7 @@ export const useDataStore = create<DataState>()((set, get) => {
           devices: { ...d.devices, features: d.devices.features.map(mv) },
           doors: { ...d.doors, features: d.doors.features.map(mv) },
           pins: (d.pins ?? []).map((p) => (p.building === bid && (p.level === a || p.level === b) ? { ...p, level: sw(p.level) } : p)),
+          views: viewsAt(d.views, bid, sw),
         }, bid)
         if (!next) return d
         ok = true
@@ -440,7 +447,8 @@ export const useDataStore = create<DataState>()((set, get) => {
           devices: { ...d.devices, features: d.devices.features.filter(keep).map(down) },
           doors: { ...d.doors, features: d.doors.features.filter(keep).map(down) },
           pins: (d.pins ?? []).filter((p) => !(p.building === bid && p.level === level)).map((p) => (p.building === bid && p.level > level ? { ...p, level: p.level - 1 } : p)),
-          views: d.views,
+          // preset di lantai yang dihapus pindah ke lantai di bawahnya (lantai 0: tetap 0), di atasnya turun satu
+          views: viewsAt(d.views, bid, (l) => (l > level ? l - 1 : l === level ? Math.max(0, l - 1) : l)),
         }), bid) ?? d
       })
     },
@@ -453,7 +461,7 @@ export const useDataStore = create<DataState>()((set, get) => {
       if (!fitting.length) return []
       const added: Room[] = fitting.map((it, i) => ({
         type: 'Feature',
-        properties: { id: newId() + i, building: bid, level, kind: it.kind ?? 'room', name: it.name ?? `Ruang ${level + 1}.${n + i + 1}`, ...((it.kind ?? 'room') === 'stair' ? { stair: it.stair ?? newStairId(), ...(it.shape && it.shape !== 'straight' ? { shape: it.shape } : {}) } : {}), ...(it.ramp ? { ramp: true } : {}), ...(it.axis ? { axis: true } : {}), ...(it.rev ? { rev: true } : {}) },
+        properties: { id: newId() + i, building: bid, level, kind: it.kind ?? 'room', name: it.name ?? `Ruang ${level + 1}.${n + i + 1}`, ...((it.kind ?? 'room') === 'stair' ? { stair: it.stair ?? newStairId(), ...(it.shape ? { shape: it.shape } : {}) } : {}), ...(it.ramp ? { ramp: true } : {}), ...(it.axis ? { axis: true } : {}), ...(it.rev ? { rev: true } : {}) },
         geometry: poly(it.pts),
       }))
       edit((d) => ({ ...d, rooms: { ...d.rooms, features: [...d.rooms.features, ...added] } }))
@@ -513,6 +521,7 @@ export const useDataStore = create<DataState>()((set, get) => {
         devices: { ...d.devices, features: d.devices.features.map(lv) },
         doors: { ...d.doors, features: d.doors.features.map(lv) },
         pins: (d.pins ?? []).map((p) => (p.building === bid ? { ...p, level: map(p.level) } : p)),
+        views: viewsAt(d.views, bid, map),
       }, bid) ?? d)
       return map(target)
     },
@@ -785,3 +794,12 @@ export const useDataStore = create<DataState>()((set, get) => {
     }), // lengkapi id/denah data lama
   }
 })
+
+// Coba lagi dari layar (DataState): kalau galat, muat ulang; kalau masih menunggu sinkron, sambung ulang
+// WebSocket supaya sinkron dimulai lagi (load() yang sedang berjalan tetap menunggu hasilnya)
+export const retryData = () => {
+  const s = useDataStore.getState()
+  if (s.error || !started) { void s.load(); return }
+  provider.disconnect()
+  provider.connect()
+}

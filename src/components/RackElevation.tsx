@@ -4,9 +4,9 @@ import { effStatus, useLiveDevices, type LiveState } from '../live'
 import { portUsage } from '../ports'
 import { DEFAULT_RACK_U, findRackGroup, rackFaceOf, type RackFace, type RackSlot } from '../rack'
 import type { DeviceProps, Link } from '../types'
-import { cx, hint } from '../ui'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { SegmentedControl, SegmentedControlItem } from '../ui'
 import DeviceIcon from './DeviceIcon'
+import { cn } from '../ui/cn'
 
 export interface RackElevationProps {
   building: string
@@ -44,9 +44,9 @@ function assignLanes(slots: RackSlot[]): PlacedLane[] {
 }
 
 const LED_CLS = {
-  up: 'bg-(--color-success)',
-  down: 'bg-(--color-error)',
-  none: 'bg-(--color-neutral)',
+  up: 'bg-success',
+  down: 'bg-error',
+  none: 'bg-neutral',
 } as const
 
 const LED_LABEL = {
@@ -84,35 +84,35 @@ export default function RackElevation({ building, rack, devices, links, selected
   const ROW_PX = 20
 
   return (
-    <div className="space-y-2 text-caption" aria-label={`Elevasi rak ${group.rack}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <Server aria-hidden="true" className="size-4 shrink-0 text-(--color-muted)" />
-          <strong className="truncate font-title text-(--color-fg)">Rak {group.rack}</strong>
+    <div className="text-caption" aria-label={`Elevasi rak ${group.rack}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2 last:mb-0">
+        <div className="flex min-w-0 items-center gap-2">
+          <Server aria-hidden="true" className="w-4 h-4 shrink-0 text-muted" />
+          <strong className="truncate font-title text-fg">Rak {group.rack}</strong>
         </div>
-        <span className="text-micro text-(--color-muted) tabular-nums">
+        <span className="text-micro text-muted tabular-nums">
           {usedU.size}/{group.maxU}U · {group.devices.length} perangkat
         </span>
       </div>
 
-      <SegmentedControl label="Sisi rak" size="sm" layout="fill" value={face} onChange={(v) => setFaceChoice({ key: faceKey, face: v as RackFace })}>
+      <SegmentedControl label="Sisi rak" size="sm" layout="fill" className="mb-2 last:mb-0" value={face} onChange={(v) => setFaceChoice({ key: faceKey, face: v as RackFace })}>
         <SegmentedControlItem value="front" label={`Depan (${frontCount})`} />
         <SegmentedControlItem value="rear" label={`Belakang (${rearCount})`} />
       </SegmentedControl>
 
       {hasProblems && (
-        <div role="alert" className="space-y-1 rounded-ctl border border-(--color-error)/40 bg-(--color-surface-error) px-2.5 py-2 text-micro text-(--color-error)">
+        <div role="alert" className="rounded-card border border-error/40 bg-surface-error px-3 py-2 text-error text-micro mb-2 last:mb-0">
           {group.overlaps.map((ov) => (
-            <div key={`${ov.face}-${ov.a.id}-${ov.b.id}`} className="flex items-start gap-1.5">
-              <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            <div key={`${ov.face}-${ov.a.id}-${ov.b.id}`} className="flex items-start gap-2 mb-1 last:mb-0">
+              <AlertTriangle aria-hidden="true" size={14} className="shrink-0" style={{ marginTop: '0.125rem' }} />
               <span>
                 Tumpang-tindih ({ov.face === 'rear' ? 'belakang' : 'depan'}) {ov.fromU === ov.toU ? `${ov.fromU}U` : `${ov.fromU}U–${ov.toU}U`}: {ov.a.name} &amp; {ov.b.name}
               </span>
             </div>
           ))}
           {group.overflows.map((hi) => (
-            <div key={hi.dev.id} className="flex items-start gap-1.5">
-              <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            <div key={hi.dev.id} className="flex items-start gap-2 mb-1 last:mb-0">
+              <AlertTriangle aria-hidden="true" size={14} className="shrink-0" style={{ marginTop: '0.125rem' }} />
               <span>
                 Melebihi {hi.maxU}U: {hi.dev.name} ({hi.uPos}U–{hi.uTop}U)
               </span>
@@ -121,18 +121,15 @@ export default function RackElevation({ building, rack, devices, links, selected
         </div>
       )}
 
-      <div className="max-h-96 overflow-y-auto rounded-ctl border border-(--color-border) bg-(--color-surface)">
-        <div className="grid grid-cols-[2.25rem_1fr]" style={{ height: `${displayMaxU * ROW_PX}px` }}>
+      <div className="max-h-96 overflow-y-auto rounded-ctl border border-border bg-surface mb-2 last:mb-0">
+        <div className="grid" style={{ gridTemplateColumns: '2.25rem 1fr', height: `${displayMaxU * ROW_PX}px` }}>
           {/* Rel nomor U (atas = displayMaxU, bawah = 1U) */}
-          <div className="border-r border-(--color-border) bg-(--color-bg)/60 select-none" aria-hidden="true">
+          <div className="border-r border-border bg-bg/60 select-none" aria-hidden="true">
             {uList.map((u) => (
               <div
                 key={u}
                 style={{ height: `${ROW_PX}px` }}
-                className={cx(
-                  'flex items-center justify-end border-b border-(--color-border)/50 pr-1.5 text-micro leading-none tabular-nums',
-                  u > group.maxU ? 'bg-(--color-surface-error) text-(--color-error)' : 'text-(--color-muted)',
-                )}
+                className={cn('flex items-center justify-end border-b border-border/50 pr-2 text-micro leading-none tabular-nums', u > group.maxU ? 'bg-surface-error text-error' : 'text-muted')}
               >
                 {u}U
               </div>
@@ -147,10 +144,7 @@ export default function RackElevation({ building, rack, devices, links, selected
                 <div
                   key={u}
                   style={{ height: `${ROW_PX}px` }}
-                  className={cx(
-                    'border-b border-(--color-border)/40',
-                    u > group.maxU && 'bg-(--color-surface-error)/40',
-                  )}
+                  className={cn('border-b border-border/40', u > group.maxU && 'bg-surface-error/40')}
                 />
               ))}
             </div>
@@ -172,6 +166,7 @@ export default function RackElevation({ building, rack, devices, links, selected
                 <button
                   key={slot.dev.id}
                   type="button"
+                  // native: blok perangkat di rak (tile)
                   data-rack-device={slot.dev.id}
                   aria-current={selected ? 'true' : undefined}
                   aria-label={`${slot.dev.name}, ${uSpan}, status ${LED_LABEL[st]}${bad ? ', bermasalah' : ''}`}
@@ -182,31 +177,24 @@ export default function RackElevation({ building, rack, devices, links, selected
                     left: `calc(${leftPct}% + 2px)`,
                     width: `calc(${widthPct}% - 4px)`,
                   }}
-                  className={cx(
-                    'absolute flex cursor-pointer items-center gap-1.5 overflow-hidden rounded-chip border px-1.5 text-left transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-(--color-accent)',
-                    bad
-                      ? 'border-(--color-error) bg-(--color-surface-error) text-(--color-error)'
-                      : selected
-                        ? 'z-10 border-(--color-accent) bg-(--color-surface-accent) text-(--color-fg) ring-1 ring-(--color-accent)'
-                        : 'border-(--color-border-strong) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface-2)',
-                  )}
+                  className={cn('absolute flex cursor-pointer items-center gap-2 overflow-hidden rounded-chip border px-2 text-left transition-colors duration-fast ease-out focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-accent', bad && 'border-error bg-surface-error text-error', !bad && selected && 'z-10 border-accent bg-surface-accent text-fg ring-1 ring-accent', !bad && !selected && 'border-border-strong bg-bg text-fg hover:bg-surface-2')}
                   onClick={() => onSelect(slot.dev)}
                 >
                   <span
                     data-led={st}
                     aria-hidden="true"
-                    className={cx('size-1.5 shrink-0 rounded-full', LED_CLS[st])}
+                    className={cn('h-2 w-2 shrink-0 rounded-pill', LED_CLS[st])}
                   />
-                  <DeviceIcon type={slot.dev.type} label={false} className="size-3 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate text-micro leading-tight font-title">
+                  <DeviceIcon type={slot.dev.type} label={false} className="w-3 h-3" />
+                  <span className="min-w-0 flex-1 truncate text-micro font-title" style={{ lineHeight: 1.25 }}>
                     {slot.dev.name}
                   </span>
                   {portLabel && (
-                    <span className={cx('shrink-0 text-micro tabular-nums', pUse.over ? 'text-(--color-error)' : 'text-(--color-muted)')}>
+                    <span className={cn('shrink-0 text-micro tabular-nums', pUse.over ? 'text-error' : 'text-muted')}>
                       {portLabel}
                     </span>
                   )}
-                  <span className="shrink-0 text-micro text-(--color-muted) tabular-nums">
+                  <span className="shrink-0 text-micro text-muted tabular-nums">
                     {uSpan}
                   </span>
                 </button>
@@ -217,8 +205,8 @@ export default function RackElevation({ building, rack, devices, links, selected
       </div>
 
       {group.unplaced.length > 0 && (
-        <div className="space-y-1">
-          <div className="text-micro font-title text-(--color-muted)">
+        <div className="mb-2 last:mb-0">
+          <div className="text-micro font-title text-muted mb-1 last:mb-0">
             Belum ditempatkan di U ({group.unplaced.length})
           </div>
           <div className="flex flex-wrap gap-1">
@@ -229,18 +217,14 @@ export default function RackElevation({ building, rack, devices, links, selected
                 <button
                   key={d.id}
                   type="button"
+                  // native: chip perangkat (tile)
                   data-rack-device={d.id}
                   aria-current={selected ? 'true' : undefined}
-                  className={cx(
-                    'inline-flex cursor-pointer items-center gap-1.5 rounded-ctl border px-2 py-1 text-micro transition-colors duration-(--motion-dur-fast) focus-visible:outline-2 focus-visible:outline-(--color-accent)',
-                    selected
-                      ? 'border-(--color-accent) bg-(--color-surface-accent) text-(--color-fg)'
-                      : 'border-(--color-border) bg-(--color-bg) text-(--color-fg) hover:bg-(--color-surface)',
-                  )}
+                  className={cn('inline-flex cursor-pointer items-center gap-2 rounded-pill border px-2 py-1 transition-colors duration-fast focus-visible:outline-2 focus-visible:outline-accent text-micro', selected ? 'border-accent bg-surface-accent text-fg' : 'border-border bg-bg text-fg hover:bg-surface')}
                   onClick={() => onSelect(d)}
                 >
-                  <span data-led={st} aria-hidden="true" className={cx('size-1.5 shrink-0 rounded-full', LED_CLS[st])} />
-                  <span className="max-w-36 truncate font-title">{d.name}</span>
+                  <span data-led={st} aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-pill', LED_CLS[st])} />
+                  <span className="max-w-36 overflow-hidden text-ellipsis whitespace-nowrap font-title">{d.name}</span>
                 </button>
               )
             })}
@@ -249,7 +233,7 @@ export default function RackElevation({ building, rack, devices, links, selected
       )}
 
       {faceSlots.length === 0 && group.unplaced.length === 0 && (
-        <p className={hint}>Belum ada perangkat di sisi {face === 'rear' ? 'belakang' : 'depan'}.</p>
+        <p className="mb-2 text-caption leading-relaxed text-muted last:mb-0">Belum ada perangkat di sisi {face === 'rear' ? 'belakang' : 'depan'}.</p>
       )}
     </div>
   )

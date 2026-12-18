@@ -3,8 +3,7 @@ import { applyPlannedAps, buildApPlanPreview, DEFAULT_MAX_NEW, DEFAULT_TARGET_DE
 import { useApPlannerOpen } from '../../apPlannerActions'
 import { DEFAULT_TX } from '../../coverage'
 import { useMapStore } from '../../store'
-import { cx, hint, row } from '../../ui'
-import { Button } from '@astryxdesign/core/Button'
+import { Button } from '../../ui'
 import { toast } from '../../toast'
 import type { EditorCtx } from './ctx'
 import { NumScrub, PropRow } from './kit'
@@ -67,49 +66,49 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
   }
 
   return (
-    <div ref={ref} className="flex flex-col gap-1.5">
+    <div ref={ref} className="flex flex-col gap-2">
         <PropRow label="Maks AP baru"><NumScrub label="" ariaLabel="Maks AP baru" value={maxNew} min={1} max={20} onCommit={setMaxNew} /></PropRow>
         <PropRow label="Area mati ≤"><NumScrub label="" ariaLabel="Target area tanpa sinyal (%)" value={targetDeadPct} min={0} max={100} unit="%" onCommit={setTargetDeadPct} /></PropRow>
         <PropRow label="Daya pancar"><NumScrub label="" ariaLabel="Daya pancar (dBm)" value={txPower} min={0} max={30} unit="dBm" onCommit={setTxPower} /></PropRow>
-        <Button className="pointer-coarse:min-h-11" label="Hitung" variant="secondary" size="sm" width="100%" onClick={runPlan} />
+        <Button className="coarse:min-h-11" label="Hitung" variant="secondary" size="sm" width="100%" onClick={runPlan} />
 
         {activePreview && (
-          <div className="space-y-2 rounded-ctl bg-(--color-surface) p-2.5">
-            <p className="text-caption font-title text-(--color-fg) tabular-nums">
+          <div className="rounded-ctl bg-surface p-3">
+            <p className="text-caption font-title text-fg tabular-nums not-last:mb-2">
               Area tanpa sinyal {Math.round(activePreview.result.deadBefore)}% → {Math.round(activePreview.result.deadAfter)}%
             </p>
             {activePreview.result.timedOut && (
-              <p className={hint}>Batas waktu hitung tercapai; hasil terbaik sementara ditampilkan.</p>
+              <p className="text-caption leading-relaxed text-muted not-last:mb-2">Batas waktu hitung tercapai; hasil terbaik sementara ditampilkan.</p>
             )}
             {activePreview.items.length > 0 ? (
               <>
-                <ol className="m-0 list-none space-y-1 p-0 text-caption">
+                <ol className="m-0 list-none p-0 text-caption">
                   {activePreview.items.map((it, idx) => (
-                    <li key={it.name} className="flex items-center justify-between gap-2 rounded-ctl bg-(--color-bg) px-2 py-1">
-                      <span className="min-w-0 truncate text-(--color-fg)">
-                        <span className="mr-1.5 text-(--color-accent) tabular-nums">{idx + 1}.</span>
+                    <li key={it.name} className="flex items-center justify-between gap-2 rounded-ctl bg-bg px-2 py-1 not-last:mb-1">
+                      <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-fg">
+                        <span className="mr-2 text-accent tabular-nums">{idx + 1}.</span>
                         <span className="font-title">{it.name}</span>
-                        {it.room && <span className="text-(--color-muted)"> · {it.room}</span>}
+                        {it.room && <span className="text-muted"> · {it.room}</span>}
                       </span>
-                      <span className="shrink-0 text-micro text-(--color-muted) tabular-nums">
+                      <span className="shrink-0 text-muted tabular-nums text-micro">
                         {Math.round(it.deadPct)}%
                       </span>
                     </li>
                   ))}
                 </ol>
-                <div className={cx(row, 'my-0')}>
-                  <Button label={`Terapkan ${activePreview.items.length} AP`} variant="primary" size="sm" className="flex-1" onClick={applyPlan} />
-                  <Button className="pointer-coarse:min-h-11" label="Batal" variant="secondary" size="sm" onClick={clear} />
+                <div className="flex items-center gap-2 my-0">
+                  <Button label={`Terapkan ${activePreview.items.length} AP`} variant="primary" size="sm" className="min-w-0 flex-1" onClick={applyPlan} />
+                  <Button className="coarse:min-h-11" label="Batal" variant="secondary" size="sm" onClick={clear} />
                 </div>
               </>
             ) : (
               <>
-                <p className={hint}>
+                <p className="text-caption leading-relaxed text-muted not-last:mb-2">
                   {activePreview.result.deadBefore <= targetDeadPct
                     ? 'Target sinyal sudah tercapai tanpa AP baru.'
                     : 'Tidak ada titik kandidat AP di ruangan atau koridor lantai ini.'}
                 </p>
-                <Button className="pointer-coarse:min-h-11" label="Batal" variant="secondary" size="sm" width="100%" onClick={clear} />
+                <Button className="coarse:min-h-11" label="Batal" variant="secondary" size="sm" width="100%" onClick={clear} />
               </>
             )}
           </div>

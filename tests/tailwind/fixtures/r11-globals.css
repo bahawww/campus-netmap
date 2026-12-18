@@ -1,0 +1,3 @@
+/* Pelanggaran aturan 11: globals.css tanpa varian dark standar */
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));

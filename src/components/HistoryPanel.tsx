@@ -6,17 +6,19 @@ import { overlayVersions, prefetchVersion, refreshVersions, RESTORE_KIND, restor
 import { MAP } from '../mapPalette'
 import { usePending } from '../pending'
 import { useTheme } from '../theme'
-import { EmptyState } from '@astryxdesign/core/EmptyState'
 import { EmptyFigure } from './EmptyFigure'
-import { Badge } from '@astryxdesign/core/Badge'
-import { Button } from '@astryxdesign/core/Button'
 import { ConfirmAction } from './ConfirmAction'
 import { toast } from '../toast'
-import { Skeleton } from '@astryxdesign/core/Skeleton'
-import { h3, hint, input, row, section, summary } from '../ui'
 import { dateTime } from '../format'
+import { cn } from '../ui/cn'
+import { EmptyState, Badge, Button, ToggleButton, Skeleton } from '../ui'
 
-const versList = 'my-1 mb-2 max-h-60 list-none divide-y divide-(--color-border) overflow-auto p-0 text-caption'
+// Daftar bergaris pemisah (dulu divide-y divide-(--color-border)): garis di bawah tiap li kecuali yang terakhir
+const LI = 'py-2 not-last:border-b not-last:border-border'
+const LI_COL = 'flex flex-col items-start gap-1'
+const HINT = 'text-caption leading-relaxed text-muted'
+// space-y-2 dulu: jarak di bawah Skeleton yang bukan terakhir
+const SKEL = 'mb-2 last:mb-0'
 
 // Riwayat perubahan (siapa mengubah apa) + versi data (snapshot di server, bisa dikembalikan)
 const time = (t: number) => dateTime(t, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -46,53 +48,57 @@ export default function HistoryPanel() {
   useEffect(() => { if (open) reload() }, [open, reload])
 
   return (
-    <details className={section} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-      <summary className={summary}>Riwayat &amp; versi</summary>
+    <details className="group mt-4 border-t border-border pt-3" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary className="text-body flex cursor-pointer list-none select-none items-center gap-2 font-title text-muted transition-colors duration-fast ease-out hover:text-fg">
+        <span aria-hidden="true" className="text-micro inline-block text-subtle transition-transform duration-fast ease-out group-open:rotate-90">▶</span>
+        Riwayat &amp; versi
+      </summary>
       {open && <>{/* isi hanya dirender saat dibuka */}
-      <h3 className={h3}>Versi data</h3>
-      <div className={row}>
-        <input className={input} aria-label="Nama versi" value={label} placeholder="Nama versi (mis. sebelum bimbingan)" onChange={(e) => setLabel(e.target.value)} />
-        <Button label="Simpan versi" variant="secondary" size="md" onClick={() => { saveVersion(label.trim() || 'Manual'); setLabel('') }} />
+      <h3 className="text-caption mt-3 mb-1 font-title text-muted">Versi data</h3>
+      <div className="my-2 flex items-center gap-2">
+        {/* native: isian panel editor (kit.field) */}
+        <input className="min-w-0 w-full rounded-pill border border-border-strong bg-bg text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3" aria-label="Nama versi" value={label} placeholder="Nama versi (mis. sebelum bimbingan)" onChange={(e) => setLabel(e.target.value)} />
+        <Button label="Simpan versi" variant="secondary" size="sm" onClick={() => { saveVersion(label.trim() || 'Manual'); setLabel('') }} />
       </div>
-      {msg && <p className={hint}>{msg}</p>}
-      {diffError && <p className={hint} role="alert">{diffError}</p>}
+      {msg && <p className={HINT}>{msg}</p>}
+      {diffError && <p className={HINT} role="alert">{diffError}</p>}
       {diffActive && diff && (
-        <div role="status" className="my-2 flex flex-col gap-1.5 rounded-ctl border border-(--color-border-strong) bg-(--color-surface) p-2.5 text-caption">
+        <div role="status" className="my-2 flex flex-col gap-2 rounded-card border border-border-strong bg-surface p-3 text-caption">
           <div className="flex items-center justify-between gap-2">
-            <strong className="truncate font-title text-(--color-fg)">Bandingkan: {diffActive.version.label}</strong>
+            <strong className="truncate font-title text-fg">Bandingkan: {diffActive.version.label}</strong>
             <Button label="Keluar banding" variant="secondary" size="sm" onClick={exitDiff} />
           </div>
           {diff.counts.total === 0 ? (
-            <span className="text-(--color-muted)">Tidak ada perubahan dibanding kondisi sekarang.</span>
+            <span className="text-muted">Tidak ada perubahan dibanding kondisi sekarang.</span>
           ) : (
             <>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
                 <span className="inline-flex items-center gap-1 font-title" style={{ color: pal.diff.added }}>
-                  <span aria-hidden="true" className="size-2 rounded-full" style={{ background: pal.diff.added }} />+{diff.counts.added} ditambah
+                  <span aria-hidden="true" className="w-2 h-2 rounded-pill" style={{ background: pal.diff.added }} />+{diff.counts.added} ditambah
                 </span>
                 <span className="inline-flex items-center gap-1 font-title" style={{ color: pal.diff.modified }}>
-                  <span aria-hidden="true" className="size-2 rounded-full" style={{ background: pal.diff.modified }} />~{diff.counts.modified} diubah
+                  <span aria-hidden="true" className="w-2 h-2 rounded-pill" style={{ background: pal.diff.modified }} />~{diff.counts.modified} diubah
                 </span>
                 <span className="inline-flex items-center gap-1 font-title" style={{ color: pal.diff.removed }}>
-                  <span aria-hidden="true" className="size-2 rounded-full" style={{ background: pal.diff.removed }} />-{diff.counts.removed} dihapus
+                  <span aria-hidden="true" className="w-2 h-2 rounded-pill" style={{ background: pal.diff.removed }} />-{diff.counts.removed} dihapus
                 </span>
               </div>
-              <small className="text-(--color-muted) tabular-nums">{formatDiffBreakdown(diff)}</small>
+              <small className="text-muted tabular-nums">{formatDiffBreakdown(diff)}</small>
             </>
           )}
         </div>
       )}
-      <ul className={versList}>
-        {list === null && <li role="status" aria-label="Memuat versi…" className="space-y-2 py-2"><Skeleton width="100%" height={36} /><Skeleton width="100%" height={36} /></li>}
+      <ul className="mt-1 mb-2 max-h-60 list-none overflow-auto p-0 text-caption">
+        {list === null && <li role="status" aria-label="Memuat versi…" className={LI}><Skeleton width="100%" height={36} className={SKEL} /><Skeleton width="100%" height={36} className={SKEL} /></li>}
         {list?.length === 0 && failedSaves.length === 0 && (
-          <li className="py-2">
-            <EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada versi" />} title="Belum ada versi" description="Versi otomatis dibuat tiap ±5 menit ada perubahan." actions={<Button label="Simpan versi" variant="secondary" size="md" onClick={() => saveVersion('Manual')} />} />
+          <li className={LI}>
+            <EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada versi" />} title="Belum ada versi" description="Versi otomatis dibuat tiap ±5 menit ada perubahan." actions={<Button label="Simpan versi" variant="secondary" size="sm" onClick={() => saveVersion('Manual')} />} />
           </li>
         )}
         {failedSaves.map((o) => (
-          <li key={o.id} data-pending="failed" className="flex flex-col items-start gap-1 py-2">
-            <strong className="font-title text-(--color-fg)">{(o.patch as SavePatch).label}</strong>
-            <small role="alert" className={hint}>Gagal menyimpan: {o.error}</small>
+          <li key={o.id} data-pending="failed" className={cn(LI, LI_COL)}>
+            <strong className="font-title text-fg">{(o.patch as SavePatch).label}</strong>
+            <small role="alert" className={HINT}>Gagal menyimpan: {o.error}</small>
           </li>
         ))}
         {rows.slice(0, 30).map((v) => {
@@ -106,19 +112,19 @@ export default function HistoryPanel() {
             data-pending={isTemp || restoring ? 'pending' : failed ? 'failed' : undefined}
             onMouseEnter={() => void prefetchVersion(v.id)}
             onFocus={() => void prefetchVersion(v.id)}
-            className="flex flex-col items-start gap-1 py-2"
+            className={cn(LI, LI_COL)}
           >
             <div className="flex flex-wrap items-center gap-2">
-              <strong className="font-title text-(--color-fg)">{v.label}</strong>
+              <strong className="font-title text-fg">{v.label}</strong>
               {!v.auto && <Badge variant="info" label="Manual" />}
               {isComparing && <Badge variant="warning" label="Dibandingkan" />}
-              <small className="text-(--color-subtle) tabular-nums">{isTemp ? 'menunggu server' : time(v.t)}</small>
+              <small className="text-subtle tabular-nums">{isTemp ? 'menunggu server' : time(v.t)}</small>
             </div>
-            <small className="text-(--color-muted) tabular-nums">{v.counts.buildings} gedung · {v.counts.rooms} ruangan · {v.counts.devices} perangkat · {v.counts.links} kabel</small>
-            {failed && <small role="alert" className={hint}>Gagal mengembalikan: {failed.error}</small>}
+            <small className="text-muted tabular-nums">{v.counts.buildings} gedung · {v.counts.rooms} ruangan · {v.counts.devices} perangkat · {v.counts.links} kabel</small>
+            {failed && <small role="alert" className={HINT}>Gagal mengembalikan: {failed.error}</small>}
             {!isTemp && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Button label={diffLoadingId === v.id ? 'Memuat…' : isComparing ? 'Keluar banding' : 'Bandingkan dengan sekarang'} variant={isComparing ? 'primary' : 'secondary'} size="sm" isDisabled={diffLoadingId === v.id} onClick={async () => {
+            <div className="flex flex-wrap items-center gap-2">
+              <ToggleButton label={isComparing ? 'Keluar banding' : 'Bandingkan dengan sekarang'} isPressed={isComparing} isLoading={diffLoadingId === v.id} size="sm" isDisabled={diffLoadingId === v.id} onPressedChange={async () => {
                   if (isComparing) { exitDiff(); return }
                   const ok = await compare(v)
                   if (!ok) toast.error('Gagal memuat snapshot versi')
@@ -141,10 +147,10 @@ export default function HistoryPanel() {
           )
         })}
       </ul>
-      <h3 className={h3}>Log perubahan</h3>
-      <ul className={versList}>
-        {log.length === 0 && <li className="py-2 text-(--color-muted)">Belum ada perubahan sejak log dinyalakan.</li>}
-        {log.slice(0, 60).map((l, i) => <li key={i} className="py-2"><small className="text-(--color-subtle) tabular-nums">{time(l.t)}</small> <strong className="font-title text-(--color-fg)">{l.u}</strong> {l.x}</li>)}
+      <h3 className="text-caption mt-3 mb-1 font-title text-muted">Log perubahan</h3>
+      <ul className="mt-1 mb-2 max-h-60 list-none overflow-auto p-0 text-caption">
+        {log.length === 0 && <li className={cn(LI, 'text-muted')}>Belum ada perubahan sejak log dinyalakan.</li>}
+        {log.slice(0, 60).map((l, i) => <li key={i} className={LI}><small className="text-subtle tabular-nums">{time(l.t)}</small> <strong className="font-title text-fg">{l.u}</strong> {l.x}</li>)}
       </ul>
       </>}
     </details>

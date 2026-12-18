@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { findIssues } from '../../src/checks'
 import { mPerDeg, rectRing } from '../../src/geo'

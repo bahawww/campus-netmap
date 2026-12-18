@@ -1,4 +1,4 @@
-import type { AccessData, Anomaly, AnomalyHistory, DeviceDetail, DeviceMetric, LinkMetric, MetricEvent, Range, Summary, Throughput } from '../../src/metrics/types.ts'
+import type { Anomaly, DeviceDetail, DeviceMetric, LinkMetric, MetricEvent, Range, Summary, Throughput } from '../../src/metrics/types.ts'
 
 // Topologi yang dibaca provider: isi dokumen peta (gedung, perangkat, kabel), bukan berkas seed,
 // supaya ID metrik selalu sama dengan yang tampil di peta.
@@ -23,6 +23,4 @@ export interface MetricsProvider {
   throughput(i: MetricsInput, range: Range): Throughput
   events(i: MetricsInput): MetricEvent[]
   anomalies(i: MetricsInput): Anomaly[]
-  anomalyHistory(i: MetricsInput): AnomalyHistory
-  access(i: MetricsInput): AccessData
 }

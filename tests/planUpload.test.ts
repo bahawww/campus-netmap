@@ -1,15 +1,16 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubGlobal, unstubAllGlobals, waitFor } from './helpers/jestCompat'
 import type { Building } from '../src/types'
 
-const h = vi.hoisted(() => ({ updateFloor: vi.fn(), uploadPlan: vi.fn() }))
-vi.mock('../src/dataStore', () => ({ useDataStore: { getState: () => ({ updateFloor: h.updateFloor }) } }))
-vi.mock('../src/plan', async (orig) => ({ ...(await orig<typeof import('../src/plan')>()), uploadPlan: h.uploadPlan }))
+// Dibaca malas di dalam factory (jest.mock diangkat ke atas deklarasi ini)
+const mockH = { updateFloor: jest.fn(), uploadPlan: jest.fn() }
+const h = mockH
+jest.mock('../src/dataStore', () => ({ useDataStore: { getState: () => ({ updateFloor: mockH.updateFloor }) } }))
+jest.mock('../src/plan', () => ({ ...jest.requireActual('../src/plan'), uploadPlan: (...a: unknown[]) => mockH.uploadPlan(...a) }))
 
-const { importPlan } = await import('../src/planActions')
-const { dropPlanUpload, usePlanUpload } = await import('../src/plan')
-
+const { importPlan } = require('../src/planActions')
+const { dropPlanUpload, usePlanUpload } = require('../src/plan')
 const made: string[] = []
-const revoke = vi.fn()
+const revoke = jest.fn()
 const leaked = () => made.filter((u) => !revoke.mock.calls.some((c) => c[0] === u))
 const bld = { id: 'b1', outline: [[0, 0], [0.001, 0], [0.001, 0.001], [0, 0.001]], floors: [{ level: 0, name: 'L0' }] } as unknown as Building
 const file = () => new File(['x'], 'denah.png', { type: 'image/png' })
@@ -17,18 +18,18 @@ const file = () => new File(['x'], 'denah.png', { type: 'image/png' })
 beforeEach(() => {
   made.length = 0
   h.updateFloor.mockReset(); h.uploadPlan.mockReset(); revoke.mockClear()
-  vi.stubGlobal('createImageBitmap', async () => ({ width: 100, height: 200, close() {} }))
-  Object.assign(URL, { createObjectURL: vi.fn(() => { const u = `blob:${made.length + 1}`; made.push(u); return u }), revokeObjectURL: revoke })
+  stubGlobal('createImageBitmap', async () => ({ width: 100, height: 200, close() {} }))
+  Object.assign(URL, { createObjectURL: jest.fn(() => { const u = `blob:${made.length + 1}`; made.push(u); return u }), revokeObjectURL: revoke })
   dropPlanUpload()
 })
-afterEach(() => { vi.unstubAllGlobals() })
+afterEach(() => { unstubAllGlobals() })
 
 describe('unggah denah: pratinjau lokal', () => {
   it('denah tampil dari berkas lokal sebelum upload selesai', async () => {
     let finish!: (v: { file: string; ratio: number }) => void
     h.uploadPlan.mockReturnValue(new Promise((ok) => { finish = ok }))
     const p = importPlan(bld, 0, file())
-    await vi.waitFor(() => expect(usePlanUpload.getState().url).toBe('blob:1'))
+    await waitFor(() => expect(usePlanUpload.getState().url).toBe('blob:1'))
     const s = usePlanUpload.getState()
     expect(s.bid).toBe('b1')
     expect(s.plan?.file).toBe('blob:1')
@@ -62,7 +63,7 @@ describe('unggah denah: pratinjau lokal', () => {
     let finish!: (v: { file: string; ratio: number }) => void
     h.uploadPlan.mockReturnValue(new Promise((ok) => { finish = ok }))
     const p = importPlan(bld, 0, file())
-    await vi.waitFor(() => expect(usePlanUpload.getState().url).toBe('blob:1'))
+    await waitFor(() => expect(usePlanUpload.getState().url).toBe('blob:1'))
     dropPlanUpload() // UnderlayLayer unmount
     expect(revoke).toHaveBeenCalledWith('blob:1')
     finish({ file: 'srv.png', ratio: 2 })
@@ -72,7 +73,7 @@ describe('unggah denah: pratinjau lokal', () => {
   })
 
   it('berkas bukan gambar: gagal sebelum object URL dibuat', async () => {
-    vi.stubGlobal('createImageBitmap', async () => { throw new Error('decode') })
+    stubGlobal('createImageBitmap', async () => { throw new Error('decode') })
     await expect(importPlan(bld, 0, file())).rejects.toThrow('File bukan gambar')
     expect(made).toEqual([])
     expect(usePlanUpload.getState().error).toContain('File bukan gambar')

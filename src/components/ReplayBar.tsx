@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pause, Play } from '../icons'
 import { authed, useReplay, type LiveState } from '../live'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { Button } from '@astryxdesign/core/Button'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import { cx, floating } from '../ui'
 import { dateTime } from '../format'
+import { TWIN_FOCUS, refocus } from './refocus'
+import { cn } from '../ui/cn'
+import { SegmentedControl, SegmentedControlItem, Button, IconButton } from '../ui'
 
 // Putar ulang status peta dari /api/status/at (status_events di server). Status historis ditaruh di useReplay (src/live.ts)
 // sehingga warna peta mengikuti waktu yang dipilih; status live tidak menimpa selama mode ini aktif.
@@ -61,17 +60,17 @@ export default function ReplayBar() {
     return () => clearInterval(id)
   }, [active, speed, range])
 
-  const exit = () => useReplay.setState({ on: false, t: null, devices: {} })
+  const exit = () => { useReplay.setState({ on: false, t: null, devices: {} }); refocus(TWIN_FOCUS.replay, TWIN_FOCUS.more) }
   const min = range?.oldest ?? 0, max = range?.now ?? 0, span = Math.max(1, max - min)
   const shown = useReplay((s) => s.t)
 
   return (
-    <div role="region" aria-label="Putar ulang status" className={cx(floating, 'pointer-events-auto flex w-[min(720px,100%)] flex-col gap-1.5 px-3 py-2 text-caption text-(--color-fg)')}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <span className="font-title text-(--color-accent)">Putar ulang</span>
+    <div role="region" aria-label="Putar ulang status" className="nm-material pointer-events-auto flex w-full max-w-180 flex-col gap-2 rounded-card border border-hairline px-4 py-3 text-caption text-fg shadow-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="font-title text-accent">Putar ulang</span>
         <span aria-live="polite" className="tabular-nums">{shown !== null ? <>Menampilkan <strong className="font-title">{fmt(shown)}</strong></> : range && !range.oldest ? 'Belum ada riwayat status.' : 'Memuat riwayat…'}</span>
-        <span className="ml-auto flex flex-wrap items-center gap-1.5">
-          <IconButton variant="secondary" size="sm" isDisabled={!range?.oldest} label={active ? 'Jeda' : 'Putar'} icon={active ? <Pause aria-hidden="true" className="size-4 shrink-0" /> : <Play aria-hidden="true" className="size-4" />} onClick={() => { if (t >= max) { setT(min); setPlaying(true) } else setPlaying(!active) }} />
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <IconButton variant="secondary" size="sm" isDisabled={!range?.oldest} label={active ? 'Jeda' : 'Putar'} icon={active ? <Pause aria-hidden="true" className="w-4 h-4 shrink-0" /> : <Play aria-hidden="true" size={16} />} onClick={() => { if (t >= max) { setT(min); setPlaying(true) } else setPlaying(!active) }} />
           <SegmentedControl label="Kecepatan" size="sm" value={speed} onChange={(v) => setSpeed(v as Speed)}>
             <SegmentedControlItem value="1" label="1x" />
             <SegmentedControlItem value="10" label="10x" />
@@ -82,14 +81,14 @@ export default function ReplayBar() {
       </div>
       {range?.oldest ? (
         <div className="relative pb-2">
-          <input type="range" aria-label="Waktu" aria-valuetext={fmt(t)} className="w-full cursor-pointer accent-(--color-accent)" min={min} max={max} step={1000} value={t} onChange={(e) => { setPlaying(false); setT(Number(e.target.value)) }} />
+          <input type="range" aria-label="Waktu" aria-valuetext={fmt(t)} className="w-full cursor-pointer accent-accent" min={min} max={max} step={1000} value={t} onChange={(e) => { setPlaying(false); setT(Number(e.target.value)) }} />
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5">
-            {range.marks.map((m, i) => <span key={i} className={cx('absolute h-full w-px', m.status === 'down' ? 'bg-(--color-error-fill)' : 'bg-(--color-success-fill)')} style={{ left: `${((m.t - min) / span) * 100}%` }} />)}
+            {range.marks.map((m, i) => <span key={i} className={cn('absolute h-full w-px', m.status === 'down' ? 'bg-error-fill' : 'bg-success-fill')} style={{ left: `${((m.t - min) / span) * 100}%` }} />)}
           </div>
-          <div className="flex justify-between text-micro text-(--color-muted) tabular-nums"><span>{fmt(min)}</span><span>{fmt(max)}</span></div>
+          <div className="flex justify-between text-muted tabular-nums text-micro"><span>{fmt(min)}</span><span>{fmt(max)}</span></div>
         </div>
       ) : null}
-      {error && <span role="alert" className="text-(--color-error)">{error}</span>}
+      {error && <span role="alert" className="text-error">{error}</span>}
     </div>
   )
 }

@@ -1,13 +1,13 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from '../helpers/jestCompat'
 import { cleanup, render } from '@testing-library/react'
 import fc from 'fast-check'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bbox, type Pt } from '../../src/geo'
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati agar komponen jalan lokal
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-const { campusBearing } = await import('../../src/pages/MapPanel')
-const { AlarmSplit } = await import('../../src/pages/AlarmSplit')
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { campusBearing } = require('../../src/screens/MapPanel')
+const { AlarmSplit } = require('../../src/screens/AlarmSplit')
 type Alarm = import('../../src/alarms').Alarm
 type AlarmState = import('../../src/alarms').AlarmState
 
@@ -136,7 +136,7 @@ describe('regress-b: regresi peta & render alarm', () => {
           }
           expect(strayZeros).toEqual([])
 
-          const hasMaintNotice = container.textContent?.includes('Diredam oleh window maintenance') ?? false
+          const hasMaintNotice = container.textContent?.includes('Diredam oleh jendela pemeliharaan') ?? false
           expect(hasMaintNotice).toBe(suppressed !== 0 && state !== 'resolved')
         } finally {
           cleanup()
@@ -144,5 +144,5 @@ describe('regress-b: regresi peta & render alarm', () => {
       }),
       { numRuns: 60 },
     )
-  }, 30_000) // render halaman memuat seluruh pohon modul Astryx: ~4,5 dtk sendirian, lebih di bawah beban paralel
+  }, 30_000) // render halaman memuat seluruh pohon modul layar dan src/ui: ~4,5 dtk sendirian, lebih di bawah beban paralel
 })

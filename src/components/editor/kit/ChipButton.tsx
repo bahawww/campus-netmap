@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react'
 import type { Icon } from '../../../icons'
-import { cx } from '../../../ui'
+import { cn } from '../../../ui/cn'
 
 export interface ChipButtonProps {
   icon?: Icon
@@ -17,9 +17,13 @@ export const ChipButton = ({ icon: Ic, label, disabled, pressed, onClick }: Chip
     disabled={disabled}
     aria-pressed={pressed}
     onClick={onClick}
-    className={cx('flex h-[30px] cursor-pointer items-center gap-1.5 pointer-coarse:h-11 rounded-ctl border border-(--color-border) bg-(--color-bg) px-2.5 text-caption font-title whitespace-nowrap text-(--color-fg) transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none enabled:hover:bg-(--color-surface) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-40 pointer-coarse:h-11', pressed && 'border-(--color-accent) bg-(--color-surface-accent)')}
+    className={cn(
+      'flex h-7.5 coarse:h-11 cursor-pointer items-center gap-2 rounded-pill border px-3 whitespace-nowrap text-fg text-caption font-title disabled:cursor-default disabled:opacity-40',
+      'transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+      pressed ? 'border-accent bg-surface-accent enabled:hover:bg-surface' : 'border-border bg-bg enabled:hover:bg-surface',
+    )}
   >
-    {Ic && <Ic className="size-4 text-(--color-muted)" aria-hidden />}
+    {Ic && <Ic className="w-4 h-4 text-muted" aria-hidden />}
     {label}
   </button>
 )

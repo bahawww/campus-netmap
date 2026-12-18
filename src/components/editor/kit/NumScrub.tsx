@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { num } from '../../../format'
-import { cx } from '../../../ui'
+import { cn } from '../../../ui/cn'
 
 export interface NumScrubProps {
   /** label pendek di kiri (mis. "L", "X", "Sudut"); seret ke kiri/kanan untuk mengubah nilai. Kosong = tanpa label (baris PropRow sudah berlabel), tetap bisa diubah lewat ketik/panah */
@@ -76,9 +76,9 @@ export function NumScrub({ label, ariaLabel, value, onCommit, onPreview, step = 
   const blur = () => { const d = draftRef.current; setD(null); if (d !== null) commit(parse(d)) }
 
   return (
-    <div className={cx('flex h-[30px] min-w-0 items-center rounded-ctl border border-transparent bg-(--color-surface) tabular-nums transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none hover:border-(--color-border) focus-within:border-(--color-accent) focus-within:bg-(--color-bg) focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-(--color-accent) pointer-coarse:h-11', disabled && 'opacity-50')}>
+    <div className={cn('flex h-7.5 coarse:h-11 min-w-0 items-center rounded-pill border border-transparent bg-surface tabular-nums transition-colors duration-fast ease-out motion-reduce:transition-none focus-within:border-accent focus-within:bg-bg focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent hover:border-border', disabled && 'opacity-50')}>
       {label ? (
-        <label htmlFor={id} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setLive(null) }} className={cx('min-w-[26px] shrink-0 touch-none pointer-coarse:touch-auto pointer-coarse:min-w-11 px-1.5 text-center text-caption font-title text-(--color-muted) select-none', !disabled && 'cursor-ew-resize')}>{label}</label>
+        <label htmlFor={id} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setLive(null) }} className={cn('min-w-6.5 coarse:min-w-11 shrink-0 touch-none coarse:touch-auto px-2 text-center text-muted select-none text-caption font-title', !disabled && 'cursor-ew-resize')}>{label}</label>
       ) : <span aria-hidden className="w-2 shrink-0" />}
       <input
         id={id}
@@ -91,9 +91,9 @@ export function NumScrub({ label, ariaLabel, value, onCommit, onPreview, step = 
         onChange={(e) => setD(e.target.value)}
         onKeyDown={key}
         onBlur={blur}
-        className="h-full min-w-0 flex-1 bg-transparent text-body text-(--color-fg) outline-none"
+        className="h-full min-w-0 flex-1 bg-transparent text-fg outline-none text-body"
       />
-      {unit && <span aria-hidden className="pr-2 text-caption text-(--color-muted)">{unit}</span>}
+      {unit && <span aria-hidden className="pr-2 text-muted text-caption">{unit}</span>}
     </div>
   )
 }

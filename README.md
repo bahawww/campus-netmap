@@ -40,8 +40,8 @@ Universities, hospitals, and multi-building IT teams typically split physical ne
   - **Remote LAN Probe** (`scripts/probe.mjs`) for isolated campus VLANs reporting to `/api/probe/report`
   - **Built-in ICMP Ping** fallback when the server has direct device reachability
   Includes hourly RTT/uptime rollups, SLA tracking, maintenance windows, alarm acknowledgement/escalation, and Telegram notifications.
-- **Declarative WebMCP Support & AI Readiness**
-  Ships with role-gated declarative WebMCP tool schemas (`src/webmcp.ts`, [docs/webmcp-report.md](docs/webmcp-report.md)) for browser agents, while a dedicated Streamable HTTP MCP server (`/mcp`) and multi-vendor SNMP/Cisco/MikroTik adapter hub are actively developed on the `alpha` branch.
+- **Declarative WebMCP & Streamable HTTP MCP**
+  Ships with role-gated declarative WebMCP tool schemas (`src/webmcp.ts`, [docs/webmcp-report.md](docs/webmcp-report.md)) for browser agents alongside a Streamable HTTP MCP server (`/mcp`, [docs/mcp.md](docs/mcp.md)) and multi-vendor SNMP/Cisco/MikroTik adapter hub ([docs/multivendor.md](docs/multivendor.md)).
 - **Versioning, Audit Trail & Exports**
   Automatic and manual gzipped map snapshots with atomic admin restore, full audit logs, vector floorplan PDF exports, Excel device/cable inventories, and printable A4 QR asset labels deep-linking to `/d/<device-id>`.
 
@@ -49,18 +49,18 @@ Universities, hospitals, and multi-building IT teams typically split physical ne
 
 ## Architecture
 
-Campus NetMap runs in production as a **single standalone Node.js 22 process** (`node server/index.ts`) using native `node:http`, `node:sqlite`, and built-in TypeScript type stripping—with zero web framework dependencies. The exact same plugin stack (`server/plugins.ts`) runs inside Vite during development and inside the standalone production server. All state (CRDT update log, users, sessions, telemetry history, alarms, versions, and audit records) lives in one SQLite database (`netmap.db` in WAL mode) with automated daily `VACUUM INTO` backups.
+Campus NetMap runs in production as a **single standalone Node.js 22 process** (`node server/index.ts`) using native `node:http`, `node:sqlite`, and built-in TypeScript type stripping, serving the Next.js 16 (App Router, Turbopack) client from `.next/` alongside the backend plugin stack (`server/plugins.ts`). All state (CRDT update log, users, sessions, telemetry history, alarms, versions, and audit records) lives in one SQLite database (`netmap.db` in WAL mode) with automated daily `VACUUM INTO` backups.
 
 ```mermaid
 flowchart LR
-  subgraph Client["Browser (React 19 + TypeScript)"]
+  subgraph Client["Browser (React 19 + Next.js 16 + TypeScript)"]
     UI["MapLibre 2D · Three.js 3D · Topology · NMS"]
     Store["Zustand Stores"]
     YLocal["Local Y.Doc"]
     UI <--> Store <--> YLocal
   end
 
-  subgraph Server["Standalone Node 22 Server (Zero-Framework)"]
+  subgraph Server["Standalone Node 22 Server"]
     Auth["Auth & RBAC<br/>(scrypt, SHA-256 sessions)"]
     Collab["CRDT Collab (/collab)<br/>+ Fail-Closed Validator"]
     Monitor["Monitor, Alarms, SLA<br/>LibreNMS · Probe · Ping · Time-Travel"]
@@ -84,13 +84,13 @@ flowchart LR
 
 | Layer | Technology |
 | --- | --- |
-| Frontend UI | React 19, TypeScript 6, Vite 8, Zustand, StyleX, Tailwind CSS 4, Lucide icons |
+| Frontend UI | React 19, Next.js 16 (App Router, Turbopack), TypeScript 6, Zustand, Tailwind CSS 4, Radix UI primitives (`src/ui/`), Lucide icons |
 | 2D / 3D & Diagrams | MapLibre GL JS (`react-map-gl`), Three.js, `@xyflow/react`, Recharts |
 | Collaboration | Yjs (CRDT) + `y-websocket` with fail-closed server-side validation |
-| Backend & Storage | Node.js 22 (`node:http`, `node:sqlite`), zero-framework plugin host (`server/plugins.ts`) |
+| Backend & Storage | Node.js 22 (`node:http`, `node:sqlite`), custom server plugin host (`server/plugins.ts`) |
 | Graph & Analysis | `graphology`, `graphology-shortest-path`, custom pure geometry (`src/geo.ts`) & layout (`src/topology/layout.ts`) |
 | Exports | `jspdf`, `jspdf-autotable`, `write-excel-file`, `uqr` (lazy-loaded) |
-| Testing & Linting | Vitest, Testing Library, `fast-check`, property-based topology checker, `oxlint` |
+| Testing & Linting | Jest (`next/jest`), Playwright E2E, Testing Library, `fast-check`, property-based topology checker, `oxlint` |
 
 For detailed data models, CRDT conflict rules, and plugin boundaries, see [docs/architecture.md](docs/architecture.md).
 
@@ -121,7 +121,7 @@ For detailed data models, CRDT conflict rules, and plugin boundaries, see [docs/
    EOF
    ```
 
-3. Start the dev server (Vite + production server plugins, storing dev data in `.netmap-data/`):
+3. Start the dev server (`node server/index.ts` in Next dev mode with HMR, storing dev data in `.netmap-data/`):
 
    ```bash
    npm run dev
@@ -218,8 +218,9 @@ Every pull request and push to `main` or `beta` is gated by [.github/workflows/c
 | --- | --- |
 | `npm run typecheck` | Strict TypeScript checks across frontend (`tsconfig.app.json`) and server (`tsconfig.node.json`) |
 | `npm run lint` | Fast static linting with `oxlint` |
-| `npm test` | 175+ Vitest unit, validator, hygiene, and server integration test suites + randomized property-based topology checks (`scripts/check-topology.mts`) |
-| `npm run build` | Production TypeScript + Vite bundle verification |
+| `npm test` | Jest unit, validator, hygiene, and server integration test suites + randomized property-based topology checks (`scripts/check-topology.mts`) |
+| `npm run test:e2e` | Multi-viewport Playwright E2E suite |
+| `npm run build` | Production `next build` verification |
 
 ---
 

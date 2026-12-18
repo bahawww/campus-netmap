@@ -1,11 +1,10 @@
+// dihapus di Fase 4, pengganti: tests/tailwind/designSystem.test.ts aturan 2, 3, 12
 // Pagar Fase 8 (PLAN.md §9.3): pastikan seluruh src/ bersih dari shim warna lama,
 // kelas warna bernama Tailwind, token dash-*, var(--status-*), warna literal di luar allowlist,
 // serta kelas slop (backdrop-blur, rounded-2xl, shadow-2xl, shadow-xs, transition-all, text-[Npx]).
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
-
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const SRC_DIR = join(ROOT, 'src')
 
@@ -16,10 +15,8 @@ const HEX_ALLOWLIST = new Set([
   'src/plan.ts',
   'src/basemap.ts',
   'src/deviceIcons.ts',
-  'src/ui.ts',
-  // keluaran generate `astryx theme` (sumber: themes/netmap/*.json, di-regenerasi, bukan diedit tangan)
-  'src/themes/netmap/netmap.css',
-  'src/themes/netmap/netmap.js',
+  'src/textOn.ts',
+  'src/shell/BottomNav.tsx', // shadow-sm segmen sub-menu: warna 10% hitam persis seperti Tailwind
 ])
 
 function walkSrc(dir: string): string[] {
@@ -85,7 +82,7 @@ describe('pagar Fase 8: satu sumber warna & anti-slop', () => {
     expect(hits).toEqual([])
   })
 
-  it('blur hanya lewat utilitas glass di src/formwork/tokens.css (tanpa backdrop-filter di file lain)', () => {
+  it('blur hanya di src/formwork/tokens.css (nm-glass, nm-map-float, popup MapLibre) (tanpa backdrop-filter di file lain)', () => {
     const re = /backdrop-filter|backdropFilter/
     const hits = ALL_FILES.map((f) => relative(ROOT, f))
       .filter((rel) => rel !== join('src', 'formwork', 'tokens.css') && re.test(readFileSync(join(ROOT, rel), 'utf8')))

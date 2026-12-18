@@ -1,10 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
-
+import { stubGlobal } from './helpers/jestCompat'
 // editorActions mengimpor store → collab.ts membuka WebSocket saat diimpor: arahkan ke port mati
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { matchKeys, normKey, RESERVED } = await import('../src/editorKeys')
-const { editorActions } = await import('../src/editorActions')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { matchKeys, normKey, RESERVED } = require('../src/editorKeys')
+const { editorActions } = require('../src/editorActions')
 const ev = (code: string, key: string, m: { ctrl?: boolean; meta?: boolean; alt?: boolean; shift?: boolean } = {}) =>
   ({ code, key, ctrlKey: !!m.ctrl, metaKey: !!m.meta, altKey: !!m.alt, shiftKey: !!m.shift })
 

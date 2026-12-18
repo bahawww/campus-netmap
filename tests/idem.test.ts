@@ -3,8 +3,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
-import { beforeAll, describe, expect, it } from 'vitest'
-
 // db.ts ikut terimpor: arahkan ke direktori sementara dulu. Rute dipasang lewat plugin asli, tanpa server HTTP.
 let db: typeof import('../server/db.ts').db
 let handler: (req: IncomingMessage, res: ServerResponse) => Promise<void>
@@ -17,9 +15,9 @@ beforeAll(async () => {
   handler = routes.get('/api/versions')!
 })
 
-const post = async (label: string, key?: string) => {
+const post = async (label: string, key?: string, uid = 1) => {
   const req = Readable.from([JSON.stringify({ label })]) as unknown as IncomingMessage
-  Object.assign(req, { method: 'POST', url: '/', headers: key === undefined ? {} : { 'idempotency-key': key }, user: { id: 1, username: 'admin', name: 'admin', role: 'admin' } })
+  Object.assign(req, { method: 'POST', url: '/', headers: key === undefined ? {} : { 'idempotency-key': key }, user: { id: uid, username: `admin${uid}`, name: `admin${uid}`, role: 'admin' } })
   const res = { code: 0, out: '', writeHead(c: number) { this.code = c; return this }, end(s?: string) { this.out = s ?? '' } }
   await handler(req, res as never)
   return res
@@ -54,5 +52,14 @@ describe('Idempotency-Key di POST /api/versions', () => {
     const r = await post('uji-panjang', 'x'.repeat(200))
     expect(r.code).toBe(400)
     expect(count('uji-panjang')).toBe(0)
+  })
+
+  it('kunci sama dari pengguna lain tidak memutar ulang respons pengguna pertama', async () => {
+    const a = await post('uji-lintas', 'k-lintas', 1)
+    const b = await post('uji-lintas', 'k-lintas', 2)
+    expect(a.code).toBe(200)
+    expect(b.code).toBe(200)
+    expect(b.out).not.toBe(a.out)
+    expect(count('uji-lintas')).toBe(2)
   })
 })

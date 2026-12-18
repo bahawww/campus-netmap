@@ -2,11 +2,8 @@ import { useState } from 'react'
 import { useDataStore } from '../../dataStore'
 import type { DevicePatch } from '../../dataBulk'
 import type { DeviceProps, DeviceType, WifiBand } from '../../types'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { Selector } from '@astryxdesign/core/Selector'
+import { StatusDot, Selector, SegmentedControl, SegmentedControlItem } from '../../ui'
 import { Router } from '../../icons'
-import { err, grid2, input, label as labelCls } from '../../ui'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { DEVICES } from '../editorConsts'
 import { type EditorCtx } from './ctx'
 import { Fold, PropRow } from './kit'
@@ -34,8 +31,8 @@ function same(ps: DeviceProps[], get: (p: DeviceProps) => unknown): string | nul
 function BulkField({ label, shown, type = 'text', parse, onCommit, onError }: { label: string; shown: string | null; type?: string; parse: (s: string) => Parsed; onCommit: (v: string | number | undefined) => void; onError: (m: string) => void }) {
   const txt = shown ?? ''
   return (
-    <label className={labelCls}>{label}
-      <input className={`${input}`} type={type} key={txt} defaultValue={txt} placeholder={shown === null ? MIX : undefined}
+    <label className="text-caption mt-2 block text-muted">{label}
+      <input className="min-w-0 w-full rounded-pill border border-border-strong bg-bg text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3 mt-1" type={type} key={txt} defaultValue={txt} placeholder={shown === null ? MIX : undefined}
         onBlur={(e) => {
           if (e.target.value === txt) return
           const r = parse(e.target.value)
@@ -63,26 +60,26 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
       {/* nilai berbeda-beda = tanpa nilai + placeholder "campuran" */}
       <PropRow label="Jenis"><Selector label="Jenis" isLabelHidden size="sm" width="100%" placeholder={MIX} value={type ?? undefined} onChange={(v) => put({ type: v as DeviceType })} options={DEVICES.map((d) => ({ value: d.id, label: d.label }))} /></PropRow>
       <BulkField label="Model" shown={same(devs, (p) => p.model)} parse={text(200)} onCommit={(v) => put({ model: v as string | undefined })} onError={setMsg} />
-      <div className="text-caption font-title text-(--color-muted)">Status (simulasi){sim === null && <span className="ml-1 font-normal">{MIX}</span>}
-        <SegmentedControl label="Status semua perangkat terpilih (simulasi)" value={sim ?? ''} onChange={(m) => put(m === 'ping' ? { sim: undefined } : { sim: true, status: m as 'up' | 'down' })} size="sm" layout="hug" className="my-1 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_[role=radio]]:min-h-11">
+      <div className="text-caption font-title text-muted">Status (simulasi){sim === null && <span className="ml-1 font-body">{MIX}</span>}
+        <SegmentedControl label="Status semua perangkat terpilih (simulasi)" value={sim ?? ''} onChange={(m) => put(m === 'ping' ? { sim: undefined } : { sim: true, status: m as 'up' | 'down' })} size="sm" layout="hug" className="my-1">
           <SegmentedControlItem value="ping" label="Ping" />
           <SegmentedControlItem value="up" label="Normal" icon={<StatusDot variant="success" label="Normal" />} />
           <SegmentedControlItem value="down" label="Mati" icon={<StatusDot variant="error" label="Mati" />} />
         </SegmentedControl>
       </div>
-      <div className={grid2}>
+      <div className="grid grid-cols-2 gap-x-2">
         <BulkField label="Daya PoE (W)" type="number" shown={same(devs, (p) => p.poeDrawW)} parse={numIn(0, 100)} onCommit={(v) => put({ poeDrawW: v as number | undefined })} onError={setMsg} />
         <BulkField label="Rak" shown={same(devs, (p) => p.rack)} parse={text(40)} onCommit={(v) => put({ rack: v as string | undefined })} onError={setMsg} />
       </div>
       {aps.length > 0 && <>
-        <p className="text-micro text-(--color-muted)">WiFi · hanya {aps.length} AP</p>
+        <p className="text-micro text-muted">WiFi · hanya {aps.length} AP</p>
         <PropRow label="Pita"><Selector label="Pita frekuensi" isLabelHidden size="sm" width="100%" placeholder={MIX} value={band === null ? undefined : band || 'def'} onChange={(v) => put({ band: (v === 'def' ? undefined : v) as WifiBand | undefined }, aps)} options={BANDS} /></PropRow>
-        <div className={grid2}>
+        <div className="grid grid-cols-2 gap-x-2">
           <BulkField label="Kanal" type="number" shown={same(aps, (p) => p.channel)} parse={numIn(1, 233, true)} onCommit={(v) => put({ channel: v as number | undefined }, aps)} onError={setMsg} />
           <BulkField label="Daya pancar (dBm)" type="number" shown={same(aps, (p) => p.txPower)} parse={finite} onCommit={(v) => put({ txPower: v as number | undefined }, aps)} onError={setMsg} />
         </div>
       </>}
-      {msg && <p className={err} role="alert">{msg}</p>}
+      {msg && <p className="text-caption font-title text-error" role="alert">{msg}</p>}
     </Fold>
   )
 }

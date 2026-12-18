@@ -1,5 +1,4 @@
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
 import { cableShapeKey, type Cable3d } from '../../src/components/cables3d'
 import { effStatus, type LiveState } from '../../src/live'
 import { MAP } from '../../src/mapPalette'
@@ -179,7 +178,12 @@ describe('properti telemetri murni (src/telemetry.ts)', () => {
     ])
     expect(deviceTelemetryStatus(d, upLive, snapWarnHealth)).toBe('warn')
     expect(deviceTelemetryStatus(d, downLive, snapWarnHealth)).toBe('down')
-    expect(deviceTelemetryStatus({ ...d, sim: true }, upLive, snapWarnHealth)).toBe('up')
+    // Skor anomali >= 0.8 = Peringatan juga untuk sim (sama dengan daftar Perangkat); degradasi lain tidak menimpa sim
+    expect(deviceTelemetryStatus({ ...d, sim: true }, upLive, snapWarnHealth)).toBe('warn')
+    const snapWarnNoScore = buildTelemetrySnapshot([
+      { id: 'd1', name: 'SW1', ip: '', type: 'switch', building: 'b1', level: 0, health: 'warning', latencyMs: 2, lossPct: 0, score: null },
+    ])
+    expect(deviceTelemetryStatus({ ...d, sim: true }, upLive, snapWarnNoScore)).toBe('up')
 
     const snapHighLat = buildTelemetrySnapshot([
       { id: 'd1', name: 'SW1', ip: '', type: 'switch', building: 'b1', level: 0, health: 'online', latencyMs: WARN_LATENCY_MS, lossPct: 0, score: null },

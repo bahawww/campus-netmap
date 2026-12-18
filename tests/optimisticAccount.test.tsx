@@ -1,44 +1,51 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal, unstubAllGlobals } from './helpers/jestCompat'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useToastStore } from '../src/toast'
 
-vi.mock('../src/shell/Shell', () => ({ default: ({ children }: { children: unknown }) => children }))
-vi.mock('../src/live', () => ({ authed: (r: Response) => r }))
-vi.mock('../src/collab', () => ({ useMe: () => ({ name: 'Budi', username: 'budi', role: 'editor' }) }))
-const { default: Account } = await import('../src/pages/Account')
-
-// Input Astryx terkontrol: ubah lewat event change seperti pengguna sungguhan
+jest.mock('../src/shell/Shell', () => ({ __esModule: true, default: ({ children }: { children: unknown }) => children }))
+jest.mock('../src/live', () => ({ authed: (r: Response) => r }))
+// Token akses agen memuat daftarnya sendiri (diuji di agentTokens.test.tsx); di sini hanya request ganti sandi yang dihitung
+jest.mock('../src/account/AgentTokens', () => ({ AgentTokens: () => null }))
+jest.mock('../src/collab', () => ({ useMe: () => ({ name: 'Budi', username: 'budi', role: 'editor' }) }))
+const { default: Account } = require('../src/screens/Account')
+// TextInput src/ui terkontrol: ubah lewat event change seperti pengguna sungguhan
+const openPw = () => fireEvent.click(screen.getByRole('button', { name: 'Ganti' }))
 const fill = (label: string, value: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value } }) }
 const submit = () => fireEvent.submit(screen.getByRole('button', { name: 'Ganti kata sandi' }).closest('form')!)
 
 beforeEach(() => { useToastStore.setState({ items: [] }) })
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); unstubAllGlobals() })
 
 describe('Akun: ganti kata sandi optimistic', () => {
   it('form tertutup dan toast sukses langsung tampil, request belum selesai', () => {
-    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    stubGlobal('fetch', jest.fn(() => new Promise(() => {})))
     render(<Account />)
-    fill('Sandi sekarang', 'lama-sekali')
-    fill('Sandi baru', 'baru-sekali')
-    fill('Ulangi sandi baru', 'baru-sekali')
+    openPw()
+    fill('Kata sandi sekarang', 'lama-sekali')
+    fill('Kata sandi baru', 'baru-sekali')
+    fill('Ulangi kata sandi baru', 'baru-sekali')
     submit()
-    expect(screen.queryByLabelText('Sandi sekarang')).toBeNull()
-    expect(useToastStore.getState().items.map((t) => t.message)).toEqual(['Password diganti'])
+    // form tetap terpasang (tool WebMCP) tetapi panel di tempatnya tertutup (hidden, bukan dialog modal) dan isiannya bersih
+    const old = screen.getByLabelText('Kata sandi sekarang', { selector: 'input' }) as HTMLInputElement
+    expect(old.closest('[hidden]')).not.toBeNull()
+    expect(old.value).toBe('')
+    expect(useToastStore.getState().items.map((t) => t.message)).toEqual(['Kata sandi diganti'])
   })
 
   it('gagal (sandi lama salah): form terbuka lagi, isian tetap, error di field lama, fokus ke sandi lama', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: false, message: 'Kata sandi sekarang salah' }), { status: 400, headers: { 'content-type': 'application/json' } })))
+    stubGlobal('fetch', jest.fn(async () => new Response(JSON.stringify({ ok: false, message: 'Kata sandi sekarang salah' }), { status: 400, headers: { 'content-type': 'application/json' } })))
     render(<Account />)
-    fill('Sandi sekarang', 'salah-banget')
-    fill('Sandi baru', 'baru-sekali')
-    fill('Ulangi sandi baru', 'baru-sekali')
+    openPw()
+    fill('Kata sandi sekarang', 'salah-banget')
+    fill('Kata sandi baru', 'baru-sekali')
+    fill('Ulangi kata sandi baru', 'baru-sekali')
     submit()
     await waitFor(() => expect(screen.getByText('Kata sandi sekarang salah')).toBeTruthy())
-    const old = screen.getByLabelText('Sandi sekarang') as HTMLInputElement
+    const old = screen.getByLabelText('Kata sandi sekarang') as HTMLInputElement
     expect(document.getElementById(old.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Kata sandi sekarang salah')
     expect(old.value).toBe('salah-banget')
-    expect((screen.getByLabelText('Sandi baru') as HTMLInputElement).value).toBe('baru-sekali')
+    expect((screen.getByLabelText('Kata sandi baru') as HTMLInputElement).value).toBe('baru-sekali')
     expect(old.getAttribute('aria-invalid')).toBe('true')
     await act(async () => {})
     expect(document.activeElement).toBe(old)
@@ -47,12 +54,13 @@ describe('Akun: ganti kata sandi optimistic', () => {
   it('menunggu server: baris diberi garis putus; gagal: toast Coba lagi mengirim ulang isian yang sama', async () => {
     let n = 0
     let release = () => {}
-    const fetchMock = vi.fn(() => { n++; return n === 1 ? new Promise<Response>((res) => { release = () => res(new Response(JSON.stringify({ ok: false, message: 'Server sibuk' }), { status: 500, headers: { 'content-type': 'application/json' } })) }) : new Promise<Response>(() => {}) })
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = jest.fn(() => { n++; return n === 1 ? new Promise<Response>((res) => { release = () => res(new Response(JSON.stringify({ ok: false, message: 'Server sibuk' }), { status: 500, headers: { 'content-type': 'application/json' } })) }) : new Promise<Response>(() => {}) })
+    stubGlobal('fetch', fetchMock)
     const { container } = render(<Account />)
-    fill('Sandi sekarang', 'lama-sekali')
-    fill('Sandi baru', 'baru-sekali')
-    fill('Ulangi sandi baru', 'baru-sekali')
+    openPw()
+    fill('Kata sandi sekarang', 'lama-sekali')
+    fill('Kata sandi baru', 'baru-sekali')
+    fill('Ulangi kata sandi baru', 'baru-sekali')
     submit()
     expect(container.querySelector('[data-pending="pending"]')).toBeTruthy()
     await act(async () => { release() })
@@ -65,13 +73,14 @@ describe('Akun: ganti kata sandi optimistic', () => {
   })
 
   it('ulangan tidak sama: tidak ada request, form tetap terbuka', () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = jest.fn()
+    stubGlobal('fetch', fetchMock)
     render(<Account />)
-    fill('Sandi baru', 'baru-sekali')
-    fill('Ulangi sandi baru', 'beda-sekali')
+    openPw()
+    fill('Kata sandi baru', 'baru-sekali')
+    fill('Ulangi kata sandi baru', 'beda-sekali')
     submit()
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Sandi sekarang')).toBeTruthy()
+    expect(screen.getByLabelText('Kata sandi sekarang')).toBeTruthy()
   })
 })

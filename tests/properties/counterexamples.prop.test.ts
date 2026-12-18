@@ -1,7 +1,7 @@
+import { stubGlobal } from '../helpers/jestCompat'
 // Contoh balasan terdokumentasi untuk docs/invariants.md (status CONTOH BALASAN).
 // Tiap `it.fails` menegaskan invarian seperti tertulis; tes ini lolos karena invarian GAGAL pada input di dalamnya.
 // Bila suatu saat kode diperbaiki, `it.fails` menjadi merah: ganti ke `it` dan perbarui status di dokumen.
-import { describe, expect, it, vi } from 'vitest'
 import fc from 'fast-check'
 import * as Y from 'yjs'
 import { attachValidator, makeWhoOf } from '../../server/validate'
@@ -9,10 +9,9 @@ import { fitsBuilding, floorShape, mPerDeg, open, polysOverlap, rectRing, ringIn
 import { cableGrid, routeOnGrid } from '../../src/cableRoute'
 import { stairIndex } from '../../src/stairs'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../../src/dataStore')
-const { maps, provider, undoManager, ydoc } = await import('../../src/collab')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../../src/dataStore')
+const { maps, provider, undoManager, ydoc } = require('../../src/collab')
 provider.synced = true
 provider.disconnect()
 

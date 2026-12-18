@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { Eye, EyeOff, Lock, Unlock } from '../../../icons'
-import { ToggleButton } from '@astryxdesign/core/ToggleButton'
+import { ToggleButton } from '../../../ui'
 import { TreeRow } from '../kit'
 import { ICONS } from './icons'
 import type { TNode } from './model'
@@ -16,15 +16,14 @@ export interface TreeProps {
 }
 
 const HINT_VIEW = 'Hanya berlaku di tampilanmu, tersimpan di browser ini'
-const quiet = 'group-hover/row:hidden group-focus-within/row:hidden'
 
 function Status({ n }: { n: TNode }) {
   if (!n.issue && !n.hidden && !n.locked) return null
   return (
-    <span className="flex shrink-0 items-center gap-1.5">
-      {n.issue && <span role="img" aria-label={n.issue === 'err' ? 'Ada masalah' : 'Ada saran'} className={`size-1.5 rounded-full ${n.issue === 'err' ? 'bg-(--color-error)' : 'bg-(--color-warning)'}`} />}
-      {n.hidden && <EyeOff aria-label="Disembunyikan" className={`size-3.5 text-(--color-muted) ${quiet}`} />}
-      {n.locked && <Lock aria-label="Terkunci" className={`size-3.5 text-(--color-muted) ${quiet}`} />}
+    <span className="flex shrink-0 items-center gap-2">
+      {n.issue && <span role="img" aria-label={n.issue === 'err' ? 'Ada masalah' : 'Ada saran'} className={n.issue === 'err' ? 'h-1.5 w-1.5 rounded-pill bg-error' : 'h-1.5 w-1.5 rounded-pill bg-warning'} />}
+      {n.hidden && <EyeOff aria-label="Disembunyikan" size={14} className="h-3.5 w-3.5 text-muted group-hover/row:hidden group-focus-within/row:hidden" />}
+      {n.locked && <Lock aria-label="Terkunci" size={14} className="h-3.5 w-3.5 text-muted group-hover/row:hidden group-focus-within/row:hidden" />}
     </span>
   )
 }
@@ -61,8 +60,8 @@ export function Tree({ label, nodes, selected, onActivate, onToggle, onEye, onLo
         const canLock = canEye || (n.kind === 'room' && n.cat !== undefined)
         const actions = onEye && onLock && canLock ? (
           <>
-            {canEye && <ToggleButton size="sm" className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" isIconOnly isPressed={!n.hidden} label={`Tampilkan ${n.label}`} tooltip={HINT_VIEW} icon={n.hidden ? <EyeOff aria-hidden className="size-4" /> : <Eye aria-hidden className="size-4" />} onPressedChange={() => onEye(n)} />}
-            <ToggleButton size="sm" className="pointer-coarse:min-h-11 pointer-coarse:min-w-11" isIconOnly isPressed={!!n.locked} label={`Kunci ${n.label}`} tooltip={n.kind === 'room' ? 'Kunci ruangan (L), ikut data' : HINT_VIEW} icon={n.locked ? <Lock aria-hidden className="size-4" /> : <Unlock aria-hidden className="size-4" />} onPressedChange={() => onLock(n)} />
+            {canEye && <ToggleButton size="sm" className="min-w-0 text-muted coarse:min-h-11 coarse:min-w-11" isIconOnly isPressed={!n.hidden} label={`Tampilkan ${n.label}`} tooltip={HINT_VIEW} icon={n.hidden ? <EyeOff aria-hidden size={16} /> : <Eye aria-hidden size={16} />} onPressedChange={() => onEye(n)} />}
+            <ToggleButton size="sm" className="min-w-0 text-muted coarse:min-h-11 coarse:min-w-11" isIconOnly isPressed={!!n.locked} label={`Kunci ${n.label}`} tooltip={n.kind === 'room' ? 'Kunci ruangan (L), ikut data' : HINT_VIEW} icon={n.locked ? <Lock aria-hidden size={16} /> : <Unlock aria-hidden size={16} />} onPressedChange={() => onLock(n)} />
           </>
         ) : undefined
         return (

@@ -1,6 +1,6 @@
 import type { Doc, Transaction, YMapEvent, YArrayEvent } from 'yjs'
 import { KINDS, RESTORE, SERVER, idOf, type Kind } from './kinds.ts'
-import { checkPin, expectedPinAuthor } from './pins.ts'
+import { checkPin, expectedPinAuthor, id, inRange, int, isObj, num, opt, pt, type V } from './pins.ts'
 
 // Validasi di server: setiap perubahan dari koneksi WebSocket diperiksa per entitas.
 // Entitas yang tidak valid dikembalikan ke nilai sebelumnya (atau dihapus bila baru), lalu dicatat di log riwayat.
@@ -9,16 +9,11 @@ import { checkPin, expectedPinAuthor } from './pins.ts'
 const MAX_ENTITIES: Record<Kind, number> = { buildings: 500, rooms: 50_000, devices: 20_000, links: 40_000, doors: 50_000, pins: 5_000, views: 500 }
 const MAX_JSON = 256 * 1024 // satu entitas (outline/denah besar masih muat)
 const MAX_PTS = 5000
+const MAX_LOG_X = 500 // teks satu entri log dari klien
+const MAX_LOG_ENTRY = 1024 // satu entri log dari klien (JSON)
 
-type V = unknown
-const isObj = (v: V): v is Record<string, V> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const num = (v: V) => typeof v === 'number' && Number.isFinite(v)
-const int = (v: V) => Number.isInteger(v) && Math.abs(v as number) <= 1000
 const str = (v: V, max = 200) => typeof v === 'string' && v.length <= max
-const id = (v: V) => typeof v === 'string' && v.length > 0 && v.length <= 80
-const pt = (v: V) => Array.isArray(v) && v.length >= 2 && v.length <= 3 && num(v[0]) && num(v[1]) && Math.abs(v[0] as number) <= 180 && Math.abs(v[1] as number) <= 90
 const pts = (v: V, min: number) => Array.isArray(v) && v.length >= min && v.length <= MAX_PTS && v.every(pt)
-const opt = (v: V, f: (x: V) => boolean) => v === undefined || v === null || f(v)
 const oneOf = (...xs: string[]) => (v: V) => typeof v === 'string' && xs.includes(v)
 const color = (v: V) => str(v, 32)
 
@@ -35,7 +30,6 @@ const quadOk = (c: V) => {
   const area = Math.abs(q.reduce((a, p, i) => a + p[0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * p[1], 0)) / 2
   return area > 1e-14 && !segCross(q[0], q[1], q[2], q[3]) && !segCross(q[1], q[2], q[3], q[0])
 }
-const inRange = (lo: number, hi: number) => (x: V) => num(x) && (x as number) >= lo && (x as number) <= hi
 
 const floor = (f: V) => isObj(f) && int(f.level) && str(f.name, 100) && opt(f.color, color) && opt(f.height, (h) => num(h) && (h as number) > 0 && (h as number) < 100) && opt(f.slabDb, inRange(0, 40)) && opt(f.outline, (o) => pts(o, 3)) &&
   opt(f.plan, (p) => isObj(p) && str(p.file, 64) && pt(p.center) && inRange(0.01, 100_000)(p.width) && inRange(1e-3, 1e3)(p.ratio) && inRange(-360, 360)(p.rot) && inRange(0, 1)(p.opacity) &&
@@ -52,7 +46,7 @@ const sectionState = (s: V) =>
 
 const CHECKS: Record<Kind, Check> = {
   buildings: (v) => first(
-    need(id(v.id) && str(v.name) && pt(v.center) && num(v.zoom) && pts(v.outline, 3) && opt(v.holes, (h) => Array.isArray(h) && h.length <= 100 && h.every((r) => pts(r, 3))) &&
+    need(id(v.id) && str(v.name) && pt(v.center) && inRange(1, 22)(v.zoom) && pts(v.outline, 3) && opt(v.holes, (h) => Array.isArray(h) && h.length <= 100 && h.every((r) => pts(r, 3))) &&
       Array.isArray(v.floors) && v.floors.length >= 1 && v.floors.length <= 200 && v.floors.every(floor) && opt(v.color, color) &&
       opt(v.facade, oneOf('auto', 'glass', 'none')) && opt(v.columns, oneOf('auto', 'corners', 'none')), 'gedung tidak valid'),
     need(!Array.isArray(v.floors) || new Set(v.floors.map((f) => (isObj(f) ? f.level : f))).size === v.floors.length, 'level lantai ganda')),
@@ -60,7 +54,7 @@ const CHECKS: Record<Kind, Check> = {
     const p = props(v), g = v.geometry as Record<string, V> | undefined
     return first(feature(v, 'Polygon'), placed(p),
       need(Array.isArray(g?.coordinates) && (g.coordinates as V[]).length >= 1 && (g.coordinates as V[]).length <= 100 && (g.coordinates as V[]).every((r) => pts(r, 4)), 'poligon tidak valid'),
-      need(oneOf('room', 'corridor', 'stair', 'void')(p.kind) && str(p.name) && opt(p.stair, id) && opt(p.seq, int) && opt(p.shape, oneOf('straight', 'landing', 'u')) && opt(p.code, (x) => str(x, 40)) && opt(p.use, (x) => str(x, 100)) && opt(p.capacity, num) && opt(p.color, color) && opt(p.wallMat, oneOf('drywall', 'brick', 'concrete', 'glass')) && opt(p.walls3d, (x) => typeof x === 'boolean'), 'properti ruangan tidak valid'))
+      need(oneOf('room', 'corridor', 'stair', 'void')(p.kind) && str(p.name) && opt(p.stair, id) && opt(p.seq, int) && opt(p.shape, oneOf('straight', 'landing', 'u')) && opt(p.code, (x) => str(x, 40)) && opt(p.use, (x) => str(x, 100)) && opt(p.capacity, inRange(0, 100_000)) && opt(p.color, color) && opt(p.wallMat, oneOf('drywall', 'brick', 'concrete', 'glass')) && opt(p.walls3d, (x) => typeof x === 'boolean'), 'properti ruangan tidak valid'))
   },
   devices: (v) => {
     const p = props(v), g = v.geometry as Record<string, V> | undefined
@@ -94,7 +88,14 @@ const CHECKS: Record<Kind, Check> = {
 // Relasi: entitas harus menunjuk ke gedung/perangkat/ruangan yang ada (dicek terhadap isi dokumen setelah transaksi)
 function relation(doc: Doc, kind: Kind, v: Record<string, V>, old?: V): string | null {
   const has = (k: Kind, key: V) => doc.getMap(k).has(String(key))
-  if (kind === 'views') return v.bid ? need(has('buildings', v.bid), 'gedung tampilan tidak ada') : null
+  if (kind === 'views') {
+    if (!v.bid) return null
+    const vb = doc.getMap('buildings').get(String(v.bid))
+    // lantai preset harus ada di gedungnya (audit S7); preset lama yang levelnya tidak berubah tetap boleh diedit (ganti nama)
+    const vo = isObj(old) && old.bid === v.bid && old.level === v.level
+    const lvOk = vo || !isObj(vb) || !Array.isArray(vb.floors) || vb.floors.some((f) => isObj(f) && f.level === v.level)
+    return first(need(has('buildings', v.bid), 'gedung tampilan tidak ada'), need(lvOk, 'lantai tampilan tidak ada di gedung'))
+  }
   if (kind === 'links') return first(need(has('devices', v.a) && has('devices', v.b), 'ujung kabel tidak ada'), need(String(v.a) !== String(v.b), 'kabel ke perangkat itu sendiri'))
   if (kind === 'buildings') {
     // unik + semuanya di [0, n) = tepat 0..n-1 (pigeonhole). Gedung lama yang belum kontigu (data/restore lama) tetap boleh diedit:
@@ -174,6 +175,12 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
   let logBad: string | null = null // pengirim yang menghapus / menyisipkan di tengah log
   let logTrim = false
   const MAX_LOG = 500, KEEP_LOG = 400 // dipangkas di sini (bukan oleh klien) supaya penghapusan dari klien bisa ditolak
+  // Entri log dari klien: objek kecil { t, u, x }. Teks klien terpanjang ("hapus perangkat "<nama 200>") jauh di bawah batas ini.
+  // Entri lain (bukan objek, x bukan teks, atau besar) ditolak seperti sisipan di tengah: log dipulihkan dari shadow.
+  const logEntryOk = (e: unknown) => {
+    if (!isObj(e) || !num(e.t) || typeof e.x !== 'string' || e.x.length > MAX_LOG_X) return false
+    try { return JSON.stringify(e).length <= MAX_LOG_ENTRY } catch { return false }
+  }
   const flush = () => {
     const fx = fixes, lf = logFix, pf = pinFix, bad = logBad, trim = logTrim
     fixes = []; logFix = []; pinFix = []; logBad = null; logTrim = false
@@ -256,7 +263,7 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
     let i = 0
     for (const d of delta) {
       if (d.retain) i += d.retain
-      else if (d.insert) for (const e of d.insert as { u: string }[]) { if (e?.u !== who.name) logFix.push({ idx: i, who: who.name }); i++ }
+      else if (d.insert) for (const e of d.insert as { u: string }[]) { if (!logEntryOk(e)) logBad ??= who.name; else if (e.u !== who.name) logFix.push({ idx: i, who: who.name }); i++ }
     }
     // sah = satu sisipan yang berakhir di ujung log, tanpa penghapusan (delta tidak memuat retain penutup, jadi bandingkan dengan panjang log)
     if (delta.some((d) => d.delete) || delta.filter((d) => d.insert).length > 1 || (delta.length && i !== logArr.length)) logBad ??= who.name

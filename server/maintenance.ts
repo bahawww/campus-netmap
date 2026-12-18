@@ -2,8 +2,10 @@ import type { ServerPlugin } from './host.ts'
 import { can, reqUser } from './auth.ts'
 import { audit } from './audit.ts'
 import { db } from './db.ts'
-import { body, json, onStatus, type Alarm } from './alarms.ts'
+import { onStatus, type Alarm } from './alarms.ts'
+import { body, json } from './http.ts'
 import { idempotent } from './idem.ts'
+import { addNotification } from './notifications.ts'
 import { readTopo } from './metrics/index.ts'
 import type { Topo } from './metrics/provider.ts'
 
@@ -87,6 +89,8 @@ export function maintenance(): ServerPlugin {
           const r = db.prepare('INSERT INTO maintenance (title, start, "end", scope, target, created_by, created) VALUES (?, ?, ?, ?, ?, ?, ?)')
             .run(w.title, w.start, w.end, w.scope, w.target, user!.name, now)
           audit(user, 'maintenance.buat', `#${r.lastInsertRowid} ${w.title}`, `${w.scope}${w.target ? ` ${w.target}` : ''}, ${new Date(w.start).toISOString()} – ${new Date(w.end).toISOString()}`)
+          const when = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: process.env.NETMAP_TZ || 'Asia/Jakarta' }).format(w.start)
+          addNotification({ kind: 'system', title: `Maintenance dijadwalkan: ${w.title}`, body: `Mulai ${when} · oleh ${user!.name}` }, now)
           return [200, db.prepare('SELECT * FROM maintenance WHERE id = ?').get(Number(r.lastInsertRowid))]
         })
       })

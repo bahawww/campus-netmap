@@ -1,8 +1,6 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { beforeAll, describe, expect, it } from 'vitest'
-
 // db.ts ikut terimpor: arahkan ke direktori sementara dulu
 let S: typeof import('../server/sla.ts')
 let db: typeof import('../server/db.ts').db
@@ -15,6 +13,8 @@ beforeAll(async () => {
   put.run('a', NOW_H, 10, 10, 10, 100); put.run('a', NOW_H - 5, 10, 5, 5, 100)
   put.run('b', NOW_H - 1, 30, 30, 30, 30)
   put.run('c', NOW_H - 24 * 10, 10, 0, 0, 0)
+  // d: 3 jam berurutan semua down tanpa kejadian status (H21), lalu satu jam sebagian
+  put.run('d', NOW_H - 10, 10, 0, 0, 0); put.run('d', NOW_H - 9, 10, 0, 0, 0); put.run('d', NOW_H - 8, 10, 0, 0, 0); put.run('d', NOW_H - 6, 10, 5, 5, 50)
   const ev = db.prepare('INSERT INTO status_events (t, id, name, status) VALUES (?, ?, ?, ?)')
   ev.run(NOW - 50 * H, 'a', 'A', 'down'); ev.run(NOW - 49 * H, 'a', 'A', 'up') // insiden 1 jam
   ev.run(NOW - 3 * H, 'a', 'A', 'down') // masih down: 3 jam sampai sekarang
@@ -47,6 +47,12 @@ describe('laporan SLA', () => {
     expect(c.incidents).toBe(0)
     expect(c.longestDown).toBe(NOW - rep.from)
     expect(S.slaReport(topo, 30, 'device', NOW, 99.5).rows.find((x) => x.id === 'c')!.uptime).toBe(0)
+  })
+  it('H21: mati terlama juga dihitung dari jam berurutan yang semua sampelnya down, walau tanpa kejadian status', () => {
+    const d = S.slaReport({ ...topo, devices: [...topo.devices, { id: 'd', name: 'D', building: 'g2' }] }, 7, 'device', NOW, 99.5).rows.find((x) => x.id === 'd')!
+    expect(d.uptime).toBe(12.5)
+    expect(d.incidents).toBe(0)
+    expect(d.longestDown).toBe(3 * H)
   })
   it('validasi parameter dan target', () => {
     expect(S.parseSlaQuery('')).toEqual({ days: 7, by: 'building' })

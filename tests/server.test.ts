@@ -2,7 +2,6 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import WebSocket from 'ws'
 import * as Y from 'yjs'
 import { WebsocketProvider } from 'y-websocket'
@@ -14,7 +13,7 @@ const dir = mkdtempSync(join(tmpdir(), 'netmap-test-'))
 let proc: ChildProcess
 
 const start = () => new Promise<void>((ok, bad) => {
-  proc = spawn(process.execPath, ['server/index.ts'], { env: { ...process.env, NETMAP_DATA: dir, PORT: String(PORT), HOST: '127.0.0.1', NETMAP_USER: 'admin', NETMAP_PASS: 'adminpass123', NETMAP_PROBE_TOKEN: 'probe-token-0123456789' }, stdio: ['ignore', 'pipe', 'pipe'] })
+  proc = spawn(process.execPath, ['server/index.ts'], { env: { ...process.env, NETMAP_DATA: dir, PORT: String(PORT), HOST: '127.0.0.1', NETMAP_USER: 'admin', NETMAP_PASS: 'adminpass123', NETMAP_PROBE_TOKEN: 'probe-token-0123456789', NETMAP_COLLAB_RECHECK_MS: '200' }, stdio: ['ignore', 'pipe', 'pipe'] })
   const t = setTimeout(() => bad(new Error('server tidak start')), 15_000)
   proc.stdout!.on('data', (d) => { if (String(d).includes('netmap: http')) { clearTimeout(t); ok() } })
   proc.stderr!.on('data', (d) => { if (!/ExperimentalWarning|trace-warnings|tolak/.test(String(d))) process.stderr.write(d) })
@@ -54,13 +53,13 @@ beforeAll(async () => {
 }, 30_000)
 afterAll(async () => { if (proc.exitCode === null) await stop(); rmSync(dir, { recursive: true, force: true }) })
 
-describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server nyata: >5 dtk saat suite paralel
+describe('server mandiri', () => { // scrypt login + server nyata: >5 dtk saat suite paralel
   it('auth: tanpa sesi ditolak, /api/me sesuai peran', async () => {
     expect((await fetch(`${BASE}/api/status`)).status).toBe(401)
     expect(await (await fetch(`${BASE}/api/me`, { headers: cookieOf(viewer) })).json()).toMatchObject({ username: 'vi', role: 'viewer' })
     expect(await login('ed', 'salah-salah')).toBeUndefined()
     expect((await fetch(`${BASE}/healthz`)).status).toBe(200)
-  })
+  }, 20_000)
 
   it('metrik: butuh login, sumber dummy, range divalidasi, ID dari peta', async () => {
     expect((await fetch(`${BASE}/api/metrics/summary`)).status).toBe(401)
@@ -72,7 +71,7 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     expect(devs).toHaveLength(s.total)
     expect((await fetch(`${BASE}/api/metrics/devices/${encodeURIComponent(devs[0].id)}`, { headers: cookieOf(viewer) })).status).toBe(200)
     expect((await fetch(`${BASE}/api/metrics/devices/tidak-ada`, { headers: cookieOf(viewer) })).status).toBe(404)
-  })
+  }, 20_000)
 
   it('logout menutup socket /collab yang sedang terbuka dan mencabut sesi', async () => {
     const sid = (await login('ed', 'password123'))!
@@ -84,12 +83,29 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     await Promise.race([closed, wait(3000).then(() => { throw new Error('socket tidak ditutup') })])
     c.provider.destroy()
     expect((await fetch(`${BASE}/api/status`, { headers: cookieOf(sid) })).status).toBe(401)
-  })
+  }, 20_000)
+
+  it('sesi kedaluwarsa (tanpa logout) menutup socket /collab dalam satu putaran cek ulang (audit S5)', async () => {
+    expect((await usersPost(admin, { op: 'add', username: 'kedaluwarsa', name: 'Exp', role: 'editor', pass: 'password123' })).status).toBe(200)
+    const sid = (await login('kedaluwarsa', 'password123'))!
+    const c = connect(sid)
+    await c.synced
+    const closed = new Promise<void>((ok) => c.provider.on('connection-close', (e: { code?: number } | null) => { if (e?.code === 4401) ok() }))
+    await wait(500)
+    expect(c.provider.wsconnected).toBe(true) // sesi masih sah: tetap tersambung melewati beberapa cek ulang
+    const { DatabaseSync } = await import('node:sqlite')
+    const sq = new DatabaseSync(join(dir, 'netmap.db'))
+    sq.prepare("UPDATE sessions SET expires = 0 WHERE user_id = (SELECT id FROM users WHERE username = 'kedaluwarsa')").run()
+    sq.close()
+    await Promise.race([closed, wait(3000).then(() => { throw new Error('socket tidak ditutup setelah sesi kedaluwarsa') })])
+    c.provider.destroy()
+    expect((await usersPost(admin, { op: 'delete', id: await idOf('kedaluwarsa') })).status).toBe(200)
+  }, 20_000)
 
   it('POST dari origin lain ditolak', async () => {
     const r = await fetch(`${BASE}/api/versions`, { method: 'POST', headers: { origin: 'http://evil.example', ...cookieOf(admin) }, body: '{}' })
     expect(r.status).toBe(403)
-  })
+  }, 20_000)
 
   it('admin: hapus pengguna, sesinya ikut hilang; akun sendiri tidak bisa dihapus', async () => {
     expect((await usersPost(admin, { op: 'add', username: 'tmp', name: 'Tmp', role: 'editor', pass: 'password123' })).status).toBe(200)
@@ -104,7 +120,7 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     expect((await fetch(`${BASE}/api/status`, { headers: cookieOf(tmp) })).status).toBe(401)
     expect(await login('tmp', 'password123')).toBeUndefined()
     expect(await idOf('tmp')).toBeNaN()
-  })
+  }, 20_000)
 
   it('/api/users: hanya admin, daftar tanpa hash, semua op lewat adminAction, aturan lastAdmin tetap', async () => {
     expect((await fetch(`${BASE}/api/users`, { headers: cookieOf(editor) })).status).toBe(403)
@@ -135,7 +151,7 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     expect(await (await usersPost(admin, { op: 'role', id: adminId, role: 'viewer' })).json()).toEqual({ ok: false, message: 'Harus ada minimal satu admin aktif' })
     expect((await usersPost(admin, { op: 'disable', id: adminId })).status).toBe(400)
     expect((await usersPost(admin, { op: 'delete', id: adminId })).status).toBe(400)
-  })
+  }, 20_000)
 
   it('/api/account/password: sandi lama salah 400, sukses mencabut sesi; /admin & /account diarahkan ke SPA', async () => {
     expect(await (await usersPost(admin, { op: 'add', username: 'w6pw', name: 'Uji Sandi', role: 'viewer', pass: 'password123' })).json()).toMatchObject({ ok: true })
@@ -158,7 +174,17 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
       expect(r.headers.get('location')).toBe(to)
     }
     expect((await usersPost(admin, { op: 'delete', id: await idOf('w6pw') })).status).toBe(200)
-  })
+  }, 20_000)
+
+  it('/api/account/password: tebakan sandi lama dibatasi 10 per 15 menit per akun', async () => {
+    expect(await (await usersPost(admin, { op: 'add', username: 'w6rl', name: 'Uji Batas', role: 'viewer', pass: 'password123' })).json()).toMatchObject({ ok: true })
+    const sid = (await login('w6rl', 'password123'))!
+    const change = (old: string) => fetch(`${BASE}/api/account/password`, { method: 'POST', headers: { ...H, ...cookieOf(sid), 'content-type': 'application/json' }, body: JSON.stringify({ old, pass: 'sandibaru123' }) })
+    for (let i = 0; i < 10; i++) expect((await change(`salah-${i}`)).status).toBe(400)
+    expect((await change('salah-lagi')).status).toBe(429)
+    expect((await change('password123')).status).toBe(429) // sandi benar pun ditahan selama jendela berjalan
+    expect((await usersPost(admin, { op: 'delete', id: await idOf('w6rl') })).status).toBe(200)
+  }, 20_000)
 
   it('izin API per peran', async () => {
     const post = (sid: string, path: string, body: unknown) => fetch(`${BASE}${path}`, { method: 'POST', headers: { ...H, ...cookieOf(sid) }, body: JSON.stringify(body) })
@@ -166,7 +192,7 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     expect((await post(editor, '/api/versions', { label: 'x' })).status).toBe(200)
     expect((await post(editor, '/api/versions/restore', { id: '1' })).status).toBe(403)
     expect((await fetch(`${BASE}/api/users`, { headers: cookieOf(editor) })).status).toBe(403)
-  })
+  }, 20_000)
 
   it('snapshot versi (GET /api/versions/:id/data): butuh login, hanya-baca, id ketat, tidak ubah Y.Doc live', async () => {
     const saved = await (await fetch(`${BASE}/api/versions`, { method: 'POST', headers: { ...H, ...cookieOf(editor) }, body: JSON.stringify({ label: 'v-diff-test' }) })).json() as { id: string }
@@ -200,7 +226,7 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     // Live Y.Doc TIDAK berubah akibat membaca snapshot lama
     const afterLive = await exportNow(admin)
     expect(afterLive.devices[devId].properties.name).toBe('Sesudah Snapshot')
-  })
+  }, 20_000)
 
   it('editor: edit valid tersimpan, edit rusak dikembalikan, nama log dari sesi', async () => {
     const c = connect(editor)
@@ -219,7 +245,7 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     expect(s.devices.rusak).toBeUndefined()
     expect(s.log.find((l) => l.x === 'palsu')?.u).toBe('Nama ed')
     expect(s.log.some((l) => l.u === 'server' && l.x.includes('menolak'))).toBe(true)
-  })
+  }, 20_000)
 
   it('editor: hapus perangkat berkabel dan hapus log dikembalikan', async () => {
     const c = connect(editor)
@@ -232,7 +258,7 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     const s = await exportNow(admin)
     expect(s.devices[l.a]).toBeDefined()
     expect(s.log.length).toBeGreaterThanOrEqual(logLen)
-  })
+  }, 20_000)
 
   it('viewer: perubahan tidak sampai ke server', async () => {
     const c = connect(viewer)
@@ -246,7 +272,7 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     const s = await exportNow(admin)
     expect(s.devices[id].properties.name).not.toBe('Diubah viewer')
     expect(Object.keys(s.devices).length).toBe(Object.keys(devs.toJSON()).length + 1)
-  })
+  }, 20_000)
 
   it('kill -9 lalu start ulang: data dan sesi tetap', async () => {
     const before = await exportNow(admin)
@@ -276,7 +302,7 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     expect(n.devices[t.targets[1].id]).toMatchObject({ up24: 1, rtt24: 1.5 })
     expect(n.devices[t.targets[0].id].up24).toBe(0)
     expect((await fetch(`${BASE}/api/nms`)).status).toBe(401)
-  })
+  }, 20_000)
 
   it('alarm: probe DOWN membuka, viewer ditolak ack, editor ack dari sesi, UP menutup', async () => {
     const auth = { authorization: 'Bearer probe-token-0123456789', 'content-type': 'application/json' }
@@ -301,7 +327,7 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     await report(true)
     expect((await list('state=resolved')).find((x) => x.id === a.id)).toMatchObject({ state: 'resolved' })
     expect((await list('state=open,ack')).some((x) => x.device === id)).toBe(false)
-  })
+  }, 20_000)
 
   it('audit: login gagal tanpa sandi, aksi tercatat, hanya admin yang boleh baca', async () => {
     expect(await login('ed', 'RahasiaSalah-xyz')).toBeUndefined()
@@ -326,7 +352,7 @@ describe('server mandiri', { timeout: 20_000 }, () => { // scrypt login + server
     const u = await (await get(admin, '/users')).json() as { users: { username: string; last: number | null }[]; failed: number }
     expect(u.users.map((x) => x.username).sort()).toEqual(['admin', 'ed', 'vi'])
     expect(u.failed).toBeGreaterThanOrEqual(2)
-  })
+  }, 20_000)
 
   it('login gagal berulang dibatasi', async () => {
     const codes = await Promise.all(Array.from({ length: 11 }, () => fetch(`${BASE}/login`, { method: 'POST', headers: { ...H, 'content-type': 'application/x-www-form-urlencoded' }, body: 'user=vi&pass=salah', redirect: 'manual' }).then((r) => r.status)))

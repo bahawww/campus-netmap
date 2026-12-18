@@ -1,8 +1,7 @@
 import type { MouseEvent } from 'react'
-import { Tooltip } from '@astryxdesign/core/Tooltip'
-import { Kbd } from '@astryxdesign/core/Kbd'
+import { Tooltip, Kbd } from '../../../ui'
 import type { Icon } from '../../../icons'
-import { cx } from '../../../ui'
+import { cn } from '../../../ui/cn'
 
 export interface ToolButtonProps {
   icon: Icon
@@ -30,15 +29,16 @@ export function ToolButton({ icon: Ic, label, kbd, active = false, hasVariants, 
         aria-keyshortcuts={kbd}
         disabled={disabled}
         onClick={onClick}
-        className={cx(
-          'relative grid shrink-0 cursor-pointer place-items-center rounded-ctl transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-accent) disabled:cursor-default disabled:opacity-35 pointer-coarse:size-11',
-          mobile ? 'size-11 snap-start' : 'size-[42px]',
-          active ? 'bg-(--color-accent-fill) text-(--color-on-fill)' : 'text-(--color-muted) enabled:hover:bg-(--color-surface) enabled:hover:text-(--color-fg)',
+        className={cn(
+          'relative grid shrink-0 cursor-pointer place-items-center rounded-pill disabled:cursor-default disabled:opacity-35',
+          'transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+          mobile ? 'h-11 w-11 snap-start' : 'h-10.5 w-10.5 coarse:h-11 coarse:w-11',
+          active ? 'bg-accent-fill text-on-fill' : 'text-muted enabled:hover:bg-surface enabled:hover:text-fg',
         )}
       >
-        <Ic className="size-5" aria-hidden />
-        {showKbd && <span aria-hidden className={cx('absolute right-[3px] bottom-[2px] font-mono leading-none', active ? 'text-(--color-on-fill)/80' : 'text-(--color-subtle)')} style={{ fontSize: 9 }}>{kbd}</span>}
-        {hasVariants && <span aria-hidden className="absolute top-[3px] right-[3px] border-[3px] border-transparent border-t-current border-r-current opacity-55" />}
+        <Ic className="w-5 h-5" aria-hidden />
+        {showKbd && <span aria-hidden className={cn('absolute right-0.75 bottom-0.5 font-mono text-micro leading-none', active ? 'text-on-fill/80' : 'text-subtle')}>{kbd}</span>}
+        {hasVariants && <span aria-hidden className="absolute top-0.75 right-0.75 border-3 border-transparent border-t-current border-r-current opacity-55" />}
       </button>
   )
   // sentuh: tanpa tooltip hover (di iOS tertinggal menempel setelah diketuk); nama tetap lewat aria-label

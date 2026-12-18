@@ -4,7 +4,7 @@ import { angleDeg, areaM2, bbox, center, mPerDeg, open, rotatePt, scaleAround, s
 import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
 import { categoryOf, isPickable, useEditorLayers } from '../editorLayers'
-import { handle } from '../ui'
+import { cn } from '../ui/cn'
 import { devicePt, flushFrame, justDragged, markDragEnd, mods, onFrame, othersBoxes, snapMove, snapPoint, useEditor, useEditorStable } from '../editorStore'
 import { beginDragUndo, deltaLabel, dragUndoOpen, endDragUndo, pushEdge, pushOffset, spaceSnap } from '../dragAssist'
 import { unit } from '../format'
@@ -17,6 +17,17 @@ let rot: { pivot: Pt; last: number; total: number; applied: number } | null = nu
 // Seret badan (mover): titik tengah saat mulai, untuk Δ total. Dorong dinding: bentuk saat mulai + indeks sisi.
 let moveFrom: Pt | null = null
 let push: { pts: Pt[]; i: number } | null = null
+// Pegangan edit di atas peta (Marker): area sentuh diperbesar lewat ::after, layar sentuh lebih besar lagi.
+const HANDLE = 'relative touch-none after:absolute after:-inset-2 after:rounded-pill coarse:after:-inset-4'
+const HANDLE_HOVER = 'hover:scale-125'
+const RING = 'ring-1 ring-border-strong'
+const VERTEX = 'h-3.5 w-3.5 cursor-grab rounded-pill border-2 border-sig-select bg-bg'
+const MID = 'h-2.5 w-2.5 cursor-copy rounded-pill bg-sig-select/35'
+const RESIZE = 'h-3.5 w-3.5 cursor-nwse-resize border-2 border-bg bg-sig-select'
+const ROTATE = 'h-4.5 w-4.5 cursor-grab rounded-pill border-2 border-bg bg-fg'
+const MOVE = 'h-6 w-6 cursor-move rounded-pill border-2 border-bg bg-sig-select/60'
+const DEV = 'h-6.5 w-6.5 cursor-move rounded-pill border-3 border-sig-select bg-sig-select/20'
+
 // Seret handle sedang berjalan. Handle bisa hilang di tengah seretan (pilihan/alat berubah) tanpa dragend: kurung undo ditutup di sini.
 let handleDrag = false
 const begin = () => { handleDrag = true; beginDragUndo() }
@@ -82,14 +93,14 @@ export default function EditorLayer() {
     const [a, b] = f.geometry.coordinates
     return (
       <Marker key={f.properties.id} longitude={(a[0] + b[0]) / 2} latitude={(a[1] + b[1]) / 2} {...drag} onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; frame(() => moveDoor(f.properties.id, q)) }}>
-        <div className={handle.dev} title="Seret: geser pintu di sepanjang sisi ruangan" />
+        <div className={cn(HANDLE, HANDLE_HOVER, DEV)} title="Seret: geser pintu di sepanjang sisi ruangan" />
       </Marker>
     )
   })
   const devMarkers = selDev.map((f) => (
     <Marker key={f.properties.id} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} {...drag}
       onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; frame(() => { const s = devicePt(q, map.getZoom(), [f.properties.id]); setGuides(s.guides); setSnap(s.label, null); moveDevices([[f.properties.id, s.p]]) }) }}>
-      <div className={handle.dev} title={`Seret: pindah ${f.properties.name}`} />
+      <div className={cn(HANDLE, HANDLE_HOVER, DEV)} title={`Seret: pindah ${f.properties.name}`} />
     </Marker>
   ))
   if (!items.length) return <>{devMarkers}{doorMarkers}</>
@@ -126,7 +137,7 @@ export default function EditorLayer() {
   const mover = (
     // Digambar sedikit di bawah titik tengah supaya tidak menutupi nama & ukuran ruangan (posisi geser tetap titik tengah)
     <Marker longitude={c[0]} latitude={c[1]} offset={bmode ? [0, 0] : [0, 30]} {...drag} onDragStart={() => { moveFrom = c; begin() }} onDrag={(e) => { const { lng, lat } = e.lngLat; frame(() => move(lng, lat)) }}>
-      <div className={handle.move} title="Seret: geser" />
+      <div className={cn(HANDLE, HANDLE_HOVER, RING, MOVE)} title="Seret: geser" />
     </Marker>
   )
 
@@ -199,13 +210,13 @@ export default function EditorLayer() {
       onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat], sh = mods.shift; frame(() => rotate(q, sh)) }}
       onDragStart={() => { rot = null; begin() }}
       onDragEnd={() => { flushFrame(); endDragUndo(); handleDrag = false; rot = null; markDragEnd() }}>
-      <div data-nograb className={handle.rotate} title="Seret: putar bebas (tahan Shift: kelipatan 15°)" />
+      <div data-nograb className={cn(HANDLE, HANDLE_HOVER, ROTATE)} title="Seret: putar bebas (tahan Shift: kelipatan 15°)" />
     </Marker>
   )
 
   const resizers = CORNERS.map((k, i) => (
     <Marker key={`c${i}`} longitude={b[k.x]} latitude={b[k.y]} offset={k.off} {...drag} onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; frame(() => resize(i, q)) }}>
-      <div data-nograb className={handle.resize} title="Seret: ubah ukuran" />
+      <div data-nograb className={cn(HANDLE, HANDLE_HOVER, RING, RESIZE)} title="Seret: ubah ukuran" />
     </Marker>
   ))
   if (items.length > 1) return <>{resizers}{rotator}{mover}{devMarkers}{doorMarkers}</>
@@ -242,7 +253,7 @@ export default function EditorLayer() {
             onDragStart={() => { push = { pts, i }; begin() }}
             onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; frame(() => pushTo(q)) }}
             onDragEnd={() => { drag.onDragEnd(); push = null }}>
-            <div data-nograb className={handle.mid} title="Klik: tambah titik. Seret: dorong dinding" />
+            <div data-nograb className={cn(HANDLE, RING, MID)} title="Klik: tambah titik. Seret: dorong dinding" />
           </Marker>
         )
       })}
@@ -256,7 +267,7 @@ export default function EditorLayer() {
             apply([[id, pts.map((r, j) => (j === i ? s.p : r))]])
           })
         }}>
-          <div data-nograb className={handle.vertex} title="Seret: ubah bentuk. Klik dua kali: hapus titik" onClick={(e) => {
+          <div data-nograb className={cn(HANDLE, HANDLE_HOVER, RING, VERTEX)} title="Seret: ubah bentuk. Klik dua kali: hapus titik" onClick={(e) => {
             if (!touchOnly() || justDragged() || !twiceTapped(`${id}:${i}`)) return
             e.stopPropagation()
             if (pts.length > 3) apply([[id, pts.filter((_, j) => j !== i)]])

@@ -36,9 +36,22 @@ const MIGRATIONS = [
    CREATE INDEX audit_t ON audit (t);`,
   // Idempotency-Key (server/idem.ts): respons 2xx POST, dibuang setelah 10 menit
   `CREATE TABLE idem (k TEXT PRIMARY KEY, t INTEGER NOT NULL, status INTEGER NOT NULL, body TEXT NOT NULL);`,
+  // Notifikasi (server/notifications.ts): user NULL = semua orang; dibaca/tunda per pengguna. Alarm yang sudah aktif ikut diisi.
+  `CREATE TABLE notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('alarm','mention','system')),
+     title TEXT NOT NULL, body TEXT, device TEXT, alarm_id INTEGER, user TEXT);
+   CREATE INDEX notifications_t ON notifications (t);
+   CREATE TABLE notification_reads (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     notification_id INTEGER NOT NULL REFERENCES notifications(id) ON DELETE CASCADE, read_at INTEGER, snooze_until INTEGER, PRIMARY KEY (user_id, notification_id));
+   INSERT INTO notifications (t, kind, title, device, alarm_id) SELECT opened, 'alarm', name || ' mati', device, id FROM alarms WHERE state IN ('open','ack');`,
+  // Syslog perangkat (server/logs.ts), 30 hari / 100 ribu baris
+  `CREATE TABLE logs (id INTEGER PRIMARY KEY AUTOINCREMENT, t INTEGER NOT NULL, device TEXT, host TEXT NOT NULL, ip TEXT NOT NULL,
+     level TEXT NOT NULL CHECK (level IN ('error','warning','info')), program TEXT NOT NULL, message TEXT NOT NULL);
+   CREATE INDEX logs_t ON logs (t);`,
+  // Fitur syslog dihapus: buang tabel logs bila ada
+  `DROP TABLE IF EXISTS logs;`,
 ]
 
-// Satu koneksi per proses, juga saat Vite me-restart server (modul config dimuat ulang, globalThis tetap)
+// Satu koneksi per proses, juga saat modul server dimuat ulang (globalThis tetap)
 const g = globalThis as { netmapDb?: DatabaseSync }
 export const db: DatabaseSync = g.netmapDb ??= open()
 

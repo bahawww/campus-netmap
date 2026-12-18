@@ -48,7 +48,7 @@ export function useEditorShortcuts() {
       if (!s0.draft.length && focusHop(e, s0.selectedIds.length > 0)) { e.preventDefault(); return }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return
       if (e.target instanceof Element && e.target.closest('[role=menu]')) return // menu klik-kanan menangani tombolnya sendiri
-      // Kontrol Astryx (grup segmen, tab, pemilih terbuka) memakai panah/Esc sendiri; kunci ini mencegah tombol itu ikut mengubah editor
+      // Kontrol UI (grup segmen, tab, pemilih terbuka) memakai panah/Esc sendiri; kunci ini mencegah tombol itu ikut mengubah editor
       if (e.target instanceof Element && e.target.closest('[role=radiogroup],[role=tablist],[role=listbox],[role=combobox][aria-expanded=true],[aria-haspopup][aria-expanded=true]')) return
       const s = useEditor.getState()
       const mod = e.ctrlKey || e.metaKey
@@ -76,7 +76,7 @@ export function useEditorShortcuts() {
       // Tab diambil alih hanya di kanvas peta dengan pilihan; dari body/panel, atau kanvas tanpa pilihan (Esc dulu), fokus tetap pindah supaya pengguna keyboard tidak terjebak
       else if (e.key === 'Tab' && !mod && !bm && s.selectedIds.length && e.target instanceof HTMLElement && e.target.classList.contains('maplibregl-canvas')) { e.preventDefault(); s.selectNext(e.shiftKey ? -1 : 1) }
       else if (e.key === 'Escape') { if (s.help) s.setHelp(false); else if (s.draft.length) s.cancelDraft(); else if (s.tool !== 'select') s.setTool('select'); else s.select([]) }
-      else if (e.key === 'Enter' && (s.tool === 'poly' || s.tool === 'bpoly')) s.finishPoly()
+      else if (e.key === 'Enter' && (s.tool === 'poly' || s.tool === 'bpoly' || (s.tool === 'stair' && s.draft.length === 1))) s.finishPoly()
       else if (e.key === 'Backspace' && s.draft.length) s.popDraft()
       else if ((e.key === 'Delete' || e.key === 'Backspace') && s.selectedIds.length) s.deleteSelected()
       else if (e.key.startsWith('Arrow') && s.selectedIds.length) {

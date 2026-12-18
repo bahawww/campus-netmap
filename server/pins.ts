@@ -1,13 +1,13 @@
 // Validasi skema entitas pin isu spasial (Y.Map `pins`). Dipisah agar server/validate.ts hanya kait tipis.
-type V = unknown
-const isObj = (v: V): v is Record<string, V> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const num = (v: V) => typeof v === 'number' && Number.isFinite(v)
-const int = (v: V) => Number.isInteger(v) && Math.abs(v as number) <= 1000
+export type V = unknown
+export const isObj = (v: V): v is Record<string, V> => typeof v === 'object' && v !== null && !Array.isArray(v)
+export const num = (v: V) => typeof v === 'number' && Number.isFinite(v)
+export const int = (v: V) => Number.isInteger(v) && Math.abs(v as number) <= 1000
 const str = (v: V, max: number) => typeof v === 'string' && v.length <= max
-const id = (v: V) => typeof v === 'string' && v.length > 0 && v.length <= 80
-const pt = (v: V) => Array.isArray(v) && v.length >= 2 && v.length <= 3 && num(v[0]) && num(v[1]) && Math.abs(v[0] as number) <= 180 && Math.abs(v[1] as number) <= 90
-const opt = (v: V, f: (x: V) => boolean) => v === undefined || v === null || f(v)
-const inRange = (lo: number, hi: number) => (x: V) => num(x) && (x as number) >= lo && (x as number) <= hi
+export const id = (v: V) => typeof v === 'string' && v.length > 0 && v.length <= 80
+export const pt = (v: V) => Array.isArray(v) && (v.length === 2 || (v.length === 3 && num(v[2]))) && num(v[0]) && num(v[1]) && Math.abs(v[0] as number) <= 180 && Math.abs(v[1] as number) <= 90 // elemen ke-3 (ketinggian) opsional, wajib angka
+export const opt = (v: V, f: (x: V) => boolean) => v === undefined || v === null || f(v)
+export const inRange = (lo: number, hi: number) => (x: V) => num(x) && (x as number) >= lo && (x as number) <= hi
 
 export const PIN_TITLE_MAX = 120
 export const PIN_NOTE_MAX = 1000

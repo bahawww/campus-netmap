@@ -1,7 +1,7 @@
 import type { Building, ColumnMode, DeviceProps, Doors, RoomProps, Rooms } from '../types'
-import { center, close, distM, floorShape, mPerDeg, open, pointInRing, rectAround, ringNearRingM, stairRails, subtractPolys, type Pt } from '../geo'
+import { center, close, distM, floorShape, mPerDeg, open, pointInRing, polysOverlap, rectAround, ringNearRingM, subtractPolys, type Pt } from '../geo'
 import { elevation, floorH, riseBetween } from '../links'
-import { stairInfo, stairParts, stairSpec, type StairInfo } from '../stairs'
+import { stairFootprint, stairGeo, stairInfo, type StairInfo } from '../stairs'
 
 // Tampilan 3D per lantai (kopong): pelat berlubang (void + halaman dalam), dinding ruangan (padat & kaca), kusen pintu, kolom struktur, fasad kaca, dan atap+parapet
 export const SLAB_H = 0.3 // m tebal pelat lantai
@@ -23,13 +23,12 @@ const COL_MIN_EDGE = 3.0 // m panjang sisi minimal di sudut luar agar takik keci
 const FACADE_T = 0.04
 const MIN_FACADE_SEG = 2.8 // m panjang minimal segmen fasad kaca eksterior
 
-export type StoreyKind = 'slab' | 'wall' | 'glassWall' | 'mass' | 'cap' | 'step' | 'door' | 'roof' | 'column' | 'facade'
+export type StoreyKind = 'slab' | 'wall' | 'glassWall' | 'mass' | 'cap' | 'step' | 'rail' | 'door' | 'roof' | 'column' | 'facade'
 // Untuk animasi slider, style memakai z0/off/offTop/fh:
 //   base = z0*f + off,  top = z0*f + offTop + fh*f  (f = explodeFactor(k), lihat twin3d.ts)
 export interface StoreyFeature { type: 'Feature'; properties: { id: string; level: number; kind: StoreyKind; z0: number; off: number; offTop: number; fh: number; odd?: boolean; edgeRings?: number }; geometry: GeoJSON.Polygon }
 const RIM_T = 0.7 // m: lebar bingkai tutup atap massing
 export const CAP_H = 0.9, CAP_UP = 0.3 // m: tutup atap massing (pembawa status kesehatan gedung) menjorok CAP_UP di atas atap supaya tidak z-fight
-export const STEP_CLEAR = 0.04 // m celah anak tangga teratas di bawah muka atas pelat lantai di atasnya
 const STEP_MAX = 40 // batas kotak per lajur agar render 3D tetap ringan
 const RAMP_SLICES_SINGLE = 8, RAMP_SLICES_SPLIT = 3 // landai dibatasi ≤ 8 irisan per tangga
 const lerpPt = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
@@ -141,39 +140,92 @@ export function doorFeatures(
   return out
 }
 
-// Anak tangga 3D dari lantai L ke `above`.
-// Derivasi terhadap TOP_EXPR = z0·f + offTop + fh·f: pelat atas berakhir di (z0 + totalRise)·f + SLAB_H.
-// Dengan off = SLAB_H, offTop = SLAB_H − STEP_CLEAR, dan fh = tinggi anak tangga (0..totalRise],
-// puncak anak tangga terakhir (fh = totalRise) = (z0 + totalRise)·f + SLAB_H − STEP_CLEAR: selalu STEP_CLEAR di bawah atas pelat atas di semua nilai f.
+// Tangga 3D sungguhan (beton) dari lantai L ke `above`, dari tata letak stairGeo (server/stairCalc.ts).
+// Tinggi relatif muka atas pelat L (= elevation(L)·f + SLAB_H). Bagian dengan alas hb dan puncak ht dikodekan
+//   z0 = elevation(L) + hb, off = offTop = SLAB_H, fh = ht − hb
+// → alas = (elevation(L) + hb)·f + SLAB_H, puncak = (elevation(L) + ht)·f + SLAB_H: alas DAN puncak ikut faktor terurai f,
+// sehingga injakan terakhir + tanjakan terakhir tepat sampai muka atas pelat lantai atas di semua f.
+// - injakan: prisma per injakan, puncak zA + j·r, alas zA + (j−1)·r − WAIST (pelat miring bertangga di bawahnya)
+// - bordes antara: pelat LANDING_T; sisa jejak rata lantai atas (top): pelat setebal & sejajar pelat lantai atas (mengisi lubangnya)
+// - pagar: panel tipis RAIL_T di sisi lajur yang terbuka, dari alas injakan sampai puncak injakan + RAIL_H
+const WAIST = 0.12 // m tebal pelat miring di bawah gigi tangga
+const LANDING_T = 0.15 // m tebal bordes antara
+export const RAIL_H = 0.9 // m tinggi pagar di atas puncak injakan / bordes
+const RAIL_T = 0.05 // m tebal panel pagar
+const RAIL_IN = 0.01 // m: pagar sedikit masuk dari tepi & dari alas supaya mukanya tidak berimpit (z-fight) dengan muka injakan
+type StairPart = { t0: number; t1: number; w0: number; w1: number; hb: number; ht: number }
 function stairStepFeatures(bid: string, r: Rooms['features'][number], it: StairInfo | undefined): StoreyFeature[] {
   const L = r.properties.level
   if (L < 0 || it?.above === undefined) return []
-  const totalRise = riseBetween(bid, it.above, L)
-  if (totalRise <= 0) return []
-  const ring = open(r.geometry.coordinates[0])
+  const rise = riseBetween(bid, it.above, L)
+  if (!(rise > 0)) return []
+  if (it.absorbed) return [] // potongan yang dirakit ke tangga lain (server/stairMerge.ts): digambar oleh tangga itu
+  const { ring, p: sp, well } = stairFootprint(r, it) // jejak semu bila lajur + bordes digambar terpisah
   if (ring.length < 3) return []
-  const sp = stairSpec(r.properties, r.geometry.coordinates[0], it)
-  if (!sp) return []
-  const parts = stairParts(ring, r.properties)
-  const flights = parts.filter((q) => !q.flat).length
-  const z0 = elevation(bid, L), half = totalRise / 2, offTop = SLAB_H - STEP_CLEAR
+  const g = stairGeo(ring, sp, rise, well), lay = g.layout
+  const zL = elevation(bid, L), ground = it.below === undefined
+  const dw = (m: number) => m / lay.widthM, dt = (m: number) => m / lay.lenM
   const out: StoreyFeature[] = []
-  let fi = 0
-  for (const q of parts) {
-    if (q.flat) {
-      out.push({ type: 'Feature', properties: { id: bid, level: L, kind: 'step', z0, off: SLAB_H, offTop, fh: half, odd: false }, geometry: { type: 'Polygon', coordinates: [close(q.pts)] } })
+  const quad = (q: Pick<StairPart, 't0' | 't1' | 'w0' | 'w1'>): GeoJSON.Polygon => ({ type: 'Polygon', coordinates: [close([g.P(q.t0, q.w0), g.P(q.t1, q.w0), g.P(q.t1, q.w1), g.P(q.t0, q.w1)])] })
+  const push = (kind: 'step' | 'rail', q: StairPart, odd?: boolean) => {
+    const hb = ground ? Math.max(q.hb, 0) : q.hb
+    if (q.ht - hb <= 1e-6) return
+    out.push({ type: 'Feature', properties: { id: bid, level: L, kind, z0: zL + hb, off: SLAB_H, offTop: SLAB_H, fh: q.ht - hb, ...(odd === undefined ? {} : { odd }) }, geometry: quad(q) })
+  }
+  // panel pagar sepanjang [t0, t1] di sisi w (masuk ke arah `into` = +1 / −1)
+  const railW = (w: number, into: 1 | -1): [number, number] => {
+    const a = w + into * dw(RAIL_IN), b = w + into * dw(RAIL_IN + RAIL_T)
+    return into > 0 ? [a, b] : [b, a]
+  }
+  const rail = (q: StairPart, ws: [number, number]) => push('rail', { ...q, w0: ws[0], w1: ws[1], hb: q.hb + RAIL_IN, ht: q.ht + RAIL_H })
+  const u = lay.shape === 'u'
+  for (const { f } of g.flights) {
+    const parts: StairPart[] = []
+    const lo = Math.min(f.w0, f.w1), hi = Math.max(f.w0, f.w1)
+    if (lay.ramp || f.risers === 0) {
+      const n = g.flights.length > 1 ? RAMP_SLICES_SPLIT : RAMP_SLICES_SINGLE
+      for (let i = 0; i < n; i++) {
+        parts.push({ t0: f.tA + ((f.tB - f.tA) * i) / n, t1: f.tA + ((f.tB - f.tA) * (i + 1)) / n, w0: lo, w1: hi, hb: f.zA + ((f.zB - f.zA) * i) / n - WAIST, ht: f.zA + ((f.zB - f.zA) * (i + 1)) / n })
+      }
+    } else {
+      const nt = f.risers - 1, s = Math.sign(f.tB - f.tA) || 1, r = lay.riser
+      const gt = nt > 0 ? Math.abs(f.tB - f.tA) / nt : 0
+      const m = Math.min(nt, STEP_MAX) // > STEP_MAX injakan: injakan berurutan digabung jadi satu prisma (tetap bertangga)
+      for (let i = 0; i < m; i++) {
+        const j0 = Math.floor((i * nt) / m) + 1, j1 = Math.floor(((i + 1) * nt) / m)
+        parts.push({ t0: f.tA + s * (j0 - 1) * gt, t1: f.tA + s * j1 * gt, w0: lo, w1: hi, hb: f.zA + (j0 - 1) * r - WAIST, ht: f.zA + j1 * r })
+      }
+    }
+    // sisi terbuka: U = sisi dalam (paling dekat celah tengah w = 0,5); lurus/bordes tengah = kedua sisi
+    const laneM = (hi - lo) * lay.widthM
+    const sides: [number, 1 | -1][] = laneM < 2 * (RAIL_IN + RAIL_T) + 0.1 ? [] : u ? [Math.abs(hi - 0.5) < Math.abs(lo - 0.5) ? [hi, -1] : [lo, 1]] : [[lo, 1], [hi, -1]]
+    parts.forEach((q, i) => {
+      push('step', q, i % 2 === 1)
+      for (const [w, into] of sides) rail(q, railW(w, into))
+    })
+  }
+  for (const { l } of g.landings) {
+    const q: StairPart = { t0: l.t0, t1: l.t1, w0: l.w0, w1: l.w1, hb: l.z - LANDING_T, ht: l.z }
+    if (l.kind === 'top') {
+      // rata lantai atas: setebal & sejajar pelat lantai atas di semua f (alas elevation(above)·f, puncak + SLAB_H)
+      out.push({ type: 'Feature', properties: { id: bid, level: L, kind: 'step', z0: zL + l.z, off: 0, offTop: SLAB_H, fh: 0 }, geometry: quad(q) })
       continue
     }
-    const n = r.properties.ramp ? (flights > 1 ? RAMP_SLICES_SPLIT : RAMP_SLICES_SINGLE) : Math.min(STEP_MAX, sp.risers)
-    const zFrom = fi === 0 ? 0 : half
-    const zTo = flights === 1 || fi === 1 ? totalRise : half
-    fi++
-    // stairParts sudah memasukkan arah `rev` ke urutan q.pts; jangan terapkan rev kedua kali
-    const [[l0, l1], [r0, r1]] = stairRails(q.pts, q.axis)
-    for (let i = 0; i < n; i++) {
-      const t0 = i / n, t1 = (i + 1) / n
-      const box: Pt[] = [lerpPt(l0, l1, t0), lerpPt(l0, l1, t1), lerpPt(r0, r1, t1), lerpPt(r0, r1, t0)]
-      out.push({ type: 'Feature', properties: { id: bid, level: L, kind: 'step', z0, off: SLAB_H, offTop, fh: zFrom + t1 * (zTo - zFrom), odd: i % 2 === 1 }, geometry: { type: 'Polygon', coordinates: [close(box)] } })
+    push('step', q)
+    if (Math.abs(l.t1 - l.t0) <= dt(2 * (RAIL_IN + RAIL_T))) continue
+    if (u) {
+      // tepi bordes yang menghadap celah: sisi t yang paling dekat ke lajur (lajur berakhir di l.t0 atau l.t1)
+      const fl = g.flights.map((x) => x.f)
+      const ends = fl.flatMap((x) => [x.tA, x.tB])
+      const edge = ends.some((t) => Math.abs(t - l.t0) < 1e-6) ? l.t0 : l.t1, into = edge === l.t0 ? 1 : -1
+      const inner = fl.map((x) => (Math.abs(Math.max(x.w0, x.w1) - 0.5) < Math.abs(Math.min(x.w0, x.w1) - 0.5) ? Math.max(x.w0, x.w1) : Math.min(x.w0, x.w1)))
+      if (inner.length < 2) continue
+      const wa = Math.min(...inner) - dw(RAIL_IN + RAIL_T), wb = Math.max(...inner) + dw(RAIL_IN + RAIL_T)
+      const ta = edge + into * dt(RAIL_IN), tb = edge + into * dt(RAIL_IN + RAIL_T)
+      rail({ ...q, t0: Math.min(ta, tb), t1: Math.max(ta, tb) }, [Math.max(wa, l.w0), Math.min(wb, l.w1)])
+    } else if (lay.widthM >= 2 * (RAIL_IN + RAIL_T) + 0.1) {
+      rail(q, railW(Math.min(l.w0, l.w1), 1))
+      rail(q, railW(Math.max(l.w0, l.w1), -1))
     }
   }
   return out
@@ -212,7 +264,7 @@ export function buildTwinRoomFloors(
   return out
 }
 
-interface SlabPiece { outer: Pt[]; courtyards: Pt[][]; voidHoles: Pt[][] }
+interface SlabPiece { outer: Pt[]; courtyards: Pt[][]; voidHoles: Pt[][]; stairHoles?: Pt[][] }
 
 const ringSegs = (ring: readonly Pt[]): [Pt, Pt][] => ring.map((p, i) => [p, ring[(i + 1) % ring.length]])
 
@@ -257,7 +309,7 @@ function segOnRingEdgeM(a: Pt, b: Pt, ring: readonly Pt[], tolM = 0.25): boolean
 
 function onSlabM(p: Pt, sp: SlabPiece, tolM = 0.35): boolean {
   if (!pointInRing(p, sp.outer) && distToRingM(p, sp.outer) > tolM) return false
-  return ![...sp.courtyards, ...sp.voidHoles].some((h) => pointInRing(p, h) && distToRingM(p, h) > tolM)
+  return ![...sp.courtyards, ...sp.voidHoles, ...(sp.stairHoles ?? [])].some((h) => pointInRing(p, h) && distToRingM(p, h) > tolM)
 }
 
 // Kandidat titik kolom dari kontur utama: buang simpul segaris (<25°) & sudut takik sempit, lalu isi bentang >14m
@@ -443,11 +495,26 @@ export function buildStoreys3d(buildings: Building[], rooms: Rooms, doors?: Door
           slabPieces.push({ outer: piece.outer, courtyards, voidHoles })
         }
       }
+      // Lubang tangga: jejak tangga yang datang dari lantai bawah (salinan ber-`below`, lantai bawahnya digambar) dilubangi dari pelat ini,
+      // supaya injakan teratas & pelat bordes rata-lantai tidak menembus pelat. Hanya bila jejak utuh di dalam satu potongan pelat
+      // dan tidak bertumpuk/menempel halaman, void, atau lubang tangga lain (lubang menempel = segitiga rusak di ExtrudeGeometry).
+      for (const s of bStairs) {
+        if (s.properties.level !== f.level) continue
+        const si = sInfo.get(s.properties.id), below = si?.below
+        if (below === undefined || below < 0 || si?.absorbed) continue
+        const hr = stairFootprint(s, si).ring
+        if (hr.length < 3) continue
+        const sp = slabPieces.find((x) => !ringNearRingM(hr, x.outer, 0.02))
+        if (!sp) continue
+        const others = [...sp.courtyards, ...sp.voidHoles, ...(sp.stairHoles ?? [])]
+        if (others.some((o) => polysOverlap(hr, o) || hr.some((p) => distToRingM(p, o) < 0.02) || o.some((p) => distToRingM(p, hr) < 0.02))) continue
+        ;(sp.stairHoles ??= []).push(hr)
+      }
       for (const sp of slabPieces) {
         out.push({
           type: 'Feature',
           properties: { id: b.id, level: f.level, kind: 'slab', z0, off: 0, offTop: SLAB_H, fh: 0, edgeRings: 1 + sp.courtyards.length },
-          geometry: { type: 'Polygon', coordinates: [close(sp.outer), ...sp.courtyards.map(close), ...sp.voidHoles.map(close)] },
+          geometry: { type: 'Polygon', coordinates: [close(sp.outer), ...sp.courtyards.map(close), ...sp.voidHoles.map(close), ...(sp.stairHoles ?? []).map(close)] },
         })
         if (f.level === topLv) topSlabs.push(sp)
       }

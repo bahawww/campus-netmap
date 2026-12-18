@@ -1,4 +1,5 @@
 import { MercatorCoordinate, type CustomLayerInterface, type Map as MaplibreMap } from 'maplibre-gl'
+import { STATUS_LABEL } from '../labels'
 import * as THREE from 'three'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
 import { center, insideNear, type Pt } from '../geo'
@@ -169,7 +170,7 @@ export function buildLabels3d(items: readonly Label3dSource[], pal: MapPalette, 
 const makeLabelEl = (l: Label3d): HTMLDivElement => {
   const el = document.createElement('div')
   el.textContent = l.text
-  el.style.fontFamily = 'var(--font-sans, "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif)'
+  el.style.fontFamily = 'var(--font-sans, -apple-system, BlinkMacSystemFont, "Inter Variable", system-ui, sans-serif)'
   el.style.fontSize = l.room ? '10px' : '11px'
   el.style.fontWeight = l.room ? '600' : '700'
   if (l.dim) el.style.opacity = '0.55'
@@ -182,18 +183,21 @@ const makeLabelEl = (l: Label3d): HTMLDivElement => {
   return el
 }
 
-const STATUS_ID: Record<Card3d['status'], string> = { up: 'Normal', down: 'Mati', none: 'Tak diketahui' }
-const STATUS_CLS: Record<Card3d['status'], string> = { up: 'text-(--color-success)', down: 'text-(--color-error)', none: 'text-(--color-muted)' }
-// Gaya kartu = popup peta (map-float); semua teks lewat textContent
+const STATUS_ID: Record<Card3d['status'], string> = { up: STATUS_LABEL.up, down: STATUS_LABEL.down, none: STATUS_LABEL.unknown }
+// DOM polos tanpa React: kelas Tailwind sebagai string (dipindai dari src/); bentuk kartu = permukaan padat chrome peta
+const CARD_BOX = 'absolute bottom-3 left-1/2 w-max max-w-56 -translate-x-1/2 rounded-card border border-hairline bg-surface px-3 py-2 font-sans text-caption text-fg shadow-2'
+const CARD_STATUS: Record<Card3d['status'], string> = { up: 'text-success', down: 'text-error', none: 'text-muted' }
+const RULER_BOX = '-translate-1/2 rounded-pill border border-hairline bg-surface px-2 py-0.5 font-mono text-micro whitespace-nowrap text-fg shadow-2'
+// Gaya kartu = permukaan padat chrome peta (FLOAT di mapFloat.ts); semua teks lewat textContent
 const makeCardEl = (c: Card3d): HTMLDivElement => {
   const root = document.createElement('div')
   const box = document.createElement('div')
-  box.className = 'map-float absolute bottom-3 left-1/2 w-max max-w-56 -translate-x-1/2 px-3 py-2 font-sans text-caption text-(--color-fg)'
-  const add = (cls: string, text: string) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; box.appendChild(d) }
+  box.className = CARD_BOX
+  const add = (className: string, text: string) => { const d = document.createElement('div'); d.className = className; d.textContent = text; box.appendChild(d) }
   add('truncate font-title', c.name)
-  add(`text-micro font-title ${STATUS_CLS[c.status]}`, STATUS_ID[c.status])
-  add('text-micro text-(--color-muted)', `${c.type}, ${c.floor}`)
-  add('font-mono text-micro text-(--color-muted)', c.ip || 'Tanpa IP')
+  add(`text-micro font-title ${CARD_STATUS[c.status]}`, STATUS_ID[c.status])
+  add('text-micro text-muted', `${c.type}, ${c.floor}`)
+  add('text-micro font-mono text-muted', c.ip || 'Tanpa IP')
   root.appendChild(box)
   return root
 }
@@ -206,10 +210,10 @@ const makePinEl = (p: Pin3d): HTMLButtonElement => {
   btn.setAttribute('aria-label', `Pin isu: ${p.title}`)
   btn.style.width = '16px'
   btn.style.height = '16px'
-  btn.style.borderRadius = '9999px'
+  btn.style.borderRadius = 'var(--radius-pill)'
   btn.style.border = `2px solid ${p.bg}`
   btn.style.background = p.color
-  btn.style.boxShadow = p.selected ? '0 0 0 2px var(--color-accent)' : 'var(--shadow-float)'
+  btn.style.boxShadow = p.selected ? '0 0 0 2px var(--color-accent)' : 'var(--elev-float)'
   btn.style.opacity = p.resolved ? '0.65' : '1'
   btn.style.padding = '0'
   btn.style.display = 'flex'
@@ -220,7 +224,7 @@ const makePinEl = (p: Pin3d): HTMLButtonElement => {
   const dot = document.createElement('span')
   dot.style.width = '4px'
   dot.style.height = '4px'
-  dot.style.borderRadius = '9999px'
+  dot.style.borderRadius = 'var(--radius-pill)'
   dot.style.background = p.bg
   btn.appendChild(dot)
   btn.addEventListener('click', (e) => { e.stopPropagation(); p.onClick?.(p.id) })
@@ -229,7 +233,7 @@ const makePinEl = (p: Pin3d): HTMLButtonElement => {
 
 const makeRulerEl = (r: RulerLabel3d): HTMLDivElement => {
   const box = document.createElement('div')
-  box.className = 'map-float -translate-x-1/2 -translate-y-1/2 whitespace-nowrap px-2 py-0.5 font-mono text-micro text-(--color-fg)'
+  box.className = RULER_BOX
   box.textContent = r.text
   return box
 }

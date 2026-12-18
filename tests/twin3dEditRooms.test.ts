@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
 import { mapTwin3dClick } from '../src/components/twin3dEdit'
 import { slabLevelOnRay, writeLine, type PickPoly } from '../src/components/twin3dGeom'
 import { rectRing, type Pt } from '../src/geo'

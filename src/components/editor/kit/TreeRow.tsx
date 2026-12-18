@@ -1,6 +1,6 @@
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { ChevronRight, type Icon } from '../../../icons'
-import { cx } from '../../../ui'
+import { cn } from '../../../ui/cn'
 
 export interface TreeRowProps {
   /** kedalaman, mulai 1 */
@@ -44,19 +44,20 @@ export function TreeRow({ level, icon: Ic, label, meta, selected = false, expand
       onClick={onSelect}
       onKeyDown={onKeyDown}
       style={{ paddingLeft: 8 + (level - 1) * 14 }}
-      className={cx(
-        'group/row flex h-[30px] cursor-pointer items-center gap-2 rounded-ctl pr-2 text-body transition-colors duration-(--motion-dur-fast) ease-(--motion-ease-out) motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-(--color-accent) pointer-coarse:h-11',
-        selected ? 'bg-(--color-surface-accent) font-title text-(--color-accent)' : cx('hover:bg-(--color-surface)', dim ? 'text-(--color-muted)' : 'text-(--color-fg)'),
+      className={cn(
+        'group/row flex h-7.5 coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl pr-2 text-body',
+        'transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+        selected ? 'bg-surface-accent text-accent font-title' : cn('hover:bg-surface', dim ? 'text-muted' : 'text-fg'),
       )}
     >
       {parent
-        ? <span aria-hidden onClick={(e) => { e.stopPropagation(); onToggle?.() }} className="grid size-4 shrink-0 place-items-center pointer-coarse:size-11"><ChevronRight className={cx('size-4 shrink-0 text-(--color-muted) transition-transform duration-(--motion-dur-fast) motion-reduce:transition-none', expanded && 'rotate-90')} /></span>
-        : <span aria-hidden className="size-4 shrink-0" />}
-      {Ic && <Ic aria-hidden className={cx('size-4 shrink-0', selected ? 'text-(--color-accent)' : 'text-(--color-muted)')} />}
+        ? <span aria-hidden onClick={(e) => { e.stopPropagation(); onToggle?.() }} className="grid w-4 h-4 shrink-0 place-items-center coarse:w-11 coarse:h-11"><ChevronRight className={cn('w-4 h-4 shrink-0 text-muted transition-transform duration-fast motion-reduce:transition-none', expanded && 'rotate-90')} /></span>
+        : <span aria-hidden className="w-4 h-4 shrink-0" />}
+      {Ic && <Ic aria-hidden className={cn('w-4 h-4 shrink-0', selected ? 'text-accent' : 'text-muted')} />}
       <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
       {status}
-      {actions && <span onClick={(e) => e.stopPropagation()} className="hidden shrink-0 items-center gap-0.5 text-(--color-muted) pointer-coarse:flex group-hover/row:flex group-focus-within/row:flex">{actions}</span>}
-      {meta && <span className={cx('shrink-0 font-mono text-micro tabular-nums text-(--color-muted)', !!actions && 'group-hover/row:hidden group-focus-within/row:hidden pointer-coarse:hidden')}>{meta}</span>}
+      {actions && <span onClick={(e) => e.stopPropagation()} className="hidden shrink-0 items-center gap-0.5 text-muted coarse:flex group-hover/row:flex group-focus-within/row:flex">{actions}</span>}
+      {meta && <span className={cn('shrink-0 font-mono tabular-nums text-muted text-micro', !!actions && 'coarse:hidden group-hover/row:hidden group-focus-within/row:hidden')}>{meta}</span>}
     </div>
   )
 }

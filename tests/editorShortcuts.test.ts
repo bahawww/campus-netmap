@@ -1,13 +1,12 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import { cleanup, renderHook } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-vi.mock('../src/planActions', () => ({ togglePlanHidden: vi.fn() }))
-const { useEditorShortcuts } = await import('../src/components/editorShortcuts')
-const { useEditor } = await import('../src/editorStore')
-const { togglePlanHidden } = await import('../src/planActions')
-const toggle = vi.mocked(togglePlanHidden)
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+jest.mock('../src/planActions', () => ({ togglePlanHidden: jest.fn() }))
+const { useEditorShortcuts } = require('../src/components/editorShortcuts')
+const { useEditor } = require('../src/editorStore')
+const { togglePlanHidden } = require('../src/planActions')
+const toggle = jest.mocked(togglePlanHidden)
 
 // Rantai if pintasan huruf lama (sebelum dispatch registry), disalin apa adanya sebagai acuan perilaku
 function legacy(e: KeyboardEvent) {
@@ -25,7 +24,7 @@ function legacy(e: KeyboardEvent) {
     if (k === 'm') { s.setTool('ruler'); return }
     if (!bm && k === 'd') { s.setTool('door'); return }
     if (!bm && k === 'o') { s.setTool('void'); return }
-    if (!bm && k === 't') { if (s.tool === 'stair') s.setStairKind(s.stairKind === 'straight' ? 'landing' : s.stairKind === 'landing' ? 'u' : 'straight'); else s.setTool('stair'); return }
+    if (!bm && k === 't') { if (s.tool === 'stair') s.setStairKind(s.stairKind === 'auto' ? 'straight' : s.stairKind === 'straight' ? 'landing' : s.stairKind === 'landing' ? 'u' : 'auto'); else s.setTool('stair'); return }
     if (!bm && k === 's') { const ids = s.selectedIds; s.setTool('split'); s.select(ids); return }
     if (k === 'u') { toggle(); return }
     if (k === 'x') { s.toggleFocus(); return }
