@@ -4,12 +4,16 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { scrollInPane } from '../scrollInPane'
 import { slaLevel, SLA_LEVEL, type SlaLevel } from '../slaLevel'
-import { ChevronLeft, ChevronRight, Download, FileSpreadsheet, LayoutGrid, Layers, Printer, QrCode, Send } from '../icons'
+import { ChevronLeft, ChevronRight, Download, Layers, Printer, QrCode, Send, Server, TriangleAlert } from '../icons'
+import { Table2 } from 'lucide-react' // belum ada di src/icons.ts (milik agen ui)
 import { Button, Card, EmptyState, SegmentedControl, SegmentedControlItem, Table, pixel, proportional, useTableSortable, type TableColumn } from '../ui'
 import { useDataStore } from '../dataStore'
-import { authed, useLive } from '../live'
+import { authed, effStatus, useLive } from '../live'
 import { devicePath, onLinkClick, reportPath, useQueryState, useRoute } from '../router'
-import { exportSlaCsv } from '../report'
+import { csvCell, DEVICE_HEAD, exportSlaCsv } from '../report'
+import { fetchAlarms } from '../alarms'
+import { floorName } from '../dataUtil'
+import { MAP } from '../mapPalette'
 import Shell from '../shell/Shell'
 import { PageHeader } from '../components/PageHeader'
 import { SubSwitch } from '../shell/BottomNav'
@@ -21,7 +25,7 @@ import { KpiTiles, type Kpi } from './dashUi'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { TableSkeleton } from '../components/Skeletons'
 import { toast } from '../toast'
-import { num, pct, unit, dateTime, formatDuration, NONE } from '../format'
+import { num, pct, unit, dateTime, NONE } from '../format'
 import { cn } from '../ui/cn'
 
 type SortDir = 'asc' | 'desc'
@@ -53,7 +57,7 @@ interface Report {
   prevIncidents?: number | null
 }
 type Days = '7' | '30'
-type ExportKey = 'sla-csv' | 'print' | 'xlsx' | 'pdf' | 'labels'
+type ExportKey = 'sla-csv' | 'sla-xlsx' | 'print' | 'dev-csv' | 'xlsx' | 'pdf' | 'labels' | 'alarm-csv'
 type SortKey = 'name' | 'uptime' | 'rtt' | 'incidents' | 'longestDown' | 'coverage'
 
 const DAY_OPTS = ['7', '30'] as const
@@ -65,10 +69,34 @@ const pctOf = (v: number | null, d = 2) => (v === null ? NONE : pct(v, d))
 // Uptime tampil 2 desimal; di bawah target dibulatkan ke bawah agar 99,996 tidak tercetak "100,00 %" di samping "di bawah".
 // Presisi ekspor (CSV/PDF) tidak ikut berubah.
 const upPct = (v: number | null, target: number) => (v === null ? NONE : pct(v < target ? Math.floor(v * 100 + 1e-9) / 100 : v, 2))
-const dur = (ms: number) => (ms ? formatDuration(ms) : NONE)
+// Durasi ringkas gaya mockup: angka + satuan kecil ("2 j 14" + "mnt", "58" + "mnt", "3 hari 4" + "j"). Ekspor tetap memakai menit mentah.
+function shortDur(ms: number): { value: string; unit: string } {
+  const m = Math.max(0, Math.round(ms / 60_000))
+  if (ms > 0 && m === 0) return { value: '< 1', unit: 'mnt' }
+  if (m < 60) return { value: num(m), unit: 'mnt' }
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60
+  if (d > 0) return h ? { value: `${num(d)} hari ${h}`, unit: 'j' } : { value: num(d), unit: 'hari' }
+  return mm ? { value: `${h} j ${mm}`, unit: 'mnt' } : { value: String(h), unit: 'j' }
+}
+const dur = (ms: number) => {
+  if (!ms) return NONE
+  const d = shortDur(ms)
+  return `${d.value} ${d.unit}`
+}
+// Angka uptime tanpa tanda persen (pita KPI menaruh "%" sebagai satuan kecil); pembulatan sama dengan upPct
+const upNum = (v: number | null, target: number) => (v === null ? NONE : num(v < target ? Math.floor(v * 100 + 1e-9) / 100 : v, 2))
+const DAY_MS = 86_400_000
+const stamp = () => new Date().toISOString().slice(0, 10)
+function download(blob: Blob, name: string) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+}
+const csvBlob = (lines: string[]) => new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })
+const csvLine = (cells: (string | number)[]) => cells.map(csvCell).join(',')
 const rttOf = (v: number | null) => (v === null ? NONE : unit(v, 'ms', 1))
-// Tingkat SLA ke nada titik KPI (bentuk sama dengan Ringkasan dan Pemantauan)
-const toneOf = (l: SlaLevel | null) => (l === 'crit' ? 'down' : l === 'warn' ? 'warn' : undefined)
 // Cakupan sampel di bawah 80%: angka uptime mungkin kurang mewakili
 const LOW_COVERAGE = 80
 // "LTB", "LTB dan GKT", "LTB, GKT, dan 2 lainnya"
@@ -85,11 +113,11 @@ function UptimeCell({ uptime, target, end = true }: { uptime: number | null; tar
   const low = level === 'warn' || level === 'crit'
   return (
     <span className={cn('flex flex-col', end ? 'items-end text-end' : 'items-start')}>
-      <span className={cn('whitespace-nowrap tabular-nums slashed-zero', low ? lvText(level) : 'text-fg')}>
+      <span className={cn('whitespace-nowrap text-body tabular-nums slashed-zero', low ? lvText(level) : 'text-fg')}>
         {upPct(uptime, target)}
         {low && level && <span className="sr-only"> ({SLA_LEVEL[level].label.toLowerCase()})</span>}
       </span>
-      <span className={cn('whitespace-nowrap text-caption tabular-nums slashed-zero', low ? lvText(level) : 'text-muted')}>{uptimeNote(uptime, target)}</span>
+      <span className={cn('whitespace-nowrap text-hint tabular-nums slashed-zero', low ? lvText(level) : 'text-muted')}>{uptimeNote(uptime, target)}</span>
     </span>
   )
 }
@@ -106,7 +134,8 @@ function compareRows(a: Row, b: Row, key: SortKey, dir: SortDir): number {
 }
 
 // Tabel (wadah kartu >= 56rem) atau daftar (lebih sempit, tanpa gulir horizontal di 390px). Wadah, bukan viewport.
-// Kolom kotak hari dan nama berbagi sisa lebar (2:1); kolom angka lebar tetap.
+// Mockup 1440: nama 14 + sub 12, angka 14, baris dua tingkat. Kolom nama lebar tetap (sub "3 lantai · 12 perangkat" utuh),
+// kotak hari mengisi sisa; kolom angka cukup lebar untuk judul + ikon urut tanpa terpotong.
 function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf, subOf, grid, tz, end, days }: {
   rows: Row[]
   first: string // judul kolom pertama
@@ -129,13 +158,13 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
         key: 'name',
         header: first,
         sortable: true,
-        width: proportional(1, { minWidth: 112 }),
+        width: grid ? pixel(176) : proportional(1, { minWidth: 160 }),
         renderCell: (r) => {
           const sub = subOf(r)
           return (
             <span className="flex min-w-0 flex-col">
-              <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} title={r.name} className="block truncate rounded-chip text-fg hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{r.name}</a>
-              {sub && <span className="truncate text-caption text-muted tabular-nums">{sub}</span>}
+              <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} title={r.name} className="block truncate rounded-chip text-body text-fg hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{r.name}</a>
+              {sub && <span className="truncate text-hint text-muted tabular-nums">{sub}</span>}
             </span>
           )
         },
@@ -146,25 +175,25 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
       cols.push({
         key: 'grid',
         header: <DayAxis len={len} end={end} tz={tz} />,
-        width: proportional(2, { minWidth: 248 }),
+        width: proportional(1, { minWidth: 248 }),
         renderCell: (r) => <DayGrid fill days={daysOf(r)} end={end} tz={tz} />,
       })
     }
     cols.push(
-      { key: 'uptime', header: 'Uptime', align: 'end', sortable: true, width: pixel(112), renderCell: (r) => <UptimeCell uptime={r.uptime} target={target} /> },
-      { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, width: pixel(80), renderCell: (r) => <span className="tabular-nums slashed-zero">{num(r.incidents)}</span> },
-      { key: 'longestDown', header: 'Gangguan terlama', sortable: true, width: pixel(144), renderCell: (r) => <span className={cn('whitespace-nowrap tabular-nums slashed-zero', !r.longestDown && 'text-muted')}>{r.longestDown ? formatDuration(r.longestDown) : 'Tidak ada'}</span> },
-      { key: 'rtt', header: 'RTT rata-rata', align: 'end', sortable: true, width: pixel(112), renderCell: (r) => <span className="whitespace-nowrap tabular-nums slashed-zero">{rttOf(r.rtt)}</span> },
+      { key: 'uptime', header: 'Uptime', align: 'end', sortable: true, width: pixel(120), renderCell: (r) => <UptimeCell uptime={r.uptime} target={target} /> },
+      { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, width: pixel(96), renderCell: (r) => <span className="text-body tabular-nums slashed-zero">{num(r.incidents)}</span> },
+      { key: 'longestDown', header: 'Gangguan terlama', sortable: true, width: pixel(160), renderCell: (r) => <span className={cn('whitespace-nowrap text-body tabular-nums slashed-zero', !r.longestDown && 'text-muted')}>{r.longestDown ? dur(r.longestDown) : 'Tidak ada'}</span> },
+      { key: 'rtt', header: 'RTT rata-rata', align: 'end', sortable: true, width: pixel(128), renderCell: (r) => <span className="whitespace-nowrap text-body tabular-nums slashed-zero">{rttOf(r.rtt)}</span> },
       {
         key: 'coverage',
         header: 'Data ping',
         align: 'end',
         sortable: true,
-        width: pixel(96),
+        width: pixel(112),
         renderCell: (r) => {
           const low = r.coverage < LOW_COVERAGE
           return (
-            <span title={low ? 'Sampel ping di bawah 80%; angka uptime mungkin kurang mewakili' : undefined} className={cn('whitespace-nowrap tabular-nums slashed-zero', low && 'text-status-warning')}>
+            <span title={low ? 'Sampel ping di bawah 80%; angka uptime mungkin kurang mewakili' : undefined} className={cn('whitespace-nowrap text-body tabular-nums slashed-zero', low && 'text-status-warning')}>
               {pctOf(r.coverage, 0)}
               {low && <span className="sr-only"> (sampel rendah)</span>}
             </span>
@@ -197,7 +226,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
   })
   return (
     <div className="fade-in">
-      <div className="hidden border-t border-hairline sm:px-2 @4xl:block print:block">
+      <div className="hidden border-t border-hairline @4xl:block print:block">
         <Table data={rows} idKey={(r) => r.id} columns={columns} density="default" plugins={{ sort: sortPlugin }} />
       </div>
 
@@ -206,8 +235,8 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
           const level = slaLevel(r.uptime, target)
           const low = r.coverage < LOW_COVERAGE
           return (
-            <li key={r.id} className="flex flex-col gap-2 border-t border-hairline py-4 sm:px-6">
-              <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} className="flex min-h-11 items-center justify-between gap-3 rounded-chip text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            <li key={r.id} className="flex flex-col gap-2 border-t border-hairline pt-3 pb-4 sm:px-6">
+              <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} className="nm-hit flex items-center justify-between gap-3 rounded-chip text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                 <span className="flex min-w-0 items-baseline gap-2">
                   <span className="truncate text-body font-title" title={r.name}>{r.name}</span>
                   <span className="shrink-0 text-caption text-muted tabular-nums">{num(r.incidents)} insiden</span>
@@ -217,12 +246,14 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
                   {level && level !== 'ok' && <span className="sr-only"> ({SLA_LEVEL[level].label.toLowerCase()})</span>}
                 </span>
               </a>
-              {grid && <DayGrid fill days={daysOf(r)} end={end} tz={tz} />}
-              <p className="m-0 flex flex-wrap gap-x-3 text-caption text-muted tabular-nums slashed-zero">
-                <span>Gangguan terlama {dur(r.longestDown)}</span>
-                <span>RTT {rttOf(r.rtt)}</span>
-                <span className={cn(low && 'text-status-warning')}>Data ping {pctOf(r.coverage, 0)}</span>
-              </p>
+              {grid ? <DayGrid fill days={daysOf(r)} end={end} tz={tz} /> : (
+                // Daftar perangkat satu gedung (tanpa kotak hari): angka tabel di satu baris kecil
+                <p className="m-0 flex flex-wrap gap-x-3 text-caption text-muted tabular-nums slashed-zero">
+                  <span>Gangguan terlama {dur(r.longestDown)}</span>
+                  <span>RTT {rttOf(r.rtt)}</span>
+                  <span className={cn(low && 'text-status-warning')}>Data ping {pctOf(r.coverage, 0)}</span>
+                </p>
+              )}
             </li>
           )
         })}
@@ -231,17 +262,18 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
   )
 }
 
-// Kartu halaman Laporan (Card src/ui tanpa padding): kepala 24 px, baris berpisah garis rambut sampai tepi.
-// Di ponsel tanpa bingkai (daftar langsung di halaman, sesuai mockup 390).
-function ReportCard({ id, title, subtitle, aside, children, className }: { id: string; title: string; subtitle?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
+// Kartu halaman Laporan (Card src/ui tanpa padding): kepala 24 px atas, baris berpisah garis rambut sampai tepi.
+// Di ponsel tanpa bingkai (daftar langsung di halaman, sesuai mockup 390): subjudul disembunyikan, `meta` kecil di kanan judul.
+function ReportCard({ id, title, subtitle, meta, aside, children, className }: { id: string; title: string; subtitle?: ReactNode; meta?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section id={id} aria-labelledby={`${id}-judul`} className={cn('@container flex min-w-0 flex-col', className)}>
       <Card padding={0} className="flex flex-col max-sm:rounded-none max-sm:bg-transparent max-sm:inset-ring-0">
-        <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 pt-5 pb-4 sm:px-6">
+        <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 pt-2 pb-4 sm:px-6 sm:pt-6">
           <div className="flex min-w-0 grow basis-64 flex-col">
             <h2 id={`${id}-judul`} className="text-title font-title text-fg">{title}</h2>
-            {subtitle && <p className="m-0 text-caption text-muted">{subtitle}</p>}
+            {subtitle && <p className={cn('m-0 text-caption text-muted', meta != null && 'max-sm:hidden')}>{subtitle}</p>}
           </div>
+          {meta && <span className="shrink-0 text-caption text-fg tabular-nums sm:hidden">{meta}</span>}
           {aside}
         </header>
         {children}
@@ -387,44 +419,94 @@ export default function Laporan({ building }: { building?: string }) {
     })
   }
 
+  // SLA per gedung ke Excel: kolom sama dengan CSV (satu baris gedung lalu baris perangkatnya)
+  const doSlaXlsx = () => {
+    if (!rep) return
+    void runExport('sla-xlsx', `Laporan SLA ${rep.days} hari (Excel) diunduh`, async () => {
+      const { default: writeXlsxFile } = await import('write-excel-file/browser')
+      const head = ['Gedung', 'Perangkat', 'Uptime (%)', 'RTT rata-rata (ms)', 'Insiden', 'Mati terlama (menit)', 'Cakupan data (%)', 'Catatan']
+      const line = (r: Row, dev: boolean) => [r.building || r.name, dev ? r.name : '', r.uptime === null ? '' : Number(r.uptime.toFixed(3)), r.rtt === null ? '' : Number(r.rtt.toFixed(1)), r.incidents, Math.round(r.longestDown / 60_000), Number(r.coverage.toFixed(1)), r.uptime !== null && r.uptime < rep.target ? 'Di bawah target' : '']
+      const body = rep.rows.flatMap((b) => [line(b, false), ...(b.devices ?? []).map((d) => line(d, true))])
+      const blob = await writeXlsxFile([
+        { sheet: `SLA ${rep.days} hari`, data: [head.map((value) => ({ value, fontWeight: 'bold' as const, backgroundColor: MAP.light.surface.surface2 })), ...body.map((r) => r.map((v) => (v === '' ? null : { value: v })))], stickyRowsCount: 1, columns: head.map(() => ({ width: 18 })) },
+      ] as never).toBlob()
+      download(blob, `netmap-sla-${rep.days}hari-${stamp()}.xlsx`)
+    })
+  }
+
+  // Daftar perangkat ke CSV: kolom sama dengan lembar Perangkat di Excel inventaris
+  const doDevCsv = () => {
+    if (!data) return
+    void runExport('dev-csv', 'Daftar perangkat (CSV) diunduh', () => {
+      const live = useLive.getState().devices
+      const bld = (id: string) => data.buildings.find((b) => b.id === id)
+      const TYPE: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
+      const ST: Record<string, string> = { up: 'UP', down: 'DOWN', none: 'Tidak dipantau' }
+      const body = data.devices.features.map(({ properties: p }) => csvLine([p.name, TYPE[p.type] ?? p.type, bld(p.building)?.name ?? p.building, floorName(bld(p.building), p.level), p.room || '', p.ip || '', p.mac || '', p.model || '', p.ports ?? '', ST[effStatus(p, live)] ?? '', p.notes || '']))
+      download(csvBlob([csvLine(DEVICE_HEAD), ...body]), `netmap-perangkat-${stamp()}.csv`)
+    })
+  }
+
+  // Riwayat alarm periode laporan (maks 500 terbaru, batas /api/alarms) dengan catatan teknisi
+  const doAlarmCsv = () => {
+    void runExport('alarm-csv', `Riwayat alarm ${days} hari (CSV) diunduh`, async () => {
+      const since = (rep?.to ?? Date.now()) - Number(days) * DAY_MS
+      const list = (await fetchAlarms('state=open,ack,resolved&limit=500')).filter((a) => a.opened >= since)
+      const iso = (t: number | null) => (t ? new Date(t).toISOString() : '')
+      const STATE: Record<string, string> = { open: 'Terbuka', ack: 'Diakui', resolved: 'Pulih' }
+      const body = list.map((a) => csvLine([iso(a.opened), a.name, a.device, STATE[a.state] ?? a.state, a.ack_by ?? '', iso(a.ack_at), iso(a.resolved_at), a.note ?? '']))
+      download(csvBlob([csvLine(['Dibuka', 'Perangkat', 'ID', 'Status', 'Diakui oleh', 'Diakui', 'Pulih', 'Catatan teknisi']), ...body]), `netmap-alarm-${days}hari-${stamp()}.csv`)
+    })
+  }
+
   const deviceCount = data ? (selRow ? data.devices.features.filter((f) => f.properties.building === selRow.id).length : data.devices.features.length) : null
   const exportRows: {
     id: string
     title: string
     desc: string
     icon: typeof Download
-    actions: { key: ExportKey; label: string; disabled: boolean; onRun: () => void; print?: boolean }[]
+    actions: { key: ExportKey; label: string; disabled: boolean; onRun: () => void }[]
   }[] = [
     {
       id: 'sla',
       title: 'SLA per gedung',
-      desc: rep ? `Uptime, RTT, insiden, dan data ping ${days} hari, ${num(bldCount)} gedung` : `Uptime, RTT, insiden, dan data ping ${days} hari`,
-      icon: LayoutGrid,
+      desc: rep ? `Tabel di atas, ${days} hari, ${num(bldCount)} gedung` : `Tabel di atas, ${days} hari`,
+      icon: Table2,
       actions: [
         { key: 'sla-csv', label: 'CSV', disabled: !rep || loading, onRun: doSlaCsv },
-        { key: 'print', label: 'Cetak', disabled: !rep || loading, onRun: doPrint, print: true },
+        { key: 'sla-xlsx', label: 'Excel', disabled: !rep || loading, onRun: doSlaXlsx },
       ],
     },
     {
       id: 'inventaris',
       title: 'Daftar perangkat',
-      desc: data ? `${num(data.devices.features.length)} perangkat dengan IP, MAC, lokasi, dan status, plus daftar kabel` : 'Semua perangkat dengan IP, MAC, lokasi, dan status, plus daftar kabel',
-      icon: FileSpreadsheet,
-      actions: [{ key: 'xlsx', label: 'Excel', disabled: !data, onRun: doXlsx }],
+      desc: data ? `${num(data.devices.features.length)} perangkat dengan IP, MAC, dan lokasi` : 'Semua perangkat dengan IP, MAC, dan lokasi',
+      icon: Server,
+      actions: [
+        { key: 'dev-csv', label: 'CSV', disabled: !data, onRun: doDevCsv },
+        { key: 'xlsx', label: 'Excel', disabled: !data, onRun: doXlsx },
+      ],
     },
     {
       id: 'denah',
       title: 'Denah lantai',
-      desc: `PDF per lantai dengan tabel perangkat dan kabel, ${scopeName}`,
+      desc: `PDF per lantai dari digital twin, ${scopeName}`,
       icon: Layers,
       actions: [{ key: 'pdf', label: 'PDF', disabled: !data, onRun: doPdf }],
     },
     {
       id: 'label',
       title: 'Label QR perangkat',
-      desc: `Kertas A4, 24 label per halaman, ${scopeName}${deviceCount === null ? '' : ` (${num(deviceCount)} perangkat)`}`,
+      desc: `Kertas A4, 24 label per halaman${deviceCount === null ? '' : `, ${num(deviceCount)} perangkat`}`,
       icon: QrCode,
       actions: [{ key: 'labels', label: 'PDF', disabled: !data, onRun: doLabels }],
+    },
+    {
+      id: 'alarm',
+      title: 'Riwayat alarm',
+      desc: `${days} hari, alarm dan catatan teknisi`,
+      icon: TriangleAlert,
+      actions: [{ key: 'alarm-csv', label: 'CSV', disabled: false, onRun: doAlarmCsv }],
     },
   ]
 
@@ -432,68 +514,81 @@ export default function Laporan({ building }: { building?: string }) {
   const sortedDevices = useMemo(() => [...(selRow?.devices ?? [])].sort((a, b) => compareRows(a, b, sortBy, sortDir)), [selRow, sortBy, sortDir])
 
   const tz = rep?.tz
-  const day = (t: number, year = false) => dateTime(t, { day: 'numeric', month: 'short', ...(year && { year: 'numeric' }), timeZone: tz })
+  const day = (t: number) => dateTime(t, { day: 'numeric', month: 'short', timeZone: tz })
   const zone = !tz || tz === 'Asia/Jakarta' ? ' WIB' : ''
   const asOf = rep ? `${dateTime(rep.to, { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz })}${zone}` : null
-  const span = rep && !loading ? `${day(rep.from)} sampai ${day(rep.to, true)}` : `${days} hari terakhir`
   const pageTitle = isCampus ? 'Laporan' : (selRow?.name ?? 'Laporan')
+  // Ponsel (mockup 390) memakai bentuk ringkas satu baris: "SLA 19 Nov sampai 18 Des · target 99,5%"
+  const deskOnly = 'max-sm:hidden', phoneOnly = 'sm:hidden'
   const subtitle = (
     <span className="tabular-nums">
-      {isCampus ? 'SLA jaringan kampus' : `SLA perangkat ${selRow?.name ?? building}`}
-      <span className="meta-sep" />{span}
-      {rep && <><span className="meta-sep" />target uptime {pct(rep.target, 1)}</>}
+      {isCampus ? <><span className={phoneOnly}>SLA</span><span className={deskOnly}>{'SLA jaringan kampus'}</span></> : `SLA perangkat ${selRow?.name ?? building}`}
+      <span className="meta-sep" />
+      {rep && !loading
+        ? <>{day(rep.from)} sampai {day(rep.to)}<span className={deskOnly}> {dateTime(rep.to, { year: 'numeric', timeZone: tz })}</span></>
+        : `${days} hari terakhir`}
+      {rep && <><span className="meta-sep" /><span className={phoneOnly}>target {pct(rep.target, 1)}</span><span className={deskOnly}>target uptime {pct(rep.target, 1)}</span></>}
     </span>
   )
 
-  // KPI lewat KpiTiles bersama; nada titik menurut tingkat SLA, angka tetap warna teks
+  // Pita KPI (mockup 1440: lima ubin, 390: 2x2): angka besar + satuan kecil ("99,69" + "%", "2" + "/8 gedung", "2 j 14" + "mnt").
+  // Catatan: centang hijau saat memenuhi target, teks merah saat di bawah target; angka tetap warna teks.
   const kpis = useMemo<Kpi[] | null>(() => {
     if (loading || !rep) {
       if (!loading) return null
-      const labels = isCampus ? ['Uptime kampus', 'Di bawah target', 'Insiden', 'Gangguan terlama'] : ['Uptime', 'RTT rata-rata', 'Insiden', 'Data ping']
-      return labels.map((label, i) => ({ id: String(i), label, value: NONE, note: 'Memuat…' }))
+      const labels = isCampus ? ['Uptime kampus', 'Di bawah target', 'Insiden', 'Gangguan terlama', 'Data ping'] : ['Uptime', 'RTT rata-rata', 'Insiden', 'Data ping']
+      return labels.map((label, i) => ({ id: String(i), label, value: NONE, note: 'Memuat…', wideOnly: i === 4 }))
     }
     if (isCampus && summary) {
       const delta = rep.prevIncidents == null ? null : summary.totalIncidents - rep.prevIncidents
       const level = slaLevel(summary.avgUptime, rep.target)
+      const worst = summary.worst?.longestDown ? shortDur(summary.worst.longestDown) : null
+      const lowCov = summary.avgCoverage < LOW_COVERAGE
       return [
         {
-          id: 'up', label: 'Uptime kampus', value: upPct(summary.avgUptime, rep.target), tone: toneOf(level),
-          note: `${level === null ? 'Belum ada sampel' : level === 'ok' ? 'Di atas target' : 'Di bawah target'} ${pct(rep.target, 1)}${summary.avgCoverage < LOW_COVERAGE ? `, sampel baru ${pctOf(summary.avgCoverage, 0)}` : ''}`,
+          id: 'up', label: 'Uptime kampus', value: upNum(summary.avgUptime, rep.target), unit: summary.avgUptime === null ? undefined : '%',
+          noteTone: level === 'ok' ? 'up' : level ? 'down' : undefined,
+          note: `${level === null ? 'Belum ada sampel' : level === 'ok' ? 'Di atas target' : 'Di bawah target'} ${pct(rep.target, 1)}${lowCov ? `, sampel baru ${pctOf(summary.avgCoverage, 0)}` : ''}`,
         },
         {
-          id: 'below', label: 'Di bawah target', value: `${num(summary.below)} dari ${num(summary.monitored)} gedung`, tone: summary.below ? 'warn' : undefined,
+          id: 'below', label: 'Di bawah target', value: num(summary.below), unit: `/${num(summary.monitored)} gedung`, noteTone: summary.below ? 'down' : undefined,
           note: summary.below ? names(summary.belowNames) : 'Semua gedung memenuhi target',
         },
         {
           id: 'inc', label: 'Insiden', value: num(summary.totalIncidents),
           note: delta === null ? `Dalam ${days} hari terakhir` : delta === 0 ? `Sama dengan ${days} hari sebelumnya` : `${delta > 0 ? 'Naik' : 'Turun'} ${num(Math.abs(delta))} dari ${days} hari sebelumnya`,
         },
-        { id: 'down', label: 'Gangguan terlama', value: dur(summary.worst?.longestDown ?? 0), note: summary.worst ? summary.worst.name : 'Tidak ada gangguan' },
+        { id: 'down', label: 'Gangguan terlama', value: worst ? worst.value : NONE, unit: worst?.unit, note: summary.worst ? summary.worst.name : 'Tidak ada gangguan' },
+        // Ubin kelima (hanya desktop): API belum memberi rata-rata waktu pulih, jadi cakupan sampel ping kampus yang ditampilkan
+        { id: 'cov', label: 'Data ping', value: num(summary.avgCoverage, 0), unit: '%', noteTone: lowCov ? 'warn' : undefined, note: lowCov ? 'Sampel pemantauan sebagian' : `Sampel status ${days} hari`, wideOnly: true },
       ]
     }
     if (selRow) {
+      const lvl = slaLevel(selRow.uptime, rep.target)
       return [
-        { id: 'up', label: 'Uptime', value: upPct(selRow.uptime, rep.target), tone: toneOf(slaLevel(selRow.uptime, rep.target)), note: `Target ${pct(rep.target, 1)}` },
-        { id: 'rtt', label: 'RTT rata-rata', value: rttOf(selRow.rtt), note: `${num(selRow.devices?.length ?? 0)} perangkat` },
+        { id: 'up', label: 'Uptime', value: upNum(selRow.uptime, rep.target), unit: selRow.uptime === null ? undefined : '%', noteTone: lvl === 'ok' ? 'up' : lvl ? 'down' : undefined, note: `Target ${pct(rep.target, 1)}` },
+        { id: 'rtt', label: 'RTT rata-rata', value: selRow.rtt === null ? NONE : num(selRow.rtt, 1), unit: selRow.rtt === null ? undefined : 'ms', note: `${num(selRow.devices?.length ?? 0)} perangkat` },
         { id: 'inc', label: 'Insiden', value: num(selRow.incidents), note: selRow.longestDown ? `Terlama ${dur(selRow.longestDown)}` : 'Tanpa gangguan' },
-        { id: 'cov', label: 'Data ping', value: pctOf(selRow.coverage, 1), tone: selRow.coverage < LOW_COVERAGE ? 'warn' : undefined, note: selRow.coverage < LOW_COVERAGE ? 'Sampel pemantauan sebagian' : 'Sampel tersedia' },
+        { id: 'cov', label: 'Data ping', value: num(selRow.coverage, 1), unit: '%', noteTone: selRow.coverage < LOW_COVERAGE ? 'warn' : undefined, note: selRow.coverage < LOW_COVERAGE ? 'Sampel pemantauan sebagian' : 'Sampel tersedia' },
       ]
     }
     return null
   }, [loading, rep, isCampus, summary, selRow, days])
 
-  // Kepala: periode + aksi. Di ponsel aksi turun ke baris sendiri di bawah KPI (dua tombol sama lebar)
-  const periodSeg = (
-    <SegmentedControl label="Periode laporan" size="md" layout="fill" className="sm:w-48" value={days} onChange={(v) => setDays(v as Days)}>
+  // Kepala desktop (mockup): segmen periode sm, Cetak laporan dan Kirim terjadwal sm di kanan judul.
+  // Di bawah sm segmen pindah ke bawah sub-menu (selebar penuh) dan dua tombol ke bawah KPI, supaya kepala Laporan setinggi kepala
+  // Pemantauan dan sub-menu Pemantauan|Laporan tidak melompat (e2e mobileSpec).
+  const periodSeg = (fill?: boolean) => (
+    <SegmentedControl label="Periode laporan" size="sm" layout={fill ? 'fill' : 'hug'} value={days} onChange={(v) => setDays(v as Days)}>
       <SegmentedControlItem value="7" label="7 hari" />
       <SegmentedControlItem value="30" label="30 hari" />
     </SegmentedControl>
   )
   const printBtn = (wide?: boolean) => (
-    <Button variant="secondary" size="md" label="Cetak laporan" width={wide ? '100%' : undefined} icon={<Printer aria-hidden="true" size={16} className="shrink-0" />} isDisabled={!rep || loading || busy !== null} onClick={doPrint} />
+    <Button variant="secondary" size={wide ? 'md' : 'sm'} label="Cetak laporan" width={wide ? '100%' : undefined} icon={<Printer aria-hidden="true" size={16} className="shrink-0" />} isDisabled={!rep || loading || busy !== null} onClick={doPrint} />
   )
   const scheduleBtn = (wide?: boolean) => (
-    <Button variant="primary" size="md" label="Kirim terjadwal" width={wide ? '100%' : undefined} aria-haspopup="dialog" icon={<Send aria-hidden="true" size={16} className="shrink-0" />} onClick={() => setScheduling(true)} />
+    <Button variant="primary" size={wide ? 'md' : 'sm'} label="Kirim terjadwal" width={wide ? '100%' : undefined} aria-haspopup="dialog" icon={<Send aria-hidden="true" size={16} className="shrink-0" />} onClick={() => setScheduling(true)} />
   )
 
   const notFound = !isCampus && !loading && !err && rep && !selRow
@@ -566,19 +661,15 @@ export default function Laporan({ building }: { building?: string }) {
         {!isCampus && (
           <Button as={RouterLink} href={`/laporan${search}`} variant="ghost" size="sm" label="Semua gedung" icon={<ChevronLeft aria-hidden="true" size={16} className="shrink-0" />} className="-mb-2 -ms-3 self-start print:hidden" />
         )}
-        <PageHeader
-          title={pageTitle}
-          subtitle={subtitle}
-          stack
-          className="print:hidden"
-          actions={
-            <>
-              {periodSeg}
-              <span className="flex gap-2 max-sm:hidden">{printBtn()}{scheduleBtn()}</span>
-            </>
-          }
-        />
-        <div className="-my-1 block sm:my-0 lg:hidden print:hidden"><SubSwitch /></div>
+        {/* Aksi di luar <header> PageHeader: di bawah lg kepala setinggi kepala Pemantauan dan aksi turun di bawah sub-menu,
+            jadi sub-menu Pemantauan|Laporan tidak melompat di lebar mana pun. Ponsel: segmen selebar penuh, tombol di bawah KPI. */}
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 print:hidden">
+          <PageHeader title={pageTitle} subtitle={subtitle} stack className="min-w-0 grow basis-64" />
+          <div className="flex flex-wrap items-center gap-2 max-lg:hidden">{periodSeg()}{printBtn()}{scheduleBtn()}</div>
+        </div>
+        <div className="block lg:hidden print:hidden"><SubSwitch /></div>
+        <div className="sm:hidden print:hidden">{periodSeg(true)}</div>
+        <div className="flex flex-wrap items-center gap-2 max-sm:hidden lg:hidden print:hidden">{periodSeg()}{printBtn()}{scheduleBtn()}</div>
 
         {notFound ? (
           <EmptyState
@@ -592,21 +683,21 @@ export default function Laporan({ building }: { building?: string }) {
             {kpis && <div className={cn('print:hidden', !loading && 'fade-in')}><KpiTiles items={kpis} label={selRow ? `Ringkasan SLA ${selRow.name}` : 'Ringkasan SLA kampus'} /></div>}
             <div className="grid grid-cols-2 gap-2 sm:hidden print:hidden">{printBtn(true)}{scheduleBtn(true)}</div>
 
-            <ReportCard id="sla" title={slaTitle} subtitle={slaSub} aside={rep?.grid && !err ? <DayLegend className="basis-full sm:basis-auto" /> : undefined}>
+            <ReportCard id="sla" className="sm:mt-4" title={slaTitle} subtitle={slaSub} meta={`${days} hari`} aside={rep?.grid && !err ? <DayLegend className="basis-full sm:basis-auto" /> : undefined}>
               {slaBody}
             </ReportCard>
           </>
         )}
 
-        <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 xl:grid-cols-2 print:hidden">
+        <div className="grid grid-cols-1 items-start gap-4 sm:-mt-2 xl:grid-cols-2 print:hidden">
           <ReportSchedule isOpen={scheduling} onOpenChange={setScheduling} />
           <ReportCard id="ekspor" title="Pusat ekspor" subtitle={`Unduh sekali, memakai periode ${days} hari di atas.`} className="print:hidden">
             <ul className="m-0 flex list-none flex-col p-0">
               {exportRows.map((row) => {
                 const Icon = row.icon
                 return (
-                  <li key={row.id} className="flex flex-wrap items-center gap-3 border-t border-hairline py-4 sm:px-6">
-                    <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-tile bg-background-muted text-muted"><Icon size={16} /></span>
+                  <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-hairline py-4 sm:px-6">
+                    <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-inset bg-background-muted text-muted"><Icon size={16} /></span>
                     <span className="flex min-w-0 grow basis-48 flex-col">
                       <span className="text-body font-title text-fg">{row.title}</span>
                       <span className="text-caption text-muted tabular-nums">{row.desc}</span>
@@ -620,7 +711,7 @@ export default function Laporan({ building }: { building?: string }) {
                             variant="secondary"
                             size="sm"
                             label={a.label}
-                            icon={a.print ? <Printer aria-hidden="true" size={16} className="shrink-0" /> : <Download aria-hidden="true" size={16} className="shrink-0" />}
+                            icon={<Download aria-hidden="true" size={16} className="shrink-0" />}
                             isLoading={isBusy}
                             isDisabled={a.disabled || (busy !== null && !isBusy)}
                             onClick={a.onRun}

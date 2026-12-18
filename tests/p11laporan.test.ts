@@ -28,8 +28,11 @@ describe('P11: Laporan', () => {
   })
   it('H22: unduhan hanya di Pusat ekspor; kepala hanya Cetak laporan dan Kirim terjadwal', () => {
     expect(src.match(/label="Ekspor CSV"/g)).toBeNull()
+    // Mockup 1440: SLA per gedung di Pusat ekspor = CSV + Excel; cetak hanya lewat tombol kepala
     expect(src).toContain("key: 'sla-csv'")
-    expect(src).toContain("key: 'print'")
+    expect(src).toContain("key: 'sla-xlsx'")
+    expect(src).not.toContain("key: 'print'")
+    expect(src).toContain("runExport('print'")
     expect(src).toContain('label="Cetak laporan"')
     expect(src).toContain('onClick={doPrint}')
     expect(src).toContain('label="Kirim terjadwal"')
