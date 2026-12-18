@@ -38,6 +38,6 @@ for (const width of [320, 375]) for (const scheme of ['light', 'dark'] as const)
     await page.screenshot({ path: `${SHOTS}/${width}-${scheme}-lonceng.png` })
     await link.click()
     await expect(page).toHaveURL(/\/alarm$/)
-    await expect(page.getByRole('link', { name: /^Lihat semua alarm/ })).toHaveCount(0) // sheet tertutup
+    await expect(page.getByRole('link', { name: /^Lihat semua alarm/ })).toHaveCount(0) // halaman notifikasi tertutup
   })
 }
