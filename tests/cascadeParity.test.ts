@@ -1,4 +1,3 @@
-// dihapus di Fase 4, pengganti: tests/tailwind/designSystem.test.ts aturan 5 dan 10
 // Bugs the parity gate caught where a literal Tailwind -> StyleX port picked the class that LOST in Tailwind's cascade.
 // Tailwind orders utilities by its own sort, not by className order, so `gap-1.5 ... gap-1` kept gap-1.5. These pin the
 // values the baseline actually rendered.

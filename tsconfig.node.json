@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["stylex.options.ts", "collab-server.d.ts", "server"]
+  "include": ["collab-server.d.ts", "server"]
 }

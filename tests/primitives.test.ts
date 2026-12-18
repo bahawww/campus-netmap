@@ -1,4 +1,3 @@
-// dihapus di Fase 4, pengganti: tests/tailwind/designSystem.test.ts aturan 3, 12 dan tests/ui/ (Toast)
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -74,7 +73,7 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
   const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el)
   const box = (h: string) => /<div[^>]*role="group"[^>]*>/.exec(h)?.[0].match(/class="([^"]*)"/)?.[1] ?? ''
 
-  it('Toast dirender src/ui (useToast + LayerProvider); tombol aksi memakai Button Astryx, tanpa pil tinta buatan sendiri', () => {
+  it('Toast dirender src/ui (useToast + LayerProvider); tombol aksi memakai Button src/ui, tanpa pil tinta buatan sendiri', () => {
     const src = readFileSync(new URL('../src/toast.tsx', import.meta.url), 'utf8')
     expect(src).toMatch(/\buseToast\b[^;]*from '\.\/ui'/)
     expect(src).toMatch(/\bButton\b[^;]*from '\.\/ui'/)
@@ -82,16 +81,20 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
     expect(src).not.toContain('ON_INK_BTN')
   })
 
-  it('token stagger 40ms sama di motionTokens.ts dan tokens.css; utilitas enter mati di reduced-motion', () => {
+  it('token stagger 40ms sama di motionTokens.ts dan tokens.css; enterDelay memasang indeks --i', () => {
     const css = readFileSync(new URL('../src/formwork/tokens.css', import.meta.url), 'utf8')
     expect(durations.stagger).toBe('40ms')
     expect(css).toContain(`--motion-stagger: ${durations.stagger};`)
-    // Animasi masuk kini gaya StyleX u.enter (src/styles/ui.ts), bukan @utility Tailwind
-    const ui = readFileSync(new URL('../src/styles/ui.ts', import.meta.url), 'utf8')
-    const enter = ui.slice(ui.indexOf('  enter: {'), ui.indexOf('\n', ui.indexOf('  enter: {')))
-    expect(enter).toContain("animationDelay: 'calc(min(var(--i, 0), 8) * var(--motion-stagger))'")
-    expect(enter).toMatch(/animationName: \{ default: kEnter, \[bp\.reduce\]: 'none' \}/)
     expect(formworkStyles.enterDelay(3)).toEqual({ '--i': 3 })
+  })
+
+  it('utilitas enter (@utility di app/globals.css): jeda bertahap dari --i, mati di reduced-motion', () => {
+    const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8')
+    const start = css.indexOf('@utility enter {')
+    expect(start).toBeGreaterThan(-1)
+    const enter = css.slice(start, css.indexOf('\n}', start))
+    expect(enter).toContain('animation-delay: calc(min(var(--i, 0), 8) * var(--motion-stagger));')
+    expect(enter).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ animation: none; \}/)
   })
 
   it('kerangka muat memakai Skeleton src/ui', () => {

@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// dihapus di Fase 4, pengganti: tests/ui/ (pintasan editor mengabaikan SegmentedControl, tab, Selector src/ui)
 import { cleanup, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -17,7 +16,7 @@ const press = (el: Element, key: string, code: string) => {
 
 afterEach(() => { cleanup(); document.body.innerHTML = '' })
 
-describe('pintasan editor tidak mengambil tombol kontrol Astryx', () => {
+describe('pintasan editor tidak mengambil tombol kontrol (segmen, tab, pemilih)', () => {
   it('panah dan huruf di grup segmen, tab, dan pemilih terbuka diabaikan editor', () => {
     renderHook(() => useEditorShortcuts())
     useEditor.setState({ editing: true, focus: false, tool: 'rect', help: false, draft: [], selectedIds: ['x'] })

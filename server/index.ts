@@ -1,4 +1,4 @@
-// Server produksi mandiri (tanpa Vite): node server/index.ts
+// Server mandiri (dev dan produksi): node server/index.ts
 // Menjalankan plugin server (server/plugins.ts) di atas node:http; permintaan yang tidak ditangani plugin diserahkan ke Next.js (dev: HMR, prod: .next).
 // Env: PORT (5173), HOST (0.0.0.0), NETMAP_DATA (./.netmap-data), NETMAP_USER/NETMAP_PASS (admin pertama), lihat docs/architecture.md.
 import { existsSync } from 'node:fs'

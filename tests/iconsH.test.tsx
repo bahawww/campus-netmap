@@ -22,7 +22,7 @@ describe('Ikon H', () => {
     expect(new Set(drawn).size).toBe(5)
   })
 
-  // Aturan berubah (kritik astryx-max): status = titik + kata di semua permukaan; ikon bentuk hanya lencana sudut node
+  // Aturan berubah (kritik desain maksimal): status = titik + kata di semua permukaan; ikon bentuk hanya lencana sudut node
   it('DeviceStatus memakai titik plus teks', () => {
     const html = renderToStaticMarkup(<DeviceStatus tone="down" />)
     expect(html).not.toContain('data-shape=')
