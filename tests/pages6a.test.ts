@@ -49,9 +49,10 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     const np = readFileSync(new URL('../src/screens/NetworkPressure.tsx', import.meta.url), 'utf8')
     expect(np).toContain("useQueryState<Range>('rentang', '24h'")
     expect(src).not.toContain("import('../report')")
-    // Ringkasan v3: peta mini + panel "Perlu perhatian" (tanpa KPI hero), kartu Card src/ui
-    expect(src).toContain('<Panel')
-    expect(src).toContain('Perlu perhatian')
+    // Ringkasan redesign 18 Des: banner gangguan, pita KPI, peta mini + kartu "Perlu tindakan" (DashCard = Card src/ui berkepala)
+    expect(src).toContain('<DashCard')
+    expect(src).toContain('<KpiTiles')
+    expect(src).toContain('Perlu tindakan')
     expect(src).not.toContain('variant="hero"')
     expect(src).not.toContain('<StatStrip')
     // L2: error per kartu lewat DataState (F4), tidak ada lagi ErrorState di level halaman
@@ -141,7 +142,7 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
   it('kartu di halaman showcase memakai Panel (Card berjudul) atau Card src/ui tanpa variant plain', () => {
     for (const f of ['MapPanel', 'Alarms', 'AlarmSplit', 'DeviceDetail', 'Laporan']) {
       const src = readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8')
-      const panels = src.match(/<Panel(?=[\s>])/g) ?? []
+      const panels = src.match(/<(?:Panel|DashCard)(?=[\s>])/g) ?? []
       const cards = src.match(/<Card(?=[\s>])[^>]*/g) ?? []
       expect(panels.length + cards.length, f).toBeGreaterThan(0)
       // Card src/ui tidak punya varian plain: transparent = kartu polos tanpa latar (Laporan, Access)

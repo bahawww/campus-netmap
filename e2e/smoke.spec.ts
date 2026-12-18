@@ -36,7 +36,7 @@ const ROUTES: Route[] = [
       await expect(page.locator('input[name=pass]')).toBeVisible()
     },
   },
-  { name: 'Ringkasan (/)', path: () => '/', nav: true, ready: (page) => h1(page, 'Ringkasan kampus') },
+  { name: 'Ringkasan (/)', path: () => '/', nav: true, ready: (page) => h1(page, 'Ringkasan') },
   { name: 'Alarm (/alarm)', path: () => '/alarm', nav: true, ready: (page) => h1(page, 'Alarm & pemeliharaan') },
   {
     name: 'Detail alarm (/alarm/:id)', path: (f) => f.alarm?.path ?? null, nav: true,
@@ -179,7 +179,7 @@ test('smoke: /log lama dialihkan ke Ringkasan', async ({ page, baseURL }) => {
   const watch = smokeWatch(page, baseURL!)
   await page.goto('/log')
   await expect(page).toHaveURL(/\/$/)
-  await h1(page, 'Ringkasan kampus')
+  await h1(page, 'Ringkasan')
   await page.waitForLoadState('networkidle')
   expect(watch.issues, smokeFormat(watch.issues)).toEqual([])
 })

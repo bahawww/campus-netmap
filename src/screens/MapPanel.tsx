@@ -1,5 +1,6 @@
 // Peta mini Ringkasan: denah gedung 2D diwarnai status terburuk per gedung di atas basemap yang sama dengan Digital Twin, statis (tanpa geser/zoom).
-// Dimuat malas dari Overview supaya maplibre tidak masuk muatan awal. Daftar gedung di bawah peta = jalur papan ketik yang setara.
+// Dimuat malas dari Overview supaya maplibre tidak masuk muatan awal. Grid chip gedung di bawah peta (4 kolom, 2 di ponsel)
+// = jalur papan ketik yang setara: tiap chip membuka gedungnya di digital twin.
 import '../maplibreWorker' // harus sebelum peta dibuat; sengaja di sini agar maplibre tidak ikut entry
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { Layer, Marker, Source, type MapLayerMouseEvent, type MapRef } from 'react-map-gl/maplibre'
@@ -8,12 +9,11 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { DataState } from '../components/DataState'
 import { CardListSkeleton } from '../components/Skeletons'
 import { retryData, useDataStore } from '../dataStore'
-import { Panel } from '../components/Panel'
-import { GroupRow, DASH_CARD } from './dashUi'
+import { DashCard, MAP_H } from './dashUi'
 import { useBaseStyle } from '../basemap'
 import { bbox, close } from '../geo'
 import { MAP } from '../mapPalette'
-import { STATE_LABEL, countsText, type BState } from '../overview'
+import { STATE_LABEL, countsText, type BState, type BuildingStatus } from '../overview'
 import { useOverview } from '../overviewHooks'
 import { enterDelay } from '../formwork/styles'
 import { navigate, onLinkClick } from '../router'
@@ -22,10 +22,27 @@ import { cn } from '../ui/cn'
 import { calloutSpot, labelSpot, type LabelBox, type Leader } from '../mapPanelLabel'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { EmptyState, Skeleton, Button, StatusDot } from '../ui'
+import { ArrowRight } from '../icons'
+import { num } from '../format'
 
 const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
 // Penanda daftar = token yang nilainya sama dengan warna isi gedung di peta (mapPalette.bld)
 const DOT: Record<BState, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', unknown: 'neutral', empty: 'neutral' }
+// Chip gedung: mati = latar tint galat + garis galat; peringatan = nama berwarna; lainnya netral dengan hover muted
+const CHIP: Record<BState, string> = {
+  down: 'border-error bg-surface-error',
+  warn: 'border-hairline bg-surface hover:bg-surface-2',
+  up: 'border-hairline bg-surface hover:bg-surface-2',
+  unknown: 'border-hairline bg-surface hover:bg-surface-2',
+  empty: 'border-hairline bg-surface hover:bg-surface-2',
+}
+const CHIP_NAME: Record<BState, string> = { down: 'text-error', warn: 'text-warning', up: 'text-fg', unknown: 'text-muted', empty: 'text-muted' }
+// "7/8 online" = merespons dari semua perangkat gedung; tanpa data pantau ditulis apa adanya
+const chipCount = (b: Pick<BuildingStatus, 'total' | 'monitored' | 'down'>) =>
+  !b.total ? 'Kosong' : !b.monitored ? 'Tanpa data' : `${num(b.monitored - b.down)}/${num(b.total)} online`
+// Legenda memakai kosakata alarm (Kritis) seperti mockup; chip tetap memakai STATE_LABEL
+const LEGEND_LABEL = { up: STATE_LABEL.up, warn: STATE_LABEL.warn, down: 'Kritis' } as const
+const LINK = 'inline-flex items-center gap-1 rounded-chip text-secondary text-accent no-underline hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 const PAD = 28
 // Kampus memanjang utara-selatan di kotak yang lebar: putar 90° agar gedung tidak mengecil (lebar dikoreksi cos lintang)
 export const campusBearing = (bounds: [[number, number], [number, number]] | null): 0 | 90 => {
@@ -43,7 +60,7 @@ const stateMatch = (pick: (s: BState) => string | number): ExpressionSpecificati
 
 function MapSkeleton() {
   return (
-    <div role="status" aria-label="Memuat peta kampus" className="relative h-90 sm:h-115 lg:h-140">
+    <div role="status" aria-label="Memuat peta kampus" className={cn('relative', MAP_H)}>
       <Skeleton width="100%" height="100%" />
       <span className="sr-only">Memuat peta kampus…</span>
     </div>
@@ -148,14 +165,36 @@ export default function MapPanel({ className }: { className?: string }) {
   const open = (id: string) => navigate(twinPath(id), { transition: true })
   const tip = hot ? byId.get(hot.id) : undefined
 
+  // Legenda kepala kartu: jumlah gedung per status (sama dengan warna isi gedung di peta)
+  const legend = (['up', 'warn', 'down'] as const).map((st) => ({ st, n: listed.filter((b) => b.state === st).length }))
+  const twinLink = (
+    <a href="/digital-twin" onClick={(e) => onLinkClick(e, { transition: true })} className={LINK}>
+      Buka twin<ArrowRight aria-hidden="true" size={16} className="shrink-0" />
+    </a>
+  )
+
   return (
-    <Panel
-      className={cn(DASH_CARD, className)}
+    <DashCard
+      className={className}
+      flat
       title="Peta kampus"
-      subtitle="Warna gedung mengikuti perangkat terburuknya. Klik gedung untuk membukanya di digital twin."
-      meta={
-        <Button href="/digital-twin" label="Buka digital twin" variant="secondary" size="sm" onClick={(e) => onLinkClick(e, { transition: true })} />
+      subtitle={<span className="max-sm:hidden">Warna gedung mengikuti perangkat terburuk di dalamnya.</span>}
+      action={
+        <>
+          {ov && listed.length > 0 && (
+            <ul aria-label="Legenda status gedung" className="hidden items-center gap-4 text-caption text-muted tabular-nums @xl:flex">
+              {legend.map(({ st, n }) => (
+                <li key={st} className="flex items-center gap-2">
+                  <StatusDot variant={DOT[st]} label={`${LEGEND_LABEL[st]}: ${num(n)} gedung`} />
+                  <span aria-hidden="true">{LEGEND_LABEL[st]} {num(n)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <span className="@xl:hidden">{twinLink}</span>
+        </>
       }
+      bodyClassName="gap-4 px-6 pb-6 max-sm:px-0 max-sm:pb-0"
     >
       {!data || !ov ? (
         // H1: kartu peta berakhir di pesan dengan Coba lagi bila server tidak menjawab dalam 10 detik, bukan kerangka tanpa akhir
@@ -176,7 +215,7 @@ export default function MapPanel({ className }: { className?: string }) {
             ref={boxRef}
             role="img"
             aria-label="Peta kampus dengan status tiap gedung. Daftar gedung yang bisa dibuka ada di bawah peta."
-            className="relative w-full overflow-hidden border border-border rounded-tile h-90 sm:h-115 lg:h-140"
+            className={cn('relative w-full overflow-hidden rounded-tile bg-map-ground', MAP_H)}
             style={{ viewTransitionName: 'netmap-map' }}
           >
             <Map
@@ -265,30 +304,39 @@ export default function MapPanel({ className }: { className?: string }) {
           </div>
           )}
 
-          {/* Kolom mengikuti lebar daftar (@container), bukan viewport: dua kolom hanya bila tiap kartu muat meta satu baris */}
-          <div className="@container fade-in">
-            {/* Dua kolom bila tiap baris muat; garis rambut ada di atas SETIAP baris dan clip-path memangkas 1px teratas daftar,
-                jadi baris pertama tiap kolom tampil tanpa garis berapa pun jumlah kolomnya. Inset sama dengan GroupList */}
-            <ul id="daftar-gedung" aria-label="Daftar gedung" className="-mx-2 -mt-px grid grid-cols-1 gap-x-6 @xl:grid-cols-2" style={{ clipPath: 'inset(1px 0 0 0)' }}>
+          {/* Grid chip gedung: 4 kolom bila kartu lebar (@2xl), 2 kolom di ponsel. Terburuk dulu; gedung kosong dilipat di balik satu tombol */}
+          <div className="@container fade-in flex flex-col gap-2">
+            <ul id="daftar-gedung" aria-label="Daftar gedung" className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
               {(showEmpty ? listed : listed.slice(0, firstEmpty)).map((b, i) => (
-                <GroupRow
+                <li
                   key={b.id}
-                  className={i >= firstEmpty ? 'enter' : undefined}
+                  className={cn('min-w-0', i >= firstEmpty && 'enter')}
                   style={i >= firstEmpty ? enterDelay(Math.min(i - firstEmpty, 8)) : undefined}
-                  // Titik = warna isi gedung di peta (legenda); status juga tertulis agar tidak hanya warna
-                  lead={<StatusDot variant={DOT[b.state]} label={STATE_LABEL[b.state]} />}
-                  title={b.name}
-                  meta={countsText(b)}
-                  trail={STATE_LABEL[b.state]}
-                  href={twinPath(b.id)}
-                  onClick={(e) => onLinkClick(e, { transition: true })}
-                  onHover={(on) => setListHot(on ? b.id : null)}
-                />
+                >
+                  <a
+                    href={twinPath(b.id)}
+                    aria-label={`${b.name}: ${STATE_LABEL[b.state]}, ${countsText(b)}. Buka di digital twin`}
+                    onClick={(e) => onLinkClick(e, { transition: true })}
+                    onMouseEnter={() => setListHot(b.id)}
+                    onMouseLeave={() => setListHot(null)}
+                    onFocus={() => setListHot(b.id)}
+                    onBlur={() => setListHot(null)}
+                    className={cn(
+                      'flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-inset border px-3 text-body no-underline coarse:h-11',
+                      'transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                      CHIP[b.state],
+                    )}
+                  >
+                    <StatusDot variant={DOT[b.state]} label={STATE_LABEL[b.state]} />
+                    <span className={cn('min-w-0 truncate font-title', CHIP_NAME[b.state])}>{b.name}</span>
+                    <span className={cn('ms-auto shrink-0 whitespace-nowrap tabular-nums slashed-zero', b.state === 'down' ? 'text-error' : 'text-muted')}>{chipCount(b)}</span>
+                  </a>
+                </li>
               ))}
             </ul>
             {emptyCount > 0 && (
-              // -ms-3 = padding tombol ghost sm: teks segaris dengan tepi isi panel
-              <span className="mt-1 -ms-3 flex">
+              // -ms-3 = padding tombol ghost sm: teks segaris dengan tepi isi kartu
+              <span className="-ms-3 flex">
                 <Button
                   label={showEmpty ? 'Sembunyikan gedung kosong' : `Tampilkan ${emptyCount} gedung kosong`}
                   variant="ghost"
@@ -302,6 +350,6 @@ export default function MapPanel({ className }: { className?: string }) {
           </div>
         </>
       )}
-    </Panel>
+    </DashCard>
   )
 }
