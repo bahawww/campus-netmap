@@ -55,7 +55,7 @@ describe('P12: Akses', () => {
     expect(src).toContain("const roleLabel = (r: Role) => (usersState.status === 'ready'")
   })
   it('M8: Tambah pengguna tetap tampil saat memuat', () => {
-    expect(src).toContain("actions={usersState.status !== 'denied' && (")
+    expect(src).toContain("const addButton = usersState.status !== 'denied' && (")
     expect(src).toContain("isDisabled={usersState.status !== 'ready'}")
   })
 })

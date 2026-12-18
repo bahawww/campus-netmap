@@ -85,11 +85,13 @@ describe('W6: pengguna & akun di dalam SPA', () => {
     for (const c of cards) expect(c).toContain('variant="transparent"')
   })
 
-  it('daftar pengguna = listbox panel terbelah (/akses/:username), detail kelola dirender sekali (di panel detail)', () => {
+  it('daftar pengguna = listbox dua kolom (/akses/:username), detail kelola dirender sekali (di panel detail)', () => {
     const code = stripComments(accessSrc)
     expect(code).toContain('role="listbox" aria-label="Daftar pengguna"')
-    expect(code).toContain('<SplitOption')
-    expect(code).toContain('<SplitPane')
+    // Baris = tautan berperan option (hi-fi pengguna-d: isi nav + batang tinta), kolom daftar = region "Daftar pengguna" (e2e regresiGeser)
+    expect(code).toContain('role="option"')
+    expect(code).toContain('<section aria-label="Daftar pengguna"')
+    expect(code).toContain('aria-label="Detail pengguna"')
     expect(code).not.toContain('useWide')
     expect(code.match(/<UserManage\b/g)).toHaveLength(1)
     // peran dipilih lewat kartu radio name="role", tetap terbaca FormData
