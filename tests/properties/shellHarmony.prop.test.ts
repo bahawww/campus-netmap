@@ -9,10 +9,13 @@ describe('shell menyatu', () => {
   it('pita SplitPane memakai permukaan panel, bukan latar halaman (pita dua warna)', () => {
     expect(read('src/components/SplitPane.tsx')).toMatch(/nm-band-tabs[^'"]*\bbg-split\b/)
   })
-  it('bilah alat halaman penuh tidak berwarna latar halaman (pita hitam di twin)', () => {
-    const row = /data-toprow className=\{cn\([^\n]*\)\}/.exec(read('src/shell/Shell.tsx'))?.[0] ?? ''
-    expect(row).toContain('bg-bar')
-    expect(row).not.toMatch(/\bbg-bg\b/)
+  it('aksi halaman (Shell actions) di dalam topbar 56, bukan baris sendiri di atas isi (mockup twin-light-1440)', () => {
+    const s = read('src/shell/Shell.tsx')
+    expect(s).not.toMatch(/data-toprow/)
+    const top = s.slice(s.indexOf('<TopNav'), s.indexOf('sideNav={('))
+    expect(top).toMatch(/ref=\{setActionsEl\} data-actions/)
+    // urutan kanan topbar: aksi, garis pemisah, lonceng
+    expect(top.indexOf('data-actions')).toBeLessThan(top.indexOf('<NotificationBell />'))
   })
   it('avatar tanpa cincin aksen', () => {
     expect(read('src/shell/Shell.tsx')).not.toMatch(/0 0 0 2px var\(--color-accent\)/)

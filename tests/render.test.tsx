@@ -61,7 +61,11 @@ describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
     useMetrics.setState({ error: m.error, summary: { source: 'snmp' } as never })
     useLive.setState({ ...l, stale: false })
     useSync.setState({ status: sync })
+    // Sidebar terbuka: kaki selalu menampilkan status (rail hanya saat koneksi bermasalah, mockup twin-light-1440)
+    sessionStorage.setItem('fw.rail.narrow', '0')
+    localStorage.removeItem('fw.rail')
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    sessionStorage.removeItem('fw.rail.narrow')
   }
   it('semua sehat: Live', () => { setup({}, { ok: true, enabled: true }, 'online'); expect(pill()).toBe('Live') })
   it('metrik gagal: Offline', () => { setup({ error: 'x' }, { ok: true, enabled: true }, 'online'); expect(pill()).toBe('Offline') })
@@ -108,7 +112,7 @@ describe('P1 shell: header', () => {
     expect(trigger.getAttribute('aria-haspopup')).toBeTruthy()
     act(() => { fireEvent.click(trigger) })
     expect(await screen.findByText('Profil saya')).toBeTruthy()
-    expect(screen.getAllByText('Akses').length).toBeGreaterThan(1) // sidebar + menu avatar
+    expect(screen.getAllByText('Akses')).toHaveLength(1) // hanya sidebar; menu avatar mengikuti mockup (tanpa Akses)
     expect(screen.getByText('Keluar')).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Gelap' })).toBeTruthy()
   })
