@@ -15,7 +15,7 @@ export const initials = (name: string): string => {
 export function Avatar({ name, size, className }: { name: string; size: AvatarSize; className?: string }) {
   const { cls, px } = BOX[size]
   return (
-    <div role="img" aria-label={name} className={cn('flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-avatar-fill font-tab text-fg', cls, className)}>
+    <div role="img" aria-label={name} className={cn('flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-avatar-fill font-ctl text-fg', cls, className)}>
       {/* Ukuran huruf = 40% sisi: nilai turunan, bukan token */}
       {initials(name) ? <span aria-hidden="true" className="select-none" style={{ fontSize: px * 0.4 }}>{initials(name)}</span> : <UserRound aria-hidden="true" className="size-1/2 text-border-strong" />}
     </div>

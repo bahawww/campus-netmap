@@ -14,7 +14,7 @@ const s = stylex.create({
   ok: { display: 'flex', gap: 8, color: c.fg },
   dyn: (w: number) => ({ width: w }),
   odd: { paddingBlock: '0.375rem', color: c.muted },
-  muted: { backgroundColor: colorVars['--color-background-muted'], borderRadius: r.card },
+  muted: { backgroundColor: colorVars['--color-text-link'], borderRadius: r.card },
   mark: { position: 'relative', '::after': { content: '""', position: 'absolute', inset: 0 } },
   spinner: { animationName: spin, animationDuration: '1s' },
   pad: { padding: 8 },

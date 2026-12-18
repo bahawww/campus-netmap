@@ -100,13 +100,16 @@ const STYLE_ATTR = /\bstyle\s*=\s*\{\{([^}]*)\}\}/g
 
 // Skala tertutup @theme (docs/design-rules.md §5, docs/ui-radius.md). Menambah ukuran/ketebalan/radius baru = ubah daftar ini dan dokumennya.
 const THEME_SCALE: Record<string, Set<string>> = {
-  text: new Set(['micro', 'caption', 'body', 'body-lg', 'secondary', 'title', 'detail', 'page', 'value', 'wall']),
-  'font-weight': new Set(['body', 'title', 'figure']),
-  radius: new Set(['chip', 'inset', 'ctl', 'tile', 'card', 'frame', 'pill']),
+  // hint 12/20 dan touch 16/24 = ukuran teks kontrol Astryx yang terukur (layar sentuh naik ke touch); ctl 500 = tebal medium kontrol
+  // Astryx (tombol, segmen, tab, dt); check 8 = radius kotak centang Astryx. Semua nilai paritas, bukan pilihan baru.
+  text: new Set(['micro', 'caption', 'body', 'body-lg', 'secondary', 'title', 'detail', 'page', 'value', 'wall', 'hint', 'touch']),
+  'font-weight': new Set(['body', 'title', 'figure', 'ctl']),
+  radius: new Set(['chip', 'inset', 'ctl', 'tile', 'card', 'frame', 'pill', 'check']),
 }
 
 /** Variabel yang dipasang saat runtime lewat atribut style (bukan deklarasi CSS) atau memakai fallback var(--x, nilai). */
-const RUNTIME_VARS = /^--(?:sig|sev)-|^--(?:i|pop-origin|tree-x|tree-w|fade-[lrtb])$/
+// --radix-*: ukuran/asal yang Radix pasang di elemen konten saat runtime (lebar pemicu, transform-origin); bukan token app
+const RUNTIME_VARS = /^--(?:sig|sev|radix)-|^--(?:i|pop-origin|tree-x|tree-w|fade-[lrtb])$/
 
 export const RULES: Rule[] = [
   {

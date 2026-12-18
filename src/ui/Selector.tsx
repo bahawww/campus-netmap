@@ -37,13 +37,13 @@ export type SelectorProps = {
   className?: string
 }
 
-const OPTION = 'flex w-full cursor-pointer items-center justify-between gap-2 rounded-ctl px-2 text-secondary select-none data-disabled:cursor-not-allowed data-disabled:opacity-50 coarse:text-coarse'
+const OPTION = 'flex w-full cursor-pointer items-center justify-between gap-2 rounded-ctl px-2 text-secondary select-none data-disabled:cursor-not-allowed data-disabled:opacity-50 coarse:text-touch'
 const OPT_H: Record<ControlSize, string> = { md: 'h-9 coarse:h-10', sm: 'h-7 coarse:h-8' }
 const PANEL = 'rounded-card border border-hairline bg-surface text-fg shadow-3'
 
 function triggerClasses(size: ControlSize, variant: 'input' | 'ghost', error: boolean) {
   return cn(
-    'relative z-1 flex w-full cursor-pointer items-center justify-between gap-2 rounded-pill border px-3 text-secondary text-fg coarse:text-coarse disabled:cursor-not-allowed disabled:opacity-50',
+    'relative z-1 flex w-full cursor-pointer items-center justify-between gap-2 rounded-pill border px-3 text-secondary text-fg coarse:text-touch disabled:cursor-not-allowed disabled:opacity-50',
     'data-placeholder:text-muted',
     variant === 'input' ? cn('bg-surface', fieldBorder(error)) : 'border-0 font-ctl enabled:hover:bg-fill-tertiary',
     HEIGHT[size],
@@ -78,7 +78,7 @@ export function Selector(p: SelectorProps) {
               <RS.Icon>{status ? <StatusIcon /> : <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-border-strong" />}</RS.Icon>
             </RS.Trigger>
             <RS.Portal>
-              <RS.Content position="popper" align="start" sideOffset={-overlap} collisionPadding={8} className={cn('z-40 max-h-72 overflow-hidden', PANEL)} style={{ width: 'var(--radix-select-trigger-width)' }}>
+              <RS.Content position="popper" align="start" sideOffset={-overlap} collisionPadding={8} className={cn('z-40 max-h-72 overflow-hidden ui-w-select-trigger', PANEL)}>
                 <RS.Viewport className="py-1 px-list">
                   {options.map((o) => (
                     <RS.Item key={o.value} value={enc(o.value)} disabled={o.isDisabled} className={cn(OPTION, OPT_H[size], 'nm-sel-item data-highlighted:bg-fill-tertiary data-highlighted:outline-none')}>
@@ -170,7 +170,7 @@ function SearchSelect({ id, errId, label, size, variant = 'input', value, onChan
                     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true) }
                     else if (e.key === 'Tab') close(false)
                   }}
-                  className="min-w-0 flex-1 bg-transparent text-secondary text-fg outline-none placeholder:text-muted coarse:text-coarse"
+                  className="min-w-0 flex-1 bg-transparent text-secondary text-fg outline-none placeholder:text-muted coarse:text-touch"
                 />
                 {q && (
                   <button type="button" aria-label="Hapus pencarian" tabIndex={-1} onClick={() => setQ('')} className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-pill text-border-strong hover:bg-fill-tertiary">
