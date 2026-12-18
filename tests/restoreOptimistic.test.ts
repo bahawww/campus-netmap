@@ -1,5 +1,5 @@
-// @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+/** @jest-environment @happy-dom/jest-environment */
+import { waitFor } from './helpers/jestCompat'
 import { useDataStore, type Data } from '../src/dataStore'
 import { overlayVersions, prefetchVersion, RESTORE_KIND, restoreVersion, saveVersion, useDiffStore, useVersions } from '../src/diffStore'
 import { useEditor } from '../src/editorStore'
@@ -20,14 +20,14 @@ beforeEach(() => {
   useSync.setState({ status: 'online' })
   useDataStore.setState({ data: EMPTY })
   useVersions.setState({ list: [VER('v1', 'Lama')] })
-  vi.spyOn(api, 'versions').mockResolvedValue([VER('v1', 'Lama')])
-  vi.spyOn(api, 'versionData').mockResolvedValue(SNAP)
+  jest.spyOn(api, 'versions').mockResolvedValue([VER('v1', 'Lama')])
+  jest.spyOn(api, 'versionData').mockResolvedValue(SNAP)
 })
 afterEach(async () => {
   hung.splice(0).forEach((r) => r(bad('dilepas')))
   await new Promise((r) => setTimeout(r, 0))
-  vi.restoreAllMocks()
-  vi.useRealTimers()
+  jest.restoreAllMocks()
+  jest.useRealTimers()
   usePending.setState({ ops: [] })
   useDiffStore.getState().exit()
   useEditor.getState().setLocked(false)
@@ -36,7 +36,7 @@ afterEach(async () => {
 
 describe('optimistic: simpan versi', () => {
   it('baris baru tampil sebelum server membalas', () => {
-    vi.spyOn(api, 'save').mockImplementation(never)
+    jest.spyOn(api, 'save').mockImplementation(never)
     saveVersion('Tes')
     const rows = overlayVersions([VER('v1', 'Lama')], usePending.getState().ops)
     expect(rows.map((r) => r.label)).toEqual(['Tes', 'Lama'])
@@ -44,23 +44,23 @@ describe('optimistic: simpan versi', () => {
   })
 
   it('gagal: baris kembali ke server, alasan tersimpan, retry memakai Idempotency-Key yang sama', async () => {
-    const save = vi.spyOn(api, 'save').mockResolvedValueOnce(bad('Hanya editor')).mockResolvedValueOnce(ok())
+    const save = jest.spyOn(api, 'save').mockResolvedValueOnce(bad('Hanya editor')).mockResolvedValueOnce(ok())
     saveVersion('Tes')
     const id = usePending.getState().ops[0].id
-    await vi.waitFor(() => expect(usePending.getState().ops[0].status).toBe('failed'))
+    await waitFor(() => expect(usePending.getState().ops[0].status).toBe('failed'))
     expect(usePending.getState().ops[0].error).toBe('Hanya editor')
     expect(overlayVersions([VER('v1', 'Lama')], usePending.getState().ops).map((r) => r.label)).toEqual(['Lama'])
     usePending.getState().ops[0].retry()
-    await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
     expect(save.mock.calls.map((c) => c[1])).toEqual([id, id])
   })
 
   it('poll yang belum memuat versi baru tidak membatalkan overlay', async () => {
-    vi.spyOn(api, 'save').mockResolvedValue(ok())
+    jest.spyOn(api, 'save').mockResolvedValue(ok())
     saveVersion('Tes')
-    await vi.waitFor(() => expect(usePending.getState().ops[0].sent).toBe(true))
+    await waitFor(() => expect(usePending.getState().ops[0].sent).toBe(true))
     await new Promise((r) => setTimeout(r, 0)) // respons 2xx sudah diproses (acked)
-    await vi.waitFor(() => expect(api.versions).toHaveBeenCalled())
+    await waitFor(() => expect(api.versions).toHaveBeenCalled())
     expect(usePending.getState().ops.length).toBe(1)
   })
 })
@@ -68,26 +68,26 @@ describe('optimistic: simpan versi', () => {
 describe('optimistic: kembalikan versi', () => {
   it('pratinjau tampil seketika dari cache dan editor terkunci sampai server membalas', async () => {
     await prefetchVersion('v1')
-    vi.spyOn(api, 'restore').mockImplementation(never)
+    jest.spyOn(api, 'restore').mockImplementation(never)
     restoreVersion(VER('v1', 'Lama'))
     // baris bergaris putus tergambar dulu; kunci + pratinjau menyusul dalam dua frame
-    await vi.waitFor(() => expect(useEditor.getState().locked).toBe(true))
+    await waitFor(() => expect(useEditor.getState().locked).toBe(true))
     expect(useDiffStore.getState().active?.version.id).toBe('v1')
   })
 
   it('gagal: pratinjau dibersihkan, editor dibuka, alasan di op', async () => {
-    vi.spyOn(api, 'restore').mockResolvedValue(bad('Tidak ada'))
+    jest.spyOn(api, 'restore').mockResolvedValue(bad('Tidak ada'))
     restoreVersion(VER('v1', 'Lama'))
-    await vi.waitFor(() => expect(usePending.getState().ops.find((o) => o.kind === RESTORE_KIND)?.status).toBe('failed'))
+    await waitFor(() => expect(usePending.getState().ops.find((o) => o.kind === RESTORE_KIND)?.status).toBe('failed'))
     expect(useDiffStore.getState().active).toBeNull()
     expect(useEditor.getState().locked).toBe(false)
   })
 
   it('berhasil: versi "Sebelum dikembalikan" muncul di daftar, lalu kunci dan pratinjau dilepas', async () => {
-    vi.spyOn(api, 'restore').mockResolvedValue(ok())
-    vi.spyOn(api, 'versions').mockResolvedValue([VER('v2', 'Sebelum dikembalikan'), VER('v1', 'Lama')])
+    jest.spyOn(api, 'restore').mockResolvedValue(ok())
+    jest.spyOn(api, 'versions').mockResolvedValue([VER('v2', 'Sebelum dikembalikan'), VER('v1', 'Lama')])
     restoreVersion(VER('v1', 'Lama'))
-    await vi.waitFor(() => expect(usePending.getState().ops.length).toBe(0))
+    await waitFor(() => expect(usePending.getState().ops.length).toBe(0))
     expect(useDiffStore.getState().active).toBeNull()
     expect(useEditor.getState().locked).toBe(false)
   })

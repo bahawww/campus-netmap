@@ -1,8 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
-
 const PAGES = [
   ['src/screens/Laporan.tsx', readFileSync(new URL('../src/screens/Laporan.tsx', import.meta.url), 'utf8')],
   ['src/screens/Access.tsx', readFileSync(new URL('../src/screens/Access.tsx', import.meta.url), 'utf8')],

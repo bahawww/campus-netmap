@@ -1,5 +1,4 @@
-// @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest'
+/** @jest-environment @happy-dom/jest-environment */
 import { refocus } from '../src/components/refocus'
 
 const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)))

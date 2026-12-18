@@ -1,13 +1,12 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { rectRing, type Pt } from '../src/geo'
 
 // Mode Bentuk lantai: gambar (brect/bpoly), geser/ubah sudut, putar lewat setFloorShape; ditolak dengan alasan; undo/redo
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { useEditor, othersBoxes, snapPoint } = await import('../src/editorStore')
-const { useMapStore } = await import('../src/store')
-const { maps, ydoc, provider, undoManager, undo, redo } = await import('../src/collab')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { useEditor, othersBoxes, snapPoint } = require('../src/editorStore')
+const { useMapStore } = require('../src/store')
+const { maps, ydoc, provider, undoManager, undo, redo } = require('../src/collab')
 const BIG = rectRing([0, 0], [0.002, 0.002])
 const SMALL = rectRing([0, 0], [0.001, 0.001])
 const ring = (pts: Pt[]) => [[...pts, pts[0]]]
@@ -30,7 +29,9 @@ const own = (l = 0) => B().floors.find((f) => f.level === l)?.outline
 provider.synced = true
 provider.disconnect()
 seed([{ level: 0, name: 'L1' }, { level: 1, name: 'L2' }])
-await S().load()
+beforeAll(async () => {
+  await S().load()
+})
 const enter = (level = 0) => {
   useMapStore.setState({ buildingId: 'b1', level })
   E().setEditing(true)

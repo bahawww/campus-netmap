@@ -1,8 +1,6 @@
 // dihapus di Fase 4, pengganti: tests/tailwind/designSystem.test.ts aturan 8 dan 14
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-
 // Penjaga aturan sudut (docs/ui-radius.md): hanya skala token, tanpa arbitrer dan tanpa bawaan Tailwind
 // Token radius tema (@theme app/globals.css) + none/full
 const SCALE = ['none', 'full', ...[...readFileSync('app/globals.css', 'utf8').matchAll(/^\s*--radius-([a-z0-9-]+):/gm)].map((m) => m[1])]

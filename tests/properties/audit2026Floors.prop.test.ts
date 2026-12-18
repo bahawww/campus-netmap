@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from '../helpers/jestCompat'
 import fc from 'fast-check'
 import { mPerDeg, rectRing, type Pt } from '../../src/geo'
 import { KINDS, SERVER } from '../../server/kinds'
@@ -7,10 +7,9 @@ import { attachValidator, checkEntity, type Who } from '../../server/validate'
 // Audit 2026-12 (docs/audit-2026-12.md): operasi lantai di editor (src/dataStore.ts) harus selalu lolos validator server.
 // Validator server dipasang pada Y.Doc klien; edit lokal (origin LOCAL) diperlakukan sebagai koneksi editor.
 // Bila server menolak satu entitas, server me-revert per entitas dan peta editor lain bisa tidak konsisten.
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../../src/dataStore')
-const { LOCAL, logArr, maps, provider, undoManager, ydoc } = await import('../../src/collab')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../../src/dataStore')
+const { LOCAL, logArr, maps, provider, undoManager, ydoc } = require('../../src/collab')
 const editor: Who = { name: 'Ed', role: 'editor', username: 'ed' }
 attachValidator(ydoc as never, (o) => (o === LOCAL ? editor : o === SERVER || o === 'seed' ? null : editor), () => undefined)
 
@@ -43,7 +42,7 @@ function seed(n: number) {
 provider.synced = true
 provider.disconnect()
 seed(1)
-await useDataStore.getState().load()
+beforeAll(async () => { await useDataStore.getState().load() })
 const S = () => useDataStore.getState()
 const tick = () => new Promise((r) => setTimeout(r, 0))
 const floorCount = () => S().data!.buildings.find((b) => b.id === 'b1')!.floors.length

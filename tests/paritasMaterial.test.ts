@@ -4,8 +4,6 @@
 // bersama latar (bg-*) atau warna tepi selain hairline.
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { describe, expect, it } from 'vitest'
-
 const CLASH = /^(?:!?bg-|border-(?!hairline\b)(?:[a-z]+-)*[a-z]+(?:\/\d+)?$)/
 const WIDTH = /^border(?:-[trblxy])?(?:-\d+)?$/ // lebar tepi, bukan warna
 

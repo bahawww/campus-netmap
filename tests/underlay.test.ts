@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { dragCorner, planCorners, shiftPlan, unpin } from '../src/plan'
 import type { FloorPlan } from '../src/types'
 

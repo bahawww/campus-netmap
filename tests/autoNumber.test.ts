@@ -1,12 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { duplicates, formatPattern, planNumbering, readingOrder } from '../src/autoNumber'
 import { rectRing, type Pt } from '../src/geo'
 
 // collab.ts membuka WebSocket saat diimpor: beri location palsu ke port mati (store tetap jalan lokal di Y.Doc)
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { maps, ydoc, provider, undoManager } = await import('../src/collab')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { maps, ydoc, provider, undoManager } = require('../src/collab')
 const M = 1 / 110574 // satu meter dalam derajat lintang
 const ctx = { level: 2, floor: 'Lantai 3', building: 'Gedung A' }
 
@@ -84,12 +83,14 @@ function seed() {
 }
 const D = () => useDataStore.getState().data!
 
-provider.synced = true
-provider.disconnect()
-seed()
-await useDataStore.getState().load()
-
 describe('renameMany', () => {
+  beforeAll(async () => {
+    provider.synced = true
+    provider.disconnect()
+    seed()
+    await useDataStore.getState().load()
+  })
+
   it('satu aksi, satu undo mengembalikan semua nama dan kode; ruangan terkunci dilewati', () => {
     seed()
     undoManager.clear()

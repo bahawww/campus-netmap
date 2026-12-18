@@ -1,7 +1,6 @@
 import { createServer, request, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { brotliDecompressSync, gunzipSync } from 'node:zlib'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { compress } from '../server/compress.ts'
 
 const big = JSON.stringify(Array.from({ length: 200 }, (_, i) => ({ id: i, name: `perangkat-${i}` })))

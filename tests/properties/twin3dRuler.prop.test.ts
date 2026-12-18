@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { measureRuler3d, rulerOffset, rulerRealZ, rulerRenderZ, type RulerPt3d } from '../../src/components/twin3dRuler'
 import { EXPLODE_MAX, elevation, explodeFactor, setFloorHeights } from '../../src/links'

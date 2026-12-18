@@ -1,10 +1,7 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import { cleanup, render } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
-
-vi.mock('recharts', () => ({ Line: () => null, LineChart: () => null, YAxis: () => null }))
-const { StatStrip } = await import('../src/formwork/StatStrip')
-
+jest.mock('recharts', () => ({ Line: () => null, LineChart: () => null, YAxis: () => null }))
+const { StatStrip } = require('../src/formwork/StatStrip')
 afterEach(() => cleanup())
 
 // Garis tipis per sisi wajib punya kelas border sendiri (border-r/border-b), kalau tidak garisnya hilang diam-diam.

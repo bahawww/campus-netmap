@@ -21,7 +21,7 @@ Pengembangan (butuh Node 22.18+ dan `.env.local` berisi `NETMAP_USER`/`NETMAP_PA
 ```bash
 npm install
 npm run dev
-npm test            # vitest
+npm test            # jest
 npm run test:e2e    # Playwright, 2 viewport (menjalankan next build dulu)
 ```
 

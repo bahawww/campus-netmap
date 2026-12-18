@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import { render } from '@testing-library/react'
-import { expect, test } from 'vitest'
 import HelpPanel from '../src/components/editor/HelpPanel'
 
 // Regresi gate S8: judul grup pintasan (h3/h4) kehilangan ukuran text-micro, panel jadi lebih tinggi

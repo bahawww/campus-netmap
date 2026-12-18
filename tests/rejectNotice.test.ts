@@ -1,7 +1,7 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import type { LogEntry } from '../src/collab'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
 let logArr: { push: (xs: LogEntry[]) => void }, useSync: { setState: (s: object) => void }, useMe: { setState: (s: object) => void }
 let useToastStore: { getState: () => { items: { tone: string; message: string; action?: unknown }[] }; setState: (s: object) => void }
 let useMapStore: { getState: () => { rejected: string[] } }

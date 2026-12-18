@@ -1,5 +1,4 @@
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
 import { planUplinks, fillPorts } from '../../src/autoConnect'
 import { addLinksData } from '../../src/dataBulk'
 import { portKey } from '../../src/links'

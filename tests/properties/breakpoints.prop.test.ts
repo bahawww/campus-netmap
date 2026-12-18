@@ -4,8 +4,6 @@
 // 640-700 px tanpa error, jadi angkanya dikunci di sini.
 import { readFileSync } from 'node:fs'
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
-
 const css = readFileSync('app/globals.css', 'utf8')
 const bp = Object.fromEntries([...css.matchAll(/^\s*--breakpoint-([a-z0-9]+):\s*([^;]+);/gm)].map((m) => [m[1], m[2].trim()]))
 const variant = (name: string) => new RegExp(`@custom-variant ${name} \\(@media \\(([^)]*)\\)\\);`).exec(css)?.[1]

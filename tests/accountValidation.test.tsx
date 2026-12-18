@@ -1,23 +1,22 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal, unstubAllGlobals } from './helpers/jestCompat'
 // Validasi sisi klien yang hilang saat pindah ke TextInput: salah isi = error di field, fokus ke field pertama, tanpa request.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useToastStore } from '../src/toast'
 import { pwErrors, userErrors } from '../src/account/validate'
 
-vi.mock('../src/shell/Shell', () => ({ default: ({ children }: { children: unknown }) => children }))
-vi.mock('../src/live', () => ({ authed: (r: Response) => r }))
+jest.mock('../src/shell/Shell', () => ({ __esModule: true, default: ({ children }: { children: unknown }) => children }))
+jest.mock('../src/live', () => ({ authed: (r: Response) => r }))
 // Token akses agen memuat daftarnya sendiri saat tampil (diuji di agentTokens.test.tsx); di sini hanya request ganti sandi yang dihitung
-vi.mock('../src/account/AgentTokens', () => ({ AgentTokens: () => null }))
-vi.mock('../src/collab', async (orig) => ({ ...(await orig<typeof import('../src/collab')>()), useMe: () => ({ name: 'Budi', username: 'budi', role: 'admin' }) }))
-const { default: Account } = await import('../src/screens/Account')
-const { AddUser } = await import('../src/screens/Access')
-
+jest.mock('../src/account/AgentTokens', () => ({ AgentTokens: () => null }))
+jest.mock('../src/collab', () => ({ ...jest.requireActual<typeof import('../src/collab')>('../src/collab'), useMe: () => ({ name: 'Budi', username: 'budi', role: 'admin' }) }))
+const { default: Account } = require('../src/screens/Account')
+const { AddUser } = require('../src/screens/Access')
 const openPw = () => fireEvent.click(screen.getByRole('button', { name: 'Ganti' }))
 const fill = (label: string, value: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value } }) }
 
 beforeEach(() => { useToastStore.setState({ items: [] }) })
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); unstubAllGlobals() })
 
 describe('aturan isian akun (pure)', () => {
   it('username 2–32 dari huruf, angka, titik, garis bawah, minus', () => {
@@ -39,8 +38,8 @@ describe('aturan isian akun (pure)', () => {
 
 describe('Akun: validasi ganti sandi sebelum optimistic', () => {
   it('sandi lama kosong: error di field, fokus ke sandi lama, tanpa request dan tanpa toast', () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = jest.fn()
+    stubGlobal('fetch', fetchMock)
     render(<Account />)
     openPw()
     fill('Kata sandi baru', 'baru-sekali')
@@ -55,8 +54,8 @@ describe('Akun: validasi ganti sandi sebelum optimistic', () => {
   })
 
   it('sandi baru terlalu pendek: error minimal 8 di field baru, tanpa request', () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = jest.fn()
+    stubGlobal('fetch', fetchMock)
     render(<Account />)
     openPw()
     fill('Kata sandi sekarang', 'lama-sekali')
@@ -72,9 +71,9 @@ describe('Akun: validasi ganti sandi sebelum optimistic', () => {
 
 describe('Access: validasi tambah pengguna sebelum optimistic', () => {
   it('kosong: error nama, username, dan sandi tampil; fokus ke nama; tanpa request', () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
-    render(<AddUser onDone={vi.fn()} onCancel={vi.fn()} refresh={vi.fn()} />)
+    const fetchMock = jest.fn()
+    stubGlobal('fetch', fetchMock)
+    render(<AddUser onDone={jest.fn()} onCancel={jest.fn()} refresh={jest.fn()} />)
     fireEvent.submit(screen.getByRole('button', { name: 'Tambah pengguna' }).closest('form')!)
     expect(fetchMock).not.toHaveBeenCalled()
     expect(screen.getByText('Nama tampil wajib diisi.')).toBeTruthy()
@@ -83,9 +82,9 @@ describe('Access: validasi tambah pengguna sebelum optimistic', () => {
   })
 
   it('username tidak valid: error di field username dan fokus ke sana, tanpa request', () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
-    render(<AddUser onDone={vi.fn()} onCancel={vi.fn()} refresh={vi.fn()} />)
+    const fetchMock = jest.fn()
+    stubGlobal('fetch', fetchMock)
+    render(<AddUser onDone={jest.fn()} onCancel={jest.fn()} refresh={jest.fn()} />)
     fill('Nama tampil', 'Rina Prasetyo')
     fill('Username', 'r')
     fill('Kata sandi awal', 'sandi-awal-ok')

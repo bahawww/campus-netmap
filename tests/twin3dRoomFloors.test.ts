@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { SLAB_H, buildTwinRoomFloors } from '../src/components/storeys3d'
 import { ROOM_FLOOR_LIFT, roomFloorGeometry } from '../src/components/twin3dGeom'
 import type { DeviceProps, Rooms } from '../src/types'

@@ -1,6 +1,6 @@
 # Testing
 
-TL;DR: `npm test` menjalankan tes unit (vitest). `npm run test:e2e` menjalankan tes E2E (Playwright) di dua viewport: desktop 1440 dan mobile 375. Setiap viewport punya server dan database seed sendiri di folder tmp. CI menjalankan semuanya di setiap PR.
+TL;DR: `npm test` menjalankan tes unit (Jest lewat `next/jest`). `npm run test:e2e` menjalankan tes E2E (Playwright) di dua viewport: desktop 1440 dan mobile 375. Setiap viewport punya server dan database seed sendiri di folder tmp. CI menjalankan semuanya di setiap PR.
 
 ## Jenis tes
 
@@ -8,12 +8,12 @@ TL;DR: `npm test` menjalankan tes unit (vitest). `npm run test:e2e` menjalankan 
 |---|---|---|
 | `npm run typecheck` | TypeScript app, server, dan tes E2E | 1 menit |
 | `npm run lint` | oxlint | < 10 detik |
-| `npm test` | vitest (`tests/**`) + cek topologi | 1-2 menit |
+| `npm test` | jest (`tests/**`) | 1-2 menit |
 | `npm run test:e2e` | Playwright (`e2e/*.spec.ts`), 2 viewport | 3-6 menit |
 
-## Unit test (vitest)
+## Unit test (Jest)
 
-`vitest.config.ts` berdiri sendiri (tanpa konfigurasi build aplikasi): memuat `tests/**/*.test.{ts,tsx}` dan `vitest.setup.ts` (shim happy-dom untuk `Element.animate`). Tes logika berjalan di Node, tes komponen di happy-dom (`@testing-library/react`). Paket build yang ditarik vitest sebagai peer dependency di `package-lock.json` bukan konfigurasi aplikasi.
+`jest.config.mjs` memakai `next/jest` (transformer SWC Next, dibungkus `jest.transform.cjs` yang mengganti `import.meta.url/dirname/filename` ke padanan CommonJS). Memuat `tests/**/*.test.{ts,tsx}`, `jest.setup.ts` (shim happy-dom untuk `Element.animate`) dan `jest.teardown.ts` (memutus provider Yjs supaya teardown happy-dom selesai). Tes logika berjalan di Node, tes komponen di happy-dom lewat docblock `/** @jest-environment @happy-dom/jest-environment */` di baris 1 (`@testing-library/react`). `expect(nilai, pesan)` lewat `jest-expect-message`. Helper `tests/helpers/jestCompat.ts` menyediakan `stubGlobal`, `unstubAllGlobals` dan `waitFor`.
 
 Penjaga desain ada di `tests/tailwind/`:
 
@@ -106,7 +106,7 @@ File `.github/workflows/ci.yml`. Jalan di setiap PR, push ke `main`, `beta`, `al
 
 | Job | Langkah |
 |---|---|
-| `check` | `npm ci`, typecheck, lint, vitest, `npx next build` |
+| `check` | `npm ci`, typecheck, lint, jest, `npx next build` |
 | `e2e` | `npm ci`, pasang Chromium (cache per versi Playwright), `npx next build`, `npx playwright test` dengan `E2E_SKIP_BUILD=1`. Bila gagal: unggah laporan, trace, dan screenshot (simpan 14 hari). |
 | `docker` | `docker build`, jalankan container, cek `/healthz` |
 

@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import { buildCoverage3d, buildCoverageGrid, computeCoverage, COVERAGE_3D_OFF, COVERAGE_3D_TOP, rssiBand } from '../src/coverage'
 import { open, pointInRing, type Pt } from '../src/geo'
 import { SLAB_H } from '../src/components/storeys3d'

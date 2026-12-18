@@ -556,7 +556,7 @@ Cek mandiri: `grep -rn "REGRESI\|it.fails" tests/properties` (tidak ada `it.fail
 
 ## Regresi dari perbaikan lama
 
-Uji di `tests/regress.test.ts` (tahap 1), `tests/regress2.test.ts` (statis/murni) dan `tests/render.test.tsx` (komponen; `// @vitest-environment happy-dom` + `@testing-library/react`, uji node lain tidak tersentuh). Status: **TERUJI** = gagal pada perilaku sebelum perbaikan (perbaikan dibalik sementara, uji merah), lalu hijau. Satu-satunya perubahan kode produksi: `roomsHere`/`devicesHere` diekspor di `src/editorStore.ts` (commit `7b6d8bb`, sudah ada di sejarah).
+Uji di `tests/regress.test.ts` (tahap 1), `tests/regress2.test.ts` (statis/murni) dan `tests/render.test.tsx` (komponen; docblock `@jest-environment @happy-dom/jest-environment` + `@testing-library/react`, uji node lain tidak tersentuh). Status: **TERUJI** = gagal pada perilaku sebelum perbaikan (perbaikan dibalik sementara, uji merah), lalu hijau. Satu-satunya perubahan kode produksi: `roomsHere`/`devicesHere` diekspor di `src/editorStore.ts` (commit `7b6d8bb`, sudah ada di sejarah).
 
 | Commit | Uji | Status |
 |---|---|---|
@@ -574,7 +574,7 @@ Uji di `tests/regress.test.ts` (tahap 1), `tests/regress2.test.ts` (statis/murni
 
 ### Tahap 2 (`test/regress-2`)
 
-Dependensi dev baru, versi dipin: `happy-dom@21.0.4`, `@testing-library/react@16.3.2`, `@testing-library/dom@10.4.1`. `vitest.config.ts` kini juga menyertakan `*.test.tsx`. Semua uji di bawah **diverifikasi merah** dengan membalik baris perbaikannya (bukan seluruh commit), lalu hijau.
+Dependensi dev baru, versi dipin: `happy-dom@21.0.4`, `@testing-library/react@16.3.2`, `@testing-library/dom@10.4.1`. Konfigurasi tes (kini `jest.config.mjs`) menyertakan `*.test.tsx`. Semua uji di bawah **diverifikasi merah** dengan membalik baris perbaikannya (bukan seluruh commit), lalu hijau.
 
 Perubahan kode produksi (tanpa perubahan perilaku): `campusBearing` diekstrak dan diekspor di `src/screens/MapPanel.tsx` (dulu `src/pages/`); `voidRingsOf`/`belowRoomsOf` diekstrak ke `src/editorLayers.ts` dan dipanggil dari `MapView.tsx`.
 

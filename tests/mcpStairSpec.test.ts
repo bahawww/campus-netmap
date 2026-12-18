@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import { plan, stairWarning, validateMap, type Change } from '../server/mcpMap.ts'
 import { stairNote } from '../server/stairCalc.ts'

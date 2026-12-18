@@ -1,14 +1,13 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import './setup'
 import { useState } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import {
   BottomSheet, Button, CommandPalette, CommandPaletteInput, Dialog, DropdownMenu, LayerProvider, Popover, Tooltip, useCommandPaletteContext, useToast,
   type SearchSource, type SearchableItem, type ToastOptions,
 } from '../../src/ui/index'
 
-afterEach(() => { cleanup(); vi.useRealTimers() })
+afterEach(() => { cleanup(); jest.useRealTimers() })
 const key = (el: Element, k: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(el, { key: k, ...init })
 
 describe('Popover', () => {
@@ -24,7 +23,7 @@ describe('Popover', () => {
     expect(document.activeElement).toBe(trigger)
   })
   it('terkendali: isOpen + onOpenChange; isModal=false dan lebar', async () => {
-    const onOpenChange = vi.fn()
+    const onOpenChange = jest.fn()
     render(<Popover label="Alarm" isOpen onOpenChange={onOpenChange} isModal={false} width={340} hasAutoFocus={false} content={<p>isi</p>}><Button size="sm" variant="ghost" label="Buka" /></Popover>)
     const dlg = await screen.findByRole('dialog', { name: 'Alarm' })
     expect(dlg.getAttribute('aria-modal')).toBe('false')
@@ -41,7 +40,7 @@ describe('Popover', () => {
 })
 
 describe('DropdownMenu', () => {
-  const setup = (onA = vi.fn(), onB = vi.fn()) => {
+  const setup = (onA = jest.fn(), onB = jest.fn()) => {
     render(<DropdownMenu hasChevron alignment="end" button={{ size: 'sm', variant: 'ghost', label: 'Urut: Nama, naik', children: 'Nama' }}
       items={[{ id: 'a', label: 'Nama', onClick: onA }, { id: 'x', label: 'Mati', isDisabled: true, onClick: onB }, { type: 'divider' }, { id: 'b', label: 'Status', endContent: <span>✓</span>, onClick: onB }]} />)
     return { onA, onB }
@@ -100,21 +99,21 @@ describe('Toast + LayerProvider', () => {
     expect(screen.getByRole('button', { name: 'Tutup notifikasi' })).toBeTruthy()
   })
   it('maxVisible: yang paling lama tergusur dan onHide-nya dipanggil', () => {
-    const onHide = vi.fn()
+    const onHide = jest.fn()
     fire([{ body: 'satu', isAutoHide: false, onHide }, { body: 'dua', isAutoHide: false }, { body: 'tiga', isAutoHide: false }, { body: 'empat', isAutoHide: false }])
     expect(screen.queryByText('satu')).toBeNull()
     expect(screen.getByText('empat')).toBeTruthy()
     expect(onHide).toHaveBeenCalledTimes(1)
   })
   it('auto-hide menurut durasi; isAutoHide=false menetap', () => {
-    vi.useFakeTimers()
+    jest.useFakeTimers()
     fire([{ body: 'cepat', autoHideDuration: 1000 }, { body: 'tetap', isAutoHide: false }])
-    act(() => { vi.advanceTimersByTime(1100) })
+    act(() => { jest.advanceTimersByTime(1100) })
     expect(screen.queryByText('cepat')).toBeNull()
     expect(screen.getByText('tetap')).toBeTruthy()
   })
   it('tombol tutup dan penutup dari show() memanggil onHide sekali', () => {
-    const a = vi.fn(); const b = vi.fn()
+    const a = jest.fn(); const b = jest.fn()
     const out = fire([{ body: 'A', isAutoHide: false, onHide: a }, { body: 'B', isAutoHide: false, onHide: b }])
     fireEvent.click(screen.getAllByRole('button', { name: 'Tutup notifikasi' })[0])
     expect(a).toHaveBeenCalledTimes(1)
@@ -128,7 +127,7 @@ describe('Toast + LayerProvider', () => {
     expect(screen.getByRole('region', { name: 'Notifikasi' }).style.marginBottom).toBe('64px')
   })
   it('useToast di luar LayerProvider melempar galat jelas', () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {})
     expect(() => render(<Fire opts={[]} out={{}} />)).toThrow(/LayerProvider/)
     spy.mockRestore()
   })
@@ -136,7 +135,7 @@ describe('Toast + LayerProvider', () => {
 
 describe('BottomSheet', () => {
   it('dialog berlabel, tinggi dari prop, Esc menutup', async () => {
-    const onOpenChange = vi.fn()
+    const onOpenChange = jest.fn()
     render(<BottomSheet isOpen onOpenChange={onOpenChange} label="Notifikasi" height="62vh"><p>isi lembar</p></BottomSheet>)
     const dlg = await screen.findByRole('dialog', { name: 'Notifikasi' })
     expect(dlg.getAttribute('style')).toContain("62vh")
@@ -145,7 +144,7 @@ describe('BottomSheet', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
   it('tarik pegangan lebih dari 96 px menutup; tarik pendek tidak', async () => {
-    const onOpenChange = vi.fn()
+    const onOpenChange = jest.fn()
     render(<BottomSheet isOpen onOpenChange={onOpenChange} label="S" height="50dvh"><p>x</p></BottomSheet>)
     const handle = (await screen.findByRole('dialog')).querySelector('[aria-hidden="true"]')!
     fireEvent.pointerDown(handle, { clientY: 100, pointerId: 1 })
@@ -161,7 +160,7 @@ describe('BottomSheet', () => {
 
 describe('Dialog', () => {
   it('jebakan fokus: Tab tidak keluar dari dialog; Esc menutup', async () => {
-    const onOpenChange = vi.fn()
+    const onOpenChange = jest.fn()
     render(<><button type="button">luar</button><Dialog label="Konfirmasi" isOpen onOpenChange={onOpenChange}><button type="button">a</button><button type="button">b</button></Dialog></>)
     const dlg = await screen.findByRole('dialog', { name: 'Konfirmasi' })
     await waitFor(() => expect(dlg.contains(document.activeElement)).toBe(true))
@@ -198,7 +197,7 @@ describe('CommandPalette', () => {
     expect(screen.getByText('kosong')).toBeTruthy()
   })
   it('panah menyorot (melingkar), aria-activedescendant mengikuti, Enter memilih id', async () => {
-    const onPick = vi.fn()
+    const onPick = jest.fn()
     render(<Harness onPick={onPick} />)
     const input = await screen.findByRole('combobox')
     key(input, 'ArrowDown')
@@ -211,7 +210,7 @@ describe('CommandPalette', () => {
     expect(onPick).toHaveBeenCalledWith('b')
   })
   it('klik baris memilih; Esc menutup; footer bawaan berbahasa Indonesia dan fragmen kosong menghilangkannya', async () => {
-    const onPick = vi.fn(); const onClose = vi.fn()
+    const onPick = jest.fn(); const onClose = jest.fn()
     const { unmount } = render(<Harness onPick={onPick} onClose={onClose} />)
     expect(await screen.findByText(/Navigasi/)).toBeTruthy()
     fireEvent.click(screen.getAllByRole('option')[1])

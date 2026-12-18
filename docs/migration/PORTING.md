@@ -7,7 +7,7 @@ Dokumen ini dan codemod `scripts/migrate/stylex-to-tw.ts` berbagi satu tabel (`s
 1. Jalankan `node scripts/migrate/stylex-to-tw.ts --dry <berkas>` (Node 22 lewat Docker, lihat aturan worker). Ia mencetak panggilan dan entri yang pindah dan yang tertinggal.
 2. `--write <berkas>` mengubah berkas. Tambahkan `--components` bila komponen yang menerima `{...stylex.props()}` sudah dipasangi prop `className` (lihat "Komponen dan xstyle").
 3. Cari `TODO(tw):` di berkas. Setiap entri `stylex.create` yang tidak bisa dipetakan 1:1 tetap ada dengan satu baris alasan (di atasnya, atau `/* TODO(tw): ... */` sebaris bila entri berbagi baris). Porting manual sesuai bagian "Yang ditinggalkan codemod", lalu hapus entri dan penandanya.
-4. `npm run typecheck`, `npm run lint`, `npx vitest run tests/tailwind` (penjaga desain), lalu audit visual terang/gelap desktop/ponsel.
+4. `npm run typecheck`, `npm run lint`, `npx jest tests/tailwind` (penjaga desain), lalu audit visual terang/gelap desktop/ponsel.
 5. Jalankan codemod sekali lagi: hasilnya harus kosong (idempoten).
 
 Codemod hanya memotong teks. Format dan komentar berkas lain tidak berubah, dan diff tetap bisa ditinjau. Entri yang dipindah dihapus dari `stylex.create`; `create` yang kosong, impor `@stylexjs/stylex` dan modul gaya bersama yang tak lagi dipakai, serta `const` tingkat atas yang hanya dipakai gaya itu ikut dibuang. `import { cn }` ditambahkan dengan jalur relatif ke `src/ui/cn`.
@@ -399,6 +399,6 @@ Hasil pemeriksaan terhadap compiler Tailwind dengan tema saat ini (`scripts/migr
 
 ## Verifikasi
 
-- `npx vitest run tests/migrate`: golden fixture (`.in.tsx` ke `.out.tsx`), idempoten, tidak ada deklarasi yang hilang, kelas valid di compiler Tailwind, dry run atas seluruh `src/`.
+- `npx jest tests/migrate`: golden fixture (`.in.tsx` ke `.out.tsx`), idempoten, tidak ada deklarasi yang hilang, kelas valid di compiler Tailwind, dry run atas seluruh `src/`.
 - Tipe hasil: `npm run typecheck` (fixture `.out.tsx` ada di `tests/migrate/fixtures/`; cek dengan `tsconfig` sementara yang menyertakannya).
 - `--dry` di CI Fase 3 sebagai ukuran sisa: jumlah `TODO(tw)` harus menurun ke nol sebelum Fase 4.

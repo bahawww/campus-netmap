@@ -1,6 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-
 const PAGES_6A = [
   ['src/screens/Overview.tsx', readFileSync(new URL('../src/screens/Overview.tsx', import.meta.url), 'utf8')],
   ['src/screens/Devices.tsx', readFileSync(new URL('../src/screens/Devices.tsx', import.meta.url), 'utf8')],

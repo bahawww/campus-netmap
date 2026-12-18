@@ -1,6 +1,4 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-
 // Penjaga docs/design-rules.md: ukuran dan varian kontrol selalu eksplisit, tanpa lg, pemberitahuan lewat Notice
 const files = (readdirSync('src', { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx')).map((f) => `src/${f}`)
 const SIZED = ['Button', 'IconButton', 'ToggleButton', 'SegmentedControl', 'Selector', 'TextInput']

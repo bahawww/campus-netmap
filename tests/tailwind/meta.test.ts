@@ -2,7 +2,6 @@
 // Fixture diberi path virtual app/fixtures/<nama> supaya aturan berlaku padanya; fixture tidak pernah ikut pemindaian nyata.
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
 import { loadProject, type SourceFile } from './scan'
 import { RULES } from './rules'
 

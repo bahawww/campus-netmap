@@ -1,16 +1,13 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 // Komponen rumah meneruskan className pemanggil ke akar, berdampingan dengan kelas Tailwind sendiri.
 import { cleanup, render } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+jest.mock('@lucasmarkes/hairline/react', () => ({ Relay: () => <i data-figure="Relay" /> }))
 
-vi.mock('@lucasmarkes/hairline/react', () => ({ Relay: () => <i data-figure="Relay" /> }))
-
-const { SettingRow } = await import('../src/account/SettingRow')
-const { DeviceStatus } = await import('../src/components/DeviceStatus')
-const { Panel } = await import('../src/components/Panel')
-const { TabPanel } = await import('../src/components/TabPanel')
-const { ListSkeleton } = await import('../src/components/SplitPane')
-
+const { SettingRow } = require('../src/account/SettingRow')
+const { DeviceStatus } = require('../src/components/DeviceStatus')
+const { Panel } = require('../src/components/Panel')
+const { TabPanel } = require('../src/components/TabPanel')
+const { ListSkeleton } = require('../src/components/SplitPane')
 afterEach(() => cleanup())
 
 it('SettingRow: className sampai ke akar bersama kelas Tailwind sendiri', () => {

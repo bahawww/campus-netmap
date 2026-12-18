@@ -1,15 +1,16 @@
-// @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { decodeTwinView, type TwinViewState } from '../src/twinView'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1', origin: 'http://127.0.0.1:1', pathname: '/digital-twin', search: '', hash: '' })
-vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(null, { status: 401 }))))
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1', origin: 'http://127.0.0.1:1', pathname: '/digital-twin', search: '', hash: '' })
+stubGlobal('fetch', jest.fn(() => Promise.resolve(new Response(null, { status: 401 }))))
 
-const { useMe } = await import('../src/collab')
-const { useDataStore } = await import('../src/dataStore')
-const { Twin3dControls } = await import('../src/components/twin3dControls')
-
+const { useMe, provider } = require('../src/collab')
+// WebsocketProvider ke port mati terus mencoba sambung ulang dan menahan teardown happy-dom: putus setelah semua tes
+afterAll(() => { provider.disconnect() })
+const { useDataStore } = require('../src/dataStore')
+const { Twin3dControls } = require('../src/components/twin3dControls')
 const sampleState: TwinViewState = {
   bid: 'gedung-a',
   level: 1,
@@ -45,11 +46,11 @@ describe('Twin3dControls + TwinViewBar', () => {
 
   afterEach(() => {
     cleanup()
-    vi.restoreAllMocks()
+    jest.restoreAllMocks()
   })
 
   it('tombol "Salin tautan tampilan" menyalin URL lengkap yang dapat didekode kembali', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined)
+    const writeText = jest.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
 
     render(
@@ -77,7 +78,7 @@ describe('Twin3dControls + TwinViewBar', () => {
   })
 
   it('editor bisa membuka form preset tim & menghapus; viewer hanya bisa menerapkan preset tim', () => {
-    const onGo = vi.fn()
+    const onGo = jest.fn()
     const { rerender } = render(
       <Twin3dControls
         defaultOpen

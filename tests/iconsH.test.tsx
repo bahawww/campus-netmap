@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
 import DeviceIcon from '../src/components/DeviceIcon'
 import { DeviceStatus } from '../src/components/DeviceStatus'
 import { STATUS_TONES, StatusIcon } from '../src/components/StatusIcon'

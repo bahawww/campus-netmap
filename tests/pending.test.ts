@@ -1,12 +1,12 @@
-// @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+/** @jest-environment @happy-dom/jest-environment */
+import { waitFor } from './helpers/jestCompat'
 import { useSync } from '../src/collab'
 import { observe, overlay, pendingCount, runOptimistic, usePending, type PendingOp } from '../src/pending'
 
 // collab.ts membuka WebSocket dan memakai location: cukup store status-nya
-vi.mock('../src/collab', async () => {
-  const { create } = await import('zustand')
-  return { useSync: create<{ status: string }>(() => ({ status: 'online' })) }
+jest.mock('../src/collab', () => {
+  const { create } = jest.requireActual<typeof import('zustand')>('zustand')
+  return { __esModule: true, useSync: create<{ status: string }>(() => ({ status: 'online' })) }
 })
 
 type Item = { id: string }
@@ -16,13 +16,13 @@ const bad = (status: number, message: string) => new Response(JSON.stringify({ m
 const server = (ids: string[]) => ({ items: ids.map((id) => ({ id })) })
 
 beforeEach(() => { useSync.setState({ status: 'online' }) })
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); usePending.setState({ ops: [] }) })
+afterEach(() => { jest.useRealTimers(); jest.restoreAllMocks(); usePending.setState({ ops: [] }) })
 
 describe('pending: overlay', () => {
   it('poll yang datang di tengah op tidak membatalkan overlay', async () => {
     const id = 'x1'
     runOptimistic({ kind: 'buat', target: 'm', patch: { id }, send: async () => ok(), landed: (s: { items: Item[] }) => s.items.some((i) => i.id === id) })
-    await vi.waitFor(() => expect(usePending.getState().ops[0].sent).toBe(true))
+    await waitFor(() => expect(usePending.getState().ops[0].sent).toBe(true))
     await new Promise((r) => setTimeout(r, 0)) // respons 2xx sudah diproses (acked)
     observe(server([])) // poll lama: belum memuat perubahan
     expect(overlay([], usePending.getState().ops, add)).toEqual([{ id }])
@@ -32,7 +32,7 @@ describe('pending: overlay', () => {
 
   it('respons gagal menyimpan error dan melepas patch dari overlay', async () => {
     runOptimistic({ kind: 'buat', target: 'm', patch: { id: 'x2' }, send: async () => bad(403, 'Hanya admin'), landed: () => true })
-    await vi.waitFor(() => expect(usePending.getState().ops[0].status).toBe('failed'))
+    await waitFor(() => expect(usePending.getState().ops[0].status).toBe('failed'))
     expect(usePending.getState().ops[0].error).toBe('Hanya admin')
     expect(overlay([], usePending.getState().ops, add)).toEqual([])
     expect(pendingCount()).toBe(0)
@@ -40,20 +40,20 @@ describe('pending: overlay', () => {
 
   it('retry memakai Idempotency-Key yang sama', async () => {
     const keys: string[] = []
-    const send = vi.fn(async (k: string) => { keys.push(k); return keys.length === 1 ? bad(500, 'putus') : ok() })
+    const send = jest.fn(async (k: string) => { keys.push(k); return keys.length === 1 ? bad(500, 'putus') : ok() })
     const id = runOptimistic({ kind: 'buat', target: 'm', patch: { id: 'x3' }, send, landed: () => false })
-    await vi.waitFor(() => expect(usePending.getState().ops[0].status).toBe('failed'))
+    await waitFor(() => expect(usePending.getState().ops[0].status).toBe('failed'))
     usePending.getState().ops[0].retry()
-    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2))
     expect(keys).toEqual([id, id])
   })
 
   it('op macet hilang setelah 60 detik', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    jest.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     runOptimistic({ kind: 'hapus', target: 'm', patch: { id: 'x4' }, send: async () => ok(), landed: () => false })
-    await vi.advanceTimersByTimeAsync(59_999)
+    await jest.advanceTimersByTimeAsync(59_999)
     expect(pendingCount()).toBe(1)
-    await vi.advanceTimersByTimeAsync(1)
+    await jest.advanceTimersByTimeAsync(1)
     expect(usePending.getState().ops).toEqual([])
   })
 
@@ -66,20 +66,20 @@ describe('pending: overlay', () => {
     expect(sent).toEqual([])
     expect(pendingCount()).toBe(2)
     useSync.setState({ status: 'online' })
-    await vi.waitFor(() => expect(sent).toEqual(['a', 'b']))
+    await waitFor(() => expect(sent).toEqual(['a', 'b']))
   })
 
   it('koneksi putus di tengah request: op kembali ke antrean, terkirim ulang dengan key sama saat online', async () => {
     const keys: string[] = []
     let net = true
-    vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => net)
+    jest.spyOn(navigator, 'onLine', 'get').mockImplementation(() => net)
     runOptimistic({ kind: 'ack', target: 'm', patch: {}, send: async (k) => { keys.push(k); if (keys.length === 1) { net = false; throw new TypeError('Failed to fetch') } return ok() }, landed: () => false })
-    await vi.waitFor(() => expect(keys.length).toBe(1))
+    await waitFor(() => expect(keys.length).toBe(1))
     await new Promise((r) => setTimeout(r, 0)) // penolakan jaringan sudah diproses
     expect(usePending.getState().ops[0]).toMatchObject({ status: 'pending', sent: false })
     net = true
     window.dispatchEvent(new Event('online'))
-    await vi.waitFor(() => expect(keys.length).toBe(2))
+    await waitFor(() => expect(keys.length).toBe(2))
     expect(keys[0]).toBe(keys[1])
     expect(usePending.getState().ops[0].status).toBe('pending')
   })
@@ -87,15 +87,15 @@ describe('pending: overlay', () => {
 
 describe('pending: request macet', () => {
   it('fetch yang tak pernah selesai tidak menahan op berikutnya', async () => {
-    vi.useFakeTimers()
+    jest.useFakeTimers()
     const { runOptimistic, usePending } = await import('../src/pending')
-    const hang = vi.fn(() => new Promise<Response>(() => {}))
-    const ok = vi.fn(async () => new Response('{}', { status: 200 }))
+    const hang = jest.fn(() => new Promise<Response>(() => {}))
+    const ok = jest.fn(async () => new Response('{}', { status: 200 }))
     runOptimistic({ kind: 'x', target: 'a', patch: 1, send: hang, landed: () => false })
     runOptimistic({ kind: 'x', target: 'b', patch: 2, send: ok, landed: () => false })
-    await vi.advanceTimersByTimeAsync(61_000)
+    await jest.advanceTimersByTimeAsync(61_000)
     expect(ok).toHaveBeenCalledTimes(1)
     expect(usePending.getState().ops.find((o) => o.target === 'a')).toBeUndefined()
-    vi.useRealTimers()
+    jest.useRealTimers()
   })
 })

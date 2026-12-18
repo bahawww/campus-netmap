@@ -4,8 +4,6 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
-
 const ROOT = join(import.meta.dirname, '../..')
 const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })
 // Radius literal >= 999 (angka, '...px', atau calc(infinity ...)) di luar token pil

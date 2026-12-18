@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import { assembleStairs, railsOf, type Pt, type StairPieceIn } from '../server/stairMerge.ts'
 import { stairLayout } from '../server/stairCalc.ts'
 import { setFloorHeights } from '../src/links'

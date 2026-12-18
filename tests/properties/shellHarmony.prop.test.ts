@@ -1,6 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-
 // Kunci perbaikan "chrome dan konten menyatu" (16 Des 2026): cacat yang dikeluhkan pemilik tidak boleh kembali
 const read = (f: string) => readFileSync(f, 'utf8')
 

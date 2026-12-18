@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { open, sizeM, type Pt } from '../src/geo'
 import { EXPLODE_DEFAULT, deviceCube, elevation, explodeFactor, FLOOR_H, linkScope, renderElevation, riseBetween, setFloorHeights } from '../src/links'
 

@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import { deviceTypeLabel } from '../src/labels'
 
 const src = readFileSync(new URL('../src/components/CommandPalette.tsx', import.meta.url), 'utf8')

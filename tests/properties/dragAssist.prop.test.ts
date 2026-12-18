@@ -1,12 +1,11 @@
+import { stubGlobal } from '../helpers/jestCompat'
 import fc from 'fast-check'
-import { describe, expect, it, vi } from 'vitest'
 import { mPerDeg, type Pt } from '../../src/geo'
 import { arbRotatedRect } from './_arb'
 
 // dragAssist mengimpor collab (WebSocket saat diimpor): arahkan ke port mati
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { pushEdge } = await import('../../src/dragAssist')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { pushEdge } = require('../../src/dragAssist')
 // Ring dalam meter lokal (proyeksi yang sama dengan pushEdge)
 const toM = (r: Pt[], o: Pt) => { const m = mPerDeg(o[1]); return r.map((p): Pt => [(p[0] - o[0]) * m.x, (p[1] - o[1]) * m.y]) }
 const area = (q: Pt[]) => Math.abs(q.reduce((s, p, i) => { const r = q[(i + 1) % q.length]; return s + p[0] * r[1] - r[0] * p[1] }, 0)) / 2

@@ -1,6 +1,4 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-
 // Penjaga sementara untuk src/ui: hanya token tema netmap, tanpa nilai arbitrer atau palet bawaan Tailwind.
 const dir = new URL('../../src/ui/', import.meta.url)
 const files = readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && !f.includes('.check.'))

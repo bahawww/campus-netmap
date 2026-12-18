@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { MAP, SEV } from '../src/mapPalette'
 import { contrast } from './palette.test'
 

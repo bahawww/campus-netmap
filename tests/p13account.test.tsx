@@ -1,22 +1,20 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal, unstubAllGlobals } from './helpers/jestCompat'
 // P12 dan P13: istilah Kata sandi, tombol ganti aktif hanya bila isian valid, badge peran netral
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-vi.mock('../src/shell/Shell', () => ({ default: ({ children }: { children: unknown }) => children }))
-vi.mock('../src/live', () => ({ authed: (r: Response) => r }))
-vi.mock('../src/collab', async (orig) => ({ ...(await orig<typeof import('../src/collab')>()), useMe: () => ({ name: 'Budi', username: 'budi', role: 'admin' }) }))
-const { default: Account } = await import('../src/screens/Account')
-
+jest.mock('../src/shell/Shell', () => ({ __esModule: true, default: ({ children }: { children: unknown }) => children }))
+jest.mock('../src/live', () => ({ authed: (r: Response) => r }))
+jest.mock('../src/collab', () => ({ __esModule: true, ...jest.requireActual<typeof import('../src/collab')>('../src/collab'), useMe: () => ({ name: 'Budi', username: 'budi', role: 'admin' }) }))
+const { default: Account } = require('../src/screens/Account')
 const openPw = () => fireEvent.click(screen.getByRole('button', { name: 'Ganti' }))
 const fill = (label: string, value: string) => { fireEvent.change(screen.getByLabelText(label), { target: { value } }) }
 const submitBtn = () => screen.getByRole('button', { name: 'Ganti kata sandi' }) as HTMLButtonElement
 const isOff = (b: HTMLButtonElement) => b.disabled || b.getAttribute('aria-disabled') === 'true'
 
-beforeEach(() => { vi.stubGlobal('fetch', vi.fn(async () => new Response('{}'))) })
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+beforeEach(() => { stubGlobal('fetch', jest.fn(async () => new Response('{}'))) })
+afterEach(() => { cleanup(); unstubAllGlobals() })
 
 describe('P13: Akun', () => {
   it('H25: tombol ganti mati sampai ketiga isian valid', () => {

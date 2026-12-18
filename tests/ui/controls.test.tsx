@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import './setup'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Button, IconButton, SegmentedControl, SegmentedControlItem, Selector, TextInput, ToggleButton } from '../../src/ui/index'
 import '../../src/ui/types.check'
@@ -29,7 +28,7 @@ describe('Button', () => {
     expect(screen.getByRole('button').className).toContain(cls)
   })
   it('klik, disabled, loading', () => {
-    const onClick = vi.fn()
+    const onClick = jest.fn()
     const { rerender } = render(<Button label="x" variant="secondary" size="sm" onClick={onClick} />)
     fireEvent.click(screen.getByRole('button'))
     expect(onClick).toHaveBeenCalledTimes(1)
@@ -115,7 +114,7 @@ describe('IconButton', () => {
 
 describe('ToggleButton', () => {
   it('aria-pressed + onPressedChange', () => {
-    const on = vi.fn()
+    const on = jest.fn()
     const { rerender } = render(<ToggleButton label="Label kabel" size="sm" isPressed={false} onPressedChange={on} />)
     const b = screen.getByRole('button', { name: 'Label kabel' })
     expect(b.getAttribute('aria-pressed')).toBe('false')
@@ -145,7 +144,7 @@ const seg = (value: string, onChange: (v: string) => void, size: 'sm' | 'md' = '
 
 describe('ToggleButton keadaan', () => {
   it('memuat: aria-busy, klik tidak mengubah, label tetap ada; isIconOnly = aria-label', () => {
-    const on = vi.fn()
+    const on = jest.fn()
     const { rerender } = render(<ToggleButton label="Putar ulang" size="sm" isPressed={false} onPressedChange={on} isLoading />)
     const b = screen.getByRole('button')
     expect(b.getAttribute('aria-busy')).toBe('true')
@@ -171,7 +170,7 @@ describe('SegmentedControl', () => {
     expect(screen.getByRole('radio', { name: '1x' }).getAttribute('aria-checked')).toBe('false')
   })
   it('klik memilih; klik segmen aktif tidak mengosongkan', () => {
-    const on = vi.fn()
+    const on = jest.fn()
     render(seg('10', on))
     fireEvent.click(screen.getByRole('radio', { name: '60x' }))
     expect(on).toHaveBeenCalledWith('60')
@@ -180,7 +179,7 @@ describe('SegmentedControl', () => {
     expect(on).not.toHaveBeenCalled()
   })
   it('panah memindahkan fokus, klik memilih', async () => {
-    const on = vi.fn()
+    const on = jest.fn()
     render(seg('1', on))
     const [a, b] = [screen.getByRole('radio', { name: '1x' }), screen.getByRole('radio', { name: '10x' })]
     a.focus()
@@ -204,7 +203,7 @@ describe('SegmentedControl', () => {
 
 describe('SegmentedControl item', () => {
   it('item disabled tidak memilih; segmen kembali ke nilai kontrol', () => {
-    const on = vi.fn()
+    const on = jest.fn()
     render(
       <SegmentedControl label="Mode" size="sm" value="a" onChange={on}>
         <SegmentedControlItem value="a" label="A" />
@@ -227,7 +226,7 @@ describe('SegmentedControl item', () => {
 
 describe('TextInput', () => {
   it('label terhubung, onChange string, ukuran', () => {
-    const on = vi.fn()
+    const on = jest.fn()
     render(<TextInput label="Nama" size="sm" value="" onChange={on} placeholder="mis. A" />)
     const i = screen.getByLabelText('Nama')
     fireEvent.change(i, { target: { value: 'abc' } })
@@ -248,8 +247,8 @@ describe('TextInput', () => {
     expect(ids.map((id) => document.getElementById(id)!.textContent)).toEqual(['Bantuan', 'Tidak valid'])
   })
   it('hasClear mengosongkan; onEnter; htmlName; disabled', () => {
-    const on = vi.fn()
-    const enter = vi.fn()
+    const on = jest.fn()
+    const enter = jest.fn()
     const { rerender } = render(<TextInput label="Q" size="sm" value="abc" onChange={on} hasClear onEnter={enter} htmlName="q" />)
     fireEvent.click(screen.getByRole('button', { name: 'Hapus Q' }))
     expect(on).toHaveBeenCalledWith('')
@@ -276,7 +275,7 @@ describe('Selector', () => {
     expect(screen.getByRole('combobox').textContent).toContain('Bawaan')
   })
   it('papan ketik: Enter membuka, panah + Enter memilih', async () => {
-    const on = vi.fn()
+    const on = jest.fn()
     render(<Selector label="Lantai" size="sm" value="a" onChange={on} options={OPTS} />)
     const t = screen.getByRole('combobox')
     t.focus()
@@ -291,7 +290,7 @@ describe('Selector', () => {
     expect(on).toHaveBeenCalledWith('b')
   })
   it('opsi bernilai "" bisa dipilih dan dikirim sebagai ""', async () => {
-    const on = vi.fn()
+    const on = jest.fn()
     render(<Selector label="Mat" size="sm" value="a" onChange={on} options={OPTS} />)
     const t = screen.getByRole('combobox')
     t.focus()

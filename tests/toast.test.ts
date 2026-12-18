@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { MAX_VISIBLE, useToastStore } from '../src/toast'
 
 describe('toast stack', () => {

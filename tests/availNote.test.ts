@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { flatNote, hhmm } from '../src/availNote'
 import { pct } from '../src/format'
 import type { HourPoint } from '../src/live'

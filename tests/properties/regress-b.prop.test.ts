@@ -1,16 +1,16 @@
+import { stubGlobal, unstubAllGlobals } from '../helpers/jestCompat'
 import { createServer as realCreateServer } from 'node:http'
 import fc from 'fast-check'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { rectRing, type Pt } from '../../src/geo'
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati agar Y.Doc jalan lokal tanpa jaringan
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../../src/dataStore')
-const { useEditor } = await import('../../src/editorStore')
-const { useMapStore } = await import('../../src/store')
-const { maps, ydoc, provider, undoManager } = await import('../../src/collab')
-const { useToastStore } = await import('../../src/toast')
-const { useMetrics, refreshMetrics } = await import('../../src/metrics/client')
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../../src/dataStore')
+const { useEditor } = require('../../src/editorStore')
+const { useMapStore } = require('../../src/store')
+const { maps, ydoc, provider, undoManager } = require('../../src/collab')
+const { useToastStore } = require('../../src/toast')
+const { useMetrics, refreshMetrics } = require('../../src/metrics/client')
 provider.synced = true
 
 const D = () => useDataStore.getState().data!
@@ -49,8 +49,10 @@ function seedRooms() {
   undoManager.clear()
 }
 
-seedRooms()
-await useDataStore.getState().load()
+beforeAll(async () => {
+  seedRooms()
+  await useDataStore.getState().load()
+})
 
 const snapshotRooms = (): [string, string][] =>
   D().rooms.features
@@ -81,7 +83,7 @@ describe('regress-b: regresi berbasis properti', () => {
             useEditor.setState({ editing: true, mode: 'rooms', selectedIds: [id] })
             useEditor.getState().deleteSelected()
             const toastItem = useToastStore.getState().items.at(-1)
-            expect(toastItem?.action?.onClick).toBeTypeOf('function')
+            expect(typeof toastItem?.action?.onClick).toBe('function')
             deletes.push({ step, id, prevName, undoClick: toastItem!.action!.onClick })
             lastStep = step
           } else {
@@ -116,24 +118,24 @@ describe('regress-b: regresi berbasis properti', () => {
 
   describe('ba29861: retry polling metrik tiap 5 detik', () => {
     afterEach(() => {
-      vi.useRealTimers()
-      vi.unstubAllGlobals()
-      vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+      jest.useRealTimers()
+      unstubAllGlobals()
+      stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
     })
 
     it('ba29861: N kegagalan menghasilkan N+1 percobaan berjarak tepat 5 detik dengan fake timers', async () => {
       await fc.assert(
         fc.asyncProperty(fc.integer({ min: 1, max: 6 }), async (n) => {
-          vi.useFakeTimers()
-          vi.setSystemTime(0)
+          jest.useFakeTimers()
+          jest.setSystemTime(0)
           let attempts = 0
           let forceSuccess = false
           let currentFails = true
           const attemptTimes: number[] = []
 
-          vi.stubGlobal(
+          stubGlobal(
             'fetch',
-            vi.fn(async (input: string | URL) => {
+            jest.fn(async (input: string | URL) => {
               const url = String(input)
               if (url.endsWith('/summary')) {
                 currentFails = !forceSuccess && attempts < n
@@ -157,14 +159,14 @@ describe('regress-b: regresi berbasis properti', () => {
             expect(attemptTimes).toHaveLength(1)
 
             for (let k = 1; k <= n; k++) {
-              await vi.advanceTimersByTimeAsync(4_999)
+              await jest.advanceTimersByTimeAsync(4_999)
               expect(attemptTimes).toHaveLength(k)
-              await vi.advanceTimersByTimeAsync(1)
+              await jest.advanceTimersByTimeAsync(1)
               expect(attemptTimes).toHaveLength(k + 1)
             }
 
             // Setelah berhasil di percobaan ke-(N+1), tidak ada retry tambahan
-            await vi.advanceTimersByTimeAsync(30_000)
+            await jest.advanceTimersByTimeAsync(30_000)
             expect(attemptTimes).toHaveLength(n + 1)
             for (let i = 1; i < attemptTimes.length; i++) {
               expect(attemptTimes[i] - attemptTimes[i - 1]).toBe(5_000)
@@ -173,9 +175,9 @@ describe('regress-b: regresi berbasis properti', () => {
           } finally {
             // Kosongkan timer retry di modul jika iterasi gagal di tengah jalan
             forceSuccess = true
-            await vi.advanceTimersByTimeAsync(5_000)
-            vi.clearAllTimers()
-            vi.useRealTimers()
+            await jest.advanceTimersByTimeAsync(5_000)
+            jest.clearAllTimers()
+            jest.useRealTimers()
           }
         }),
         { numRuns: 15 },
@@ -185,10 +187,10 @@ describe('regress-b: regresi berbasis properti', () => {
 
   it('9298569: httpServer di server/index.ts menetapkan keepAliveTimeout >= 65000 tanpa membuka soket jaringan', async () => {
     const server = realCreateServer()
-    const listenSpy = vi.spyOn(server, 'listen').mockImplementation((() => server) as never)
+    const listenSpy = jest.spyOn(server, 'listen').mockImplementation((() => server) as never)
     const timers: ReturnType<typeof setInterval>[] = []
     const origSetInterval = globalThis.setInterval
-    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval').mockImplementation(((...args: Parameters<typeof setInterval>) => {
+    const setIntervalSpy = jest.spyOn(globalThis, 'setInterval').mockImplementation(((...args: Parameters<typeof setInterval>) => {
       const id = origSetInterval(...args)
       timers.push(id)
       return id
@@ -197,13 +199,13 @@ describe('regress-b: regresi berbasis properti', () => {
     const beforeTerm = new Set(process.listeners('SIGTERM'))
     const beforeInt = new Set(process.listeners('SIGINT'))
 
-    vi.resetModules()
-    vi.doMock('node:http', async (orig) => {
-      const mod = await orig<typeof import('node:http')>()
+    jest.resetModules()
+    jest.doMock('node:http', () => {
+      const mod = jest.requireActual<typeof import('node:http')>('node:http')
       return { ...mod, createServer: () => server }
     })
-    vi.doMock('../../server/db.ts', () => ({ db: { close: vi.fn() }, meta: { set: vi.fn() } }))
-    vi.doMock('../../server/plugins.ts', () => ({ serverPlugins: () => [] }))
+    jest.doMock('../../server/db.ts', () => ({ db: { close: jest.fn() }, meta: { set: jest.fn() } }))
+    jest.doMock('../../server/plugins.ts', () => ({ serverPlugins: () => [] }))
 
     try {
       await import('../../server/index.ts')
@@ -219,10 +221,10 @@ describe('regress-b: regresi berbasis properti', () => {
       for (const fn of process.listeners('SIGINT')) {
         if (!beforeInt.has(fn)) process.off('SIGINT', fn as () => void)
       }
-      vi.doUnmock('node:http')
-      vi.doUnmock('../../server/db.ts')
-      vi.doUnmock('../../server/plugins.ts')
-      vi.resetModules()
+      jest.dontMock('node:http')
+      jest.dontMock('../../server/db.ts')
+      jest.dontMock('../../server/plugins.ts')
+      jest.resetModules()
     }
   })
 })

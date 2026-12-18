@@ -1,13 +1,12 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { EditorCtx } from '../src/components/editor/ctx'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const copyToFloors = vi.fn((levels: number[]) => ({ made: ['a', 'b', 'c'], total: levels.length * 2, skipped: levels.length * 2 - 3 }))
-vi.mock('../src/floorOps', () => ({ copyToFloors }))
-const { FloorCopySection } = await import('../src/components/editor/FloorCopySection')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const copyToFloors = jest.fn((levels: number[]) => ({ made: ['a', 'b', 'c'], total: levels.length * 2, skipped: levels.length * 2 - 3 }))
+jest.mock('../src/floorOps', () => ({ copyToFloors }))
+const { FloorCopySection } = require('../src/components/editor/FloorCopySection')
 const floors = [{ level: 0, name: 'L1' }, { level: 1, name: 'L2' }, { level: 2, name: 'L3' }]
 const ctx = (selectedIds: string[]) => ({ floors, level: 0, sel: selectedIds.includes('r1') ? [{ properties: { id: 'r1' } }] : [], devs: [{ properties: { id: 'd1' } }], selectedIds }) as unknown as EditorCtx
 

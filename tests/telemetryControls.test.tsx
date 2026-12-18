@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TelemetryControls } from '../src/components/TelemetryControls'
 import { Twin3dControls } from '../src/components/twin3dControls'
 import { useColorMode } from '../src/telemetry'
@@ -42,15 +41,15 @@ describe('TelemetryControls & Twin3dControls', () => {
         <Twin3dControls
           defaultOpen
           mode="terurai"
-          onMode={vi.fn()}
+          onMode={jest.fn()}
           explode={1}
-          onExplode={vi.fn()}
+          onExplode={jest.fn()}
           bookmarks={[]}
-          onSave={vi.fn()}
-          onGo={vi.fn()}
-          onRemove={vi.fn()}
+          onSave={jest.fn()}
+          onGo={jest.fn()}
+          onRemove={jest.fn()}
           orbiting={false}
-          onOrbit={vi.fn()}
+          onOrbit={jest.fn()}
         />
         <TelemetryControls />
       </>,

@@ -1,13 +1,10 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 // Primitif baris (PLAN D4/D5/D10): Meta, NumCell, Ticker, ListRow, SplitEmpty.
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+jest.mock('@lucasmarkes/hairline/react', () => ({ Relay: () => <i data-figure="Relay" /> }))
 
-vi.mock('@lucasmarkes/hairline/react', () => ({ Relay: () => <i data-figure="Relay" /> }))
-
-const { ListRow, Meta, NumCell, Ticker } = await import('../src/components/Row')
-const { SplitEmpty } = await import('../src/components/SplitPane')
-
+const { ListRow, Meta, NumCell, Ticker } = require('../src/components/Row')
+const { SplitEmpty } = require('../src/components/SplitPane')
 afterEach(() => cleanup())
 
 // happy-dom tidak menghitung gaya dari kelas Tailwind: yang diuji = kelas tambahan muncul/hilang di kondisi yang tepat

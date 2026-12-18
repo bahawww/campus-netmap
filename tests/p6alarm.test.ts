@@ -1,6 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-
 const sp = readFileSync(new URL('../src/screens/AlarmSplit.tsx', import.meta.url), 'utf8')
 const pane = readFileSync(new URL('../src/components/SplitPane.tsx', import.meta.url), 'utf8')
 

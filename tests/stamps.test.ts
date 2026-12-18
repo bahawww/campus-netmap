@@ -1,16 +1,16 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import * as Y from 'yjs'
 import { center, mPerDeg, open, rectRing, sizeM, type Pt } from '../src/geo'
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati (store tetap jalan lokal di Y.Doc)
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
 const mem = new Map<string, string>()
-vi.stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) })
-const { useDataStore } = await import('../src/dataStore')
-const { maps, provider, undoManager, ydoc, SEED } = await import('../src/collab')
-const { BUILTIN_STAMPS, STAMPS_KEY, loadStamps, placeMany, stampFromSelection, useStamps } = await import('../src/stamps')
-const { stampActions, arrayActions } = await import('../src/stampActions')
-const { RESERVED, normKey } = await import('../src/editorKeys')
+stubGlobal('localStorage', { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) })
+const { useDataStore } = require('../src/dataStore')
+const { maps, provider, undoManager, ydoc, SEED } = require('../src/collab')
+const { BUILTIN_STAMPS, STAMPS_KEY, loadStamps, placeMany, stampFromSelection, useStamps } = require('../src/stamps')
+const { stampActions, arrayActions } = require('../src/stampActions')
+const { RESERVED, normKey } = require('../src/editorKeys')
 void Y
 
 const m = mPerDeg(-7.05)
@@ -36,7 +36,9 @@ function seed() {
 provider.synced = true
 provider.disconnect()
 seed()
-await useDataStore.getState().load()
+beforeAll(async () => {
+  await useDataStore.getState().load()
+})
 
 const D = () => useDataStore.getState().data!
 const snap = () => JSON.stringify([D().rooms, D().devices, D().doors, D().links])
@@ -161,13 +163,13 @@ describe('penyimpanan localStorage', () => {
 
   it('localStorage melempar: tidak crash, tetap di memori', () => {
     const orig = globalThis.localStorage
-    vi.stubGlobal('localStorage', { getItem: () => { throw new Error('diblokir') }, setItem: () => { throw new Error('diblokir') } })
+    stubGlobal('localStorage', { getItem: () => { throw new Error('diblokir') }, setItem: () => { throw new Error('diblokir') } })
     expect(loadStamps()).toEqual([])
     seed()
     const st = stampFromSelection(D(), ['r1'], 'B')!
     expect(() => useStamps.getState().add(st)).not.toThrow()
     expect(useStamps.getState().custom.some((s) => s.id === st.id)).toBe(true)
-    vi.stubGlobal('localStorage', orig)
+    stubGlobal('localStorage', orig)
   })
 })
 

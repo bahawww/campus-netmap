@@ -2,8 +2,6 @@
 // so two competing utilities in one className (`gap-1.5 ... gap-1`) resolve by cascade, not by position: each test
 // pins the single class string the component uses.
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')
 
 // Dulu 6px (paritas Tailwind gap-1.5/p-1.5); kini dibulatkan ke grid 4px (8pt) sesuai sistem desain kanonis

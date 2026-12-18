@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import { getLinks, plan, validateMap, type Change } from '../server/mcpMap.ts'
 import { findIssues } from '../src/checks'

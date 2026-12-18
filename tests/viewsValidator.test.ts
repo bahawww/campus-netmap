@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import { attachValidator, checkEntity, makeWhoOf } from '../server/validate'
 import { rectRing } from '../src/geo'

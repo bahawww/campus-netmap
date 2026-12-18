@@ -1,19 +1,17 @@
-// @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+/** @jest-environment @happy-dom/jest-environment */
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { create } from 'zustand'
 import { useSync } from '../src/collab'
 import { useOffline, noteOfflineEdit, resetOffline } from '../src/offlineEdits'
 import { usePending } from '../src/pending'
 
-vi.mock('../src/collab', async () => {
-  const { create } = await import('zustand')
+jest.mock('../src/collab', () => {
+  const { create } = jest.requireActual<typeof import('zustand')>('zustand')
   return { useSync: create<{ status: string; synced: boolean }>(() => ({ status: 'offline', synced: false })) }
 })
-vi.mock('../src/live', () => ({ useLive: create<{ ok: boolean; enabled: boolean; stale: boolean }>(() => ({ ok: true, enabled: false, stale: false })) }))
+jest.mock('../src/live', () => ({ useLive: jest.requireActual<typeof import('zustand')>('zustand').create<{ ok: boolean; enabled: boolean; stale: boolean }>(() => ({ ok: true, enabled: false, stale: false })) }))
 
-const { ConnectionStatus } = await import('../src/components/ConnectionStatus')
-
+const { ConnectionStatus } = require('../src/components/ConnectionStatus')
 const op = (id: string) => ({ id, kind: 'k', target: id, patch: {}, status: 'pending' as const, at: 0, sent: false, retry: () => {} })
 
 beforeEach(() => { useSync.setState({ status: 'offline' }) })

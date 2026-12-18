@@ -1,15 +1,12 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 // Figur empty state (H2): placeholder berukuran sama tampil dulu, lalu figur lazy menggantikannya; label bahasa Indonesia terbaca sebagai img.
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-vi.mock('@lucasmarkes/hairline/react', () => {
+jest.mock('@lucasmarkes/hairline/react', () => {
   const stub = (name: string) => () => <i data-figure={name} />
   return { Router: stub('Router'), Elevator: stub('Elevator'), Query: stub('Query'), Cabinet: stub('Cabinet'), Branches: stub('Branches'), Relay: stub('Relay'), Lockers: stub('Lockers'), Sieve: stub('Sieve'), Hub: stub('Hub'), Plot: stub('Plot'), Drawer: stub('Drawer'), Terrain: stub('Terrain'), Rebuild: stub('Rebuild'), Settle: stub('Settle'), Dish: stub('Dish'), Patch: stub('Patch'), Terminal: stub('Terminal'), Padlock: stub('Padlock'), Plug: stub('Plug'), Phosphor: stub('Phosphor'), Loupe: stub('Loupe') }
 })
 
-const { EmptyFigure } = await import('../src/components/EmptyFigure')
-
+const { EmptyFigure } = require('../src/components/EmptyFigure')
 afterEach(() => cleanup())
 
 describe('EmptyFigure', () => {

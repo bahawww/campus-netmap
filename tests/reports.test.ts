@@ -1,8 +1,6 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-
 // db.ts ikut terimpor: arahkan ke direktori sementara dulu
 let R: typeof import('../server/reports.ts')
 let S: typeof import('../server/sla.ts')
@@ -41,7 +39,7 @@ describe('kirim terjadwal', () => {
   })
 
   it('tidak langsung terkirim saat disimpan, terkirim sekali di periode berikutnya, dan tidak bila mati', async () => {
-    const send = vi.fn(async () => true)
+    const send = jest.fn(async () => true)
     R.saveSchedule('weekly', NOW)
     await R.sendDue(topo, send, NOW + H)
     expect(send).not.toHaveBeenCalled()
@@ -55,7 +53,7 @@ describe('kirim terjadwal', () => {
   })
 
   it('gagal kirim dicoba lagi', async () => {
-    const send = vi.fn(async () => false)
+    const send = jest.fn(async () => false)
     R.saveSchedule('weekly', NOW)
     await R.sendDue(topo, send, NOW + 7 * D)
     await R.sendDue(topo, send, NOW + 7 * D + H)

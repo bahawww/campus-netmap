@@ -1,11 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { matchingIds } from '../src/editorSimilar'
 import type { Devices, Link, Rooms } from '../src/types'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' }) // collab membuka WebSocket saat diimpor
-const { editorActions } = await import('../src/editorActions')
-const { useEditor } = await import('../src/editorStore')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' }) // collab membuka WebSocket saat diimpor
+const { editorActions } = require('../src/editorActions')
+const { useEditor } = require('../src/editorStore')
 const room = (id: string, kind: 'room' | 'corridor', use?: string, level = 0, building = 'b1') =>
   ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[]] }, properties: { id, building, level, kind, name: id, ...(use ? { use } : {}) } }) as Rooms['features'][number]
 const dev = (id: string, type: 'ap' | 'switch', level = 0) =>

@@ -1,28 +1,27 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import React from 'react'
 import { act, cleanup, render } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { distM, open, rectRing, type Pt } from '../src/geo'
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati (store tetap jalan lokal di Y.Doc)
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1', origin: 'http://127.0.0.1:1', pathname: '/', search: '', hash: '' })
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1', origin: 'http://127.0.0.1:1', pathname: '/', search: '', hash: '' })
 
 type MarkerProps = { children?: React.ReactElement<{ title?: string }>; onDragStart?: () => void; onDrag?: (e: { lngLat: { lng: number; lat: number } }) => void; onDragEnd?: () => void }
 const markers: MarkerProps[] = []
-vi.mock('react-map-gl/maplibre', () => ({
+jest.mock('react-map-gl/maplibre', () => ({
   Marker: (p: MarkerProps) => { markers.push(p); return null },
   useMap: () => ({ current: { getZoom: () => 19 } }),
 }))
 
-const { useDataStore } = await import('../src/dataStore')
-const { useEditor, flushFrame } = await import('../src/editorStore')
-const { useMapStore } = await import('../src/store')
-const { maps, ydoc, provider, undoManager } = await import('../src/collab')
-const { pushEdge, endDragUndo } = await import('../src/dragAssist')
-const { withSideLength } = await import('../src/components/editor/SideLengths')
-const L = await import('../src/editorLayers')
-const { default: EditorLayer } = await import('../src/components/EditorLayer')
-
+const { useDataStore } = require('../src/dataStore')
+const { useEditor, flushFrame } = require('../src/editorStore')
+const { useMapStore } = require('../src/store')
+const { maps, ydoc, provider, undoManager } = require('../src/collab')
+const { pushEdge, endDragUndo } = require('../src/dragAssist')
+const { withSideLength } = require('../src/components/editor/SideLengths')
+const L = require('../src/editorLayers')
+const { default: EditorLayer } = require('../src/components/EditorLayer')
 const OUT = rectRing([0, 0], [0.002, 0.002])
 const R1 = rectRing([0.0005, 0.0005], [0.001, 0.001]) // sisi 0 = bawah, sisi 1 = kanan
 const room = (id: string, pts: Pt[], locked = false) => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[...pts, pts[0]]] }, properties: { id, building: 'b1', level: 0, kind: 'room', name: id, ...(locked ? { locked: true } : {}) } })
@@ -44,10 +43,12 @@ const ring = (id: string) => open(D().rooms.features.find((f) => f.properties.id
 const handle = (title: string) => markers.filter((m) => m.children?.props.title?.startsWith(title)).at(-1)!
 const keydown = (target: EventTarget, key: string) => { const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }); target.dispatchEvent(e); return e }
 
-provider.synced = true
-provider.disconnect()
-seed()
-await useDataStore.getState().load()
+beforeAll(async () => {
+  provider.synced = true
+  provider.disconnect()
+  seed()
+  await useDataStore.getState().load()
+})
 
 beforeEach(() => { markers.length = 0; seed() })
 afterEach(() => { cleanup(); endDragUndo() })

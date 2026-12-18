@@ -1,13 +1,13 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from '../helpers/jestCompat'
 import { cleanup, render } from '@testing-library/react'
 import fc from 'fast-check'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { bbox, type Pt } from '../../src/geo'
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati agar komponen jalan lokal
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-const { campusBearing } = await import('../../src/screens/MapPanel')
-const { AlarmSplit } = await import('../../src/screens/AlarmSplit')
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { campusBearing } = require('../../src/screens/MapPanel')
+const { AlarmSplit } = require('../../src/screens/AlarmSplit')
 type Alarm = import('../../src/alarms').Alarm
 type AlarmState = import('../../src/alarms').AlarmState
 

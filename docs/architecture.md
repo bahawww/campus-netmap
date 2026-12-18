@@ -50,7 +50,7 @@ flowchart LR
 | State UI | Zustand |
 | Kolaborasi | Yjs (CRDT) + `y-websocket` (util server dipasang di `server/collab.ts`) |
 | Server | Node 22 `node:http` + `node:sqlite`, TypeScript dijalankan langsung (type stripping). Tanpa framework server; Next.js hanya sebagai handler terakhir |
-| Tes | `vitest` (logika, validator, integrasi server, render happy-dom, penjaga desain `tests/tailwind/`) dan Playwright e2e (`e2e/`). Lihat [testing.md](testing.md) |
+| Tes | Jest lewat `next/jest` (logika, validator, integrasi server, render happy-dom, penjaga desain `tests/tailwind/`) dan Playwright e2e (`e2e/`). Lihat [testing.md](testing.md) |
 | Graf / analisis | `graphology`, `graphology-shortest-path` |
 | Pohon topologi | `@xyflow/react` untuk menggambar; susunan pohon ditulis sendiri di `src/topology/tree.ts` + `tidy.ts` |
 | Laporan | `jspdf`, `jspdf-autotable`, `write-excel-file`, `uqr` untuk label QR (dimuat saat dibutuhkan) |
@@ -119,7 +119,7 @@ server/            kode server (Node 22, TypeScript dijalankan langsung)
   backup.ts        backup harian VACUUM INTO
   cli.ts           export / import / user / backup
 scripts/probe.mjs  probe untuk mesin di LAN kampus
-tests/             vitest: modul murni, validator, integrasi server, penjaga desain (tests/tailwind/)
+tests/             jest: modul murni, validator, integrasi server, penjaga desain (tests/tailwind/)
 e2e/               Playwright: alur login, twin, editor, ponsel (docs/testing.md)
 public/data/       seed untuk database kosong (tidak ditulis server)
 app/                         Next.js App Router
@@ -301,7 +301,7 @@ Snap ke titik/sisi/garis bantu/grid, ortho 45°, ketik ukuran saat menggambar, m
 ```bash
 npm run dev                         # pengembangan (node server/index.ts, mode dev Next)
 npm run build && npm run start      # build Next lalu server produksi lokal
-npm test                            # vitest (unit, integrasi server, penjaga desain)
+npm test                            # jest (unit, integrasi server, penjaga desain)
 npm run test:e2e                    # Playwright desktop + ponsel (next build dulu)
 npm run typecheck && npm run lint   # sama dengan CI (.github/workflows/ci.yml)
 docker build -t campus-netmap:beta .

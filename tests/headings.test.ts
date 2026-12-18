@@ -1,6 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-
 const src = (p: string) => readFileSync(new URL(`../src/screens/${p}`, import.meta.url), 'utf8')
 
 // P3 (L8/H15/H19): setiap halaman punya satu h1, termasuk tampilan utama digital twin dan detail perangkat yang dibuka langsung.

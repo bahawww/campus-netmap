@@ -1,5 +1,4 @@
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
 import { cableShapeKey, type Cable3d } from '../../src/components/cables3d'
 import { effStatus, type LiveState } from '../../src/live'
 import { MAP } from '../../src/mapPalette'

@@ -1,6 +1,5 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import './setup'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import {
   Avatar, BreadcrumbItem, Breadcrumbs, Card, EmptyState, Heading, initials, List, ListItem, MetadataList, MetadataListItem, Tab, TabList,
@@ -49,7 +48,7 @@ describe('Table', () => {
 
   describe('urut', () => {
     const run = (sort: TableSortPlugin<Row, string>['sort'], allowUnsortedState = false) => {
-      const onSortChange = vi.fn()
+      const onSortChange = jest.fn()
       const Harness = () => {
         const plugin = useTableSortable<Row, string>({ sort, onSortChange, allowUnsortedState })
         return <Table data={ROWS} idKey="id" columns={COLS} plugins={{ sort: plugin }} />
@@ -137,7 +136,7 @@ describe('TabList', () => {
     expect(screen.getByText('12')).toBeTruthy()
   })
   it('panah menggeser fokus (bergulir) tanpa memilih; Home/End', () => {
-    const onChange = vi.fn()
+    const onChange = jest.fn()
     render(<Tabs onChange={onChange} />)
     const [a] = screen.getAllByRole('tab')
     a!.focus()
@@ -154,7 +153,7 @@ describe('TabList', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
   it('klik (juga Enter/Spasi pada button) memilih', () => {
-    const onChange = vi.fn()
+    const onChange = jest.fn()
     render(<Tabs onChange={onChange} />)
     fireEvent.click(screen.getByRole('tab', { name: 'Riwayat' }))
     expect(onChange).toHaveBeenCalledWith('b')
@@ -267,7 +266,7 @@ describe('MetadataList, List, Breadcrumbs', () => {
     expect(dl.querySelector('dd')!.textContent).toBe('Core')
   })
   it('List: baris tombol dengan deskripsi dan endContent; garis antar baris', () => {
-    const onClick = vi.fn()
+    const onClick = jest.fn()
     const { container } = render(<List hasDividers edge="padded"><ListItem label="Gedung A" description="2 lantai" endContent={<b>2 mati</b>} onClick={onClick} /><ListItem label="Gedung B" /></List>)
     expect(container.querySelector('ul')!.className).toContain('divide-y')
     fireEvent.click(screen.getByRole('button', { name: /Gedung A/ }))

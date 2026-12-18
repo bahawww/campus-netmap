@@ -1,13 +1,11 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
 // Item Akses di kaki rail: peran dari /api/me selalu menang atas peran tersimpan peramban ini; sebelum /api/me menjawab hanya slot kosong (CLS), tanpa tautan.
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati, store tetap jalan lokal.
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-const { useMe, ROLE_CACHE_KEY } = await import('../src/collab')
-const { default: Shell } = await import('../src/shell/Shell')
-
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { useMe, ROLE_CACHE_KEY } = require('../src/collab')
+const { default: Shell } = require('../src/shell/Shell')
 const setup = (role: 'viewer' | 'editor' | 'admin' | null, cached: string | null) => {
   if (cached) localStorage.setItem(ROLE_CACHE_KEY, cached)
   else localStorage.removeItem(ROLE_CACHE_KEY)

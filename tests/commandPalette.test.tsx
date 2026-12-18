@@ -1,13 +1,10 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 // Kontrak keyboard Command Palette (baris M2): buka, ketik, pilih dengan panah, Enter menjalankan, Esc menutup dan fokus kembali ke pemicu.
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-const nav = vi.hoisted(() => ({ navigate: vi.fn() }))
 
 // Store data dipalsukan: palet hanya membaca bentuk datanya, bukan server.
-vi.mock('../src/dataStore', () => {
+jest.mock('../src/dataStore', () => {
   const data = {
     buildings: [{ id: 'b1', name: 'Gedung Rektorat', floors: [] }],
     devices: {
@@ -20,14 +17,14 @@ vi.mock('../src/dataStore', () => {
   }
   return { useDataStore: (sel: (s: { data: unknown }) => unknown) => sel({ data }) }
 })
-vi.mock('../src/live', () => ({ useLiveDevices: () => ({}), effStatus: () => 'up' }))
-vi.mock('../src/alarms', () => ({ useAlarms: (sel: (s: { active: unknown[]; maint: string[] }) => unknown) => sel({ active: [], maint: [] }), isOpen: () => false }))
-vi.mock('../src/collab', () => ({ useMe: (sel: (s: { role: string }) => unknown) => sel({ role: 'admin' }) }))
-vi.mock('../src/theme', () => ({ useTheme: (sel: (s: { mode: string; cycle: () => void }) => unknown) => sel({ mode: 'light', cycle: () => {} }) }))
-vi.mock('../src/router', () => ({ navigate: nav.navigate, devicePath: (id: string) => `/perangkat/${id}` }))
+jest.mock('../src/live', () => ({ useLiveDevices: () => ({}), effStatus: () => 'up' }))
+jest.mock('../src/alarms', () => ({ useAlarms: (sel: (s: { active: unknown[]; maint: string[] }) => unknown) => sel({ active: [], maint: [] }), isOpen: () => false }))
+jest.mock('../src/collab', () => ({ useMe: (sel: (s: { role: string }) => unknown) => sel({ role: 'admin' }) }))
+jest.mock('../src/theme', () => ({ useTheme: (sel: (s: { mode: string; cycle: () => void }) => unknown) => sel({ mode: 'light', cycle: () => {} }) }))
+jest.mock('../src/router', () => ({ navigate: jest.fn(), devicePath: (id: string) => `/perangkat/${id}` }))
+const nav = jest.requireMock('../src/router') as { navigate: jest.Mock }
 
-const { default: CommandPalette } = await import('../src/components/CommandPalette')
-
+const { default: CommandPalette } = require('../src/components/CommandPalette')
 afterEach(() => {
   cleanup()
   nav.navigate.mockClear()

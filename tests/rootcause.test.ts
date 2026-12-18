@@ -1,7 +1,6 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { beforeAll, describe, expect, it } from 'vitest'
 import { buildGraph, rootCause } from '../server/graph.ts'
 
 const devs = (ids: string[]) => ({ features: ids.map((id) => ({ properties: { id, type: id.startsWith('router') ? 'router' : 'switch' } })) })

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from '../helpers/jestCompat'
 import fc from 'fast-check'
 import { buildCoverageGrid, computeCoverage, DEAD_DBM, DEFAULT_TX, WALL_DB } from '../../src/coverage'
 import { mPerDeg, rectRing, type Pt } from '../../src/geo'
@@ -6,9 +6,8 @@ import { rfRssiAt, WALL_MAT_DB } from '../../src/rf'
 import type { Building, Devices, Rooms, WallMaterial } from '../../src/types'
 import { arbHoleyBuilding, closeRing } from './_arb'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { planAps } = await import('../../src/apPlanner')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { planAps } = require('../../src/apPlanner')
 const RUNS = 100
 
 describe('properti RF multi-band, material tembok, & slab antar lantai (src/rf.ts)', () => {

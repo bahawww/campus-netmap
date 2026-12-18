@@ -1,7 +1,7 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { waitFor } from './helpers/jestCompat'
 // Paritas Selector dengan alpha (0abc98a): opsi bergrup bertajuk ({ type: 'section' }) dan placeholder untuk nilai yang tidak ada di opsi.
 import './ui/setup'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Selector, type SelectorItem } from '../src/ui/index'
 
@@ -25,7 +25,7 @@ describe('Selector: placeholder untuk nilai di luar opsi', () => {
 
 describe('Selector: grup bertajuk (Radix)', () => {
   it('tajuk grup tampil, grup berlabel, panah melintasi batas grup', async () => {
-    const on = vi.fn()
+    const on = jest.fn()
     render(<Selector label="Tujuan" size="sm" value="ap1" onChange={on} options={GROUPED} />)
     const t = screen.getByRole('combobox', { name: 'Tujuan' })
     expect(t.textContent).toContain('AP 1')
@@ -36,7 +36,7 @@ describe('Selector: grup bertajuk (Radix)', () => {
     expect(within(groups[1]).getAllByRole('option').map((o) => o.textContent)).toEqual(['AP 10', 'Router 3'])
     const sel = screen.getByRole('option', { name: 'AP 1' })
     fireEvent.keyDown(sel, { key: 'ArrowDown' })
-    await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('AP 10'))
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('AP 10'))
     fireEvent.keyDown(document.activeElement!, { key: 'Enter' })
     expect(on).toHaveBeenCalledWith('ap10')
   })
@@ -45,7 +45,7 @@ describe('Selector: grup bertajuk (Radix)', () => {
 describe('Selector hasSearch: grup bertajuk', () => {
   const open = () => fireEvent.click(screen.getByRole('combobox', { name: 'Sambung ke' }))
   it('grup berlabel, opsi tanpa nama grup, panah melintasi grup, Enter memilih', () => {
-    const on = vi.fn()
+    const on = jest.fn()
     render(<Selector label="Sambung ke" size="sm" hasSearch value="" placeholder="pilih tujuan" onChange={on} options={GROUPED} />)
     expect(screen.getByRole('combobox', { name: 'Sambung ke' }).textContent).toContain('pilih tujuan')
     open()

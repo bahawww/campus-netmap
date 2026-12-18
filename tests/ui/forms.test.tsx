@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import './setup'
 import { useState } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { CheckboxInput, DateTimeInput, FormLayout, RadioList, RadioListItem, Selector, Switch, TextInput, Typeahead, type ISODateTimeString, type SearchSource } from '../../src/ui/index'
 import { parseDate, parseTime } from '../../src/ui/DateTimeInput'
@@ -31,7 +30,7 @@ describe('TextInput (form)', () => {
 describe('Selector hasSearch', () => {
   const open = () => fireEvent.click(screen.getByRole('combobox', { name: 'Ruangan' }))
   it('buka, saring, pilih dengan papan ketik, Escape mengembalikan fokus', async () => {
-    const on = vi.fn()
+    const on = jest.fn()
     render(<Selector label="Ruangan" size="sm" hasSearch value="r0" onChange={on} options={OPTS} searchPlaceholder="Cari ruangan…" />)
     open()
     const q = screen.getByPlaceholderText('Cari ruangan…')
@@ -43,7 +42,7 @@ describe('Selector hasSearch', () => {
     expect(screen.queryByRole('listbox')).toBeNull()
   })
   it('kosong menampilkan emptySearchText; panah menggeser sorotan; Escape menutup', () => {
-    const on = vi.fn()
+    const on = jest.fn()
     render(<Selector label="Ruangan" size="sm" hasSearch value={undefined} onChange={on} options={OPTS} emptySearchText="Tidak ditemukan" />)
     open()
     const q = screen.getByRole('combobox', { name: 'Cari opsi' })
@@ -59,7 +58,7 @@ describe('Selector hasSearch', () => {
     expect(screen.queryByRole('listbox')).toBeNull()
   })
   it('opsi terpilih aria-selected; klik memilih', () => {
-    const on = vi.fn()
+    const on = jest.fn()
     render(<Selector label="Ruangan" size="sm" hasSearch value="r1" onChange={on} options={OPTS} />)
     open()
     expect(screen.getByRole('option', { name: 'Ruang 2' }).getAttribute('aria-selected')).toBe('true')
@@ -70,7 +69,7 @@ describe('Selector hasSearch', () => {
 
 describe('CheckboxInput / Switch / RadioList', () => {
   it('checkbox: label, onChange boolean, disabled', () => {
-    const on = vi.fn()
+    const on = jest.fn()
     const { rerender } = render(<CheckboxInput label="Baca saja" size="sm" value={false} onChange={on} />)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Baca saja' }))
     expect(on).toHaveBeenCalledWith(true)
@@ -78,7 +77,7 @@ describe('CheckboxInput / Switch / RadioList', () => {
     expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true)
   })
   it('switch: role switch, label tersembunyi tetap dibaca, toggle', () => {
-    const on = vi.fn()
+    const on = jest.fn()
     render(<Switch label="Snap" isLabelHidden size="sm" value={false} onChange={on} />)
     const s = screen.getByRole('switch', { name: 'Snap' }) as HTMLInputElement
     expect(s.checked).toBe(false)
@@ -86,7 +85,7 @@ describe('CheckboxInput / Switch / RadioList', () => {
     expect(on).toHaveBeenCalledWith(true)
   })
   it('radio: radiogroup berlabel, name dari htmlName, onChange', () => {
-    const on = vi.fn()
+    const on = jest.fn()
     render(
       <RadioList label="Peran" value="a" onChange={on} htmlName="role">
         <RadioListItem value="a" label="Satu" description="desk" />
@@ -105,7 +104,7 @@ describe('CheckboxInput / Switch / RadioList', () => {
 
 describe('DateTimeInput', () => {
   it('menampilkan tanggal/jam id-ID dan memancarkan ISO lokal', () => {
-    const on = vi.fn()
+    const on = jest.fn()
     render(<DateTimeInput size="sm" label="Mulai" isRequired value={'2026-12-17T10:00' as ISODateTimeString} onChange={on} />)
     const d = screen.getByRole('combobox') as HTMLInputElement
     const t = screen.getByLabelText('Waktu Mulai') as HTMLInputElement
@@ -141,7 +140,7 @@ describe('Typeahead', () => {
     return <Typeahead label="Cari" size="sm" searchSource={source} value={v} onChange={(i) => { setV(i); onPick(i?.id ?? null) }} debounceMs={0} emptySearchText="Tidak ada" />
   }
   it('sumber async: ketik, saring, panah + Enter memilih', async () => {
-    const pick = vi.fn()
+    const pick = jest.fn()
     render(<Host onPick={pick} />)
     const i = screen.getByRole('combobox', { name: 'Cari' })
     fireEvent.change(i, { target: { value: 'a' } })
