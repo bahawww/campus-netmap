@@ -3,7 +3,7 @@ import { stubGlobal, unstubAllGlobals } from './helpers/jestCompat'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useToastStore } from '../src/toast'
 
-jest.mock('../src/shell/Shell', () => ({ default: ({ children }: { children: unknown }) => children }))
+jest.mock('../src/shell/Shell', () => ({ __esModule: true, default: ({ children }: { children: unknown }) => children }))
 jest.mock('../src/live', () => ({ authed: (r: Response) => r }))
 // Token akses agen memuat daftarnya sendiri (diuji di agentTokens.test.tsx); di sini hanya request ganti sandi yang dihitung
 jest.mock('../src/account/AgentTokens', () => ({ AgentTokens: () => null }))

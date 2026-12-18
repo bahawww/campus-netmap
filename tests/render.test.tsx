@@ -25,7 +25,7 @@ type Alarm = import('../src/alarms').Alarm
 
 afterEach(cleanup)
 // Jest + happy-dom menunggu semua timer jendela selesai saat teardown; loop sambung-ulang y-websocket ke port mati
-// tidak pernah berhenti sendiri, jadi hentikan provider setelah semua tes (Vitest tidak menunggu timer ini).
+// tidak pernah berhenti sendiri, jadi hentikan provider setelah semua tes.
 afterAll(() => provider.disconnect())
 
 const alarm = (over: Partial<Alarm> = {}): Alarm => ({ id: 7, device: 'sw1', name: 'SW-1', kind: 'down', opened: 1_000, state: 'open', ack_by: null, ack_at: null, resolved_at: null, note: null, suppressed: 0, parent: null, escalations: 0, ...over })

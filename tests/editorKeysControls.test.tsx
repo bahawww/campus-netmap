@@ -3,7 +3,7 @@ import { stubGlobal } from './helpers/jestCompat'
 import { cleanup, renderHook } from '@testing-library/react'
 stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
 // Registry hanya berisi alat/sakelar nyata: X (mode fokus) harus tetap jalan lewat dispatch registry
-jest.mock('../src/editorActions', async () => { const { toolActions } = await import('../src/editorTools'); return { editorActions: () => toolActions } })
+jest.mock('../src/editorActions', () => { const { toolActions } = jest.requireActual('../src/editorTools'); return { editorActions: () => toolActions } })
 const { useEditorShortcuts } = require('../src/components/editorShortcuts')
 const { useEditor } = require('../src/editorStore')
 const press = (el: Element, key: string, code: string) => {

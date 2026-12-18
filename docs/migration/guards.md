@@ -1,7 +1,7 @@
 # Peta tes penjaga: era StyleX/Astryx ke era Tailwind
 
 Penjaga baru: `tests/tailwind/` (aturan di `rules.ts`, pemindai `scan.ts`, bukti di `meta.test.ts` + `fixtures/`).
-Jalankan: `npx vitest run tests/tailwind`. Tiap aturan punya fixture pelanggaran yang wajib tertangkap dan contoh bersih yang wajib lolos.
+Jalankan: `npx jest tests/tailwind`. Tiap aturan punya fixture pelanggaran yang wajib tertangkap dan contoh bersih yang wajib lolos.
 
 ## Cakupan dan prinsip Fase 3 (setengah-porting)
 
@@ -40,7 +40,7 @@ Primitif baru dengan prop wajib: tambahkan satu baris di `REQUIRED` (`rules.ts`)
 | `properties/designRules.prop.test.ts` | `size`/`variant` eksplisit, Notice bukan Banner, tipe tertutup, jarak 4 px | aturan 4, 5, 6, 7, 13 | sisa (kapsul, ellipsis, rata kiri) = pemeriksaan teks kode lama, hilang saat berkas dipindah; perilakunya dijaga tes layar |
 | `radius.test.ts` | skala radius tertutup | aturan 8, 14 | |
 | `properties/roundedFull.prop.test.ts` | tanpa radius bundar buatan sendiri | aturan 8, 14 | |
-| `headings.test.ts` | satu h1 per halaman | aturan 9 | pemeriksaan teks `stylex.props` ikut dihapus; keberadaan h1 per rute dicek e2e/vitest layar |
+| `headings.test.ts` | satu h1 per halaman | aturan 9 | pemeriksaan teks `stylex.props` ikut dihapus; keberadaan h1 per rute dicek e2e/jest layar |
 | `primitives.test.ts` | primitif bersih dari kelas terlarang | aturan 3, 12 | bagian Toast Astryx: `tests/ui/` (belum ada, milik worker Toast) |
 | `coarseSegments.test.ts` | 44 px di layar sentuh | aturan 10 | |
 | `cascadeParity.test.ts` | kisi 4 px, tinggi 28/30 px | aturan 5, 10 | |

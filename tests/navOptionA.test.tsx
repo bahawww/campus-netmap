@@ -30,7 +30,7 @@ afterEach(() => {
   useRoute.setState({ path: '/' })
   jest.restoreAllMocks()
 })
-// Seperti worker Vitest yang diakhiri: hentikan sambung ulang WebSocket Yjs (port mati), kalau tidak teardown happy-dom menunggu timer reconnect selamanya.
+// Hentikan sambung ulang WebSocket Yjs (port mati), kalau tidak teardown happy-dom menunggu timer reconnect selamanya.
 afterAll(() => provider.disconnect())
 
 describe('opsi A: sidebar berkelompok di desktop', () => {

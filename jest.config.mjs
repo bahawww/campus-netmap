@@ -11,14 +11,14 @@ const config = {
   testEnvironment: 'node',
   testMatch: ['<rootDir>/tests/**/*.test.{ts,tsx}'],
   setupFiles: ['<rootDir>/jest.setup.ts'],
-  // expect(nilai, pesan): pesan kedua seperti Vitest. jest.teardown.ts memutus provider Yjs agar teardown happy-dom selesai.
+  // expect(nilai, pesan): pesan kedua sebagai keterangan gagal. jest.teardown.ts memutus provider Yjs agar teardown happy-dom selesai.
   setupFilesAfterEnv: ['jest-expect-message', '<rootDir>/jest.teardown.ts'],
-  // Sama dengan bawaan happy-dom di Vitest: location = http://localhost:3000.
+  // location happy-dom = http://localhost:3000, sama dengan origin dev server.
   testEnvironmentOptions: { url: 'http://localhost:3000/' },
   modulePathIgnorePatterns: ['<rootDir>/.next/'],
   // Paket yang hanya menerbitkan entri ESM ("import") tanpa entri "require": arahkan ke berkas ESM-nya, lalu transformasi SWC.
   moduleNameMapper: { '^maplibre-gl$': '<rootDir>/node_modules/maplibre-gl/dist/maplibre-gl.mjs' },
-  // Seperti worker Vitest yang diakhiri setelah tes: provider Yjs/WebSocket dan timer polling tidak menahan proses.
+  // Akhiri worker setelah tes: provider Yjs/WebSocket dan timer polling tidak menahan proses.
   forceExit: true,
 }
 

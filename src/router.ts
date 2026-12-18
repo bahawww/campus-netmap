@@ -7,7 +7,7 @@ import { ROUTES, resolveRoute } from './routes/table'
 // Router kecil dengan API tetap untuk seluruh aplikasi. Di Next, rute = halaman App Router (app/(shell)/**): ganti jalur
 // lewat next/navigation (RouterBridge di src/routes/RouterBridge.tsx mendaftarkan useRouter() ke sini dan menyalin
 // usePathname()+useSearchParams() ke useRoute). Ganti query saja tetap lewat History API (Next ikut menyinkronkan useSearchParams).
-// Tanpa router Next terdaftar (tes vitest) semuanya berjalan di atas History API seperti dulu.
+// Tanpa router Next terdaftar (tes jest) semuanya berjalan di atas History API seperti dulu.
 const trim = (p: string) => p.replace(/\/+$/, '') || '/'
 const here = () =>
   typeof location === 'undefined'

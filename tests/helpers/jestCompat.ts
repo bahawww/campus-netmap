@@ -1,9 +1,9 @@
-// Pengganti helper Vitest yang tidak punya padanan di Jest: stubGlobal/unstubAllGlobals dan waitFor (poll sampai callback lolos).
+// Helper tes yang tidak ada di API Jest: stubGlobal/unstubAllGlobals dan waitFor (poll sampai callback lolos).
 const stubbed = new Map<PropertyKey, PropertyDescriptor | undefined>()
 
 export function stubGlobal(name: PropertyKey, value: unknown): void {
   if (!stubbed.has(name)) stubbed.set(name, Object.getOwnPropertyDescriptor(globalThis, name))
-  // Di Vitest stub `location` hanya menimpa global Node; WebSocket happy-dom tetap memakai URL window-nya. Di Jest global = window,
+  // Di Jest global = window, sehingga WebSocket happy-dom membaca stub `location`;
   // jadi stub tanpa href diberi href dari protocol + host supaya happy-dom bisa membentuk URL.
   if (name === 'location' && value && typeof value === 'object' && !('href' in value)) {
     const v = value as { protocol?: string; host?: string }
