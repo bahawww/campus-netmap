@@ -1,5 +1,5 @@
 // Topologi (pola UniFi, opsi B): panel kiri 288 (cari, sorot gedung, tampilan, perlu perhatian), kanvas pohon atas-bawah yang bisa
-// digeser dan di-zoom, kartu perangkat melayang 336 di kanan. Ponsel: pohon berindentasi (masalah dulu) dan lembar ringkas di bawah.
+// digeser dan di-zoom, kartu perangkat melayang 336 di kanan. Ponsel (mockup topo-light-390): segmen Peta | Topologi, kapsul gedung dan status, pohon berindentasi baris 48 (masalah dulu), lembar ringkas di bawah.
 // Status Terputus: perangkat di hilir perangkat mati (jalur ke atas lewat perangkat mati) tampil abu putus-putus, tidak dihitung mati.
 // Mode simulasi: klik perangkat atau kabel untuk menganggapnya mati. Jumlah klien tidak digambar: belum ada sumber datanya.
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
@@ -10,7 +10,7 @@ import { useAlarms } from '../alarms'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import type { Data } from '../dataStore'
 import { floorName } from '../dataUtil'
-import { ChevronDown, ChevronRight, CircleAlert, Copy, Focus, Map as MapIcon, MapPin, Maximize2, Minus, Plus, Route, Scissors, Search, Wifi, X } from '../icons'
+import { Building2, Cable, ChevronDown, ChevronRight, CircleAlert, Copy, Focus, Gauge, Map as MapIcon, MapPin, Maximize2, Minus, Network, Plus, Route, Scissors, Search, Wifi, X } from '../icons'
 import { refocus } from './refocus'
 import { pct, time, unit } from '../format'
 import { EmptyFigure } from './EmptyFigure'
@@ -25,7 +25,7 @@ import { navigate, useQueryState } from '../router'
 import { toast } from '../toast'
 import DeviceIcon from './DeviceIcon'
 import { cn } from '../ui/cn'
-import { Button, IconButton, Selector, Switch, TextInput, EmptyState, StatusDot } from '../ui'
+import { Button, DropdownMenu, IconButton, SegmentedControl, SegmentedControlItem, Switch, TextInput, EmptyState, StatusDot } from '../ui'
 
 const KIND = LINK_KIND_LABEL
 const TYPE = { router: 'Router', switch: 'Switch', server: 'Server', ap: 'Access point' } as const
@@ -71,9 +71,9 @@ type WireState = 'ok' | 'warn' | 'down' | 'cut' | 'fold'
 interface WireData extends Record<string, unknown> { link?: string; sim?: boolean; extra?: boolean; label?: string; trunkLabel?: string; wireless?: boolean; fiber?: boolean; state: WireState; on?: boolean }
 
 const NODE = 'flex flex-col items-center gap-1 w-24 p-0 bg-transparent border-0 cursor-pointer text-fg outline-none'
-const BOX_CLS = 'relative grid place-items-center w-12 h-12 rounded-tile border bg-surface outline-none group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-accent'
-const NAME = 'max-w-24 truncate text-body font-title'
-const SUB = 'max-w-24 truncate text-caption'
+const BOX_CLS = 'relative grid place-items-center rounded-tile border bg-surface outline-none group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-accent'
+const NAME = 'max-w-24 truncate text-caption font-title'
+const SUB = 'max-w-24 truncate text-hint'
 
 const Act = createContext({ pick: (() => {}) as (id: string) => void, open: (() => {}) as (b: string) => void, more: (() => {}) as (id: string) => void })
 
@@ -92,13 +92,14 @@ function DeviceNode({ data: { p, tone, on, dim, gateway, sub, note, noteTone } }
       <Ports />
       {/* native: simpul topologi di kanvas React Flow, bukan tombol aksi biasa */}
       <button type="button" data-dev={p.id} data-tone={tone} className={cn(NODE, 'group', dim && 'opacity-40')} aria-pressed={on} aria-label={`${p.name}, ${gateway ? 'Gateway' : TYPE[p.type]}, ${STATE[tone]}`} onClick={() => pick(p.id)}>
-        <span className={cn(BOX_CLS, down ? 'border-error bg-surface-error' : cut ? 'border-dashed border-field-border' : 'border-border-emphasized', on && 'ring-2 ring-accent ring-offset-2 ring-offset-bg')}>
-          <DeviceIcon type={p.type} label={false} className={cn('w-6 h-6', down ? 'text-error' : cut ? 'text-border-strong' : 'text-fg')} />
+        {/* Mockup: kotak 48 (Terputus 40, garis putus-putus), cincin pilihan 2 px berjarak 4 */}
+        <span className={cn(BOX_CLS, cut ? 'w-10 h-10 border-dashed border-border-emphasized' : 'w-12 h-12', down ? 'border-error bg-surface-error' : !cut && 'border-border-emphasized', on && 'ring-2 ring-accent ring-offset-4 ring-offset-bg')}>
+          <DeviceIcon type={p.type} label={false} className={cn(cut ? 'w-5 h-5' : 'w-6 h-6', down ? 'text-error' : cut ? 'text-text-tertiary' : 'text-fg')} />
           {!cut && <StatusDot variant={DOT[tone]} label={STATE[tone]} className="absolute -top-1 -end-1 ring-2 ring-bg" />}
         </span>
         <span className={cn(NAME, cut && 'text-muted')} title={p.name}>{p.name}</span>
         <span className={cn(SUB, NUM, 'text-muted')}>{sub}</span>
-        {note && <span className={cn(SUB, noteTone === 'error' ? 'text-error' : noteTone === 'warning' ? 'text-warning' : 'text-muted')}>{note}</span>}
+        {note && <span className={cn(SUB, 'font-title', noteTone === 'error' ? 'text-error' : noteTone === 'warning' ? 'text-warning' : 'text-muted')}>{note}</span>}
       </button>
     </>
   )
@@ -127,8 +128,8 @@ function PillNode({ data }: NodeProps<Node<PillData>>) {
       <Ports />
       <div className="flex w-24 justify-center">
         {/* native: kapsul lipatan AP di kanvas, bukan tombol aksi biasa */}
-        <button type="button" className={cn('inline-flex h-8 coarse:h-11 items-center gap-2 px-3 rounded-pill border border-border-emphasized bg-surface text-body text-fg cursor-pointer outline-none hover:bg-btn-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', NUM)} aria-label={`Tampilkan ${data.count} AP yang dilipat`} onClick={() => more(data.parent)}>
-          <Wifi aria-hidden="true" size={16} className="shrink-0" />
+        <button type="button" className={cn('inline-flex h-7 coarse:h-11 items-center gap-2 px-3 rounded-pill border border-border-emphasized bg-surface text-hint font-title text-fg cursor-pointer outline-none hover:bg-btn-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', NUM)} aria-label={`Tampilkan ${data.count} AP yang dilipat`} onClick={() => more(data.parent)}>
+          <Wifi aria-hidden="true" size={16} className="size-4 shrink-0" />
           {data.count} AP
           <StatusDot variant="success" label={STATUS_LABEL.up} />
         </button>
@@ -140,16 +141,16 @@ function PillNode({ data }: NodeProps<Node<PillData>>) {
 // Area dampak: latar merah tipis di bawah perangkat mati dan perangkat terputus di hilirnya
 function ZoneNode({ data }: NodeProps<Node<ZoneData>>) {
   return (
-    <div className="relative size-full rounded-card border border-error/30 bg-error/6 pointer-events-none" aria-hidden="true">
-      <span className={cn('absolute inset-x-0 bottom-3 text-center text-caption text-muted', NUM)}>
-        <span className="text-error">Dampak {data.name}</span> · {data.ap ? `${data.ap} AP` : `${data.total} perangkat`}
+    <div className="relative size-full rounded-card border border-error/20 bg-surface-error pointer-events-none" aria-hidden="true">
+      <span className={cn('absolute inset-x-4 bottom-3 truncate text-hint text-muted', NUM)}>
+        <span className="font-title text-error">Dampak {data.name}</span> · {data.ap ? `${data.ap} AP` : `${data.total} perangkat`}
       </span>
     </div>
   )
 }
 
-const WIRE_COLOR: Record<WireState, string> = { ok: 'var(--color-field-border)', warn: 'var(--color-warning)', down: 'var(--color-error)', cut: 'var(--color-field-border)', fold: 'var(--color-field-border)' }
-const LABEL_CLS = cn('absolute top-0 left-0 px-2 rounded-pill border border-border bg-surface text-caption text-muted whitespace-nowrap pointer-events-none', NUM)
+const WIRE_COLOR: Record<WireState, string> = { ok: 'var(--color-text-tertiary)', warn: 'var(--color-warning-dot)', down: 'var(--color-error)', cut: 'var(--color-text-tertiary)', fold: 'var(--color-text-tertiary)' }
+const LABEL_CLS = cn('absolute top-0 left-0 inline-flex h-5 items-center px-2 rounded-pill border border-border bg-surface text-hint font-title text-muted whitespace-nowrap pointer-events-none', NUM)
 
 function Wire({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge<WireData>>) {
   const w = data!
@@ -162,7 +163,7 @@ function Wire({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge<W
   const color = w.on ? 'var(--color-accent)' : w.state !== 'ok' ? WIRE_COLOR[w.state] : w.wireless ? 'var(--color-success)' : w.fiber ? 'var(--color-accent)' : WIRE_COLOR.ok
   return (
     <>
-      <BaseEdge id={id} path={path} interactionWidth={0} style={{ stroke: color, strokeWidth: w.on ? 3 : w.fiber && w.state === 'ok' ? 2 : 1.5, strokeDasharray: dashed ? '5 4' : undefined }} />
+      <BaseEdge id={id} path={path} interactionWidth={0} style={{ stroke: color, strokeWidth: w.on ? 3 : w.state === 'down' || (w.fiber && w.state === 'ok') ? 2 : 1.25, strokeDasharray: !dashed ? undefined : w.state === 'cut' || w.state === 'fold' ? '3 4' : '5 4' }} />
       {hit && <path d={hit} data-link={w.link} fill="none" stroke="transparent" strokeWidth={24} style={{ cursor: 'pointer' }} />}
       {(w.label || w.trunkLabel) && (
         <EdgeLabelRenderer>
@@ -225,9 +226,9 @@ function Camera({ at, focus, shape, box, inset }: { at: Map<string, Placed>; foc
 // Grup zoom: kapsul tegak di pojok kanan bawah kanvas
 function ZoomButtons({ className, onFull }: { className?: string; onFull: () => void }) {
   const rf = useReactFlow()
-  const sep = <span aria-hidden="true" className="h-px mx-2 bg-border" />
+  const sep = <span aria-hidden="true" className="h-px bg-border" />
   return (
-    <div className={cn('absolute bottom-4 z-5 flex flex-col rounded-card border border-border bg-surface shadow-2', className)} role="group" aria-label="Perbesar peta topologi">
+    <div className={cn('absolute bottom-4 z-5 flex flex-col overflow-hidden rounded-tile border border-border bg-surface', className)} role="group" aria-label="Perbesar peta topologi">
       <IconButton size="md" variant="ghost" label="Perbesar" tooltip="Perbesar" icon={<Plus aria-hidden="true" size={16} />} onClick={() => void rf.zoomIn({ duration: 150 })} />
       {sep}
       <IconButton size="md" variant="ghost" label="Perkecil" tooltip="Perkecil" icon={<Minus aria-hidden="true" size={16} />} onClick={() => void rf.zoomOut({ duration: 150 })} />
@@ -302,7 +303,6 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
   const setStoreView = useMapStore((m) => m.setView)
   const [, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
   const [query, setQuery] = useState('')
-  const [searchOpen, setSearchOpen] = useState(false)
   const [speedOn, setSpeedOn] = useState(true)
   const [kindOn, setKindOn] = useState(true)
   const [foldAp, setFoldAp] = useState(true)
@@ -312,6 +312,7 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
   const [jump, setJump] = useState(0) // naik saat perangkat dipilih dari panel: kamera menuju simpulnya
   const [rowOpen, setRowOpen] = useState<Record<string, boolean>>({}) // ponsel: buka/tutup cabang manual
   const rootRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
 
   // Perangkat yang dipilih di tempat lain (peta, palette, tautan) juga terpilih di pohon
@@ -401,9 +402,9 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
     return b?.ap ? `${bName(p.building)} · ${b.ap} AP` : p.type === 'ap' ? p.ip || roomName(p) || bName(p.building) : `${bName(p.building)} · ${p.ip || 'tanpa IP'}`
   }
   const noteOf = (p: DeviceProps, closed: boolean): Pick<DevData, 'note' | 'noteTone'> => {
+    // Mockup: perangkat Mati/Terputus tidak diberi baris catatan; kotak merah / putus-putus sudah menandainya (nama aksesibel memuat status)
     const tone = toneOf(p)
-    if (tone === 'down') return { note: STATUS_LABEL.down, noteTone: 'error' }
-    if (tone === 'cut') return { note: CUT_LABEL, noteTone: 'muted' }
+    if (tone === 'down' || tone === 'cut') return {}
     const b = below.get(p.id)
     if (closed && b?.down.length) return { note: b.down.length === 1 ? `${b.down[0]!.name} mati` : `${b.down.length} mati`, noteTone: 'error' }
     if (tone === 'warning') return { note: STATUS_LABEL.warning, noteTone: 'warning' }
@@ -480,10 +481,13 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
   }
   // area dampak: perangkat mati yang terbuka dan punya perangkat terputus yang tampil di bawahnya
   const kidsOf = new Map(layout.flatMap(function flat(n: LNode): [string, LNode][] { return [[n.id, n], ...n.kids.flatMap(flat)] }))
+  const downSet = new Set(downIds)
+  const underDown = (id: string) => { for (let x = up.get(id); x; x = up.get(x.id)) if (downSet.has(x.id)) return true; return false }
   for (const id of downIds) {
     const ln = kidsOf.get(id)
     const self = at.get(id)
-    if (!ln?.kids.length || !self) continue
+    // Area bersarang (perangkat mati di bawah perangkat mati lain) tidak digambar: labelnya menumpuk di tepi bawah yang sama
+    if (!ln?.kids.length || !self || underDown(id)) continue
     const xs: number[] = [self.x], ys: number[] = [self.y]
     const walk = (n: LNode) => n.kids.forEach((k) => { const q = at.get(k.id); if (q) { xs.push(q.x); ys.push(q.y) } walk(k) })
     walk(ln)
@@ -521,6 +525,21 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [sel])
+  // Desktop: "/" memfokuskan kotak cari panel (petunjuk Kbd di kotak cari, seperti mockup). Ditangkap di document sebelum
+  // pintasan "/" halaman Digital twin (window) yang memfokuskan cari peta yang tersembunyi di tampilan topologi.
+  useEffect(() => {
+    if (phone) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) || document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      e.stopPropagation()
+      searchRef.current?.focus()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [phone])
   const act = { pick, open: (b: string) => { setQuery(''); setSpot(b) }, more: (id: string) => setMore((m) => new Set(m).add(id)) }
   const goMap = (id: string) => {
     const p = byId.get(id)
@@ -561,18 +580,18 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
 
     const head = (
       <div className="flex items-start gap-3">
-        <span className={cn('grid place-items-center w-12 h-12 shrink-0 rounded-tile', tone === 'down' ? 'bg-surface-error' : 'bg-surface-2')}>
-          <DeviceIcon type={selDev.type} label={false} className={cn('w-6 h-6', tone === 'down' ? 'text-error' : tone === 'cut' ? 'text-border-strong' : 'text-fg')} />
+        <span className={cn('grid place-items-center w-10 h-10 shrink-0 rounded-inset', tone === 'down' ? 'bg-surface-error' : tone === 'cut' ? 'bg-background-muted' : 'bg-surface-accent')}>
+          <DeviceIcon type={selDev.type} label={false} className={cn('w-5 h-5', tone === 'down' ? 'text-error' : tone === 'cut' ? 'text-text-tertiary' : 'text-accent')} />
         </span>
         <div className="flex flex-col flex-1 min-w-0">
-          <h2 className="m-0 flex flex-wrap items-baseline gap-x-2 text-title font-title">{selDev.name}<span className="text-body font-body text-muted">{selDev.id === tree.gateway ? 'Gateway' : TYPE[selDev.type]}</span></h2>
-          <span className={cn('text-caption text-muted', NUM)}>{where(selDev)}</span>
+          <h2 className="m-0 flex flex-wrap items-baseline gap-x-2 text-title font-title">{selDev.name}<span className="text-caption font-body text-muted">{selDev.id === tree.gateway ? 'Gateway' : TYPE[selDev.type]}</span></h2>
+          <span className={cn('truncate text-hint text-muted', NUM)}>{where(selDev)}</span>
         </div>
         <IconButton label="Tutup detail" variant="ghost" size="sm" tooltip="Tutup" icon={<X aria-hidden="true" size={16} />} onClick={close} />
       </div>
     )
     const status = (
-      <p className={cn('m-0 flex flex-wrap items-center gap-x-2 text-body', NUM)} role="status">
+      <p className={cn('m-0 flex flex-wrap items-center gap-x-2 text-caption', NUM)} role="status">
         <ToneMark tone={tone} label={STATE[tone]} />
         <span className={cn('font-title', tone === 'down' ? 'text-error' : tone === 'warning' ? 'text-warning' : 'text-fg')}>{STATE[tone]}</span>
         {statusTail && <span className="text-muted">{statusTail}</span>}
@@ -581,7 +600,7 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
     )
     const cell = (label: string, value: string, hot?: boolean) => (
       <div className="flex flex-col gap-1 min-w-0 px-4 py-3 border-border not-first:border-s">
-        <span className="truncate text-caption text-muted">{label}</span>
+        <span className="truncate text-hint text-muted">{label}</span>
         <span className={cn('truncate text-detail font-figure', NUM, hot ? 'text-error' : 'text-fg')} title={value}>{value}</span>
       </div>
     )
@@ -595,23 +614,23 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
     const LIST_MAX = 6
     const affectedList = affected.length > 0 && (
       <section aria-label="Perangkat terdampak" className="flex flex-col">
-        <div className="flex justify-between py-2 text-caption text-muted"><span>{tone === 'down' ? 'Terdampak' : 'Ikut terputus bila mati'}</span><span className={NUM}>{affected.length} perangkat</span></div>
+        <div className="flex justify-between pb-1 text-hint font-title text-text-tertiary"><span>{tone === 'down' ? 'Terdampak' : 'Ikut terputus bila mati'}</span><span className={NUM}>{affected.length} perangkat</span></div>
         <ul className="m-0 p-0 list-none">
           {affected.slice(0, LIST_MAX).map((p) => (
-            <li key={p.id} className="flex items-center gap-3 min-h-9 text-body">
+            <li key={p.id} className="flex items-center gap-3 min-h-8 text-caption">
               {tone === 'down' ? <CutRing /> : <DeviceIcon type={p.type} label={false} className="w-4 h-4" />}
               <span className="flex-1 truncate">{p.name}</span>
-              <span className={cn('truncate text-caption text-muted', NUM)}>{[roomName(p) ?? bName(p.building), p.ip].filter(Boolean).join(' · ')}</span>
+              <span className={cn('truncate text-hint text-muted', NUM)}>{[roomName(p) ?? bName(p.building), p.ip].filter(Boolean).join(' · ')}</span>
             </li>
           ))}
         </ul>
-        {affected.length > LIST_MAX && <span className={cn('py-1 text-caption text-muted', NUM)}>dan {affected.length - LIST_MAX} lainnya</span>}
+        {affected.length > LIST_MAX && <span className={cn('py-1 text-hint text-muted', NUM)}>dan {affected.length - LIST_MAX} lainnya</span>}
       </section>
     )
     const row = (k: string, v: ReactNode) => <><dt className="text-muted">{k}</dt><dd className="m-0 min-w-0 wrap-anywhere">{v}</dd></>
     const copyIp = () => void navigator.clipboard?.writeText(selDev.ip).then(() => toast.success('IP disalin ke clipboard.'), () => toast.error('Gagal menyalin ke clipboard.'))
     const factList = (
-      <dl className={cn('grid items-center gap-x-6 gap-y-2 m-0 text-body', NUM)} style={{ gridTemplateColumns: 'auto 1fr' }}>
+      <dl className={cn('grid items-center gap-x-6 gap-y-2 m-0 text-caption', affected.length > 0 && 'pt-4 border-t border-border', NUM)} style={{ gridTemplateColumns: 'auto 1fr' }}>
         {row('IP', selDev.ip ? <span className="inline-flex items-center gap-1">{selDev.ip}<IconButton label="Salin IP" variant="ghost" size="sm" tooltip="Salin IP" icon={<Copy aria-hidden="true" size={16} />} onClick={copyIp} /></span> : 'tanpa IP')}
         {row('Uplink', uplink || (selDev.type === 'router' ? 'Inti kampus' : 'Belum tersambung'))}
         {row('Model', selDev.model ?? '—')}
@@ -640,8 +659,8 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
       </section>
     )
     const ack = alarm && (alarm.ack_by || alarm.note) && (
-      <p className="m-0 px-4 py-3 rounded-tile bg-surface-2 text-body">
-        {alarm.ack_by && <><span className="font-title">{alarm.ack_by}</span> mengakui alarm{alarm.ack_at ? ` ${time(alarm.ack_at)}` : ''}{alarm.note ? ': ' : '.'}</>}
+      <p className="m-0 px-3 py-2 rounded-inset bg-background-muted text-caption text-muted">
+        {alarm.ack_by && <><span className="font-title text-fg">{alarm.ack_by}</span> mengakui alarm{alarm.ack_at ? ` ${time(alarm.ack_at)}` : ''}{alarm.note ? ': ' : '.'}</>}
         {alarm.note && `“${alarm.note}”`}
       </p>
     )
@@ -654,11 +673,11 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
     const size = phone ? 'md' : 'sm'
     const actions = (
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap gap-2">
-          <Button size={size} variant="secondary" label="Jalur" icon={<Route aria-hidden="true" size={16} />} onClick={showPath} />
-          {!phone && <Button size={size} variant="secondary" label="Dampak" icon={<CircleAlert aria-hidden="true" size={16} />} isDisabled={!impact.affected.length} onClick={showImpact} />}
-          <Button size={size} variant="secondary" label="Di peta" icon={<MapPin aria-hidden="true" size={16} />} onClick={() => goMap(selDev.id)} />
-          {phone && alarm && <Button size={size} variant="primary" label="Buka alarm" className="flex-1" onClick={() => navigate(`/alarm/${alarm.id}`)} />}
+        <div className={phone ? 'flex gap-2 *:flex-1' : 'grid grid-cols-3 gap-2'}>
+          <Button size={size} variant="secondary" width="100%" label="Jalur" icon={<Route aria-hidden="true" size={16} />} onClick={showPath} />
+          {!phone && <Button size={size} variant="secondary" width="100%" label="Dampak" icon={<CircleAlert aria-hidden="true" size={16} />} isDisabled={!impact.affected.length} onClick={showImpact} />}
+          <Button size={size} variant="secondary" width="100%" label="Di peta" icon={<MapPin aria-hidden="true" size={16} />} onClick={() => goMap(selDev.id)} />
+          {phone && alarm && <Button size={size} variant="primary" width="100%" label="Buka alarm" onClick={() => navigate(`/alarm/${alarm.id}`)} />}
         </div>
         {!phone && alarm && <Button size="md" variant="primary" width="100%" label="Buka alarm" onClick={() => navigate(`/alarm/${alarm.id}`)} />}
       </div>
@@ -677,11 +696,16 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
     )
     if (phone) return (
       <div className="flex flex-col gap-3 text-fg" role="region" aria-label={`Detail ${selDev.name}`}>
-        <div className="flex flex-col gap-3 px-4">
-          {head}
-          {status}
+        {/* native: pegangan lembar (mockup) sekaligus tombol buka/ringkas detail lengkap */}
+        <button type="button" aria-expanded={sheetFull} aria-label={sheetFull ? 'Ringkas' : 'Lihat detail'} className="mx-auto grid h-6 coarse:h-11 coarse:-mb-3 w-16 shrink-0 cursor-pointer place-items-center rounded-pill border-0 bg-transparent outline-none focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setSheetFull((v) => !v)}>
+          <span aria-hidden="true" className="h-1 w-9 rounded-full bg-border-emphasized" />
+        </button>
+        <div className="flex flex-col gap-4 px-4">
+          <div className="flex flex-col gap-3">
+            {head}
+            {status}
+          </div>
           {actions}
-          <Button size="md" variant="ghost" label={sheetFull ? 'Ringkas' : 'Lihat detail'} icon={sheetFull ? <ChevronDown aria-hidden="true" size={16} /> : <ChevronRight aria-hidden="true" size={16} />} className="self-start" aria-expanded={sheetFull} onClick={() => setSheetFull((v) => !v)} />
         </div>
         {sheetFull && body}
       </div>
@@ -705,7 +729,7 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
   ].filter(Boolean).join(' · ')
   const normal = devices.filter((p) => toneOf(p) === 'up').length
   const summary = (
-    <p className={cn('m-0 flex flex-wrap items-center gap-x-2 text-body text-muted', NUM)} role="status">
+    <p className={cn('m-0 flex flex-wrap items-center gap-x-2 text-hint text-muted', NUM)} role="status">
       <span>{normal}/{devices.length} normal</span>
       {downIds.length > 0 && <span className="inline-flex items-center gap-2">· <StatusDot variant="error" label={STATUS_LABEL.down} />{downIds.length} mati</span>}
       {cut.size > 0 && <span className="inline-flex items-center gap-2">· <CutRing />{cut.size} terputus</span>}
@@ -713,8 +737,8 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
     </p>
   )
   const buildings = data.buildings.filter((b) => devices.some((p) => p.building === b.id))
-  const ROW_BTN = 'flex w-full h-9 coarse:h-11 items-center gap-3 px-3 rounded-inset border-0 bg-transparent text-start text-body text-fg cursor-pointer outline-none hover:bg-btn-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent'
-  const sectionTitle = (t: string) => <h2 className="m-0 px-3 pt-4 pb-1 text-caption font-body text-muted">{t}</h2>
+  const ROW_BTN = 'flex w-full h-8 coarse:h-11 items-center gap-2 px-2 rounded-inset border-0 bg-transparent text-start text-caption text-fg cursor-pointer outline-none hover:bg-btn-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent'
+  const sectionTitle = (t: string) => <h2 className="m-0 px-2 pt-4 pb-1 text-hint font-title text-text-tertiary">{t}</h2>
   const spotList = (
     <nav aria-label="Sorot gedung" className="flex flex-col">
       {sectionTitle('Sorot gedung')}
@@ -722,7 +746,7 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
       <button type="button" className={cn(ROW_BTN, !spot && 'bg-nav-ind font-title')} aria-current={!spot || undefined} onClick={() => setSpot(null)}>
         <MapIcon aria-hidden="true" size={16} className="shrink-0 text-border-strong" />
         <span className="flex-1 truncate">Semua gedung</span>
-        <span className={cn('text-caption text-muted', NUM)}>{devices.length}</span>
+        <span className={cn('text-hint text-text-tertiary', NUM)}>{devices.length}</span>
       </button>
       {buildings.map((b) => {
         const mine = devices.filter((p) => p.building === b.id)
@@ -730,21 +754,23 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
         const wn = mine.filter((p) => toneOf(p) === 'warning').length
         return (
           // native: baris daftar panel (pilihan tunggal), bukan tombol aksi
-          <button key={b.id} type="button" className={cn(ROW_BTN, 'ps-9', spot === b.id && 'bg-nav-ind font-title')} aria-current={spot === b.id || undefined} onClick={() => { setQuery(''); setSpot(b.id) }}>
+          <button key={b.id} type="button" className={cn(ROW_BTN, 'ps-8', spot === b.id && 'bg-nav-ind font-title')} aria-current={spot === b.id || undefined} onClick={() => { setQuery(''); setSpot(b.id) }}>
+            <Building2 aria-hidden="true" size={16} className="size-4 shrink-0 text-text-tertiary" />
             <span className="flex-1 truncate">{b.name.trim()}</span>
-            <span className={cn('text-caption', NUM, dn ? 'text-error' : wn ? 'text-warning' : 'text-muted')}>{dn ? `${dn} mati` : wn ? `${wn} peringatan` : mine.length}</span>
+            <span className={cn('text-hint', NUM, dn ? 'text-error' : wn ? 'text-warning' : 'text-text-tertiary')}>{dn ? `${dn} mati` : wn ? `${wn} peringatan` : mine.length}</span>
           </button>
         )
       })}
     </nav>
   )
+  const toggleRow = (icon: ReactNode, sw: ReactNode) => <div className="flex min-h-8 coarse:min-h-11 items-center gap-2 px-2">{icon}{sw}</div>
   const toggles = (
     <section aria-label="Tampilan" className="flex flex-col">
       {sectionTitle('Tampilan')}
-      <div className="flex flex-col gap-1 px-3">
-        <Switch size="sm" label="Kecepatan tautan" value={speedOn} onChange={setSpeedOn} className="min-h-9 flex-row-reverse justify-between" />
-        <Switch size="sm" label="Jenis kabel" value={kindOn} onChange={setKindOn} className="min-h-9 flex-row-reverse justify-between" />
-        <Switch size="sm" label="Lipat access point" value={foldAp} onChange={(v) => { setFoldAp(v); setMore(new Set()) }} className="min-h-9 flex-row-reverse justify-between" />
+      <div className="flex flex-col">
+        {toggleRow(<Gauge aria-hidden="true" size={16} className="size-4 shrink-0 text-text-tertiary" />, <Switch size="sm" label="Kecepatan tautan" value={speedOn} onChange={setSpeedOn} className="flex-1 flex-row-reverse justify-between" />)}
+        {toggleRow(<Cable aria-hidden="true" size={16} className="size-4 shrink-0 text-text-tertiary" />, <Switch size="sm" label="Jenis kabel" value={kindOn} onChange={setKindOn} className="flex-1 flex-row-reverse justify-between" />)}
+        {toggleRow(<Wifi aria-hidden="true" size={16} className="size-4 shrink-0 text-text-tertiary" />, <Switch size="sm" label="Lipat access point" value={foldAp} onChange={(v) => { setFoldAp(v); setMore(new Set()) }} className="flex-1 flex-row-reverse justify-between" />)}
       </div>
     </section>
   )
@@ -768,35 +794,35 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
         <button key={p.id} type="button" className={cn(ROW_BTN, sel === p.id && 'bg-nav-ind')} aria-current={sel === p.id || undefined} onClick={() => { if (!sim) { setSel(p.id); setShowPorts(false); setJump((j) => j + 1) } }}>
           <StatusDot variant={DOT[tone as 'down' | 'warning']} label={STATE[tone]} />
           <span className="flex-1 truncate">{p.name}</span>
-          <span className={cn('truncate text-caption text-muted', NUM)}>{meta}</span>
+          <span className={cn('truncate text-hint text-text-tertiary', NUM)}>{meta}</span>
         </button>
       ))}
     </section>
   )
   const sync = (
-    <p className={cn('m-0 flex items-center gap-2 px-4 py-3 border-t border-border text-caption text-muted', NUM)}>
+    <p className={cn('m-0 flex items-center gap-2 px-4 py-3 border-t border-border text-hint text-muted', NUM)}>
       <StatusDot variant={liveOk ? 'success' : 'neutral'} label={liveOk ? 'Tersambung' : 'Belum tersambung'} />
       {liveOk ? `Data langsung · tersinkron ${liveAt ? time(liveAt) : ''}` : 'Data langsung belum tersambung'}
     </p>
   )
   const search = (
-    <TextInput type="search" size={phone ? 'md' : 'sm'} label="Cari perangkat di topologi" isLabelHidden placeholder="Cari perangkat, IP, gedung" startIcon={<Search aria-hidden="true" size={16} />} value={query} onChange={setQuery} hasClear />
+    <TextInput ref={searchRef} type="search" size={phone ? 'md' : 'sm'} label="Cari perangkat di topologi" isLabelHidden placeholder="Cari perangkat, IP, gedung" startIcon={<Search aria-hidden="true" size={16} />} shortcut={phone ? undefined : '/'} value={query} onChange={setQuery} hasClear />
   )
   const clearHl = hl && !sim && <Button size={phone ? 'md' : 'sm'} variant="secondary" label="Hapus sorotan" onClick={() => useAnalysis.getState().set(null)} />
-  const chipCls = 'inline-flex h-8 items-center gap-2 px-3 rounded-pill border border-border bg-surface text-body text-fg whitespace-nowrap'
-  const legendLine = (label: string, cls: string) => <span className="inline-flex items-center gap-2"><i aria-hidden="true" className={cn('inline-block w-4 border-t-2', cls)} />{label}</span>
+  const chipCls = 'inline-flex h-8 items-center gap-2 px-3 rounded-pill border border-border bg-surface text-caption whitespace-nowrap'
+  const legendLine = (label: string, cls: string) => <span className="inline-flex items-center gap-2"><i aria-hidden="true" className={cn('inline-block w-4', cls)} />{label}</span>
   const wireless = data.links.some((l) => l.kind === 'wireless')
   const legend = (
-    <div className={cn('absolute start-4 bottom-4 z-5 flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 rounded-pill border border-border bg-surface text-body text-fg')} aria-label="Keterangan" role="group">
+    <div className="absolute start-4 bottom-4 z-5 flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 rounded-pill border border-border bg-surface text-caption text-fg" aria-label="Keterangan" role="group">
       <span className="inline-flex items-center gap-2"><i aria-hidden="true" className="inline-block size-2 rounded-full bg-dot-success" />{STATUS_LABEL.up}</span>
       <span className="inline-flex items-center gap-2"><i aria-hidden="true" className="inline-block size-2 rounded-full bg-status-warning" />{STATUS_LABEL.warning}</span>
       <span className="inline-flex items-center gap-2"><i aria-hidden="true" className="inline-block size-2 rounded-full bg-status-down" />{STATUS_LABEL.down}</span>
       <span className="inline-flex items-center gap-2"><CutRing />{CUT_LABEL}</span>
       <span aria-hidden="true" className="w-px h-4 bg-border" />
-      {kindOn && legendLine('Fiber', 'border-accent')}
-      {legendLine(kindOn ? 'UTP' : 'Kabel', 'border-field-border')}
-      {wireless && legendLine('Nirkabel', 'border-dashed border-success')}
-      {(downIds.length > 0 || simLinks.length > 0) && legendLine('Putus', 'border-dashed border-error')}
+      {kindOn && legendLine('Fiber', 'border-t-2 border-accent')}
+      {legendLine(kindOn ? 'UTP' : 'Kabel', 'border-t border-text-tertiary')}
+      {wireless && legendLine('Nirkabel', 'border-t border-dashed border-success')}
+      {(downIds.length > 0 || simLinks.length > 0) && legendLine('Putus', 'border-t-2 border-dashed border-error')}
     </div>
   )
 
@@ -804,32 +830,47 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
   const severity = (n: TreeNode) => { const t = toneOf(n.p), b = below.get(n.p.id); return t === 'down' || b?.down.length ? 3 : t === 'cut' || b?.cut ? 2 : t === 'warning' || b?.warn.length ? 1 : 0 }
   const foldsOf = new Map<string, Folded[]>()
   for (const f of folded) foldsOf.set(f.parent ?? '', [...(foldsOf.get(f.parent ?? '') ?? []), f])
-  type PRow = { key: string; depth: number; guides: boolean[]; last: boolean } & ({ n: TreeNode } | { f: Folded })
+  // Garis pohon ponsel mengikuti kabel (mockup): fiber aksen tebal, UTP abu, Terputus abu putus-putus, kabel mati merah putus-putus
+  type Line = 'fiber' | 'utp' | 'air' | 'cut' | 'down'
+  const lineOf = (n: TreeNode): Line => {
+    const t = toneOf(n.p)
+    if (t === 'down' || (n.link && simLinks.includes(n.link.id))) return 'down'
+    if (t === 'cut') return 'cut'
+    return n.link?.kind === 'wireless' ? 'air' : kindOn && n.link?.kind === 'fiber' ? 'fiber' : 'utp'
+  }
+  const V: Record<Line, string> = { fiber: 'border-s-2 border-accent', utp: 'border-s border-text-tertiary', air: 'border-s border-dashed border-success', cut: 'border-s border-dashed border-text-tertiary', down: 'border-s-2 border-dashed border-error' }
+  const H: Record<Line, string> = { fiber: 'border-t-2 border-accent', utp: 'border-t border-text-tertiary', air: 'border-t border-dashed border-success', cut: 'border-t border-dashed border-text-tertiary', down: 'border-t-2 border-dashed border-error' }
+  // guides[d]: garis tegak yang lewat di kedalaman d menuju saudara berikutnya (null = tidak ada)
+  type PRow = { key: string; depth: number; guides: (Line | null)[]; line: Line; next: Line | null } & ({ n: TreeNode } | { f: Folded })
   const prows: PRow[] = []
   const rowExpanded = (id: string) => rowOpen[id] ?? openSet.has(id)
-  const flat = (n: TreeNode, depth: number, guides: boolean[], last: boolean) => {
-    prows.push({ key: n.p.id, n, depth, guides, last })
+  const flat = (n: TreeNode, depth: number, guides: (Line | null)[], next: Line | null) => {
+    prows.push({ key: n.p.id, n, depth, guides, line: lineOf(n), next })
     const fs = foldsOf.get(n.p.id) ?? []
     if (!rowExpanded(n.p.id) && !fs.length) return
     const kids = rowExpanded(n.p.id) ? [...n.kids].sort((a, b) => severity(b) - severity(a)) : []
-    const total = kids.length + fs.length
-    kids.forEach((k, i) => flat(k, depth + 1, [...guides, !last], i === total - 1))
-    fs.forEach((f, i) => prows.push({ key: `fold:${n.p.id}/${f.building}`, f, depth: depth + 1, guides: [...guides, !last], last: kids.length + i === total - 1 }))
+    const lines: Line[] = [...kids.map(lineOf), ...fs.map((): Line => 'utp')]
+    const sub = [...guides, next]
+    kids.forEach((k, i) => flat(k, depth + 1, sub, lines[i + 1] ?? null))
+    fs.forEach((f, i) => prows.push({ key: `fold:${n.p.id}/${f.building}`, f, depth: depth + 1, guides: sub, line: 'utp', next: lines[kids.length + i + 1] ?? null }))
   }
   if (phone) {
     const roots = [...shown].sort((a, b) => severity(b) - severity(a))
-    roots.forEach((r, i) => flat(r, 0, [], i === roots.length - 1 && !(foldsOf.get('') ?? []).length))
-    for (const f of foldsOf.get('') ?? []) prows.push({ key: `fold:/${f.building}`, f, depth: 0, guides: [], last: true })
+    const rootFolds = foldsOf.get('') ?? []
+    roots.forEach((r, i) => flat(r, 0, [], i < roots.length - 1 || rootFolds.length ? 'utp' : null))
+    for (const f of rootFolds) prows.push({ key: `fold:/${f.building}`, f, depth: 0, guides: [], line: 'utp', next: null })
   }
   const INDENT = 24, PAD = 16, MID = 18 // ikon 36: tengah 18
   const phoneTree = (
     <ul aria-label="Pohon topologi" className="m-0 p-0 pb-16 list-none">
       {prows.map((r) => {
+        const x = (d: number) => PAD + d * INDENT + MID
         const lines = (
           <>
-            {r.guides.slice(1).map((g, i) => g && <span key={i} aria-hidden="true" className="absolute top-0 bottom-0 w-px bg-border-emphasized" style={{ left: PAD + i * INDENT + MID }} />)}
-            {r.depth > 0 && <span aria-hidden="true" className={cn('absolute top-0 w-px bg-border-emphasized', r.last ? 'h-1/2' : 'bottom-0')} style={{ left: PAD + (r.depth - 1) * INDENT + MID }} />}
-            {r.depth > 0 && <span aria-hidden="true" className="absolute top-1/2 h-px bg-border-emphasized" style={{ left: PAD + (r.depth - 1) * INDENT + MID, width: INDENT - MID }} />}
+            {r.guides.slice(1).map((g, i) => g && <span key={i} aria-hidden="true" className={cn('absolute top-0 bottom-0 w-0', V[g])} style={{ left: x(i) }} />)}
+            {r.depth > 0 && <span aria-hidden="true" className={cn('absolute top-0 h-1/2 w-0', V[r.line])} style={{ left: x(r.depth - 1) }} />}
+            {r.depth > 0 && r.next && <span aria-hidden="true" className={cn('absolute top-1/2 bottom-0 w-0', V[r.next])} style={{ left: x(r.depth - 1) }} />}
+            {r.depth > 0 && <span aria-hidden="true" className={cn('absolute top-1/2 h-0', H[r.line])} style={{ left: x(r.depth - 1), width: INDENT - MID }} />}
           </>
         )
         const pad = { paddingInlineStart: PAD + r.depth * INDENT }
@@ -839,36 +880,39 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
             <li key={r.key} className="relative flex items-center">
               {lines}
               {/* native: baris pohon (gedung terlipat), bukan tombol aksi */}
-              <button type="button" className="flex flex-1 min-h-14 items-center gap-3 py-2 pe-4 border-0 bg-transparent text-start text-fg cursor-pointer outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent" style={pad} aria-label={`Sorot ${bName(r.f.building)}: ${foldSummary(r.f)}`} onClick={() => act.open(r.f.building)}>
-                <span className="grid place-items-center w-9 h-9 shrink-0 rounded-tile border border-dashed border-field-border bg-surface"><MapIcon aria-hidden="true" size={16} className="shrink-0 text-border-strong" /></span>
-                <span className="flex flex-col flex-1 min-w-0"><span className="truncate text-body font-title">{bName(r.f.building)}</span><span className={cn('truncate text-caption text-muted', NUM)}>{foldSummary(r.f)}</span></span>
-                {down > 0 && <span className={cn('text-caption text-error', NUM)}>{down} mati</span>}
+              <button type="button" className="flex flex-1 min-h-12 items-center gap-3 py-1 pe-4 border-0 bg-transparent text-start text-fg cursor-pointer outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent" style={pad} aria-label={`Sorot ${bName(r.f.building)}: ${foldSummary(r.f)}`} onClick={() => act.open(r.f.building)}>
+                <span className="grid place-items-center w-9 h-9 shrink-0 rounded-tile border border-dashed border-border-emphasized bg-surface"><Building2 aria-hidden="true" size={16} className="size-4 shrink-0 text-text-tertiary" /></span>
+                <span className="flex flex-col flex-1 min-w-0"><span className="truncate text-body font-title">{bName(r.f.building)}</span><span className={cn('truncate text-hint text-muted', NUM)}>{foldSummary(r.f)}</span></span>
+                {down > 0 && <span className={cn('text-hint text-error', NUM)}>{down} mati</span>}
               </button>
             </li>
           )
         }
         const p = r.n.p, tone = toneOf(p), b = below.get(p.id)
         const on = !sim && (sel === p.id || lit.has(p.id))
-        const right = tone === 'down' ? <span className="text-caption text-error">{STATUS_LABEL.down}</span>
-          : tone === 'cut' ? <span className="text-caption text-muted">{CUT_LABEL}</span>
-            : b?.down.length ? <span className={cn('text-caption text-error', NUM)}>{b.down.length} mati</span>
-              : speedOn && r.n.link && speedOf(r.n.link) ? <span className={cn('text-caption text-muted', NUM)}>{speedOf(r.n.link)}</span> : null
+        const right = tone === 'down' ? <span className="text-hint text-error">{STATUS_LABEL.down}</span>
+          : tone === 'cut' ? <span className="text-hint text-text-tertiary">{CUT_LABEL}</span>
+            : b?.down.length ? <span className={cn('text-hint text-error', NUM)}>{b.down.length} mati</span>
+              : b?.warn.length ? <span className={cn('text-hint text-warning', NUM)}>{b.warn.length} peringatan</span>
+                : speedOn && r.n.link && speedOf(r.n.link) ? <span className={cn('text-hint text-muted', NUM)}>{speedOf(r.n.link)}</span> : null
         const sub = tone === 'down' && live[p.id]?.since ? `${roomName(p) ?? bName(p.building)} · sejak ${time(live[p.id]!.since)}` : subOf(p)
         const linkCut = !!r.n.link && simLinks.includes(r.n.link.id)
         return (
           <li key={r.key} className={cn('relative flex items-center', on && 'bg-surface-accent', match && !match.has(p.id) && 'opacity-40')}>
             {lines}
             {/* native: baris pohon topologi (memilih perangkat), bukan tombol aksi biasa */}
-            <button type="button" data-dev={p.id} data-tone={tone} className="group flex flex-1 min-w-0 min-h-14 items-center gap-3 py-2 pe-2 border-0 bg-transparent text-start text-fg cursor-pointer outline-none" style={pad} aria-pressed={on} aria-label={`${p.name}, ${p.id === tree.gateway ? 'Gateway' : TYPE[p.type]}, ${STATE[tone]}`} onClick={() => pick(p.id)}>
-              <span className={cn('relative grid place-items-center w-9 h-9 shrink-0 rounded-tile border bg-surface group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-accent', tone === 'down' ? 'border-error bg-surface-error' : tone === 'cut' ? 'border-dashed border-field-border' : 'border-border-emphasized', on && 'ring-2 ring-accent ring-offset-2 ring-offset-bg')}>
-                <DeviceIcon type={p.type} label={false} className={cn('w-5 h-5', tone === 'down' ? 'text-error' : tone === 'cut' ? 'text-border-strong' : 'text-fg')} />
+            <button type="button" data-dev={p.id} data-tone={tone} className="group flex flex-1 min-w-0 min-h-12 items-center gap-3 py-1 pe-3 border-0 bg-transparent text-start text-fg cursor-pointer outline-none" style={pad} aria-pressed={on} aria-label={`${p.name}, ${p.id === tree.gateway ? 'Gateway' : TYPE[p.type]}, ${STATE[tone]}`} onClick={() => pick(p.id)}>
+              <span className={cn('relative grid place-items-center w-9 h-9 shrink-0 rounded-tile border bg-surface group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-accent', tone === 'down' ? 'border-error bg-surface-error' : tone === 'cut' ? 'border-dashed border-border-emphasized' : 'border-border-emphasized', on && 'ring-2 ring-accent ring-offset-2 ring-offset-bg')}>
+                <DeviceIcon type={p.type} label={false} className={cn('w-5 h-5', tone === 'down' ? 'text-error' : tone === 'cut' ? 'text-text-tertiary' : 'text-fg')} />
                 {tone !== 'cut' && <StatusDot variant={DOT[tone]} label={STATE[tone]} className="absolute -top-1 -end-1 ring-2 ring-bg" />}
               </span>
-              <span className="flex flex-col flex-1 min-w-0"><span className={cn('truncate text-body font-title', tone === 'cut' && 'text-muted')}>{p.name}</span><span className={cn('truncate text-caption text-muted', NUM)}>{sub}</span></span>
+              <span className="flex flex-col flex-1 min-w-0"><span className={cn('truncate text-body font-title', tone === 'cut' && 'text-muted')}>{p.name}</span><span className={cn('truncate text-hint text-muted', NUM)}>{sub}</span></span>
               {right}
             </button>
             {sim && r.n.link && <IconButton size="md" variant="ghost" data-link={r.n.link.id} aria-pressed={linkCut} label={linkCut ? `Sambungkan lagi kabel ke ${p.name}` : `Putuskan kabel ke ${p.name}`} icon={<Scissors aria-hidden="true" size={16} />} onClick={() => useAnalysis.getState().toggleSimLink(r.n.link!.id)} />}
-            {r.n.kids.length > 0 && <IconButton size="md" variant="ghost" className="me-2" label={rowExpanded(p.id) ? `Tutup cabang ${p.name}` : `Buka cabang ${p.name}`} aria-expanded={rowExpanded(p.id)} icon={rowExpanded(p.id) ? <ChevronDown aria-hidden="true" size={16} /> : <ChevronRight aria-hidden="true" size={16} />} onClick={() => setRowOpen((o) => ({ ...o, [p.id]: !rowExpanded(p.id) }))} />}
+            {r.n.kids.length > 0
+              ? <IconButton size="sm" variant="ghost" className="me-2" label={rowExpanded(p.id) ? `Tutup cabang ${p.name}` : `Buka cabang ${p.name}`} aria-expanded={rowExpanded(p.id)} icon={rowExpanded(p.id) ? <ChevronDown aria-hidden="true" size={16} /> : <ChevronRight aria-hidden="true" size={16} />} onClick={() => setRowOpen((o) => ({ ...o, [p.id]: !rowExpanded(p.id) }))} />
+              : <span aria-hidden="true" className="w-8 coarse:w-11 me-2 shrink-0" />}
           </li>
         )
       })}
@@ -878,29 +922,38 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
   const empty = <div className="absolute inset-0 grid place-items-center p-6 text-center text-muted"><EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada topologi" />} title="Belum ada perangkat" description="Tambahkan perangkat di mode edit untuk menggambar topologi." /></div>
 
   if (phone) {
-    const spotOpts = [{ value: ALL, label: 'Semua gedung' }, ...buildings.map((b) => ({ value: b.id, label: b.name.trim() }))]
+    // Mockup topo-light-390: segmen Peta | Topologi selebar layar, lalu kapsul gedung (menu) dan kapsul status, keterangan "Masalah dulu"
+    const spotItems = [
+      { id: ALL, label: 'Semua gedung', isSelected: !spot, endContent: <span className={NUM}>{devices.length}</span>, onClick: () => { setQuery(''); setSpot(null) } },
+      ...buildings.map((b) => ({ id: b.id, label: b.name.trim(), isSelected: spot === b.id, endContent: <span className={NUM}>{devices.filter((p) => p.building === b.id).length}</span>, onClick: () => { setQuery(''); setSpot(b.id) } })),
+    ]
+    const phoneFacts = facts.split(' · ').slice(1).join(' · ')
     return (
       <div ref={rootRef} className="relative flex flex-col h-full min-h-0 bg-bg text-fg">
-        <div className="flex flex-col gap-3 px-4 pt-3 pb-2 border-b border-border">
-          <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1"><Selector label="Sorot gedung" isLabelHidden size="md" value={spot ?? ALL} onChange={(v) => { setQuery(''); setSpot(v === ALL ? null : v) }} options={spotOpts} /></div>
-            <IconButton size="md" variant="ghost" label="Cari perangkat" aria-expanded={searchOpen} icon={<Search aria-hidden="true" size={16} />} onClick={() => setSearchOpen((v) => !v)} />
+        <div className="flex flex-col gap-3 px-4 pt-3 pb-2">
+          <SegmentedControl label="Tampilan" size="md" layout="fill" value="topologi" onChange={(v) => { if (v === 'peta') { setViewParam('peta'); setStoreView('peta') } }}>
+            <SegmentedControlItem value="peta" label="Peta" icon={<MapIcon aria-hidden="true" size={16} className="size-4 shrink-0" />} />
+            <SegmentedControlItem value="topologi" label="Topologi" icon={<Network aria-hidden="true" size={16} className="size-4 shrink-0" />} />
+          </SegmentedControl>
+          <div className="flex flex-wrap items-center gap-2">
+            <DropdownMenu hasChevron button={{ size: 'sm', variant: 'secondary', label: 'Sorot gedung', icon: <MapIcon aria-hidden="true" size={16} className="size-4 shrink-0 text-text-tertiary" />, children: spot ? bName(spot) : 'Semua gedung' }} items={spotItems} />
+            {phoneFacts && (
+              <span className={cn('inline-flex h-8 coarse:h-11 items-center gap-2 px-3 rounded-pill border border-border bg-surface text-caption text-muted whitespace-nowrap', NUM)} role="status">
+                {downIds.length > 0 && <StatusDot variant="error" label={STATUS_LABEL.down} />}
+                {phoneFacts}
+              </span>
+            )}
           </div>
-          {(searchOpen || kw) && search}
-          <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 text-body', NUM)} role="status">
-            {downIds.length > 0 && <StatusDot variant="error" label={STATUS_LABEL.down} />}
-            <span>{facts}</span>
-          </div>
+          {kw && search}
           {clearHl}
-          <div className="flex justify-between text-caption text-muted"><span>Masalah dulu</span><span className={NUM}>{devices.length} perangkat</span></div>
+          <div className="flex justify-between text-hint font-title text-muted"><span>Masalah dulu</span><span className={cn('text-text-tertiary', NUM)}>{devices.length} perangkat</span></div>
         </div>
-        <div ref={boxRef} className="relative flex-1 min-h-0 overflow-y-auto" style={detail ? { paddingBlockEnd: sheetFull ? 0 : 200 } : undefined}>
+        <div ref={boxRef} className="relative flex-1 min-h-0 overflow-y-auto border-t border-border" style={detail ? { paddingBlockEnd: sheetFull ? 0 : 200 } : undefined}>
           {!devices.length ? empty : phoneTree}
           {overlay}
         </div>
         {detail && (
-          <aside aria-label="Detail perangkat" className="absolute inset-x-0 bottom-0 z-6 flex flex-col overflow-y-auto overscroll-contain rounded-t-card border-t border-border bg-surface pt-2 pb-16 shadow-3" style={{ maxHeight: 'var(--sheet-max)' }}>
-            <span aria-hidden="true" className="mx-auto mb-2 h-1 w-8 shrink-0 rounded-full bg-border-emphasized" />
+          <aside aria-label="Detail perangkat" className="absolute inset-x-0 bottom-0 z-6 flex flex-col overflow-y-auto overscroll-contain rounded-t-card border-t border-border bg-surface pb-4 shadow-3" style={{ maxHeight: 'var(--sheet-max)' }}>
             {detail}
           </aside>
         )}
@@ -910,7 +963,7 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
 
   return (
     <div ref={rootRef} className="flex h-full min-h-0 bg-bg text-fg">
-      <aside aria-label="Panel topologi" className="flex flex-col w-72 shrink-0 min-h-0 border-e border-border bg-surface">
+      <aside aria-label="Panel topologi" className="flex flex-col w-72 shrink-0 min-h-0 border-e border-border bg-bg">
         <div className="flex-1 min-h-0 overflow-y-auto px-2 pt-4 pb-4">
           <div className="flex flex-col gap-3 px-2">
             {search}
@@ -922,12 +975,12 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
         </div>
         {sync}
       </aside>
-      <div ref={boxRef} className="relative flex-1 min-w-0">
+      <div ref={boxRef} className="relative flex-1 min-w-0 bg-background-muted">
         {!devices.length ? empty : (
           <Act.Provider value={act}>
             <ReactFlowProvider>
               <ReactFlow aria-label="Pohon topologi" nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false} minZoom={0.05} maxZoom={1.8} zoomOnDoubleClick={false} onlyRenderVisibleElements={nodes.length > 200} proOptions={{ hideAttribution: true }} onPaneClick={() => setSel(null)} onEdgeClick={sim ? (_, e) => { const id = (e.data as WireData).link; if (id) useAnalysis.getState().toggleSimLink(id) } : undefined}>
-                <Background variant={BackgroundVariant.Dots} gap={16} size={1} color="var(--color-border-emphasized)" />
+                <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="var(--color-border-emphasized)" />
                 <Camera at={at} inset={detail ? CARD_W + 24 : 0} focus={(sel && at.has(sel) ? sel : undefined) ?? [...(match ?? [])].find((id) => at.has(id)) ?? downIds.find((id) => at.has(id)) ?? shown[0]?.p.id} shape={`${spot}|${kw}|${seen}|${foldAp}|${jump}`} box={boxRef} />
                 <ZoomButtons className={detail ? 'end-90' : 'end-4'} onFull={fullscreen} />
               </ReactFlow>
@@ -935,12 +988,12 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
           </Act.Provider>
         )}
         <div data-topo-chips className="absolute start-4 top-4 z-5 flex flex-wrap items-center gap-2" style={{ maxWidth: `calc(100% - ${detail ? CARD_W + 48 : 32}px)` }}>
-          <span className={chipCls}>
-            <MapIcon aria-hidden="true" size={16} className="shrink-0 text-border-strong" />
+          <span className={cn(chipCls, 'font-title text-fg')}>
+            <MapIcon aria-hidden="true" size={16} className="size-4 shrink-0 text-text-tertiary" />
             {spot ? `Sorot: ${bName(spot)}` : 'Semua gedung'}
             {spot && <IconButton label="Hapus sorotan gedung" size="sm" variant="ghost" icon={<X aria-hidden="true" size={16} />} className="-me-2" onClick={() => setSpot(null)} />}
           </span>
-          <span className={cn(chipCls, NUM)} role="status">{facts}{folded.length > 0 && ` · ${new Set(folded.map((f) => f.building)).size} gedung dilipat`}</span>
+          <span className={cn(chipCls, 'text-muted', NUM)} role="status">{facts}{folded.length > 0 && ` · ${new Set(folded.map((f) => f.building)).size} gedung dilipat`}</span>
           {clearHl}
         </div>
         {overlay}
