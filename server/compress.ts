@@ -33,11 +33,11 @@ export function compress(req: IncomingMessage, res: ServerResponse, next: Next) 
       return end.apply(res, [chunk, ...rest] as never)
     }
     const done = (err: Error | null, out: Buffer) => {
-      if (err) { release(); return void end.call(res, body) }
+      if (err) { release(); return void end.apply(res, [body] as never) }
       const headers = { ...h.headers, 'content-encoding': enc, vary: 'Accept-Encoding', 'content-length': out.length }
       held = null
       writeHead.call(res, h.code, headers)
-      end.call(res, out)
+      end.apply(res, [out] as never)
     }
     if (enc === 'br') brotliCompress(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } }, done)
     else gzip(body, done)

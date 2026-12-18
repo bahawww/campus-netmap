@@ -21,7 +21,7 @@ function use(fn: Fn): void
 function use(route: string, fn: Fn): void
 function use(a: string | Fn, b?: Fn) { stack.push(typeof a === 'string' ? { route: a.replace(/\/$/, ''), fn: b! } : { route: '', fn: a }) }
 const middlewares = { use }
-use(compress)
+stack.push({ route: '', fn: compress })
 const fail = (res: ServerResponse, e: unknown) => {
   console.error(e)
   if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' })
