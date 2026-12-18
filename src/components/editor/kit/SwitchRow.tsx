@@ -1,4 +1,4 @@
-import { Switch } from '../../../ui'
+import { Kbd, Switch } from '../../../ui'
 import { PropRow } from './PropRow'
 
 export interface SwitchRowProps {
@@ -12,7 +12,7 @@ export interface SwitchRowProps {
 
 export const SwitchRow = ({ label, value, onChange, disabled, kbd }: SwitchRowProps) => (
   <PropRow label={label}>
-    {kbd && <kbd className="rounded-chip border border-border bg-surface px-1 font-mono text-muted text-micro">{kbd}</kbd>}
+    {kbd && <Kbd keys={kbd} />}
     <Switch label={label} isLabelHidden value={value} onChange={onChange} isDisabled={disabled} size="sm" />
   </PropRow>
 )

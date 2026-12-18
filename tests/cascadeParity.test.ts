@@ -5,12 +5,12 @@ import { readFileSync } from 'node:fs'
 const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')
 
 // Dulu 6px (paritas Tailwind gap-1.5/p-1.5); kini dibulatkan ke grid 4px (8pt) sesuai sistem desain kanonis
-describe('TopBar bar (S8): gap dan padding di grid 4px', () => {
-  it('desktop: gap 8px, padding 8px, padding-left 12px', () => {
-    expect(src('src/components/editor/TopBar.tsx')).toContain("'relative z-2 w-max min-w-full gap-2 p-2 pl-3'")
+describe('TopBar bar (S8): tinggi, gap dan padding di grid 4px', () => {
+  it('desktop: tinggi 48px, gap 4px, padding 8px', () => {
+    expect(src('src/components/editor/TopBar.tsx')).toContain("'relative z-2 h-12 w-max min-w-full gap-1 rounded-card border border-border bg-surface p-2 shadow-2'")
   })
-  it('mobile: gap 8px, padding 8px, padding-left 4px', () => {
-    expect(src('src/components/editor/TopBar.tsx')).toContain("'gap-2 p-2 pl-1'")
+  it('mobile: tinggi 52px, gap 4px, padding kanan 8px', () => {
+    expect(src('src/components/editor/TopBar.tsx')).toContain("'h-13 gap-1 pr-2'")
   })
 })
 

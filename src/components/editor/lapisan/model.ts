@@ -38,7 +38,7 @@ type Room = Src['rooms']['features'][number]
 type Dev = Src['devices']['features'][number]
 type Link = Src['links'][number]
 
-export const GROUP_LABEL: Record<GroupId, string> = { room: 'Ruangan', device: 'Perangkat', link: 'Kabel', door: 'Pintu & tangga', view: 'Tampilan' }
+export const GROUP_LABEL: Record<GroupId, string> = { room: 'Ruang', device: 'Perangkat', link: 'Kabel', door: 'Pintu dan tangga', view: 'Tampilan' }
 // Kategori layer yang digerakkan mata/gembok tiap grup (grup Tampilan: baris per kategori)
 export const GROUP_CATS: Record<GroupId, readonly LayerCat[]> = { room: ['room', 'corridor', 'void'], device: ['device'], link: ['link'], door: ['door', 'stair'], view: CATS }
 // Bawaan: yang jarang dipakai tertutup, seperti mockup

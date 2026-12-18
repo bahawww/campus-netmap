@@ -80,16 +80,16 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
         // Nilai tanpa token (88%/48%, 20 px, calc, min()) lewat style dengan media yang sama (useMedia), bukan nilai arbitrer di kelas.
         style={short
           ? { bottom: 'calc(3.5rem + env(safe-area-inset-bottom))', width: 'min(380px, 55vw)' }
-          : { height: dragH !== null ? `${dragH}px` : full ? '88%' : '48%', maxHeight: '90dvh', borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
-        className="enter relative short:absolute short:top-0 short:right-0 z-6 flex flex-none flex-col overflow-hidden border-t short:border-t-0 short:border-l border-border bg-bg text-fg shadow-float"
+          : { height: dragH !== null ? `${dragH}px` : full ? '88%' : '48%' }}
+        className="enter relative short:absolute short:top-0 short:right-0 z-6 flex flex-none flex-col overflow-hidden rounded-t-card short:rounded-none border-t short:border-t-0 short:border-l border-border bg-surface text-fg shadow-2"
       >
         <div onPointerDown={startDrag} className="flex h-11 flex-none items-center gap-2 pr-1 pl-4 touch-none select-none short:touch-auto">
-          <span aria-hidden="true" className="absolute top-2 left-1/2 h-1 w-8 -translate-x-1/2 rounded-pill bg-border-strong short:hidden" />
-          <h2 className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap pt-1 text-body font-title">{title}</h2>
+          <span aria-hidden="true" className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-pill bg-border-emphasized short:hidden" />
+          <h2 className="min-w-0 flex-1 truncate pt-1 text-body font-title">{title}</h2>
           <span className="short:hidden"><IconButton label={full ? 'Perkecil panel' : 'Perbesar panel'} variant="ghost" size="sm" icon={full ? <ChevronDown aria-hidden="true" size={20} className="shrink-0" /> : <ChevronUp aria-hidden="true" size={20} className="shrink-0" />} onClick={() => setFull((f) => !f)} /></span>
           <IconButton label="Tutup panel" variant="ghost" size="sm" icon={<X aria-hidden="true" size={20} className="shrink-0" />} onClick={() => setTab(null)} />
         </div>
-        <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4', tab === 'properti' ? 'px-1' : 'px-4')}>{body}</div>
+        <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4', tab === 'properti' ? 'px-0' : 'px-4')}>{body}</div>
       </section>
     </>
   )
@@ -103,7 +103,8 @@ function RightBody({ ctx }: { ctx: EditorCtx }) {
   return <Properti ctx={ctx} />
 }
 
-// Cangkang editor. Desktop: atas kiri + Lapisan (264 px) dan atas kanan + Properti (296 px) melayang di atas peta.
+// Cangkang editor. Desktop: kolom kiri 288 px menempel (kepala Edit peta + Lapisan, sama dengan padLeft peta), atas kanan + Properti (296 px) melayang.
+// Lapisan disembunyikan / mode gedung: kepala jadi kartu melayang 264 px. Kolom tengah sempit: kartu + strip Lapisan.
 // Ponsel: `topHost` = slot bilah atas peta; isi panel (lembar bawah) = segmen Properti | Lapisan.
 export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidden, narrow }: {
   mobile: boolean
@@ -128,38 +129,42 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
   if (mobile) return <MobileSheet ctx={ctx} topHost={topHost} />
 
   const showLap = rooms && !lapisanHidden
+  const docked = showLap && !narrow
+  const CARD = 'rounded-card border border-border bg-surface text-fg shadow-2'
   return (
     <>
+      {docked ? (
+        <div className="pointer-events-auto absolute inset-y-0 left-0 z-6 flex w-72 flex-col border-r border-border bg-surface text-fg">
+          <TopLeft ctx={ctx} docked />
+          <div className="flex min-h-0 flex-1 flex-col px-2"><Lapisan ctx={ctx} noCheck /></div>
+        </div>
+      ) : (
       <div className="pointer-events-none absolute top-3 bottom-3 left-3 z-6 flex w-66 flex-col gap-3" style={narrow && lapOpen ? { bottom: 'calc(var(--ed-dock-h, 0px) + 24px)' } : undefined}>
-        <TopLeft />
-        {showLap && (narrow && !lapOpen ? (
+        <TopLeft ctx={ctx} />
+        {showLap && (!lapOpen ? (
           // native: tab Lapisan berbentuk strip vertikal, bukan tombol aksi biasa
           <button
             type="button"
             aria-label="Lapisan"
             title="Buka Lapisan"
             onClick={() => setLapOpen(true)}
-            className={cn('nm-map-float', 'pointer-events-auto flex w-11 cursor-pointer flex-col items-center gap-2 py-3 text-muted transition-colors duration-fast ease-out hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent text-caption font-title')}
+            className={cn(CARD, 'pointer-events-auto flex w-11 cursor-pointer flex-col items-center gap-2 py-3 text-muted transition-colors duration-fast ease-out hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent text-caption font-title')}
           >
             <Layers aria-hidden="true" size={16} className="shrink-0" />
             <span style={{ writingMode: 'vertical-rl' }}>Lapisan</span>
           </button>
         ) : (
-          <section aria-label="Lapisan" className={cn('pointer-events-auto relative min-h-0 flex-1 overflow-y-auto rounded-card border border-hairline bg-surface text-fg shadow-2', narrow ? 'px-3 pt-10 pb-3' : 'p-3')}>
-            {narrow && (
-              <span className="absolute top-2 right-2 z-1">
-                <IconButton label="Tutup Lapisan" tooltip="Tutup Lapisan" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={() => setLapOpen(false)} />
-              </span>
-            )}
-            <Lapisan ctx={ctx} noCheck />
-          </section>
+          <div className={cn(CARD, 'pointer-events-auto flex min-h-0 flex-1 flex-col px-2 pb-1')}>
+            <Lapisan ctx={ctx} noCheck action={<IconButton label="Tutup Lapisan" tooltip="Tutup Lapisan" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={() => setLapOpen(false)} />} />
+          </div>
         ))}
       </div>
+      )}
       <div className="pointer-events-none absolute top-3 right-3 bottom-3 z-6 flex w-74 flex-col gap-3">
         <TopRight ctx={ctx} floor={{ open: floorOpen, toggle: () => { ctx.select([]); setFloorOpen((v) => !v) }, show: () => { ctx.select([]); setFloorOpen(true) } }} />
         {showRight && (
           // Properti punya kepala & bagian ber-padding sendiri; tombol lepas pilihan ada di kepalanya
-          <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={cn('bg-surface border border-hairline rounded-card shadow-2 text-fg pointer-events-auto min-h-0 overflow-y-auto relative flex-1', (ctx.ed.help || ctx.showData) ? 'p-4' : 'p-1')}>
+          <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={cn('pointer-events-auto relative min-h-0 flex-1 overflow-y-auto rounded-card border border-border bg-surface text-fg shadow-2', (ctx.ed.help || ctx.showData) && 'p-4')}>
             <RightBody ctx={ctx} />
           </section>
         )}
