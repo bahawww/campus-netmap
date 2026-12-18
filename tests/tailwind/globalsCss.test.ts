@@ -29,7 +29,7 @@ async function build(candidates: string[]): Promise<string> {
 
 describe('urutan layer dan impor', () => {
   it('layers.css mendeklarasikan satu urutan, utilities terakhir', () => {
-    expect(read('src/layers.css')).toMatch(/@layer reset, theme, base, components, stylex, utilities;/)
+    expect(read('src/layers.css')).toMatch(/@layer reset, theme, base, components, utilities;/)
   })
   it('globals.ts: layers.css pertama, globals.css terakhir (utilitas Tailwind menang seri atas tokens.css)', () => {
     const imports = [...read('app/globals.ts').matchAll(/^import '([^']+)'/gm)].map((m) => m[1])
