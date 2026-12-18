@@ -159,7 +159,7 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
       }
     }
     if (typeof g.requestAnimationFrame === 'undefined') {
-      g.requestAnimationFrame = () => 0 // dipakai Astryx saat modul dimuat
+      g.requestAnimationFrame = () => 0 // dipakai primitif UI saat modul dimuat
     }
     if (typeof g.window === 'undefined') {
       g.window = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {} }
@@ -183,5 +183,5 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
     expect(accessHtml).toContain('role="tablist"')
     expect(accessHtml).toContain('Log aktivitas')
     expect(accessHtml).not.toContain('Memuat tabel log audit')
-  }, 30_000) // render halaman memuat seluruh pohon modul Astryx: ~4,5 dtk sendirian, lebih di bawah beban paralel
+  }, 30_000) // render halaman memuat seluruh pohon modul layar dan src/ui: ~4,5 dtk sendirian, lebih di bawah beban paralel
 })

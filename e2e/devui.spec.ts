@@ -22,8 +22,8 @@ test.describe('galeri UI', () => {
       for (const sec of await col.locator('[data-entry]').all()) await expect(sec.locator('[data-cell]').first()).toBeVisible()
     }
     await expect(page.locator('[data-theme-column=dark]')).toHaveClass(/\bdark\b/)
-    // Lingkup .dark terpasang (color-scheme berbeda). Warna latar belum dibandingkan: sampai CSS lama (tokens.css, Astryx) dicabut,
-    // nama token yang sama (--color-bg, ...) masih ditimpa nilai lama di kedua kolom.
+    // Lingkup .dark terpasang (color-scheme berbeda). Warna latar belum dibandingkan: selama src/formwork/tokens.css masih dimuat,
+    // nama token yang sama (--color-bg, ...) bisa ditimpa nilainya di kedua kolom.
     const scheme = (t: string) => page.locator(`[data-theme-column=${t}]`).evaluate((el) => getComputedStyle(el).colorScheme)
     expect(await scheme('light')).toBe('light')
     expect(await scheme('dark')).toBe('dark')

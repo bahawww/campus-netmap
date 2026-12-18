@@ -1,6 +1,6 @@
-// Bugs the parity gate caught where a literal Tailwind -> StyleX port picked the class that LOST in Tailwind's cascade.
-// Tailwind orders utilities by its own sort, not by className order, so `gap-1.5 ... gap-1` kept gap-1.5. These pin the
-// values the baseline actually rendered.
+// Pins the spacing and heights these bars render. Tailwind orders utilities by its own sort, not by className order,
+// so two competing utilities in one className (`gap-1.5 ... gap-1`) resolve by cascade, not by position: each test
+// pins the single class string the component uses.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 

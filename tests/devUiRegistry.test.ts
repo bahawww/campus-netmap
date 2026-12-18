@@ -1,4 +1,4 @@
-// Galeri app/dev/ui menggantikan AstryxSmoke: setiap ekspor nilai src/ui/index.ts harus disebut `covers` di registry.
+// Galeri app/dev/ui: setiap ekspor nilai src/ui/index.ts harus disebut `covers` di registry.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
