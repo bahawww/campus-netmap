@@ -1,5 +1,5 @@
-export { Badge, type BadgeVariant } from './Badge'
-export { Button, type ButtonProps } from './Button'
+export { Badge, type BadgeSize, type BadgeVariant } from './Badge'
+export { Button, type ButtonIndicator, type ButtonProps } from './Button'
 export { EmptyState } from './EmptyState'
 export { IconButton, type IconButtonProps } from './IconButton'
 export { Notice, type NoticeStatus } from './Notice'

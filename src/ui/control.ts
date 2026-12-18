@@ -1,36 +1,76 @@
 import { cn } from './cn'
 
-// Dua tingkat ukuran (docs/design-rules.md §1): md 32 px halaman, sm 28 px panel; 44 px di layar sentuh. Wajib eksplisit, tanpa bawaan.
-export type ControlSize = 'md' | 'sm'
+// Tiga tingkat ukuran (docs/design-rules.md §1, token B): sm 32 panel dan tabel, md 40 topbar dan form, lg 48 login dan aksi utama.
+// Layar sentuh: sm dan md naik ke 44, lg tetap 48. Wajib eksplisit, tanpa bawaan.
+export type ControlSize = 'sm' | 'md' | 'lg'
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive'
 
-export const HEIGHT: Record<ControlSize, string> = { md: 'h-8 coarse:h-11', sm: 'h-7 coarse:h-11' }
-const SQUARE: Record<ControlSize, string> = { md: 'w-8 coarse:w-11', sm: 'w-7 coarse:w-11' }
+export const HEIGHT: Record<ControlSize, string> = { sm: 'h-8 coarse:h-11', md: 'h-10 coarse:h-11', lg: 'h-12' }
+const SQUARE: Record<ControlSize, string> = { sm: 'w-8 coarse:w-11', md: 'w-10 coarse:w-11', lg: 'w-12' }
+const TEXT: Record<ControlSize, string> = { sm: 'text-caption', md: 'text-body', lg: 'text-body' }
+// Padding sisi 12/16/20; sisi yang memuat ikon dikurangi 4 (8/12/16).
+const PAD_START: Record<ControlSize, readonly [plain: string, icon: string]> = { sm: ['ps-3', 'ps-2'], md: ['ps-4', 'ps-3'], lg: ['ps-5', 'ps-4'] }
+const PAD_END: Record<ControlSize, readonly [plain: string, icon: string]> = { sm: ['pe-3', 'pe-2'], md: ['pe-4', 'pe-3'], lg: ['pe-5', 'pe-4'] }
 
-// Warna dari tema netmap. Hover/tekan sama untuk semua varian (ctl-wash di globals.css).
+// Isian tinta dan bahaya: hover 90%, tekan 75%. Netral: hover muted, tekan nav-ind.
+// not-aria-disabled: tombol memuat (aria-disabled) tidak berubah warna. not-aria-pressed: ToggleButton tertekan tetap nav-ind saat hover.
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: 'bg-cta text-on-cta',
-  secondary: 'bg-fill-secondary-btn text-fg enabled:hover:bg-btn-hover',
-  ghost: 'text-fg',
-  destructive: 'bg-status-down text-on-error-muted',
+  primary: 'border-transparent bg-ink text-on-ink hover:not-aria-disabled:bg-cta-hover active:not-aria-disabled:bg-ink/75',
+  secondary: 'border-border-emphasized bg-surface text-fg hover:not-aria-disabled:bg-background-muted active:not-aria-disabled:bg-nav-ind',
+  ghost: 'border-transparent bg-transparent text-fg hover:not-aria-pressed:not-aria-disabled:bg-background-muted active:not-aria-disabled:bg-nav-ind',
+  destructive: 'border-transparent bg-error text-on-error hover:not-aria-disabled:bg-error/90 active:not-aria-disabled:bg-error/75',
+}
+// Tombol ikon: ikon abu, hover jadi teks utama. primary = tinta, secondary = garis, ghost = tanpa isian.
+const ICON_VARIANT: Record<ButtonVariant, string> = {
+  primary: VARIANT.primary,
+  secondary: 'border-border-emphasized bg-surface text-muted hover:not-aria-disabled:bg-background-muted hover:not-aria-disabled:text-fg active:not-aria-disabled:bg-nav-ind',
+  ghost: 'border-transparent bg-transparent text-muted hover:not-aria-pressed:not-aria-disabled:bg-background-muted hover:not-aria-disabled:text-fg active:not-aria-disabled:bg-nav-ind',
+  destructive: VARIANT.destructive,
+}
+// Nonaktif: isian muted + teks disabled; ghost tetap transparan. Tautan tidak punya :disabled, jadi lewat aria-disabled.
+const DISABLED: Record<ButtonVariant, string> = {
+  primary: 'disabled:bg-background-muted disabled:text-disabled',
+  secondary: 'disabled:border-transparent disabled:bg-background-muted disabled:text-disabled',
+  ghost: 'disabled:text-disabled',
+  destructive: 'disabled:bg-background-muted disabled:text-disabled',
+}
+const DISABLED_LINK: Record<ButtonVariant, string> = {
+  primary: 'aria-disabled:bg-background-muted aria-disabled:text-disabled',
+  secondary: 'aria-disabled:border-transparent aria-disabled:bg-background-muted aria-disabled:text-disabled',
+  ghost: 'aria-disabled:text-disabled',
+  destructive: 'aria-disabled:bg-background-muted aria-disabled:text-disabled',
 }
 
-// Cincin fokus hanya untuk papan ketik (design-rules §7). Warna cincin = warna isian tombol, tebal 2, jarak 3.
-export const FOCUS = 'outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-cta'
-const FOCUS_ERR = 'focus-visible:outline-status-down'
+// Cincin fokus hanya untuk papan ketik (design-rules §7): cincin aksen 2 px dengan jarak 2 px warna latar.
+export const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg'
+const FOCUS_ERR = 'focus-visible:ring-error'
 
-export function buttonClasses(o: { size: ControlSize; variant: ButtonVariant; iconOnly?: boolean; className?: string }): string {
+export function buttonClasses(o: {
+  size: ControlSize
+  variant: ButtonVariant
+  iconOnly?: boolean
+  /** Ikon di depan label: padding kiri dikurangi 4. */
+  leadIcon?: boolean
+  /** Ikon di belakang label: padding kanan dikurangi 4. */
+  trailIcon?: boolean
+  /** Tautan nonaktif (tanpa atribut disabled): tampil seperti tombol nonaktif. */
+  linkDisabled?: boolean
+  className?: string
+}): string {
   return cn(
-    'relative inline-flex items-center justify-center gap-2 rounded-pill text-secondary max-lg:coarse:text-touch font-ctl whitespace-nowrap select-none cursor-pointer',
-    'ctl-motion ctl-wash max-w-full aria-disabled:cursor-default disabled:opacity-50 disabled:cursor-default',
+    'relative inline-flex max-w-full cursor-pointer items-center justify-center gap-2 rounded-pill border font-ctl whitespace-nowrap select-none',
+    'ctl-motion disabled:cursor-not-allowed aria-disabled:cursor-default',
     FOCUS,
     o.variant === 'destructive' && FOCUS_ERR,
     HEIGHT[o.size],
-    o.iconOnly ? SQUARE[o.size] : 'px-3',
-    VARIANT[o.variant],
+    TEXT[o.size],
+    o.iconOnly ? SQUARE[o.size] : cn(PAD_START[o.size][o.leadIcon ? 1 : 0], PAD_END[o.size][o.trailIcon ? 1 : 0]),
+    (o.iconOnly ? ICON_VARIANT : VARIANT)[o.variant],
+    DISABLED[o.variant],
+    o.linkDisabled && DISABLED_LINK[o.variant],
     o.className,
   )
 }
 
-/** Putaran pemuat di tengah tombol (Spinner 14 px, garis 2). */
-export const SPINNER_CLASS = 'absolute inset-0 m-auto size-3.5 animate-spin motion-reduce:animate-none'
+/** Putaran pemuat di tengah tombol tanpa ikon (16 px, garis 2). Tombol dengan ikon depan: pemuat menggantikan ikon. */
+export const SPINNER_CLASS = 'absolute inset-0 m-auto size-4 animate-spin motion-reduce:animate-none'
