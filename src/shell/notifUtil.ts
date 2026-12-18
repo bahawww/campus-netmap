@@ -1,12 +1,30 @@
 // Bantuan bersama lonceng notifikasi dan toast alarm kritis (NotificationBell.tsx, CriticalAlarm.tsx).
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FocusEvent } from 'react'
 import { useMe } from '../collab'
 import type { Channels, Notif } from '../notifications'
 import { navigate } from '../router'
 
 export const canAck = () => { const r = useMe.getState().role; return r === 'editor' || r === 'admin' }
 export const openMap = (n: Notif) => navigate(n.device ? `/digital-twin?node=${encodeURIComponent(n.device)}` : '/alarm')
-export const meta = (n: Notif) => [n.affected ? `${n.affected} perangkat ikut terputus` : n.body, n.where].filter(Boolean).join(' · ')
+/** Teks baris lokasi untuk nama aksesibel dan tes: tempat dulu, lalu dampak ("LTB · Lantai 1 · 4 perangkat ikut terputus"). */
+export const meta = (n: Notif) => [n.where, n.affected ? affectedText(n.affected) : n.body].filter(Boolean).join(' · ')
+export const affectedText = (k: number) => `${k} perangkat ikut terputus`
+
+// ---- Fokus lonceng tanpa tooltip ----
+// Radix Tooltip terbuka pada setiap fokus. Fokus terprogram (kembali dari halaman notifikasi ponsel, toast kritis selesai)
+// dan fokus sisa klik (popover menutup lalu mengembalikan fokus) tidak boleh membuka tooltip "Notifikasi" di atas isi
+// halaman: tooltip hanya untuk fokus papan ketik (:focus-visible) dan hover.
+let quiet = false
+const focusVisible = (el: Element) => { try { return el.matches(':focus-visible') } catch { return true } }
+/** onFocus tombol lonceng: menahan tooltip (preventDefault dibaca composeEventHandlers Radix) bila fokus bukan dari papan ketik. */
+export const bellFocus = (e: FocusEvent<HTMLElement>) => { if (quiet || !focusVisible(e.currentTarget)) e.preventDefault() }
+/** Pindahkan fokus ke lonceng tanpa membuka tooltipnya. */
+export function focusBell() {
+  const b = document.querySelector<HTMLElement>('[data-bell] button')
+  if (!b) return
+  quiet = true
+  try { b.focus() } finally { quiet = false }
+}
 
 // ---- Waktu ringkas: "14 mnt" di bawah satu jam, jam "13.20" di hari yang sama, "Kemarin", lalu tanggal ----
 const CLOCK = new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false })

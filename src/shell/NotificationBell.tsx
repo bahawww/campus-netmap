@@ -1,14 +1,16 @@
-// Notifikasi (token B, mockup 18 Des): lonceng di topbar dengan titik merah. Desktop popover 440, ponsel halaman penuh
-// di atas navbar bawah. Alarm kritis baru tampil sebagai toast (CriticalAlarm.tsx).
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
+// Notifikasi (token B, mockup notif-popover-light-1440 dan notif-list-light-390): lonceng di topbar dengan titik merah.
+// Desktop popover 440, ponsel halaman penuh di atas navbar bawah. Alarm kritis baru tampil sebagai toast (CriticalAlarm.tsx).
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Button, IconButton, Popover, Tab, TabList } from '../ui'
+import { Settings } from 'lucide-react' // belum ada di src/icons.ts
+import { Button, IconButton, Popover } from '../ui'
 import { cn } from '../ui/cn'
+import { FOCUS } from '../ui/control'
 import { alarmAction, isOpen, useAlarms } from '../alarms'
 import { ArrowLeft, ArrowRight, AtSign, Bell, Check, CheckCircle2, MapPin, TriangleAlert, Wrench } from '../icons'
 import { markRead, needsAction, notifTitle, snooze, startNotifications, useNotifications, type Notif } from '../notifications'
 import { onLinkClick } from '../router'
-import { canAck, channelSummary, isToday, meta, openMap, shortTime, useNow } from './notifUtil'
+import { affectedText, bellFocus, canAck, channelSummary, focusBell, isToday, openMap, shortTime, useNow } from './notifUtil'
 import { useEditRail } from './editRail'
 import { usePhone } from './phone'
 
@@ -31,9 +33,26 @@ function KindIcon({ n }: { n: Notif }) {
   return <span aria-hidden="true" className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', tone)}><I className="size-4" /></span>
 }
 
+// Baris lokasi (mockup): "[IP · ]Lantai 1 · LB.03 · ◌ 4 perangkat ikut terputus". Lingkar putus-putus = status Terputus
+// (StatusDot disconnected), dekoratif karena teksnya sudah menyebut terputus. Tanpa dampak: isi notifikasi.
+export function NotifMeta({ n, lead, extra, className }: { n: Notif; lead?: string | null; extra?: string; className?: string }) {
+  const head = [lead, n.where].filter(Boolean).join(' · ')
+  const tail = n.affected ? affectedText(n.affected) : n.body
+  if (!head && !tail && !extra) return null
+  return (
+    <span className={cn('text-caption wrap-anywhere text-muted tabular-nums slashed-zero', className)}>
+      {head}
+      {head && tail && ' · '}
+      {n.affected > 0 && <span aria-hidden="true" className="mr-1 inline-block size-2 rounded-full border border-dashed border-border-strong align-middle" />}
+      {tail}
+      {extra && (head || tail) && ' · '}
+      {extra}
+    </span>
+  )
+}
+
 // Kerangka baris: titik belum dibaca di talang kiri, ikon 32, judul + waktu, meta, isi tambahan (aksi)
 function RowBody({ n, now, children }: { n: Notif; now: number; children?: ReactNode }) {
-  const sub = [meta(n), n.snoozed ? 'ditunda' : ''].filter(Boolean).join(' · ')
   return (
     <>
       {!n.read && <span aria-hidden="true" className="absolute top-6 left-2 size-2 rounded-full bg-accent" />}
@@ -43,47 +62,81 @@ function RowBody({ n, now, children }: { n: Notif; now: number; children?: React
           <span className="min-w-0 flex-1 text-body font-title wrap-anywhere text-fg">{notifTitle(n)}{!n.read && <span className="sr-only"> (belum dibaca)</span>}</span>
           <When t={n.t} now={now} />
         </span>
-        {sub && <span className="text-caption wrap-anywhere text-muted tabular-nums">{sub}</span>}
+        <NotifMeta n={n} extra={n.snoozed ? 'ditunda' : undefined} />
         {children}
       </span>
     </>
   )
 }
 
-// Perlu tindakan: baris pertama membawa aksi lengkap (Akui ink, Buka di peta, Tunda 1 jam); baris berikutnya satu aksi,
-// supaya panel bukan dinding kapsul dan hanya ada satu tombol utama
-function ActionRow({ n, now, full, onNavigate }: { n: Notif; now: number; full: boolean; onNavigate: () => void }) {
+// Perlu tindakan (mockup): baris pertama Akui ink + Buka di peta + Tunda 1 jam; baris berikutnya Akui dan Buka di peta
+// bergaris, jadi hanya ada satu tombol utama. Ponsel: Akui + Buka di peta saja (mockup notif-list-light-390); Tunda 1 jam
+// di ponsel ada di kaki toast alarm kritis.
+function ActionRow({ n, now, full, phone, onNavigate }: { n: Notif; now: number; full: boolean; phone: boolean; onNavigate: () => void }) {
   const ack = canAck() && n.alarm_id !== null
   return (
-    <li className="relative flex gap-3 px-5 py-3">
+    <li className={cn('relative flex gap-3 py-3', phone ? 'px-4' : 'px-5')}>
       <RowBody n={n} now={now}>
-        <span className="mt-3 flex flex-wrap gap-2">
+        <span className="mt-3 flex flex-wrap items-center gap-2">
           {ack && <Button size="sm" variant={full ? 'primary' : 'secondary'} label="Akui" icon={full ? <Check aria-hidden="true" className="size-4" /> : undefined} onClick={() => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) }} />}
-          {(full || !ack) && <Button size="sm" variant="secondary" label="Buka di peta" icon={<MapPin aria-hidden="true" className="size-4" />} onClick={() => { markRead([n.id]); onNavigate(); openMap(n) }} />}
-          {full && <Button size="sm" variant="ghost" label="Tunda 1 jam" onClick={() => snooze(n.id)} />}
+          <Button size="sm" variant="secondary" label="Buka di peta" icon={<MapPin aria-hidden="true" className="size-4" />} onClick={() => { markRead([n.id]); onNavigate(); openMap(n) }} />
+          {full && !phone && <Button size="sm" variant="ghost" label="Tunda 1 jam" onClick={() => snooze(n.id)} />}
         </span>
       </RowBody>
     </li>
   )
 }
 
-function PastRow({ n, now, onNavigate }: { n: Notif; now: number; onNavigate: () => void }) {
+function PastRow({ n, now, phone, onNavigate }: { n: Notif; now: number; phone: boolean; onNavigate: () => void }) {
   return (
     <li>
       {/* native: seluruh baris daftar bisa diketuk (tandai dibaca, buka peta bila ada perangkat), bukan tombol aksi */}
-      <button type="button" style={{ font: 'inherit' }} className="relative flex w-full cursor-pointer gap-3 border-0 bg-transparent px-5 py-3 text-left hover:bg-background-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent" onClick={() => { markRead([n.id]); if (n.device) { onNavigate(); openMap(n) } }}>
+      <button type="button" style={{ font: 'inherit' }} className={cn('relative flex w-full cursor-pointer gap-3 border-0 bg-transparent py-3 text-left hover:bg-background-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent', phone ? 'px-4' : 'px-5')} onClick={() => { markRead([n.id]); if (n.device) { onNavigate(); openMap(n) } }}>
         <RowBody n={n} now={now} />
       </button>
     </li>
   )
 }
 
-const Group = ({ title, children }: { title: string; children: ReactNode }) => (
+const Group = ({ title, phone, children }: { title: string; phone: boolean; children: ReactNode }) => (
   <section className="border-b border-hairline last:border-b-0">
-    <h3 className="m-0 px-5 pt-3 pb-1 text-hint font-title text-text-tertiary">{title}</h3>
+    <h3 className={cn('m-0 pt-4 pb-1 text-hint font-body text-text-tertiary', phone ? 'px-4' : 'px-5')}>{title}</h3>
     <ul className="m-0 list-none divide-y divide-hairline p-0">{children}</ul>
   </section>
 )
+
+// Tab garis bawah (mockup): teks 14, terpilih teks utama medium + garis tinta 2 di bawah, jarak antartab 20. Aktivasi
+// manual seperti TabList (panah/Home/End menggeser fokus, Enter/Spasi memilih). TabList src/ui berbentuk pil, bukan garis.
+function UnderTabs({ value, onChange, tabs }: { value: TabKey; onChange: (v: TabKey) => void; tabs: { value: TabKey; label: string; count: number }[] }) {
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+    const list = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')]
+    const at = list.findIndex((t) => t === document.activeElement)
+    if (at < 0) return
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : (at + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length
+    e.preventDefault()
+    list[next]!.focus()
+  }
+  return (
+    <div role="tablist" aria-label="Jenis notifikasi" onKeyDown={onKeyDown} className="flex items-stretch gap-5 overflow-x-auto no-scrollbar">
+      {tabs.map((t) => {
+        const on = t.value === value
+        return (
+          <button key={t.value} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => onChange(t.value)}
+            className={cn('relative flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-chip border-0 bg-transparent p-0 text-body whitespace-nowrap select-none coarse:h-11', on ? 'font-title text-fg' : 'font-body text-muted hover:text-fg', FOCUS)}>
+            {/* Label kembar tak terlihat bercetak medium: lebar tab tidak berubah saat dipilih */}
+            <span className="grid">
+              <span className="col-start-1 row-start-1">{t.label}</span>
+              <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-title">{t.label}</span>
+            </span>
+            {t.count > 0 && <Count n={t.count} on={on} />}
+            {on && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-ink" />}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 // Jumlah belum dibaca per tab: kapsul 20, tab terpilih ink
 const Count = ({ n, on }: { n: number; on: boolean }) => (
@@ -117,36 +170,38 @@ function Panel({ phone, onNavigate, onClose }: { phone: boolean; onNavigate: () 
 
   const markAll = <button type="button" className={cn(LINK, LINK_H, phone ? 'text-body' : 'text-caption')} disabled={!anyUnread} onClick={() => markRead('all')}>Tandai semua dibaca</button>
   const title = <h2 id={headingId} ref={heading} tabIndex={-1} className={cn('m-0 min-w-0 text-title font-title text-fg outline-none', phone ? 'text-center' : 'flex-1')}>Notifikasi</h2>
+  // Gerigi (mockup): membuka keterangan kanal dan jam tenang di kaki (diatur admin server, belum ada halaman pengaturan)
+  const gear = channels
+    ? <IconButton size="md" variant="ghost" label="Pengaturan notifikasi" aria-expanded={help} aria-controls={helpId} icon={<Settings aria-hidden="true" className="size-5" />} onClick={() => setHelp((v) => !v)} />
+    : <span />
 
   return (
     <div role={phone ? 'dialog' : undefined} aria-modal={phone ? false : undefined} aria-labelledby={phone ? headingId : undefined} className={cn('flex min-h-0 flex-col text-fg', phone && 'h-full')}>
       {phone ? (
         // Ponsel: kepala halaman (kembali, judul di tengah); kolom kanan kosong menyeimbangkan tombol kembali
-        <div className="grid h-14 shrink-0 grid-cols-3 items-center px-2">
+        <div className="grid h-13 shrink-0 grid-cols-3 items-center px-2">
           <span className="justify-self-start"><IconButton size="md" variant="ghost" label="Kembali" icon={<ArrowLeft aria-hidden="true" className="size-5" />} onClick={onClose} /></span>
           {title}
-          <span />
+          <span className="justify-self-end">{gear}</span>
         </div>
       ) : (
-        <div className="flex items-center gap-2 pt-4 pr-4 pl-5">{title}{markAll}</div>
+        <div className="flex items-center gap-2 pt-4 pr-3 pl-5">{title}{markAll}{channels && gear}</div>
       )}
 
-      <div className={cn('shrink-0 border-b border-hairline px-4', !phone && 'mt-2')}>
-        <TabList aria-label="Jenis notifikasi" value={tab} onChange={(v) => setTab(v as TabKey)}>
-          {TABS.map((t) => { const c = unread(t.value); return <Tab key={t.value} value={t.value} label={t.label} endContent={c > 0 ? <Count n={c} on={tab === t.value} /> : undefined} /> })}
-        </TabList>
+      <div className={cn('shrink-0 border-b border-hairline', phone ? 'px-4' : 'mt-1 px-5')}>
+        <UnderTabs value={tab} onChange={setTab} tabs={TABS.map((t) => ({ ...t, count: unread(t.value) }))} />
       </div>
 
       <div className={cn('overflow-y-auto overscroll-contain', phone ? 'min-h-0 flex-1' : 'max-h-110')} style={phone ? undefined : { maxHeight: 'min(440px, 60dvh)' }}>
         {!rows.length && <p className="m-0 px-5 py-12 text-center text-body text-muted">Belum ada notifikasi di sini.</p>}
-        {todo.length > 0 && <Group title="Perlu tindakan">{todo.map((n, i) => <ActionRow key={n.id} n={n} now={now} full={i === 0} onNavigate={onNavigate} />)}</Group>}
-        {today.length > 0 && <Group title="Hari ini">{today.map((n) => <PastRow key={n.id} n={n} now={now} onNavigate={onNavigate} />)}</Group>}
-        {older.length > 0 && <Group title="Sebelumnya">{older.map((n) => <PastRow key={n.id} n={n} now={now} onNavigate={onNavigate} />)}</Group>}
+        {todo.length > 0 && <Group title="Perlu tindakan" phone={phone}>{todo.map((n, i) => <ActionRow key={n.id} n={n} now={now} full={i === 0} phone={phone} onNavigate={onNavigate} />)}</Group>}
+        {today.length > 0 && <Group title="Hari ini" phone={phone}>{today.map((n) => <PastRow key={n.id} n={n} now={now} phone={phone} onNavigate={onNavigate} />)}</Group>}
+        {older.length > 0 && <Group title="Sebelumnya" phone={phone}>{older.map((n) => <PastRow key={n.id} n={n} now={now} phone={phone} onNavigate={onNavigate} />)}</Group>}
         {phone && rows.length > 0 && <div className="flex justify-center py-4">{markAll}</div>}
       </div>
 
       {/* Kaki: jalan pintas ke halaman Alarm (selalu ada) dan ringkasan kanal; ringkasan membuka keterangan pengaturan di tempat */}
-      <div className="shrink-0 border-t border-hairline px-5 py-1">
+      <div className={cn('shrink-0 border-t border-hairline py-1', phone ? 'px-4' : 'px-5')}>
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <a href="/alarm" onClick={(e) => { onLinkClick(e); onNavigate() }} className={cn(LINK, phone ? 'h-12 text-body' : cn(LINK_H, 'text-caption'))}>
             <span>Lihat semua alarm{openAlarms > 0 ? ` (${openAlarms} terbuka)` : ''}</span>
@@ -193,11 +248,12 @@ export function NotificationBell() {
   const bell = useRef<HTMLSpanElement>(null)
   useEffect(() => startNotifications(), [])
   const label = unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'
-  const closePage = useCallback(() => { setOpen(false); requestAnimationFrame(() => bell.current?.querySelector('button')?.focus()) }, [])
+  // Kembali/Esc: fokus pulang ke lonceng tanpa membuka tooltipnya
+  const closePage = useCallback(() => { setOpen(false); requestAnimationFrame(focusBell) }, [])
   const trigger = (
     // Titik merah 8 dengan cincin 2 warna bilah (mockup); jumlahnya ada di nama aksesibel. Terbuka: isian tersier
     <span ref={bell} data-bell className="relative inline-flex rounded-pill ui-trigger-open">
-      <IconButton label={label} variant="ghost" size="md" icon={<Bell aria-hidden="true" className="size-5" />} onClick={phone ? () => setOpen(true) : undefined} />
+      <IconButton label={label} variant="ghost" size="md" icon={<Bell aria-hidden="true" className="size-5" />} onFocus={bellFocus} onClick={phone ? () => setOpen(true) : undefined} />
       {unread > 0 && <span aria-hidden="true" className="pointer-events-none absolute top-2 right-2 size-2 rounded-full bg-error-dot ring-2 ring-bar coarse:top-3 coarse:right-3" />}
     </span>
   )
