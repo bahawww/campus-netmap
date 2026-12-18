@@ -81,9 +81,9 @@ test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page
   await expect(tree.locator('[data-link]')).toHaveCount(0)
 })
 
-// Regresi port gaya: .nm-map-float (layer utilities) pernah mengalahkan ':hover' kontrol, jadi pil kaca tidak berubah saat
-// disorot. Hover lewat .nm-float-hover di tokens.css (menang atas material kaca); tes ini memastikan latar berubah ke --color-surface.
-test('pil kaca "Kontrol 3D" berubah latar saat disorot', async ({ page }) => {
+// Regresi port gaya: .nm-map-float (layer utilities) pernah mengalahkan ':hover' kontrol, jadi pil tidak berubah saat disorot.
+// Token B (redesign): pil padat berlatar permukaan; hover kontrol netral = latar muted (aturan desain "netral hover muted").
+test('pil "Kontrol 3D" berubah latar saat disorot', async ({ page }) => {
   test.skip(isMobile(page), 'hover hanya untuk penunjuk halus')
   await page.goto(`/digital-twin?b=${LTT.id}&floor=0&3d=1`)
   await waitMap(page)
@@ -94,8 +94,11 @@ test('pil kaca "Kontrol 3D" berubah latar saat disorot', async ({ page }) => {
   await page.mouse.move(0, 0)
   const bg = () => pill.evaluate((e) => getComputedStyle(e).backgroundColor)
   const idle = await bg()
-  const surface = await pill.evaluate((e) => { const p = document.createElement('i'); p.style.backgroundColor = 'var(--color-surface)'; e.parentElement!.append(p); const v = getComputedStyle(p).backgroundColor; p.remove(); return v })
+  const token = (v: string) => pill.evaluate((e, v) => { const p = document.createElement('i'); p.style.backgroundColor = `var(${v})`; e.parentElement!.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c }, v)
+  const surface = await token('--color-background-surface')
+  const muted = await token('--color-background-muted')
+  expect(idle).toBe(surface)
   // Pil bisa bergeser setelah peta dimuat (posisi kontrol dari padding): sorot ulang di tiap poll supaya penunjuk tetap di atasnya
-  await expect.poll(async () => { await pill.hover(); return bg() }).toBe(surface)
-  expect(surface).not.toBe(idle)
+  await expect.poll(async () => { await pill.hover(); return bg() }).toBe(muted)
+  expect(muted).not.toBe(idle)
 })

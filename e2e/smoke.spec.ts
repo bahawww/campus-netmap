@@ -4,7 +4,7 @@
 // Daftar izin galat konsol (hanya host tile peta yang diblokir sandbox): lihat SMOKE_ALLOWED_HOSTS di e2e/smokeHelpers.ts.
 //   PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npx playwright test e2e/smoke.spec.ts --workers=2
 import { readFileSync } from 'node:fs'
-import { test, expect, waitMap, openTwin, enterEditor, LTT, type Page } from './fixtures'
+import { test, expect, waitMap, openTwin, enterEditor, isMobile, LTT, type Page } from './fixtures'
 import { smokeBottomNav, smokeBottomNavBottom, smokeFormat, smokeNoOverflowX, smokeShot, smokeWatch } from './smokeHelpers'
 
 // Rute detail diambil dari data seed sekali per worker (beforeAll). null = data tidak punya entri itu.
@@ -25,24 +25,28 @@ interface Route {
   guest?: boolean
 }
 
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const h1 = (page: Page, name: string) => expect(page.getByRole('heading', { level: 1, name, exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 })
 
 const ROUTES: Route[] = [
   {
     name: 'Halaman masuk (/login)', path: () => '/login', nav: false, guest: true,
+    // Redesign (mockup login): h1 = "Masuk"; nama produk ada di baris merek di atasnya
     ready: async (page) => {
-      await expect(page.getByRole('heading', { level: 1, name: 'Campus NetMap' })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: 'Masuk', exact: true })).toBeVisible()
+      await expect(page.getByText('Campus NetMap', { exact: true }).first()).toBeVisible()
       await expect(page.locator('input[name=user]')).toBeVisible()
       await expect(page.locator('input[name=pass]')).toBeVisible()
     },
   },
   { name: 'Ringkasan (/)', path: () => '/', nav: true, ready: (page) => h1(page, 'Ringkasan') },
-  { name: 'Alarm (/alarm)', path: () => '/alarm', nav: true, ready: (page) => h1(page, 'Alarm & pemeliharaan') },
+  { name: 'Alarm (/alarm)', path: () => '/alarm', nav: true, ready: (page) => h1(page, 'Alarm') }, // mockup: judul "Alarm" (pemeliharaan = segmen Pemeliharaan)
   {
+    // Judul detail = nama + kata jenis alarm (alarmTitle di src/screens/alarmFormat.ts, mis. "Switch 1 mati"): cocokkan nama sebagai awal judul
     name: 'Detail alarm (/alarm/:id)', path: (f) => f.alarm?.path ?? null, nav: true,
-    ready: async (page, f) => { await expect(page.getByRole('heading', { level: 2, name: f.alarm!.name, exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 }) },
+    ready: async (page, f) => { await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${esc(f.alarm!.name)}(\\s|$)`) }).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 }) },
   },
-  { name: 'Pemantauan (/pemantauan)', path: () => '/pemantauan', nav: true, ready: (page) => h1(page, 'Pemantauan telemetri') },
+  { name: 'Pemantauan (/pemantauan)', path: () => '/pemantauan', nav: true, ready: (page) => h1(page, 'Pemantauan') },
   {
     name: 'Digital twin (/digital-twin)', path: () => '/digital-twin', nav: true,
     ready: async (page) => {
@@ -51,11 +55,14 @@ const ROUTES: Route[] = [
     },
   },
   {
-    // Topologi tidak punya rute sendiri: tampilan ?view=topologi di dalam Digital twin
+    // Topologi tidak punya rute sendiri: tampilan ?view=topologi di dalam Digital twin.
+    // Desktop: kanvas React Flow (node). Ponsel (mockup topo-light-390): pohon berindentasi, satu tombol baris per perangkat.
     name: 'Topologi (/digital-twin?view=topologi)', path: () => '/digital-twin?view=topologi', nav: true,
     ready: async (page) => {
-      await expect(page.getByLabel('Pohon topologi')).toBeVisible({ timeout: 30_000 })
-      await expect(page.locator('.react-flow__node').first()).toBeVisible()
+      const tree = page.getByLabel('Pohon topologi')
+      await expect(tree).toBeVisible({ timeout: 30_000 })
+      if (isMobile(page)) await expect(tree.locator('button[data-dev]').first()).toBeVisible()
+      else await expect(page.locator('.react-flow__node').first()).toBeVisible()
     },
   },
   {
@@ -73,8 +80,9 @@ const ROUTES: Route[] = [
   },
   { name: 'Laporan (/laporan)', path: () => '/laporan', nav: true, ready: (page) => h1(page, 'Laporan') },
   {
+    // Redesign: nama gedung = judul halaman (h1 PageHeader), bukan judul kartu h2
     name: 'Laporan gedung (/laporan/:gedung)', path: (f) => f.building?.path ?? null, nav: true,
-    ready: async (page, f) => { await expect(page.getByRole('heading', { level: 2, name: f.building!.name, exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 }) },
+    ready: (page, f) => h1(page, f.building!.name),
   },
   {
     // Halaman Log/Syslog dihapus 15 Des 2026 (/log dialihkan ke /, lihat next.config.ts). Log yang tersisa: tab "Log aktivitas" di Akses.

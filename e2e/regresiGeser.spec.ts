@@ -1,18 +1,27 @@
-// Regresi geser dibanding alpha 0abc98a. Alarm dan Akses (desktop): baris tab duduk di garis bawah pita, dan kolom daftar
-// mulai tepat di bawahnya (sama dengan alpha 0abc98a: tab 143..184, daftar mulai 184 pada 1440 x 900).
-import { test, expect, isMobile } from './fixtures'
+// Regresi geser dibanding alpha 0abc98a: kolom daftar tidak boleh naik menimpa baris tab.
+// Akses (desktop): baris tab duduk di garis bawah pita, daftar mulai tepat di bawahnya (alpha: tab 143..184, daftar 184 pada 1440 x 900).
+// Alarm (redesign, mockup alarm-light-1440): tab = SegmentedControl (role=radiogroup), isi tab (region "Aktif": kartu daftar, atau
+// keadaan tenang bila tanpa alarm) mulai 16 px (mt-4) di bawah baris bilah alat.
+import { test, expect, isMobile, type Page } from './fixtures'
 
-for (const [path, list] of [['/alarm', 'Daftar alarm'], ['/akses', 'Daftar pengguna']] as const) {
+const CASES: { path: string; list: string; tabs: (page: Page) => ReturnType<Page['getByRole']>; gap: number }[] = [
+  { path: '/alarm', list: 'Aktif', tabs: (page) => page.getByRole('radiogroup', { name: 'Tampilan alarm' }), gap: 16 },
+  { path: '/akses', list: 'Daftar pengguna', tabs: (page) => page.getByRole('tablist'), gap: 0 },
+]
+
+for (const { path, list, tabs: tabsOf, gap } of CASES) {
   test(`${path}: kolom daftar tidak naik menimpa baris tab`, async ({ page }) => {
     test.skip(isMobile(page), 'khusus desktop (pita dan dua kolom)')
     await page.goto(path)
-    const tabs = page.getByRole('tablist').filter({ visible: true }).first()
-    const section = page.getByRole('region', { name: list }).filter({ visible: true }).first()
+    const tabs = tabsOf(page).filter({ visible: true }).first()
+    const section = page.getByRole('region', { name: list, exact: true }).filter({ visible: true }).first()
     await expect(tabs).toBeVisible()
     await expect(section).toBeVisible()
     const t = (await tabs.boundingBox())!
     const s = (await section.boundingBox())!
-    expect(Math.abs(s.y - (t.y + t.height)), `daftar mulai di y=${s.y}, tab berakhir di y=${t.y + t.height}`).toBeLessThanOrEqual(1)
+    const d = s.y - (t.y + t.height)
+    expect(d, `daftar mulai di y=${s.y}, tab berakhir di y=${t.y + t.height}`).toBeGreaterThanOrEqual(-0.5)
+    expect(Math.abs(d - gap), `daftar mulai di y=${s.y}, tab berakhir di y=${t.y + t.height}, jarak harus ${gap}`).toBeLessThanOrEqual(1)
   })
 }
 

@@ -12,12 +12,13 @@ const clipped = (s: string) => [...document.querySelectorAll(s)].flatMap((root) 
     return el.scrollWidth > el.clientWidth + 1 || r.right > innerWidth + 0.5 || r.left < -0.5
   }).map((el) => (el as HTMLElement).innerText.trim()))
 
-for (const [path, sel] of [['/akses', '[role=tablist]'], ['/alarm', '[role=tablist], [role=radiogroup]']] as const) {
+// Akses: tablist. Alarm (redesign): SegmentedControl = Radix ToggleGroup tipe single, dirender role=radiogroup + filter chip role=group
+for (const [path, sel] of [['/akses', '[role=tablist]'], ['/alarm', '[role=radiogroup][aria-label="Tampilan alarm"], [role=group][aria-label="Filter alarm"]']] as const) {
   test(`ponsel: tab/filter ${path} tidak terpotong`, async ({ page }) => {
     test.skip(test.info().project.name !== 'mobile', 'khusus ponsel')
     await page.goto(path)
     await page.waitForLoadState('networkidle')
-    await expect(page.locator(sel.split(',')[0]).first()).toBeVisible()
+    await expect(page.locator(sel).first()).toBeVisible()
     // Server tes nyaris tanpa alarm (hitungan 0); live punya ratusan. Ukur dengan angka tiga digit seperti live.
     await page.evaluate((s) => document.querySelectorAll(s).forEach((root) => {
       const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
