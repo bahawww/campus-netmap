@@ -41,6 +41,12 @@ export const stamp = (t: number, now: number) =>
     : dateTime(t, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })
 export const dur = formatDuration
 
+// Akhiran zona untuk jam di layar (mockup: "14.51 WIB"): hanya bila peramban memakai zona WIB, selain itu tanpa akhiran
+const WIB_ZONES = new Set(['Asia/Jakarta', 'Asia/Pontianak'])
+export const zone = () => (WIB_ZONES.has(Intl.DateTimeFormat().resolvedOptions().timeZone) ? ' WIB' : '')
+/** Seperti `when`, dengan akhiran WIB bila hari yang sama: "14.51 WIB". */
+export const whenZ = (t: number, now: number) => (sameDay(t, now) ? `${time(t)}${zone()}` : when(t, now))
+
 export interface DevicePlace { device?: DeviceProps; building?: string; place: string; buildingId?: string }
 
 /** Indeks perangkat -> gedung, lantai, ruang. Satu baca store untuk seluruh daftar. */
