@@ -4,8 +4,7 @@
 // Grafik trafik dan tekanan infrastruktur (gaya NOC) ada di Pemantauan (screens/NetworkPressure.tsx).
 import { Suspense, lazy, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowRight, CheckCircle2, MapPin, TriangleAlert, Wrench } from '../icons'
-import { useAlarms, type Alarm } from '../alarms'
-import { alarmCounts } from '../alarmCounts'
+import { fetchAlarms, useAlarms, type Alarm } from '../alarms'
 import { DataState } from '../components/DataState'
 import { retryData, useDataStore } from '../dataStore'
 import { floorName } from '../dataUtil'
@@ -18,11 +17,12 @@ import { useOverview } from '../overviewHooks'
 import Shell from '../shell/Shell'
 import { PageHeader } from '../components/PageHeader'
 import { RouterLink } from '../components/Panel'
-import { num, pct, time, unit, NONE } from '../format'
+import { formatDuration, num, pct, time, unit, NONE } from '../format'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { onLinkClick } from '../router'
 import type { DeviceProps } from '../types'
 import { DashCard, KpiTiles, MAP_H, type Kpi } from './dashUi'
+import { ago, nounOf, useRootAlarms } from './attentionUtil'
 import { cn } from '../ui/cn'
 import { Badge, Button, EmptyState, Skeleton, StatusDot } from '../ui'
 
@@ -53,29 +53,9 @@ const pin = <MapPin aria-hidden="true" size={16} className="shrink-0" />
 const LINK = 'inline-flex items-center gap-1 rounded-chip text-secondary text-accent no-underline hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 const twinNode = (id: string) => `/digital-twin?node=${encodeURIComponent(id)}`
 const hm = (t: number) => time(t).replace(':', '.')
-// Kata jenis perangkat di kalimat ("2 switch mati", "8 AP ikut terputus"); campuran jenis = "perangkat"
-const NOUN: Record<string, string> = { router: 'router', switch: 'switch', ap: 'AP', server: 'server' }
-const nounOf = (types: readonly (string | undefined)[]) => (types.length && types.every((t) => t && t === types[0]) ? NOUN[types[0] as string] ?? 'perangkat' : 'perangkat')
 // "LTB dan SB", "A, B, dan C"; lebih dari tiga diringkas
 const joinNames = (names: readonly string[]) =>
   names.length <= 2 ? names.join(' dan ') : names.length === 3 ? `${names[0]}, ${names[1]}, dan ${names[2]}` : `${names.slice(0, 2).join(', ')}, dan ${num(names.length - 2)} gedung lain`
-// Durasi pendek di baris alarm ("14 mnt", "2 jam"); now = waktu poll alarm terakhir, bukan Date.now saat render
-const ago = (t: number, now: number) => {
-  const m = Math.max(0, Math.floor((now - t) / 60_000))
-  return m < 1 ? 'baru' : m < 60 ? `${num(m)} mnt` : m < 1440 ? `${num(Math.floor(m / 60))} jam` : `${num(Math.floor(m / 1440))} hari`
-}
-
-// Alarm penyebab aktif per perangkat (terbuka atau ditangani, tidak diredam), yang tertua; dan alarm turunannya (terdampak)
-function useRootAlarms() {
-  const active = useAlarms((s) => s.active)
-  return useMemo(() => {
-    const root = new Map<string, Alarm>()
-    for (const a of [...active].sort((x, y) => x.opened - y.opened || x.id - y.id)) if (!a.parent && !a.suppressed && !root.has(a.device)) root.set(a.device, a)
-    const kids = new Map<number, Alarm[]>()
-    for (const a of active) if (a.parent && !a.suppressed) kids.set(a.parent, [...(kids.get(a.parent) ?? []), a])
-    return { root, kids, counts: alarmCounts(active) }
-  }, [active])
-}
 
 // Telemetri 24 jam (/api/nms, sumber yang sama dengan Pemantauan) dan target SLA (/api/sla, sekali per sesi).
 // Disegarkan tiap menit selagi tab terlihat.
@@ -124,6 +104,7 @@ function OverviewKpis() {
       {
         id: 'online',
         label: 'Perangkat online',
+        short: 'Online',
         value: c ? num(c.up) : NONE,
         unit: c ? `/${num(c.monitored)}` : undefined,
         tone: c?.down ? 'down' : undefined,
@@ -138,6 +119,7 @@ function OverviewKpis() {
         tone: avail !== null && target !== null && avail < target ? 'warn' : undefined,
         noteTone: avail !== null && target !== null ? (avail >= target ? 'up' : 'warn') : undefined,
         note: !stats ? loading : avail === null ? 'Belum ada sampel ping' : target === null ? 'Rata-rata semua hasil ping' : `${avail >= target ? 'Di atas' : 'Di bawah'} SLA ${pct(target, 1)}`,
+        shortNote: avail !== null && target !== null ? `${avail >= target ? 'Di atas' : 'Di bawah'} SLA` : undefined,
       },
       {
         id: 'warn',
@@ -145,6 +127,7 @@ function OverviewKpis() {
         value: ov ? num(warn) : NONE,
         tone: warn ? 'warn' : undefined,
         note: ov ? 'Anomali atau latensi di atas target' : loading,
+        shortNote: ov ? 'Di atas target' : undefined,
       },
       {
         id: 'rtt',
@@ -152,6 +135,7 @@ function OverviewKpis() {
         value: rtt === null ? NONE : ms(rtt),
         unit: rtt === null ? undefined : 'ms',
         note: !stats ? loading : peak ? `Puncak ${unit(peak.avg ?? 0, 'ms', (peak.avg ?? 0) < 10 ? 1 : 0)} pukul ${hm(peak.t)}` : 'Belum ada sampel RTT',
+        shortNote: peak ? `Puncak ${unit(peak.avg ?? 0, 'ms', (peak.avg ?? 0) < 10 ? 1 : 0)}` : undefined,
       },
       {
         id: 'link',
@@ -181,7 +165,7 @@ function IncidentBanner() {
   const warns = ov.attention.length - downs.length
   const total = ov.counts.monitored
   let tone: 'down' | 'warn' | 'up'
-  let eyebrow: string, title: string, sub: string
+  let eyebrow: string, title: string, sub: string, short: string | undefined
   let focus: Attention | undefined
   if (downs.length) {
     tone = 'down'
@@ -193,6 +177,8 @@ function IncidentBanner() {
       affected.length ? `${num(affected.length)} ${nounOf(affected.map((a) => dev.get(a.device)?.type))} ikut terputus` : null,
       warns ? `${num(warns)} peringatan lain` : null,
     ].filter(Boolean).join(' · ') || 'Tidak ada perangkat lain yang terdampak'
+    // Ponsel (mockup 390): "3 peringatan", tanpa "lain"
+    short = sub.replace(/ peringatan lain$/, ' peringatan')
   } else if (warns) {
     tone = 'warn'
     focus = ov.attention[0]
@@ -215,22 +201,53 @@ function IncidentBanner() {
         tone === 'down' ? 'bg-surface-error' : tone === 'warn' ? 'bg-surface-warning' : 'bg-surface-success',
       )}
     >
-      <span aria-hidden="true" className={cn('grid size-10 shrink-0 place-items-center rounded-full text-on-error', tone === 'down' ? 'bg-error-dot' : tone === 'warn' ? 'bg-warning-dot' : 'bg-dot-success')}>
-        <Icon size={20} />
+      <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center rounded-full text-on-error', tone === 'down' ? 'bg-error-dot' : tone === 'warn' ? 'bg-warning-dot' : 'bg-dot-success')}>
+        <Icon size={18} />
       </span>
       <div className="flex min-w-0 flex-1 basis-60 flex-col">
         <span className={cn('text-caption font-title', tone === 'down' ? 'text-error' : tone === 'warn' ? 'text-warning' : 'text-success')}>{eyebrow}</span>
         <span className="text-title font-title text-fg wrap-break-word tabular-nums">{title}</span>
-        <span className="text-caption text-muted wrap-break-word tabular-nums">{sub}</span>
+        {short && short !== sub ? (
+          <span className="text-caption text-muted wrap-break-word tabular-nums">
+            <span className="max-sm:hidden">{sub}</span>
+            <span className="sm:hidden">{short}</span>
+          </span>
+        ) : <span className="text-caption text-muted wrap-break-word tabular-nums">{sub}</span>}
       </div>
       {focus && (
         <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:hidden">
-          <Button label="Lihat di twin" variant="secondary" size="md" icon={pin} href={twinNode(focus.id)} onClick={(e) => onLinkClick(e, { transition: true })} />
-          {alarmsOk !== false && <Button label="Buka alarm" variant="primary" size="md" href={rootAlarm ? `/alarm/${rootAlarm.id}` : '/alarm'} as={RouterLink} />}
+          <Button label="Lihat di twin" variant="secondary" size="sm" icon={pin} href={twinNode(focus.id)} onClick={(e) => onLinkClick(e, { transition: true })} />
+          {alarmsOk !== false && <Button label="Buka alarm" variant="primary" size="sm" href={rootAlarm ? `/alarm/${rootAlarm.id}` : '/alarm'} as={RouterLink} />}
         </div>
       )}
     </section>
   )
+}
+
+// Kaki Perlu tindakan: alarm penyebab yang selesai hari ini dan rata-rata waktu pulih 7 hari, dari /api/alarms?state=resolved
+// (API yang sama dengan halaman Alarm). Dimuat ulang saat jumlah alarm aktif berubah (ada yang pulih) dan tiap 5 menit.
+const DAY = 86_400_000
+function useResolvedStats(now: number) {
+  const activeN = useAlarms((s) => s.active.length)
+  const [rows, setRows] = useState<Alarm[] | null>(null)
+  useEffect(() => {
+    let live = true
+    const load = () => fetchAlarms('state=resolved&limit=500').then((r) => { if (live) setRows(r) }, () => {})
+    void load()
+    const id = setInterval(() => { if (!document.hidden) void load() }, 300_000)
+    return () => { live = false; clearInterval(id) }
+  }, [activeN])
+  return useMemo(() => {
+    if (!rows || !now) return null
+    const n = new Date(now)
+    const dayStart = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime()
+    const roots = rows.filter((a): a is Alarm & { resolved_at: number } => !a.parent && typeof a.resolved_at === 'number')
+    const week = roots.filter((a) => a.resolved_at >= now - 7 * DAY)
+    return {
+      today: roots.filter((a) => a.resolved_at >= dayStart).length,
+      mean: week.length ? week.reduce((sum, a) => sum + Math.max(0, a.resolved_at - a.opened), 0) / week.length : null,
+    }
+  }, [rows, now])
 }
 
 // Perlu tindakan: antrean perangkat (mati > anomali > latensi tinggi) dengan alarm penyebabnya. Baris = tautan ke alarm terbuka
@@ -243,6 +260,7 @@ export function AttentionPanel({ className }: { className?: string }) {
   const data = useDataStore((st) => st.data)
   const live = useLiveDevices()
   const { root, kids, counts } = useRootAlarms()
+  const resolved = useResolvedStats(now)
 
   const attention = ov?.attention ?? []
   const [expanded, setExpanded] = useState(false)
@@ -259,7 +277,13 @@ export function AttentionPanel({ className }: { className?: string }) {
     return [b?.name.trim() ?? fallback, floorName(b, d.level), d.room?.trim()].filter(Boolean).join(' · ')
   }
 
-  const footer = ov && (counts.ditangani > 0 || counts.terdampak > 0) ? (
+  // Kaki (mockup): "Selesai hari ini 9" kiri, "Rata-rata pulih 7 hari 23 menit" kanan; tanpa data riwayat = hitungan alarm aktif
+  const footer = ov && resolved ? (
+    <>
+      <span className="text-caption text-muted tabular-nums">Selesai hari ini <span className="font-title text-fg">{num(resolved.today)}</span></span>
+      <span className="text-caption text-muted tabular-nums">Rata-rata pulih 7 hari <span className="font-title text-fg">{resolved.mean === null ? NONE : formatDuration(resolved.mean)}</span></span>
+    </>
+  ) : ov && (counts.ditangani > 0 || counts.terdampak > 0) ? (
     <>
       <span className="text-caption text-muted tabular-nums">Ditangani <span className="font-title text-fg">{num(counts.ditangani)}</span></span>
       <span className="text-caption text-muted tabular-nums">Ikut terdampak <span className="font-title text-fg">{num(counts.terdampak)}</span></span>
@@ -313,6 +337,8 @@ export function AttentionPanel({ className }: { className?: string }) {
                     <>
                       {place(a.id, a.building)}
                       {affected.length > 0 && <span className="text-error">{` · ${num(affected.length)} ${nounOf(affected.map((x) => dev.get(x.device)?.type))} terdampak`}</span>}
+                      {/* Ponsel (mockup 390): akui ringkas di baris meta, catatan lengkap hanya di layar lebar */}
+                      {al?.state === 'ack' && al.ack_by && <span className="sm:hidden">{` · diakui ${al.ack_by}`}</span>}
                     </>
                   }
                   ack={al?.state === 'ack' && al.ack_by ? <><span className="font-title text-fg">{al.ack_by}</span> mengakui{al.note ? `: "${al.note}"` : ''}</> : undefined}
@@ -378,7 +404,7 @@ function AlarmRow({ dot, title, meta, ack, when, href, label, actions, className
           <span className="text-caption text-muted wrap-anywhere tabular-nums">{meta}</span>
         </span>
       </a>
-      {ack && <p className="ms-5 rounded-inset bg-surface-2 px-3 py-2 text-caption text-muted wrap-break-word">{ack}</p>}
+      {ack && <p className="ms-5 rounded-inset max-sm:hidden bg-surface-2 px-3 py-2 text-caption text-muted wrap-break-word">{ack}</p>}
       {actions && <div className="ms-5 flex flex-wrap gap-2">{actions}</div>}
     </li>
   )
@@ -410,7 +436,7 @@ function UpNext() {
               onClick={(e) => onLinkClick(e)}
               className="flex min-w-0 items-center gap-4 px-6 py-4 text-fg no-underline transition-colors duration-fast ease-out hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2 max-sm:px-0"
             >
-              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-inset bg-surface-2 text-muted"><Wrench size={16} /></span>
+              <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-inset bg-surface-2 text-muted"><Wrench size={16} /></span>
               <span className="flex min-w-0 flex-col">
                 <span className="text-body font-title wrap-anywhere">{w.title}</span>
                 <span className="text-caption text-muted tabular-nums wrap-anywhere">
@@ -428,7 +454,8 @@ function UpNext() {
 // Subjudul halaman: kampus, isi digital twin, dan waktu status live terakhir (ponsel: kampus + waktu saja)
 function HeaderMeta() {
   const data = useDataStore((s) => s.data)
-  const seen = useLive((s) => s.seen)
+  // Waktu status terakhir: sumber live memberi data (seen), atau poll status terakhir yang berhasil (at)
+  const seen = useLive((s) => s.seen ?? s.at)
   return (
     <span className="tabular-nums">
       {CAMPUS.short}
@@ -448,16 +475,19 @@ export default function Overview() {
         <IncidentBanner />
         <OverviewKpis />
 
-        <div className="mt-4 flex flex-col items-stretch gap-4 max-sm:mt-2 max-sm:gap-8 lg:flex-row">
-          {/* Peta kampus = pusat halaman: lebih dulu di DOM dan di layar, di ponsel juga. Tanpa enter: MapPanel memuat
-              viewTransitionName netmap-map; animasi masuk akan menyembunyikan target morf peta. */}
-          <Suspense fallback={<MapPanelFallback />}>
-            <MapPanel className={MAP_COL} />
-          </Suspense>
-          <AttentionPanel className="lg:w-100 lg:shrink-0" />
-        </div>
+        {/* Kartu: 40 di bawah pita KPI, 16 antar kartu (mockup 1440); ponsel 24 dan 32 */}
+        <div className="mt-4 flex flex-col gap-4 max-sm:mt-2 max-sm:gap-8">
+          <div className="flex flex-col items-stretch gap-4 max-sm:gap-8 lg:flex-row">
+            {/* Peta kampus = pusat halaman: lebih dulu di DOM dan di layar, di ponsel juga. Tanpa enter: MapPanel memuat
+                viewTransitionName netmap-map; animasi masuk akan menyembunyikan target morf peta. */}
+            <Suspense fallback={<MapPanelFallback />}>
+              <MapPanel className={MAP_COL} />
+            </Suspense>
+            <AttentionPanel className="lg:w-100 lg:shrink-0" />
+          </div>
 
-        <UpNext />
+          <UpNext />
+        </div>
       </div>
     </Shell>
   )
