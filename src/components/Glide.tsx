@@ -1,12 +1,14 @@
-// M3 tab-glide: garis bawah tab Astryx meluncur dari tab lama ke tab baru (FLIP, transform saja).
-// Astryx menggambar satu .astryx-tab-indicator per tab dan hanya menukar opacity; di sini indikator baru diberi
-// animasi WAAPI dari posisi+lebar indikator lama, dan indikator lama disembunyikan selama luncuran.
+// M3 tab-glide: indikator tab meluncur dari tab lama ke tab baru (FLIP, transform saja).
+// TabList (src/ui/TabList.tsx) menggambar satu indikator per tab (anak span aria-hidden pertama) dan hanya menukar opacity
+// lewat data-selected pada tombol tab; di sini indikator baru diberi animasi WAAPI dari posisi+lebar indikator lama,
+// dan indikator lama disembunyikan selama luncuran.
 // Satu pengamat untuk seluruh aplikasi (App.tsx), jadi halaman tidak perlu membungkus TabList.
 import { useEffect } from 'react'
 import { durations, easings, prefersReducedMotion } from '../formwork/motionTokens'
 
-const INDICATOR = 'astryx-tab-indicator'
-const LIST = '.astryx-tab-list'
+const TAB = 'tab'
+const LIST = '[role="tablist"]'
+const indicator = (tab: HTMLElement) => tab.querySelector<HTMLElement>(':scope > span[aria-hidden="true"]')
 
 export function startTabGlide(root: Node): () => void {
   if (typeof MutationObserver !== 'function') return () => {}
@@ -16,15 +18,17 @@ export function startTabGlide(root: Node): () => void {
     const lost: HTMLElement[] = []
     for (const r of records) {
       const el = r.target as HTMLElement
-      if (!el.classList?.contains(INDICATOR)) continue
+      if (el.getAttribute?.('role') !== TAB) continue
       const on = el.hasAttribute('data-selected')
       if (on && r.oldValue === null) gained.push(el)
       else if (!on && r.oldValue !== null) lost.push(el)
     }
-    for (const to of gained) {
-      const list = to.closest(LIST)
-      const from = lost.find((l) => l.closest(LIST) === list)
-      if (!list || !from || typeof to.animate !== 'function') continue
+    for (const toTab of gained) {
+      const list = toTab.closest(LIST)
+      const fromTab = lost.find((l) => l.closest(LIST) === list)
+      const to = indicator(toTab)
+      const from = fromTab && indicator(fromTab)
+      if (!list || !to || !from || typeof to.animate !== 'function') continue
       const a = from.getBoundingClientRect()
       const b = to.getBoundingClientRect()
       if (!a.width || !b.width) continue
