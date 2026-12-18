@@ -1,7 +1,6 @@
 // Anatomi baris daftar (PLAN D4) dan sel angka (D5) bersama: satu grid lead | judul+meta | trail untuk semua daftar,
 // supaya badge, judul, dan angka di satu daftar mulai di x yang sama.
 import { Fragment, useState, type ButtonHTMLAttributes, type CSSProperties, type ElementType, type HTMLAttributes, type ReactNode } from 'react'
-import * as stylex from '@stylexjs/stylex'
 import { num } from '../format'
 import { cn } from '../ui/cn'
 
@@ -9,12 +8,11 @@ import { cn } from '../ui/cn'
 // yang terpotong dengan title (lastTitle, atau teksnya sendiri bila string). Pemisah sebelum item terakhir adalah teks semu
 // (meta-sep) di dalam elemen yang terpotong: bila baris terlalu sempit, item dan titiknya hilang bersama, tanpa · menggantung.
 // wrapNarrow: di ponsel (< 40rem) item boleh menyusut dan berganti baris (lokasi perangkat dua baris, M7).
-export function Meta({ items, lastTitle, wrapNarrow, className, xstyle }: { items: readonly ReactNode[]; lastTitle?: string; wrapNarrow?: boolean; className?: string; xstyle?: stylex.StyleXStyles /* transisi Fase 4: hapus xstyle */ }) {
-  const sx = stylex.props(xstyle)
+export function Meta({ items, lastTitle, wrapNarrow, className }: { items: readonly ReactNode[]; lastTitle?: string; wrapNarrow?: boolean; className?: string }) {
   // Angka 0 sengaja ikut dibuang (pola `n && '…'`): meta "0 alarm" tidak berguna di baris
   const shown = items.filter((x) => x !== null && x !== undefined && x !== false && x !== '' && x !== 0)
   return (
-    <span className={cn('flex min-w-0 items-center text-muted text-caption', className, sx.className)} style={sx.style}>
+    <span className={cn('flex min-w-0 items-center text-muted text-caption', className)}>
       {shown.map((item, i) => {
         const last = i === shown.length - 1
         return last ? (
@@ -45,10 +43,9 @@ export function Ticker({ value, children, className }: { value: string | number;
 }
 
 // Sel angka (D5): slot ikon 16px selalu ada di KIRI angka, jadi digit sejajar walau sebagian baris tanpa ikon.
-export function NumCell({ value, icon, className, xstyle }: { value: ReactNode; icon?: ReactNode; className?: string; xstyle?: stylex.StyleXStyles /* transisi Fase 4: hapus xstyle */ }) {
-  const sx = stylex.props(xstyle)
+export function NumCell({ value, icon, className }: { value: ReactNode; icon?: ReactNode; className?: string }) {
   return (
-    <span className={cn('inline-flex items-center justify-end gap-1 whitespace-nowrap tabular-nums', className, sx.className)} style={sx.style}>
+    <span className={cn('inline-flex items-center justify-end gap-1 whitespace-nowrap tabular-nums', className)}>
       <span data-slot="icon" className="inline-flex w-4 h-4 shrink-0 items-center justify-center">{icon}</span>
       {/* Garis dasar kotak = garis dasar angka (bukan dasar slot ikon kosong), jadi sejajar dengan sel teks di baris yang sama */}
       <span className="self-baseline">{value}</span>
@@ -69,21 +66,19 @@ type RowProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & Pick<ButtonHTMLAttr
   tree?: 'mid' | 'last' // anak di bawah induk: siku garis rambut + indentasi 20px
   as?: ElementType
   href?: string
-  xstyle?: stylex.StyleXStyles // transisi Fase 4: hapus xstyle
 }
 
 // Baris daftar: grid [lead | judul+meta | trail]. Judul terpotong satu baris di elemen teksnya sendiri.
-export function ListRow({ lead, leadWidth = '1rem', title, titleText, emphasis, meta, trail, trailSub, tree, as: As = 'div', className, xstyle, style, ...rest }: RowProps) {
+export function ListRow({ lead, leadWidth = '1rem', title, titleText, emphasis, meta, trail, trailSub, tree, as: As = 'div', className, style, ...rest }: RowProps) {
   const present = (x: ReactNode) => x !== undefined && x !== null && x !== false && x !== ''
   const hasLead = present(lead)
   const hasTrail = present(trail) || present(trailSub)
   const cols = [hasLead && 'var(--lead)', 'minmax(0,1fr)', hasTrail && 'auto'].filter(Boolean).join(' ')
-  const sx = stylex.props(xstyle)
   return (
     <As
       {...rest}
-      className={cn('grid items-center gap-x-3', tree && (tree === 'mid' ? 'tree-mid' : 'tree-last'), tree && 'pl-5', className, sx.className)}
-      style={{ gridTemplateColumns: cols, ...sx.style, ...(hasLead ? { '--lead': leadWidth } : null), ...style } as CSSProperties}
+      className={cn('grid items-center gap-x-3', tree && (tree === 'mid' ? 'tree-mid' : 'tree-last'), tree && 'pl-5', className)}
+      style={{ gridTemplateColumns: cols, ...(hasLead ? { '--lead': leadWidth } : null), ...style } as CSSProperties}
     >
       {hasLead && <span className="flex min-w-0 items-center">{lead}</span>}
       <span className="flex min-w-0 flex-col">

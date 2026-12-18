@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import * as stylex from '@stylexjs/stylex' // transisi Fase 4: hapus xstyle/triggerXstyle (TopBar, DataPanel masih mengoper)
 import { Button, IconButton } from '../ui'
 import { cn } from '../ui/cn'
 
@@ -34,15 +33,13 @@ export interface ConfirmActionProps {
   onOpenChange?: (open: boolean) => void
   stopPropagation?: boolean
   className?: string
-  xstyle?: stylex.StyleXStyles // transisi Fase 4: hapus xstyle
   triggerClassName?: string
-  triggerXstyle?: stylex.StyleXStyles // transisi Fase 4: hapus triggerXstyle
 }
 
 const VARIANT = { primary: 'primary', cta: 'primary', secondary: 'secondary', ghost: 'ghost', danger: 'destructive', 'danger-solid': 'destructive' } as const
 
 // Konfirmasi inline di tempat (tanpa modal/popover): klik pertama membuka pertanyaan + [Aksi] [Batal], fokus ke Batal, Esc = batal.
-// Astryx belum punya konfirmasi inline; Popover mengubahnya jadi melayang, jadi strukturnya tetap di sini.
+// Popover akan mengubahnya jadi melayang, jadi strukturnya tetap di sini.
 export function ConfirmAction({
   label,
   question,
@@ -64,9 +61,7 @@ export function ConfirmAction({
   onOpenChange,
   stopPropagation = false,
   className,
-  xstyle,
   triggerClassName,
-  triggerXstyle,
 }: ConfirmActionProps) {
   const controlled = open !== undefined
   const [internalOpen, setInternalOpen] = useState(false)
@@ -164,21 +159,18 @@ export function ConfirmAction({
           onClick={arm}
         />
       )
-    const xs = stylex.props(xstyle, triggerXstyle)
-    return <span className={cn('inline-flex', className, triggerClassName, xs.className)} style={xs.style}>{trigger}</span>
+    return <span className={cn('inline-flex', className, triggerClassName)}>{trigger}</span>
   }
 
   const actionSize = tier
 
-  const xs = stylex.props(xstyle)
   return (
     <div
       role="group"
       aria-label={question}
       onClick={stopPropagation ? (e) => e.stopPropagation() : undefined}
       onKeyDown={onBoxKeyDown}
-      className={cn('enter flex w-full flex-col gap-2 rounded-card border p-3 text-left', danger ? 'border-error/30 bg-surface-error' : 'border-border bg-surface', className, xs.className)}
-      style={xs.style}
+      className={cn('enter flex w-full flex-col gap-2 rounded-card border p-3 text-left', danger ? 'border-error/30 bg-surface-error' : 'border-border bg-surface', className)}
     >
       <div aria-live="polite" className="min-w-0">
         <p className="text-caption font-title text-fg">{question}</p>

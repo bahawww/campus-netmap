@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useMapStore } from '../store'
 import { SlidersHorizontal, X } from '../icons'
 import { TelemetryControls } from './TelemetryControls'
-import * as stylex from '@stylexjs/stylex'
 import { refocus } from './refocus'
 import { BOOKMARK_MAX, VIEW_MODES, type CamBookmark, type TwinViewState, type ViewMode } from './twin3d'
 import { DEFAULT_SECTION, type SectionAxis, type SectionState } from './twin3dSection'
@@ -27,7 +26,7 @@ const AXES: { key: SectionAxis; label: string; title: string }[] = [
 
 // Kontrol Digital Twin 3D: mode tampilan lantai, slider terurai, bidang potong X/Y/Z, penggaris 3D, bookmark kamera, putar 360.
 // Di desktop melayang di samping tombol 2D/3D; di mobile (<= 700px) terlipat menjadi pil ringkas dan membuka bottom sheet agar kanvas 3D lega.
-export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, onSave, onGo, onRemove, onCapture, orbiting, onOrbit, section = DEFAULT_SECTION, onSection, onResetSection, rulerActive, onRuler, tourActive = false, incidentCount = 0, onTour, mobileOffsetTop = false, defaultOpen, className, xstyle, style }: {
+export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, onSave, onGo, onRemove, onCapture, orbiting, onOrbit, section = DEFAULT_SECTION, onSection, onResetSection, rulerActive, onRuler, tourActive = false, incidentCount = 0, onTour, mobileOffsetTop = false, defaultOpen, className, style }: {
   mode: ViewMode; onMode: (m: ViewMode) => void
   explode: number; onExplode: (k: number) => void
   bookmarks: CamBookmark[]; onSave: () => void; onGo: (b: CamBookmark) => void; onRemove: (id: string) => void
@@ -39,11 +38,9 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
   mobileOffsetTop?: boolean
   defaultOpen?: boolean
   className?: string
-  xstyle?: stylex.StyleXStyles // transisi Fase 4: hapus xstyle
   style?: React.CSSProperties // geser kiri panel Properti saat edit (desktop)
 }) {
   const [mobile, setMobile] = useState(isMobileViewport)
-  const xcls = stylex.props(xstyle).className // transisi Fase 4: hapus xstyle
   // Masuk 3D: panel tertutup (pil 'Kontrol 3D'), tidak langsung menutupi gedung
   const [open, setOpen] = useState(() => defaultOpen ?? false)
 
@@ -100,7 +97,6 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
           'nm-material nm-float-hover text-caption font-title rounded-pill border border-hairline text-fg shadow-2',
           'inline-flex h-10 coarse:min-h-11 cursor-pointer items-center gap-2 px-3 transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-accent',
           mobile ? cn('absolute z-6', mobileOffsetTop ? 'top-45 left-39' : 'top-3 left-3') : 'absolute z-2',
-          !mobile && xcls,
           !mobile && className,
         )}
         style={mobile ? undefined : style}
@@ -116,7 +112,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
     <div
       className={mobile
         ? cn('enter text-caption', FLOAT, 'absolute inset-x-2 bottom-2 z-10 flex flex-col gap-2 overflow-y-auto p-3')
-        : cn('text-caption', FLOAT, 'absolute z-2 flex flex-col gap-2 overflow-y-auto p-3', xcls, className)}
+        : cn('text-caption', FLOAT, 'absolute z-2 flex flex-col gap-2 overflow-y-auto p-3', className)}
       style={mobile ? { maxHeight: 'min(65dvh, 100% - 1rem)' } : { maxHeight: 'calc(100% - 7.5rem)', maxWidth: 'calc(100% - 5rem)', ...style }}
       role="group"
       aria-label="Kontrol 3D"
