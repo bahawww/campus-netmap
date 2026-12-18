@@ -102,7 +102,8 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
   const accessSrc = PAGES[1][1]
 
   it('Laporan.tsx mempertahankan Pusat ekspor Fase 5, ?hari=7|30, TableSkeleton loading, dan ErrorState onRetry', () => {
-    expect(laporanSrc).toContain("useQueryState<Days>('hari', '7', DAY_OPTS)")
+    // Hi-fi 18 Des: periode bawaan 30 hari (kotak hari = 30 hari)
+    expect(laporanSrc).toContain("useQueryState<Days>('hari', '30', DAY_OPTS)")
     for (const key of ['sla-csv', 'print', 'xlsx', 'pdf', 'labels']) {
       expect(laporanSrc).toContain(`'${key}'`)
     }
@@ -111,8 +112,8 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
     // Galat memuat lewat DataState (batas waktu + Coba lagi terbatas), bukan Banner sendiri
     expect(laporanSrc).toContain('<DataState')
     expect(laporanSrc).toContain('onRetry={retry}')
-    expect(laporanSrc).toContain('@3xl:hidden') // ul kartu: display none dari @container (width >= 48rem); daftar kartu saat wadah detail sempit (bebas gulir horizontal di 390px)
-    expect(laporanSrc).toContain('role="listbox"') // daftar gedung panel terbelah (/laporan/:gedung)
+    expect(laporanSrc).toContain('@4xl:hidden') // daftar: display none dari @container kartu (width >= 56rem); daftar saat kartu sempit (bebas gulir horizontal di 390px)
+    expect(laporanSrc).toContain('hrefOf={(r) => hrefOf(keyOf(r))}') // baris gedung = tautan /laporan/:gedung (hi-fi: halaman penuh, bukan panel terbelah)
   })
 
   it('Access.tsx memisahkan fetch pengguna dan log audit, menyinkronkan filter ke URL, dan punya ekspor CSV', () => {
@@ -169,8 +170,9 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
     expect(laporanHtml).toContain('Laporan')
     expect(laporanHtml).toContain('Memuat tabel laporan SLA')
     expect(laporanHtml).toContain('Pusat ekspor')
-    expect(laporanHtml).toContain('SLA CSV')
-    expect(laporanHtml).toContain('Label QR perangkat (.pdf)')
+    expect(laporanHtml).toContain('SLA per gedung')
+    expect(laporanHtml).toContain('Label QR perangkat')
+    expect(laporanHtml).toContain('Kirim terjadwal')
 
     const { default: Access } = await import('../src/screens/Access')
     const accessHtml = renderToStaticMarkup(createElement(Access))

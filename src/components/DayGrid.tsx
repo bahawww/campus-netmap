@@ -1,44 +1,71 @@
-// Kotak 30 hari (Laporan E): satu kotak = satu hari, terlama di kiri. Beda bentuk, bukan hanya warna: penuh, separuh, merah bergaris, kosong.
+// Kotak hari SLA (Laporan): satu kotak = satu hari, terlama di kiri, kotak hari ini bergaris.
+// Arti huruf dari server/sla.ts dayGrid: u semua normal, p gangguan sebagian, d ada jam saat seluruh gedung mati, - tanpa data.
+// Hari tanpa gangguan hijau pudar supaya gangguan menonjol; hari tanpa data = kotak garis putus abu, tidak dihitung sebagai mati.
+import { dateTime } from '../format'
 import { cn } from '../ui/cn'
 
-// Ukuran kotak 5x18 dan radius 1 di luar kisi 4 px: tetap inline (pengecualian optik)
-const CELL = { width: 5, height: 18, borderRadius: 1 }
-// Garis putus di tengah kotak merah (celah surface 7-11px dari atas)
-const GAP = { backgroundImage: 'linear-gradient(transparent 7px, var(--color-surface) 7px, var(--color-surface) 11px, transparent 11px)' }
-const FILL: Record<string, string> = { u: 'h-full bg-success', p: 'h-11/20 bg-warning', d: 'h-full bg-error' }
+const DAY = 86_400_000
+const KEYS = ['u', 'p', 'd', '-'] as const
+type Mark = (typeof KEYS)[number]
 
-const WORD: Record<string, string> = { u: 'semua normal', p: 'gangguan sebagian', d: 'gedung mati', '-': 'tanpa data' }
+const DAY_WORD: Record<Mark, string> = { u: 'Tanpa gangguan', p: 'Gangguan sebagian', d: 'Gedung mati', '-': 'Tanpa data, tidak dihitung' }
+const CELL: Record<Mark, string> = {
+  u: 'bg-dot-success/40',
+  p: 'bg-warning-dot',
+  d: 'bg-error-dot',
+  '-': 'border border-dashed border-field-border',
+}
+const markOf = (c: string): Mark => (c === 'u' || c === 'p' || c === 'd' ? c : '-')
 
-export function DayGrid({ days, tz }: { days: string; tz?: string }) {
-  const count = (c: string) => [...days].filter((x) => x === c).length
-  const label = `${days.length} hari: ${count('u')} semua normal, ${count('p')} gangguan sebagian, ${count('d')} gedung mati, ${count('-')} tanpa data`
+/** Tanggal pendek ("3 Des") untuk kotak ke-i dari `len` kotak yang berakhir di hari `end`, di zona kampus. */
+const dayLabel = (i: number, len: number, end: number, tz?: string) =>
+  dateTime(end - (len - 1 - i) * DAY, { day: 'numeric', month: 'short', timeZone: tz })
+
+/**
+ * days: satu huruf per hari. end: waktu hari terakhir (to laporan). fill: kotak merentang selebar wadah (daftar ponsel);
+ * bawaan lebar tetap 8 px (kolom tabel).
+ */
+export function DayGrid({ days, end, tz, fill }: { days: string; end: number; tz?: string; fill?: boolean }) {
+  const marks = [...days].map(markOf)
+  const count = (k: Mark) => marks.filter((x) => x === k).length
+  const label = `${marks.length} hari: ${KEYS.map((k) => `${count(k)} ${DAY_WORD[k].toLowerCase()}`).join(', ')}`
   return (
-    <span role="img" aria-label={label} className="inline-flex gap-0.5 align-middle">
-      {[...days].map((c, i) => {
-        const date = new Date(Date.now() - (days.length - 1 - i) * 86_400_000).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', timeZone: tz }) // hari dihitung server di zona kampus
+    <span role="img" aria-label={label} className={cn('items-center gap-0.5', fill ? 'flex w-full' : 'inline-flex')}>
+      {marks.map((k, i) => {
+        const today = i === marks.length - 1
         return (
-          <span key={i} title={`${date}: ${WORD[c]}`} className={cn('flex items-end overflow-hidden', c === '-' && 'bg-disabled opacity-25')} style={CELL}>
-            {c !== '-' && <span className={cn('w-full', FILL[c])} style={c === 'd' ? GAP : undefined} />}
-          </span>
+          <span
+            key={i}
+            title={`${today ? 'Hari ini' : dayLabel(i, marks.length, end, tz)}: ${DAY_WORD[k]}`}
+            className={cn('h-6 shrink-0 rounded-chip', fill ? 'min-w-1 flex-1' : 'w-2', CELL[k], today && 'outline-solid outline-1 outline-offset-1 outline-fg')}
+          />
         )
       })}
     </span>
   )
 }
 
-// Legenda kotak hari: bentuk sama dengan kotaknya, satu baris yang membungkus (bukan kalimat panjang di subjudul)
-export function DayLegend() {
+// Sumbu di atas kotak: tanggal pertama, tengah (periode >= 14 hari), dan "Hari ini" rata kanan
+export function DayAxis({ len, end, tz }: { len: number; end: number; tz?: string }) {
   return (
-    <ul aria-label="Arti kotak hari" className="text-caption flex flex-wrap items-center gap-x-4 gap-y-1 m-0 p-0 list-none text-muted">
-      {(['u', 'p', 'd', '-'] as const).map((k) => (
+    <span className="flex w-full items-center justify-between gap-2 text-caption tabular-nums">
+      <span>{dayLabel(0, len, end, tz)}</span>
+      {len >= 14 && <span>{dayLabel(Math.floor(len / 2), len, end, tz)}</span>}
+      <span className="text-fg">Hari ini</span>
+    </span>
+  )
+}
+
+// Legenda: warna + arti, satu baris yang membungkus
+export function DayLegend({ className }: { className?: string }) {
+  return (
+    <ul aria-label="Arti kotak hari" className={cn('m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 text-caption text-muted', className)}>
+      {KEYS.map((k) => (
         <li key={k} className="inline-flex items-center gap-2">
-          <span aria-hidden="true" className={cn('flex items-end overflow-hidden', k === '-' && 'bg-disabled opacity-25')} style={CELL}>
-            {k !== '-' && <span className={cn('w-full', FILL[k])} style={k === 'd' ? GAP : undefined} />}
-          </span>
-          {WORD[k][0].toUpperCase() + WORD[k].slice(1)}
+          <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-chip', CELL[k])} />
+          {DAY_WORD[k]}
         </li>
       ))}
-      <li className="inline-flex items-center gap-2 ms-auto">1 kotak = 1 hari</li>
     </ul>
   )
 }
