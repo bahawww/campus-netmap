@@ -3,7 +3,7 @@
 // berawalan nm- di src/formwork/tokens.css (nm-glass, nm-map-float, nm-divide-rule, nm-scroll-fade-x, nm-scroll-fade-y);
 // gabungkan dengan withClass().
 import * as stylex from '@stylexjs/stylex'
-import { bp } from './app.stylex'
+const bp = { reduce: '@media (prefers-reduced-motion: reduce)' } as const
 
 // Skala teks app (tokens.css): ukuran + tinggi baris (+ tracking untuk judul)
 export const t = stylex.create({
