@@ -58,8 +58,8 @@ const NODE = 'flex flex-col items-center gap-0.5 w-28 p-0 bg-transparent border-
 const NODE_STYLE = { lineHeight: 1.25 }
 const BOX_CLS = 'relative grid place-items-center w-14 h-14 rounded-tile border bg-surface outline-none group-focus-visible:outline-2 group-focus-visible:outline-offset-3 group-focus-visible:outline-accent'
 const NAME = 'max-w-28 truncate text-caption font-title bg-bg'
-const SUB = 'max-w-28 truncate text-micro text-muted bg-bg'
-const PAD_2 = { paddingInline: 2 } // 2 px koreksi optik di luar kisi 4 px (px-0.5 ditolak penjaga)
+const SUB = 'max-w-28 truncate text-micro bg-bg'
+const PAD_2 = { paddingInline: 2, lineHeight: 'inherit' } // 2 px koreksi optik di luar kisi 4 px (px-0.5 ditolak penjaga)
 
 const Act = createContext({ pick: (() => {}) as (id: string) => void, open: (() => {}) as (b: string) => void, more: (() => {}) as (id: string) => void })
 
@@ -83,7 +83,7 @@ function DeviceNode({ data: { p, tone, on, dim, gateway } }: NodeProps<Node<DevD
           <span className="absolute -top-1.25 -end-1.25 grid place-items-center w-4.5 h-4.5 rounded-pill bg-surface"><StatusIcon tone={cut ? 'unknown' : tone} size={14} /></span>
         </span>
         <span className={NAME} style={PAD_2} title={p.name}>{p.name}</span>
-        <span className={cn(SUB, !cut && tone !== 'down' && 'font-mono', tone === 'down' && 'text-error font-figure')} style={PAD_2}>{tone === 'down' || cut ? STATE[tone] : p.ip || 'tanpa IP'}</span>
+        <span className={cn(SUB, tone === 'down' ? 'text-error font-figure' : 'text-muted', !cut && tone !== 'down' && 'font-mono')} style={PAD_2}>{tone === 'down' || cut ? STATE[tone] : p.ip || 'tanpa IP'}</span>
       </button>
     </>
   )
