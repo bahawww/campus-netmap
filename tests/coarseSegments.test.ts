@@ -1,6 +1,6 @@
 // dihapus di Fase 4, pengganti: tests/tailwind/designSystem.test.ts aturan 10
-// Layar sentuh: kontrol sm 44 / md 44 / lg 48; segmen SegmentedControl (src/ui) punya trek 44 dan jempol 40. Dulu tiap pemanggil memasang kelas
-// nm-coarse-kids; kini satu aturan global di app/globals.css: --size-element-* = 44px di :root (pointer: coarse), dan item segmen = tinggi akar - 4 px.
+// Layar sentuh: kontrol sm 44 / md 44 / lg 48; segmen SegmentedControl (src/ui) punya trek 44 dan jempol 36 (token B: trek p-1). Dulu tiap pemanggil memasang kelas
+// nm-coarse-kids; kini satu aturan global di app/globals.css: --size-element-* = 44px di :root (pointer: coarse), dan item segmen = tinggi akar - 8 px.
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 const ROOT = join(import.meta.dirname, '..')
@@ -14,13 +14,13 @@ describe('coarse-pointer SegmentedControl segments', () => {
   it('globals.css sets 44/44/48px control sizes on :root under pointer: coarse', () => {
     expect(globals).toMatch(/@media \(pointer: coarse\) \{ :root \{ --size-element-sm: 44px; --size-element-md: 44px; --size-element-lg: 48px; \} \}/)
   })
-  it('coarse: no gradient-band segment hack (trek 44 = kontrol, jempol 40)', () => {
+  it('coarse: no gradient-band segment hack (trek 44 = kontrol, jempol 36)', () => {
     expect(tokens).not.toContain('border-block: 4px solid transparent')
     expect(globals).not.toContain('border-block: 4px solid transparent')
   })
-  it.each(['sm', 'md'])('segment %s fills its track on touch (item coarse:h-10 in a 2px-padded track)', (sz) => {
-    expect(seg).toMatch(new RegExp(`${sz}: '[^']*\\bcoarse:h-10\\b`))
-    expect(seg).toMatch(/\bp-0\.5\b/)
+  it.each(['sm', 'md'])('segment %s fills its track on touch (item coarse:h-9 in a 4px-padded track)', (sz) => {
+    expect(seg).toMatch(new RegExp(`${sz}: '[^']*\\bcoarse:h-9\\b`))
+    expect(seg).toMatch(/\bp-1\b/)
   })
   it('no per-page coarse hacks remain', () => {
     const src = walk(join(ROOT, 'src')).filter((f) => /\.(tsx?|css)$/.test(f))
