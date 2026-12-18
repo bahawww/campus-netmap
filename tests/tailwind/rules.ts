@@ -1,5 +1,6 @@
 // Aturan penjaga desain untuk kode Tailwind (pengganti tes StyleX/Astryx). Spesifikasi: docs/design-rules.md.
 // Setiap aturan menerima daftar berkas dan mengembalikan pelanggaran berbentuk `path:baris: pesan`.
+import { readFileSync } from 'node:fs'
 import { isScoped, jsxTags, hasAttr, classTokens, classGroups, stripComments, stripStylexBlocks, lineOf, type SourceFile } from './scan'
 
 export interface Rule { id: number; title: string; check(files: SourceFile[]): string[] }
@@ -12,7 +13,10 @@ export const ARBITRARY_ALLOW: string[] = []
 export const OPTICAL_ALLOW: string[] = ['p-0.5', 'gap-0.5']
 
 // Warna tema (docs/design-rules.md §4 dan token Tailwind netmap).
+// Semua --color-* di @theme app/globals.css otomatis sah (daftar tangan selalu basi tiap token baru)
+const THEME_COLORS = [...readFileSync('app/globals.css', 'utf8').matchAll(/^\s*--color-([a-z0-9-]+):/gm)].map((m) => m[1])
 const COLOR_EXACT = new Set([
+  ...THEME_COLORS,
   'bg', 'surface', 'surface-2', 'fg', 'muted', 'subtle', 'ink', 'on-ink', 'hairline', 'border-strong', 'accent-fill',
   'cta', 'cta-hover', 'on-cta', 'bar', 'split', 'fill-tertiary', 'fill-secondary-btn', 'surface-accent', 'surface-error',
   'surface-success', 'surface-warning', 'field-border', 'field-border-error', 'field-disabled', 'error-muted', 'on-error-muted', 'disabled', 'badge-neutral-bg', 'badge-neutral-fg', 'map-ground',
