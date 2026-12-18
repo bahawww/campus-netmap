@@ -120,142 +120,65 @@ export function safeReturnTo(raw: string | null | undefined): string {
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const ICONS = ['/favicon.svg', '/favicon.ico', '/apple-touch-icon.png', '/fonts/inter.woff2'] // aset publik: boleh diambil sebelum login
 // Logo "Cermin Kembar" ditanam langsung (bukan <img src=/favicon.svg>), supaya tidak tertahan cache browser
-// yang masih menyimpan logo kubus lama. Bentuknya sama dengan LogoMark di src/shell/Shell.tsx; warnanya ikut aksen.
-const LOGO = '<svg class="brand-logo" viewBox="0 0 64 64" width="40" height="40" aria-hidden="true" focusable="false"><path d="M29.6 5.4L29.6 58.6L7.75 46L7.75 18Z"/><path fill-rule="evenodd" d="M34.4 5.4L56.25 18L56.25 46L34.4 58.6ZM39.86 45.3L50.79 39L50.79 25L39.86 18.7Z"/></svg>'
+// yang masih menyimpan logo kubus lama. Bentuknya sama dengan public/favicon.svg dan LogoMark di src/shell/Shell.tsx.
+const LOGO_PATHS = '<path d="M29.6 5.4L29.6 58.6L7.75 46L7.75 18Z"/><path fill-rule="evenodd" d="M34.4 5.4L56.25 18L56.25 46L34.4 58.6ZM39.86 45.3L50.79 39L50.79 25L39.86 18.7Z"/>'
+// Tanda logo di kartu: warna logo (--logo), sama dengan file logo.
+const LOGO = `<svg class="brand-logo" viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" focusable="false">${LOGO_PATHS}</svg>`
+// Login L3 "Cermin": garis luar logo yang sama, besar di belakang kartu. Murni hiasan, tanpa warna bawaan (stroke lewat CSS).
+const MIRROR = `<svg class="mirror" viewBox="0 0 64 64" aria-hidden="true" focusable="false">${LOGO_PATHS}</svg>`
 // Naikkan angka ini setiap kali ikon di public/ diganti, agar browser mengambil berkas baru.
 export const ICON_V = '2'
-// Opsi F: deretan gedung kampus isometrik di dasar halaman login, dengan AP di atap dan tautan nirkabel putus-putus.
-// Sudut 30° sama dengan sisi miring segi enam logo. Murni hiasan (aria-hidden), tanpa data kampus; warnanya ikut aksen lewat CSS (currentColor).
-const SKYLINE = (() => {
-  const C = Math.cos(Math.PI / 6), f = (n: number) => +n.toFixed(1)
-  const pt = (x: number, y: number) => `${f(x)} ${f(y)}`
-  const poly = (cls: string, ps: [number, number][]) => `<path class="${cls}" d="M${ps.map(([x, y]) => pt(x, y)).join('L')}Z"/>`
-  // [x sudut depan, y sudut depan (tanah), lebar (kiri), dalam (kanan), tinggi, jumlah lantai]
-  const blds: [number, number, number, number, number, number][] = [
-    [96, 194, 60, 46, 64, 3], [236, 197, 86, 58, 92, 4], [372, 189, 50, 40, 56, 2], [524, 197, 108, 66, 84, 4],
-    [684, 195, 58, 56, 112, 6], [826, 190, 88, 50, 76, 3], [964, 197, 70, 58, 104, 5], [1104, 193, 58, 44, 70, 3],
-  ]
-  const out: string[] = [], aps: [number, number][] = []
-  for (const [fx, fy, w, d, h, n] of [...blds].sort((a, b) => a[1] - b[1])) {
-    const L: [number, number] = [fx - w * C, fy - w / 2], R: [number, number] = [fx + d * C, fy - d / 2]
-    const up = ([x, y]: [number, number], z = h): [number, number] => [x, y - z]
-    const B: [number, number] = [L[0] + R[0] - fx, L[1] + R[1] - fy], F: [number, number] = [fx, fy]
-    out.push(poly('l', [L, F, up(F), up(L)]), poly('r', [F, R, up(R), up(F)]), poly('t', [up(L), up(F), up(R), up(B)]))
-    // Jendela: satu pita per lantai di kedua sisi
-    const rowH = h / n
-    for (let i = 0; i < n; i++) {
-      const z1 = rowH * i + rowH * 0.32, z2 = rowH * i + rowH * 0.68
-      for (const [a, b, cols] of [[L, F, Math.max(2, Math.round(w / 22))], [F, R, Math.max(2, Math.round(d / 22))]] as const) {
-        for (let k = 0; k < cols; k++) {
-          const t1 = (k + 0.25) / cols, t2 = (k + 0.75) / cols
-          const at = (t: number, z: number): [number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - z]
-          out.push(poly('w', [at(t1, z1), at(t2, z1), at(t2, z2), at(t1, z2)]))
-        }
-      }
-    }
-    // Titik akses di tengah atap
-    const top = up(F), back = up(B), cx = (top[0] + back[0]) / 2, cy = (top[1] + back[1]) / 2
-    out.push(`<path class="m" d="M${pt(cx, cy)}V${f(cy - 12)}"/><circle class="halo" cx="${f(cx)}" cy="${f(cy - 14)}" r="7"/><circle class="ap" cx="${f(cx)}" cy="${f(cy - 14)}" r="3"/>`)
-    aps.push([cx, cy - 14])
-  }
-  aps.sort((a, b) => a[0] - b[0])
-  for (let i = 1; i < aps.length; i++) {
-    const [x1, y1] = aps[i - 1], [x2, y2] = aps[i]
-    out.push(`<path class="link" d="M${pt(x1, y1)}Q${pt((x1 + x2) / 2, Math.min(y1, y2) - 22)} ${pt(x2, y2)}"/>`)
-  }
-  return `<svg class="skyline" viewBox="0 0 1200 200" aria-hidden="true" focusable="false">${out.join('')}</svg>`
-})()
-const page = (title: string, body: string) => {
-  // sinkron dengan tokens.css
-  const darkVars = '--bg:#000000;--surface:#1C1C1E;--surface2:#2C2C2E;--card:#1C1C1E;--fg:#F5F5F7;--muted:#A1A1A6;--ph:#8E8E93;--line:#38383A;--line2:#8E8E93;--acc:#7C93FF;--acc2:#7C93FF;--ok:#30D158;--warn:#FF9F0A;--err:#FF453A;--field:#1C1C1E;--hover:#2C2C2E;--chip:#2C2C2E;--chipadm:#0A2540;--chipon:#0F2A17;--chipwarn:#33240F;--chipoff:#3A1A18;--avbg:#0A2540;--pop:#2C2C2E;--ring:rgb(124 147 255/.28);--cta:#7C93FF;--ctah:#95A8FF;--oncta:#0A0A0A;--hero:#000000;--mapground:#1A1A1C;--elev:0 0 0 1px rgb(255 255 255/.06);color-scheme:dark'
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#F5F5F7"><title>${esc(title)} · Campus NetMap</title><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=${ICON_V}"><link rel="icon" href="/favicon.ico?v=${ICON_V}" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=${ICON_V}">
+// Token B (app/globals.css, light-dark kiri = terang, kanan = gelap). tests/auth.test.ts membandingkan setiap nilai.
+const LIGHT = '--bg:#FFFFFF;--fill:#F5F5F5;--nav:#F0F0F0;--fg:#0A0A0A;--muted:#5C5C5C;--ph:#737373;--off:#A3A3A3;--line:#E5E5E5;--fieldline:#8A8A8A;--acc:#2B4FD6;--ring:rgb(43 79 214 / 0.18);--cta:#0A0A0A;--oncta:#FFFFFF;--logo:#2B4FD6;--warn:#B25000;--warnbg:#FDF4E6;--err:#D70015;color-scheme:light'
+const DARK = '--bg:#000000;--fill:#171717;--nav:#1F1F1F;--fg:#FAFAFA;--muted:#A3A3A3;--ph:#808080;--off:#525252;--line:#262626;--fieldline:#666666;--acc:#7C93FF;--ring:rgb(124 147 255 / 0.28);--cta:#FAFAFA;--oncta:#0A0A0A;--logo:#7A91E6;--warn:#FFB340;--warnbg:rgb(255 159 10 / 0.12);--err:#FF6961;color-scheme:dark'
+const page = (title: string, body: string) =>
+  `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)"><title>${esc(title)} · Campus NetMap</title><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=${ICON_V}"><link rel="icon" href="/favicon.ico?v=${ICON_V}" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=${ICON_V}">
 <script>try{localStorage.removeItem('fw.me.role')}catch(e){}try{var t=localStorage.getItem('netmap-theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');else if(t==='light')document.documentElement.classList.add('light')}catch(e){}</script>
-<style>/* sinkron dengan tokens.css */
+<style>/* sinkron dengan token B di app/globals.css */
 @font-face{font-family:'Inter Variable';src:url(/fonts/inter.woff2) format('woff2');font-weight:100 900;font-display:swap}
-:root{--bg:#FFFFFF;--surface:#F5F5F7;--surface2:#E8E8ED;--card:#FFFFFF;--fg:#1D1D1F;--muted:#67676C;--ph:#6E6E73;--line:#D2D2D7;--line2:#86868B;--acc:#2B4FD6;--acc2:#2B4FD6;--ok:#1F7A35;--warn:#B25000;--err:#D70015;--field:#FFFFFF;--hover:#F5F5F7;--chip:#F5F5F7;--chipadm:#E8F1FB;--chipon:#E3F1E6;--chipwarn:#F6E9DF;--chipoff:#FAE0E2;--avbg:#E8F1FB;--pop:#FFFFFF;--ring:rgb(43 79 214/.18);--cta:#2B4FD6;--ctah:#2442B8;--oncta:#FFFFFF;--hero:#F5F5F7;--mapground:#F2F2F4;--elev:0 1px 2px rgb(0 0 0/.04),0 12px 40px rgb(0 0 0/.08);color-scheme:light}
-.dark{${darkVars}}
-@media(prefers-color-scheme:dark){:root:not(.light){${darkVars}}}
-*{box-sizing:border-box}html,body{overflow-x:clip}body{font:400 14px/1.45 -apple-system,BlinkMacSystemFont,'SF Pro Text','Inter Variable','Segoe UI Variable',Roboto,system-ui,sans-serif;margin:0;background:var(--hero);color:var(--fg);-webkit-font-smoothing:antialiased}
-main{max-width:960px;margin:0 auto;padding:36px 20px 48px}main.srv-narrow{max-width:680px}
-h1{font-size:24px;font-weight:600;line-height:1.25;letter-spacing:-.02em;margin:0}h2{font-size:15px;font-weight:600;line-height:1.35;letter-spacing:-.01em;margin:0 0 14px}
-a{color:var(--acc2);text-decoration-color:var(--line2);text-underline-offset:3px}a.back{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;text-decoration:none;color:var(--acc2)}a.back:hover{text-decoration:underline}
-.nav-top{margin-bottom:16px}.muted{color:var(--muted);font-size:13px}.w{font-weight:600}.note{margin:14px 0 0}
-input,select,button{font:inherit;font-size:14px;min-height:40px;padding:8px 12px;border:1px solid var(--line2);border-radius:980px;background:var(--field);color:var(--fg)}
-input::placeholder{color:var(--ph)}input:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--ring)}
-button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-button{cursor:pointer;font-weight:600;border-radius:980px;padding:8px 18px;background:var(--card);color:var(--fg);transition:background-color .15s,border-color .15s,transform .15s}
-button:hover:not(:disabled){background:var(--hover)}button:active:not(:disabled){transform:scale(.98)}button:disabled{opacity:.5;cursor:default}
-form.box button[type=submit],form.row>button:last-child,.add button{background:var(--cta);border-color:transparent;color:var(--oncta);box-shadow:none}
-form.box button[type=submit]:hover:not(:disabled),form.row>button:last-child:hover:not(:disabled),.add button:hover:not(:disabled){background:var(--ctah);border-color:transparent}
-button.danger{color:var(--err);border-color:var(--err);background:var(--card)}button.danger:hover:not(:disabled){background:var(--chipoff)}
-main.login{position:relative;isolation:isolate;display:grid;place-items:center;max-width:none;min-height:100dvh;margin:0;padding:40px 20px;background:var(--hero)}
-main.login{--sky:clamp(720px,100vw,1440px);padding-bottom:calc(var(--sky)/6 + 24px)}
-main.login .skyline{position:absolute;left:50%;bottom:0;z-index:-1;display:block;width:var(--sky);height:auto;transform:translateX(-50%);color:var(--acc2);pointer-events:none;-webkit-mask:linear-gradient(90deg,transparent,black 10%,black 90%,transparent);mask:linear-gradient(90deg,transparent,black 10%,black 90%,transparent)}
-.skyline .l,.skyline .r,.skyline .t{fill:currentColor;stroke:currentColor;stroke-opacity:.45;stroke-width:1;stroke-linejoin:round}.skyline .l{fill-opacity:.2}.skyline .r{fill-opacity:.12}.skyline .t{fill-opacity:.06}
-.skyline .w{fill:currentColor;fill-opacity:.3}.skyline .m{stroke:currentColor;stroke-width:1.5;stroke-linecap:round}.skyline .ap{fill:currentColor}.skyline .halo{fill:currentColor;fill-opacity:.18}
-.skyline .link{fill:none;stroke:currentColor;stroke-width:1.5;stroke-dasharray:4 6;stroke-linecap:round;opacity:.7}
-form.box .field-err{margin:8px 0 0;font-size:13px;font-weight:600;color:var(--err)}
-form.box input[aria-invalid=true]{border-color:var(--err)}
-form.box button[type=submit][disabled]{opacity:.7;cursor:progress}
-form.box{width:min(392px,100%);margin:0;padding:36px 32px;background:var(--card);border-radius:18px;border:0;box-shadow:var(--elev)}
-form.box .brand{display:flex;align-items:center;gap:12px;margin:0 0 6px}form.box .brand-logo{width:40px;height:40px;display:block;flex:none;fill:var(--acc)}
-form.box h1{margin:0}form.box .stage{display:inline-flex;align-items:center;margin-left:auto;padding:2px 8px;border-radius:980px;font-size:12px;font-weight:600;background:var(--chipwarn);color:var(--warn)}form.box .stage[hidden]{display:none}
-form.box>p.muted{margin:12px 0 22px;font-size:14px;text-wrap:balance}
-form.box .pw{position:relative;display:block}form.box .pw input{padding-right:112px}
-form.box .pw .reveal{position:absolute;right:4px;bottom:4px;min-height:36px;height:36px;margin:0;padding:0 12px;border:0;border-radius:980px;background:transparent;color:var(--acc2);font-size:13px}
-form.box .pw .reveal:hover:not(:disabled){background:var(--hover)}
-form.box .pw-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:14px}form.box .pw-head label{margin-top:0}
-form.box .forgot{min-height:24px;margin:0;padding:2px 0;border:0;border-radius:4px;background:none;color:var(--acc2);font-size:13px}
-form.box .forgot:hover:not(:disabled){background:none;text-decoration:underline;text-underline-offset:3px}
-form.box .hint{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--chipadm);font-size:13px;color:var(--fg)}form.box .hint[hidden]{display:none}
-form.box label{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:14px}
-form.box input{width:100%;min-height:44px;padding:10px 14px;margin-top:6px;border-radius:980px;background:var(--card)}
-form.box button[type=submit]{width:100%;min-height:44px;margin-top:24px;padding:10px 20px;border-radius:980px;font-weight:500;font-size:15px}
-.err{color:var(--err);font-weight:600}.ok{color:var(--ok);font-weight:600}
-.banner{margin:0 0 16px;padding:10px 14px;border-radius:12px;font-size:13px;line-height:1.45}
-.banner.err{background:var(--chipoff);color:var(--err)}.banner.ok{background:var(--chipon);color:var(--ok)}
-.card{background:var(--card);border-radius:18px;border:1px solid var(--line);box-shadow:var(--elev);padding:24px;margin-bottom:18px}
-.card.flush{padding:0}.card.flush table{border:0;border-radius:18px;box-shadow:none}
-.profile-head{padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid var(--line)}
-.profile-name{margin:0 0 2px;font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.profile-head .muted{margin:0}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>input{flex:1 1 180px;min-width:0}
-.add{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
-.add label{display:block;font-size:12px;font-weight:600;color:var(--muted)}.add input,.add select{width:100%;margin-top:6px}
-table{width:100%;border-collapse:collapse;background:var(--card)}
-thead th{font-size:12px;font-weight:600;color:var(--muted);background:var(--surface2)}
-thead tr:first-child th:first-child{border-top-left-radius:18px}thead tr:first-child th:last-child{border-top-right-radius:18px}
-tbody tr:last-child td:first-child{border-bottom-left-radius:18px}tbody tr:last-child td:last-child{border-bottom-right-radius:18px}
-td,th{padding:12px 16px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
-tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:var(--hover)}
-th.act-col,td.act-col{text-align:right}
-.role-form{display:inline-flex;gap:8px;align-items:center;margin:0}
-.who{display:flex;align-items:center;gap:12px}
-.av{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:var(--avbg);color:var(--acc2);font-weight:700;font-size:13px;text-transform:uppercase}
-.av.av-lg{width:42px;height:42px;font-size:16px}
-.chip{display:inline-flex;align-items:center;padding:3px 10px;border-radius:980px;font-size:12px;font-weight:600;background:var(--chip);color:var(--muted)}
-.chip.admin{background:var(--chipadm);color:var(--acc2)}.chip.on{background:var(--chipon);color:var(--ok)}.chip.off{background:var(--chipoff);color:var(--err)}
-details.more{position:relative;display:inline-block}
-details.more summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;min-height:36px;padding:6px 14px;border:1px solid var(--line2);border-radius:980px;font-weight:600;font-size:13px;background:var(--card);color:var(--fg);transition:background-color .15s}
-details.more summary::-webkit-details-marker{display:none}details.more summary:hover,details.more[open] summary{background:var(--hover)}
-details.more .pop{position:absolute;right:0;z-index:5;margin-top:8px;width:276px;padding:14px;background:var(--pop);border-radius:14px;border:1px solid var(--line);box-shadow:var(--elev);display:flex;flex-direction:column;gap:10px;text-align:left}
-details.more .pop form{display:flex;gap:8px;margin:0}details.more .pop input{flex:1;min-width:0}
-@media(max-width:719.98px){main{padding:24px 16px 40px}main.login{padding:24px 16px calc(var(--sky)/6 + 24px)}form.box{max-width:400px;padding:28px 22px}form.box input,form.box button[type=submit]{min-height:48px}form.box .pw .reveal{height:40px;min-height:40px}.card{padding:20px 16px}.card.flush{overflow-x:auto}table{min-width:560px}details.more .pop{right:0}}
-@media(pointer:coarse){form.box .forgot{min-height:44px;margin:-10px 0;padding:10px 0}form.box .pw .reveal{height:44px;min-height:44px;bottom:2px}}
-@media(max-width:639.98px){main.login{place-items:start center;padding:48px 16px calc(var(--sky)/6 + 24px)}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.pulse-ring{opacity:.28;transform:none}}</style></head><body>${body}</body></html>`
-}
+:root{${LIGHT}}
+.dark{${DARK}}
+@media(prefers-color-scheme:dark){:root:not(.light){${DARK}}}
+*{box-sizing:border-box}html,body{overflow-x:clip}
+body{display:flex;flex-direction:column;min-height:100svh;margin:0;background:var(--bg);color:var(--fg);font:400 14px/20px 'Inter Variable',-apple-system,BlinkMacSystemFont,'Segoe UI Variable',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1{margin:0;font-size:32px;line-height:40px;font-weight:500;letter-spacing:-.03em}p{margin:0}
+input,button{font:inherit;color:inherit}button{margin:0;cursor:pointer}
+input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--ring)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main.login{position:relative;isolation:isolate;flex:1 0 auto;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:24px}
+main.login .mirror{position:absolute;left:50%;top:50%;z-index:-1;display:block;width:auto;height:132%;aspect-ratio:1;transform:translate(-50%,-50%);fill:none;stroke:var(--line);stroke-width:.18;pointer-events:none}
+form.box{width:min(420px,100%);margin:0;padding:40px;background:var(--bg);border:1px solid var(--line);border-radius:16px}
+form.box .brand{display:flex;align-items:center;gap:12px}form.box .brand-logo{width:28px;height:28px;display:block;flex:none;fill:var(--logo)}
+form.box .brand-name{font-size:16px;line-height:24px;font-weight:500;letter-spacing:-.011em}
+form.box .stage{display:inline-flex;align-items:center;height:20px;margin-left:auto;padding:0 8px;border-radius:980px;font-size:12px;line-height:16px;font-weight:500;background:var(--warnbg);color:var(--warn)}form.box .stage[hidden]{display:none}
+form.box h1{margin-top:32px}form.box .sub{margin-top:8px;color:var(--muted)}
+form.box .fields{display:flex;flex-direction:column;gap:20px;margin-top:32px}form.box .f{display:flex;flex-direction:column;gap:8px}
+form.box label{font-size:13px;line-height:18px;font-weight:500}
+form.box .pw-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+form.box .forgot{padding:0;border:0;border-radius:4px;background:none;color:var(--acc);font-size:13px;line-height:18px;font-weight:400}form.box .forgot:hover{text-decoration:underline;text-underline-offset:4px}
+form.box input{width:100%;height:48px;margin:0;padding:0 16px;border:1px solid var(--fieldline);border-radius:980px;background:var(--bg)}
+form.box input::placeholder{color:var(--ph)}form.box input[aria-invalid=true]:not(:focus){border-color:var(--err)}
+form.box .pw{position:relative;display:block}form.box .pw input{padding-right:120px}
+form.box .pw .reveal{position:absolute;top:8px;right:8px;height:32px;padding:0 12px;border:0;border-radius:980px;background:transparent;color:var(--muted);font-size:13px;line-height:18px;font-weight:500}form.box .pw .reveal:hover{background:var(--nav)}
+form.box .hint{padding:8px 12px;border-radius:12px;background:var(--fill);color:var(--muted);font-size:13px;line-height:18px}form.box .hint[hidden]{display:none}
+form.box .field-err{color:var(--err);font-size:12px;line-height:16px;font-weight:500}
+form.box button[type=submit]{height:48px;margin-top:4px;padding:0 20px;border:0;border-radius:980px;background:var(--cta);color:var(--oncta);font-weight:500;transition:transform .15s}
+form.box button[type=submit]:hover:not(:disabled){background:color-mix(in oklab,var(--cta) 90%,var(--bg))}form.box button[type=submit]:active:not(:disabled){background:color-mix(in oklab,var(--cta) 75%,var(--bg));transform:scale(.98)}
+form.box button[type=submit]:disabled{background:var(--fill);color:var(--off);cursor:progress}
+footer.lfoot{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;padding:24px 32px;color:var(--muted);font-size:12px;line-height:16px;text-align:center}
+@media(max-width:767.98px){main.login{align-items:flex-start;padding:56px 24px 24px}form.box{padding:0;border:0;background:none}form.box h1{font-size:28px;line-height:36px}main.login .mirror{top:auto;bottom:10%;height:30%;transform:translateX(-50%)}footer.lfoot{flex-direction:column;align-items:center;gap:4px;padding:20px 24px}}
+@media(pointer:coarse){form.box .forgot{margin:-12px 0;padding:12px 0}form.box .pw .reveal{top:4px;right:4px;height:40px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}</style></head><body>${body}</body></html>`
 // user: nama yang diketik sebelumnya (galat) tetap terisi; fokus pindah ke kata sandi, jadi cukup ketik ulang sandinya
 export const loginPage = (err: string, returnTo = '/', user = '') => {
   const safe = safeReturnTo(returnTo)
   const hidden = safe !== '/' ? `<input type="hidden" name="returnTo" value="${esc(safe)}">` : ''
   const bad = err ? ' aria-invalid="true" aria-describedby="login-err"' : ''
-  // Opsi F: tombol teks Tampilkan/Sembunyikan, "Lupa kata sandi?" di samping label (tidak ada alur reset mandiri:
-  // membuka petunjuk untuk menghubungi admin jaringan), badge Alpha bila alamat alpha.*, gedung isometrik di bawah.
+  // Login L3 "Cermin": tombol teks Tampilkan/Sembunyikan di dalam isian, "Lupa kata sandi?" di samping label (tidak ada alur
+  // reset mandiri: membuka petunjuk untuk menghubungi admin jaringan), badge Alpha bila alamat alpha.*, garis logo di belakang.
   const toggle = "var i=document.getElementById('login-pass'),s=i.type==='password';i.type=s?'text':'password';this.setAttribute('aria-pressed',s);this.setAttribute('aria-label',s?'Sembunyikan kata sandi':'Tampilkan kata sandi');this.textContent=s?'Sembunyikan':'Tampilkan'"
   const forgot = "var p=document.getElementById('login-forgot'),o=p.hidden;p.hidden=!o;this.setAttribute('aria-expanded',o)"
-  return page('Masuk', `<main class="login"><form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to Campus NetMap with username and password." onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Memeriksa…'">${hidden}<div class="brand">${LOGO}<h1>Campus NetMap</h1><span class="stage" id="stage" hidden>Alpha</span></div><script>if(/^alpha[.-]/.test(location.hostname))document.getElementById('stage').hidden=false</script><p class="muted">Masuk untuk memantau jaringan kampus.</p><label>Nama pengguna<input name="user" autocomplete="username"${err ? '' : ' autofocus'} required placeholder="mis. budi" value="${esc(user)}"${bad}></label><div class="pw-head"><label for="login-pass">Kata sandi</label><button type="button" class="forgot" aria-expanded="false" aria-controls="login-forgot" onclick="${forgot}">Lupa kata sandi?</button></div><span class="pw"><input id="login-pass" name="pass" type="password" autocomplete="current-password"${err ? ' autofocus' : ''} required${bad}><button type="button" class="reveal" aria-controls="login-pass" aria-label="Tampilkan kata sandi" aria-pressed="false" onclick="${toggle}">Tampilkan</button></span><p id="login-forgot" class="hint" hidden>Kata sandi dan akun diatur oleh admin jaringan. Hubungi admin untuk mengatur ulang kata sandi.</p>${err ? `<p id="login-err" class="field-err" role="alert">${esc(err)}</p>` : ''}<button type="submit">Masuk</button></form>${SKYLINE}</main>`)
+  return page('Masuk', `<main class="login">${MIRROR}<form class="box" method="post" action="/login" toolname="login" tooldescription="Sign in to Campus NetMap with username and password." onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Memeriksa…'">${hidden}<div class="brand">${LOGO}<span class="brand-name">Campus NetMap</span><span class="stage" id="stage" hidden>Alpha</span></div><script>if(/^alpha[.-]/.test(location.hostname))document.getElementById('stage').hidden=false</script><h1>Masuk</h1><p class="sub">Pantau jaringan kampus dalam satu peta.</p><div class="fields"><div class="f"><label for="login-user">Nama pengguna</label><input id="login-user" name="user" autocomplete="username"${err ? '' : ' autofocus'} required placeholder="mis. budi" value="${esc(user)}"${bad}></div><div class="f"><div class="pw-head"><label for="login-pass">Kata sandi</label><button type="button" class="forgot" aria-expanded="false" aria-controls="login-forgot" onclick="${forgot}">Lupa kata sandi?</button></div><span class="pw"><input id="login-pass" name="pass" type="password" autocomplete="current-password"${err ? ' autofocus' : ''} required${bad}><button type="button" class="reveal" aria-controls="login-pass" aria-label="Tampilkan kata sandi" aria-pressed="false" onclick="${toggle}">Tampilkan</button></span><p id="login-forgot" class="hint" hidden>Kata sandi dan akun diatur oleh admin jaringan. Hubungi admin untuk mengatur ulang kata sandi.</p>${err ? `<p id="login-err" class="field-err" role="alert">${esc(err)}</p>` : ''}</div><button type="submit">Masuk</button></div></form></main><footer class="lfoot"><span>Campus NetMap · Politeknik Negeri Semarang</span><span>Butuh akses? Hubungi admin jaringan.</span></footer>`)
 }
 const html = (res: ServerResponse, code: number, body: string) => { res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' }); res.end(body) }
 const fail500 = (res: ServerResponse, e: unknown) => { console.error('netmap: auth', e); if (!res.headersSent) { res.writeHead(500, { 'content-type': 'text/plain' }) } res.end('Kesalahan server') }
