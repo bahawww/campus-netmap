@@ -22,7 +22,6 @@ import type { DeviceProps, Devices, RoomProps } from '../types'
 import { EmptyState, SegmentedControl, SegmentedControlItem, TextInput } from '../ui'
 import type { RackElevationProps } from './RackElevation'
 import { EmptyFigure } from './EmptyFigure'
-import './RackSection.css'
 
 const RackElevation = lazy(() => import('./RackElevation'))
 
@@ -101,7 +100,7 @@ export function DeviceRackEditor({
 
   return (
     <details className="mt-2 text-caption" open={Boolean(rName)}>
-      <summary className="nm-summary flex cursor-pointer list-none items-center gap-2 text-body font-title text-muted transition-colors duration-fast ease-out select-none hover:text-fg">
+      <summary className="summary-arrow flex cursor-pointer list-none items-center gap-2 text-body font-title text-muted transition-colors duration-fast ease-out select-none hover:text-fg">
         <span>Rak{rName ? ` · ${formatRackSummary(p)}` : ''}</span>
         {hasErr && <AlertTriangle aria-hidden="true" className="ml-1 w-4 h-4 shrink-0 text-error" />}
       </summary>
@@ -210,7 +209,7 @@ export function RoomRackSection({
 
   return (
     <details className="mt-2 text-caption" open>
-      <summary className="nm-summary flex cursor-pointer list-none items-center gap-2 text-body font-title text-muted transition-colors duration-fast ease-out select-none hover:text-fg">
+      <summary className="summary-arrow flex cursor-pointer list-none items-center gap-2 text-body font-title text-muted transition-colors duration-fast ease-out select-none hover:text-fg">
         <span>Rak{roomRacks.length > 0 ? ` · ${roomRacks.length} rak` : ''}</span>
         {hasErr && <AlertTriangle aria-hidden="true" className="ml-1 w-4 h-4 shrink-0 text-error" />}
       </summary>

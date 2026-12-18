@@ -370,7 +370,7 @@ export default function DevicePanel({ buildings, devices, data, onCollapse, onEn
         {!ok ? (
           <p className="mt-2 rounded-tile border border-field-border-error bg-surface-error px-3 py-2 text-caption text-error">Server pemantau tidak merespons.</p>
         ) : enabled && stale && (
-          <p className="mt-2 rounded-tile border bg-surface-warning px-3 py-2 text-caption text-warning" style={{ borderColor: 'var(--color-border-warning)' }}>
+          <p className="mt-2 rounded-tile border border-border-warning bg-surface-warning px-3 py-2 text-caption text-warning">
             {source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}{seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status yang tampil adalah status terakhir yang diterima.
           </p>
         )}

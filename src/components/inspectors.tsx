@@ -26,7 +26,7 @@ import { cn } from '../ui/cn'
 import './mapChrome.css'
 
 // Kepala bagian lipat (padanan kit.summary); panah ▶ di ::before ada di mapChrome.css
-const SUMMARY = 'nm-summary flex cursor-pointer list-none select-none items-center gap-2 text-body font-title text-muted hover:text-fg transition-colors duration-fast ease-out marker:hidden'
+const SUMMARY = 'summary-arrow flex cursor-pointer list-none select-none items-center gap-2 text-body font-title text-muted hover:text-fg transition-colors duration-fast ease-out marker:hidden'
 const HINT = 'text-caption leading-relaxed text-muted'
 const ERR = 'text-caption font-title text-error'
 

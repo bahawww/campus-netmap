@@ -17,11 +17,3 @@
 @container (width >= 700px) {
   .nm-tb-opt { padding-left: 0.5rem; margin-left: 0.25rem; border-left: 1px solid var(--color-border); }
 }
-
-/* Panah ▶ kepala bagian lipat (padanan kit.summary::before): konten teks tidak punya utilitas Tailwind tanpa nilai arbitrer */
-.nm-summary::before {
-  content: "▶"; display: inline-block; font-size: var(--text-micro); line-height: var(--text-micro--line-height); color: var(--color-subtle);
-  transition-property: transform, translate, scale, rotate; transition-duration: var(--motion-dur-fast); transition-timing-function: var(--motion-ease-out);
-}
-details[open] > .nm-summary::before { rotate: 90deg; }
-@media (prefers-reduced-motion: reduce) { .nm-summary::before { transition: none; } }

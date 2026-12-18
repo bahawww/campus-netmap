@@ -131,6 +131,8 @@
   /* Dari tema Astryx (netmap.css), nilai sama; dipakai Tailwind sebagai bg-background-muted / border-border-emphasized */
   --color-background-muted: light-dark(#F5F5F7, #1C1C1E);
   --color-border-emphasized: light-dark(#D2D2D7, #424245);
+  /* Tepi kotak peringatan (Astryx netmap --color-border-warning); dipakai bersama bg-surface-warning */
+  --color-border-warning: light-dark(#eabba3, #df7e47);
 
   /* ---- Warna kontrol (diukur dari Astryx netmap; parity Button/Segmented/Badge/Skeleton/ProgressBar) ---- */
   --color-on-error-muted: light-dark(#760005, #f5b4ab);
@@ -430,6 +432,7 @@
     --color-disabled: var(--color-text-disabled);
     --color-background-muted: light-dark(#F5F5F7, #1C1C1E);
     --color-border-emphasized: light-dark(#D2D2D7, #424245);
+    --color-border-warning: light-dark(#eabba3, #df7e47);
     --shadow-1: 0 1px 2px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0)), 0 1px 1px light-dark(rgba(0, 0, 0, 0.02), rgba(0, 0, 0, 0));
     --shadow-2: 0 4px 16px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.24));
     --shadow-3: 0 12px 40px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.5));
@@ -667,6 +670,17 @@
 @utility type-large { font-size: 17px; line-height: 24px; @media (width < 1024px) and (pointer: coarse) { font-size: 19px; line-height: 28px; } }
 /* Gulir tanpa batang (daftar tab) */
 @utility no-scrollbar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+/* Panah ▶ kepala bagian lipat <summary> (padanan kit.summary::before; dulu .nm-summary di mapChrome.css dan RackSection.css):
+   penanda bawaan disembunyikan, ▶ berputar 90° saat <details open>. Konten pseudo-elemen tak punya utilitas bertema. */
+@utility summary-arrow {
+  &::-webkit-details-marker { display: none; }
+  &::before {
+    content: "▶"; display: inline-block; font-size: var(--text-micro); line-height: var(--text-micro--line-height); color: var(--color-subtle);
+    transition-property: transform, translate, scale, rotate; transition-duration: var(--motion-dur-fast); transition-timing-function: var(--motion-ease-out);
+    @media (prefers-reduced-motion: reduce) { transition: none; }
+  }
+  details[open] > &::before { rotate: 90deg; }
+}
 @keyframes ui-out { to { opacity: 0; } }
 @keyframes ui-sheet-in { from { transform: translateY(100%); } }
 @keyframes ui-sheet-out { to { transform: translateY(100%); } }
