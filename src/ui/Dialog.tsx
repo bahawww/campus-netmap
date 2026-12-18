@@ -8,6 +8,7 @@ export interface DialogProps {
   onOpenChange: (open: boolean) => void
   /** Angka = px. Dibatasi lebar layar dikurangi talang 16 px. */
   width?: number
+  /** Angka = px. Bawaan: tinggi layar dikurangi talang 16 px atas-bawah. */
   maxHeight?: number
   /** top = 15vh dari atas (palet); center = di tengah. */
   position?: 'top' | 'center'
@@ -33,7 +34,8 @@ export function useReturnFocus() {
   }
 }
 
-// Dialog modal: jebakan fokus, Esc, klik di luar, dan fokus kembali ke pemicu dari Radix. Tanpa kaca/blur.
+// Dialog modal token B: lebar 480, kartu radius 16 bergaris hairline, bayangan 3, di atas scrim (tanpa kaca/blur).
+// Jebakan fokus, Esc, klik di luar, dan fokus kembali ke pemicu dari Radix.
 export function Dialog({ label, isOpen, onOpenChange, width = 480, maxHeight, position = 'center', children, className }: DialogProps) {
   const focus = useReturnFocus()
   return (
@@ -44,8 +46,8 @@ export function Dialog({ label, isOpen, onOpenChange, width = 480, maxHeight, po
           {...focus}
           aria-label={label}
           aria-describedby={undefined}
-          style={{ width, maxWidth: 'calc(100dvw - 32px)', maxHeight, ...(position === 'top' ? { top: '15vh' } : { top: 0, bottom: 0 }) }}
-          className={cn('fixed inset-x-0 z-modal mx-auto flex h-fit flex-col overflow-hidden outline-none ui-motion', position === 'center' && 'my-auto', 'rounded-card bg-surface text-fg shadow-modal', className)}
+          style={{ width, maxWidth: 'calc(100dvw - 32px)', maxHeight: maxHeight ?? 'calc(100dvh - 32px)', ...(position === 'top' ? { top: '15vh' } : { top: 0, bottom: 0 }) }}
+          className={cn('fixed inset-x-0 z-modal mx-auto flex h-fit flex-col overflow-hidden outline-none ui-motion', position === 'center' && 'my-auto', 'rounded-card border border-hairline bg-surface text-fg shadow-3', className)}
         >
           <RD.Title className="sr-only">{label}</RD.Title>
           {children}

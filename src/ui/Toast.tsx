@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { X } from '../icons'
+import { Info } from 'lucide-react' // belum ada di src/icons.ts
+import { CheckCircle2, CircleAlert, TriangleAlert, X } from '../icons'
+import { cn } from './cn'
 import { strings } from './i18n'
 import { useLayer } from './Layer'
 
@@ -9,7 +11,7 @@ const ICON = 16
 
 export interface ToastOptions {
   body: ReactNode
-  type?: 'info' | 'error'
+  type?: 'info' | 'success' | 'warning' | 'error'
   /** Bawaan true. false = menetap sampai ditutup. */
   isAutoHide?: boolean
   /** ms; bawaan 5000. */
@@ -19,6 +21,14 @@ export interface ToastOptions {
   onHide?: () => void
 }
 export interface ToastEntry { key: number; opts: ToastOptions }
+
+// Token B (layout.html §toast): lebar 360, radius 12, padding 12 12 12 16, teks 13/20, ikon status 16 di kiri.
+const TONE: Record<NonNullable<ToastOptions['type']>, { icon: typeof Info; color: string }> = {
+  info: { icon: Info, color: 'text-accent' },
+  success: { icon: CheckCircle2, color: 'text-success' },
+  warning: { icon: TriangleAlert, color: 'text-warning' },
+  error: { icon: CircleAlert, color: 'text-error' },
+}
 
 /** Tampilkan toast; mengembalikan penutupnya. Harus di dalam LayerProvider. */
 export const useToast = () => useLayer().show
@@ -34,13 +44,17 @@ function Item({ entry, onHide }: { entry: ToastEntry; onHide: (key: number) => v
     const t = setTimeout(() => hideRef.current(key), ms)
     return () => clearTimeout(t)
   }, [auto, ms, key])
+  const type = opts.type ?? 'info'
+  const tone = TONE[type] ?? TONE.info
+  const ToneIcon = tone.icon
   return (
     <div data-toast-id={`toast-${key}`} className="pointer-events-auto enter">
-      <div data-type={opts.type ?? 'info'} role={opts.type === 'error' ? 'alert' : 'status'} className="flex items-start gap-3 rounded-card ui-raised p-4 text-body touch-type text-fg shadow-float">
+      <div data-type={type} role={type === 'error' ? 'alert' : 'status'} className="flex items-start gap-3 rounded-tile border border-hairline bg-surface py-3 pr-3 pl-4 text-caption text-fg shadow-2">
+        <span aria-hidden="true" className={cn('flex h-5 shrink-0 items-center', tone.color)}><ToneIcon width={ICON} height={ICON} className="shrink-0" /></span>
         <div className="min-w-0 flex-1 wrap-anywhere">{opts.body}</div>
-        <div className="flex h-5 coarse:h-6 shrink-0 items-center gap-2 coarse:-ml-1">
+        <div className="-my-1 flex h-7 coarse:h-11 shrink-0 items-center gap-2 coarse:-my-3">
           {opts.endContent}
-          <button type="button" aria-label={strings.toastDismiss} onClick={() => onHide(key)} className="inline-flex h-7 w-7 coarse:h-11 coarse:w-11 shrink-0 cursor-pointer items-center justify-center rounded-pill outline-none hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-cta">
+          <button type="button" aria-label={strings.toastDismiss} onClick={() => onHide(key)} className="inline-flex size-7 coarse:size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-tertiary outline-none hover:bg-background-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-accent">
             <X aria-hidden="true" size={ICON} className="shrink-0" />
           </button>
         </div>
@@ -55,7 +69,7 @@ export function ToastViewport({ items, onHide, insetBottom }: { items: ToastEntr
   useEffect(() => setMounted(true), [])
   if (!mounted) return null
   return createPortal(
-    <div role="region" aria-label={strings.toastRegion} style={{ marginBottom: insetBottom }} className="pointer-events-none fixed right-4 ui-toast-bottom left-4 z-toast flex flex-col items-end gap-2 wide:left-auto wide:w-100">
+    <div role="region" aria-label={strings.toastRegion} style={{ marginBottom: insetBottom }} className="pointer-events-none fixed right-4 bottom-4 left-4 z-toast flex flex-col items-end gap-2 wide:right-6 wide:bottom-6 wide:left-auto wide:w-90">
       {items.map((e) => <div key={e.key} className="w-full"><Item entry={e} onHide={onHide} /></div>)}
     </div>,
     document.body,

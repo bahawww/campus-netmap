@@ -71,9 +71,11 @@ export function columnWidths(widths: TableColumnWidth[], total: number): number[
   }
 }
 
+// Token B (layout.html §tabel): kepala 40 (12/16 medium tersier), baris 52 (13/20), padding 16, kolom pertama 24.
+// Ringkas untuk panel: kepala 32, baris 40, padding 8. Tinggi pada sel tabel = tinggi minimum baris.
 const DENSITY = {
-  default: { cell: 'px-3 py-2' },
-  compact: { cell: 'px-2 py-1' },
+  default: { head: 'h-10 px-4 py-2', cell: 'h-13 px-4 py-2', edge: 'first:pl-6 last:pr-6' },
+  compact: { head: 'h-8 px-2 py-1', cell: 'h-10 px-2 py-1', edge: 'first:pl-4 last:pr-4' },
 } as const
 
 export function Table<T, K extends string = string>({ data, idKey, columns, density = 'default', emptyState, plugins, className }: {
@@ -114,8 +116,7 @@ export function Table<T, K extends string = string>({ data, idKey, columns, dens
   // Belum terukur (SSR, happy-dom): calc() persen; dipakai browser yang mau menerimanya, selebihnya lebar sama
   const px = wrapW > 0 ? columnWidths(widths, Math.max(wrapW, minTotal)) : null
   const rowKey = (r: T): string | number => (typeof idKey === 'function' ? idKey(r) : (r[idKey] as string | number))
-  const cell = DENSITY[density].cell
-  const edge = 'first:pl-4 last:pr-4'
+  const { head, cell, edge } = DENSITY[density]
   return (
     <div
       ref={wrap}
@@ -124,7 +125,7 @@ export function Table<T, K extends string = string>({ data, idKey, columns, dens
       className={cn('overflow-x-auto overflow-y-clip', className)}
       style={fade ? { maskImage: `linear-gradient(to right, transparent 0px, black ${fade.start}px, black calc(100% - ${fade.end}px), transparent 100%)` } : undefined}
     >
-      <table className="w-full table-fixed border-collapse type-body text-fg" style={minTotal > 0 ? { minWidth: minTotal } : undefined}>
+      <table className="w-full table-fixed border-collapse text-caption text-fg tabular-nums slashed-zero" style={minTotal > 0 ? { minWidth: minTotal } : undefined}>
         <colgroup>
           {widths.map((w, i) => (
             <col key={columns[i]!.key} style={{ width: px ? px[i] : w.type === 'pixel' ? w.value : `calc((100% - ${fixed}px) * ${w.value / share})` }} />
@@ -141,13 +142,13 @@ export function Table<T, K extends string = string>({ data, idKey, columns, dens
                   key={c.key}
                   scope="col"
                   aria-sort={active ? active.direction : undefined}
-                  className={cn('overflow-hidden border-b border-hairline font-title wrap-anywhere text-muted', cell, edge, end ? 'text-end' : 'text-start')}
+                  className={cn('overflow-hidden border-b border-hairline align-middle text-hint font-title wrap-anywhere', active ? 'text-fg' : 'text-text-tertiary', head, edge, end ? 'text-end' : 'text-start')}
                 >
                   {c.sortable && sort ? (
                     <button type="button" onClick={() => sort.onSortChange(nextSort(sort as TableSortPlugin<unknown, K>, key))} className={cn('flex w-full cursor-pointer items-center gap-1 rounded-inset bg-transparent p-0', end && 'justify-end text-end', FOCUS)}>
                       <span className="truncate">{c.header}</span>
                       <span className="flex items-center">
-                        <Icon icon={active ? (active.direction === 'ascending' ? ArrowUp : ArrowDown) : ArrowUpDown} size="xsm" color={active ? 'accent' : 'secondary'} />
+                        <Icon icon={active ? (active.direction === 'ascending' ? ArrowUp : ArrowDown) : ArrowUpDown} size="xsm" color={active ? 'primary' : 'secondary'} />
                       </span>
                     </button>
                   ) : c.header}
