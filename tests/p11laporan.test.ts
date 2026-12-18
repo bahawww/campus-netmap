@@ -19,16 +19,19 @@ describe('P11: Laporan', () => {
     expect(new Set(Object.values(SLA_LEVEL).map((l) => l.dot)).size).toBe(3)
     expect(src).not.toContain('label="Di bawah target"')
   })
-  it('H19: subjudul halaman tetap, ringkasan target ada di KPI', () => {
-    // Laporan E: target ikut disebut di subjudul (permintaan desain), KPI "Gedung di bawah target" menggantikan "Memenuhi target"
-    expect(src).toContain('SLA, uptime, dan ekspor dokumen jaringan kampus.${rep ? ` Target uptime')
+  it('H19: subjudul = cakupan, periode, dan target; ringkasan target ada di KPI', () => {
+    // Hi-fi 18 Des: "SLA jaringan kampus · 19 Nov sampai 18 Des 2026 · target uptime 99,5%"; KPI "Di bawah target" (n dari m gedung)
+    expect(src).toContain("'SLA jaringan kampus'")
+    expect(src).toContain('target uptime {pct(rep.target, 1)}')
     expect(src).not.toContain('· ${below} gedung')
-    expect(src).toMatch(/label[=:] ?['"]Gedung di bawah target['"]/) // KPI lewat KpiTiles bersama (objek item, bukan prop JSX)
+    expect(src).toMatch(/label[=:] ?['"]Di bawah target['"]/) // KPI lewat KpiTiles bersama (objek item, bukan prop JSX)
   })
-  it('H22: tombol ekspor hanya di Pusat ekspor', () => {
+  it('H22: unduhan hanya di Pusat ekspor; kepala hanya Cetak laporan dan Kirim terjadwal', () => {
     expect(src.match(/label="Ekspor CSV"/g)).toBeNull()
-    expect(src).toContain('label="Ke pusat ekspor"')
     expect(src).toContain("key: 'sla-csv'")
     expect(src).toContain("key: 'print'")
+    expect(src).toContain('label="Cetak laporan"')
+    expect(src).toContain('onClick={doPrint}')
+    expect(src).toContain('label="Kirim terjadwal"')
   })
 })
