@@ -1,40 +1,49 @@
-// Alarm kritis: kapsul status ringkas di bilah atas (titik merah + jumlah tabular, desktop juga "alarm kritis · judul"),
-// jadi tidak pernah menggeser atau menutupi isi halaman. Ketuk membuka popover non-modal yang tertambat ke kapsul: pesan utuh
-// (membungkus, tanpa elipsis) dan aksi Akui / Buka di peta / Tunda 1 jam. Sama di desktop dan ponsel.
-import { useEffect, useRef, useState } from 'react'
-import { Button, Popover } from '../ui'
+// Alarm kritis (token B, mockup 18 Des): toast yang menetap sampai alarm diakui, ditunda, atau ditutup. Desktop pojok kanan
+// bawah (400), ponsel selebar layar tepat di atas navbar bawah. Isi: tingkat + jam, judul utuh (membungkus, tanpa elipsis),
+// meta, aksi Akui / Buka di peta / Tunda 1 jam, kaki kanal. Tidak merebut fokus; alarm teratas baru diumumkan ke pembaca layar.
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
+import { Button, IconButton } from '../ui'
+import { cn } from '../ui/cn'
 import { alarmAction, useAlarms } from '../alarms'
 import { useMe } from '../collab'
-import { TriangleAlert } from '../icons'
+import { Check, MapPin, TriangleAlert, X } from '../icons'
 import { markRead, needsAction, notifTitle, snooze, useNotifications } from '../notifications'
 import { useEditRail } from './editRail'
-import { canAck, meta, openMap } from './NotificationBell'
+import { canAck, meta, openMap, toastTime, useNow } from './notifUtil'
+import { usePhone } from './phone'
+
+const noop = () => () => {}
+const yes = () => true
+const no = () => false
 
 export function CriticalAlarm() {
   const items = useNotifications((st) => st.items)
+  const channels = useNotifications((st) => st.channels)
   const active = useAlarms((st) => st.active)
   const role = useMe((st) => st.role)
   const editing = useEditRail((st) => st.on)
-  const [open, setOpen] = useState(false)
+  const phone = usePhone()
+  const now = useNow()
   const [said, setSaid] = useState('')
+  // Toast yang ditutup (X) tetap tertutup untuk alarm itu; alarm kritis teratas yang baru memunculkannya lagi
+  const [dismissed, setDismissed] = useState<number | null>(null)
   const seen = useRef<number | null>(null)
-  // Fokus awal di judul alarm (sama dengan lonceng), bukan di Akui: satu Enter tidak boleh langsung mengakui alarm kritis
-  const titleRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (open) requestAnimationFrame(() => titleRef.current?.focus()) }, [open])
+  // Portal hanya di klien: snapshot server false, jadi HTML hidrasi sama dengan server
+  const mounted = useSyncExternalStore(noop, yes, no)
 
   const list = role ? items.filter((n) => n.critical && needsAction(n, active)) : []
   const top = list[0]
 
-  // Alarm teratas baru: diumumkan sekali ke pembaca layar (kapsul sendiri tidak merebut fokus)
+  // Alarm teratas baru: diumumkan sekali ke pembaca layar (toast sendiri tidak merebut fokus)
   useEffect(() => {
     if (!top || top.id === seen.current) return
     seen.current = top.id
-    setSaid(`Alarm kritis: ${top.title}`)
+    setSaid(`Alarm kritis: ${notifTitle(top)}`)
   }, [top])
-  // Alarm terakhir selesai (Akui/Tunda): popover ikut tertutup; fokus yang jatuh ke <body> pindah ke lonceng, tetangga yang stabil
+  // Alarm terakhir selesai (Akui/Tunda): toast hilang; fokus yang jatuh ke <body> pindah ke lonceng, tetangga yang stabil
   useEffect(() => {
     if (top) return
-    setOpen(false)
     requestAnimationFrame(() => {
       if (document.activeElement && document.activeElement !== document.body) return
       document.querySelector<HTMLElement>('[data-bell] button')?.focus()
@@ -42,53 +51,50 @@ export function CriticalAlarm() {
   }, [top])
 
   const status = <span role="status" className="sr-only">{said}</span>
-  if (!top || editing) return status
+  if (!top || editing || !mounted || top.id === dismissed) return status
   const n = list.length
-  const heading = `${n} alarm kritis`
+  const kicker = n > 1 ? `${n} alarm kritis` : 'Kritis'
   const others = list.slice(1, 3).map(notifTitle).join(', ') + (n > 3 ? `, dan ${n - 3} lainnya` : '')
-  const done = () => setOpen(false)
+  const sub = meta(top)
 
   return (
     <>
       {status}
-      <Popover
-        label={heading}
-        placement="below"
-        alignment="end"
-        width="min(22.5rem, calc(100vw - 1.5rem))"
-        isModal={false}
-        isOpen={open}
-        onOpenChange={setOpen}
-        hasCloseButton={false}
-        hasAutoFocus={false}
-        content={open && (
-          <div data-sticky className="flex flex-col gap-1 p-2 text-fg">
-            <div className="flex items-center gap-2 text-caption font-title text-error-fill"><TriangleAlert aria-hidden="true" className="size-4 shrink-0" />{heading}</div>
-            <div ref={titleRef} tabIndex={-1} className="text-title font-title wrap-anywhere outline-none">{notifTitle(top)}</div>
-            {meta(top) && <div className="text-caption wrap-anywhere text-muted tabular-nums">{meta(top)}</div>}
-            {n > 1 && <div className="text-caption wrap-anywhere text-muted tabular-nums">Juga: {others}</div>}
-            <div className="rule-t mt-2 flex flex-wrap gap-2 pt-3">
-              {canAck() && top.alarm_id !== null && <Button size="md" variant="secondary" label="Akui" onClick={() => { alarmAction(top.alarm_id!, 'ack'); markRead([top.id]) }} />}
-              <Button size="md" variant="secondary" label="Buka di peta" onClick={() => { markRead([top.id]); done(); openMap(top) }} />
-              <Button size="md" variant="secondary" label="Tunda 1 jam" onClick={() => snooze(top.id)} />
-            </div>
-          </div>
-        )}
-      >
-        <button
-          // native: kapsul status di bilah atas; Popover memasang aria-expanded dan penanganan klik
-          type="button"
+      {createPortal(
+        <section
           data-critical
-          aria-label={`${heading}: ${notifTitle(top)}. Buka rincian`}
-          style={{ WebkitTapHighlightColor: 'transparent' }}
-          className="nm-hit box-border inline-flex h-8 coarse:min-h-11 max-lg:coarse:min-h-0 min-w-8 shrink-0 cursor-pointer items-center gap-2 rounded-pill border-0 bg-fill-tertiary px-3 text-caption font-title whitespace-nowrap text-fg transition-colors duration-base ease-out hover:bg-fg/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta max-lg:h-6 max-lg:min-w-6 max-lg:px-2 max-lg:text-micro"
+          aria-label={`Alarm kritis: ${notifTitle(top)}`}
+          className={cn('fixed z-toast overflow-hidden rounded-tile border border-error/40 bg-surface text-fg shadow-2 enter',
+            phone ? 'inset-x-4 bottom-20 short:bottom-18' : 'right-6 bottom-6 w-100')}
+          style={phone ? { marginBottom: 'env(safe-area-inset-bottom)' } : undefined}
         >
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-pill bg-error-fill" />
-          <span className="tabular-nums text-error-fill">{n}</span>
-          <span aria-hidden="true" className="-ms-1 hidden text-error-fill sm:inline">alarm kritis</span>
-          <span aria-hidden="true" className="hidden font-body text-fg xl:inline"><span className="me-2 text-muted">·</span>{notifTitle(top)}</span>
-        </button>
-      </Popover>
+          <div className="flex gap-3 py-4 pr-3 pl-4">
+            <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-error-fill text-on-error"><TriangleAlert className="size-4" /></span>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <div className="flex items-baseline gap-2 text-hint">
+                <span className="font-title text-error">{kicker}</span>
+                <span className="text-text-tertiary tabular-nums slashed-zero">{toastTime(top.t, now)}</span>
+              </div>
+              <div className="mt-1 text-body font-title wrap-anywhere">{notifTitle(top)}</div>
+              {sub && <div className="text-caption wrap-anywhere text-muted tabular-nums">{sub}</div>}
+              {n > 1 && <div className="text-caption wrap-anywhere text-muted tabular-nums">Juga: {others}</div>}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {canAck() && top.alarm_id !== null && <Button size="sm" variant="primary" label="Akui" icon={<Check aria-hidden="true" className="size-4" />} onClick={() => { alarmAction(top.alarm_id!, 'ack'); markRead([top.id]) }} />}
+                <Button size="sm" variant="secondary" label="Buka di peta" icon={<MapPin aria-hidden="true" className="size-4" />} onClick={() => { markRead([top.id]); setDismissed(top.id); openMap(top) }} />
+                <Button size="sm" variant="ghost" label="Tunda 1 jam" onClick={() => snooze(top.id)} />
+              </div>
+            </div>
+            <span className="-mt-1 shrink-0"><IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" className="size-4" />} onClick={() => setDismissed(top.id)} /></span>
+          </div>
+          {(channels?.telegram || !phone) && (
+            <div className="flex items-center justify-between gap-4 border-t border-hairline px-4 py-2 text-hint text-text-tertiary">
+              <span>{channels?.telegram ? 'Terkirim juga ke Telegram' : ''}</span>
+              {!phone && <span>Tampil sampai diakui</span>}
+            </div>
+          )}
+        </section>,
+        document.body,
+      )}
     </>
   )
 }
