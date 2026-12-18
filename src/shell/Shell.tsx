@@ -542,7 +542,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   const railed = (onTwin ? twinCollapsed : collapsed) || editing
   const [paletteOpen, setPaletteOpen] = useState(false)
 
-  // Lebar konten berubah seketika (Astryx tidak men-tween lebar rail): MapLibre cukup diberi tahu sekali
+  // Lebar konten berubah seketika (lebar rail tidak di-tween): MapLibre cukup diberi tahu sekali
   useEffect(() => {
     const id = requestAnimationFrame(refitMap)
     return () => cancelAnimationFrame(id)

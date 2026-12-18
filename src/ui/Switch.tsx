@@ -19,7 +19,7 @@ const THUMB: Record<ControlSize, string> = { sm: 'size-4', md: 'size-5' }
 const THUMB_OFF: Record<ControlSize, string> = { sm: 'size-3.5', md: 'size-4.5' }
 const SHIFT: Record<ControlSize, string> = { sm: 'translate-x-3', md: 'translate-x-4' }
 
-// Astryx: jalur pil 32x20 (sm) isi 2 px, bulatan putih 16. role="switch". Target sentuh: input menutupi jalur, tinggi baris min 44.
+// Ukuran: jalur pil 32x20 (sm) isi 2 px, bulatan putih 16. role="switch". Target sentuh: input menutupi jalur, tinggi baris min 44.
 export function Switch({ label, value, onChange, size = 'md', isLabelHidden, isDisabled, htmlName, className }: SwitchProps) {
   const id = useId()
   return (

@@ -7,7 +7,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive'
 export const HEIGHT: Record<ControlSize, string> = { md: 'h-8 coarse:h-11', sm: 'h-7 coarse:h-11' }
 const SQUARE: Record<ControlSize, string> = { md: 'w-8 coarse:w-11', sm: 'w-7 coarse:w-11' }
 
-// Warna diukur dari Astryx + tema netmap. Hover/tekan sama untuk semua varian (ctl-wash di globals.css).
+// Warna dari tema netmap. Hover/tekan sama untuk semua varian (ctl-wash di globals.css).
 const VARIANT: Record<ButtonVariant, string> = {
   primary: 'bg-cta text-on-cta',
   secondary: 'bg-fill-secondary-btn text-fg enabled:hover:bg-btn-hover',
@@ -15,7 +15,7 @@ const VARIANT: Record<ButtonVariant, string> = {
   destructive: 'bg-status-down text-on-error-muted',
 }
 
-// Cincin fokus hanya untuk papan ketik (design-rules §7). Warna cincin = warna isian tombol, tebal 2, jarak 3 (Astryx).
+// Cincin fokus hanya untuk papan ketik (design-rules §7). Warna cincin = warna isian tombol, tebal 2, jarak 3.
 export const FOCUS = 'outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-cta'
 const FOCUS_ERR = 'focus-visible:outline-status-down'
 
@@ -32,5 +32,5 @@ export function buttonClasses(o: { size: ControlSize; variant: ButtonVariant; ic
   )
 }
 
-/** Putaran pemuat di tengah tombol (Astryx Spinner 14 px, garis 2). */
+/** Putaran pemuat di tengah tombol (Spinner 14 px, garis 2). */
 export const SPINNER_CLASS = 'absolute inset-0 m-auto size-3.5 animate-spin motion-reduce:animate-none'

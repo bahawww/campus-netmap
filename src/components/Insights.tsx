@@ -87,7 +87,7 @@ export function MapDisplay({ data }: { data: Data }) {
             <div className="rounded-ctl bg-surface p-2 mt-2 mb-2">
               <label className="text-caption block text-muted mt-0">
                 Redaman tembok: <span className="tabular-nums">{unit(wallDb, 'dB')}</span>
-                {/* native: Astryx tidak punya slider; satu-satunya rentang di panel peta */}
+                {/* native: kit UI tidak punya slider; satu-satunya rentang di panel peta */}
                 <input type="range" className="w-full cursor-pointer accent-accent mt-1" min={0} max={12} value={wallDb} onChange={(e) => setWallDb(Number(e.target.value))} />
               </label>
               {!building ? (

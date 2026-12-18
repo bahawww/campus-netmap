@@ -1,4 +1,4 @@
-// Panel Astryx untuk Ringkasan dan Pemantauan: judul, subjudul, meta kecil, dan footer dalam satu bentuk.
+// Panel aplikasi untuk Ringkasan dan Pemantauan: judul, subjudul, meta kecil, dan footer dalam satu bentuk.
 // Juga status berupa titik + teks (bukan pill merah berulang) dan tautan router yang tetap memakai gaya Button.
 import { forwardRef, useId, type AnchorHTMLAttributes, type ReactNode } from 'react'
 import { Card, StatusDot } from '../ui'

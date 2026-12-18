@@ -351,7 +351,7 @@ function Monitoring({ data }: { data: Data }) {
             footer={
               <Button
                 label="Triase di Alarm"
-                className="-ms-3" // tarik ke tepi isi panel (dulu aturan CSS .nm-panel-foot lewat data-variant Astryx)
+                className="-ms-3" // tarik ke tepi isi panel (dulu aturan CSS .nm-panel-foot lewat data-variant)
                 variant="ghost"
                 size="sm"
                 href="/alarm"

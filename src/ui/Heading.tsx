@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { cn } from './cn'
 
-// Pengganti Heading Astryx. Ukuran eksplisit (`size`): page atau detail, dipakai PageHeader.
+// Heading halaman. Ukuran eksplisit (`size`): page atau detail, dipakai PageHeader.
 const SIZE = { page: 'text-page', detail: 'type-heading-detail' } as const
 
 export function Heading({ level, size, className, children }: {

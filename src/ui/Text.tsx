@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { cn } from './cn'
 
-// Pengganti Text Astryx. Ukuran lewat type-* (skala Astryx: 14/20, naik ke 16/24 di layar sentuh < 1024 px), bukan text-body (15/22 berdasarkan lebar).
+// Text: teks isi. Ukuran lewat type-* (skala 14/20, naik ke 16/24 di layar sentuh < 1024 px), bukan text-body (15/22 berdasarkan lebar).
 export type TextType = 'supporting' | 'body' | 'large'
 const TYPE: Record<TextType, string> = { supporting: 'type-supporting', body: 'type-body', large: 'type-large' }
 

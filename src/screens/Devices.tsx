@@ -31,7 +31,7 @@ import { EmptyFigure } from '../components/EmptyFigure'
 // Detail membawa peta (maplibre): dimuat saat perangkat pertama dipilih, bukan bersama daftar
 const DeviceDetailPane = lazy(() => import('./DeviceDetail'))
 
-// Tautan untuk Button Astryx: tetap navigasi SPA, tanpa muat ulang halaman
+// Tautan untuk Button: tetap navigasi SPA, tanpa muat ulang halaman
 const SpaLink = (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} onClick={(e) => onLinkClick(e)} />
 
 const TYPE_LABEL: Record<string, string> = {

@@ -1,5 +1,5 @@
-// Rangka aplikasi: AppShell, TopNav, SideNav, SideNavSection, SideNavItem dan useSideNavCollapse (pengganti Astryx, ukuran diukur dari
-// Astryx 0.7.17). Di bawah lg (`mobile`) sidebar tidak dirender dan bilah atas jadi bilah ponsel: heading di kiri, endContent di kanan.
+// Rangka aplikasi: AppShell, TopNav, SideNav, SideNavSection, SideNavItem dan useSideNavCollapse (ukuran dikunci ke
+// nilai terukur tema lama). Di bawah lg (`mobile`) sidebar tidak dirender dan bilah atas jadi bilah ponsel: heading di kiri, endContent di kanan.
 import { createContext, useContext, useId, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Tooltip } from '../ui'
 import { cn } from '../ui/cn'

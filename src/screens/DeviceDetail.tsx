@@ -34,7 +34,7 @@ import { cn } from '../ui/cn'
 import { Button, EmptyState, IconButton, MetadataList, MetadataListItem, ProgressBar, SegmentedControl, SegmentedControlItem, Skeleton, StatusDot, Tab, TabList, Table } from '../ui'
 import './DeviceDetail.css'
 
-// Tautan untuk Button Astryx: tetap navigasi SPA dengan transisi tampilan
+// Tautan untuk Button: tetap navigasi SPA dengan transisi tampilan
 const SpaLink = (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} onClick={(e) => onLinkClick(e, { transition: true })} />
 
 const HEALTH_TONE: Record<Health, DeviceStatusTone> = {

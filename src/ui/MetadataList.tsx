@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { cn } from './cn'
 
-// Pengganti MetadataList Astryx: <dl> dua kolom (label | nilai). `label.width` = lebar kolom label (satu-satunya pemakaian: 9rem).
+// MetadataList: <dl> dua kolom (label | nilai). `label.width` = lebar kolom label (satu-satunya pemakaian: 9rem).
 export function MetadataList({ label, className, children }: {
   label?: { position?: 'start'; width?: string }
   className?: string

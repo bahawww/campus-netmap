@@ -4,15 +4,15 @@ import { cn } from './cn'
 import { FOCUS } from './control'
 import { Icon } from './Icon'
 
-// Pengganti Table Astryx (props yang dipakai app): data, idKey, columns, density, emptyState, plugins.sort.
+// Table (props yang dipakai app): data, idKey, columns, density, emptyState, plugins.sort.
 // <table> tata letak tetap (table-fixed) dengan <colgroup>: kolom pixel() lebar tetap, proportional() berbagi sisa lebar menurut bobot,
-// kolom tanpa width = proportional(1). Tanpa sticky header, zebra, atau sorot baris (Astryx pun tidak).
+// kolom tanpa width = proportional(1). Tanpa sticky header, zebra, atau sorot baris.
 
 export type TableColumnWidth =
   | { type: 'pixel'; value: number }
   | { type: 'proportional'; value: number; minWidth?: number }
 export const pixel = (value: number): TableColumnWidth => ({ type: 'pixel', value })
-// minWidth bawaan Astryx = 120 px per bobot (proportional(2) selebar >= 240); kolom tanpa width tidak punya minimum
+// minWidth bawaan = 120 px per bobot (proportional(2) selebar >= 240); kolom tanpa width tidak punya minimum
 export const proportional = (value: number, opts?: { minWidth?: number }): TableColumnWidth => ({ type: 'proportional', value, minWidth: opts?.minWidth ?? 120 * value })
 
 export interface TableColumn<T> {
@@ -88,7 +88,7 @@ export function Table<T, K extends string = string>({ data, idKey, columns, dens
   const sort = plugins?.sort
   const wrap = useRef<HTMLDivElement>(null)
   const [wrapW, setWrapW] = useState(0)
-  // Tepi yang masih bisa digulir (px pudar 32): pudar di tepi itu saja, seperti Astryx. null = muat tanpa gulir.
+  // Tepi yang masih bisa digulir (px pudar 32): pudar di tepi itu saja. null = muat tanpa gulir.
   const [fade, setFade] = useState<{ start: number; end: number } | null>(null)
   const measure = () => {
     const el = wrap.current

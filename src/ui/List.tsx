@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { cn } from './cn'
 import { FOCUS } from './control'
 
-// Pengganti List/ListItem Astryx. Satu-satunya pemakaian: hasDividers + edge="padded" (baris p-2, garis rambut antar baris, baris terakhir tanpa garis).
+// List/ListItem: daftar baris. Satu-satunya pemakaian: hasDividers + edge="padded" (baris p-2, garis rambut antar baris, baris terakhir tanpa garis).
 export function List({ hasDividers, edge, className, children }: {
   hasDividers?: boolean
   edge: 'padded'

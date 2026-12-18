@@ -1,4 +1,4 @@
-// Aturan isian akun. Sama dengan atribut HTML (required/minLength/maxLength/pattern) yang hilang saat pindah ke TextInput Astryx.
+// Aturan isian akun. Sama dengan atribut HTML (required/minLength/maxLength/pattern) yang tidak dipasang langsung oleh TextInput.
 export const PW_MIN = 8
 const USERNAME_RE = /^[A-Za-z0-9._-]{2,32}$/
 

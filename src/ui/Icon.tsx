@@ -1,7 +1,7 @@
 import type { ComponentType, SVGProps } from 'react'
 import { cn } from './cn'
 
-// Pengganti Icon Astryx: ikon Lucide dari src/icons.ts dengan ukuran tema (xsm 12, sm 16, md 20, lg 24) dan warna teks.
+// Icon: ikon Lucide dari src/icons.ts dengan ukuran tema (xsm 12, sm 16, md 20, lg 24) dan warna teks.
 export type IconSize = 'xsm' | 'sm' | 'md' | 'lg'
 const SIZE: Record<IconSize, string> = { xsm: 'size-3', sm: 'size-4', md: 'size-5', lg: 'size-6' }
 
