@@ -124,13 +124,48 @@ describe('Laporan: halaman kampus', () => {
     expect(within(card).getAllByText('Hari ini').length).toBeGreaterThan(0)
     expect(within(card).getAllByRole('img', { name: /^30 hari: 28 tanpa gangguan, 1 gangguan sebagian, 1 gedung mati/ }).length).toBeGreaterThan(0)
     const kpi = screen.getByRole('region', { name: 'Ringkasan SLA kampus' })
-    expect(within(kpi).getByText('1 dari 2 gedung')).toBeTruthy()
+    // Angka besar + satuan kecil (mockup): "1" + "/2 gedung"
+    expect(within(kpi).getByText('/2 gedung')).toBeTruthy()
+    expect(within(kpi).getByText('Di atas target 99,5%').textContent).toBe('Di atas target 99,5%')
     expect(within(kpi).getAllByText('Gedung A')).toHaveLength(2) // di bawah target dan gangguan terlama
     expect(within(kpi).getByText('Naik 1 dari 30 hari sebelumnya')).toBeTruthy()
     const ekspor = screen.getByRole('region', { name: 'Pusat ekspor' })
-    for (const [group, buttons] of [['SLA per gedung', ['CSV', 'Cetak']], ['Daftar perangkat', ['Excel']], ['Denah lantai', ['PDF']], ['Label QR perangkat', ['PDF']]] as const) {
+    for (const [group, buttons] of [['SLA per gedung', ['CSV', 'Excel']], ['Daftar perangkat', ['CSV', 'Excel']], ['Denah lantai', ['PDF']], ['Label QR perangkat', ['PDF']], ['Riwayat alarm', ['CSV']]] as const) {
       expect(within(within(ekspor).getByRole('group', { name: group })).getAllByRole('button').map((b) => b.textContent)).toEqual(buttons)
     }
     expect(screen.getByRole('region', { name: 'Kirim terjadwal' })).toBeTruthy()
+    // Durasi ringkas (mockup): 134 menit = "2 j 14 mnt"; gangguan terlama di pita KPI = "2 j 14" + satuan "mnt"
+    expect(within(card).getAllByText('2 j 14 mnt').length).toBeGreaterThan(0)
+    expect(within(kpi).getByText('2 j 14')).toBeTruthy()
+  })
+
+  it('aksi kepala di luar <header>: tinggi kepala sama dengan Pemantauan (sub-menu ponsel tidak melompat)', async () => {
+    useRoute.setState({ path: '/laporan', search: '' })
+    mockFetch({ '/api/sla': { body: REPORT }, '/api/report-schedule': { body: { freq: 'off', lastSent: null, telegram: true } } })
+    render(<Laporan />)
+    const header = screen.getByRole('heading', { level: 1, name: 'Laporan' }).closest('header')!
+    expect(header.querySelectorAll('button, [role="radiogroup"], [role="radio"]')).toHaveLength(0)
+    expect(screen.getAllByRole('button', { name: 'Cetak laporan' }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('radiogroup', { name: 'Periode laporan' }).length).toBe(3) // desktop (kanan judul), tablet dan ponsel (di bawah sub-menu); CSS menampilkan satu
+    await screen.findByRole('region', { name: 'SLA per gedung' })
+  })
+
+  it('Riwayat alarm CSV mengambil alarm semua status lalu mengunduh berkas', async () => {
+    useRoute.setState({ path: '/laporan', search: '' })
+    const calls = mockFetch({
+      '/api/sla': { body: REPORT },
+      '/api/report-schedule': { body: { freq: 'off', lastSent: null, telegram: true } },
+      '/api/alarms': { body: [{ id: 1, device: 'sw1', name: 'Switch 1', kind: 'down', opened: TO - 3_600_000, state: 'resolved', ack_by: 'bahar', ack_at: TO - 3_000_000, resolved_at: TO - 1_800_000, note: 'kabel', suppressed: 0, parent: null, escalations: 0 }] },
+    })
+    const created = jest.fn(() => 'blob:x')
+    stubGlobal('URL', Object.assign(URL, { createObjectURL: created, revokeObjectURL: () => {} }))
+    const click = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    render(<Laporan />)
+    const ekspor = screen.getByRole('region', { name: 'Pusat ekspor' })
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'Gedung A' }).length).toBeGreaterThan(0))
+    fireEvent.click(within(within(ekspor).getByRole('group', { name: 'Riwayat alarm' })).getByRole('button', { name: 'CSV' }))
+    await waitFor(() => expect(click).toHaveBeenCalled())
+    expect(calls.some((c) => c.url.startsWith('/api/alarms?state=open,ack,resolved'))).toBe(true)
+    expect(created).toHaveBeenCalled()
   })
 })

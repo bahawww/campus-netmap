@@ -56,13 +56,13 @@ export function DayAxis({ len, end, tz }: { len: number; end: number; tz?: strin
   )
 }
 
-// Legenda: warna + arti, satu baris yang membungkus
+// Legenda: kotak warna 10 px (bentuk sama dengan kotak hari, mockup) + arti, satu baris yang membungkus
 export function DayLegend({ className }: { className?: string }) {
   return (
     <ul aria-label="Arti kotak hari" className={cn('m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 text-caption text-muted', className)}>
       {KEYS.map((k) => (
         <li key={k} className="inline-flex items-center gap-2">
-          <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-chip', CELL[k])} />
+          <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-chip', CELL[k])} />
           {DAY_WORD[k]}
         </li>
       ))}

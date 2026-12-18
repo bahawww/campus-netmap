@@ -7,7 +7,8 @@ import { useMe } from '../collab'
 import { authed } from '../live'
 import { toast } from '../toast'
 import { dateTime } from '../format'
-import { Check, CheckCircle2, Send, X } from '../icons'
+import { Check, CheckCircle2, Plus, Send, X } from '../icons'
+import { CalendarDays } from 'lucide-react' // belum ada di src/icons.ts (milik agen ui)
 import { useMedia } from '../shell/phone'
 import { cn } from '../ui/cn'
 import { CAMPUS_TZ, SPAN, WHEN, nextSend, type ScheduleFreq } from './reportSchedule'
@@ -17,6 +18,7 @@ interface Schedule { freq: Freq; lastSent: number | null; telegram: boolean }
 
 const CONTENT = ['Uptime rata-rata kampus', 'Gedung di bawah target', 'Jumlah insiden']
 const fmtNext = (t: number) => dateTime(t, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: CAMPUS_TZ })
+const fmtNextShort = (t: number) => dateTime(t, { weekday: 'short', day: 'numeric', month: 'short', timeZone: CAMPUS_TZ })
 const fmtSent = (t: number) => dateTime(t, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: CAMPUS_TZ })
 
 export function ReportSchedule({ isOpen, onOpenChange }: { isOpen: boolean; onOpenChange: (v: boolean) => void }) {
@@ -56,33 +58,34 @@ export function ReportSchedule({ isOpen, onOpenChange }: { isOpen: boolean; onOp
   // Sakelar: mati = jeda langsung; nyala = pilih jadwal dulu di dialog
   const toggle = (on: boolean) => (on ? setOpen(true) : void save('off'))
 
-  const form = <ScheduleForm draft={draft} setDraft={setPicked} canEdit={canEdit} telegram={plan?.telegram ?? true} />
+  const form = <ScheduleForm draft={draft} setDraft={setPicked} canEdit={canEdit} telegram={plan?.telegram ?? true} fill={phone} />
   const next = <span className="text-caption text-muted tabular-nums">Berikutnya <span className="text-fg">{fmtNext(nextSend(draft, now))}</span></span>
-  const saveBtn = <Button variant="primary" size="md" label="Simpan jadwal" isLoading={busy} isDisabled={!canEdit} width={phone ? '100%' : undefined} onClick={() => void save(draft)} />
+  const saveBtn = <Button variant="primary" size={phone ? 'lg' : 'md'} label="Simpan jadwal" isLoading={busy} isDisabled={!canEdit} width={phone ? '100%' : undefined} onClick={() => void save(draft)} />
   const row = 'border-t border-hairline py-4 sm:px-6'
 
   return (
     <section id="kirim-terjadwal" aria-labelledby="kirim-terjadwal-judul" className="flex min-w-0 flex-col print:hidden">
       <Card padding={0} className="flex flex-col max-sm:rounded-none max-sm:bg-transparent max-sm:inset-ring-0">
-        <header className="flex items-start justify-between gap-3 pt-5 pb-4 sm:px-6">
+        <header className="flex items-start justify-between gap-3 pt-2 pb-4 sm:px-6 sm:pt-6">
           <div className="flex min-w-0 flex-col">
             <h2 id="kirim-terjadwal-judul" className="text-title font-title text-fg">Kirim terjadwal</h2>
             <p className="m-0 text-caption text-muted">Dikirim ke chat Telegram notifikasi, jam WIB.</p>
           </div>
-          <Button variant="secondary" size="sm" label="Ubah jadwal" aria-haspopup="dialog" onClick={() => setOpen(true)} />
+          {/* Server menyimpan satu jadwal: "Jadwal baru" (mockup) saat belum ada, "Ubah jadwal" saat sudah aktif */}
+          <Button variant="secondary" size="sm" label={active ? 'Ubah jadwal' : 'Jadwal baru'} aria-haspopup="dialog" icon={active ? undefined : <Plus aria-hidden="true" size={16} className="shrink-0" />} onClick={() => setOpen(true)} />
         </header>
 
-        <div className={cn('flex items-center gap-3', row)}>
-          <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-tile bg-background-muted text-muted"><Send size={16} /></span>
+        <div className={cn('flex items-center gap-4', row)}>
+          <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-inset bg-background-muted text-muted"><CalendarDays size={16} /></span>
           <div className="flex min-w-0 grow flex-col">
             <span className={cn('text-body font-title', active ? 'text-fg' : 'text-muted')}>Ringkasan SLA kampus</span>
             <span className="text-caption text-muted tabular-nums">{active ? `${WHEN[active]} · ${SPAN[active]} · Telegram` : failed ? 'Jadwal belum termuat' : 'Belum dijadwalkan'}</span>
           </div>
           <div className="flex shrink-0 flex-col items-end text-end max-sm:hidden">
-            <span className="text-caption text-muted">{active ? 'Berikutnya' : 'Status'}</span>
-            <span className="text-caption text-fg tabular-nums">{active ? fmtNext(nextSend(active, now)) : 'Dijeda'}</span>
+            <span className="text-hint text-muted">{active ? 'Berikutnya' : 'Status'}</span>
+            <span className="text-caption text-fg tabular-nums">{active ? fmtNextShort(nextSend(active, now)) : 'Dijeda'}</span>
           </div>
-          <Switch size="sm" label="Kirim ringkasan SLA terjadwal" isLabelHidden value={!!active} isDisabled={!canEdit || !plan || busy} onChange={toggle} />
+          <Switch size="md" label="Kirim ringkasan SLA terjadwal" isLabelHidden value={!!active} isDisabled={!canEdit || !plan || busy} onChange={toggle} />
         </div>
 
         {active && plan && !plan.telegram && (
@@ -133,7 +136,7 @@ function DialogHead({ onClose }: { onClose: () => void }) {
   return (
     <div className="flex items-start justify-between gap-3">
       <div className="flex min-w-0 flex-col">
-        <p className="m-0 text-title font-title text-fg">Kirim laporan terjadwal</p>
+        <p className="m-0 text-detail font-title text-fg max-sm:text-title">Kirim laporan terjadwal</p>
         <p className="m-0 text-caption text-muted">Ringkasan SLA kampus dikirim sebagai pesan ke chat Telegram notifikasi.</p>
       </div>
       <IconButton variant="ghost" size="sm" label="Tutup" icon={<X size={16} />} onClick={onClose} />
@@ -141,7 +144,7 @@ function DialogHead({ onClose }: { onClose: () => void }) {
   )
 }
 
-function ScheduleForm({ draft, setDraft, canEdit, telegram }: { draft: ScheduleFreq; setDraft: (v: ScheduleFreq) => void; canEdit: boolean; telegram: boolean }) {
+function ScheduleForm({ draft, setDraft, canEdit, telegram, fill }: { draft: ScheduleFreq; setDraft: (v: ScheduleFreq) => void; canEdit: boolean; telegram: boolean; fill: boolean }) {
   return (
     <>
       <div className="flex flex-col gap-2">
@@ -154,7 +157,7 @@ function ScheduleForm({ draft, setDraft, canEdit, telegram }: { draft: ScheduleF
       </div>
       <div className="flex flex-col gap-2">
         <p className="m-0 text-caption font-title text-fg">Jadwal</p>
-        <SegmentedControl size="md" label="Jadwal kirim" layout="fill" className="sm:w-64" value={draft} onChange={(v) => setDraft(v as ScheduleFreq)} isDisabled={!canEdit}>
+        <SegmentedControl size="md" label="Jadwal kirim" layout={fill ? 'fill' : 'hug'} className="self-start max-sm:self-stretch" value={draft} onChange={(v) => setDraft(v as ScheduleFreq)} isDisabled={!canEdit}>
           <SegmentedControlItem value="weekly" label="Mingguan" />
           <SegmentedControlItem value="monthly" label="Bulanan" />
         </SegmentedControl>
