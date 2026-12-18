@@ -1,5 +1,5 @@
 // Model halaman Perangkat: Terputus, pengelompokan, halaman, hitungan chip, validasi form tambah/ubah.
-import { buildRows, countByStatus, matchStatus, paginate, sortRows, typeSummary, validateDraft, type DeviceDraft, type DeviceRow } from '../src/screens/devicesModel'
+import { buildRows, countByStatus, cutNote, matchStatus, median, paginate, shortFloor, sortRows, typeSummary, validateDraft, type DeviceDraft, type DeviceRow } from '../src/screens/devicesModel'
 import type { Data } from '../src/dataStore'
 import type { DeviceProps } from '../src/types'
 
@@ -59,6 +59,18 @@ describe('devicesModel', () => {
     const p2 = paginate(sorted, 9, 3) // halaman di luar batas dipotong ke halaman terakhir
     expect(p2.page).toBe(2)
     expect([p2.from, p2.to]).toEqual([4, 5])
+  })
+
+  it('keterangan grup Terputus menyebut induk yang mati, lantai ringkas, median', () => {
+    const r = (type: string, parentName?: string) => ({ tone: 'cut' as const, type, parentName })
+    expect(cutNote([r('ap', 'Switch 3'), r('ap', 'Switch 1'), r('ap', 'Switch 3')])).toBe('AP di bawah Switch 1 dan Switch 3 yang mati')
+    expect(cutNote([r('ap', 'Switch 1'), r('switch', 'Router 1')])).toBe('Perangkat di bawah Router 1 dan Switch 1 yang mati')
+    expect(cutNote([r('ap', 'A'), r('ap', 'B'), r('ap', 'C')])).toBe('AP di bawah A, B dan C yang mati')
+    expect(cutNote([{ tone: 'up', type: 'ap' }])).toBe('')
+    expect(shortFloor('Lantai 2')).toBe('Lt 2')
+    expect(median([5, 1, 3])).toBe(3)
+    expect(median([1, 2, 3, 4])).toBe(2.5)
+    expect(median([])).toBeNull()
   })
 
   it('ringkasan jenis untuk subjudul', () => {

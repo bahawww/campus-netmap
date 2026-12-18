@@ -246,3 +246,27 @@ export function validateDraft(d: DeviceDraft, peers: readonly Peer[], selfId: st
   if (!d.building) e.building = 'Pilih gedung.'
   return e
 }
+
+/** "Lantai 1" jadi "Lt 1" untuk kolom sempit dan daftar ponsel. */
+export const shortFloor = (name: string) => name.replace(/^Lantai\s*/i, 'Lt ')
+
+/**
+ * Keterangan grup Terputus: "AP di bawah Switch 1 dan Switch 3 yang mati". Dihitung dari semua baris Terputus
+ * (bukan hanya halaman ini). Kosong bila tidak ada induk yang diketahui.
+ */
+export function cutNote(rows: readonly Pick<DeviceRow, 'tone' | 'type' | 'parentName'>[]): string {
+  const cut = rows.filter((r) => r.tone === 'cut')
+  const parents = [...new Set(cut.map((r) => r.parentName).filter((p): p is string => !!p))].sort((a, b) => a.localeCompare(b, 'id', { numeric: true }))
+  if (!parents.length) return ''
+  const what = cut.every((r) => r.type === 'ap') ? 'AP' : 'Perangkat'
+  const names = parents.length === 1 ? parents[0] : `${parents.slice(0, -1).join(', ')} dan ${parents[parents.length - 1]}`
+  return `${what} di bawah ${names} yang mati`
+}
+
+/** Median nilai (null bila kosong). */
+export function median(values: readonly number[]): number | null {
+  if (!values.length) return null
+  const s = [...values].sort((a, b) => a - b)
+  const m = s.length >> 1
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2
+}
