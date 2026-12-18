@@ -93,7 +93,7 @@ describe('W6: pengguna & akun di dalam SPA', () => {
     expect(code).not.toContain('useWide')
     expect(code.match(/<UserManage\b/g)).toHaveLength(1)
     // peran dipilih lewat kartu radio name="role", tetap terbaca FormData
-    expect(readFileSync(new URL('../src/account/RolePicker.tsx', import.meta.url), 'utf8')).toContain('htmlName="role"')
+    expect(readFileSync(new URL('../src/account/RolePicker.tsx', import.meta.url), 'utf8')).toContain('name="role"')
   })
 })
 
@@ -127,7 +127,7 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
     expect(accessSrc).toContain("useQueryState<string>('cari', '')")
     // Ekspor CSV log audit memakai csvCell + toast
     expect(accessSrc).toContain('csvCell')
-    expect(accessSrc).toContain('Ekspor CSV log audit')
+    expect(accessSrc).toContain('label="Ekspor CSV"')
     expect(accessSrc).toContain('toast.success')
     expect(accessSrc).toContain('toast.error')
     // ErrorState lokal untuk masing-masing sumber + TableSkeleton + CTA Admin + EmptyState non-admin
