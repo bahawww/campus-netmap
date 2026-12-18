@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import * as stylex from '@stylexjs/stylex'
+import * as stylex from '@stylexjs/stylex' // transisi Fase 4: hapus xstyle
 import { withClass } from '../styles/ui'
 
-// Isi tab untuk Astryx TabList: panelId Tab harus sama dengan `${idPrefix}-panel-${id}`
+// Isi tab untuk TabList (src/ui): panelId Tab harus sama dengan `${idPrefix}-panel-${id}`
 export function TabPanel<T extends string>({
   id,
   value,
@@ -15,7 +15,7 @@ export function TabPanel<T extends string>({
   value: T | null
   idPrefix?: string
   className?: string
-  xstyle?: stylex.StyleXStyles
+  xstyle?: stylex.StyleXStyles // transisi Fase 4: hapus xstyle
   children: ReactNode
 }) {
   if (id !== value) return null

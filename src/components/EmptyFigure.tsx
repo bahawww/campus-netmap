@@ -1,5 +1,5 @@
 import { lazy, Suspense, type CSSProperties } from 'react'
-import * as stylex from '@stylexjs/stylex'
+import { cn } from '../ui/cn'
 
 // Lazy: figur Hairline tidak ikut bundle awal. Kotak fallback berukuran sama supaya tata letak tidak lompat.
 const FIGURES = {
@@ -32,21 +32,12 @@ export type FigureName = keyof typeof FIGURES
 // wideOnly: sembunyi di layar < 700px, untuk panel yang jadi lembar bawah pendek di ponsel (figur mendorong teks ke luar pandangan).
 export function EmptyFigure({ name, label, page = false, surface, wideOnly = false }: { name: FigureName; label: string; page?: boolean; surface?: string; wideOnly?: boolean }) {
   const Figure = FIGURES[name]
-  const box = stylex.props(s.box, page ? s.page : s.panel, wideOnly && s.wideOnly)
   const style = surface ? ({ '--hairline-plate': surface } as CSSProperties) : undefined
   return (
-    <div role="img" aria-label={label} {...box} style={{ ...box.style, ...style }}>
-      <Suspense fallback={<div aria-hidden="true" {...stylex.props(s.full)} />}>
-        <Figure {...stylex.props(s.full)} />
+    <div role="img" aria-label={label} className={cn('mx-auto aspect-5/4 max-w-full', page ? 'w-50' : 'w-40', wideOnly && 'phone:hidden')} style={style}>
+      <Suspense fallback={<div aria-hidden="true" className="w-full h-full" />}>
+        <Figure className="w-full h-full" />
       </Suspense>
     </div>
   )
 }
-
-const s = stylex.create({
-  box: { marginInline: 'auto', aspectRatio: '5 / 4', maxWidth: '100%' },
-  page: { width: '12.5rem' },
-  panel: { width: '10rem' },
-  full: { width: '100%', height: '100%' },
-  wideOnly: { display: { default: null, '@media (width < 700px)': 'none' } },
-})

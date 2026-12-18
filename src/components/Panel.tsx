@@ -1,12 +1,11 @@
 // Panel Astryx untuk Ringkasan dan Pemantauan: judul, subjudul, meta kecil, dan footer dalam satu bentuk.
 // Juga status berupa titik + teks (bukan pill merah berulang) dan tautan router yang tetap memakai gaya Button.
 import { forwardRef, useId, type AnchorHTMLAttributes, type ReactNode } from 'react'
-import { Card } from '@astryxdesign/core/Card'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
+import { Card, StatusDot } from '../ui'
 import { onLinkClick } from '../router'
-import * as stylex from '@stylexjs/stylex'
-import { c } from '../styles/app.stylex'
-import { t, fw, withClass } from '../styles/ui'
+import * as stylex from '@stylexjs/stylex' // transisi Fase 4: hapus xstyle
+import { withClass } from '../styles/ui'
+import { cn } from '../ui/cn'
 
 export type Tone = 'up' | 'warning' | 'down' | 'unknown' | 'neutral'
 const DOT: Record<Tone, 'success' | 'warning' | 'error' | 'neutral'> = {
@@ -20,9 +19,9 @@ const DOT: Record<Tone, 'success' | 'warning' | 'error' | 'neutral'> = {
 // Titik status + teks; warna hanya di titik, teks tetap netral agar baris tidak berteriak
 export function StatusText({ tone, label }: { tone: Tone; label: string }) {
   return (
-    <span {...stylex.props(s.status)}>
+    <span className="inline-flex min-w-0 shrink-0 items-center gap-2">
       <StatusDot variant={DOT[tone]} label={label} />
-      <span aria-hidden="true" {...stylex.props(t.caption, s.muted)}>{label}</span>
+      <span aria-hidden="true" className="text-caption text-muted">{label}</span>
     </span>
   )
 }
@@ -54,7 +53,7 @@ export function Panel({
   meta?: ReactNode
   footer?: ReactNode
   className?: string
-  xstyle?: stylex.StyleXStyles
+  xstyle?: stylex.StyleXStyles // transisi Fase 4: hapus xstyle
   children: ReactNode
   id?: string
   as?: 'div' | 'section'
@@ -62,44 +61,22 @@ export function Panel({
 }) {
   const titleId = useId()
   return (
-    <As id={id} aria-labelledby={As === 'section' ? titleId : undefined} {...withClass(className, stylex.props(container && s.container, s.root, xstyle))}>
-      <Card padding={4} xstyle={s.fill}>
-        <div {...stylex.props(s.stack)}>
-          <div {...stylex.props(s.head)}>
-            <div {...stylex.props(s.titles)}>
-              <h2 id={titleId} {...stylex.props(t.title, fw.title, s.fg)}>{title}</h2>
+    <As id={id} aria-labelledby={As === 'section' ? titleId : undefined} {...withClass(cn(container && '@container', 'flex min-w-0 flex-col', className), stylex.props(xstyle))}>
+      <Card padding={4} className="flex flex-col grow">
+        <div className="flex flex-col grow gap-3">
+          <div className="flex flex-col gap-2 @md:flex-row @md:items-start @md:justify-between @md:gap-3">
+            <div className="flex min-w-0 flex-col">
+              <h2 id={titleId} className="text-title font-title text-fg">{title}</h2>
               {subtitle && (
-                <p {...stylex.props(s.clamp2, t.caption, s.muted)} title={typeof subtitle === 'string' ? subtitle : undefined}>{subtitle}</p>
+                <p className="line-clamp-2 text-caption text-muted" title={typeof subtitle === 'string' ? subtitle : undefined}>{subtitle}</p>
               )}
             </div>
-            {meta && <div {...stylex.props(s.meta)}>{meta}</div>}
+            {meta && <div className="flex shrink-0 flex-wrap items-center gap-2">{meta}</div>}
           </div>
           {children}
-          {footer && <div {...withClass('nm-panel-foot', stylex.props(s.footer))}>{footer}</div>}
+          {footer && <div className="nm-panel-foot rule-t mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3">{footer}</div>}
         </div>
       </Card>
     </As>
   )
 }
-
-const s = stylex.create({
-  status: { display: 'inline-flex', minWidth: 0, flexShrink: 0, alignItems: 'center', gap: '0.5rem' },
-  container: { containerType: 'inline-size' },
-  root: { display: 'flex', minWidth: 0, flexDirection: 'column' },
-  // Kartu mengisi tinggi baris grid (bayangan + radius di pembungkus); footer menempel ke dasar kartu
-  fill: { display: 'flex', flexDirection: 'column', flexGrow: 1 },
-  stack: { display: 'flex', flexDirection: 'column', flexGrow: 1, gap: '0.75rem' },
-  head: {
-    display: 'flex',
-    flexDirection: { default: 'column', '@container (width >= 28rem)': 'row' },
-    alignItems: { default: null, '@container (width >= 28rem)': 'flex-start' },
-    justifyContent: { default: null, '@container (width >= 28rem)': 'space-between' },
-    gap: { default: '0.5rem', '@container (width >= 28rem)': '0.75rem' },
-  },
-  titles: { display: 'flex', minWidth: 0, flexDirection: 'column' },
-  fg: { color: c.fg },
-  muted: { color: c.muted },
-  clamp2: { WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', display: '-webkit-box', overflow: 'hidden' },
-  meta: { display: 'flex', flexShrink: 0, flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
-  footer: { marginTop: 'auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.25rem', paddingTop: '0.75rem', borderTopWidth: 'var(--rule-w)', borderTopStyle: 'solid', borderTopColor: 'var(--rule-color)' },
-})

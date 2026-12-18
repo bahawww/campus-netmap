@@ -20,7 +20,9 @@ describe('shell menyatu', () => {
     expect(block(read('src/components/SplitPane.tsx'), 'band')).not.toMatch(/backgroundColor:\s*c\.bg/)
   })
   it('bilah alat halaman penuh tidak berwarna latar halaman (pita hitam di twin)', () => {
-    expect(block(read('src/shell/Shell.tsx'), 'topRowBleed')).not.toMatch(/--color-bg/)
+    const row = /data-toprow className=\{cn\([^\n]*\)\}/.exec(read('src/shell/Shell.tsx'))?.[0] ?? ''
+    expect(row).toContain('bg-bar')
+    expect(row).not.toMatch(/\bbg-bg\b/)
   })
   it('avatar tanpa cincin aksen', () => {
     expect(read('src/shell/Shell.tsx')).not.toMatch(/0 0 0 2px var\(--color-accent\)/)

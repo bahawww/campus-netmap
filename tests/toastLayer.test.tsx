@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-// dihapus di Fase 4, pengganti: tests/ui/ (Toast src/ui)
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Toaster menerjemahkan store ke useToast Astryx: tiap toast dibuka sekali, ditutup saat dibuang dari store
+// Toaster menerjemahkan store ke useToast (src/ui): tiap toast dibuka sekali, ditutup saat dibuang dari store
 const shown: { opts: Record<string, any>; close: ReturnType<typeof vi.fn> }[] = []
-vi.mock('@astryxdesign/core/Toast', () => ({
+vi.mock('../src/ui/Toast', async (orig) => ({
+  ...(await orig<typeof import('../src/ui/Toast')>()),
   useToast: () => (opts: Record<string, any>) => {
     const close = vi.fn()
     shown.push({ opts, close })
@@ -15,7 +15,7 @@ vi.mock('@astryxdesign/core/Toast', () => ({
 
 const { Toaster, toast, useToastStore } = await import('../src/toast')
 
-describe('Toaster di atas useToast Astryx', () => {
+describe('Toaster di atas useToast (src/ui)', () => {
   beforeEach(() => { shown.length = 0; useToastStore.setState({ items: [] }) })
   afterEach(cleanup)
 
@@ -44,7 +44,7 @@ describe('Toaster di atas useToast Astryx', () => {
     expect(shown[0].opts.endContent.props.label).toBe('Urungkan')
   })
 
-  it('dismiss(id) dari store menutup toast Astryx-nya; onHide membuang dari store', () => {
+  it('dismiss(id) dari store menutup toast-nya; onHide membuang dari store', () => {
     render(<Toaster />)
     let id = 0
     act(() => { id = toast.success('tersimpan') })

@@ -3,7 +3,7 @@
 // tests/devUiRegistry.test.ts gagal bila ada ekspor nilai di src/ui/index.ts yang tidak disebut `covers`.
 import type { ReactNode } from 'react'
 import { Stateful } from './Stateful'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Plus, Search, Wifi, Server, Router, Building2, Trash } from '../../../src/icons'
 import {
   Avatar, Badge, BottomSheet, BreadcrumbItem, Breadcrumbs, Button, Card, CheckboxInput, CommandPalette, CommandPaletteFooter, CommandPaletteInput,
@@ -64,6 +64,13 @@ function DeviceTable({ density }: { density: 'default' | 'compact' }) {
   const dir = sort[0]?.direction === 'descending' ? -1 : 1
   const data = [...ROWS].sort((a, b) => a[key].localeCompare(b[key]) * dir)
   return <div className="w-96"><Table<Row> data={data} idKey="id" columns={COLUMNS} density={density} plugins={{ sort: plugin }} /></div>
+}
+
+/** Timestamp memakai zona waktu browser: di SSR (UTC) teksnya beda dari klien (Asia/Jakarta), jadi hanya dirender setelah mount. */
+function ClientOnly({ children }: { children: ReactNode }) {
+  const [on, set] = useState(false)
+  useEffect(() => set(true), [])
+  return on ? <>{children}</> : null
 }
 
 /** Pemicu + keadaan buka untuk overlay terkendali. */
@@ -255,8 +262,8 @@ export const REGISTRY: Entry[] = [
     name: 'Timestamp',
     covers: ['Timestamp', 'formatRelative'],
     cells: [
-      { label: `relatif (${formatRelative(0, 90_000)})`, node: <Timestamp value="2026-12-01T08:00:00Z" /> },
-      { label: 'tanggal-waktu', node: <Timestamp value="2026-12-01T08:00:00Z" format="date_time" /> },
+      { label: `relatif (${formatRelative(0, 90_000)})`, node: <ClientOnly><Timestamp value="2026-12-01T08:00:00Z" /></ClientOnly> },
+      { label: 'tanggal-waktu', node: <ClientOnly><Timestamp value="2026-12-01T08:00:00Z" format="date_time" /></ClientOnly> },
     ],
   },
   {

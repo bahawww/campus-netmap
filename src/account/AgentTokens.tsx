@@ -1,13 +1,11 @@
 // Akun saya → Token akses agen: buat dan cabut token pribadi untuk agen (mis. Claude) yang membaca/menyunting peta lewat MCP (/mcp, lihat docs/mcp.md).
 // Token mentah hanya tampil sekali setelah dibuat; server hanya menyimpan hash-nya.
 import { useCallback, useEffect, useState } from 'react'
-import { Badge, Button, CheckboxInput, Selector, TextInput } from '../ui'
-import { Notice } from '../components/Notice'
+import { Badge, Button, CheckboxInput, Notice, Selector, TextInput } from '../ui'
 import { Copy } from '../icons'
 import { authed } from '../live'
 import { toast } from '../toast'
 import { dateTime } from '../format'
-import { cn } from '../ui/cn'
 
 interface Token { id: number; name: string; prefix: string; scope: 'read' | 'write'; created: number; expires: number | null; last_used: number | null }
 const DAYS = [{ value: '30', label: '30 hari' }, { value: '90', label: '90 hari' }, { value: '365', label: '1 tahun' }, { value: 'none', label: 'Tanpa batas' }]
@@ -80,7 +78,7 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
             {list === null ? 'Memuat token…' : list.length ? `${list.length} token aktif${used ? `, terakhir dipakai ${date(used.last_used!)} oleh ${used.name}` : ''}.` : 'Untuk aplikasi atau asisten otomatis yang membaca atau mengubah peta atas nama Anda.'}
           </span>
         </span>
-        <Button size="sm" variant="secondary" label={open ? 'Tutup' : 'Kelola'} aria-expanded={open} onClick={() => setOpen((v) => !v)} />
+        <Button size="sm" variant="secondary" label={open ? 'Tutup' : 'Kelola'} className="coarse:min-h-11" aria-expanded={open} onClick={() => setOpen((v) => !v)} />
       </div>
       {open && <>
       {fresh && (
@@ -88,12 +86,12 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
           status="success"
           title={`Token ${fresh.name} dibuat. Salin sekarang: token ini tidak akan ditampilkan lagi.`}
           description={<code className="min-w-0 break-all rounded-chip border border-hairline bg-surface px-2 py-1 font-mono text-fg text-caption">{fresh.token}</code>}
-          action={<Button size="sm" variant="secondary" label="Salin" icon={<Copy aria-hidden="true" size={16} />} onClick={() => void copy(fresh.token)} />}
+          action={<Button size="sm" variant="secondary" label="Salin" className="coarse:min-h-11" icon={<Copy aria-hidden="true" />} onClick={() => void copy(fresh.token)} />}
         />
       )}
 
       {list && list.length > 0 && (
-        <ul className={cn('nm-divide-rule', 'flex flex-col')}>
+        <ul className="nm-divide-rule flex flex-col">
           {list.map((tk) => (
             <li key={tk.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
               <span className="flex min-w-0 grow shrink basis-64 flex-col gap-1">
@@ -107,11 +105,11 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
               </span>
               {confirm === tk.id ? (
                 <span role="group" aria-label={`Cabut token ${tk.name}?`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setConfirm(null) } }} className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="destructive" label="Yakin cabut?" onClick={() => void revoke(tk)} />
-                  <Button size="sm" variant="ghost" label="Batal" onClick={() => setConfirm(null)} />
+                  <Button size="sm" variant="destructive" label="Yakin cabut?" className="coarse:min-h-11" onClick={() => void revoke(tk)} />
+                  <Button size="sm" variant="ghost" label="Batal" className="coarse:min-h-11" onClick={() => setConfirm(null)} />
                 </span>
               ) : (
-                <Button size="sm" variant="secondary" label="Cabut" onClick={() => void revoke(tk)} />
+                <Button size="sm" variant="secondary" label="Cabut" className="coarse:min-h-11" onClick={() => void revoke(tk)} />
               )}
             </li>
           ))}
@@ -124,7 +122,7 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
         <span className="basis-full min-w-0 sm:basis-60"><TextInput size="sm" label="Nama token" placeholder="mis. Asisten di laptop" value={name} onChange={setName} onEnter={() => void create()} width="100%" status={nameErr ? { type: 'error', message: nameErr } : undefined} /></span>
         <Selector size="sm" label="Masa berlaku" variant="input" width={140} value={days} onChange={(v) => setDays(String(v))} options={DAYS} />
         {/* Sekunder: aksi utama halaman Akun tetap satu (form ganti kata sandi bisa terbuka bersamaan) */}
-        <Button size="sm" variant="secondary" label="Buat token" isDisabled={!name.trim() || !!nameErr || busy} onClick={() => void create()} />
+        <Button size="sm" variant="secondary" label="Buat token" className="coarse:min-h-11" isDisabled={!name.trim() || !!nameErr || busy} onClick={() => void create()} />
       </span>
       {viewer
         ? <p className="text-caption text-muted">Peran viewer: token hanya bisa membaca peta.</p>
