@@ -17,16 +17,21 @@ export const MAP_H = 'h-48 sm:h-72 lg:h-88'
 
 export type Tone = 'down' | 'warn' | 'up' | 'neutral'
 const DOT: Record<Tone, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', neutral: 'neutral' }
-// Teks catatan berwarna hanya bila pemanggil memintanya (noteTone); titik status tetap di depan catatan
-const NOTE_TEXT: Record<Tone, string> = { down: 'text-error', warn: 'text-warning', up: 'text-muted', neutral: 'text-muted' }
+// Teks catatan berwarna hanya bila pemanggil memintanya (noteTone); titik status tetap di depan catatan.
+// Pita 2x2 (ponsel, mockup 390): tanpa titik/ikon, warna pindah ke teks, jadi 'up' = teks hijau.
+const NOTE_TEXT: Record<Tone, string> = { down: 'text-error', warn: 'text-warning', up: 'text-muted @max-3xl:text-success', neutral: 'text-muted' }
 
 export interface Kpi {
   id: string
   label: string
+  /** Label pendek di pita 2x2 ponsel ("Online"); bawaan = label. */
+  short?: string
   value: string | number
   /** Satuan kecil di belakang angka ("/64", "%", "ms"); ikut tabular. */
   unit?: string
   note?: ReactNode
+  /** Catatan pendek di pita 2x2 ponsel ("Di atas SLA"); bawaan = note. */
+  shortNote?: ReactNode
   /** Titik status di depan catatan (dulu di depan label). */
   tone?: Tone
   /** Warna teks catatan. 'up' = ikon centang hijau dengan teks abu, bukan titik. */
@@ -62,24 +67,43 @@ export function KpiTiles({ items, label }: { items: readonly Kpi[]; label: strin
               it.id === wideSpan && '@3xl:col-span-full',
             )}
           >
-            <div className="text-caption min-w-0 text-muted">{it.label}</div>
-            <div className="flex min-w-0 items-baseline gap-1 text-fg">
+            <div className="text-caption min-w-0 text-muted"><Narrow wide={it.label} narrow={it.short} /></div>
+            {/* Angka 40/44 (ponsel 32/36) dengan satuan 16 abu yang menempel (mockup: "62/64", "4,8ms") */}
+            <div className="flex min-w-0 items-baseline gap-0.5 text-fg">
               <span className="text-value font-title tabular-nums slashed-zero wrap-anywhere"><Ticker value={it.value} /></span>
-              {it.unit && <span className="text-body text-muted tabular-nums slashed-zero">{it.unit}</span>}
+              {it.unit && <span className="text-title text-muted tabular-nums slashed-zero">{it.unit}</span>}
             </div>
             {it.note && (
-              <div className={cn('text-caption flex min-w-0 items-center gap-2 wrap-break-word tabular-nums slashed-zero', NOTE_TEXT[it.noteTone ?? 'neutral'])}>
-                {it.noteTone === 'up'
-                  ? <CheckCircle2 aria-hidden="true" size={16} className="shrink-0 text-success" />
-                  : it.tone && it.tone !== 'neutral' && <StatusDot variant={DOT[it.tone]} label={it.label} />}
-                <span className="min-w-0">{it.note}</span>
+              <div className={cn('text-caption flex min-w-0 items-start gap-2 wrap-break-word tabular-nums slashed-zero', NOTE_TEXT[it.noteTone ?? 'neutral'])}>
+                {/* Titik/ikon setinggi baris pertama catatan (catatan 2 baris tetap rata atas). Di pita 2x2 hilang bila warnanya
+                    sudah pindah ke teks (noteTone); tanpa noteTone titik tetap tampil supaya status tidak hilang */}
+                {(it.noteTone === 'up' || (it.tone && it.tone !== 'neutral')) && (
+                  <span className={cn('flex h-5 shrink-0 items-center', it.noteTone && it.noteTone !== 'neutral' && '@max-3xl:hidden')}>
+                    {it.noteTone === 'up'
+                      ? <CheckCircle2 aria-hidden="true" size={16} className="shrink-0 text-success" />
+                      : <StatusDot variant={DOT[it.tone ?? 'neutral']} label={it.label} />}
+                  </span>
+                )}
+                <span className="min-w-0"><Narrow wide={it.note} narrow={it.shortNote} /></span>
               </div>
             )}
-            {it.bar && <ProgressBar value={it.bar.value} variant={it.bar.tone ?? 'neutral'} label={it.bar.label} isLabelHidden className="mt-3" />}
+            {/* Batang utilisasi: isi tinta di jalur muted (mockup Uplink); peringatan/galat tetap berwarna status */}
+            {it.bar && <ProgressBar value={it.bar.value} variant={!it.bar.tone || it.bar.tone === 'neutral' ? 'accent' : it.bar.tone} label={it.bar.label} isLabelHidden className="mt-3" />}
           </div>
         ))}
       </section>
     </div>
+  )
+}
+
+// Teks dua versi: versi pendek hanya di pita 2x2 (@max-3xl), versi panjang di pita lebar. Tanpa versi pendek = satu teks.
+function Narrow({ wide, narrow }: { wide: ReactNode; narrow?: ReactNode }) {
+  if (narrow === undefined) return <>{wide}</>
+  return (
+    <>
+      <span className="@max-3xl:hidden">{wide}</span>
+      <span className="@3xl:hidden">{narrow}</span>
+    </>
   )
 }
 

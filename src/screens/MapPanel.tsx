@@ -24,6 +24,8 @@ import { EmptyFigure } from '../components/EmptyFigure'
 import { EmptyState, Skeleton, Button, StatusDot } from '../ui'
 import { ArrowRight } from '../icons'
 import { num } from '../format'
+import { useAlarms } from '../alarms'
+import { ago, nounOf, useRootAlarms } from './attentionUtil'
 
 const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
 // Penanda daftar = token yang nilainya sama dengan warna isi gedung di peta (mapPalette.bld)
@@ -37,11 +39,21 @@ const CHIP: Record<BState, string> = {
   empty: 'border-hairline bg-surface hover:bg-surface-2',
 }
 const CHIP_NAME: Record<BState, string> = { down: 'text-error', warn: 'text-warning', up: 'text-fg', unknown: 'text-muted', empty: 'text-muted' }
+// Legenda kepala kartu: Normal = titik abu seperti isi gedung normal di peta (mockup), Peringatan/Kritis = warna status
+const LEGEND_DOT = { up: 'neutral', warn: 'warning', down: 'error' } as const
+// Callout perangkat (mockup 1440): hanya di kotak peta yang cukup lebar, paling banyak 4, terburuk dulu (urutan Perlu tindakan)
+const MAX_CALLOUTS = 4
+const CALLOUT_MIN_W = 480
+type Callout = { id: string; bld: string; down: boolean; title: string; meta: string }
+const sameBoxes = (a: ReadonlyMap<string, LabelBox>, b: ReadonlyMap<string, LabelBox>) =>
+  a.size === b.size && [...b].every(([id, q]) => { const p = a.get(id); return !!p && p.x0 === q.x0 && p.y0 === q.y0 })
 // "7/8 online" = merespons dari semua perangkat gedung; tanpa data pantau ditulis apa adanya
 const chipCount = (b: Pick<BuildingStatus, 'total' | 'monitored' | 'down'>) =>
   !b.total ? 'Kosong' : !b.monitored ? 'Tanpa data' : `${num(b.monitored - b.down)}/${num(b.total)} online`
 // Legenda memakai kosakata alarm (Kritis) seperti mockup; chip tetap memakai STATE_LABEL
 const LEGEND_LABEL = { up: STATE_LABEL.up, warn: STATE_LABEL.warn, down: 'Kritis' } as const
+// Nama gedung di peta: mati merah, peringatan oranye, lainnya teks utama (mockup)
+const LABEL_NAME: Record<BState, string> = { down: 'text-error', warn: 'text-warning', up: 'text-fg', unknown: 'text-fg', empty: 'text-muted' }
 const LINK = 'inline-flex items-center gap-1 rounded-chip text-secondary text-accent no-underline hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 const PAD = 28
 // Kampus memanjang utara-selatan di kotak yang lebar: putar 90° agar gedung tidak mengecil (lebar dikoreksi cos lintang)
@@ -82,6 +94,11 @@ export default function MapPanel({ className }: { className?: string }) {
   // Garis penunjuk callout (piksel kotak peta) untuk label yang ditaruh jauh dari gedungnya
   const [leaders, setLeaders] = useState<readonly (Leader & { id: string })[]>([])
   const [showEmpty, setShowEmpty] = useState(false)
+  // Titik status di pojok kanan atas denah gedung bermasalah (piksel kotak peta), dan kotak callout perangkat yang sudah ditempatkan
+  const [corners, setCorners] = useState<readonly { id: string; down: boolean; x: number; y: number }[]>([])
+  const [calloutAt, setCalloutAt] = useState<ReadonlyMap<string, LabelBox>>(new globalThis.Map())
+  const alarmsAt = useAlarms((s) => s.at)
+  const { root, kids } = useRootAlarms()
 
   const byId = useMemo(() => new globalThis.Map((ov?.buildings ?? []).map((b) => [b.id, b])), [ov])
   // Daftar gedung: terburuk dulu (lalu isu terbanyak, lalu nama); gedung kosong (tanpa perangkat) dilipat di balik satu tombol
@@ -89,6 +106,30 @@ export default function MapPanel({ className }: { className?: string }) {
   const listed = useMemo(() => [...(ov?.buildings ?? [])].sort((a, b) => RANK[a.state] - RANK[b.state] || b.issues - a.issues || a.name.localeCompare(b.name, 'id')), [ov])
   const emptyCount = listed.filter((b) => b.state === 'empty').length
   const firstEmpty = listed.length - emptyCount
+  // Callout perangkat: baris teratas Perlu tindakan yang gedungnya ada di peta; "SB · 4 AP terdampak · 38 mnt"
+  const callouts = useMemo<Callout[]>(() => {
+    if (!data || !ov) return []
+    const dev = new globalThis.Map(data.devices.features.map((f) => [f.properties.id, f.properties]))
+    const blds = new Set(data.buildings.map((b) => b.id))
+    return ov.attention
+      .filter((a) => blds.has(dev.get(a.id)?.building ?? ''))
+      .slice(0, MAX_CALLOUTS)
+      .map((a) => {
+        const al = root.get(a.id)
+        const affected = al ? kids.get(al.id) ?? [] : []
+        return {
+          id: a.id,
+          bld: dev.get(a.id)?.building ?? '',
+          down: a.level === 'down',
+          title: `${a.name} ${a.detail.toLowerCase()}`,
+          meta: [
+            a.building,
+            affected.length ? `${num(affected.length)} ${nounOf(affected.map((x) => dev.get(x.device)?.type))} terdampak` : null,
+            al && alarmsAt ? ago(al.opened, alarmsAt) : null,
+          ].filter(Boolean).join(' · '),
+        }
+      })
+  }, [data, ov, root, kids, alarmsAt])
   const bounds = useMemo(() => {
     const pts = (data?.buildings ?? []).flatMap((b) => b.outline)
     if (!pts.length) return null
@@ -152,11 +193,43 @@ export default function MapPanel({ className }: { className?: string }) {
       put(i, c.box)
       lines.push({ id: data.buildings[i].id, from: c.from, via: c.via, to: c.to })
     }
+    // Titik pojok: titik denah paling kanan atas (x - y terbesar) pada gedung mati/peringatan
+    const bIdx = new globalThis.Map(data.buildings.map((b, i) => [b.id, i]))
+    const dots = data.buildings.flatMap((b, i) => {
+      const st = byId.get(b.id)?.state
+      if (st !== 'down' && st !== 'warn') return []
+      const [x, y] = blds[i][0].reduce((m, p) => (p[0] - p[1] > m[0] - m[1] ? p : m))
+      return [{ id: b.id, down: st === 'down', x: Math.round(x), y: Math.round(y) }]
+    })
+    setCorners((prev) => (JSON.stringify(prev) === JSON.stringify(dots) ? prev : dots))
+    // Callout perangkat: setelah semua label gedung, ditempatkan seperti callout label (tidak menimpa gedung, label, atau garis lain)
+    const placed = new globalThis.Map<string, LabelBox>()
+    if (box.width >= CALLOUT_MIN_W) {
+      for (const c of callouts) {
+        const i = bIdx.get(c.bld)
+        const el = boxRef.current?.querySelector(`[data-callout="${CSS.escape(c.id)}"]`)
+        if (i === undefined || !el) continue
+        const r = el.getBoundingClientRect()
+        const spot = calloutSpot(blds, i, r.width, r.height, { w: box.width, h: box.height }, taken, lines)
+        if (!spot) continue
+        taken.push(spot.box)
+        placed.set(c.id, spot.box)
+        lines.push({ id: `callout:${c.id}`, from: spot.from, via: spot.via, to: spot.to })
+      }
+    }
+    setCalloutAt((prev) => (sameBoxes(prev, placed) ? prev : placed))
     setLabelOffsets((prev) => (prev.size === next.size && [...next].every(([id, [x, y]]) => prev.get(id)?.[0] === x && prev.get(id)?.[1] === y) ? prev : next))
     const rnd = (p: [number, number]) => p.map(Math.round) as [number, number]
     const snapped = lines.map((l) => ({ id: l.id, from: rnd(l.from), via: l.via && rnd(l.via), to: rnd(l.to) }))
     setLeaders((prev) => (JSON.stringify(prev) === JSON.stringify(snapped) ? prev : snapped))
   }
+
+  // Status atau callout berubah tanpa peta bergerak (poll alarm): tempatkan ulang setelah DOM label/callout baru dirender
+  useEffect(() => {
+    const id = requestAnimationFrame(() => placeLabels())
+    return () => cancelAnimationFrame(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- placeLabels membaca ref dan state terbaru; pemicu = data status
+  }, [callouts, byId])
 
   const onMove = (e: MapLayerMouseEvent) => {
     const id = e.features?.[0]?.properties?.id as string | undefined
@@ -185,7 +258,7 @@ export default function MapPanel({ className }: { className?: string }) {
             <ul aria-label="Legenda status gedung" className="hidden items-center gap-4 text-caption text-muted tabular-nums @xl:flex">
               {legend.map(({ st, n }) => (
                 <li key={st} className="flex items-center gap-2">
-                  <StatusDot variant={DOT[st]} label={`${LEGEND_LABEL[st]}: ${num(n)} gedung`} />
+                  <StatusDot variant={LEGEND_DOT[st]} label={`${LEGEND_LABEL[st]}: ${num(n)} gedung`} />
                   <span aria-hidden="true">{LEGEND_LABEL[st]} {num(n)}</span>
                 </li>
               ))}
@@ -262,13 +335,18 @@ export default function MapPanel({ className }: { className?: string }) {
               {/* Label tersembunyi tetap dirender (invisible) agar kotaknya bisa diukur ulang tiap peta diam */}
               {data.buildings.map((b) => (
                 <Marker key={b.id} longitude={b.center[0]} latitude={b.center[1]} anchor="center" offset={labelOffsets.get(b.id)} style={{ pointerEvents: 'none' }}>
-                  {/* Nama panjang turun ke baris kedua (maks 7em); latar per baris (inline + clone) supaya kotaknya selebar teks, bukan selebar 7em */}
-                  <span aria-hidden="true" className="text-micro font-title block text-center" style={{ maxWidth: '7em' }}>
+                  {/* Label gedung (mockup): nama berwarna status, di bawahnya online/total (layar lebar). Nama panjang turun ke baris
+                      kedua (maks 7em). Latar tipis agar terbaca di atas basemap; kotak = lebar teks */}
+                  <span aria-hidden="true" className="text-hint block text-center" style={{ maxWidth: '7em' }}>
                     <span
                       data-bld-label={b.id}
-                      className={cn('box-decoration-clone rounded-chip bg-bg/85 px-1 py-px text-fg', !labelOffsets.has(b.id) && 'invisible')}
+                      className={cn('inline-flex flex-col items-center rounded-chip bg-bg/85 px-1', !labelOffsets.has(b.id) && 'invisible')}
                     >
-                      {b.name.trim()}
+                      <span className={cn('font-title', LABEL_NAME[byId.get(b.id)?.state ?? 'unknown'])}>{b.name.trim()}</span>
+                      {(() => {
+                        const st = byId.get(b.id)
+                        return st && st.monitored > 0 ? <span className="text-micro text-muted tabular-nums slashed-zero max-sm:hidden">{num(st.monitored - st.down)}/{num(st.total)}</span> : null
+                      })()}
                     </span>
                   </span>
                 </Marker>
@@ -285,11 +363,39 @@ export default function MapPanel({ className }: { className?: string }) {
                 ))}
               </svg>
             )}
-            {bearing !== 0 && (
-              <span className="border border-border bg-surface shadow-float text-micro font-title rounded-pill absolute top-3 right-3 flex items-center gap-1 px-3 py-1 text-muted">
-                <span aria-hidden="true" className="inline-block" style={{ transform: `rotate(${-bearing}deg)` }}>↑</span> Utara
-              </span>
-            )}
+            {/* Titik status di pojok denah gedung bermasalah (mockup): 8 px dengan cincin latar */}
+            {corners.map((c) => (
+              <span
+                key={c.id}
+                aria-hidden="true"
+                className={cn('pointer-events-none absolute size-2 -translate-1/2 rounded-full ring-2 ring-bg', c.down ? 'bg-status-down' : 'bg-status-warning')}
+                style={{ left: c.x, top: c.y }}
+              />
+            ))}
+            {/* Callout perangkat: kotak surface r8 bergaris rambut, [titik] judul 13/500, meta 11. Belum ditempatkan = tak terlihat
+                di pojok (tetap dirender agar ukurannya bisa diukur) */}
+            {callouts.map((c) => {
+              const q = calloutAt.get(c.id)
+              return (
+                <div
+                  key={c.id}
+                  data-callout={c.id}
+                  aria-hidden="true"
+                  className={cn('pointer-events-none absolute flex flex-col gap-0.5 whitespace-nowrap rounded-inset border border-hairline bg-surface px-3 py-2', !q && 'invisible')}
+                  style={{ left: q?.x0 ?? 0, top: q?.y0 ?? 0 }}
+                >
+                  <span className="flex items-center gap-2 text-caption font-title text-fg tabular-nums">
+                    <span className={cn('size-2 shrink-0 rounded-full', c.down ? 'bg-status-down' : 'bg-status-warning')} />
+                    {c.title}
+                  </span>
+                  {c.meta && <span className="ms-4 text-micro text-muted tabular-nums">{c.meta}</span>}
+                </div>
+              )
+            })}
+            {/* Penanda utara (mockup "U ↑"): teks kecil di pojok kanan atas, panah ikut putaran peta */}
+            <span className="text-micro font-title absolute top-3 right-3 flex items-center gap-1 rounded-chip bg-bg/85 px-1 text-muted">
+              U<span aria-hidden="true" className="inline-block" style={{ transform: `rotate(${-bearing}deg)` }}>↑</span>
+            </span>
             {tip && hot && (
               <div
                 aria-hidden="true"
@@ -304,8 +410,9 @@ export default function MapPanel({ className }: { className?: string }) {
           </div>
           )}
 
-          {/* Grid chip gedung: 4 kolom bila kartu lebar (@2xl), 2 kolom di ponsel. Terburuk dulu; gedung kosong dilipat di balik satu tombol */}
-          <div className="@container fade-in flex flex-col gap-2">
+          {/* Grid chip gedung: 4 kolom bila kartu lebar (@2xl), 2 kolom di tablet. Terburuk dulu; gedung kosong dilipat di balik satu tombol.
+              Ponsel (mockup 390): tanpa grid; jalan ke gedung = Buka twin di kepala kartu dan ketuk gedung di peta */}
+          <div className="@container fade-in flex flex-col gap-2 max-sm:hidden">
             <ul id="daftar-gedung" aria-label="Daftar gedung" className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
               {(showEmpty ? listed : listed.slice(0, firstEmpty)).map((b, i) => (
                 <li
@@ -329,7 +436,7 @@ export default function MapPanel({ className }: { className?: string }) {
                   >
                     <StatusDot variant={DOT[b.state]} label={STATE_LABEL[b.state]} />
                     <span className={cn('min-w-0 truncate font-title', CHIP_NAME[b.state])}>{b.name}</span>
-                    <span className={cn('ms-auto shrink-0 whitespace-nowrap tabular-nums slashed-zero', b.state === 'down' ? 'text-error' : 'text-muted')}>{chipCount(b)}</span>
+                    <span className="ms-auto shrink-0 whitespace-nowrap text-muted tabular-nums slashed-zero">{chipCount(b)}</span>
                   </a>
                 </li>
               ))}
