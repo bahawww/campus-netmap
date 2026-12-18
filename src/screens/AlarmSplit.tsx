@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent,
 import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, MapPin, MoreHorizontal, Network, Send } from '../icons'
 import { alarmAction, type Alarm } from '../alarms'
 import { usePending } from '../pending'
+import { EmptyFigure } from '../components/EmptyFigure'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { useDataStore } from '../dataStore'
 import { Notice } from '../components/Notice'
@@ -490,6 +491,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
             <div className="px-6 py-6 max-lg:px-0">
               {loaded ? (
                 <EmptyState
+                  icon={<EmptyFigure name="Query" label="Query: alarm tidak ditemukan" page />}
                   title="Alarm tidak ditemukan"
                   description={`Alarm #${selectedId} tidak ada di daftar aktif maupun 100 riwayat terakhir.`}
                   actions={<Button size="md" label="Kembali ke daftar alarm" variant="secondary" onClick={onClose} />}

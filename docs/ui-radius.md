@@ -31,7 +31,7 @@ Nilai arbitrer (`rounded-[…]`) dan skala bawaan Tailwind (`rounded`, `rounded-
 7. **Fokus mengikuti bentuk.** Outline fokus mengikuti radius elemen (bawaan browser); jangan beri radius khusus pada outline.
 8. **Menu dan dropdown.** Wadah `card` dengan jarak `p-1`, item `ctl` (card 12 − p-1 4 = 8 = ctl). Jangan pakai `p-2` + item `chip`, supaya semua menu sama.
 9. **Swatch legenda persegi** memakai `rounded-none`; `chip` pada kotak 8px membuatnya jadi lingkaran.
-10. **Satu radius per elemen.** Jangan campur radius per sudut kecuali elemen menempel ke sisi wadah (misal header kartu yang di-clip: pakai `overflow-hidden` pada wadah, bukan radius per sudut).
+10. **Satu radius per elemen.** Jangan campur radius per sudut kecuali elemen menempel ke sisi wadah (misal header kartu yang di-clip: pakai `overflow-hidden` pada wadah, bukan radius per sudut). Pengecualian: lembar bawah (bottom sheet) yang menempel ke tepi bawah layar memakai `rounded-t-card`, sama dengan `src/ui/BottomSheet.tsx`.
 
 ## Referensi
 

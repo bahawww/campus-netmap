@@ -840,7 +840,7 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
               {lines}
               {/* native: baris pohon (gedung terlipat), bukan tombol aksi */}
               <button type="button" className="flex flex-1 min-h-14 items-center gap-3 py-2 pe-4 border-0 bg-transparent text-start text-fg cursor-pointer outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent" style={pad} aria-label={`Sorot ${bName(r.f.building)}: ${foldSummary(r.f)}`} onClick={() => act.open(r.f.building)}>
-                <span className="grid place-items-center w-9 h-9 shrink-0 rounded-tile border border-dashed border-field-border bg-surface"><MapIcon aria-hidden="true" size={16} className="text-border-strong" /></span>
+                <span className="grid place-items-center w-9 h-9 shrink-0 rounded-tile border border-dashed border-field-border bg-surface"><MapIcon aria-hidden="true" size={16} className="shrink-0 text-border-strong" /></span>
                 <span className="flex flex-col flex-1 min-w-0"><span className="truncate text-body font-title">{bName(r.f.building)}</span><span className={cn('truncate text-caption text-muted', NUM)}>{foldSummary(r.f)}</span></span>
                 {down > 0 && <span className={cn('text-caption text-error', NUM)}>{down} mati</span>}
               </button>

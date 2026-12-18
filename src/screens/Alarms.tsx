@@ -575,6 +575,7 @@ export default function Alarms({ id }: { id?: string }) {
   const listEmpty = (
     <EmptyState
       isCompact
+      icon={tab === 'riwayat' && done.length === 0 ? <EmptyFigure name="Loupe" label="Loupe: riwayat alarm masih kosong" /> : <EmptyFigure name="Sieve" label="Sieve: filter tanpa hasil" />}
       title={tab === 'riwayat' && done.length === 0 ? 'Belum ada riwayat' : 'Tidak ada alarm yang cocok'}
       description={tab === 'riwayat' && done.length === 0 ? 'Alarm yang sudah selesai akan tercatat di sini.' : 'Coba ubah filter tingkat, gedung, status, atau kata kunci pencarian.'}
       actions={filtering ? <Button size="md" label="Reset filter" variant="secondary" onClick={resetFilters} /> : undefined}
