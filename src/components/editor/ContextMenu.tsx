@@ -215,7 +215,7 @@ function List({ items, label, initial, header, style, openId, onRun, onSub, onHo
     else if (items[idx] && (e.key === 'Enter' || e.key === ' ' || (e.key === 'ArrowRight' && items[idx]!.items))) { e.preventDefault(); run(items[idx]!, true) }
   }
   return (
-    <div ref={ref} role="menu" aria-label={label} tabIndex={-1} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} className="enter fixed z-50 w-max min-w-60 overflow-y-auto overscroll-contain rounded-card border border-border bg-bg p-1 shadow-float outline-none" style={{ maxHeight: 'calc(100dvh - 8px)', maxWidth: 'calc(100vw - 8px)', ...style }}>
+    <div ref={ref} role="menu" aria-label={label} tabIndex={-1} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} className="enter fixed z-50 w-max min-w-60 overflow-y-auto overscroll-contain rounded-card border border-border bg-surface p-1 shadow-2 outline-none" style={{ maxHeight: 'calc(100dvh - 8px)', maxWidth: 'calc(100vw - 8px)', ...style }}>
       {header}
       {items.map((a, i) => (
         // pointermove bergerak, bukan mouseenter: menu dari keyboard bisa muncul di bawah kursor diam dan mencuri fokus baris

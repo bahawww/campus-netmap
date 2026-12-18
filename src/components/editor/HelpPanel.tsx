@@ -131,7 +131,7 @@ function KeyTable({ rows }: { rows: [string, string][] }) {
         {rows.map(([k, d]) => (
           <tr key={`${k}|${d}`} className="border-b border-border/50 last:border-b-0">
             <td className="py-2 pr-3 align-top">
-              <kbd className="text-micro rounded-chip border border-border bg-surface px-2 py-px font-mono whitespace-nowrap text-fg inline-block">{k}</kbd>
+              <kbd className="text-micro rounded-chip border border-border bg-surface px-2 py-px whitespace-nowrap text-fg inline-block">{k}</kbd>
             </td>
             <td className="py-2 text-muted">{d}</td>
           </tr>

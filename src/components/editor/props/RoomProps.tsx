@@ -1,6 +1,6 @@
 import { TextInput, Selector } from '../../../ui'
 import { useDataStore } from '../../../dataStore'
-import { ArrowUpDown, Trash, DoorOpen, Footprints, Maximize2, RotateCw, Router as RouterIcon, Server, Waypoints, Wifi, Copy, Merge, type Icon } from '../../../icons'
+import { ArrowUpDown, DoorOpen, Footprints, Maximize2, RotateCw, Router as RouterIcon, Server, Waypoints, Wifi, Merge, type Icon } from '../../../icons'
 import { insideNear, pointInRing, resizeToM, translate, type Pt } from '../../../geo'
 import { num, pct, unit } from '../../../format'
 import { resolveStoredColor } from '../../../mapPalette'
@@ -20,6 +20,7 @@ import ArraySection from '../ArraySection'
 import { FloorCopySection } from '../FloorCopySection'
 import { Header } from './Header'
 import { RegRow } from './RegRow'
+import { ActionFoot } from './ActionFoot'
 import { FLOOR_SWATCHES, joinMeta, moveToM, posM, swatchValue, STACK } from './logic'
 
 // Tambah cepat dari Properti ruangan: perangkat ditaruh di dalam ruangan, pintu & tangga lewat alatnya
@@ -140,7 +141,7 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
         <PropSection title="Info ruangan" collapsible open={false}>
           <PropRow label="Kode"><TextInput label="Kode ruangan" isLabelHidden size="sm" value={rp.code ?? ''} placeholder="mis. B.201" onChange={(v) => updateRoom(rp.id, { code: v || undefined })} /></PropRow>
           <PropRow label="Kapasitas"><NumScrub label="" ariaLabel="Kapasitas (orang)" value={rp.capacity ?? 0} min={0} onCommit={(v) => updateRoom(rp.id, { capacity: Math.round(v) || undefined })} /></PropRow>
-          <PropRow label="Fungsi" htmlFor="room-use"><input id="room-use" className="min-w-0 w-full rounded-pill border border-border-strong bg-bg text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3" list="room-uses" value={rp.use ?? ''} placeholder="pilih atau ketik" onChange={(e) => updateRoom(rp.id, { use: e.target.value || undefined })} /></PropRow>
+          <PropRow label="Fungsi" htmlFor="room-use"><input id="room-use" className="h-8 min-w-0 w-full rounded-pill border border-border-emphasized bg-surface px-3 text-caption text-fg transition-colors duration-fast ease-out motion-reduce:transition-none placeholder:text-text-tertiary enabled:hover:border-field-border focus:border-accent focus:shadow-field-focus focus:outline-none disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-2 disabled:text-disabled aria-invalid:border-error coarse:min-h-11" list="room-uses" value={rp.use ?? ''} placeholder="pilih atau ketik" onChange={(e) => updateRoom(rp.id, { use: e.target.value || undefined })} /></PropRow>
           <datalist id="room-uses">{USES.map((u) => <option key={u} value={u} />)}</datalist>
           <Selector label="Material tembok" size="sm" value={rp.wallMat ?? ''} onChange={(v) => updateRoom(rp.id, { wallMat: (v || undefined) as WallMaterial | undefined })}
             options={[{ value: '', label: 'Bawaan (5 dB)' }, ...(Object.keys(WALL_MAT_LABEL) as WallMaterial[]).map((k) => ({ value: k, label: WALL_MAT_LABEL[k] }))]} />
@@ -154,9 +155,8 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
       <PropSection title="Aksi">
         {!isStair && <RegRow id="room-split" />}
         <RegRow id="merge-rooms" label="Gabung dengan ruangan lain" icon={Merge} />
-        <RegRow id="duplicate" icon={Copy} />
-        <RegRow id="delete" danger label={isStair && segs.length > 1 ? `Hapus tangga (${segs.length} lantai)` : `Hapus ${kindLabel.toLowerCase()}`} icon={Trash} />
       </PropSection>
+      <ActionFoot deleteLabel={isStair && segs.length > 1 ? `Hapus tangga (${segs.length} lantai)` : `Hapus ${kindLabel.toLowerCase()}`} />
     </>
   )
 }

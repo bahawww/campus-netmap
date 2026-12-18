@@ -84,13 +84,13 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
               <>
                 <ol className="m-0 list-none p-0 text-caption">
                   {activePreview.items.map((it, idx) => (
-                    <li key={it.name} className="flex items-center justify-between gap-2 rounded-ctl bg-bg px-2 py-1 not-last:mb-1">
+                    <li key={it.name} className="flex items-center justify-between gap-2 rounded-inset bg-surface-2 px-2 py-1 not-last:mb-1">
                       <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-fg">
                         <span className="mr-2 text-accent tabular-nums">{idx + 1}.</span>
                         <span className="font-title">{it.name}</span>
                         {it.room && <span className="text-muted"> · {it.room}</span>}
                       </span>
-                      <span className="shrink-0 text-muted tabular-nums text-micro">
+                      <span className="shrink-0 text-muted tabular-nums text-hint">
                         {Math.round(it.deadPct)}%
                       </span>
                     </li>

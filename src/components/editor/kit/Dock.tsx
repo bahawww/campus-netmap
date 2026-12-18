@@ -4,7 +4,7 @@ import { cn } from '../../../ui/cn'
 const SEL = '[data-kit-tool]:not(:disabled)'
 
 export const ToolGroup = ({ children, label }: { children: ReactNode; label?: string }) => (
-  <div role="group" aria-label={label} className="flex items-center gap-0.5 border-l border-border pl-1 ml-1 first:border-l-0 first:pl-0 first:ml-0">{children}</div>
+  <div role="group" aria-label={label} className="flex items-center gap-0.5 before:mx-1 before:h-5 before:w-px before:bg-border first:before:hidden">{children}</div>
 )
 
 export interface DockProps {
