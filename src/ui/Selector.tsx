@@ -23,8 +23,9 @@ const dec = (v: string) => (v === EMPTY ? '' : v)
 export type SelectorProps = {
   label: string
   size: ControlSize
-  /** input = isian bergaris; ghost = tanpa garis sampai disorot (bilah atas). */
-  variant?: 'input' | 'ghost'
+  /** input = isian bergaris; ghost = tanpa garis sampai disorot (bilah atas); filter = saringan di bilah alat (garis tegas terang
+   * seperti tombol sekunder, hover muted; mockup "Jenis: Semua", "Gedung Semua gedung", "Semua peran"). */
+  variant?: 'input' | 'ghost' | 'filter'
   /** undefined = belum memilih (tampilkan placeholder). */
   value: string | undefined
   onChange: (value: string) => void
@@ -46,14 +47,17 @@ export type SelectorProps = {
 
 // Pemicu = isian + chevron 16 (berputar saat terbuka). Panel token B: radius 16, padding 4, bayangan 2, jarak 8 dari pemicu,
 // selebar pemicu atau lebih; baris 36 radius 12, terpilih medium + centang di kanan.
-function triggerClasses(size: ControlSize, variant: 'input' | 'ghost', error: boolean, disabled: boolean | undefined, within = false) {
+function triggerClasses(size: ControlSize, variant: 'input' | 'ghost' | 'filter', error: boolean, disabled: boolean | undefined, within = false) {
   const s = fieldSize(size)
+  const focus = within ? 'focus-within:border-accent focus-within:shadow-field-focus' : 'focus-visible:border-accent focus-visible:shadow-field-focus'
   return cn(
     FIELD_SKIN, 'group w-full cursor-pointer justify-between outline-none', s.h, s.pad, s.text,
     'data-placeholder:text-text-tertiary',
     variant === 'input'
       ? fieldState({ error, disabled, within })
-      : cn('border-transparent font-ctl', disabled ? 'cursor-not-allowed text-disabled' : 'hover:bg-background-muted', within ? 'focus-within:border-accent focus-within:shadow-field-focus' : 'focus-visible:border-accent focus-visible:shadow-field-focus'),
+      : variant === 'filter'
+      ? (error ? fieldState({ error, disabled, within }) : cn('aria-expanded:border-accent aria-expanded:shadow-field-focus', disabled ? 'cursor-not-allowed border-hairline bg-background-muted text-disabled' : cn('border-border-emphasized bg-surface hover:bg-background-muted', focus)))
+      : cn('border-transparent font-ctl', disabled ? 'cursor-not-allowed text-disabled' : 'hover:bg-background-muted', focus),
   )
 }
 const CHEVRON = 'size-4 shrink-0 text-text-tertiary transition-transform motion-reduce:transition-none'

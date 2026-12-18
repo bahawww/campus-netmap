@@ -6,7 +6,8 @@ export { Notice, type NoticeStatus } from './Notice'
 export { SegmentedControl, SegmentedControlItem } from './SegmentedControl'
 export { Selector, type SelectorItem, type SelectorOption, type SelectorSection } from './Selector'
 export { Skeleton } from './Skeleton'
-export { StatusDot, type StatusDotVariant } from './StatusDot'
+export { StatusDot, StatusLabel, type StatusDotVariant } from './StatusDot'
+export { FilterChip, type FilterChipSize } from './FilterChip'
 export { TextInput, type TextInputProps } from './TextInput'
 export { ToggleButton, type ToggleButtonProps } from './ToggleButton'
 export { Tooltip } from './Tooltip'
@@ -18,7 +19,7 @@ export { Heading } from './Heading'
 export { Icon, type IconSize } from './Icon'
 export { List, ListItem } from './List'
 export { MetadataList, MetadataListItem } from './MetadataList'
-export { Tab, TabList } from './TabList'
+export { Tab, TabList, type TabListVariant } from './TabList'
 export {
   Table, pixel, proportional, useTableSortable,
   type SortDirection, type SortState, type TableColumn, type TableColumnWidth, type TableSortPlugin,

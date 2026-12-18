@@ -71,10 +71,10 @@ export function columnWidths(widths: TableColumnWidth[], total: number): number[
   }
 }
 
-// Token B (layout.html §tabel): kepala 40 (12/16 medium tersier), baris 52 (13/20), padding 16, kolom pertama 24.
+// Token B (layout.html §tabel): kepala 40 (12/16 medium tersier), baris 52 (13/20), padding 16, kolom pertama 24, terakhir 16.
 // Ringkas untuk panel: kepala 32, baris 40, padding 8. Tinggi pada sel tabel = tinggi minimum baris.
 const DENSITY = {
-  default: { head: 'h-10 px-4 py-2', cell: 'h-13 px-4 py-2', edge: 'first:pl-6 last:pr-6' },
+  default: { head: 'h-10 px-4 py-2', cell: 'h-13 px-4 py-2', edge: 'first:pl-6 last:pr-4' },
   compact: { head: 'h-8 px-2 py-1', cell: 'h-10 px-2 py-1', edge: 'first:pl-4 last:pr-4' },
 } as const
 
@@ -145,9 +145,10 @@ export function Table<T, K extends string = string>({ data, idKey, columns, dens
                   className={cn('overflow-hidden border-b border-hairline align-middle text-hint font-title wrap-anywhere', active ? 'text-fg' : 'text-text-tertiary', head, edge, end ? 'text-end' : 'text-start')}
                 >
                   {c.sortable && sort ? (
-                    <button type="button" onClick={() => sort.onSortChange(nextSort(sort as TableSortPlugin<unknown, K>, key))} className={cn('flex w-full cursor-pointer items-center gap-1 rounded-inset bg-transparent p-0', end && 'justify-end text-end', FOCUS)}>
+                    <button type="button" onClick={() => sort.onSortChange(nextSort(sort as TableSortPlugin<unknown, K>, key))} className={cn('group flex w-full cursor-pointer items-center gap-1 rounded-inset bg-transparent p-0', end && 'justify-end text-end', FOCUS)}>
                       <span className="truncate">{c.header}</span>
-                      <span className="flex items-center">
+                      {/* Mockup: hanya kolom yang aktif menampilkan panah; kolom lain menampilkan petunjuk urut saat disorot/fokus */}
+                      <span className={cn('items-center', active ? 'flex' : 'hidden group-hover:flex group-focus-visible:flex')}>
                         <Icon icon={active ? (active.direction === 'ascending' ? ArrowUp : ArrowDown) : ArrowUpDown} size="xsm" color={active ? 'primary' : 'secondary'} />
                       </span>
                     </button>

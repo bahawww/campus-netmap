@@ -19,7 +19,7 @@ export const MENU_ROW = 'flex h-9 w-full cursor-pointer items-center gap-2 round
 /** Judul grup di panel: 12/16 medium, warna ketiga. */
 export const MENU_CAPTION = 'block px-3 pt-2 pb-1 text-hint font-title text-text-tertiary select-none'
 /** Pemisah antar grup di panel. */
-export const MENU_SEPARATOR = 'my-1 h-px bg-hairline'
+export const MENU_SEPARATOR = 'mx-2 my-1 h-px bg-hairline'
 
 export interface PopoverProps {
   /** Nama aksesibel dialog. */
@@ -40,11 +40,14 @@ export interface PopoverProps {
   hasCloseButton?: boolean
   /** Bawaan true; false = fokus tidak pindah ke dalam saat dibuka. */
   hasAutoFocus?: boolean
+  /** Padding panel: 1 = 4 (bawaan, baris menu radius 12), 0 = isi mengatur sendiri, 3 = 12, 4 = 16 (isi formulir/teks). */
+  padding?: keyof typeof POP_PAD
   className?: string
 }
+const POP_PAD = { 0: 'p-0', 1: 'p-1', 3: 'p-3', 4: 'p-4' } as const
 
 // Panel radius 16, padding 4, bayangan 2, jarak 8 dari pemicu. Isi mengatur padding dalamnya sendiri.
-export function Popover({ label, children, content, placement = 'below', alignment = 'start', isOpen, onOpenChange, width = 240, isModal = true, hasAutoFocus = true, className }: PopoverProps) {
+export function Popover({ label, children, content, placement = 'below', alignment = 'start', isOpen, onOpenChange, width = 240, isModal = true, hasAutoFocus = true, padding = 1, className }: PopoverProps) {
   return (
     <RP.Root open={isOpen} onOpenChange={onOpenChange}>
       <RP.Trigger asChild>{children}</RP.Trigger>
@@ -58,7 +61,7 @@ export function Popover({ label, children, content, placement = 'below', alignme
           collisionPadding={16}
           onOpenAutoFocus={hasAutoFocus ? undefined : (e) => e.preventDefault()}
           style={{ width, maxWidth: 'calc(100vw - 32px)' }}
-          className={cn('z-popover outline-none ui-origin-popover', PANEL, MOTION, className)}
+          className={cn('z-popover outline-none ui-origin-popover', SURFACE, POP_PAD[padding], MOTION, className)}
         >
           {content}
         </RP.Content>

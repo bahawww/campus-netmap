@@ -373,7 +373,8 @@
     --hairline: light-dark(#E5E5E5, #262626);
     --material-bg: var(--color-background-surface);
     --material-solid: var(--color-background-surface);
-    --bar-bg: var(--color-background-surface);
+    /* Sidebar, topbar dan halaman satu warna latar (layout.html §App shell "Lakukan"); dipisah garis 1 px saja. Gelap = hitam */
+    --bar-bg: var(--color-background-body);
     --nav-ind: light-dark(#F0F0F0, #1F1F1F);
     --fill-tertiary: var(--nav-ind);
     --seg-track: var(--color-background-muted);
@@ -689,8 +690,8 @@
    Nama `type-*` supaya lolos aturan warna tests/tailwind. */
 @utility type-body { font-size: 14px; line-height: 20px; @media (width < 1024px) and (pointer: coarse) { font-size: 16px; line-height: 24px; } }
 @utility type-supporting { font-size: 12px; line-height: 20px; @media (width < 1024px) and (pointer: coarse) { font-size: 14px; line-height: 20px; } }
-/* Judul detail pustaka lama: 20/25, tracking -0.02em (token detail memakai -0.01em; nilai lama menang di aplikasi) */
-@utility type-heading-detail { font-size: 20px; line-height: 25px; letter-spacing: -0.02em; }
+/* Judul detail token B (mockup Alarm "Switch 1 mati", Perangkat "Switch 2"): 24/32 medium, tracking -0.02em; HP 20/28 */
+@utility type-heading-detail { font-size: 24px; line-height: 32px; letter-spacing: -0.02em; @media (max-width: 699.98px) { font-size: 20px; line-height: 28px; } }
 @utility type-large { font-size: 17px; line-height: 24px; @media (width < 1024px) and (pointer: coarse) { font-size: 19px; line-height: 28px; } }
 /* Gulir tanpa batang (daftar tab) */
 @utility no-scrollbar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
