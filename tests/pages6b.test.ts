@@ -39,12 +39,15 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
     }
   })
 
-  it('Alarms.tsx memakai TabList/SegmentedControl/Table src/ui, hapus seketika dengan Urungkan (tanpa dialog), dan Selector/DateTimeInput di form', () => {
+  // Redesain 18 Des: tampilan Aktif/Riwayat/Pemeliharaan = SegmentedControl, filter tingkat = ToggleButton, gedung dan status = DropdownMenu
+  it('Alarms.tsx memakai SegmentedControl/ToggleButton/DropdownMenu/Table src/ui, hapus seketika dengan Urungkan (tanpa dialog), dan Selector/DateTimeInput di form', () => {
     const src = read('src/screens/Alarms.tsx')
-    expect(src).toContain('<TabList')
-    expect(src).toContain('<Tab ')
+    expect(src).toContain('<SegmentedControl label="Tampilan alarm"')
     expect(src).toContain("useQueryState<AlarmTab>('tab', 'aktif'")
-    expect(src).toContain('<SegmentedControl')
+    expect(src).toContain("useQueryState<LevelFilter>('level', 'semua'")
+    expect(src).toContain("useQueryState<TriageFilter>('status', 'semua'")
+    expect(src).toContain('<ToggleButton')
+    expect(src).toContain('<DropdownMenu')
     expect(src).toContain('<TextInput')
     expect(src).toContain('<Selector')
     expect(src).toContain('<DateTimeInput')
@@ -55,7 +58,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
     expect(src).toContain('<StatusDot')
     expect(src).toContain('<EmptyState')
     expect(src).toContain('<Notice')
-    expect(src).toContain('label="Pemeliharaan"')
+    expect(src).toContain("maintenance: 'Pemeliharaan'")
     expect(src).not.toMatch(/\bAck\b|label="Maintenance"/)
   })
 
