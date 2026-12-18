@@ -8,6 +8,7 @@ import type { Duplex } from 'node:stream'
 import type { ServerHost } from './host.ts'
 import { db, meta } from './db.ts'
 import { serverPlugins } from './plugins.ts'
+import { compress } from './compress.ts'
 
 if (existsSync('.env.local')) process.loadEnvFile('.env.local')
 const root = process.cwd()
@@ -20,6 +21,7 @@ function use(fn: Fn): void
 function use(route: string, fn: Fn): void
 function use(a: string | Fn, b?: Fn) { stack.push(typeof a === 'string' ? { route: a.replace(/\/$/, ''), fn: b! } : { route: '', fn: a }) }
 const middlewares = { use }
+use(compress)
 const fail = (res: ServerResponse, e: unknown) => {
   console.error(e)
   if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' })

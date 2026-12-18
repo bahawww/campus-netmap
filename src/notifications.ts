@@ -41,7 +41,8 @@ export function startNotifications() {
   if (started) return
   started = true
   void refreshNotifications()
-  useAlarms.subscribe((s, prev) => { if (s.at !== prev.at) void refreshNotifications() })
+  // Poll alarm pertama (at 0 -> t) sudah tercakup fetch awal di atas; hanya poll berikutnya yang menyegarkan
+  useAlarms.subscribe((s, prev) => { if (prev.at !== 0 && s.at !== prev.at) void refreshNotifications() })
 }
 
 /** Perlu tindakan: alarm yang belum ditangani siapa pun dan tidak sedang ditunda. Status alarm memakai yang sudah optimistis. */
