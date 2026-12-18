@@ -212,7 +212,7 @@ describe('CommandPalette', () => {
   it('klik baris memilih; Esc menutup; footer bawaan berbahasa Indonesia dan fragmen kosong menghilangkannya', async () => {
     const onPick = jest.fn(); const onClose = jest.fn()
     const { unmount } = render(<Harness onPick={onPick} onClose={onClose} />)
-    expect(await screen.findByText(/Navigasi/)).toBeTruthy()
+    expect(await screen.findByText(/pindah/)).toBeTruthy()
     fireEvent.click(screen.getAllByRole('option')[1])
     expect(onPick).toHaveBeenCalledWith('b')
     key(screen.getByRole('dialog', { name: 'Pencarian cepat' }), 'Escape')
@@ -220,7 +220,7 @@ describe('CommandPalette', () => {
     unmount()
     render(<Harness onPick={onPick} footer={<></>} />)
     await screen.findByRole('combobox')
-    expect(screen.queryByText(/Navigasi/)).toBeNull()
+    expect(screen.queryByText(/pindah/)).toBeNull()
   })
   it('useCommandPaletteContext: setSearch dari luar isian menyaring dan menyorot hasil teratas', async () => {
     function Seed() {

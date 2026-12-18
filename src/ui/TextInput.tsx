@@ -1,7 +1,8 @@
-import { useId, type ComponentPropsWithRef, type CSSProperties, type ReactNode } from 'react'
+import { useId, useState, type ComponentPropsWithRef, type CSSProperties, type ReactNode } from 'react'
 import { cn } from './cn'
-import { FIELD_SKIN, Field, StatusIcon, fieldBorder, type FieldStatus } from './formField'
-import { FOCUS, HEIGHT, type ControlSize } from './control'
+import { CLEAR_BTN, FIELD_INPUT, FIELD_SKIN, Field, SEARCH_STATE, describedBy, fieldSize, fieldState, sizeKey, type FieldStatus } from './formField'
+import { FOCUS, type ControlSize } from './control'
+import { Kbd } from './Kbd'
 import { X } from '../icons'
 
 type Own = {
@@ -21,6 +22,10 @@ type Own = {
   isDisabled?: boolean
   hasAutoFocus?: boolean
   hasSpellCheck?: boolean
+  /** type="password": tombol teks Tampilkan/Sembunyikan (kapsul 32) di dalam isian. */
+  hasReveal?: boolean
+  /** type="search": petunjuk pintasan (mis. "mod+k") selagi kosong; berganti Esc saat fokus. */
+  shortcut?: string
   /** Ganti `name` HTML. */
   htmlName?: string
   className?: string
@@ -31,47 +36,68 @@ type Own = {
 }
 export type TextInputProps = Own & Omit<ComponentPropsWithRef<'input'>, keyof Own | 'size' | 'children' | 'required' | 'autoFocus' | 'spellCheck' | 'name' | 'disabled' | 'style'>
 
-export function TextInput({ label, size, value, onChange, isLabelHidden, description, startIcon, hasClear, status, onEnter, width, isRequired, isDisabled, hasAutoFocus, hasSpellCheck, htmlName, className, controlClassName, controlStyle, onKeyDown, type = 'text', ...rest }: TextInputProps) {
+// Tombol Tampilkan berjarak sama dari tepi atas dan samping: md 4, lg 8 (sm 0: tombol 32 = tinggi isian)
+const REVEAL_PAD: Record<string, string> = { sm: 'pr-0', md: 'pr-1', lg: 'pr-2' }
+// Kolom cari: kanan sm 4, md/lg 8 supaya Kbd 20 dan tombol hapus 24 sejajar tepi
+const SEARCH_PAD: Record<string, string> = { sm: 'pr-1', md: 'pr-2', lg: 'pr-2' }
+
+export function TextInput({ label, size, value, onChange, isLabelHidden, description, startIcon, hasClear, status, onEnter, width, isRequired, isDisabled, hasAutoFocus, hasSpellCheck, hasReveal, shortcut, htmlName, className, controlClassName, controlStyle, onKeyDown, onFocus, onBlur, type = 'text', ...rest }: TextInputProps) {
   const id = useId()
   const descId = `${id}-hint`
   const errId = `${id}-err`
-  const describedBy = [description && descId, status && errId].filter(Boolean).join(' ') || undefined
+  const [shown, setShown] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const ariaDesc = describedBy(description !== undefined && descId, !!status && errId)
   const search = type === 'search'
+  const reveal = type === 'password' && !!hasReveal
+  const k = sizeKey(size)
+  const s = fieldSize(k, { icon: !!startIcon, pr: (search && SEARCH_PAD[k]) || (reveal && REVEAL_PAD[k]) })
   return (
-    <Field size={size} label={label} htmlFor={id} isLabelHidden={isLabelHidden} isRequired={isRequired} description={description} descId={descId} status={status} errId={errId} width={width} className={className}>
+    <Field label={label} htmlFor={id} isLabelHidden={isLabelHidden} isRequired={isRequired} description={description} descId={descId} status={status} errId={errId} width={width} className={className}>
       <div className={cn(
-        FIELD_SKIN, HEIGHT[size],
-        // Kolom cari = isian tersier tanpa garis (tokens.css); garis hanya saat fokus
-        search ? 'bg-fill-tertiary border-transparent focus-within:border-field-border' : cn('bg-surface', fieldBorder(!!status)),
-        isDisabled && 'opacity-50',
+        FIELD_SKIN, s.h, s.pad, s.text,
+        search && !isDisabled ? SEARCH_STATE : fieldState({ error: !!status, disabled: isDisabled, within: true }),
       )}>
-        {startIcon && <span aria-hidden="true" className="flex shrink-0 text-muted">{startIcon}</span>}
+        {startIcon && <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center text-text-tertiary">{startIcon}</span>}
         <input
           {...rest}
           id={id}
           name={htmlName}
-          type={type}
+          type={reveal && shown ? 'text' : type}
           value={value}
           required={isRequired}
           disabled={isDisabled}
           autoFocus={hasAutoFocus}
           spellCheck={hasSpellCheck}
           aria-invalid={status ? true : undefined}
-          aria-describedby={describedBy}
+          aria-describedby={ariaDesc}
           style={controlStyle}
           onChange={(e) => onChange(e.target.value)}
+          onFocus={(e) => { setFocused(true); onFocus?.(e) }}
+          onBlur={(e) => { setFocused(false); onBlur?.(e) }}
           onKeyDown={(e) => {
             onKeyDown?.(e)
             if (e.key === 'Enter' && onEnter && !e.nativeEvent.isComposing) onEnter()
           }}
-          className={cn('h-5 coarse:h-full min-w-0 flex-1 bg-transparent text-secondary text-fg outline-none placeholder:text-subtle disabled:cursor-not-allowed coarse:text-touch', controlClassName)}
+          className={cn(FIELD_INPUT, controlClassName)}
         />
+        {search && shortcut && !value && !isDisabled && <Kbd keys={focused ? 'esc' : shortcut} className="shrink-0" />}
         {hasClear && value && !isDisabled && (
-          <button type="button" aria-label={`Hapus ${label}`} onClick={() => onChange('')} className={cn('flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-pill text-border-strong hover:bg-fill-tertiary', FOCUS)}>
+          <button type="button" aria-label={`Hapus ${label}`} onClick={() => onChange('')} className={cn(CLEAR_BTN, FOCUS)}>
             <X aria-hidden="true" className="size-4 shrink-0" />
           </button>
         )}
-        {status && <StatusIcon />}
+        {reveal && !isDisabled && (
+          <button
+            type="button"
+            aria-pressed={shown}
+            aria-controls={id}
+            onClick={() => setShown((v) => !v)}
+            className={cn('h-8 shrink-0 cursor-pointer rounded-full px-3 text-caption font-title whitespace-nowrap text-muted hover:bg-background-muted hover:text-fg coarse:h-11', FOCUS)}
+          >
+            {shown ? 'Sembunyikan' : 'Tampilkan'}
+          </button>
+        )}
       </div>
     </Field>
   )

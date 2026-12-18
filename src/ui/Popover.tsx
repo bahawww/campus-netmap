@@ -6,10 +6,20 @@ export type Placement = 'below' | 'above' | 'start' | 'end'
 export type Alignment = 'start' | 'center' | 'end'
 export const SIDE = { below: 'bottom', above: 'top', start: 'left', end: 'right' } as const
 
-/** Kelas permukaan melayang bersama (popover, menu, palet): padat, garis rambut, bayangan modal. Tanpa blur (design-rules). */
-export const SURFACE = 'rounded-card border border-hairline bg-surface text-fg shadow-modal'
-/** Animasi masuk/keluar: berhenti bila prefers-reduced-motion (utilitas ui-in/ui-out di app/globals.css). */
+/** Permukaan melayang bersama (popover, menu, daftar pilihan): padat, garis, radius 16, bayangan 2. Tanpa blur. */
+export const SURFACE = 'rounded-card border border-hairline bg-surface text-fg shadow-2'
+/** Panel menu dan daftar pilihan: SURFACE dengan padding 4 (baris radius 12 = 16 - 4). */
+export const PANEL = cn(SURFACE, 'p-1')
+/** Animasi masuk/keluar: berhenti bila prefers-reduced-motion (utilitas ui-motion di app/globals.css). */
 export const MOTION = 'ui-motion'
+/** Jarak panel ke pemicu. */
+export const OFFSET = 8
+/** Baris menu/opsi: tinggi 36 (sentuh 44), radius 12, padding 12, teks 14, sorotan nav-ind, nonaktif teks nonaktif. */
+export const MENU_ROW = 'flex h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-3 text-body text-fg outline-none select-none data-highlighted:bg-nav-ind data-disabled:cursor-not-allowed data-disabled:text-disabled coarse:h-11 coarse:text-touch'
+/** Judul grup di panel: 12/16 medium, warna ketiga. */
+export const MENU_CAPTION = 'block px-3 pt-2 pb-1 text-hint font-title text-text-tertiary select-none'
+/** Pemisah antar grup di panel. */
+export const MENU_SEPARATOR = 'my-1 h-px bg-hairline'
 
 export interface PopoverProps {
   /** Nama aksesibel dialog. */
@@ -22,7 +32,7 @@ export interface PopoverProps {
   /** Terkendali bila diberi; tanpa itu terbuka lewat klik pemicu. */
   isOpen?: boolean
   onOpenChange?: (open: boolean) => void
-  /** Angka = px, string = lebar CSS. Dibatasi lebar layar dikurangi talang 16 px. */
+  /** Angka = px, string = lebar CSS. Bawaan 240 (popover menu). Dibatasi lebar layar dikurangi talang 16 px. */
   width?: number | string
   /** Bawaan true: aria-modal. Tidak ada jebakan fokus. */
   isModal?: boolean
@@ -33,7 +43,8 @@ export interface PopoverProps {
   className?: string
 }
 
-export function Popover({ label, children, content, placement = 'below', alignment = 'start', isOpen, onOpenChange, width, isModal = true, hasAutoFocus = true, className }: PopoverProps) {
+// Panel radius 16, padding 4, bayangan 2, jarak 8 dari pemicu. Isi mengatur padding dalamnya sendiri.
+export function Popover({ label, children, content, placement = 'below', alignment = 'start', isOpen, onOpenChange, width = 240, isModal = true, hasAutoFocus = true, className }: PopoverProps) {
   return (
     <RP.Root open={isOpen} onOpenChange={onOpenChange}>
       <RP.Trigger asChild>{children}</RP.Trigger>
@@ -43,11 +54,11 @@ export function Popover({ label, children, content, placement = 'below', alignme
           aria-modal={isModal}
           side={SIDE[placement]}
           align={alignment}
-          sideOffset={4}
+          sideOffset={OFFSET}
           collisionPadding={16}
           onOpenAutoFocus={hasAutoFocus ? undefined : (e) => e.preventDefault()}
           style={{ width, maxWidth: 'calc(100vw - 32px)' }}
-          className={cn('z-popover p-3 outline-none ui-origin-popover', SURFACE, MOTION, className)}
+          className={cn('z-popover outline-none ui-origin-popover', PANEL, MOTION, className)}
         >
           {content}
         </RP.Content>

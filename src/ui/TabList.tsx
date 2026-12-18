@@ -2,7 +2,8 @@ import { createContext, useContext, useState, type KeyboardEvent, type ReactNode
 import { cn } from './cn'
 import { FOCUS } from './control'
 
-// TabList/Tab: tab kapsul, indikator aksen memudar per tab, aktivasi manual (panah/Home/End hanya menggeser fokus, Enter/Spasi memilih),
+// TabList/Tab: pil filter token B (layout.html §filter): tinggi 32, padding 12, garis hairline, teks 13/20 sekunder;
+// terpilih = isi nav (indikator memudar), garis nav, teks utama medium; hitungan tersier. Aktivasi manual (panah/Home/End hanya menggeser fokus, Enter/Spasi memilih),
 // tabindex bergulir mengikuti fokus (tab terpilih saat fokus di luar daftar).
 type Ctx = { value: string; onChange: (v: string) => void; focused: string | null }
 const TabCtx = createContext<Ctx | null>(null)
@@ -28,11 +29,11 @@ export function TabList({ value, onChange, role = 'tablist', 'aria-label': ariaL
   const [focused, setFocused] = useState<string | null>(null)
   return (
     <TabCtx.Provider value={{ value, onChange, focused }}>
-      <div className={cn('relative flex items-stretch gap-0.5', className)}>
+      <div className={cn('relative flex items-center', className)}>
         <div role={role} aria-label={ariaLabel} onKeyDown={onKeyDown}
           onFocus={(e) => setFocused((e.target as HTMLElement).closest('button')?.dataset.tabValue ?? null)}
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(null) }}
-          className="-mb-px flex items-stretch gap-0.5 overflow-x-auto pb-px no-scrollbar">
+          className="-m-1 flex items-center gap-2 overflow-x-auto p-1 no-scrollbar">
           {children}
         </div>
       </div>
@@ -61,20 +62,19 @@ export function Tab({ value, label, endContent, panelId, className }: {
       data-selected={selected ? '' : undefined}
       onClick={() => c.onChange(value)}
       className={cn(
-        'relative isolate flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-pill bg-transparent type-body whitespace-nowrap select-none coarse:min-h-11',
-        'font-ctl text-muted transition-colors motion-reduce:transition-none data-selected:font-title data-selected:text-cta',
-        'px-tab',
+        'relative isolate flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-pill border border-hairline bg-transparent px-3 text-caption whitespace-nowrap select-none hover:text-fg coarse:h-11',
+        'font-body text-muted transition-colors motion-reduce:transition-none data-selected:border-nav-ind data-selected:font-title data-selected:text-fg',
         FOCUS,
         className,
       )}
     >
-      <span aria-hidden="true" className={cn('pointer-events-none absolute inset-x-0 inset-y-1 -z-10 rounded-pill bg-tab-fill opacity-0 transition-opacity motion-reduce:transition-none', selected && 'opacity-100')} />
+      <span aria-hidden="true" className={cn('pointer-events-none absolute inset-0 -z-10 rounded-pill bg-tab-fill opacity-0 transition-opacity motion-reduce:transition-none', selected && 'opacity-100')} />
       {/* Label kembar tak terlihat bercetak tebal: lebar tab tidak berubah saat dipilih */}
       <span className="grid text-center">
         <span className="col-start-1 row-start-1">{label}</span>
         <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-title">{label}</span>
       </span>
-      {endContent && <span className="flex items-center">{endContent}</span>}
+      {endContent && <span className="flex items-center font-body text-text-tertiary tabular-nums slashed-zero">{endContent}</span>}
     </button>
   )
 }
