@@ -3,14 +3,6 @@ import { describe, expect, it } from 'vitest'
 
 // Kunci perbaikan "chrome dan konten menyatu" (16 Des 2026): cacat yang dikeluhkan pemilik tidak boleh kembali
 const read = (f: string) => readFileSync(f, 'utf8')
-// Isi satu kunci stylex.create: dari `  key: ` sampai kunci berikutnya di indentasi yang sama
-const block = (src: string, key: string) => {
-  const i = src.indexOf(`\n  ${key}: `)
-  expect(i, `${key} ada`).toBeGreaterThan(-1)
-  const rest = src.slice(i + 1)
-  const next = rest.slice(1).search(/\n {2}(\/\/|[a-zA-Z]+: )/)
-  return next < 0 ? rest : rest.slice(0, next + 1)
-}
 
 describe('shell menyatu', () => {
   it('main tidak membulat di pojok kiri atas (dua tepi dengan garis sidebar)', () => {

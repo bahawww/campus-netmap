@@ -1,7 +1,7 @@
 // Aturan penjaga desain untuk kode Tailwind (pengganti tes StyleX/Astryx). Spesifikasi: docs/design-rules.md.
 // Setiap aturan menerima daftar berkas dan mengembalikan pelanggaran berbentuk `path:baris: pesan`.
 import { readFileSync } from 'node:fs'
-import { isScoped, jsxTags, hasAttr, classTokens, classGroups, stripComments, stripStylexBlocks, lineOf, type SourceFile } from './scan'
+import { isScoped, jsxTags, hasAttr, classTokens, classGroups, stripComments, lineOf, type SourceFile } from './scan'
 
 export interface Rule { id: number; title: string; check(files: SourceFile[]): string[] }
 
@@ -40,7 +40,6 @@ const SPACING = /^(?:(?:p|m)[xytrblse]?|gap(?:-[xy])?|space-[xy])-(.+)$/
 
 const HEX = /(?<![\w&])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/
 const COLOR_FN = /\b(?:rgba?|hsla?|oklch|oklab)\(/
-const STYLEX = /['"](?:@stylexjs|@astryxdesign)(?:\/[^'"\n]*)?['"]/
 
 /** Nama utilitas tanpa varian (`md:`, `hover:`), `!`, tanda negatif, dan modifier opasitas (`/50`). */
 export function baseOf(tok: string): string {
@@ -133,7 +132,7 @@ export const RULES: Rule[] = [
     title: 'aturan 2: tanpa literal hex/rgb/hsl/oklch di .ts/.tsx; CSS di app/ hanya di globals.css',
     check(files) {
       const hits: string[] = []
-      const check = (f: SourceFile) => stripStylexBlocks(stripComments(f.src)).split('\n').forEach((ln, i) => {
+      const check = (f: SourceFile) => stripComments(f.src).split('\n').forEach((ln, i) => {
         // themeColor di viewport layout: meta theme-color browser harus literal, tidak bisa var(--token)
         if (f.rel.endsWith('app/layout.tsx') && /\bthemeColor:/.test(ln)) return
         const m = HEX.exec(ln) ?? COLOR_FN.exec(ln)
@@ -200,18 +199,7 @@ export const RULES: Rule[] = [
       return hits
     },
   },
-  {
-    id: 7,
-    title: 'aturan 7: tidak ada impor @stylexjs atau @astryxdesign di app/ dan src/ui/ (app/dev/ = halaman paritas, membandingkan dengan Astryx, dikecualikan)',
-    check(files) {
-      const hits: string[] = []
-      for (const f of files.filter((x) => /^(?:app|src\/ui)\//.test(x.rel) && !x.rel.startsWith('app/dev/'))) stripComments(f.src).split('\n').forEach((ln, i) => {
-        const m = STYLEX.exec(ln)
-        if (m) hits.push(at(f, i + 1, `impor ${m[0]} dilarang, pakai primitif sendiri`))
-      })
-      return hits
-    },
-  },
+  // Aturan 7 (larangan impor @stylexjs/@astryxdesign) dicabut di Fase 4: paketnya tidak lagi terpasang, jadi impor itu gagal di typecheck.
   {
     id: 8,
     title: 'aturan 8: radius hanya dari skala tema (rounded-none/chip/inset/ctl/tile/card/frame/pill/full), tanpa rounded-sm/md/lg/xl/2xl',
@@ -334,8 +322,7 @@ export const RULES: Rule[] = [
         for (const m of code.matchAll(/setProperty\(\s*['"`](--[a-zA-Z0-9-]+)/g)) defined.add(m[1])
       }
       const hits: string[] = []
-      // Tema dan pin Astryx mengacu ke variabel yang didefinisikan paket Astryx; dihapus di Fase 4
-      for (const f of files.filter((x) => /\.(?:tsx?|css)$/.test(x.rel) && !/^src\/(?:themes\/|styles\/astryx-)/.test(x.rel))) {
+      for (const f of files.filter((x) => /\.(?:tsx?|css)$/.test(x.rel))) {
         const code = stripComments(f.src)
         for (const m of code.matchAll(/var\(\s*(--[a-zA-Z0-9-]+)(\$?)/g)) {
           const v = m[1]

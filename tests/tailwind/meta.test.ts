@@ -17,7 +17,6 @@ const VIOLATIONS: Record<number, string[]> = {
   4: ['r4-type.tsx'],
   5: ['r5-spacing.tsx'],
   6: ['r6-primitives.tsx'],
-  7: ['r7-stylex.tsx'],
   8: ['r8-radius.tsx'],
   9: ['r9-h1.tsx'],
   10: ['r10-touch.tsx'],
@@ -28,8 +27,8 @@ const VIOLATIONS: Record<number, string[]> = {
   15: ['r15-var.tsx'],
 }
 const CLEAN = 'clean.tsx'
-// Fixture pendamping: contoh bersih khusus (globals.css standar) dan berkas setengah-porting StyleX + Tailwind
-const EXTRA = ['clean-globals.css', 'half-ported.tsx', 'r15-defs.css']
+// Fixture pendamping: contoh bersih khusus (globals.css standar) dan definisi token untuk aturan 15
+const EXTRA = ['clean-globals.css', 'r15-defs.css']
 // Fixture yang hanya berlaku bila path-nya globals.css
 const AS_GLOBALS = new Set(['r11-globals.css', 'r14-theme.css'])
 const relOf = (name: string) => (AS_GLOBALS.has(name) ? 'app/globals.css' : undefined)
@@ -106,17 +105,6 @@ describe('meta: penjaga Tailwind menangkap fixture pelanggaran', () => {
     expect(RULES.find((r) => r.id === 14)!.check([clean])).toEqual([])
     const bad = RULES.find((r) => r.id === 14)!.check([virt('r14-theme.css', 'app/globals.css')]).join('\n')
     for (const k of ['--text-xs', '--font-weight-bold', '--radius-md', '--spacing: 4px', 'reset --color-*']) expect(bad).toContain(k)
-  })
-
-  it('berkas setengah-porting (StyleX + Astryx + Tailwind) tidak diblokir aturan mana pun di src/ maupun app/', () => {
-    for (const rel of ['src/screens/Setengah.tsx', 'src/components/Setengah.tsx']) {
-      const f = virt('half-ported.tsx', rel)
-      for (const rule of RULES.filter((r) => r.id !== 7)) expect(rule.check([f, virt('clean-globals.css', 'app/globals.css')]), `aturan ${rule.id} ${rel}`).toEqual([])
-    }
-  })
-
-  it('aturan 7 tetap melarang impor StyleX di app/ dan src/ui/ (bagian dari setengah-porting hanya di src/ lain)', () => {
-    expect(RULES.find((r) => r.id === 7)!.check([virt('half-ported.tsx', 'src/ui/X.tsx')])).not.toEqual([])
   })
 
   it('aturan 15: hanya token yang salah ketik dilaporkan, token terdefinisi lolos', () => {

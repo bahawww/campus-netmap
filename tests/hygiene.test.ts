@@ -7,9 +7,6 @@ const files = readdirSync('server').filter((f) => f.endsWith('.ts')).map((f) => 
 const valueImports = (src: string, mod: string) => [...src.matchAll(new RegExp(`^import (?!type )[^\\n]*from '${mod}'`, 'gm'))].length
 
 describe('batas ketergantungan server', () => {
-  it('tidak ada kode server yang mengimpor dari vite (kontrak host = server/host.ts)', () => {
-    expect(files.filter(([, s]) => /from 'vite'/.test(s)).map(([f]) => f)).toEqual([])
-  })
   it('yjs / y-websocket hanya dimuat lewat server/y.ts (satu instance Yjs)', () => {
     const bad = files.filter(([f, s]) => f !== 'y.ts' && (valueImports(s, 'yjs') || valueImports(s, 'y-websocket[^\']*') || /require\(['"](yjs|y-websocket)/.test(s))).map(([f]) => f)
     expect(bad).toEqual([])

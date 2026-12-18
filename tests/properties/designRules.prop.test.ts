@@ -1,4 +1,3 @@
-// dihapus di Fase 4, pengganti: tests/tailwind/designSystem.test.ts aturan 4, 5, 6, 7, 13
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
@@ -35,7 +34,7 @@ const topAttr = (attrs: string, key: string) => {
 }
 
 describe('aturan desain', () => {
-  it('kontrol Astryx selalu punya size eksplisit, bukan lg', () => {
+  it('kontrol primitif selalu punya size eksplisit, bukan lg', () => {
     const bad: string[] = []
     for (const f of files) {
       const src = readFileSync(f, 'utf8')
@@ -61,24 +60,21 @@ describe('aturan desain', () => {
     if (bad.length) console.log(bad.join("\n"))
     expect(bad).toEqual([])
   })
-  it('pemberitahuan inline memakai Notice, bukan Banner Astryx', () => {
+  it('pemberitahuan inline memakai Notice, bukan Banner', () => {
     const bad = files.filter((f) => /<Banner(?=[\s/>])/.test(readFileSync(f, 'utf8')))
     if (bad.length) console.log(bad.join("\n"))
     expect(bad).toEqual([])
   })
   it('status di bilah atas tidak memakai warna status sebagai latar', () => {
-    expect(readFileSync('src/shell/CriticalAlarm.tsx', 'utf8')).not.toMatch(/backgroundColor:\s*c\.surfaceError/)
+    expect(readFileSync('src/shell/CriticalAlarm.tsx', 'utf8')).not.toMatch(/\bbg-surface-error\b/)
   })
   it('subjudul halaman tidak dipotong elipsis', () => {
-    expect(readFileSync('src/components/PageHeader.tsx', 'utf8')).not.toMatch(/WebkitLineClamp/)
+    expect(readFileSync('src/components/PageHeader.tsx', 'utf8')).not.toMatch(/WebkitLineClamp|\bline-clamp-/)
   })
   it('isi pane detail rata kiri di talang, tidak di tengah', () => {
-    for (const f of ['src/screens/AlarmSplit.tsx', 'src/screens/DeviceDetail.tsx']) expect(readFileSync(f, 'utf8'), f).not.toMatch(/(detail|frame): \{ marginInline: 'auto'/)
+    for (const f of ['src/screens/AlarmSplit.tsx', 'src/screens/DeviceDetail.tsx']) expect(readFileSync(f, 'utf8'), f).not.toMatch(/\bmx-auto\b/)
   })
-  it('tombol kapsul di semua lebar: tidak ada penimpaan radius tombol di CSS', () => {
-    for (const f of ['src/styles/astryx-pins.css', 'src/formwork/tokens.css', 'src/index.css']) expect(readFileSync(f, 'utf8'), f).not.toMatch(/\.astryx-button[^{]*\{[^}]*--radius-element:\s*\d/)
-  })
-  // §5: ukuran dan ketebalan huruf hanya dari skala (t.* / fw.* atau var(--text-*) / var(--font-weight-*)), bukan angka lepas
+  // §5: ukuran dan ketebalan huruf hanya dari skala (kelas text-*/font-* atau var(--text-*) / var(--font-weight-*)), bukan angka lepas
   it('tidak ada fontSize/fontWeight angka lepas di gaya app', () => {
     // report.ts = dokumen PDF/Excel (satuan pt jsPDF), bukan gaya layar
     const all = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && f !== 'report.ts').map((f) => `src/${f}`)
