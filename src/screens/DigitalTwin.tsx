@@ -44,6 +44,8 @@ const menuCls = (kind: 'phone' | 'float' | 'plain', on: boolean) => cn(
   kind === 'float' && cn(CTL_FLOAT, 'h-10 w-10 coarse:nm-hit', on ? 'text-accent' : 'text-fg'),
   kind === 'plain' && cn('h-8 w-8 rounded-pill border-0 coarse:nm-hit', on ? 'bg-surface-accent text-accent' : 'bg-transparent text-fg hover:bg-surface-2'),
 )
+// Kapsul alat peta melayang (Pin isu, Putar ulang, Simulasi; dulu .nm-map-tools .astryx-toggle-button.nm-pill): 40 px, permukaan padat + garis rambut; aktif = aksen lembut di atas permukaan
+const TOOL_PILL = 'min-h-10 px-4 text-body border border-hairline !bg-surface shadow-2 hover:!bg-surface-2 aria-pressed:bg-linear-to-b aria-pressed:from-nav-ind aria-pressed:to-nav-ind'
 // Item menu aksi peta
 const ITEM = 'flex min-h-9 coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-ctl px-3 py-2 text-left text-body transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 const itemCls = (on: 'accent' | 'warn' | false, topo?: boolean) => cn(ITEM, topo && 'sm:hidden', on === 'accent' && 'bg-surface-accent font-title text-accent', on === 'warn' && 'bg-surface-warning font-title text-warning', !on && 'text-fg hover:bg-surface')
@@ -204,7 +206,7 @@ function SimSwitch() {
   const ready = useMapReady()
   if (editing) return null
   return (
-    <span data-twin="sim" className="contents"><ToggleButton className="nm-pill" label="Simulasi" size="md" isPressed={sim} isDisabled={!ready} tooltip={ready ? 'Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta' : NOT_READY_TIP} icon={<FlaskConical aria-hidden="true" className="w-4 h-4 shrink-0" />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} /></span>
+    <span data-twin="sim" className="contents"><ToggleButton className={TOOL_PILL} label="Simulasi" size="md" isPressed={sim} isDisabled={!ready} tooltip={ready ? 'Klik perangkat atau kabel untuk menganggapnya mati; tidak mengubah data peta' : NOT_READY_TIP} icon={<FlaskConical aria-hidden="true" className="w-4 h-4 shrink-0" />} onPressedChange={() => { if (!sim) exitReplay(); setSim(!sim) }} /></span>
   )
 }
 
@@ -220,7 +222,7 @@ function PinSwitch() {
   const topo = useTopoView()
   if (editing || topo || !canEdit(role)) return null
   return (
-    <ToggleButton className="nm-pill" label="Pin isu" size="md" isPressed={placing} isDisabled={!ready} tooltip={ready ? 'Klik titik di peta 2D/3D untuk menaruh pin isu bersama' : NOT_READY_TIP} icon={<MapPin aria-hidden="true" className="w-4 h-4 shrink-0" />} onPressedChange={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }} />
+    <ToggleButton className={TOOL_PILL} label="Pin isu" size="md" isPressed={placing} isDisabled={!ready} tooltip={ready ? 'Klik titik di peta 2D/3D untuk menaruh pin isu bersama' : NOT_READY_TIP} icon={<MapPin aria-hidden="true" className="w-4 h-4 shrink-0" />} onPressedChange={() => { if (!placing) { exitReplay(); useAnalysis.getState().setSim(false) } togglePlacing() }} />
   )
 }
 
@@ -236,7 +238,7 @@ function ReplaySwitch() {
   const topo = useTopoView()
   if (editing || topo) return null
   return (
-    <span data-twin="replay" className="contents"><ToggleButton className="nm-pill" label="Putar ulang" size="md" isPressed={on} isDisabled={!ready} tooltip={ready ? 'Lihat status perangkat pada waktu lampau' : NOT_READY_TIP} icon={<History aria-hidden="true" className="w-4 h-4 shrink-0" />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} /></span>
+    <span data-twin="replay" className="contents"><ToggleButton className={TOOL_PILL} label="Putar ulang" size="md" isPressed={on} isDisabled={!ready} tooltip={ready ? 'Lihat status perangkat pada waktu lampau' : NOT_READY_TIP} icon={<History aria-hidden="true" className="w-4 h-4 shrink-0" />} onPressedChange={() => { if (on) exitReplay(); else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) } }} /></span>
   )
 }
 
@@ -912,7 +914,7 @@ function TwinBody() {
         <>
           {/* Panel tersembunyi: tombol Panel dan pil judul satu baris, tidak saling menimpa */}
           <div className="pointer-events-none absolute top-3 z-6 flex items-center gap-2 justify-start px-3" style={{ left: padLeft, right: inspVisible ? padRight : 64 }}>
-            {side.hidden && <span data-twin="panel-open" className={cn('nm-map-tools', 'inline-flex pointer-events-auto rounded-pill shadow-float')}><Button label="Panel" variant="secondary" size="md" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="w-4 h-4 shrink-0" />} endContent={downCount > 0 ? <span className={cn(BADGE, 'text-micro')} style={BADGE_PAD}><span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-error" />{downCount} mati</span> : undefined} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} /></span>}
+            {side.hidden && <span data-twin="panel-open" className={cn('nm-map-tools', 'relative inline-flex pointer-events-auto rounded-pill shadow-float')}><Button label="Panel" variant="secondary" size="md" className={cn('min-h-10 border border-hairline !bg-surface hover:!bg-surface-2', downCount > 0 && 'pe-20')} tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} />{downCount > 0 && <span className={cn(BADGE, 'text-micro pointer-events-none absolute end-3 top-1/2 -translate-y-1/2')} style={BADGE_PAD}><span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-error" />{downCount} mati</span>}</span>}
             <TitlePill name={activeBuilding?.name ?? 'Semua gedung'} floor={activeFloor?.name.trim()} />
           </div>
           <div className={cn('pointer-events-none absolute top-3 right-16 bottom-36 z-6 w-80 flex-col lg:top-16', !inspHidden && 'flex', inspHidden && 'hidden')}>
