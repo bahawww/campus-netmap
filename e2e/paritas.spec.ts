@@ -1,7 +1,8 @@
 // Paritas tampilan dengan alpha (sistem gaya lama, 0abc98a) untuk isu paritas terbuka migrasi Tailwind:
 // - ukuran konsol perangkat, ikon cari/urut, dan facet Perangkat (bukan bug ukuran; penjaga regresi)
 // - Selector "Sambung ke" bergrup per lantai, panelnya tidak keluar layar; "Preset model" menampilkan placeholder
-// - panel kaca nm-material tembus (latar 82%), tidak tertimpa bg-surface
+// - token B (redesign): chrome peta padat tanpa kaca. Pil lokasi dan kartu detail berlatar permukaan penuh (alfa 1), tanpa backdrop-filter
+//   (lihat tests/palette.test.ts "token B: chrome padat")
 // Tidak mengubah data peta (editor dibuka tanpa menyimpan perubahan).
 import { test, expect, LTT, openTwin, enterEditor, isMobile, visibleButton, type Page, type Pt } from './fixtures'
 
@@ -16,7 +17,8 @@ const box = async (page: Page, selector: string) => {
 test('Perangkat: konsol, ikon, dan facet berukuran wajar', async ({ page }) => {
   const vp = page.viewportSize()!
   await page.goto('/perangkat')
-  const search = page.getByPlaceholder(/Cari hostname/).filter({ visible: true }).first()
+  // Kolom cari daftar (mockup: "Cari perangkat" desktop); nama aksesibel sama di desktop dan ponsel
+  const search = page.getByRole('searchbox', { name: 'Cari nama, IP, atau ruang' }).filter({ visible: true }).first()
   await expect(search).toBeVisible()
   // ikon kaca pembesar di kolom cari dan panah di tombol urut: 16 px (desktop) / 20 px (sentuh), bukan ratusan piksel
   const icon = (await search.locator('xpath=..').locator('svg').first().boundingBox())!
@@ -54,17 +56,18 @@ test('Perangkat: konsol, ikon, dan facet berukuran wajar', async ({ page }) => {
 test.describe('peta (desktop)', () => {
   test.skip(({ viewport }) => (viewport?.width ?? 1440) < 701, 'panel inspektur dan pil judul hanya di desktop')
 
-  test('panel kaca nm-material tembus seperti alpha', async ({ page }) => {
+  test('chrome peta padat (token B): pil lokasi dan kartu detail tanpa kaca', async ({ page }) => {
     await openTwin(page, { b: LTT.id, floor: 0, center: SW2, z: 21 })
-    const alpha = (sel: string) => page.locator(sel).filter({ visible: true }).first().evaluate((e) => {
-      const m = getComputedStyle(e).backgroundColor.match(/rgba?\(([^)]+)\)/)
-      return m ? Number(m[1].split(',')[3] ?? 1) : 1
+    const paint = (sel: string) => page.locator(sel).filter({ visible: true }).first().evaluate((e) => {
+      const cs = getComputedStyle(e)
+      const m = cs.backgroundColor.match(/rgba?\(([^)]+)\)/)
+      return { alpha: m ? Number(m[1].split(',')[3] ?? 1) : 0, filter: cs.backdropFilter || 'none' }
     })
-    // pil judul gedung/lantai
-    await expect.poll(() => alpha('.nm-material.rounded-pill.pointer-events-none')).toBeLessThan(1)
+    // pil lokasi gedung > lantai
+    await expect.poll(() => paint('nav[aria-label="Lokasi peta"]')).toEqual({ alpha: 1, filter: 'none' })
     await page.getByText('Switch 2', { exact: true }).filter({ visible: true }).first().click()
     await expect(page.locator('section[aria-label="Detail perangkat"]')).toBeVisible()
-    expect(await alpha('section[aria-label="Detail perangkat"]')).toBeLessThan(1)
+    expect(await paint('section[aria-label="Detail perangkat"]')).toEqual({ alpha: 1, filter: 'none' })
   })
 
   test('inspektur: Preset model ber-placeholder, "Sambung ke" bergrup per lantai dan tetap di layar', async ({ page }) => {
