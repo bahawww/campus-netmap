@@ -208,8 +208,7 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
             <div className="my-2 flex items-center gap-2">
               <Selector label="Jenis kabel baru" size="sm" value={ed.linkKind} onChange={(v) => ed.setLinkKind(v as LinkKind)} options={LINKS.map((k) => ({ value: k.id, label: k.label }))} />
               <Selector label="Sambung ke (lantai / gedung lain)" size="sm" value="" placeholder="pilih tujuan" hasSearch onChange={(v) => { if (!v) return; const lid = addLink(dev.properties.id, v, ed.linkKind); if (lid) select([lid]) }}
-                // src/ui/Selector belum punya grup bertajuk: nama lantai ikut di label
-                options={[...groups].flatMap(([g, fs]) => fs.map((f) => ({ value: f.properties.id, label: `${g} · ${f.properties.name}` })))} />
+                options={[...groups].map(([g, fs]) => ({ type: 'section' as const, title: g, options: fs.map((f) => ({ value: f.properties.id, label: f.properties.name })) }))} />
             </div>
             <p className={HINT}>Di lantai yang sama: alat Kabel (K) di toolbar, klik perangkat asal lalu tujuan.</p>
           </details>
