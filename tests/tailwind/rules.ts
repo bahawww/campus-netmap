@@ -1,4 +1,4 @@
-// Aturan penjaga desain untuk kode Tailwind (pengganti tes StyleX/Astryx). Spesifikasi: docs/design-rules.md.
+// Aturan penjaga desain untuk kode Tailwind. Spesifikasi: docs/design-rules.md.
 // Setiap aturan menerima daftar berkas dan mengembalikan pelanggaran berbentuk `path:baris: pesan`.
 import { readFileSync } from 'node:fs'
 import { isScoped, jsxTags, hasAttr, classTokens, classGroups, stripComments, lineOf, type SourceFile } from './scan'
@@ -9,7 +9,7 @@ export interface Rule { id: number; title: string; check(files: SourceFile[]): s
 /** Nilai arbitrer yang diizinkan persis (token utuh). Kosong: belum ada kebutuhan. */
 export const ARBITRARY_ALLOW: string[] = []
 /** Kelas jarak pecahan yang diizinkan (koreksi optik 1-2 px). Kosong: tidak ada yang lolos. */
-// 2 px koreksi optik (design-rules §6): lintasan SegmentedControl (padding 2px Astryx lama) dan jarak judul-deskripsi Notice (0.125rem lama)
+// 2 px koreksi optik (design-rules §6): lintasan SegmentedControl (padding 2 px) dan jarak judul-deskripsi Notice (0.125rem)
 export const OPTICAL_ALLOW: string[] = ['p-0.5', 'gap-0.5']
 
 // Warna tema (docs/design-rules.md §4 dan token Tailwind netmap).
@@ -23,7 +23,7 @@ const COLOR_EXACT = new Set([
   // Kata kunci bukan warna, dibiarkan karena dipakai untuk transparan dan kiriman warna currentColor
   'transparent', 'current',
 ])
-// F2-W2: warna kontrol yang diukur dari Astryx (blok "F2-W2" di app/globals.css)
+// Warna kontrol (blok "Warna kontrol" di @theme app/globals.css: Button, SegmentedControl, Badge, Skeleton, ProgressBar)
 const COLOR_W2 = /^(?:(?:pill|on-pill|bar|dot|seg)-[a-z-]+|on-pill|skeleton|pressed|fill-ctl|on-error-muted|btn-hover|disabled|wash)$/
 const COLOR_PATTERN = [/^status-[a-z0-9-]+$/, /^sev-[a-z0-9-]+$/, /^sig-[a-z0-9-]+$/, /^chart-[a-z0-9-]+$/, /-fill$/, COLOR_W2]
 // Skala warna bawaan Tailwind: dilarang di semua tempat (white dan black ikut)
@@ -103,8 +103,8 @@ const STYLE_ATTR = /\bstyle\s*=\s*\{\{([^}]*)\}\}/g
 
 // Skala tertutup @theme (docs/design-rules.md §5, docs/ui-radius.md). Menambah ukuran/ketebalan/radius baru = ubah daftar ini dan dokumennya.
 const THEME_SCALE: Record<string, Set<string>> = {
-  // hint 12/20 dan touch 16/24 = ukuran teks kontrol Astryx yang terukur (layar sentuh naik ke touch); ctl 500 = tebal medium kontrol
-  // Astryx (tombol, segmen, tab, dt); check 8 = radius kotak centang Astryx. Semua nilai paritas, bukan pilihan baru.
+  // hint 12/20 dan touch 16/24 = ukuran teks kontrol (layar sentuh naik ke touch); ctl 500 = tebal medium kontrol
+  // (tombol, segmen, tab, dt); check 8 = radius kotak centang. Menambah nilai = ubah daftar ini dan docs/design-rules.md.
   text: new Set(['micro', 'caption', 'body', 'body-lg', 'secondary', 'title', 'detail', 'page', 'value', 'wall', 'hint', 'touch']),
   'font-weight': new Set(['body', 'title', 'figure', 'ctl']),
   radius: new Set(['chip', 'inset', 'ctl', 'tile', 'card', 'frame', 'pill', 'check']),
@@ -199,7 +199,7 @@ export const RULES: Rule[] = [
       return hits
     },
   },
-  // Aturan 7 (larangan impor paket StyleX/Astryx) dicabut di Fase 4: paketnya tidak lagi terpasang, jadi impor itu gagal di typecheck.
+  // Aturan 7 (larangan impor pustaka gaya lama) dicabut: paketnya tidak terpasang, jadi impor seperti itu gagal di typecheck.
   {
     id: 8,
     title: 'aturan 8: radius hanya dari skala tema (rounded-none/chip/inset/ctl/tile/card/frame/pill/full), tanpa rounded-sm/md/lg/xl/2xl',

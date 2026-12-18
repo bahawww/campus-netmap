@@ -52,7 +52,7 @@ describe('aturan sudut (docs/ui-radius.md)', () => {
     for (const [name, px] of [['ctl', '10px'], ['tile', '12px'], ['card', '18px']]) expect(globals).toMatch(new RegExp(`--radius-${name}: ${px};`))
   })
 
-  it('StyleX: radius angka hanya 0/1/2 (garis dan titik kecil) atau 999 (kapsul); selebihnya pakai token', () => {
+  it('objek gaya: radius angka hanya 0/1/2 (garis dan titik kecil) atau 999 (kapsul); selebihnya pakai token', () => {
     const bad = SRC.flatMap(([f, src]) => [...src.matchAll(/borderRadius:\s*['"]?(\d+)/g)].filter((m) => !['0', '1', '2', '999'].includes(m[1])).map((m) => `${f} ${m[0]}`))
     expect(bad).toEqual([])
   })

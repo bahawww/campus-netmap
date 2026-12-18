@@ -102,7 +102,7 @@ describe('P1 shell: header', () => {
   })
 })
 
-describe('e3ad5b6 shell: isi halaman ada di <main> Astryx di semua mode bleed', () => {
+describe('e3ad5b6 shell: isi halaman ada di <main> Shell di semua mode bleed', () => {
   it.each([[false], [true], ['split' as const]])('isi dirender di dalam main (bleed=%s)', (bleed) => {
     render(<Shell crumbs={[{ label: 'X' }]} bleed={bleed}>isi</Shell>)
     expect(screen.getByRole('main').textContent).toContain('isi')

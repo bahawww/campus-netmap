@@ -13,7 +13,6 @@ const SRC_DIR = join(ROOT, 'src')
 // Allowlist sumber warna tunggal & utilitas matematis/kanvas SDF (PLAN.md §9.3)
 const HEX_ALLOWLIST = new Set([
   'src/formwork/tokens.css',
-  'src/styles/app.stylex.ts',
   'src/mapPalette.ts',
   'src/plan.ts',
   'src/basemap.ts',

@@ -48,7 +48,7 @@ describe('StatusDot', () => {
 })
 
 describe('Skeleton', () => {
-  it('tersembunyi dari pembaca layar; ukuran dari prop; radius = tangga Astryx', () => {
+  it('tersembunyi dari pembaca layar; ukuran dari prop; radius = tangga token (0 none, 2 ctl, bawaan card)', () => {
     const { container, rerender } = render(<Skeleton width="67%" height={16} radius={2} />)
     const s = container.firstElementChild as HTMLElement
     expect(s.getAttribute('aria-hidden')).toBe('true')

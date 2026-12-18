@@ -1,7 +1,7 @@
 // Pagar palet (PLAN.md §3, §9.2). Port dari .scratch/ui-overhaul/palette-check.py:
 // kontras WCAG 2.x + simulasi deuteranopia Machado 2009 (ΔE76).
 // Dua lapis: (1) palet target "Batu & Petrol" harus lolos semua aturan, (2) tokens.css nyata
-// (2) token tema Astryx "netmap" (satu sumber UI) dicek dengan aturan yang sama.
+// (2) token tema "netmap" di @theme app/globals.css (satu sumber UI) dicek dengan aturan yang sama.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { MAP } from '../src/mapPalette'

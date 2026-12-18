@@ -1,6 +1,5 @@
-// Regresi swarm Tailwind -> StyleX (gate S2, S3, S10): rounded-full Tailwind = calc(infinity * 1px), dihitung Chrome
-// 3.35544e7px. Tiga worker menulis tiga pengganti berbeda (9999, 2147483647, 'calc(infinity * 1px)'); 9999 menggeser
-// computed style. Satu sumber: token --radius-pill di @theme app/globals.css (kelas rounded-pill). Tes ini menolak angka
+// Regresi radius kapsul (gate S2, S3, S10): rounded-full Tailwind = calc(infinity * 1px), dihitung Chrome 3.35544e7px.
+// Angka lepas (9999, 2147483647) atau calc(infinity) buatan sendiri menggeser computed style. Satu sumber: token --radius-pill di @theme app/globals.css (kelas rounded-pill). Tes ini menolak angka
 // radius "besar" lain di src.
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'

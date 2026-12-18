@@ -14,7 +14,7 @@ const DIR = join('test-results', 'mobile-audit', PHASE)
 const COMBOS = join(DIR, 'combos')
 const WIDTHS = [320, 360, 375, 390, 414]
 const THEMES = ['light', 'dark'] as const
-// Rute puncak di Shell (src/App.tsx) + detail yang ditemukan dari tautan pertama di halaman daftar (data seed)
+// Rute puncak di Shell (src/routes/table.ts) + detail yang ditemukan dari tautan pertama di halaman daftar (data seed)
 const STATIC = ['/', '/pemantauan', '/laporan', '/digital-twin', '/alarm', '/perangkat', '/akses', '/akun']
 const DETAIL = { '/perangkat/:id': ['/perangkat', 'a[href^="/perangkat/"]'], '/laporan/:id': ['/laporan', 'a[href^="/laporan/"]'], '/alarm/:id': ['/alarm', 'a[href^="/alarm/"]'], '/akses/:user': ['/akses', 'a[href^="/akses/"]'] } as const
 const resolved: Record<string, string | null> = {}

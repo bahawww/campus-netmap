@@ -37,7 +37,7 @@ describe('Button', () => {
     expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByRole('button'))
     expect(onClick).toHaveBeenCalledTimes(1)
-    // Memuat (Astryx): tetap di urutan Tab, aria-disabled + aria-busy, klik tidak diteruskan, label tetap di DOM (lebar tetap)
+    // Memuat: tetap di urutan Tab, aria-disabled + aria-busy, klik tidak diteruskan, label tetap di DOM (lebar tetap)
     rerender(<Button label="x" variant="secondary" size="sm" isLoading onClick={onClick} />)
     const l = screen.getByRole('button')
     expect(l.getAttribute('aria-busy')).toBe('true')
