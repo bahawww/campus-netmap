@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { MAP } from '../src/mapPalette'
 
 // clientIp & safeReturnTo murni: db.ts ikut terimpor, jadi arahkan ke direktori sementara dulu
 let clientIp: typeof import('../server/auth.ts').clientIp
@@ -145,10 +146,10 @@ describe('halaman server (login)', () => {
     expect(svg.length).toBeLessThan(20000)
   })
 
-  it('satu biru: tombol halaman server = isi tombol utama tema netmap (#0071E3), aksen = --color-accent tema (#0066CC)', () => {
-    const theme = readFileSync(new URL('../src/themes/netmap/netmap.css', import.meta.url), 'utf8')
-    const accent = /--color-accent: light-dark\((#[0-9a-fA-F]{6})/.exec(theme)![1].toUpperCase()
-    const cta = /\.astryx-button\[data-variant="primary"\]\):where\(:scope\[data-theme="light"\] \*\):where\(:not\(:scope \[data-astryx-media\] \*\)\) \{\s*background-color: (#[0-9a-fA-F]{6});/.exec(theme)![1].toUpperCase()
+  it('satu biru: tombol halaman server = isian aksen padat (mapPalette accentFill #0071E3), aksen = --color-accent (#0066CC, app/globals.css)', () => {
+    const globals = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8')
+    const accent = /--color-accent: light-dark\((#[0-9a-fA-F]{6})/.exec(globals)![1].toUpperCase()
+    const cta = MAP.light.surface.accentFill.toUpperCase()
     const style = /<style>([\s\S]*?)<\/style>/.exec(loginPage(''))?.[1] ?? ''
     expect(style).toContain(`--cta:${cta}`)
     expect(style).toContain(`--acc:${accent}`)
