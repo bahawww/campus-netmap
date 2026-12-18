@@ -1,16 +1,13 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 // Primitif baris (PLAN D4/D5/D10): Meta, NumCell, Ticker, ListRow, SplitEmpty.
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+jest.mock('@lucasmarkes/hairline/react', () => ({ Relay: () => <i data-figure="Relay" /> }))
 
-vi.mock('@lucasmarkes/hairline/react', () => ({ Relay: () => <i data-figure="Relay" /> }))
-
-const { ListRow, Meta, NumCell, Ticker } = await import('../src/components/Row')
-const { SplitEmpty } = await import('../src/components/SplitPane')
-
+const { ListRow, Meta, NumCell, Ticker } = require('../src/components/Row')
+const { SplitEmpty } = require('../src/components/SplitPane')
 afterEach(() => cleanup())
 
-// Kelas StyleX atomik tidak terbaca artinya di happy-dom: yang diuji = kelas tambahan muncul/hilang di kondisi yang tepat
+// happy-dom tidak menghitung gaya dari kelas Tailwind: yang diuji = kelas tambahan muncul/hilang di kondisi yang tepat
 const cls = (e: Element | null | undefined) => new Set((e?.getAttribute('class') ?? '').split(' ').filter(Boolean))
 const extra = (a: Element | null | undefined, b: Element | null | undefined) => [...cls(a)].filter((k) => !cls(b).has(k)) // kelas di a yang tidak ada di b
 const lastItemOf = (items: string[]) => { const host = document.body.appendChild(document.createElement('div')); const { unmount } = render(<Meta items={items} />, { container: host }); const k = cls(host.firstElementChild!.lastElementChild); unmount(); host.remove(); return k }
@@ -107,7 +104,8 @@ describe('ListRow', () => {
     const { container } = render(<ListRow lead={<i />} leadWidth="5rem" title="Switch 7" trail="12 ms" trailSub="latensi" />)
     const row = container.firstElementChild as HTMLElement
     const bare = render(<ListRow title="Bare" />).container.firstElementChild
-    expect(row.className).not.toBe(bare?.className) // kolom lead + trail berbeda dari kolom tunggal
+    expect(row.style.gridTemplateColumns).not.toBe((bare as HTMLElement).style.gridTemplateColumns) // kolom lead + trail berbeda dari kolom tunggal
+    expect(row.style.gridTemplateColumns).toBe('var(--lead) minmax(0,1fr) auto')
     expect(row.style.getPropertyValue('--lead')).toBe('5rem')
     expect(screen.getByText('Switch 7').getAttribute('title')).toBe('Switch 7')
     expect(screen.getByText('latensi')).toBeTruthy()

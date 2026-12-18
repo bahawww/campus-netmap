@@ -1,10 +1,7 @@
 // Daftar faset multi-pilih (Dropdown R): cari, kelompok Dipilih/Lainnya, centang, jumlah mati, "Hanya ini".
 // Berlaku langsung; dipakai di popover chip (desktop) dan di panel filter menyatu (ponsel).
 import { useState, type KeyboardEvent } from 'react'
-import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
-import { TextInput } from '@astryxdesign/core/TextInput'
-import { colorVars, radiusVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
-import * as stylex from '@stylexjs/stylex'
+import { CheckboxInput, TextInput } from '../ui'
 import { Search } from '../icons'
 
 export interface FacetOption {
@@ -14,41 +11,6 @@ export interface FacetOption {
   total?: number
   down?: number
 }
-
-const styles = stylex.create({
-  root: { display: 'flex', flexDirection: 'column', gap: spacingVars['--spacing-2'] },
-  list: { display: 'flex', flexDirection: 'column', maxHeight: 260, overflowY: 'auto' },
-  group: { fontSize: 11, color: colorVars['--color-text-secondary'], paddingBlock: spacingVars['--spacing-1'], paddingInline: spacingVars['--spacing-2'] },
-  row: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: spacingVars['--spacing-2'],
-    minHeight: { default: 32, '@media (pointer: coarse)': 44 },
-    paddingInline: spacingVars['--spacing-2'],
-    borderRadius: radiusVars['--radius-inner'],
-    backgroundColor: { default: null, ':hover': colorVars['--color-background-muted'] },
-  },
-  name: { flex: 1, minWidth: 'max-content', whiteSpace: 'nowrap' }, // 'Access point' satu baris; popover melebar mengikuti label
-  only: {
-    opacity: {
-      default: 0,
-      [stylex.when.ancestor(':hover')]: 1,
-      [stylex.when.ancestor(':focus-within')]: 1,
-      '@media (pointer: coarse)': 1,
-    },
-    fontSize: 12,
-    color: colorVars['--color-accent'],
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    cursor: 'pointer',
-    paddingInline: spacingVars['--spacing-1'],
-    alignSelf: { default: null, '@media (pointer: coarse)': 'stretch' }, // setinggi baris 44px di layar sentuh
-  },
-  count: { fontSize: 12, fontVariantNumeric: 'tabular-nums', color: colorVars['--color-text-secondary'], whiteSpace: 'nowrap' },
-  down: { color: colorVars['--color-error'], marginInlineEnd: spacingVars['--spacing-1'] },
-  foot: { fontSize: 11, color: colorVars['--color-text-secondary'], display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacingVars['--spacing-1'] },
-  keys: { display: { default: 'inline', '@media (pointer: coarse)': 'none' }, whiteSpace: 'nowrap' },
-})
 
 // inline: di dalam panel (bukan popover) tanpa kaki petunjuk; panel sendiri yang menjelaskan cara menutup
 export function FacetList({ label, options, selected, onChange, inline = false }: { label: string; options: FacetOption[]; selected: string[]; onChange: (next: string[]) => void; inline?: boolean }) {
@@ -71,7 +33,7 @@ export function FacetList({ label, options, selected, onChange, inline = false }
   }
 
   return (
-    <div {...stylex.props(styles.root)} onKeyDown={move}>
+    <div className="flex flex-col gap-2" onKeyDown={move}>
       {/* Pencarian hanya bila daftarnya panjang; 4 jenis atau 3 tingkat cukup dipindai mata */}
       {options.length > 6 && <TextInput
         type="search"
@@ -83,19 +45,19 @@ export function FacetList({ label, options, selected, onChange, inline = false }
         onChange={setKw}
         size="sm"
       />}
-      <div {...stylex.props(styles.list)} role="group" aria-label={label}>
+      <div className="flex flex-col max-h-65 overflow-y-auto" role="group" aria-label={label}>
         {groups.map((g) => (
           <div key={g.title}>
-            {pinned.size > 0 && <p {...stylex.props(styles.group)}>{g.title}</p>}
+            {pinned.size > 0 && <p className="text-micro text-muted py-1 px-2">{g.title}</p>}
             {g.items.map((o) => {
               const on = selected.includes(o.value)
               const disabled = o.total === 0 && !on
               const toggle = (checked: boolean) => onChange(checked ? [...selected, o.value] : selected.filter((v) => v !== o.value))
               return (
                 // Seluruh baris (44px di layar sentuh) ikut mencentang, bukan hanya kotak dan label 24px; tombol di dalamnya tetap bekerja sendiri
-                <div key={o.value} {...stylex.props(styles.row, stylex.defaultMarker())}
+                <div key={o.value} className="group flex min-h-8 items-center gap-2 rounded-inset px-2 hover:bg-background-muted coarse:min-h-11"
                   onClick={(e) => { if (!disabled && !(e.target as Element).closest('button,input,label')) toggle(!on) }}>
-                  <div {...stylex.props(styles.name)}>
+                  <div className="flex-1 min-w-max whitespace-nowrap">
                     <CheckboxInput
                       label={o.label}
                       size="sm"
@@ -105,14 +67,14 @@ export function FacetList({ label, options, selected, onChange, inline = false }
                     />
                   </div>
                   {(o.total ?? 0) > 0 && (
-                    <button type="button" {...stylex.props(styles.only)} aria-label={`Hanya ${o.label}`} onClick={() => onChange([o.value])}>
+                    <button type="button" className="cursor-pointer border-0 bg-transparent px-1 text-micro text-accent opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 coarse:self-stretch coarse:opacity-100" aria-label={`Hanya ${o.label}`} onClick={() => onChange([o.value])}>
                       Hanya ini
                     </button>
                   )}
-                  <span {...stylex.props(styles.count)}>
+                  <span className="text-micro tabular-nums text-muted whitespace-nowrap">
                     {/* Semua mati (mis. saringan Mati aktif): satu angka, bukan "4 mati 4" */}
-                    {(o.down ?? 0) > 0 && o.down === o.total ? <span {...stylex.props(styles.down)}>{o.down} mati</span> : (
-                      <>{(o.down ?? 0) > 0 && <span {...stylex.props(styles.down)}>{o.down} mati dari</span>}{o.total}</>
+                    {(o.down ?? 0) > 0 && o.down === o.total ? <span className="text-error me-1">{o.down} mati</span> : (
+                      <>{(o.down ?? 0) > 0 && <span className="text-error me-1">{o.down} mati dari</span>}{o.total}</>
                     )}
                   </span>
                 </div>
@@ -120,11 +82,11 @@ export function FacetList({ label, options, selected, onChange, inline = false }
             })}
           </div>
         ))}
-        {!groups.length && <p {...stylex.props(styles.group)}>Tidak ada yang cocok.</p>}
+        {!groups.length && <p className="text-micro text-muted py-1 px-2">Tidak ada yang cocok.</p>}
       </div>
       {!inline && (
-        <p {...stylex.props(styles.foot)}>
-          <span {...stylex.props(styles.keys)}>↑↓ pindah · Spasi pilih · Esc tutup</span>
+        <p className="text-micro text-muted flex justify-between flex-wrap gap-1">
+          <span className="inline whitespace-nowrap coarse:hidden">↑↓ pindah · Spasi pilih · Esc tutup</span>
           <span>Langsung berlaku</span>
         </p>
       )}

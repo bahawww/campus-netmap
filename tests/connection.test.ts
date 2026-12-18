@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { CONNECTION, connectionState, type ConnectionInput } from '../src/connectionState'
 
 const base: ConnectionInput = { summaryKnown: true, dummy: false, metricsError: false, liveEnabled: true, liveOk: true, liveStale: false, collab: 'online', waited: true }

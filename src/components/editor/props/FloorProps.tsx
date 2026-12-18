@@ -1,10 +1,5 @@
-import { bp } from '../../../styles/app.stylex'
-import * as stylex from '@stylexjs/stylex'
-import { kit } from '../../../styles/kit'
-import { k } from '../kit/base'
 import { lazy, useState } from 'react'
-import { Selector } from '@astryxdesign/core/Selector'
-import { Button } from '@astryxdesign/core/Button'
+import { Selector, Button } from '../../../ui'
 import { ChevronDown, ChevronUp, Frame, Layers, Map as MapIcon, Merge, Plus, Route, Router, Wifi } from '../../../icons'
 import { FLOOR_H } from '../../../links'
 import { DEFAULT_SLAB_DB } from '../../../rf'
@@ -100,14 +95,14 @@ function FloorSection({ ctx }: { ctx: EditorCtx }) {
       </PropRow>
       {floors.some((f) => f.level < level) && <SwitchRow label="Bayangan lantai bawah" value={onion} onChange={() => useOnion.getState().toggle()} />}
       <FloorShape ctx={ctx} />
-      <div {...stylex.props(ps.actions)}>
+      <div className="mt-1 flex flex-col">
         <ActionRow icon={ChevronUp} label="Naikkan urutan" disabled={level === floors.length - 1} onClick={() => swap(level + 1)} />
         <ActionRow icon={ChevronDown} label="Turunkan urutan" disabled={level === 0} onClick={() => swap(level - 1)} />
         <ActionRow icon={Plus} label="Tambah lantai" expanded={useAddFloor((s) => s.want)} onClick={() => (useAddFloor.getState().want ? useAddFloor.getState().clear() : useAddFloor.getState().open())} />
         {floors.length > 1 && <ActionRow icon={Merge} label="Gabung lantai" expanded={mergeMode} onClick={() => { setMergeMode(!mergeMode); setMergeFl(mergeMode ? [] : [level]) }} />}
         {mergeMode && (
-          <div {...stylex.props(ps.sub)}>
-            <p {...stylex.props(kit.hint)}>Centang 2 lantai atau lebih. Isinya pindah ke lantai terendah yang dicentang, lantai lainnya dihapus.</p>
+          <div className="flex flex-col gap-1 py-1 pl-2">
+            <p className="text-caption leading-relaxed text-muted">Centang 2 lantai atau lebih. Isinya pindah ke lantai terendah yang dicentang, lantai lainnya dihapus.</p>
             {[...floors].reverse().map((f) => (
               <SwitchRow key={f.level} label={f.name} value={mergeFl.includes(f.level)} onChange={(v) => setMergeFl(v ? [...mergeFl, f.level] : mergeFl.filter((l) => l !== f.level))} />
             ))}
@@ -115,7 +110,7 @@ function FloorSection({ ctx }: { ctx: EditorCtx }) {
               variant="secondary"
               size="sm"
               disabled={ls.length < 2}
-              icon={<Merge aria-hidden="true" {...stylex.props(k.i16, k.shrink)} />}
+              icon={<Merge aria-hidden="true" className="w-4 h-4 shrink-0" />}
               label={ls.length >= 2 ? `Gabungkan ${ls.length} lantai ke ${target?.name}` : 'Gabungkan'}
               question={`Gabungkan ${ls.length} lantai ke "${target?.name}"?`}
               body="Ruangan, perangkat, dan pintu dipindah; lantai lainnya dihapus."
@@ -143,7 +138,7 @@ function AddFloorForm({ ctx }: { ctx: EditorCtx }) {
   return (
     <PropSection title="Tambah lantai">
       <form
-        {...stylex.props(ps.form)}
+        className="flex flex-col gap-2"
         onSubmit={(e) => {
           e.preventDefault()
           const fd = new FormData(e.currentTarget)
@@ -163,15 +158,15 @@ function AddFloorForm({ ctx }: { ctx: EditorCtx }) {
         {...webmcpFormProps({ name: 'add_floor', description: 'Add a new floor to the currently active building.', autoSubmit: false })}
       >
         <PropRow label="Nama" htmlFor="add-floor-name">
-          <input id="add-floor-name" aria-label="Nama lantai baru" name="name" autoFocus {...webmcpParamProps('Name for the new floor (e.g. Lantai 3).')} {...stylex.props(kit.field, kit.input)} placeholder={`Lantai ${floors.length + 1}`} value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
+          <input id="add-floor-name" aria-label="Nama lantai baru" name="name" autoFocus {...webmcpParamProps('Name for the new floor (e.g. Lantai 3).')} className="min-w-0 w-full rounded-pill border border-border-strong bg-bg text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3" placeholder={`Lantai ${floors.length + 1}`} value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
         </PropRow>
         <input type="hidden" name="position" value={insertAt} {...webmcpParamProps('Insert position: top or below current floor.')} />
         <OptionSegment label="Posisi lantai baru" size="sm" value={insertAt} onChange={(v) => setInsertAt(v as 'top' | 'below')} options={[{ value: 'top', label: 'Paling atas' }, { value: 'below', label: `Di bawah ${actName}` }]} />
-        {insertAt === 'below' && level === 0 && <p {...stylex.props(kit.hint)}>Lantai baru jadi lantai paling bawah (mis. basement); lantai lain naik satu urutan.</p>}
+        {insertAt === 'below' && level === 0 && <p className="text-caption leading-relaxed text-muted">Lantai baru jadi lantai paling bawah (mis. basement); lantai lain naik satu urutan.</p>}
         <SwitchRow label={`Salin denah ${actName}`} value={copyFloor} onChange={setCopyFloor} />
         <SwitchRow label="Samakan ukuran" value={sameShape} onChange={setSameShape} />
-        <div {...stylex.props(ps.foot)}>
-          <Button xstyle={ps.touch} label="Batal" variant="ghost" size="sm" onClick={() => useAddFloor.getState().clear()} />
+        <div className="flex justify-end gap-2 pt-1">
+          <Button className="coarse:min-h-11" label="Batal" variant="ghost" size="sm" onClick={() => useAddFloor.getState().clear()} />
           <Button label="Tambah lantai" type="submit" variant="secondary" size="sm" icon={<Plus aria-hidden size={16} />} />
         </div>
       </form>
@@ -193,12 +188,13 @@ function AddDevice({ ctx }: { ctx: EditorCtx }) {
     .sort((a, b) => a.properties.level - b.properties.level || (a.properties.name ?? '').localeCompare(b.properties.name ?? '', 'id', { numeric: true }))
   const roomOpts = [{ value: '', label: 'Titik bebas' }, ...tb.floors.flatMap((fl) => {
     const rs = tRooms.filter((f) => f.properties.level === fl.level)
-    return rs.length ? [{ type: 'section' as const, title: fl.name.trim(), options: rs.map((f) => ({ value: f.properties.id, label: f.properties.name || (f.properties.kind === 'corridor' ? 'Koridor' : 'Tanpa nama') })) }] : []
+    // Selector src/ui tanpa bagian berjudul: nama lantai jadi awalan label (tetap terbaca dan ikut tersaring pencarian)
+    return rs.map((f) => ({ value: f.properties.id, label: `${fl.name.trim()} · ${f.properties.name || (f.properties.kind === 'corridor' ? 'Koridor' : 'Tanpa nama')}` }))
   })]
   return (
     <Fold icon={Router} label="Tambah perangkat ke ruangan…">
         <form
-          {...stylex.props(ps.form)}
+          className="flex flex-col gap-2"
           onSubmit={(e) => {
             e.preventDefault()
             const fd = new FormData(e.currentTarget)
@@ -228,20 +224,11 @@ function AddDevice({ ctx }: { ctx: EditorCtx }) {
           <Selector label="Ruangan" size="sm" hasSearch value={roomId} onChange={setRoomId} options={roomOpts} />
           <input type="hidden" name="type" value={type} {...webmcpParamProps('Device type: router, switch, ap, or server.')} />
           <OptionSegment label="Jenis perangkat" size="sm" value={type} onChange={(v) => setType(v as DeviceType)} options={TYPES} />
-          <PropRow label="Nama" htmlFor="add-dev-name"><input id="add-dev-name" name="name" required placeholder="SW-L1-01" {...stylex.props(kit.field, kit.input)} {...webmcpParamProps('Device hostname or label.')} /></PropRow>
-          <PropRow label="IP" htmlFor="add-dev-ip"><input id="add-dev-ip" name="ip" placeholder="192.168.1.10" {...stylex.props(kit.field, kit.input)} {...webmcpParamProps('Optional IPv4 address.')} /></PropRow>
-          <PropRow label="MAC" htmlFor="add-dev-mac"><input id="add-dev-mac" name="mac" placeholder="AA:BB:CC:DD:EE:FF" {...stylex.props(kit.field, kit.input)} {...webmcpParamProps('Optional MAC address.')} /></PropRow>
-          <div {...stylex.props(ps.foot1)}><Button label="Tambah perangkat" type="submit" variant="secondary" size="sm" icon={<Plus aria-hidden size={16} />} /></div>
+          <PropRow label="Nama" htmlFor="add-dev-name"><input id="add-dev-name" name="name" required placeholder="SW-L1-01" className="min-w-0 w-full rounded-pill border border-border-strong bg-bg text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3" {...webmcpParamProps('Device hostname or label.')} /></PropRow>
+          <PropRow label="IP" htmlFor="add-dev-ip"><input id="add-dev-ip" name="ip" placeholder="192.168.1.10" className="min-w-0 w-full rounded-pill border border-border-strong bg-bg text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3" {...webmcpParamProps('Optional IPv4 address.')} /></PropRow>
+          <PropRow label="MAC" htmlFor="add-dev-mac"><input id="add-dev-mac" name="mac" placeholder="AA:BB:CC:DD:EE:FF" className="min-w-0 w-full rounded-pill border border-border-strong bg-bg text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3" {...webmcpParamProps('Optional MAC address.')} /></PropRow>
+          <div className="flex justify-end pt-1"><Button label="Tambah perangkat" type="submit" variant="secondary" size="sm" icon={<Plus aria-hidden size={16} />} /></div>
         </form>
     </Fold>
   )
 }
-
-const ps = stylex.create({
-  actions: { marginTop: '0.25rem', display: 'flex', flexDirection: 'column' },
-  sub: { display: 'flex', flexDirection: 'column', gap: '0.25rem', paddingBlock: '0.25rem', paddingLeft: '0.5rem' },
-  form: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
-  foot: { display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', paddingTop: '0.25rem' },
-  foot1: { display: 'flex', justifyContent: 'flex-end', paddingTop: '0.25rem' },
-  touch: { minHeight: { default: null, [bp.coarse]: '2.75rem' } },
-})

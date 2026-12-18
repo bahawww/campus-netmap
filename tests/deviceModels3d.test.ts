@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
 import { DEVICE_SIZE, deviceGeometries } from '../src/components/deviceModels3d'
 import type { DeviceType } from '../src/types'
 

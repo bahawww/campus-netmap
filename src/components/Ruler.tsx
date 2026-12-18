@@ -6,31 +6,7 @@ import { usePointer } from '../editorStore'
 import { useTheme } from '../theme'
 import { MAP } from '../mapPalette'
 import { num } from '../format'
-import * as stylex from '@stylexjs/stylex'
-import { c as col } from '../styles/app.stylex'
-import { t } from '../styles/ui'
 
-const styles = stylex.create({
-  root: { pointerEvents: 'none', position: 'absolute', inset: 0, zIndex: 1, overflow: 'hidden' },
-  svg: { position: 'absolute', top: 0, left: 0 },
-  corner: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: '1.375rem',
-    height: '1.375rem',
-    borderRightWidth: 1,
-    borderBottomWidth: 1,
-    borderStyle: 'solid',
-    borderColor: col.border,
-    backgroundColor: col.surface2,
-    textAlign: 'center',
-    lineHeight: '1.375rem',
-    color: col.muted,
-  },
-  guideV: { position: 'absolute', top: '1.375rem', bottom: 0, width: 0, borderLeftWidth: 1, borderStyle: 'dashed', borderColor: 'color-mix(in oklab, var(--color-sig-select) 60%, transparent)' },
-  guideH: { position: 'absolute', right: 0, left: '1.375rem', height: 0, borderTopWidth: 1, borderStyle: 'dashed', borderColor: 'color-mix(in oklab, var(--color-sig-select) 60%, transparent)' },
-})
 const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500]
 const R = 22 // tebal penggaris (px)
 const ticks = (a: number, b: number, step: number) => {
@@ -76,21 +52,21 @@ export default function Ruler({ mapRef, outline }: { mapRef: RefObject<MapRef | 
   const sel = pal.sig.select
 
   return (
-    <div {...stylex.props(styles.root)}>
-      <svg {...stylex.props(styles.svg)} width={W} height={R}>
+    <div className="pointer-events-none absolute inset-0 z-1 overflow-hidden">
+      <svg className="absolute top-0 left-0" width={W} height={R}>
         <rect width={W} height={R} fill={bg} /><line x1="0" y1={R} x2={W} y2={R} stroke={bd} />
         {xm.map((v) => <line key={`m${v}`} x1={px(v)} x2={px(v)} y1={R - 4} y2={R} stroke={pal.surface.subtle} />)}
         {xs.map((v) => <g key={v}><line x1={px(v)} x2={px(v)} y1={R - 10} y2={R} stroke={tk} /><text x={px(v) + 3} y={10} fontSize="10" fill={tx}>{fmt(v)}</text></g>)}
         {cp && <line x1={cp.x} x2={cp.x} y1="0" y2={R} stroke={sel} strokeWidth="2" />}
       </svg>
-      <svg {...stylex.props(styles.svg)} width={R} height={H}>
+      <svg className="absolute top-0 left-0" width={R} height={H}>
         <rect width={R} height={H} fill={bg} /><line x1={R} y1="0" x2={R} y2={H} stroke={bd} />
         {ym.map((v) => <line key={`m${v}`} y1={py(v)} y2={py(v)} x1={R - 4} x2={R} stroke={pal.surface.subtle} />)}
         {ys.map((v) => <g key={v}><line y1={py(v)} y2={py(v)} x1={R - 10} x2={R} stroke={tk} /><text transform={`translate(10 ${py(v) - 3}) rotate(-90)`} fontSize="10" fill={tx}>{fmt(v)}</text></g>)}
         {cp && <line y1={cp.y} y2={cp.y} x1="0" x2={R} stroke={sel} strokeWidth="2" />}
       </svg>
-      <div {...stylex.props(t.micro, styles.corner)}>m</div>
-      {cp && <><div {...stylex.props(styles.guideV)} style={{ left: cp.x }} /><div {...stylex.props(styles.guideH)} style={{ top: cp.y }} /></>}
+      <div className="absolute top-0 left-0 h-5.5 w-5.5 border-r border-b border-border bg-surface-2 text-center leading-5.5 text-muted text-micro">m</div>
+      {cp && <><div className="absolute top-5.5 bottom-0 w-0 border-l border-dashed border-sig-select/60" style={{ left: cp.x }} /><div className="absolute right-0 left-5.5 h-0 border-t border-dashed border-sig-select/60" style={{ top: cp.y }} /></>}
     </div>
   )
 }

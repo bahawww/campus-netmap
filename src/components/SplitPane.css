@@ -1,0 +1,44 @@
+/* SplitPane: bagian yang tak punya padanan kelas Tailwind bertema (gradien pemisah dengan calc, content-visibility,
+   padding calc(--split-x), :has). Sisanya kelas Tailwind di SplitPane.tsx. @layer components: kelas Tailwind (layer utilities) menang. */
+@layer components {
+  /* Pita: padding bawah 12px; bila memuat daftar tab, tab duduk rata di garis rambut bawah dan ditarik selebar padding tab
+     (14px) supaya teks tab pertama segaris dengan h1. */
+  .nm-band-tabs { padding-bottom: 0.75rem; }
+  .nm-band-tabs:has([role=tablist]) { padding-bottom: 0; }
+  .nm-band-tabs > [role=tablist], .nm-band-tabs > :has(> [role=tablist]) { margin-inline-start: -14px; }
+
+  /* Lapisan sorotan: clip-path meluncur setelah penempatan pertama */
+  .nm-split-glide[data-glide-anim] {
+    transition: clip-path var(--motion-dur-glide) var(--motion-ease-out);
+  }
+
+  /* Pemisah baris = gradien selebar garis rambut, mulai sejajar TEKS (--split-x + --row-lead) dan berhenti di tepi baris.
+     Baris terakhir dan baris terpilih tanpa garis. Garis kiri 3px transparan menjaga geometri siku pohon. */
+  .nm-split-option {
+    --opt-bl: 3px;
+    border-left: var(--opt-bl) solid transparent;
+    padding-block: 0.5rem;
+    padding-left: calc(var(--split-x) - var(--opt-bl) - 0.5rem);
+    padding-right: calc(var(--split-x) - 0.5rem);
+    background-image: linear-gradient(var(--rule-color), var(--rule-color));
+    background-repeat: no-repeat;
+    background-size: calc(100% - var(--split-x) + 0.5rem - var(--row-lead, 0px)) var(--rule-w);
+    background-position: right bottom;
+    transition-property: background-color;
+    transition-duration: var(--motion-dur-fast);
+    transition-timing-function: var(--motion-ease-out);
+    contain-intrinsic-size: auto 4rem;
+    content-visibility: auto;
+  }
+  .nm-split-option:last-of-type, .nm-split-option[aria-selected=true] { background-image: none; }
+  /* Siku: garis tegak di bawah pusat titik lead induk; garis datar 12px berhenti ~4px sebelum titik anak (indentasi 20px) */
+  .nm-split-option.nm-split-tree {
+    --tree-w: 12px;
+    --tree-x: calc(var(--split-x) + 1px - 0.5rem - var(--rule-w) / 2);
+    padding-left: calc(var(--split-x) + 20px - var(--opt-bl) - 0.5rem);
+  }
+  /* Layar sempit: baris membuka halaman detail, jadi ada ruang untuk chevron di kanan */
+  @media (width < 64rem) {
+    .nm-split-option { padding-block: 0.75rem; padding-right: calc(var(--split-x) + 1.25rem); }
+  }
+}

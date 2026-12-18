@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { FADE_Z, NEIGHBOR_ALPHA, NEIGHBOR_SHADOW_SCALE, massEdges, selAlpha, shadeMass } from '../src/components/massing3d'
 import type { StoreyFeature } from '../src/components/storeys3d'

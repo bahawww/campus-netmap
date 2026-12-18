@@ -3,11 +3,7 @@ import { applyPlannedAps, buildApPlanPreview, DEFAULT_MAX_NEW, DEFAULT_TARGET_DE
 import { useApPlannerOpen } from '../../apPlannerActions'
 import { DEFAULT_TX } from '../../coverage'
 import { useMapStore } from '../../store'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c, r } from '../../styles/app.stylex'
-import { fw, t } from '../../styles/ui'
-import { kit } from '../../styles/kit'
-import { Button } from '@astryxdesign/core/Button'
+import { Button } from '../../ui'
 import { toast } from '../../toast'
 import type { EditorCtx } from './ctx'
 import { NumScrub, PropRow } from './kit'
@@ -70,49 +66,49 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
   }
 
   return (
-    <div ref={ref} {...stylex.props(s.root)}>
+    <div ref={ref} className="flex flex-col gap-2">
         <PropRow label="Maks AP baru"><NumScrub label="" ariaLabel="Maks AP baru" value={maxNew} min={1} max={20} onCommit={setMaxNew} /></PropRow>
         <PropRow label="Area mati ≤"><NumScrub label="" ariaLabel="Target area tanpa sinyal (%)" value={targetDeadPct} min={0} max={100} unit="%" onCommit={setTargetDeadPct} /></PropRow>
         <PropRow label="Daya pancar"><NumScrub label="" ariaLabel="Daya pancar (dBm)" value={txPower} min={0} max={30} unit="dBm" onCommit={setTxPower} /></PropRow>
-        <Button xstyle={s.touch} label="Hitung" variant="secondary" size="sm" width="100%" onClick={runPlan} />
+        <Button className="coarse:min-h-11" label="Hitung" variant="secondary" size="sm" width="100%" onClick={runPlan} />
 
         {activePreview && (
-          <div {...stylex.props(s.preview)}>
-            <p {...stylex.props(t.caption, fw.title, s.fg, s.tabular, s.gap2)}>
+          <div className="rounded-ctl bg-surface p-3">
+            <p className="text-caption font-title text-fg tabular-nums not-last:mb-2">
               Area tanpa sinyal {Math.round(activePreview.result.deadBefore)}% → {Math.round(activePreview.result.deadAfter)}%
             </p>
             {activePreview.result.timedOut && (
-              <p {...stylex.props(kit.hint, s.gap2)}>Batas waktu hitung tercapai; hasil terbaik sementara ditampilkan.</p>
+              <p className="text-caption leading-relaxed text-muted not-last:mb-2">Batas waktu hitung tercapai; hasil terbaik sementara ditampilkan.</p>
             )}
             {activePreview.items.length > 0 ? (
               <>
-                <ol {...stylex.props(s.list, t.caption)}>
+                <ol className="m-0 list-none p-0 text-caption">
                   {activePreview.items.map((it, idx) => (
-                    <li key={it.name} {...stylex.props(s.item, s.gap1)}>
-                      <span {...stylex.props(s.itemText, s.fg)}>
-                        <span {...stylex.props(s.idx, s.tabular)}>{idx + 1}.</span>
-                        <span {...stylex.props(fw.title)}>{it.name}</span>
-                        {it.room && <span {...stylex.props(s.muted)}> · {it.room}</span>}
+                    <li key={it.name} className="flex items-center justify-between gap-2 rounded-ctl bg-bg px-2 py-1 not-last:mb-1">
+                      <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-fg">
+                        <span className="mr-2 text-accent tabular-nums">{idx + 1}.</span>
+                        <span className="font-title">{it.name}</span>
+                        {it.room && <span className="text-muted"> · {it.room}</span>}
                       </span>
-                      <span {...stylex.props(s.pct, t.micro)}>
+                      <span className="shrink-0 text-muted tabular-nums text-micro">
                         {Math.round(it.deadPct)}%
                       </span>
                     </li>
                   ))}
                 </ol>
-                <div {...stylex.props(s.row)}>
-                  <Button label={`Terapkan ${activePreview.items.length} AP`} variant="primary" size="sm" xstyle={s.grow} onClick={applyPlan} />
-                  <Button xstyle={s.touch} label="Batal" variant="secondary" size="sm" onClick={clear} />
+                <div className="flex items-center gap-2 my-0">
+                  <Button label={`Terapkan ${activePreview.items.length} AP`} variant="primary" size="sm" className="min-w-0 flex-1" onClick={applyPlan} />
+                  <Button className="coarse:min-h-11" label="Batal" variant="secondary" size="sm" onClick={clear} />
                 </div>
               </>
             ) : (
               <>
-                <p {...stylex.props(kit.hint, s.gap2)}>
+                <p className="text-caption leading-relaxed text-muted not-last:mb-2">
                   {activePreview.result.deadBefore <= targetDeadPct
                     ? 'Target sinyal sudah tercapai tanpa AP baru.'
                     : 'Tidak ada titik kandidat AP di ruangan atau koridor lantai ini.'}
                 </p>
-                <Button xstyle={s.touch} label="Batal" variant="secondary" size="sm" width="100%" onClick={clear} />
+                <Button className="coarse:min-h-11" label="Batal" variant="secondary" size="sm" width="100%" onClick={clear} />
               </>
             )}
           </div>
@@ -120,22 +116,3 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
     </div>
   )
 }
-
-const s = stylex.create({
-  root: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
-  touch: { minHeight: { default: null, [bp.coarse]: '2.75rem' } },
-  // dulu space-y-2 / space-y-1: jarak bawah pada anak yang bukan terakhir
-  preview: { borderRadius: r.ctl, backgroundColor: c.surface, padding: '0.75rem' },
-  gap2: { marginBlockEnd: { default: null, ':not(:last-child)': '0.5rem' } },
-  gap1: { marginBlockEnd: { default: null, ':not(:last-child)': '0.25rem' } },
-  fg: { color: c.fg },
-  muted: { color: c.muted },
-  tabular: { fontVariantNumeric: 'tabular-nums' },
-  list: { margin: 0, listStyleType: 'none', padding: 0 },
-  item: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', borderRadius: r.ctl, backgroundColor: c.bg, paddingInline: '0.5rem', paddingBlock: '0.25rem' },
-  itemText: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  idx: { marginRight: '0.5rem', color: c.accent },
-  pct: { flexShrink: 0, color: c.muted, fontVariantNumeric: 'tabular-nums' },
-  row: { display: 'flex', alignItems: 'center', gap: '0.5rem', marginBlock: 0 },
-  grow: { flex: 1 },
-})

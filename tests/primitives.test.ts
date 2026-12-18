@@ -1,18 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
 import { durations } from '../src/formwork/motionTokens'
 import { ConfirmAction } from '../src/components/ConfirmAction'
-import { cx } from '../src/ui'
+import { cx } from '../src/cx'
 import * as formworkStyles from '../src/formwork/styles'
-import * as legacyUi from '../src/ui'
 
 // src/components/ui/ sudah dihapus (M10a): cakupan pindah ke bridgeFiles dan primitif baru di src/components/
 
 const bridgeFiles = [
   ['src/formwork/styles.ts', readFileSync(new URL('../src/formwork/styles.ts', import.meta.url), 'utf8')],
-  ['src/ui.ts', readFileSync(new URL('../src/ui.ts', import.meta.url), 'utf8')],
+  ['src/textOn.ts', readFileSync(new URL('../src/textOn.ts', import.meta.url), 'utf8')],
   ['src/cx.ts', readFileSync(new URL('../src/cx.ts', import.meta.url), 'utf8')],
   ['src/toast.tsx', readFileSync(new URL('../src/toast.tsx', import.meta.url), 'utf8')],
   ['src/components/PageHeader.tsx', readFileSync(new URL('../src/components/PageHeader.tsx', import.meta.url), 'utf8')],
@@ -26,10 +24,9 @@ const ALL_PRIMITIVE_FILES = [
   ...bridgeFiles,
 ]
 
-describe('kontrak kelas isian native & helper jembatan (src/ui.ts)', () => {
+describe('kontrak kelas isian native & helper jembatan (src/cx.ts)', () => {
   it('cx membuang nilai falsy dan menggabungkan kelas dengan spasi', () => {
     expect(cx('a', false, null, undefined, 0, 'b')).toBe('a b')
-    expect(legacyUi.cx).toBe(cx)
   })
 })
 
@@ -42,7 +39,7 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
     ['kelas slop (backdrop-blur/rounded-2xl/shadow-xs/shadow-2xl/transition-all)', /\b(?:backdrop-blur|rounded-2xl|shadow-xs|shadow-2xl|transition-all)\b/],
   ]
 
-  it('tidak ada kelas/token terlarang di src/components/ui/*, formwork/styles.ts, src/ui.ts, src/cx.ts, src/toast.tsx, dan primitif yang dipindah ke src/components/', () => {
+  it('tidak ada kelas/token terlarang di src/components/ui/*, formwork/styles.ts, src/textOn.ts, src/cx.ts, src/toast.tsx, dan primitif yang dipindah ke src/components/', () => {
     const hits: string[] = []
     for (const [file, src] of ALL_PRIMITIVE_FILES) {
       const codeOnly = src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')
@@ -75,29 +72,33 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
   const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el)
   const box = (h: string) => /<div[^>]*role="group"[^>]*>/.exec(h)?.[0].match(/class="([^"]*)"/)?.[1] ?? ''
 
-  it('Toast dirender Astryx (useToast + LayerProvider); tombol aksi memakai Button Astryx, tanpa pil tinta buatan sendiri', () => {
+  it('Toast dirender src/ui (useToast + LayerProvider); tombol aksi memakai Button src/ui, tanpa pil tinta buatan sendiri', () => {
     const src = readFileSync(new URL('../src/toast.tsx', import.meta.url), 'utf8')
-    expect(src).toContain("from '@astryxdesign/core/Toast'")
-    expect(src).toContain("from '@astryxdesign/core/Button'")
+    expect(src).toMatch(/\buseToast\b[^;]*from '\.\/ui'/)
+    expect(src).toMatch(/\bButton\b[^;]*from '\.\/ui'/)
     expect(src).not.toContain('rounded-full bg-(--color-ink)')
     expect(src).not.toContain('ON_INK_BTN')
   })
 
-  it('token stagger 40ms sama di motionTokens.ts dan tokens.css; utilitas enter mati di reduced-motion', () => {
+  it('token stagger 40ms sama di motionTokens.ts dan tokens.css; enterDelay memasang indeks --i', () => {
     const css = readFileSync(new URL('../src/formwork/tokens.css', import.meta.url), 'utf8')
     expect(durations.stagger).toBe('40ms')
     expect(css).toContain(`--motion-stagger: ${durations.stagger};`)
-    // Animasi masuk kini gaya StyleX u.enter (src/styles/ui.ts), bukan @utility Tailwind
-    const ui = readFileSync(new URL('../src/styles/ui.ts', import.meta.url), 'utf8')
-    const enter = ui.slice(ui.indexOf('  enter: {'), ui.indexOf('\n', ui.indexOf('  enter: {')))
-    expect(enter).toContain("animationDelay: 'calc(min(var(--i, 0), 8) * var(--motion-stagger))'")
-    expect(enter).toMatch(/animationName: \{ default: kEnter, \[bp\.reduce\]: 'none' \}/)
     expect(formworkStyles.enterDelay(3)).toEqual({ '--i': 3 })
   })
 
-  it('kerangka muat memakai Skeleton Astryx', () => {
+  it('utilitas enter (@utility di app/globals.css): jeda bertahap dari --i, mati di reduced-motion', () => {
+    const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8')
+    const start = css.indexOf('@utility enter {')
+    expect(start).toBeGreaterThan(-1)
+    const enter = css.slice(start, css.indexOf('\n}', start))
+    expect(enter).toContain('animation-delay: calc(min(var(--i, 0), 8) * var(--motion-stagger));')
+    expect(enter).toMatch(/@media \(prefers-reduced-motion: reduce\) \{ animation: none; \}/)
+  })
+
+  it('kerangka muat memakai Skeleton src/ui', () => {
     const skel = readFileSync(new URL('../src/components/Skeletons.tsx', import.meta.url), 'utf8')
-    expect(skel).toContain("from '@astryxdesign/core/Skeleton'")
+    expect(skel).toMatch(/\bSkeleton\b[^;]*from '\.\.\/ui'/)
   })
 
   it('ConfirmAction merender tombol pemicu saat diam dan konfirmasi inline dengan aria-live="polite" saat terbuka', () => {

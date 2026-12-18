@@ -1,10 +1,9 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 // Regresi a11y untuk dua perbaikan lama yang belum punya uji (lihat docs/bug-ledger.md).
 // Kontras --color-muted/--color-subtle (bagian kedua dfaa1b4) dijaga tests/palette.test.ts.
 import { readFileSync } from 'node:fs'
 import { cleanup, render } from '@testing-library/react'
 import fc from 'fast-check'
-import { afterEach, describe, expect, it } from 'vitest'
 import { PasswordInput } from '../src/account/PasswordInput'
 import { Sparkline } from '../src/formwork/Sparkline'
 
@@ -33,7 +32,7 @@ describe('regresi a11y', () => {
   })
 
   it('169a576: wilayah gulir tab Peran/Log di Akses bisa difokus keyboard dan berlabel', () => {
-    const src = readFileSync('src/pages/Access.tsx', 'utf8')
+    const src = readFileSync('src/screens/Access.tsx', 'utf8')
     const region = /<div\s+([^>]*aria-label=\{tab === 'peran'[^>]*)>/g
     const tags = [...src.matchAll(region)].map((m) => m[1])
     expect(tags).toHaveLength(1)

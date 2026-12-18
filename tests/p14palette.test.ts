@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import { deviceTypeLabel } from '../src/labels'
 
 const src = readFileSync(new URL('../src/components/CommandPalette.tsx', import.meta.url), 'utf8')
@@ -14,8 +13,8 @@ describe('P14: pencarian cepat', () => {
     expect(src).not.toContain("'tanpa IP'")
   })
   it('H27: baris tanpa padding ganda supaya tinggi sekitar 44 sampai 52px', () => {
-    expect(src).toMatch(/row: \{[^}]*minHeight: '2.25rem'[^}]*gap: '0.75rem'/)
-    expect(src).not.toMatch(/row: \{[^}]*padding/)
+    expect(src).toContain("'flex min-h-9 w-full items-center gap-3'")
+    expect(src).not.toMatch(/min-h-9 w-full items-center gap-3[^']*\bp[xy]?-\d/)
   })
   it('H28: popover tanpa istilah teknis Yjs atau dummy', () => {
     for (const f of ['../src/connectionState.ts', '../src/shell/Shell.tsx']) {

@@ -1,7 +1,9 @@
 # Pilihan UI "X" (12 Des 2026): keputusan selama pengerjaan
 
+> Catatan sejarah: keputusan di bawah dibuat sebelum migrasi Next.js + Tailwind v4. Sumber token sekarang `app/globals.css` ([design-tokens.md](design-tokens.md)).
+
 ## Design system X
-- Tema Astryx netmap jadi satu-satunya sumber token; `--fw-*` dihapus. Biru tunggal `#2B4FD6` (halaman login server ikut warna, layout tetap).
+- Tema netmap pustaka komponen lama jadi satu-satunya sumber token; `--fw-*` dihapus. Biru tunggal `#2B4FD6` (halaman login server ikut warna, layout tetap).
 - Gelap: `--color-accent` tema `#8CA3F7` (teks gelap di atasnya), bukan biru terang di atas latar gelap.
 - "Raw hex di satu file": `src/mapPalette.ts` (MapLibre/jsPDF tidak membaca CSS var). Halaman server `server/auth.ts` berdiri sendiri (tanpa bundel), tetap punya hexnya.
 
@@ -56,7 +58,7 @@
 
 ## Terminal web F (Konsol, tahap 1)
 - Tab "Konsol" di detail perangkat, admin saja (klien dan server). Perintah tetap: ping, ping uplink, traceroute, cek port 22/23/80/443, nama DNS balik; argv tanpa shell, IP dari data peta dan harus alamat IP sah, tiap jalankan masuk audit.
-- "Ping gateway/Traceroute ke core" di mockup diganti dengan yang benar-benar bisa dijalankan dari server NetTwin. Tidak ada shell, SSH, atau "Minta akses tulis".
+- "Ping gateway/Traceroute ke core" di mockup diganti dengan yang benar-benar bisa dijalankan dari server Campus NetMap. Tidak ada shell, SSH, atau "Minta akses tulis".
 - Traceroute memakai `tracepath` (tanpa raw socket; image memasang `iputils-tracepath`); bila tidak ada di server, keluaran mengatakannya.
 
 ## Laporan E

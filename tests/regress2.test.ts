@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
 import { belowRoomsOf, voidRingsOf, type LayerCat } from '../src/editorLayers'
 
 // Regresi tahap 2: perbaikan lama yang belum punya uji (lihat docs/invariants.md, "Regresi dari perbaikan lama").

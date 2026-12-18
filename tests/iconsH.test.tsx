@@ -1,7 +1,6 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
 import DeviceIcon from '../src/components/DeviceIcon'
 import { DeviceStatus } from '../src/components/DeviceStatus'
 import { STATUS_TONES, StatusIcon } from '../src/components/StatusIcon'
@@ -22,7 +21,7 @@ describe('Ikon H', () => {
     expect(new Set(drawn).size).toBe(5)
   })
 
-  // Aturan berubah (kritik astryx-max): status = titik + kata di semua permukaan; ikon bentuk hanya lencana sudut node
+  // Aturan berubah (kritik desain maksimal): status = titik + kata di semua permukaan; ikon bentuk hanya lencana sudut node
   it('DeviceStatus memakai titik plus teks', () => {
     const html = renderToStaticMarkup(<DeviceStatus tone="down" />)
     expect(html).not.toContain('data-shape=')

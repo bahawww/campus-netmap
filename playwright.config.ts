@@ -1,12 +1,19 @@
+import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { defineConfig } from '@playwright/test'
 
 // Tes E2E Playwright (lihat docs/testing.md). Dua viewport, masing-masing punya server dan database seed sendiri
 // (e2e/serve.ts, NETMAP_DATA di folder tmp), supaya tes desktop dan ponsel tidak saling mengubah data.
-//   npm run build && npm run test:e2e
+//   npm run test:e2e   (menjalankan "next build" sekali; E2E_SKIP_BUILD=1 bila .next/ sudah dibangun, mis. di CI)
 // Kredensial admin tes dibuat acak per run kecuali E2E_USER/E2E_PASS diisi. Nilai ini diwarisi worker lewat env.
 process.env.E2E_USER ||= 'e2e-admin'
 process.env.E2E_PASS ||= randomBytes(12).toString('hex')
+
+// Build sekali per run: config dimuat ulang tiap worker, jadi E2E_BUILT (diwarisi worker lewat env) mencegah build ganda.
+if (!process.env.E2E_BUILT && process.env.E2E_SKIP_BUILD !== '1') {
+  execFileSync(process.execPath, ['node_modules/next/dist/bin/next', 'build'], { stdio: 'inherit', env: { ...process.env, NODE_ENV: 'production' } })
+}
+process.env.E2E_BUILT = '1'
 
 const CI = !!process.env.CI
 // Port 5173-5177 dipakai server sungguhan; e2e/serve.ts juga menolaknya.

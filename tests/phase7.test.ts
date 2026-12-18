@@ -1,6 +1,4 @@
 import { readFileSync, readdirSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-
 const read = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8')
 
 const editorDir = new URL('../src/components/editor/', import.meta.url)
@@ -9,7 +7,7 @@ const editorSubFiles = readdirSync(editorDir)
   .map((f) => `src/components/editor/${f}`)
 
 const PHASE7_FILES = [
-  'src/pages/DigitalTwin.tsx',
+  'src/screens/DigitalTwin.tsx',
   'src/components/EditorPanel.tsx',
   'src/components/Toolbar.tsx',
   'src/components/Hud.tsx',
@@ -61,7 +59,7 @@ describe('kontrak Fase 7: layar peta & editor', () => {
   })
 
   it('DigitalTwin menyatukan SimPanel, ReplayBar, dan Menonton ke satu dock bawah dan menyediakan menu aksi mobile', () => {
-    const twin = read('src/pages/DigitalTwin.tsx')
+    const twin = read('src/screens/DigitalTwin.tsx')
     expect(twin).toContain('const showBottomDock =')
     expect(twin).toContain('<SimPanel')
     expect(twin).toContain('<ReplayBar')

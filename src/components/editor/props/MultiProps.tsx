@@ -1,7 +1,4 @@
-import * as stylex from '@stylexjs/stylex'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import { bp } from '../../../styles/app.stylex'
-import { k as kb } from '../kit/base'
+import { IconButton } from '../../../ui'
 import { lazy, useState } from 'react'
 import { useAutoNumberOpen } from '../../../autoNumberActions'
 import { arrangeItems, type Arrange } from '../../../editorStore'
@@ -20,7 +17,7 @@ import ArraySection from '../ArraySection'
 import { FloorCopySection } from '../FloorCopySection'
 import { Header } from './Header'
 import { RegRow } from './RegRow'
-import { FLOOR_SWATCHES, narrowChips, swatchValue, stackStyles } from './logic'
+import { FLOOR_SWATCHES, narrowChips, swatchValue, STACK } from './logic'
 
 // Jarang dibuka: dimuat saat lipatannya dibuka pertama kali
 const AutoNumber = lazy(() => import('../AutoNumber'))
@@ -51,15 +48,15 @@ export function MultiProps({ ctx }: { ctx: EditorCtx }) {
   return (
     <>
       <Header icon={LayoutGrid} name={`${selectedIds.length} item`} onClose={() => ed.select([])} extra={chips.length > 1 && (
-        <div role="group" aria-label="Persempit pilihan" {...stylex.props(ps.narrow)}>
+        <div role="group" aria-label="Persempit pilihan" className="mt-2 flex flex-wrap gap-1">
           {chips.map(({ name, ids, current }) => <ChipButton key={name} label={`${ids.length} ${name}`} disabled={current} onClick={() => ed.select(ids)} />)}
         </div>
       )} />
       {nAr > 1 && (
         <PropSection title="Rata & sebar">
-          <div role="group" aria-label="Rata & sebar" {...stylex.props(ps.arrange)}>
+          <div role="group" aria-label="Rata & sebar" className="flex flex-nowrap items-center justify-between">
             {ARRANGE.map(([k, Ic, t]) => (
-              <IconButton key={k} label={t} variant="ghost" size="sm" isDisabled={k.startsWith('dist') && nAr < 3} onClick={() => ed.arrange(k)} xstyle={ps.touch} icon={<Ic aria-hidden {...stylex.props(kb.i16)} />} />
+              <IconButton key={k} label={t} variant="ghost" size="sm" isDisabled={k.startsWith('dist') && nAr < 3} onClick={() => ed.arrange(k)} className="h-7.5 w-7.5 coarse:h-11 coarse:w-11" icon={<Ic aria-hidden className="w-4 h-4" />} />
             ))}
           </div>
           {sel.length > 1 && <>
@@ -82,7 +79,7 @@ export function MultiProps({ ctx }: { ctx: EditorCtx }) {
           <SwitchRow label="Kunci semua" kbd="L" value={sel.every((r) => r.properties.locked)} onChange={ed.toggleLock} />
         </PropSection>
       )}
-      <div {...stylex.props(stackStyles.stack)}>
+      <div className={STACK}>
         <BulkDevice ctx={ctx} />
         <CablingSection ctx={ctx} />
         <Fold icon={ArrowUpDown} label="Penomoran otomatis" open={numOpen} onOpenChange={setNumOpen}><AutoNumber ctx={ctx} /></Fold>
@@ -99,10 +96,3 @@ export function MultiProps({ ctx }: { ctx: EditorCtx }) {
     </>
   )
 }
-
-const ps = stylex.create({
-  narrow: { marginTop: '0.5rem', display: 'flex', flexWrap: 'wrap', gap: '0.25rem' },
-  arrange: { display: 'flex', flexWrap: 'nowrap', alignItems: 'center', justifyContent: 'space-between' },
-  // 30 px seperti tombol lama; IconButton sm bawaan 28 px menggeser isi di bawahnya
-  touch: { width: { default: 30, [bp.coarse]: '2.75rem' }, height: { default: 30, [bp.coarse]: '2.75rem' } },
-})

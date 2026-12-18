@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
 import { KINDS, idOf } from '../server/kinds'
 import { attachValidator, makeWhoOf } from '../server/validate'

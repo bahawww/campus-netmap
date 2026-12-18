@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { snapBox, spacingGuides } from '../src/guides'
 import { unit } from '../src/format'
 import { pointBox } from '../src/geo'

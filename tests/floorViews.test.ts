@@ -1,11 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { rectRing } from '../src/geo'
 
 // Audit S7: preset tampilan (views[].level) harus ikut bergeser saat lantai ditambah, ditukar, dihapus, atau digabung
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { maps, ydoc, provider } = await import('../src/collab')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { maps, ydoc, provider } = require('../src/collab')
 const BIG = rectRing([0, 0], [0.002, 0.002])
 const view = (id: string, level: number, bid = 'b1') => ({ id, name: id, bid, level, is3d: false, mode: 'terurai', explode: 1, showCoverage: false, showLinks: false, traceSel: null, center: [0.001, 0.001], zoom: 19, pitch: 0, bearing: 0, colorMode: 'status', section: { on: false } })
 function seed(n: number, views: ReturnType<typeof view>[]) {
@@ -22,7 +21,7 @@ const lv = () => Object.fromEntries((S().data!.views ?? []).map((v) => [v.id, v.
 provider.synced = true
 provider.disconnect()
 seed(1, [])
-await S().load()
+beforeAll(async () => { await S().load() })
 
 describe('preset tampilan ikut operasi lantai (S7)', () => {
   it('removeFloor: preset di atasnya turun satu, preset di lantai yang dihapus pindah ke lantai di bawahnya, gedung lain tidak berubah', () => {

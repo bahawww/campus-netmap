@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import { findIssues } from '../src/checks'
 import { floorOutlineError } from '../src/dataFloor'
 import { open, rectRing, type Pt } from '../src/geo'

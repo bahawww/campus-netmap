@@ -1,0 +1,5 @@
+/* DeviceDetail: kolom grid yang tak punya padanan kelas Tailwind bertema (minmax + fr). @layer components: kelas Tailwind menang. */
+@layer components {
+  .nm-feat { grid-template-columns: minmax(0, 14rem) 1fr 3rem; }
+  @media (width < 40rem) { .nm-feat { grid-template-columns: 1fr 3rem; } }
+}

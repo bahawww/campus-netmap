@@ -1,14 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { rectRing, type Pt } from '../src/geo'
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati (store tetap jalan lokal di Y.Doc)
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { useEditor } = await import('../src/editorStore')
-const { useMapStore } = await import('../src/store')
-const { maps, ydoc, provider, undoManager } = await import('../src/collab')
-const { selActions } = await import('../src/editorCoreActions')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { useEditor } = require('../src/editorStore')
+const { useMapStore } = require('../src/store')
+const { maps, ydoc, provider, undoManager } = require('../src/collab')
+const { selActions } = require('../src/editorCoreActions')
 const ring = (pts: Pt[]) => [[...pts, pts[0]]]
 const dev = (id: string, pt: Pt, type: 'ap' | 'switch') => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: pt }, properties: { id, building: 'b1', level: 0, type, name: id, ip: `10.0.0.${id.charCodeAt(1)}`, status: 'up' as const, room: '' } })
 const put = (items: { id: string; v: unknown }[], m: Map<string, unknown>) => { m.clear(); items.forEach((i) => m.set(i.id, i.v)) }
@@ -32,10 +31,12 @@ function seed() {
 const D = () => useDataStore.getState().data!
 const pt = (id: string) => D().devices.features.find((f) => f.properties.id === id)!.geometry.coordinates as Pt
 
-provider.synced = true
-provider.disconnect()
-seed()
-await useDataStore.getState().load()
+beforeAll(async () => {
+  provider.synced = true
+  provider.disconnect()
+  seed()
+  await useDataStore.getState().load()
+})
 
 describe('F07 papan klip', () => {
   it('salin switch + 2 AP + 2 kabel → tempel: 2 kabel baru antar id baru, via ikut bergeser, satu undo', () => {

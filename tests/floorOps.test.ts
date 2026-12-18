@@ -1,17 +1,16 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { bbox, mPerDeg, rectRing, type Pt } from '../src/geo'
 import { normKey, RESERVED } from '../src/editorKeys'
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati (store tetap jalan lokal di Y.Doc)
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { maps, provider, undoManager, ydoc, SEED } = await import('../src/collab')
-const { useEditor, snapProviders, alignTargets } = await import('../src/editorStore')
-const { useMapStore } = await import('../src/store')
-const { copyToFloors, moveSelectionFloor, onionSnap, stepFloor, useOnion } = await import('../src/floorOps')
-const { floorActions } = await import('../src/floorActions')
-const { setTwinPicker } = await import('../src/components/twin3dEdit')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { maps, provider, undoManager, ydoc, SEED } = require('../src/collab')
+const { useEditor, snapProviders, alignTargets } = require('../src/editorStore')
+const { useMapStore } = require('../src/store')
+const { copyToFloors, moveSelectionFloor, onionSnap, stepFloor, useOnion } = require('../src/floorOps')
+const { floorActions } = require('../src/floorActions')
+const { setTwinPicker } = require('../src/components/twin3dEdit')
 const m = mPerDeg(-7.05)
 const P = (x: number, y: number): Pt => [110.43 + x / m.x, -7.05 + y / m.y]
 const ring = (pts: Pt[]) => [[...pts, pts[0]]]
@@ -37,7 +36,9 @@ function seed() {
 provider.synced = true
 provider.disconnect()
 seed()
-await useDataStore.getState().load()
+beforeAll(async () => {
+  await useDataStore.getState().load()
+})
 
 const D = () => useDataStore.getState().data!
 const levelOf = (id: string) => [...D().rooms.features, ...D().devices.features].find((f) => f.properties.id === id)?.properties.level

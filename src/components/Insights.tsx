@@ -1,14 +1,11 @@
-import { ToggleButton } from '@astryxdesign/core/ToggleButton'
+import { ToggleButton } from '../ui'
+import { cn } from '../ui/cn'
 import { useEffect, useMemo, useState } from 'react'
-import * as stylex from '@stylexjs/stylex'
 import type { Data } from '../dataStore'
 import { coverageCached } from '../coverage'
 import { history, useLive, type HourStat } from '../live'
 import { useMapStore } from '../store'
 import { usePinUi } from '../pins'
-import { c, r } from '../styles/app.stylex'
-import { fw, t, u } from '../styles/ui'
-import { kit } from '../styles/kit'
 import { DeviceHistorySkeleton } from './Skeletons'
 import { MAP } from '../mapPalette'
 import { useTheme } from '../theme'
@@ -28,25 +25,25 @@ export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; nam
   if (layout === 'grid') {
     const h24 = since(24)
     return (
-      <div {...stylex.props(s.grid)}>
-        <div {...stylex.props(s.cell)}>
-          <div {...stylex.props(t.micro, fw.title, s.muted)}>Uptime 24 jam</div>
-          <div {...stylex.props(t.caption, fw.title, s.fg)}>{uptimePct(h24)}</div>
+      <div className="mt-3 grid grid-cols-3 rounded-tile border-0 bg-fill-tertiary py-2 text-center tabular-nums">
+        <div className="border-e border-hairline">
+          <div className="text-micro font-title text-muted">Uptime 24 jam</div>
+          <div className="text-caption font-title text-fg">{uptimePct(h24)}</div>
         </div>
-        <div {...stylex.props(s.cell)}>
-          <div {...stylex.props(t.micro, fw.title, s.muted)}>Uptime 7 hari</div>
-          <div {...stylex.props(t.caption, fw.title, s.fg)}>{uptimePct(rows)}</div>
+        <div className="border-e border-hairline">
+          <div className="text-micro font-title text-muted">Uptime 7 hari</div>
+          <div className="text-caption font-title text-fg">{uptimePct(rows)}</div>
         </div>
         <div>
-          <div {...stylex.props(t.micro, fw.title, s.muted)}>RTT 24 jam</div>
-          <div {...stylex.props(t.caption, fw.title, s.fg)}>{avg(h24)}</div>
+          <div className="text-micro font-title text-muted">RTT 24 jam</div>
+          <div className="text-caption font-title text-fg">{avg(h24)}</div>
         </div>
       </div>
     )
   }
   return (
-    <p {...stylex.props(u.ruleT, t.caption, s.hist)}>
-      <span {...stylex.props(fw.title, s.fg)}>{name}</span>: <span {...stylex.props(s.nowrap)}>uptime 24 jam {uptimePct(since(24))}</span> · <span {...stylex.props(s.nowrap)}>7 hari {uptimePct(rows)}</span> · <span {...stylex.props(s.nowrap)}>RTT {avg(since(24))}</span>
+    <p className="rule-t mt-2 pt-2 text-caption leading-relaxed text-muted tabular-nums">
+      <span className="font-title text-fg">{name}</span>: <span className="whitespace-nowrap">uptime 24 jam {uptimePct(since(24))}</span> · <span className="whitespace-nowrap">7 hari {uptimePct(rows)}</span> · <span className="whitespace-nowrap">RTT {avg(since(24))}</span>
     </p>
   )
 }
@@ -75,74 +72,52 @@ export function MapDisplay({ data }: { data: Data }) {
   const cov = useMemo(() => (showCoverage && building ? coverageCached(building, level, data.rooms, devices, wallDb) : null), [showCoverage, building, level, data.rooms, devices, wallDb])
 
   return (
-    <div {...stylex.props(t.body)}>
+    <div className="text-body">
       {view !== 'peta' ? (
-        <p {...stylex.props(kit.hint, s.sp)}>Lapisan peta &amp; coverage WiFi aktif di tampilan Peta.</p>
+        <p className="mb-2 text-caption leading-relaxed text-muted">Lapisan peta &amp; coverage WiFi aktif di tampilan Peta.</p>
       ) : (
         <>
-          <div {...stylex.props(s.toggles, s.sp)} role="group" aria-label="Lapisan peta">
+          <div className="flex flex-wrap gap-2 mb-2" role="group" aria-label="Lapisan peta">
             {([['Kabel', showLinks, () => toggleView('showLinks')], ['Label', showLabels, () => toggleView('showLabels')], ['Pin isu', showPins, toggleShowPins], ['Coverage WiFi', showCoverage, () => setCoverage(!showCoverage)]] as const).map(([text, on, flip]) => (
-              <ToggleButton key={text} className="nm-toggle-pill" size="sm" label={text} isPressed={on} onPressedChange={flip} />
+              <ToggleButton key={text} className={cn(on ? '!bg-surface-accent ring-1 ring-inset ring-accent' : 'bg-fill-secondary-btn')} size="sm" label={text} isPressed={on} onPressedChange={flip} />
             ))}
           </div>
-          <TelemetryControls xstyle={s.gap} />
+          <TelemetryControls className="my-2" />
           {showCoverage && (
-            <div {...stylex.props(s.cov, s.gap)}>
-              <label {...stylex.props(kit.label, s.mt0)}>
-                Redaman tembok: <span {...stylex.props(s.tab)}>{unit(wallDb, 'dB')}</span>
-                {/* native: Astryx tidak punya slider; satu-satunya rentang di panel peta */}
-                <input type="range" {...stylex.props(kit.range, kit.labelField)} min={0} max={12} value={wallDb} onChange={(e) => setWallDb(Number(e.target.value))} />
+            <div className="rounded-ctl bg-surface p-2 mt-2 mb-2">
+              <label className="text-caption block text-muted mt-0">
+                Redaman tembok: <span className="tabular-nums">{unit(wallDb, 'dB')}</span>
+                {/* native: kit UI tidak punya slider; satu-satunya rentang di panel peta */}
+                <input type="range" className="w-full cursor-pointer accent-accent mt-1" min={0} max={12} value={wallDb} onChange={(e) => setWallDb(Number(e.target.value))} />
               </label>
               {!building ? (
-                <p {...stylex.props(kit.hint, s.my15)}>Pilih gedung dulu.</p>
+                <p className="my-1 text-caption leading-relaxed text-muted">Pilih gedung dulu.</p>
               ) : cov ? (
                 <>
-                  <p {...stylex.props(kit.hint, s.my15, s.tab)}>{cov.apCount} AP di lantai ini · area tanpa sinyal layak (&lt; −75 dBm): <strong {...stylex.props(fw.title, s.fg)}>{pct(cov.deadPct, 0)}</strong></p>
+                  <p className="my-1 text-caption leading-relaxed text-muted tabular-nums">{cov.apCount} AP di lantai ini · area tanpa sinyal layak (&lt; −75 dBm): <strong className="font-title text-fg">{pct(cov.deadPct, 0)}</strong></p>
                   {(cov.secondaryPct !== undefined || (cov.cciPct !== undefined && cov.cciPct > 0)) && (
-                    <p {...stylex.props(kit.hint, s.my1, s.tab)}>
-                      {cov.secondaryPct !== undefined && <>Sinyal sekunder (≥ −75 dBm): <strong {...stylex.props(fw.title, s.fg)}>{pct(cov.secondaryPct, 0)}</strong></>}
+                    <p className="my-1 text-caption leading-relaxed text-muted tabular-nums">
+                      {cov.secondaryPct !== undefined && <>Sinyal sekunder (≥ −75 dBm): <strong className="font-title text-fg">{pct(cov.secondaryPct, 0)}</strong></>}
                       {cov.secondaryPct !== undefined && cov.cciPct !== undefined && cov.cciPct > 0 && ' · '}
-                      {cov.cciPct !== undefined && cov.cciPct > 0 && <>Interferensi kanal sama (CCI): <strong {...stylex.props(fw.title, s.warn)}>{pct(cov.cciPct, 0)}</strong></>}
+                      {cov.cciPct !== undefined && cov.cciPct > 0 && <>Interferensi kanal sama (CCI): <strong className="font-title text-warning">{pct(cov.cciPct, 0)}</strong></>}
                     </p>
                   )}
                 </>
               ) : (
-                <p {...stylex.props(kit.hint, s.my15)}>Tidak ada AP di lantai ini.</p>
+                <p className="my-1 text-caption leading-relaxed text-muted">Tidak ada AP di lantai ini.</p>
               )}
-              <div {...stylex.props(t.micro, s.legend)}>
-                <i {...stylex.props(s.sw)} style={{ background: rssi[0] }} />≥−60 <i {...stylex.props(s.sw)} style={{ background: rssi[1] }} />≥−70 <i {...stylex.props(s.sw)} style={{ background: rssi[2] }} />≥−75 <i {...stylex.props(s.sw)} style={{ background: rssi[3] }} />lemah
+              <div className="text-micro my-1 flex flex-wrap items-center gap-1 text-muted">
+                <i className="inline-block w-3 h-3 rounded-none" style={{ background: rssi[0] }} />≥−60 <i className="inline-block w-3 h-3 rounded-none" style={{ background: rssi[1] }} />≥−70 <i className="inline-block w-3 h-3 rounded-none" style={{ background: rssi[2] }} />≥−75 <i className="inline-block w-3 h-3 rounded-none" style={{ background: rssi[3] }} />lemah
               </div>
-              <p {...stylex.props(kit.hint)}>Perkiraan model log-distance (bukan hasil ukur). Atur daya pancar AP di mode edit.</p>
+              <p className="text-caption leading-relaxed text-muted">Perkiraan model log-distance (bukan hasil ukur). Atur daya pancar AP di mode edit.</p>
             </div>
           )}
         </>
       )}
-      <label {...stylex.props(kit.chk, s.mb0)}>
+      <label className="text-caption mt-2 mb-0 flex cursor-pointer items-center gap-2 text-muted">
         {/* native: di dalam baris kit.chk sidebar peta (kit.chk + kit.check), tidak tertangkap gate */}
-        <input type="checkbox" {...stylex.props(kit.check)} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Pakai status hasil ping
+        <input type="checkbox" className="w-4 h-4 shrink-0 cursor-pointer accent-accent" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /> Pakai status hasil ping
       </label>
     </div>
   )
 }
-
-const s = stylex.create({
-  grid: { marginTop: '0.75rem', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', borderRadius: r.tile, borderWidth: 0, backgroundColor: 'var(--fill-tertiary)', paddingBlock: '0.5rem', textAlign: 'center', fontVariantNumeric: 'tabular-nums' },
-  cell: { borderInlineEndWidth: 1, borderInlineEndStyle: 'solid', borderInlineEndColor: c.hairline },
-  muted: { color: c.muted },
-  fg: { color: c.fg },
-  warn: { color: c.warning },
-  hist: { marginTop: '0.5rem', paddingTop: '0.5rem', lineHeight: 1.625, color: c.muted, fontVariantNumeric: 'tabular-nums' },
-  nowrap: { whiteSpace: 'nowrap' },
-  // Lebar alami per tombol, membungkus: label utuh ('Coverage WiFi'), tanpa elipsis
-  toggles: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
-  sp: { marginBottom: '0.625rem' },
-  gap: { marginTop: '0.625rem', marginBottom: '0.625rem' },
-  cov: { borderRadius: r.ctl, backgroundColor: c.surface, padding: '0.625rem' },
-  mt0: { marginTop: 0 },
-  mb0: { marginBottom: 0 },
-  tab: { fontVariantNumeric: 'tabular-nums' },
-  my15: { marginBlock: '0.375rem' },
-  my1: { marginBlock: '0.25rem' },
-  legend: { marginBlock: '0.375rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.25rem', color: c.muted },
-  sw: { display: 'inline-block', width: '0.75rem', height: '0.75rem', borderRadius: 0 },
-})

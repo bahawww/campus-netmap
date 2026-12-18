@@ -1,14 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { areaM2, distToRing, mPerDeg, pointInRing, polysOverlap, rectRing, type Pt } from '../src/geo'
 import { cutTargets, splitPolygon, splitPreview } from '../src/split'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { useEditor } = await import('../src/editorStore')
-const { useMapStore } = await import('../src/store')
-const { splitActions } = await import('../src/splitActions')
-const { maps, ydoc, provider, undo } = await import('../src/collab')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { useEditor } = require('../src/editorStore')
+const { useMapStore } = require('../src/store')
+const { splitActions } = require('../src/splitActions')
+const { maps, ydoc, provider, undo } = require('../src/collab')
 // meter → derajat di lintang 0 (cincin uji berada di sekitar khatulistiwa)
 const m = mPerDeg(0)
 const P = (x: number, y: number): Pt => [x / m.x, y / m.y]
@@ -84,7 +83,7 @@ const D = () => useDataStore.getState().data!
 provider.synced = true
 provider.disconnect()
 seed()
-await useDataStore.getState().load()
+beforeAll(async () => { await useDataStore.getState().load() })
 const S = () => useDataStore.getState()
 const cut = { a: P(2, -1), b: P(2, 3) }
 

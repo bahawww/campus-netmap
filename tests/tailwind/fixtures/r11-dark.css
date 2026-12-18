@@ -1,0 +1,5 @@
+/* Pelanggaran aturan 11: mode gelap lewat media query dan selektor .dark di CSS selain globals.css */
+@media (prefers-color-scheme: dark) {
+  .nm-kartu { background: var(--color-surface); }
+}
+.dark .nm-kartu { color: var(--color-fg); }

@@ -1,4 +1,3 @@
-import { beforeEach, describe, expect, it } from 'vitest'
 import {
   LABEL_MIN_ZOOM,
   LABEL_Z_OFFSET,

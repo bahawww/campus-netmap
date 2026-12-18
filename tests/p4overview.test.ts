@@ -1,10 +1,8 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-
-const ov = readFileSync(new URL('../src/pages/Overview.tsx', import.meta.url), 'utf8')
+const ov = readFileSync(new URL('../src/screens/Overview.tsx', import.meta.url), 'utf8')
 // Grafik trafik dan tekanan infrastruktur pindah dari Ringkasan ke Pemantauan (twin-ui-overhaul 2026-12-11)
-const np = readFileSync(new URL('../src/pages/NetworkPressure.tsx', import.meta.url), 'utf8')
-const mp = readFileSync(new URL('../src/pages/MapPanel.tsx', import.meta.url), 'utf8')
+const np = readFileSync(new URL('../src/screens/NetworkPressure.tsx', import.meta.url), 'utf8')
+const mp = readFileSync(new URL('../src/screens/MapPanel.tsx', import.meta.url), 'utf8')
 const dummy = readFileSync(new URL('../server/metrics/dummy.ts', import.meta.url), 'utf8')
 
 // P4 Ringkasan (H1-H3, L2, M6)
@@ -27,7 +25,7 @@ describe('P4: Ringkasan', () => {
   })
   it('Ringkasan berfokus ke digital twin: tanpa grafik trafik, rentang waktu, atau ekspor; semua itu di Pemantauan', () => {
     for (const s of ['ThroughputCard', 'InfraPressureCard', 'RangeControl', '/laporan#ekspor']) expect(ov, s).not.toContain(s)
-    const mon = readFileSync(new URL('../src/pages/Monitoring.tsx', import.meta.url), 'utf8')
+    const mon = readFileSync(new URL('../src/screens/Monitoring.tsx', import.meta.url), 'utf8')
     expect(mon).toContain('<TrafficSection />')
   })
 })

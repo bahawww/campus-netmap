@@ -2,30 +2,9 @@
 // 5 seri dengan warna token + pola garis wajib untuk seri >= 2, seri utama bergaris 1.5px dengan gradien
 // area halus (hanya seri pertama), grid tipis, tooltip hover dan navigasi keyboard (accessibilityLayer).
 import { useId } from 'react'
-import * as stylex from '@stylexjs/stylex'
-import { c, r } from '../styles/app.stylex'
-import { fw, t, u } from '../styles/ui'
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts'
 import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent'
-
-const styles = stylex.create({
-  tip: { borderRadius: r.card, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, paddingInline: '0.75rem', paddingBlock: '0.5rem', color: c.fg, boxShadow: r.float },
-  tipTitle: { marginBottom: '0.25rem', fontVariantNumeric: 'tabular-nums' },
-  tipRow: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', color: c.muted },
-  keyItem: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem' },
-  swatch: { height: '0.125rem', width: '0.75rem', borderRadius: r.pill },
-  tipVal: { fontVariantNumeric: 'tabular-nums', color: c.fg },
-  fig: { margin: 0, display: 'flex', flexDirection: 'column', gap: '0.375rem' },
-  legend: { display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', columnGap: '1rem', rowGap: '0.25rem', color: c.muted },
-  legendItem: { display: 'inline-flex', alignItems: 'center', gap: '0.375rem', fontVariantNumeric: 'tabular-nums' },
-  noShrink: { flexShrink: 0 },
-  plot: { position: 'relative' },
-  // fill: grafik mengisi sisa tinggi kartu yang diregangkan grid (tinggi = minimum); lapisan absolut supaya ukurannya tidak ikut mendorong kartu
-  figFill: { flexGrow: 1 },
-  plotFill: { flexGrow: 1 },
-  abs: { position: 'absolute', inset: 0 },
-  empty: { pointerEvents: 'none', position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: c.muted },
-})
+import { cn } from '../ui/cn'
 
 export type SeriesTone = 'accent' | 'chart-1' | 'chart-2' | 'chart-3' | 'chart-4' | 'chart-5' | 'neutral' | 'error'
 
@@ -69,7 +48,7 @@ const seriesColor = (tone: SeriesTone | undefined, index: number) => (tone ? TON
 const seriesDash = (index: number) => (index === 0 ? undefined : EXTRA_DASH[(index - 1) % EXTRA_DASH.length])
 const isNum = (v: number | null | undefined): v is number => v !== null && v !== undefined && !Number.isNaN(v)
 const lastNum = (values: readonly (number | null)[]) => [...values].reverse().find(isNum)
-const tick = { fill: 'var(--color-muted)', fontSize: 12 }
+const tick = { fill: 'var(--color-muted)', fontSize: 'var(--text-micro)' }
 const activeDot = { r: 3, strokeWidth: 1.5, stroke: 'var(--color-bg)' }
 
 export function AreaChart({
@@ -108,17 +87,18 @@ export function AreaChart({
   const Tip = ({ active, label, payload }: TooltipContentProps<ValueType, NameType>) => {
     if (!active || !payload?.length) return null
     return (
-      <div {...stylex.props(styles.tip, t.caption)}>
-        <div {...stylex.props(styles.tipTitle, fw.title)}>{label}</div>
+      <div className="rounded-card border border-hairline bg-bg px-3 py-2 text-fg shadow-float text-caption">
+        <div className="mb-1 tabular-nums font-title">{label}</div>
         {series.map((s, si) => {
           const v = payload.find((p) => p.dataKey === `s${si}`)?.value
           return (
-            <div key={s.name} {...stylex.props(styles.tipRow)}>
-              <span {...stylex.props(styles.keyItem)}>
-                <span aria-hidden="true" {...stylex.props(styles.swatch)} style={{ background: seriesColor(s.tone, si) }} />
+            <div key={s.name} className="flex items-center justify-between gap-4 text-muted">
+              <span className="inline-flex items-center gap-1">
+                {/* Tinggi 2 px di luar kisi kelas: gaya sebaris (kebutuhan token: h-0.5) */}
+                <span aria-hidden="true" className="w-3 rounded-pill" style={{ height: 2, background: seriesColor(s.tone, si) }} />
                 {s.name}
               </span>
-              <b {...stylex.props(fw.title, styles.tipVal)}>{typeof v === 'number' ? `${fmt(v)}${unit}` : 'tanpa data'}</b>
+              <b className="font-title tabular-nums text-fg">{typeof v === 'number' ? `${fmt(v)}${unit}` : 'tanpa data'}</b>
             </div>
           )
         })}
@@ -127,15 +107,15 @@ export function AreaChart({
   }
 
   return (
-    <figure {...stylex.props(styles.fig, fill && styles.figFill)} aria-label={title}>
+    <figure className={cn('m-0 flex flex-col gap-1', fill && 'grow')} aria-label={title}>
       {/* Label ujung lama diganti legenda bernilai: identitas tidak hanya dari warna, nilai terakhir tetap terbaca. */}
       {hasData && (
-        <div {...stylex.props(t.caption, styles.legend)}>
+        <div className="text-caption flex flex-wrap justify-end gap-x-4 gap-y-1 text-muted">
           {series.map((s, si) => {
             const v = lastNum(s.values)
             return (
-              <span key={s.name} {...stylex.props(styles.legendItem)}>
-                <svg aria-hidden="true" width="14" height="4" {...stylex.props(styles.noShrink)}>
+              <span key={s.name} className="inline-flex items-center gap-1 tabular-nums">
+                <svg aria-hidden="true" width="14" height="4" className="shrink-0">
                   <line x1="1" x2="13" y1="2" y2="2" stroke={seriesColor(s.tone, si)} strokeWidth="1.5" strokeDasharray={seriesDash(si)} strokeLinecap="round" />
                 </svg>
                 {s.label ?? (v === undefined ? s.name : `${s.name} ${fmt(v)}${unit}`)}
@@ -144,8 +124,8 @@ export function AreaChart({
           })}
         </div>
       )}
-      <div {...stylex.props(styles.plot, fill && styles.plotFill)} style={fill ? { minHeight: height } : undefined}>
-        <div {...stylex.props(fill && styles.abs)}>
+      <div className={cn('relative', fill && 'grow')} style={fill ? { minHeight: height } : undefined}>
+        <div className={cn(fill && 'absolute inset-0')}>
         <ResponsiveContainer width="100%" height={fill ? '100%' : height}>
           <ComposedChart data={data} margin={{ top: 12, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
             <defs>
@@ -159,7 +139,7 @@ export function AreaChart({
             <YAxis tickLine={false} axisLine={false} tick={tick} tickMargin={4} domain={yDomain} ticks={ticks} tickFormatter={(v: number) => (wholeTicks ? v.toLocaleString('id-ID', { maximumFractionDigits: 0 }) : fmt(v))} width={44} allowDataOverflow />
             {hasData && <Tooltip content={Tip} cursor={{ stroke: 'var(--color-border-strong)', strokeWidth: 1, strokeOpacity: 0.6 }} />}
             {marker && marker.index >= 0 && marker.index < labels.length && (
-              <ReferenceLine x={labels[marker.index]} stroke="var(--color-error)" strokeDasharray="2 2" label={{ value: marker.label, position: 'insideTopRight', fill: 'var(--color-error)', fontSize: 12 }} />
+              <ReferenceLine x={labels[marker.index]} stroke="var(--color-error)" strokeDasharray="2 2" label={{ value: marker.label, position: 'insideTopRight', fill: 'var(--color-error)', fontSize: 'var(--text-micro)' }} />
             )}
             {series.map((s, si) =>
               si === 0 ? (
@@ -172,10 +152,10 @@ export function AreaChart({
         </ResponsiveContainer>
         </div>
         {!hasData && (
-          <p {...stylex.props(styles.empty, t.caption)}>{emptyText}</p>
+          <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-muted text-caption">{emptyText}</p>
         )}
       </div>
-      <figcaption {...stylex.props(u.srOnly)}>{hasData ? readout(labels.length - 1) : emptyText}</figcaption>
+      <figcaption className="sr-only">{hasData ? readout(labels.length - 1) : emptyText}</figcaption>
     </figure>
   )
 }

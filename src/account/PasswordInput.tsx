@@ -1,22 +1,14 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import * as stylex from '@stylexjs/stylex'
-import { Button } from '@astryxdesign/core/Button'
-import { TextInput } from '@astryxdesign/core/TextInput'
+import { Button, TextInput } from '../ui'
 import { Eye, EyeOff, Sparkles } from '../icons'
 import { toast } from '../toast'
+import { useMedia } from '../shell/phone'
 import { randomPassword } from './roles'
-
-const styles = stylex.create({
-  root: { display: 'flex', minWidth: 0, alignItems: 'flex-start', gap: '0.5rem' },
-  field: { position: 'relative', minWidth: 0, flex: '1 1 0%' },
-  eye: { position: 'absolute', right: 0, display: 'flex', height: '1.75rem', alignItems: 'center', paddingRight: '0.25rem' },
-  gen: { flexShrink: 0 },
-})
 
 // Isian sandi (label di atas, error di bawah field) dengan tampilkan/sembunyikan dan, bila `generate`, buat sandi acak + salin.
 // Tombol mata duduk di ujung kanan kotak isian (bukan melayang di sampingnya); Buat acak menempel sejajar kotak isian.
 // Bukan InputGroup: grup ikut berlabel sama sehingga getByLabelText menemukan dua elemen.
-// Pesan error Astryx mengalir di bawah kotak, jadi tombol diukur ke atas kotak isian (offsetTop), bukan ke dasar field.
+// Pesan error field mengalir di bawah kotak, jadi tombol diukur ke atas kotak isian (offsetTop), bukan ke dasar field.
 // Nilai dipegang state (controlled) dan tetap terkirim lewat FormData karena `htmlName`.
 export function PasswordInput({
   label,
@@ -26,6 +18,7 @@ export function PasswordInput({
   generate = false,
   autoComplete,
   error,
+  size,
   onValue,
 }: {
   label: string
@@ -35,6 +28,7 @@ export function PasswordInput({
   generate?: boolean
   autoComplete?: string
   error?: string
+  size: 'sm' | 'md'
   onValue?: (v: string) => void
 }) {
   const [value, setValue] = useState(defaultValue)
@@ -56,6 +50,7 @@ export function PasswordInput({
     ro?.observe(el)
     return () => ro?.disconnect()
   }, [])
+  const narrow = useMedia('(max-width: 1023.98px)')
   const fill = () => {
     const pass = randomPassword()
     setValue(pass)
@@ -64,22 +59,22 @@ export function PasswordInput({
     navigator.clipboard?.writeText(pass).then(() => toast.success('Kata sandi acak dibuat dan disalin'), () => toast.info('Kata sandi acak dibuat. Salin sebelum menyimpan.'))
   }
   return (
-    <div ref={box} {...stylex.props(styles.root)}>
-      <div {...stylex.props(styles.field)}>
+    <div ref={box} className="flex min-w-0 items-start gap-2">
+      <div className="relative min-w-0 flex-1">
         <TextInput
           label={label}
           description={description}
           htmlName={name}
-          size="md"
+          size={size}
           type={shown ? 'text' : 'password'}
           value={value}
           onChange={(v) => { setValue(v); onValue?.(v) }}
           autoComplete={autoComplete}
           hasSpellCheck={false}
           status={error ? { type: 'error', message: error } : undefined}
-          controlStyle={{ paddingInlineEnd: 32 }}
+          controlStyle={{ paddingInlineEnd: narrow ? 44 : 32 }}
         />
-        <span {...stylex.props(styles.eye)} style={{ top, height: h }}>
+        <span className="absolute right-0 flex h-7 items-center pr-1" style={{ top, height: h }}>
           <Button
             variant="ghost"
             size="sm"
@@ -90,7 +85,7 @@ export function PasswordInput({
           />
         </span>
       </div>
-      {generate && <span {...stylex.props(styles.gen)} style={{ marginTop: top }}><Button variant="secondary" label="Buat acak" icon={<Sparkles aria-hidden="true" />} onClick={fill} /></span>}
+      {generate && <span className="shrink-0" style={{ marginTop: top }}><Button size={size} variant="secondary" label="Buat acak" icon={<Sparkles aria-hidden="true" />} onClick={fill} /></span>}
     </div>
   )
 }

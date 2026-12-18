@@ -2,11 +2,10 @@ import { EventEmitter } from 'node:events'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Handler } from '../server/host.ts'
 
 const calls: { file: string; args: string[] }[] = []
-vi.mock('node:child_process', () => ({
+jest.mock('node:child_process', () => ({
   execFile: (file: string, args: string[], _o: unknown, done: (e: unknown, out: string, err: string) => void) => { calls.push({ file, args }); done(null, `keluaran ${file}`, '') },
 }))
 const devices = [
@@ -16,7 +15,7 @@ const devices = [
   { id: 'jahat', name: 'X', type: 'ap', ip: '-f 10.0.0.9; rm -rf /', building: 'A', level: 0, room: '' },
 ]
 const links = [{ id: 'l1', a: 'rt', b: 'sw' }, { id: 'l2', a: 'ap', b: 'sw' }]
-vi.mock('../server/metrics/index.ts', () => ({ readTopo: () => ({ buildings: [], devices, links }) }))
+jest.mock('../server/metrics/index.ts', () => ({ readTopo: () => ({ buildings: [], devices, links }) }))
 
 let C: typeof import('../server/console.ts')
 let db: typeof import('../server/db.ts').db

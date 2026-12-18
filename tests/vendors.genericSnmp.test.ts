@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { genericSnmpAdapter, manufacturerOf, OID } from '../server/vendors/generic-snmp'
 import { FixtureSnmpClient, toIp, toNum, toStr } from '../server/vendors/snmp/client'
 import { RateTracker } from '../server/vendors/util'

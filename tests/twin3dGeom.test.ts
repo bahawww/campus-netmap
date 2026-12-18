@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
 import { DEVICE_SIZE } from '../src/components/deviceModels3d'
 import { SLAB_H, buildStoreys3d } from '../src/components/storeys3d'
 import { DEV_MAX_M, DEV_MIN_PX, deviceBox, deviceScale, deviceXform, edgeGeometry, localFrame, pickPolys, pickTwin, prismGeometry, slabTopSegments, zAt, type TwinDevice } from '../src/components/twin3dGeom'

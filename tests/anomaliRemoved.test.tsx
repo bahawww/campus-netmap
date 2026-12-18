@@ -1,14 +1,14 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 // Halaman, menu, dan tab Anomali dihapus (permintaan pemilik 2026-12-11); /anomali lama dialihkan ke Digital twin.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-const { default: Shell } = await import('../src/shell/Shell')
-const { BottomNav, SubSwitch, subGroupFor } = await import('../src/shell/BottomNav')
-const { useRoute } = await import('../src/router')
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { default: Shell } = require('../src/shell/Shell')
+const { BottomNav, SubSwitch, subGroupFor } = require('../src/shell/BottomNav')
+const { useRoute } = require('../src/router')
+const { LEGACY_REDIRECTS } = require('../next.config')
 const root = join(__dirname, '..')
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8')
 
@@ -30,12 +30,12 @@ describe('Anomali tidak ada lagi di UI', () => {
     expect(container.textContent).not.toContain('Anomali')
   })
   it('halaman dihapus, Ctrl K dan tab Alarm tanpa Anomali, rute lama dialihkan ke Digital twin', () => {
-    expect(existsSync(join(root, 'src/pages/Anomalies.tsx'))).toBe(false)
+    expect(existsSync(join(root, 'src/screens/Anomalies.tsx'))).toBe(false)
     for (const f of ['src/components/CommandPalette.tsx', 'src/labels.ts', 'src/shell/Shell.tsx', 'src/shell/BottomNav.tsx']) expect(read(f), f).not.toContain("'/anomali'")
-    expect(read('src/pages/Alarms.tsx')).not.toMatch(/'anomali'|AnomaliesTab/)
-    const app = read('src/App.tsx')
-    expect(app).not.toContain('pages/Anomalies')
-    expect(app).toContain("const goneAnomali = path === '/anomali'")
-    expect(app).toContain("if (goneAnomali) navigate('/digital-twin', { replace: true })")
+    expect(read('src/screens/Alarms.tsx')).not.toMatch(/'anomali'|AnomaliesTab/)
+    // Rute: tidak ada halaman Anomali di app/(shell) atau tabel rute; /anomali dialihkan oleh next.config.ts redirects()
+    expect(existsSync(join(root, 'app/(shell)/anomali'))).toBe(false)
+    for (const f of ['src/routes/screens.tsx', 'src/routes/routes.tsx', 'src/routes/table.ts']) expect(read(f), f).not.toMatch(/screens\/Anomalies|'\/anomali'/)
+    expect(LEGACY_REDIRECTS).toContainEqual({ source: '/anomali', destination: '/digital-twin', permanent: false })
   })
 })

@@ -1,12 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { rectRing, type Pt } from '../src/geo'
 
 // Audit mode edit: operasi lantai/gedung menjaga level 0..n-1 unik, tangga, dan bentuk lantai (Floor.outline)
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { maps, ydoc, provider } = await import('../src/collab')
-const { shapeSource } = await import('../src/dataFloor')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { maps, ydoc, provider } = require('../src/collab')
+const { shapeSource } = require('../src/dataFloor')
 const BIG = rectRing([0, 0], [0.002, 0.002])
 const SMALL = rectRing([0, 0], [0.001, 0.001])
 const ring = (pts: Pt[]) => [[...pts, pts[0]]]
@@ -33,7 +32,7 @@ const stairLevels = (sid = 's1') => D().rooms.features.filter((f) => f.propertie
 provider.synced = true
 provider.disconnect()
 seed(lv(1))
-await S().load()
+beforeAll(async () => { await S().load() })
 
 describe('removeFloor', () => {
   it('lantai terakhir tidak bisa dihapus (floors tidak kosong, isinya tidak hilang)', () => {

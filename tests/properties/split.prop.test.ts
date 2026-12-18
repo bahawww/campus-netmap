@@ -1,13 +1,12 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from '../helpers/jestCompat'
 import fc from 'fast-check'
 import { areaM2, bbox, center, distToRing, mPerDeg, open, pointInRing, polysOverlap, rectRing, type Pt } from '../../src/geo'
 import { canCut, cutTargets, splitPolygon, splitPreview } from '../../src/split'
 import { arbAxisRect, arbLShape, arbOrigin, arbRotatedRect, closeRing } from './_arb'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../../src/dataStore')
-const { maps, ydoc, provider, undo } = await import('../../src/collab')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../../src/dataStore')
+const { maps, ydoc, provider, undo } = require('../../src/collab')
 const RUNS = 100
 
 describe('properti splitPolygon & splitRooms (src/split.ts, src/dataSplit.ts)', () => {

@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { effStatus, type LiveState } from '../src/live'
 
 const L = (status: 'up' | 'down'): LiveState => ({ status, since: 1, last: 2 })

@@ -1,12 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { mPerDeg, rectRing, type Pt } from '../src/geo'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
-const { useDataStore } = await import('../src/dataStore')
-const { maps, provider, undoManager, ydoc, SEED } = await import('../src/collab')
-const { corridorApPoints, repeatSelection, addCorridorAps } = await import('../src/editorArray')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+const { useDataStore } = require('../src/dataStore')
+const { maps, provider, undoManager, ydoc, SEED } = require('../src/collab')
+const { corridorApPoints, repeatSelection, addCorridorAps } = require('../src/editorArray')
 const m = mPerDeg(-7.05)
 const P = (x: number, y: number): Pt => [110.43 + x / m.x, -7.05 + y / m.y]
 const toM = (p: Pt): [number, number] => [(p[0] - 110.43) * m.x, (p[1] + 7.05) * m.y]
@@ -60,7 +59,7 @@ function seed() {
 provider.synced = true
 provider.disconnect()
 seed()
-await useDataStore.getState().load()
+beforeAll(async () => { await useDataStore.getState().load() })
 const D = () => useDataStore.getState().data!
 const snap = () => JSON.stringify([D().rooms, D().devices, D().doors, D().links])
 

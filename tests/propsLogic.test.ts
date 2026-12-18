@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { mPerDeg, rectRing, type Pt } from '../src/geo'
 import { FLOOR_SWATCHES, joinMeta, moveToM, narrowChips, posM, swatchValue } from '../src/components/editor/props/logic'
 

@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { findIssues, type Issue } from '../src/checks'
 import { fixKind, ipFixes } from '../src/checkFixes'
 import { updateDevicesData } from '../src/dataBulk'

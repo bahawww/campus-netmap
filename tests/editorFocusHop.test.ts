@@ -1,12 +1,10 @@
-// @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { focusHop, dblRename } = await import('../src/components/editorShortcuts')
-const { useRenameFocus } = await import('../src/inspActions')
-const { useEditor } = await import('../src/editorStore')
-const { useDataStore } = await import('../src/dataStore')
-
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { focusHop, dblRename } = require('../src/components/editorShortcuts')
+const { useRenameFocus } = require('../src/inspActions')
+const { useEditor } = require('../src/editorStore')
+const { useDataStore } = require('../src/dataStore')
 const key = (k: string, target: EventTarget | null, mods: Partial<KeyboardEvent> = {}) =>
   ({ key: k, target, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods })
 

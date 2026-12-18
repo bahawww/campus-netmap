@@ -9,7 +9,7 @@ import { db } from './db.ts'
 import { readTopo } from './metrics/index.ts'
 import type { Topo, TopoDevice } from './metrics/provider.ts'
 
-// Konsol tahap 1: diagnosis BACA SAJA dari server NetTwin ke IP perangkat. Tidak ada shell dan tidak ada input bebas:
+// Konsol tahap 1: diagnosis BACA SAJA dari server Campus NetMap ke IP perangkat. Tidak ada shell dan tidak ada input bebas:
 // klien hanya memilih id perintah, argumen dibentuk di sini dari data peta, dan exec memakai argv (tanpa shell).
 // Hanya admin; setiap jalankan masuk log audit sebelum perintahnya dimulai.
 const PORTS = [22, 23, 80, 443]

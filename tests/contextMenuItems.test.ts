@@ -1,11 +1,10 @@
-// @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest'
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import type { EditorAction } from '../src/editorActions'
 
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-const { menuItems, menuKind } = await import('../src/editorMenu')
-const { actionKbd } = await import('../src/editorKeys')
-
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { menuItems, menuKind } = require('../src/editorMenu')
+const { actionKbd } = require('../src/editorKeys')
 const a = (id: string, group: EditorAction['group'], on = true): EditorAction => ({ id, label: id, group, surfaces: ['menu'], enabled: () => on, run: () => {} })
 const REG = [a('delete', 'Ubah'), a('copy', 'Ubah'), a('paste', 'Ubah'), a('duplicate', 'Ubah'), a('insp-rename', 'Ubah'), a('rotate-cw', 'Ubah'), a('flip-h', 'Ubah'),
   a('room-split', 'Ruangan'), a('cable-x', 'Jaringan'), a('arrange-left', 'Susun'), a('zoom-selection', 'Tampilan'), a('select-matching', 'Pilih'), a('floor-move-up', 'Ubah'), a('off', 'Ubah', false),

@@ -1,17 +1,16 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { drag3dCommit, drag3dFrame, getTwinPicker, setTwinPicker, type Drag3d } from '../src/components/twin3dEdit'
 import { rectRing, type Pt } from '../src/geo'
 import type { Building } from '../src/types'
 
 // Seam P0: seret 3D, picker twin, penyedia snap, setter store lintas slice
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useEditor, snapProviders, snapPoint, alignTargets } = await import('../src/editorStore')
-const { useMapStore } = await import('../src/store')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useEditor, snapProviders, snapPoint, alignTargets } = require('../src/editorStore')
+const { useMapStore } = require('../src/store')
 const B: Building = { id: 'b1', name: 'G', center: [0.001, 0.001], zoom: 19, outline: rectRing([0, 0], [0.002, 0.002]), floors: [{ level: 0, name: 'L1' }] }
 const grab = (): Drag3d => ({ ids: ['d1', 'd2'], level: 0, orig: { d1: [0.001, 0.001], d2: [0.0011, 0.001] }, startPt: [0.001, 0.001], lastEntries: null, moved: true })
-const extra = { zoom: 19, snap: vi.fn((p: Pt) => ({ p, guides: [], label: '' })), setSnapLabel: vi.fn() } // S2: snap kini dipakai; identitas
-const layer = (hit: Pt | null) => ({ pickPlane: vi.fn(() => hit), setDragPreview: vi.fn(), setEditGuides: vi.fn(), slabLevelAt: vi.fn(() => null) })
+const extra = { zoom: 19, snap: jest.fn((p: Pt) => ({ p, guides: [], label: '' })), setSnapLabel: jest.fn() } // S2: snap kini dipakai; identitas
+const layer = (hit: Pt | null) => ({ pickPlane: jest.fn(() => hit), setDragPreview: jest.fn(), setEditGuides: jest.fn(), slabLevelAt: jest.fn(() => null) })
 
 describe('drag3dFrame / drag3dCommit', () => {
   it('frame: geser semua id, pratinjau + notice sesuai validitas, simpan lastEntries', () => {
@@ -29,15 +28,15 @@ describe('drag3dFrame / drag3dCommit', () => {
     expect(notes[1]).toBe('Perangkat tidak bisa keluar dari bentuk lantai')
   })
   it('frame: tanpa titik bidang = null, tanpa efek', () => {
-    const g = grab(), l = layer(null), setNotice = vi.fn()
+    const g = grab(), l = layer(null), setNotice = jest.fn()
     expect(drag3dFrame({ layer: l, point: { x: 0, y: 0 }, g, building: B, toLngLat: (p) => p, setNotice, ...extra })).toBeNull()
     expect(drag3dFrame({ layer: null, point: { x: 0, y: 0 }, g, building: B, toLngLat: (p) => p, setNotice, ...extra })).toBeNull()
     expect(setNotice).not.toHaveBeenCalled()
     expect(g.lastEntries).toBeNull()
   })
   it('commit: hapus pratinjau; tulis sekali bila sudah bergerak', () => {
-    const l = layer(null), setNotice = vi.fn()
-    const ds = { moveDevices: vi.fn(() => true) }
+    const l = layer(null), setNotice = jest.fn()
+    const ds = { moveDevices: jest.fn(() => true) }
     const g = { ...grab(), lastEntries: [['d1', [0.001, 0.0012]]] as [string, Pt][] }
     expect(drag3dCommit(g, { layer: l, ds, setNotice })).toBe(true)
     expect(l.setDragPreview).toHaveBeenCalledWith(null)

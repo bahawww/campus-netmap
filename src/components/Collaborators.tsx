@@ -1,15 +1,7 @@
-import * as stylex from '@stylexjs/stylex'
 import { Marker } from 'react-map-gl/maplibre'
 import { usePeers } from '../collab'
 import { useMapStore } from '../store'
-import { textOn } from '../ui'
-import { r } from '../styles/app.stylex'
-import { fw, t } from '../styles/ui'
-
-const styles = stylex.create({
-  root: { display: 'flex', alignItems: 'flex-start', gap: '0.125rem' },
-  name: { marginTop: '0.625rem', borderRadius: r.pill, paddingInline: '0.375rem', paddingBlock: 1, whiteSpace: 'nowrap', boxShadow: r.float },
-})
+import { textOn } from '../textOn'
 
 // Kursor orang lain yang sedang mengedit gedung + lantai yang sama
 export default function Collaborators() {
@@ -20,9 +12,9 @@ export default function Collaborators() {
     <>
       {peers.filter((p) => p.cursor && p.bid === buildingId && p.level === level).map((p) => (
         <Marker key={p.id} longitude={p.cursor![0]} latitude={p.cursor![1]} anchor="top-left" style={{ pointerEvents: 'none' }}>
-          <div {...stylex.props(styles.root)} style={{ color: p.user.color }}>
+          <div className="flex items-start gap-0.5" style={{ color: p.user.color }}>
             <svg width="16" height="16" viewBox="0 0 16 16"><path d="M1 1l5 13 2-5 5-2z" fill="currentColor" stroke="var(--color-background-surface)" strokeWidth="1" /></svg>
-            <span {...stylex.props(styles.name, t.micro, fw.body)} style={{ background: p.user.color, color: textOn(p.user.color) }}>{p.user.name}</span>
+            <span className="mt-2 rounded-pill px-1 py-px whitespace-nowrap shadow-float text-micro font-body" style={{ background: p.user.color, color: textOn(p.user.color) }}>{p.user.name}</span>
           </div>
         </Marker>
       ))}

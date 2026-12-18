@@ -1,7 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-
-const tw = readFileSync(new URL('../src/pages/DigitalTwin.tsx', import.meta.url), 'utf8')
+const tw = readFileSync(new URL('../src/screens/DigitalTwin.tsx', import.meta.url), 'utf8')
 
 // P5 Digital twin (H6, L9)
 describe('P5: Digital twin', () => {

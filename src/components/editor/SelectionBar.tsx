@@ -5,11 +5,8 @@ import { editorActions } from '../../editorActions'
 import { menuItems, menuKind } from '../../editorMenu'
 import { useEditor } from '../../editorStore'
 import { Copy, ListChecks, MoreHorizontal, RotateCw, Trash, X, type Icon } from '../../icons'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c, motion, r } from '../../styles/app.stylex'
-import { fw, t, u } from '../../styles/ui'
 import { ActionRow } from './kit'
-import { mf } from '../mapFloat'
+import { cn } from '../../ui/cn'
 
 // Aksi pilihan yang paling sering dipakai; sumbernya registry (sama dengan menu klik-kanan)
 const QUICK: { id: string; label: string; icon: Icon; danger?: boolean }[] = [
@@ -36,27 +33,27 @@ export default function SelectionBar() {
   const rest = menuItems(menuKind(ids, data), all, { undo: canUndo, redo: canRedo }).filter((i) => !i.disabled && i.id !== 'undo' && i.id !== 'redo' && !QUICK.some((q) => q.id === i.id)) // urungkan/ulangi ada di bilah atas
 
   return (
-    <div {...stylex.props(s.wrap)}>
-      <div role="region" aria-label="Pilihan" {...stylex.props(u.enter, mf.float, s.bar, t.caption)}>
-        <div {...stylex.props(s.top)}>
-          <span {...stylex.props(s.count)}><span {...stylex.props(s.badge, fw.title, t.caption)} title={`${ids.length} terpilih`}>{ids.length}<span {...stylex.props(u.srOnly)}> terpilih</span></span></span>
+    <div className="pointer-events-auto w-full">
+      <div role="region" aria-label="Pilihan" className="enter bg-surface border border-hairline rounded-card shadow-2 text-fg flex flex-col gap-1 p-2 text-caption">
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="min-w-0 flex-1 px-1"><span className="inline-flex h-6 min-w-6 items-center justify-center rounded-pill bg-accent-fill px-2 text-on-fill tabular-nums font-title text-caption" title={`${ids.length} terpilih`}>{ids.length}<span className="sr-only"> terpilih</span></span></span>
           {quick.map(({ id, label, icon: Ic, danger, act }) => (
-            <button key={id} type="button" aria-label={label} title={label} disabled={!act?.enabled()} onClick={() => act?.run()} {...stylex.props(s.btn, danger ? s.danger : s.fg)}>
-              <Ic aria-hidden="true" {...stylex.props(s.ic)} />
+            <button key={id} type="button" aria-label={label} title={label} disabled={!act?.enabled()} onClick={() => act?.run()} className={cn('grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 enabled:hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', danger ? 'text-error' : 'text-fg')}>
+              <Ic aria-hidden="true" className="w-5 h-5" />
             </button>
           ))}
-          <button type="button" aria-label="Pilih banyak" aria-pressed={multiTap} title="Ketuk objek untuk menambah atau mengurangi pilihan" onClick={() => useEditor.getState().setMultiTap(!multiTap)} {...stylex.props(s.btn, multiTap ? s.on : s.fg)}>
-            <ListChecks aria-hidden="true" {...stylex.props(s.ic)} />
+          <button type="button" aria-label="Pilih banyak" aria-pressed={multiTap} title="Ketuk objek untuk menambah atau mengurangi pilihan" onClick={() => useEditor.getState().setMultiTap(!multiTap)} className={cn('grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', !multiTap && 'enabled:hover:bg-surface text-fg', multiTap ? 'bg-surface-accent text-accent enabled:hover:bg-surface' : 'enabled:hover:bg-surface text-fg')}>
+            <ListChecks aria-hidden="true" className="w-5 h-5" />
           </button>
-          <button type="button" aria-label="Aksi lain" aria-expanded={more} title="Aksi lain" onClick={() => setMore((m) => !m)} {...stylex.props(s.btn, more ? s.on : s.fg)}>
-            <MoreHorizontal aria-hidden="true" {...stylex.props(s.ic)} />
+          <button type="button" aria-label="Aksi lain" aria-expanded={more} title="Aksi lain" onClick={() => setMore((m) => !m)} className={cn('grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', !more && 'enabled:hover:bg-surface text-fg', more ? 'bg-surface-accent text-accent enabled:hover:bg-surface' : 'enabled:hover:bg-surface text-fg')}>
+            <MoreHorizontal aria-hidden="true" className="w-5 h-5" />
           </button>
-          <button type="button" aria-label="Lepas pilihan" title="Lepas pilihan" onClick={() => useEditor.getState().select([])} {...stylex.props(s.btn, s.fg)}>
-            <X aria-hidden="true" {...stylex.props(s.ic)} />
+          <button type="button" aria-label="Lepas pilihan" title="Lepas pilihan" onClick={() => useEditor.getState().select([])} className="grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 enabled:hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent text-fg">
+            <X aria-hidden="true" className="w-5 h-5" />
           </button>
         </div>
         {more && (
-          <div {...stylex.props(s.more)}>
+          <div className="overflow-y-auto overscroll-contain border-t border-border pt-1" style={{ maxHeight: 'min(36dvh, 18rem)' }}>
             {rest.map((a) => (
               <ActionRow key={a.id} icon={a.icon} label={a.label} danger={a.danger} onClick={() => { setMore(false); a.run() }} />
             ))}
@@ -66,25 +63,3 @@ export default function SelectionBar() {
     </div>
   )
 }
-
-const s = stylex.create({
-  wrap: { pointerEvents: 'auto', width: '100%' },
-  bar: { display: 'flex', flexDirection: 'column', gap: '0.25rem', padding: '0.5rem' },
-  top: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.25rem' },
-  count: { minWidth: 0, flex: 1, paddingInline: '0.25rem' },
-  badge: { display: 'inline-flex', height: '1.5rem', minWidth: '1.5rem', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, backgroundColor: c.accentFill, paddingInline: '0.5rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
-  btn: {
-    display: 'grid', width: '2.75rem', height: '2.75rem', flex: 'none', placeItems: 'center', borderRadius: r.ctl,
-    cursor: { default: 'pointer', ':disabled': 'default' },
-    opacity: { default: null, ':disabled': 0.4 },
-    backgroundColor: { default: null, ':enabled:hover': { default: null, [bp.hover]: c.surface } },
-    transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke', transitionDuration: motion.fast, transitionTimingFunction: motion.ease,
-    outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 }, outlineOffset: { default: null, ':focus-visible': 2 }, outlineColor: { default: null, ':focus-visible': c.accent },
-  },
-  fg: { color: c.fg },
-  danger: { color: c.error },
-  // hover tetap menang atas latar aktif (urutan varian Tailwind)
-  on: { backgroundColor: { default: c.surfaceAccent, ':enabled:hover': { default: null, [bp.hover]: c.surface } }, color: c.accent },
-  ic: { width: '1.25rem', height: '1.25rem' },
-  more: { maxHeight: 'min(36dvh,18rem)', overflowY: 'auto', overscrollBehavior: 'contain', borderTopWidth: 1, borderTopStyle: 'solid', borderColor: c.border, paddingTop: '0.25rem' },
-})

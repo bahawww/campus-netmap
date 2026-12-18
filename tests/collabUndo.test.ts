@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import * as Y from 'yjs'
 import { KINDS, idOf } from '../server/kinds'
 import { rectRing } from '../src/geo'
@@ -7,10 +7,9 @@ import { rectRing } from '../src/geo'
 // Klien B = Y.Doc kedua yang disinkronkan manual.
 
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati, lalu matikan provider
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { maps, provider, redo, undoManager, undo, useUndo, ydoc } = await import('../src/collab')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { maps, provider, redo, undoManager, undo, useUndo, ydoc } = require('../src/collab')
 const FROM_A = 'uji-dari-a' // origin update klien B yang diterapkan ke A; dilewati saat dikirim balik
 const FROM_B = 'uji-dari-b'
 const OUT = rectRing([110.43, -7.05], [110.432, -7.048])

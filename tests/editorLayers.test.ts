@@ -1,16 +1,15 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { rectRing, type Pt } from '../src/geo'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
 // localStorage palsu yang selalu melempar: tampilan harus tetap jalan tanpa penyimpanan
-vi.stubGlobal('localStorage', { getItem: () => { throw new Error('diblokir') }, setItem: () => { throw new Error('diblokir') } })
-const { useDataStore } = await import('../src/dataStore')
-const { useEditor } = await import('../src/editorStore')
-const { useMapStore } = await import('../src/store')
-const { maps, ydoc, provider } = await import('../src/collab')
-const L = await import('../src/editorLayers')
-const A = await import('../src/editorLayerActions')
-
+stubGlobal('localStorage', { getItem: () => { throw new Error('diblokir') }, setItem: () => { throw new Error('diblokir') } })
+const { useDataStore } = require('../src/dataStore')
+const { useEditor } = require('../src/editorStore')
+const { useMapStore } = require('../src/store')
+const { maps, ydoc, provider } = require('../src/collab')
+const L = require('../src/editorLayers')
+const A = require('../src/editorLayerActions')
 const ring = (pts: Pt[]) => [[...pts, pts[0]]]
 const room = (id: string, kind: 'room' | 'corridor' | 'stair' | 'void', x: number) => ({ type: 'Feature' as const, geometry: { type: 'Polygon' as const, coordinates: ring(rectRing([x, 0.0001], [x + 0.0001, 0.0002])) }, properties: { id, building: 'b1', level: 0, kind, name: id } })
 const dev = (id: string, pt: Pt) => ({ type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: pt }, properties: { id, building: 'b1', level: 0, type: 'switch' as const, name: id, ip: '10.0.0.1', status: 'up' as const, room: '' } })
@@ -25,8 +24,10 @@ ydoc.transact(() => {
   ;(maps.links as never as Map<string, unknown>).clear()
   ;(maps.doors as never as Map<string, unknown>).clear()
 }, 'seed')
-await useDataStore.getState().load()
-useMapStore.setState({ buildingId: 'b1', level: 0 })
+beforeAll(async () => {
+  await useDataStore.getState().load()
+  useMapStore.setState({ buildingId: 'b1', level: 0 })
+})
 
 const reset = () => { L.useEditorLayers.getState().reset(); useEditor.setState({ selectedIds: [] }) }
 const sorted = (a: string[]) => [...a].sort()

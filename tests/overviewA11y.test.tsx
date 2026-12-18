@@ -1,9 +1,7 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
 // Tombol "Perlu perhatian" di Ringkasan harus menyebut nama perangkatnya untuk pembaca layar.
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-vi.mock('../src/overviewHooks', () => ({
+jest.mock('../src/overviewHooks', () => ({
   useOverview: () => ({
     counts: { up: 1, down: 1, monitored: 2, total: 2 },
     attention: [
@@ -12,9 +10,8 @@ vi.mock('../src/overviewHooks', () => ({
     ],
   }),
 }))
-vi.mock('../src/metrics/client', () => ({ useMetrics: (sel: (s: { summary: null }) => unknown) => sel({ summary: null }) }))
-const { AttentionPanel } = await import('../src/pages/Overview')
-
+jest.mock('../src/metrics/client', () => ({ useMetrics: (sel: (s: { summary: null }) => unknown) => sel({ summary: null }) }))
+const { AttentionPanel } = require('../src/screens/Overview')
 afterEach(cleanup)
 
 describe('Ringkasan: nama aksesibel tombol perhatian', () => {

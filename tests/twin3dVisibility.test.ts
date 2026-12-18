@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { A_COLUMN, A_EDGE, A_ROOF, A_SLAB, A_STEP, A_WALL, A_WALL_EDGE } from '../src/components/twin3dGeom'
 
 describe('twin3d visibility alphas', () => {

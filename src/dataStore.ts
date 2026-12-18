@@ -97,7 +97,7 @@ export interface DataState {
 const viewsAt = (views: TwinView[] | undefined, bid: string, to: (l: number) => number): TwinView[] | undefined =>
   views?.map((v) => (v.bid === bid && to(v.level) !== v.level ? { ...v, level: to(v.level) } : v))
 
-const url = (f: string) => `${import.meta.env.BASE_URL}data/${f}`
+const url = (f: string) => `/data/${f}`
 // Buang kabel yang salah satu ujungnya sudah tidak ada
 const prune = (d: Data): Data => {
   const ids = new Set(d.devices.features.map((f) => f.properties.id))

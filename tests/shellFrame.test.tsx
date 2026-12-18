@@ -1,11 +1,9 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
 // Chrome dipasang sekali (ShellFrame di App): pindah halaman hanya mengganti isi, crumbs, dan actions; sidebar tidak dibongkar.
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-const { default: Shell, ShellFrame } = await import('../src/shell/Shell')
-
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { default: Shell, ShellFrame } = require('../src/shell/Shell')
 const A = () => <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm' }]} actions={<button type="button">Ekspor A</button>}>isi A</Shell>
 const B = () => <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Perangkat' }]}>isi B</Shell>
 const nav = () => document.querySelector('nav')
@@ -19,12 +17,12 @@ describe('ShellFrame: chrome bertahan antarhalaman', () => {
     expect(before).not.toBeNull()
     expect(screen.getByText('isi A')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Ekspor A' })).toBeTruthy()
-    expect(document.title).toBe('Alarm · NetTwin Kampus')
+    expect(document.title).toBe('Alarm · Campus NetMap')
     rerender(<ShellFrame><B /></ShellFrame>)
     expect(nav()).toBe(before)
     expect(screen.getByText('isi B')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Ekspor A' })).toBeNull()
-    expect(document.title).toBe('Perangkat · NetTwin Kampus')
+    expect(document.title).toBe('Perangkat · Campus NetMap')
   })
   it('halaman dirender tanpa frame (tes, Storybook): Shell memasang frame sendiri', () => {
     render(<A />)

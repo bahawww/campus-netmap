@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Selector } from '@astryxdesign/core/Selector'
+import { Selector } from '../ui'
 import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
 import { useEditorStable, type Tool } from '../editorStore'
@@ -7,30 +7,29 @@ import { editorActions, type EditorAction } from '../editorActions'
 import type { DeviceType, LinkKind } from '../types'
 import type { StairPref } from '../../server/stairCalc.ts'
 import { SHAPES } from '../stairs'
-import * as stylex from '@stylexjs/stylex'
-import { bp, c } from '../styles/app.stylex'
-import { withClass } from '../styles/ui'
 import { LINKS } from './editorConsts'
 import { EDIT_3D_TOOLS, useEdit3d } from './twin3dEdit'
 import { Dock, NumScrub, OptionSegment, StatusToggle, ToolButton, ToolGroup } from './editor/kit'
+import { cn } from '../ui/cn'
+import './mapChrome.css'
 
 const NO_FLOORS: { level: number; name: string }[] = []
 const SHAPE_TOOLS: Tool[] = ['rect', 'poly', 'brect', 'bpoly']
 const DEVICE_SHORT: Partial<Record<DeviceType, string>> = { ap: 'AP' }
 
 // Opsi tangga baru: bentuk (bawaan Otomatis: dipilih dari ukuran jejak), lantai tujuan (lantai di antaranya ikut), landai. Tujuan "Otomatis" = lantai di atas (atau di bawah kalau ini lantai teratas).
-function StairOptions({ mobile = false }: { mobile?: boolean }) {
+function StairOptions() {
   const ed = useEditorStable()
   const level = useMapStore((s) => s.level)
   const floors = useDataStore((s) => s.data?.buildings.find((b) => b.id === useMapStore.getState().buildingId)?.floors ?? NO_FLOORS)
   const auto = [level + 1, level - 1].map((l) => floors.find((f) => f.level === l)).find(Boolean) // lantai yang dipakai bila tujuan otomatis
   return (
     <>
-      <Selector label="Bentuk tangga (T = ganti)" isLabelHidden size={mobile ? 'md' : 'sm'} variant="input" width={150} value={ed.stairKind} onChange={(v) => ed.setStairKind(v as StairPref)} options={SHAPES.map(([k, t]) => ({ value: k, label: `Tangga ${t.toLowerCase()}` }))} />
+      <Selector label="Bentuk tangga (T = ganti)" isLabelHidden size="sm" variant="input" width={150} value={ed.stairKind} onChange={(v) => ed.setStairKind(v as StairPref)} options={SHAPES.map(([k, t]) => ({ value: k, label: `Tangga ${t.toLowerCase()}` }))} />
       <Selector
         label="Lantai tujuan tangga"
         isLabelHidden
-        size={mobile ? 'md' : 'sm'}
+        size="sm"
         variant="input"
         width={200}
         value={ed.stairTo === null ? 'auto' : String(ed.stairTo)}
@@ -56,7 +55,7 @@ function ToolOptions({ lockAction, bmode, mobile = false }: { lockAction?: Edito
   } else if (ed.tool === 'device') {
     body = <OptionSegment label="Jenis perangkat" size="sm" mobile={mobile} value={ed.deviceType} onChange={(v) => ed.setTool('device', v as DeviceType)} options={DEVICES().map(([t, label, icon, n]) => ({ value: t, label: DEVICE_SHORT[t] ?? label, icon, kbd: n }))} />
   } else if (ed.tool === 'stair') {
-    body = <StairOptions mobile={mobile} />
+    body = <StairOptions />
     wide = true
   } else if (ed.tool === 'door') {
     body = <NumScrub label="Lebar" ariaLabel="Lebar pintu baru" unit="m" value={ed.doorWidth} step={0.1} min={0.4} digits={1} onCommit={ed.setDoorWidth} />
@@ -70,11 +69,11 @@ function ToolOptions({ lockAction, bmode, mobile = false }: { lockAction?: Edito
     <div
       role="group"
       aria-label="Opsi alat"
-      {...withClass(mobile ? 'nm-tool-options nm-tool-options-m' : 'nm-tool-options', stylex.props(
-        // baris sendiri di atas strip alat, bergulir horizontal; kontrol ≥44 px (input/tombol di dalamnya)
-        // opsi tidak dipadatkan sampai labelnya terpotong; baris bergulir di ponsel
-        mobile ? s.optMobile : [s.optDesk, wide ? s.optWide : s.optNarrow],
-      ))}
+      // baris sendiri di atas strip alat, bergulir horizontal; kontrol ≥44 px (input/tombol di dalamnya)
+      // opsi tidak dipadatkan sampai labelnya terpotong; baris bergulir di ponsel
+      className={cn(mobile ? 'nm-tool-options nm-tool-options-m' : 'nm-tool-options',
+        mobile ? 'flex w-full short:w-auto min-w-0 snap-x snap-proximity items-center gap-2 overflow-x-auto px-2 py-2 no-scrollbar short:max-w-11/20 border-border border-b short:border-b-0 short:border-l'
+          : cn('flex min-w-0 items-center gap-2', wide ? 'basis-full pt-2 border-border border-t phone:overflow-x-auto' : 'nm-tb-opt'))}
     >
       {body}
       {lock && lockAction && <StatusToggle label={lockAction.label} on={ed.toolLock} onChange={() => lockAction.run()} title={`${lockAction.hint ?? lockAction.label} (${lockAction.shortcut})`} />}
@@ -111,7 +110,7 @@ export default function Toolbar({ side = 'top', mobile = false }: { side?: 'top'
     if (mobile) scrollRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
   }, [ed.tool, mobile])
   const dock = (
-    <Dock label="Alat gambar" xstyle={mobile ? s.dockMobile : s.dockDesk}>
+    <Dock label="Alat gambar" className={mobile ? 'w-max min-w-full flex-nowrap' : 'min-w-0 flex-wrap phone:flex-nowrap'}>
       <ToolGroup>{btn('select')}</ToolGroup>
       {!in3d && <ToolGroup>
         {shapeAct && <ToolButton icon={shapeAct.icon!} label={bmode ? bTarget : 'Ruangan'} kbd="B" hasVariants active={SHAPE_TOOLS.includes(ed.tool)} mobile={mobile} onClick={shapeAct.run} />}
@@ -129,68 +128,20 @@ export default function Toolbar({ side = 'top', mobile = false }: { side?: 'top'
   )
   if (mobile) {
     return (
-      <div {...stylex.props(s.root)}>
-        <div {...withClass('nm-map-float', stylex.props(s.floatMobile))}>
+      <div className="pointer-events-none flex w-full flex-col items-center @container">
+        <div className={cn('nm-map-float', 'pointer-events-auto flex w-full min-w-0 flex-col overflow-hidden short:flex-row-reverse short:items-center')}>
           <ToolOptions lockAction={lockAction} bmode={bmode} mobile />
-          <div ref={scrollRef} {...stylex.props(s.strip)}>{dock}</div>
+          <div ref={scrollRef} className="w-full min-w-0 snap-x snap-proximity overflow-x-auto px-1 py-1 no-scrollbar short:flex-1">{dock}</div>
         </div>
       </div>
     )
   }
   return (
-    <div {...stylex.props(s.root)}>
-      <div {...withClass('nm-map-float', stylex.props(s.floatDesk, side === 'bottom' && s.floatBottom))}>
+    <div className="pointer-events-none flex w-full flex-col items-center @container">
+      <div className={cn('nm-map-float pointer-events-auto flex w-max phone:w-full max-w-full flex-wrap items-center gap-y-1 p-1 phone:overflow-x-auto', side === 'bottom' && 'nm-tb-bottom')}>
         {dock}
         <ToolOptions lockAction={lockAction} bmode={bmode} />
       </div>
     </div>
   )
 }
-
-const s = stylex.create({
-  root: { containerType: 'inline-size', pointerEvents: 'none', display: 'flex', width: '100%', flexDirection: 'column', alignItems: 'center' },
-  floatMobile: {
-    pointerEvents: 'auto', display: 'flex', width: '100%', minWidth: 0, flexDirection: { default: 'column', [bp.short]: 'row-reverse' },
-    overflow: 'hidden', alignItems: { default: null, [bp.short]: 'center' },
-  },
-  floatDesk: {
-    pointerEvents: 'auto', display: 'flex', width: { default: 'max-content', '@media (width < 700px)': '100%' }, maxWidth: '100%',
-    flexWrap: 'wrap', alignItems: 'center', rowGap: '0.25rem', padding: '0.25rem',
-    overflowX: { default: null, '@media (width < 700px)': 'auto' },
-  },
-  floatBottom: { justifyContent: { default: null, '@container (width < 699px)': 'center' } },
-  // [scrollbar-width:none] + ::-webkit-scrollbar hidden
-  strip: {
-    width: '100%', minWidth: 0, scrollSnapType: 'x proximity', overflowX: 'auto', paddingInline: '0.25rem', paddingBlock: '0.25rem',
-    scrollbarWidth: 'none', '::-webkit-scrollbar': { display: 'none' }, flex: { default: null, [bp.short]: 1 },
-  },
-  dockMobile: { width: 'max-content', minWidth: '100%', flexWrap: 'nowrap' },
-  dockDesk: { minWidth: 0, flexWrap: { default: 'wrap', '@media (width < 700px)': 'nowrap' } },
-  optMobile: {
-    display: 'flex', width: { default: '100%', [bp.short]: 'auto' }, minWidth: 0, scrollSnapType: 'x proximity', alignItems: 'center', gap: '0.5rem',
-    overflowX: 'auto', paddingInline: '0.5rem', paddingBlock: '0.375rem', scrollbarWidth: 'none',
-    maxWidth: { default: null, [bp.short]: '55%' },
-    borderColor: c.border,
-    borderBottomWidth: { default: 1, [bp.short]: 0 },
-    borderBottomStyle: 'solid',
-    borderLeftWidth: { default: null, [bp.short]: 1 },
-    borderLeftStyle: { default: null, [bp.short]: 'solid' },
-  },
-  optDesk: { display: 'flex', minWidth: 0, alignItems: 'center', gap: '0.5rem' },
-  optWide: {
-    flexBasis: '100%', paddingTop: '0.375rem', borderColor: c.border, borderTopWidth: 1, borderTopStyle: 'solid',
-    overflowX: { default: null, '@media (width < 700px)': 'auto' },
-  },
-  optNarrow: {
-    flexBasis: { default: null, '@container (width < 699px)': '100%', '@media (width < 700px)': '100%' },
-    paddingTop: { default: null, '@container (width < 699px)': '0.375rem' },
-    paddingLeft: { default: null, '@container (width >= 700px)': '0.5rem' },
-    marginLeft: { default: null, '@container (width >= 700px)': '0.25rem' },
-    borderColor: c.border,
-    borderTopWidth: { default: null, '@container (width < 699px)': 1 },
-    borderTopStyle: { default: null, '@container (width < 699px)': 'solid' },
-    borderLeftWidth: { default: null, '@container (width >= 700px)': 1 },
-    borderLeftStyle: { default: null, '@container (width >= 700px)': 'solid' },
-    overflowX: { default: null, '@media (width < 700px)': 'auto' },
-  },
-})

@@ -2,10 +2,6 @@ import { useState } from 'react'
 import { Building2, Check, Copy, PencilRuler, Plus, SquareDashed } from '../../icons'
 import { currentShape, floorAbove, floorBelow, floorOutlineError } from '../../dataFloor'
 import type { Pt } from '../../geo'
-import * as stylex from '@stylexjs/stylex'
-import { c } from '../../styles/app.stylex'
-import { t } from '../../styles/ui'
-import { kit } from '../../styles/kit'
 import { ActionRow, ChipButton, PropRow } from './kit'
 import { type EditorCtx } from './ctx'
 
@@ -30,7 +26,7 @@ export default function FloorShape({ ctx }: { ctx: EditorCtx }) {
   return (
     <>
       <PropRow label="Bentuk">
-        <span {...stylex.props(t.caption, s.fg)} title={own ? 'Garis putus-putus = denah gedung (selubung), bayangan = lantai di bawah.' : 'Lantai ini seluas denah gedung. Buat bentuk sendiri bila lantai ini lebih kecil atau beda bentuk (mis. podium).'}>{own ? 'Bentuk sendiri' : 'Ikut gedung'}</span>
+        <span className="text-caption text-fg" title={own ? 'Garis putus-putus = denah gedung (selubung), bayangan = lantai di bawah.' : 'Lantai ini seluas denah gedung. Buat bentuk sendiri bila lantai ini lebih kecil atau beda bentuk (mis. podium).'}>{own ? 'Bentuk sendiri' : 'Ikut gedung'}</span>
       </PropRow>
       {/* aksi di baris sendiri: status + tombol dalam satu baris terpotong di lebar panel */}
       {fmode
@@ -38,7 +34,7 @@ export default function FloorShape({ ctx }: { ctx: EditorCtx }) {
         : <ActionRow icon={PencilRuler} label="Ubah bentuk lantai" onClick={() => { ed.setMode('building'); ed.setShape('floor') }} />}
       {near !== undefined && <ActionRow icon={Copy} label={`Samakan dengan ${nearName || `lantai ${nearWord}`}`} onClick={() => apply((floors.find((f) => f.level === near)?.outline as Pt[] | undefined) ?? null)} />}
       {own && <ActionRow icon={Building2} label="Ikuti denah gedung" onClick={() => apply(null)} />}
-      {msg && <p {...stylex.props(kit.err)}>{msg}</p>}
+      {msg && <p className="text-caption font-title text-error">{msg}</p>}
       {fmode && (
         <>
           <PropRow label={own ? 'Gambar ulang' : 'Gambar'}>
@@ -47,12 +43,12 @@ export default function FloorShape({ ctx }: { ctx: EditorCtx }) {
           </PropRow>
           {!own && <ActionRow icon={SquareDashed} label="Mulai dari denah gedung" onClick={() => apply(currentShape(building, level))} />}
           {tool === 'bpoly' && (
-            <div {...stylex.props(s.chips)}>
+            <div className="flex gap-2">
               <ChipButton label={`Selesai (${draft.length} titik)`} disabled={draft.length < 3} onClick={ed.finishPoly} />
               <ChipButton label="Batal" onClick={ed.cancelDraft} />
             </div>
           )}
-          <p {...stylex.props(kit.hint)}>
+          <p className="text-caption leading-relaxed text-muted">
             {tool === 'brect' ? 'Klik dua sudut bentuk lantai.' : tool === 'bpoly' ? 'Klik tiap sudut. Enter atau klik dua kali = selesai.' : own ? 'Seret titik bulat = bentuk, kotak aksen = ukuran, lingkaran tengah = geser.' : 'Pilih cara membuat bentuk lantai.'}
             {' '}Bentuk harus di dalam denah gedung dan memuat semua ruangan, tangga, dan perangkat lantai ini. Ruangan tidak ikut bergeser.
           </p>
@@ -62,7 +58,3 @@ export default function FloorShape({ ctx }: { ctx: EditorCtx }) {
   )
 }
 
-const s = stylex.create({
-  fg: { color: c.fg },
-  chips: { display: 'flex', gap: '0.5rem' },
-})

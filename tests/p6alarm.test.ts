@@ -1,7 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-
-const sp = readFileSync(new URL('../src/pages/AlarmSplit.tsx', import.meta.url), 'utf8')
+const sp = readFileSync(new URL('../src/screens/AlarmSplit.tsx', import.meta.url), 'utf8')
 const pane = readFileSync(new URL('../src/components/SplitPane.tsx', import.meta.url), 'utf8')
 
 // P6 Alarm (H8, H9, M3)
@@ -16,6 +14,6 @@ describe('P6: Alarm', () => {
     expect(sp).toMatch(/<Send aria-hidden="true"/)
   })
   it('M3: di bawah lg daftar tidak punya scroll sendiri (ikut scroll halaman)', () => {
-    expect(pane).toMatch(/  scroll: \{[\s\S]*?overflowY: \{ default: null, \[bp\.lg\]: 'auto' \}[\s\S]*?overscrollBehavior: \{ default: null, \[bp\.lg\]: 'contain' \}/)
+    expect(pane).toMatch(/lg:overflow-y-auto lg:overscroll-contain/)
   })
 })

@@ -1,6 +1,6 @@
 # MCP: agen AI membaca dan menyunting peta
 
-NetTwin Kampus punya server MCP (Model Context Protocol) di `/mcp`. Agen AI, misalnya Claude, bisa membaca peta dan menyuntingnya dengan aman. Setiap suntingan melewati dua tahap: rencana (dry run), lalu terapkan.
+Campus NetMap punya server MCP (Model Context Protocol) di `/mcp`. Agen AI, misalnya Claude, bisa membaca peta dan menyuntingnya dengan aman. Setiap suntingan melewati dua tahap: rencana (dry run), lalu terapkan.
 
 - Transport: Streamable HTTP, mode stateless. Server menjawab dengan JSON, tanpa sesi dan tanpa stream SSE. Hanya `POST /mcp`.
 - SDK: `@modelcontextprotocol/sdk` 1.32.x (paket v1). Kode: `server/mcp.ts` (plugin dan tool), `server/mcpMap.ts` (logika peta), `server/tokens.ts` (token).
@@ -8,7 +8,7 @@ NetTwin Kampus punya server MCP (Model Context Protocol) di `/mcp`. Agen AI, mis
 
 ## Token akses
 
-1. Masuk ke NetTwin, buka **Akun saya**.
+1. Masuk ke Campus NetMap, buka **Akun saya**.
 2. Di baris **Token akses agen**, isi nama token (misalnya `Claude di laptop`), pilih masa berlaku, lalu klik **Buat token**.
 3. Salin token. Token hanya tampil satu kali. Server hanya menyimpan hash SHA-256-nya.
 4. Untuk mencabut, klik **Cabut**, lalu **Yakin cabut?**. Token langsung ditolak.
@@ -30,7 +30,7 @@ Aturan hak akses:
 
 ## Menghubungkan Claude
 
-Ganti `<host>` dengan alamat server NetTwin Anda. Ganti `<TOKEN>` dengan token dari Akun saya. Jangan simpan token di repo.
+Ganti `<host>` dengan alamat server Campus NetMap Anda. Ganti `<TOKEN>` dengan token dari Akun saya. Jangan simpan token di repo.
 
 Claude Code, lewat perintah:
 

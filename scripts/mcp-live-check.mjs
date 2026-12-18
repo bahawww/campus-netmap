@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Cek MCP langsung ke server NetTwin: bangun kampus demo lewat MCP (plan_changes lalu apply_changes), lalu baca balik dan validasi.
+// Cek MCP langsung ke server Campus NetMap: bangun kampus demo lewat MCP (plan_changes lalu apply_changes), lalu baca balik dan validasi.
 // Idempoten: entitas "Demo …" yang sudah ada tidak dibuat lagi, jadi run kedua tidak mengubah apa pun.
 //
 // Pakai:  NETMAP_URL=https://host NETMAP_TOKEN=nmt_… node scripts/mcp-live-check.mjs
@@ -165,7 +165,7 @@ const mLng = (lat) => 111320 * Math.cos((lat * Math.PI) / 180)
 const norm = (s) => String(s ?? '').trim().toLowerCase()
 
 async function main() {
-  log(`NetTwin MCP live check → ${URL_}/mcp`)
+  log(`Campus NetMap MCP live check → ${URL_}/mcp`)
   const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'mcp-live-check', version: '1.0.0' } })
   await rpc('notifications/initialized', {}, true)
   log(`Server: ${init?.serverInfo?.name} ${init?.serverInfo?.version}`)

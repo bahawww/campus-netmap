@@ -5,13 +5,14 @@ Pendekatannya meniru peta indoor Changi Airport (lihat [docs/ANALISIS-CHANGI.md]
 
 ## Stack
 
-- React + TypeScript + Vite
+- React 19 + TypeScript, dibangun dan disajikan oleh Next.js 16 (App Router, Turbopack) di belakang server Node sendiri (`server/index.ts`)
+- Gaya: Tailwind CSS v4 saja. Token di `app/globals.css`, primitif UI sendiri di `src/ui/` (perilaku aksesibel dari Radix). Aturan: [docs/design-rules.md](docs/design-rules.md), token: [docs/design-tokens.md](docs/design-tokens.md)
 - MapLibre GL JS lewat `react-map-gl/maplibre` (render peta WebGL)
 - Zustand (state: lantai aktif, perangkat terpilih, filter)
 - Yjs (kolaborasi realtime), server Node mandiri dengan SQLite (`node:sqlite`)
 - `public/data/` hanya seed untuk database kosong
 
-Arsitektur lengkap: [docs/architecture.md](docs/architecture.md). Rencana upgrade: [docs/UPGRADE-PLAN.md](docs/UPGRADE-PLAN.md).
+Arsitektur lengkap: [docs/architecture.md](docs/architecture.md). Tes: [docs/testing.md](docs/testing.md). Deploy: [docs/deploy.md](docs/deploy.md). Rencana upgrade v1.0 (sejarah): [docs/UPGRADE-PLAN.md](docs/UPGRADE-PLAN.md).
 
 ## Menjalankan
 
@@ -20,8 +21,20 @@ Pengembangan (butuh Node 22.18+ dan `.env.local` berisi `NETMAP_USER`/`NETMAP_PA
 ```bash
 npm install
 npm run dev
-npm test
+npm test            # jest
+npm run test:e2e    # Playwright, 2 viewport (menjalankan next build dulu)
 ```
+
+`npm run dev` menjalankan `node server/index.ts` dalam mode dev Next (HMR lewat `/_next/*`). Bila host tidak punya Node 22.18+, jalankan di container `node:22-alpine`, sama dengan stage build di `Dockerfile`. Origin lain yang dipakai untuk membuka dev server (mis. `map.louvre.my.id`) harus ada di `allowedDevOrigins` di `next.config.ts`.
+
+Build produksi lokal:
+
+```bash
+npm run build
+npm run start
+```
+
+`npm run build` menjalankan `next build` dan menghasilkan `.next/`. `npm run start` butuh `.next/` yang sudah ada.
 
 Produksi (Docker):
 

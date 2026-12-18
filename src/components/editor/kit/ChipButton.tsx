@@ -1,9 +1,6 @@
 import type { MouseEvent } from 'react'
-import * as stylex from '@stylexjs/stylex'
 import type { Icon } from '../../../icons'
-import { bp, c, r } from '../../../styles/app.stylex'
-import { fw, t } from '../../../styles/ui'
-import { k } from './base'
+import { cn } from '../../../ui/cn'
 
 export interface ChipButtonProps {
   icon?: Icon
@@ -20,22 +17,13 @@ export const ChipButton = ({ icon: Ic, label, disabled, pressed, onClick }: Chip
     disabled={disabled}
     aria-pressed={pressed}
     onClick={onClick}
-    {...stylex.props(s.chip, t.caption, fw.title, k.colors, k.ring, pressed && s.on)}
+    className={cn(
+      'flex h-7.5 coarse:h-11 cursor-pointer items-center gap-2 rounded-pill border px-3 whitespace-nowrap text-fg text-caption font-title disabled:cursor-default disabled:opacity-40',
+      'transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+      pressed ? 'border-accent bg-surface-accent enabled:hover:bg-surface' : 'border-border bg-bg enabled:hover:bg-surface',
+    )}
   >
-    {Ic && <Ic {...stylex.props(k.i16, s.icon)} aria-hidden />}
+    {Ic && <Ic className="w-4 h-4 text-muted" aria-hidden />}
     {label}
   </button>
 )
-
-
-const s = stylex.create({
-  chip: {
-    display: 'flex', height: { default: 30, [bp.coarse]: '2.75rem' }, cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', gap: '0.5rem',
-    borderRadius: r.ctl, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, paddingInline: '0.75rem',
-    whiteSpace: 'nowrap', color: c.fg,
-    backgroundColor: { default: c.bg, ':enabled:hover': { default: null, [bp.hover]: c.surface } },
-    opacity: { default: null, ':disabled': 0.4 },
-  },
-  on: { borderColor: c.accent, backgroundColor: { default: c.surfaceAccent, ':enabled:hover': { default: null, [bp.hover]: c.surface } } },
-  icon: { color: c.muted },
-})

@@ -1,12 +1,11 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-const { default: Devices } = await import('../src/pages/Devices')
-const { useDataStore } = await import('../src/dataStore')
-const { useRoute, navigate } = await import('../src/router')
-
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+const { default: Devices } = require('../src/screens/Devices')
+const { useDataStore } = require('../src/dataStore')
+const { useRoute, navigate } = require('../src/router')
+const { provider } = require('../src/collab')
 const building = (id: string, name: string) => ({ id, name, floors: [{ level: 1, name: 'Lantai 1' }] })
 const dev = (id: string, type: string, b: string, status: 'up' | 'down') => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] }, properties: { id, name: id, type, building: b, level: 1, ip: '10.0.0.1', status, sim: true } })
 
@@ -21,6 +20,8 @@ beforeEach(() => {
   })
 })
 afterEach(cleanup)
+// Provider Yjs (port mati 127.0.0.1:1) terus menyambung ulang; tanpa disconnect, teardown happy-dom di Jest menunggu selamanya
+afterAll(() => { provider.disconnect() })
 
 const listed = () => within(screen.getByRole('listbox', { name: 'Daftar perangkat' })).getAllByRole('option').map((o) => o.textContent!.match(/(ap|sw)-\d/)![0])
 const query = () => new URLSearchParams(useRoute.getState().search)

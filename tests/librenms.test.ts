@@ -3,7 +3,6 @@ import { createServer, type Server } from 'node:http'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { fetchLnms, matchDevices, type LnmsDevice } from '../server/librenms'
 
 // Tiruan API LibreNMS v0 dengan bentuk respons seperti source LibreNMS (Device resource, list_alerts, get_all_ports).

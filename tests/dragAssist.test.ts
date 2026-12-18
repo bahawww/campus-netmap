@@ -1,14 +1,13 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import { mPerDeg, rectRing, type Pt } from '../src/geo'
 
 // Jam palsu dipasang sebelum yjs diimpor: lib0 menyimpan rujukan Date.now saat dimuat
-vi.useFakeTimers()
+jest.useFakeTimers()
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { maps, provider, undoManager, useUndo, ydoc } = await import('../src/collab')
-const { beginDragUndo, endDragUndo, parseMove, pushEdge } = await import('../src/dragAssist')
-
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { maps, provider, undoManager, useUndo, ydoc } = require('../src/collab')
+const { beginDragUndo, endDragUndo, parseMove, pushEdge } = require('../src/dragAssist')
 const OUT = rectRing([110.43, -7.05], [110.432, -7.048])
 const DEV = 'dev-ap'
 const dev = (lng: number, lat: number) => ({
@@ -26,8 +25,8 @@ const posX = () => (maps.devices.get(DEV) as { geometry: { coordinates: number[]
 // window/document palsu (lingkungan uji node): cukup EventTarget
 const win = new EventTarget()
 const doc = Object.assign(new EventTarget(), { hidden: false })
-vi.stubGlobal('window', win)
-vi.stubGlobal('document', doc)
+stubGlobal('window', win)
+stubGlobal('document', doc)
 
 beforeAll(async () => {
   provider.synced = true
@@ -39,21 +38,21 @@ beforeEach(() => {
   endDragUndo()
   seed()
   undoManager.clear()
-  vi.advanceTimersByTime(1000)
+  jest.advanceTimersByTime(1000)
 })
 afterEach(() => { endDragUndo() })
 
 describe('satu seretan = satu langkah undo (F04)', () => {
   it('tanpa kurung: dua tulisan berjarak 600 ms = dua langkah', () => {
     moveTo(110.4306)
-    vi.advanceTimersByTime(600)
+    jest.advanceTimersByTime(600)
     moveTo(110.4307)
     expect(undoManager.undoStack.length).toBe(2)
   })
   it('dengan kurung: dua tulisan berjarak 600 ms = satu langkah, undo kembali ke posisi awal', () => {
     beginDragUndo()
     moveTo(110.4306)
-    vi.advanceTimersByTime(600)
+    jest.advanceTimersByTime(600)
     moveTo(110.4307)
     endDragUndo()
     expect(undoManager.undoStack.length).toBe(1)
@@ -96,10 +95,10 @@ describe('satu seretan = satu langkah undo (F04)', () => {
   })
   it('batal (Esc): langkah seretan dibuang, undo tidak menyentuh edit sebelumnya', () => {
     moveTo(110.4306)
-    vi.advanceTimersByTime(600)
+    jest.advanceTimersByTime(600)
     beginDragUndo()
     moveTo(110.4307)
-    vi.advanceTimersByTime(600)
+    jest.advanceTimersByTime(600)
     moveTo(110.4308)
     expect(endDragUndo(true)).toBe(true)
     expect(posX()).toBeCloseTo(110.4306, 9) // kembali ke posisi sebelum seret
@@ -120,7 +119,7 @@ describe('tombol selama seretan', () => {
   })
   it('Esc selama seretan handle = batal: tidak sampai ke pintasan, kurung tertutup', () => {
     moveTo(110.4306)
-    vi.advanceTimersByTime(600)
+    jest.advanceTimersByTime(600)
     beginDragUndo()
     moveTo(110.4307)
     expect(press('Escape')).toBe(false)

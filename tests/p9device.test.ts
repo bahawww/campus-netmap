@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import { dummyProvider } from '../server/metrics/dummy.ts'
 import type { Topo } from '../server/metrics/provider.ts'
 import { stripCopy } from '../src/labels'
@@ -36,8 +35,8 @@ describe('P9: detail perangkat', () => {
     }
   })
   it('H15: breadcrumb detail memakai nama perangkat; port belum dipetakan tidak tampil sebagai strip', () => {
-    const dv = readFileSync(new URL('../src/pages/Devices.tsx', import.meta.url), 'utf8')
-    const dd = readFileSync(new URL('../src/pages/DeviceDetail.tsx', import.meta.url), 'utf8')
+    const dv = readFileSync(new URL('../src/screens/Devices.tsx', import.meta.url), 'utf8')
+    const dd = readFileSync(new URL('../src/screens/DeviceDetail.tsx', import.meta.url), 'utf8')
     expect(dv).toContain('metricsById.get(id)?.name ?? id')
     expect(dd).toContain("'Belum dipetakan'")
     expect(dd).toContain('Tampilkan semua (${filtered.length})')

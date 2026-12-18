@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import fc from 'fast-check'
 import { SLAB_H, buildStoreys3d, wallQuad } from '../../src/components/storeys3d'
 import { CABLE_CEIL_Z, cablePath3d, pickProjectedCable, type ScreenPt } from '../../src/components/cables3d'

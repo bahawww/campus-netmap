@@ -1,37 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pause, Play } from '../icons'
 import { authed, useReplay, type LiveState } from '../live'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { Button } from '@astryxdesign/core/Button'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import * as stylex from '@stylexjs/stylex'
-import { c } from '../styles/app.stylex'
-import { t as ty, fw, withClass } from '../styles/ui'
-import { mf } from './mapFloat'
 import { dateTime } from '../format'
 import { TWIN_FOCUS, refocus } from './refocus'
+import { cn } from '../ui/cn'
+import { SegmentedControl, SegmentedControlItem, Button, IconButton } from '../ui'
 
 // Putar ulang status peta dari /api/status/at (status_events di server). Status historis ditaruh di useReplay (src/live.ts)
 // sehingga warna peta mengikuti waktu yang dipilih; status live tidak menimpa selama mode ini aktif.
 type Range = { oldest: number | null; now: number; marks: { t: number; status: 'up' | 'down' }[] }
 type Speed = '1' | '10' | '60'
 const DEBOUNCE_MS = 250, STEP_MS = 1000
-const styles = stylex.create({
-  root: { pointerEvents: 'auto', display: 'flex', width: 'min(720px,100%)', flexDirection: 'column', gap: '0.5rem', paddingInline: '1rem', paddingBlock: '0.75rem', color: c.fg },
-  head: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: '0.75rem', rowGap: '0.5rem' },
-  accent: { color: c.accent },
-  num: { fontVariantNumeric: 'tabular-nums' },
-  tools: { marginLeft: 'auto', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
-  icon: { width: 16, height: 16, flexShrink: 0 },
-  track: { position: 'relative', paddingBottom: '0.5rem' },
-  range: { width: '100%', cursor: 'pointer', accentColor: c.accent },
-  marks: { pointerEvents: 'none', position: 'absolute', left: 0, right: 0, bottom: 0, height: '0.375rem' },
-  mark: { position: 'absolute', height: '100%', width: 1 },
-  markDown: { backgroundColor: c.errorFill },
-  markUp: { backgroundColor: c.successFill },
-  ends: { display: 'flex', justifyContent: 'space-between', color: c.muted, fontVariantNumeric: 'tabular-nums' },
-  error: { color: c.error },
-})
 const fmt = (t: number) => dateTime(t, { dateStyle: 'medium', timeStyle: 'medium' })
 
 export default function ReplayBar() {
@@ -86,12 +65,12 @@ export default function ReplayBar() {
   const shown = useReplay((s) => s.t)
 
   return (
-    <div role="region" aria-label="Putar ulang status" {...withClass('nm-material', stylex.props(mf.float, styles.root, ty.caption))}>
-      <div {...stylex.props(styles.head)}>
-        <span {...stylex.props(fw.title, styles.accent)}>Putar ulang</span>
-        <span aria-live="polite" {...stylex.props(styles.num)}>{shown !== null ? <>Menampilkan <strong {...stylex.props(fw.title)}>{fmt(shown)}</strong></> : range && !range.oldest ? 'Belum ada riwayat status.' : 'Memuat riwayat…'}</span>
-        <span {...stylex.props(styles.tools)}>
-          <IconButton variant="secondary" size="sm" isDisabled={!range?.oldest} label={active ? 'Jeda' : 'Putar'} icon={active ? <Pause aria-hidden="true" {...stylex.props(styles.icon)} /> : <Play aria-hidden="true" size={16} />} onClick={() => { if (t >= max) { setT(min); setPlaying(true) } else setPlaying(!active) }} />
+    <div role="region" aria-label="Putar ulang status" className="nm-material pointer-events-auto flex w-full max-w-180 flex-col gap-2 rounded-card border border-hairline px-4 py-3 text-caption text-fg shadow-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="font-title text-accent">Putar ulang</span>
+        <span aria-live="polite" className="tabular-nums">{shown !== null ? <>Menampilkan <strong className="font-title">{fmt(shown)}</strong></> : range && !range.oldest ? 'Belum ada riwayat status.' : 'Memuat riwayat…'}</span>
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <IconButton variant="secondary" size="sm" isDisabled={!range?.oldest} label={active ? 'Jeda' : 'Putar'} icon={active ? <Pause aria-hidden="true" className="w-4 h-4 shrink-0" /> : <Play aria-hidden="true" size={16} />} onClick={() => { if (t >= max) { setT(min); setPlaying(true) } else setPlaying(!active) }} />
           <SegmentedControl label="Kecepatan" size="sm" value={speed} onChange={(v) => setSpeed(v as Speed)}>
             <SegmentedControlItem value="1" label="1x" />
             <SegmentedControlItem value="10" label="10x" />
@@ -101,15 +80,15 @@ export default function ReplayBar() {
         </span>
       </div>
       {range?.oldest ? (
-        <div {...stylex.props(styles.track)}>
-          <input type="range" aria-label="Waktu" aria-valuetext={fmt(t)} {...stylex.props(styles.range)} min={min} max={max} step={1000} value={t} onChange={(e) => { setPlaying(false); setT(Number(e.target.value)) }} />
-          <div aria-hidden="true" {...stylex.props(styles.marks)}>
-            {range.marks.map((m, i) => <span key={i} {...stylex.props(styles.mark, m.status === 'down' ? styles.markDown : styles.markUp)} style={{ left: `${((m.t - min) / span) * 100}%` }} />)}
+        <div className="relative pb-2">
+          <input type="range" aria-label="Waktu" aria-valuetext={fmt(t)} className="w-full cursor-pointer accent-accent" min={min} max={max} step={1000} value={t} onChange={(e) => { setPlaying(false); setT(Number(e.target.value)) }} />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5">
+            {range.marks.map((m, i) => <span key={i} className={cn('absolute h-full w-px', m.status === 'down' ? 'bg-error-fill' : 'bg-success-fill')} style={{ left: `${((m.t - min) / span) * 100}%` }} />)}
           </div>
-          <div {...stylex.props(styles.ends, ty.micro)}><span>{fmt(min)}</span><span>{fmt(max)}</span></div>
+          <div className="flex justify-between text-muted tabular-nums text-micro"><span>{fmt(min)}</span><span>{fmt(max)}</span></div>
         </div>
       ) : null}
-      {error && <span role="alert" {...stylex.props(styles.error)}>{error}</span>}
+      {error && <span role="alert" className="text-error">{error}</span>}
     </div>
   )
 }

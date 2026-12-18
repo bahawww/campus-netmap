@@ -2,7 +2,9 @@
 
 Satu sumber kebenaran untuk sudut semua elemen di campus-netmap.
 
-> **Arah Apple (14 Des 2026) menggantikan nilai di bawah:** `--radius-card` 18px (kartu, panel, popover; = Astryx container), `--radius-tile` 12px (KPI tile, blok isi), `--radius-control` 10px (tombol toolbar, input; = Astryx element), inner 8px, `--radius-pill` 980px. CTA utama dan tombol sekunder sekarang kapsul (aturan 5 dicabut untuk tombol teks utama/sekunder). Semua di `src/formwork/tokens.css` + tema netmap. `inset`, `ctl`, `card` = radius tema Astryx netmap (inner 6, element 8, container 12; ubah lewat `astryx experimental theme editor set netmap --radius-… `); `chip` dan `frame` di `src/formwork/tokens.css`. Kelas Tailwind `rounded-<token>`.
+> **Semua kontrol interaktif kapsul (15 Des 2026):** tombol (semua varian), tombol ikon, input toolbar, Segmented (trek + jempol), Selector, ToggleButton, chip, dan pil tab memakai `--radius-pill` / tema 9999px; kartu, panel, dialog, baris daftar dan peta tetap persegi panjang membulat. Aturan 5 di bawah tidak berlaku lagi.
+>
+> **Arah Apple (14 Des 2026) menggantikan nilai di bawah:** `--radius-card` 18px (kartu, panel, popover), `--radius-tile` 12px (KPI tile, blok isi), `--radius-ctl` 10px (tombol toolbar, input), `--radius-inset` = ctl − 2 (8px), `--radius-pill` 980px. CTA utama dan tombol sekunder sekarang kapsul (aturan 5 dicabut untuk tombol teks utama/sekunder). Semua nilai ada di blok `@theme` `app/globals.css` (juga `--radius-chip` 4px, `--radius-frame` = card, `--radius-check` 8px); skala radius bawaan Tailwind direset, jadi hanya kelas `rounded-<token>` ini yang ada (dijaga aturan 8 di `tests/tailwind/rules.ts`).
 
 ## Skala
 

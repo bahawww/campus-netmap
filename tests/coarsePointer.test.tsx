@@ -1,16 +1,16 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal, unstubAllGlobals } from './helpers/jestCompat'
 import { cleanup, renderHook } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { hitSizes } from '../src/components/mapPick'
 import { useCoarsePointer } from '../src/splitNav'
 
 // matchMedia palsu: hanya '(pointer: coarse)' yang dibuat cocok dengan nilai `coarse`
 const mockPointer = (coarse: boolean) =>
-  vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse)' && coarse, media: q, addEventListener: () => {}, removeEventListener: () => {} }))
+  stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse)' && coarse, media: q, addEventListener: () => {}, removeEventListener: () => {} }))
 
 afterEach(() => {
   cleanup()
-  vi.unstubAllGlobals()
+  unstubAllGlobals()
 })
 
 describe('hitSizes (area sentuh peta)', () => {

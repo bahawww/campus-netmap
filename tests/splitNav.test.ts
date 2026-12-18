@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { navAction, stepId } from '../src/splitNav'
 
 describe('navAction (papan ketik daftar-detail)', () => {

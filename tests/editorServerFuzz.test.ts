@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { stubGlobal } from './helpers/jestCompat'
 import * as Y from 'yjs'
 import { attachValidator } from '../server/validate.ts'
 import { rectRing, type Pt } from '../src/geo'
@@ -7,9 +7,9 @@ import { rectRing, type Pt } from '../src/geo'
 // Kalau validator server menolak, perubahan pengguna dibatalkan diam-diam di semua klien (dan muncul di log "menolak ... perubahan").
 // Uji ini menjalankan urutan aksi acak tapi realistis (seed tetap, bisa diulang) terhadap Y.Doc aplikasi yang disinkronkan
 // ke Y.Doc "server" dengan validator asli, lalu memeriksa tidak ada satu pun penolakan.
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../src/dataStore')
-const { maps, ydoc, provider, undo, redo, undoManager, me } = await import('../src/collab')
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../src/dataStore')
+const { maps, ydoc, provider, undo, redo, undoManager, me } = require('../src/collab')
 provider.synced = true
 provider.disconnect()
 

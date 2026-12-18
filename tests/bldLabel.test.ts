@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { placeLabels } from '../src/bldLabel'
 
 // Kotak persegi panjang (derajat) di sekitar lintang kampus; 1e-5 derajat ≈ 1,1 m

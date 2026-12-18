@@ -7,35 +7,13 @@ import { fmtAgo } from '../live'
 import type { MapPalette } from '../mapPalette'
 import { PIN_NOTE_MAX, PIN_TITLE_MAX, pinsToGeoJSON, usePinUi, type SpatialPin } from '../pins'
 import type { Building } from '../types'
-import * as stylex from '@stylexjs/stylex'
-import { c, r } from '../styles/app.stylex'
-import { kit } from '../styles/kit'
-import { t, fw, u } from '../styles/ui'
 import PinEditForm from './PinEditForm'
-import { Button } from '@astryxdesign/core/Button'
+import { Button } from '../ui'
+import { cn } from '../ui/cn'
 
 const FLOOR_ZOOM = 17.5
 // Kelas CSS global (formwork/tokens.css): font, warna, dan tombol tutup popup maplibre
 const POPUP_CLS = 'nm-popup'
-
-const styles = stylex.create({
-  // Bekas space-y-*: margin bawah semua anak kecuali yang terakhir (':nth-last-child(1)', bukan ':last-child')
-  gap2: { marginBlockEnd: { default: '0.5rem', ':nth-last-child(1)': 0 } },
-  gap15: { marginBlockEnd: { default: '0.375rem', ':nth-last-child(1)': 0 } },
-  form: { paddingRight: '1rem' },
-  field: { paddingBlock: '0.25rem' },
-  area: { resize: 'none' },
-  muted: { color: c.muted },
-  fg: { color: c.fg },
-  actions: { display: 'flex', alignItems: 'center', gap: '0.375rem', paddingTop: '0.125rem' },
-  line: { display: 'flex', alignItems: 'center', gap: '0.375rem' },
-  dot: { width: 8, height: 8, flexShrink: 0, borderRadius: r.pill, backgroundColor: c.warning },
-  dotResolved: { backgroundColor: c.muted },
-  name: { minWidth: 0 },
-  note: { margin: 0, lineHeight: 1.375, overflowWrap: 'break-word' },
-  num: { fontVariantNumeric: 'tabular-nums' },
-  rowActions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.375rem', paddingTop: '0.25rem' },
-})
 
 interface PinsLayerProps {
   pins: SpatialPin[]
@@ -140,12 +118,12 @@ export default function PinsLayer({ pins, buildings, show3d, showLabels, pal, on
           maxWidth="260px"
           className={POPUP_CLS}
         >
-          <form onSubmit={submitDraft} {...stylex.props(styles.form)}>
-            <div {...stylex.props(t.caption, fw.title, styles.fg, styles.gap2)}>Pin isu baru</div>
-            <div {...stylex.props(t.micro, styles.muted, styles.gap2)}>{floorLabel(buildings, draftPin, true)}{draftPin.view && draftPin.view.pitch > 5 ? ' · Sudut 3D tersimpan' : ''}</div>
+          <form onSubmit={submitDraft} className="pr-4">
+            <div className="text-caption font-title text-fg mb-2 last:mb-0">Pin isu baru</div>
+            <div className="text-micro text-muted mb-2 last:mb-0">{floorLabel(buildings, draftPin, true)}{draftPin.view && draftPin.view.pitch > 5 ? ' · Sudut 3D tersimpan' : ''}</div>
             <input
               type="text"
-              {...stylex.props(kit.field, kit.input, styles.field, t.caption, styles.gap2)}
+              className="min-w-0 w-full rounded-pill border border-border-strong bg-bg text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 h-ctl px-3 py-1 text-caption mb-2 last:mb-0"
               placeholder="Judul isu (wajib)…"
               aria-label="Judul pin isu"
               maxLength={PIN_TITLE_MAX}
@@ -154,7 +132,7 @@ export default function PinsLayer({ pins, buildings, show3d, showLabels, pal, on
               autoFocus
             />
             <textarea
-              {...stylex.props(kit.field, kit.input, styles.field, t.caption, styles.area, styles.gap2)}
+              className="min-w-0 w-full rounded-pill border border-border-strong bg-bg text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 h-ctl px-3 py-1 text-caption resize-none mb-2 last:mb-0"
               rows={2}
               placeholder="Catatan tambahan (opsional)…"
               aria-label="Catatan pin isu"
@@ -162,7 +140,7 @@ export default function PinsLayer({ pins, buildings, show3d, showLabels, pal, on
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
-            <div {...stylex.props(styles.actions, styles.gap2)}>
+            <div className="mb-2 last:mb-0 flex items-center gap-2" style={{ paddingTop: 2 }}>
               <Button label="Simpan" type="submit" variant="primary" size="sm" isDisabled={!title.trim()} />
               <Button label="Batal" type="button" variant="secondary" size="sm" onClick={() => { setDraftPin(null); setTitle(''); setNote('') }} />
             </div>
@@ -180,21 +158,21 @@ export default function PinsLayer({ pins, buildings, show3d, showLabels, pal, on
           maxWidth="250px"
           className={POPUP_CLS}
         >
-          <div {...stylex.props(styles.form)}>
+          <div className="pr-4">
             {editable && editingPinId === selectedPin.id ? (
               <PinEditForm pin={selectedPin} onDone={() => setEditingPinId(null)} />
             ) : (
               <>
-                <div {...stylex.props(styles.line, styles.gap15)}>
-                  <span aria-hidden="true" {...stylex.props(styles.dot, selectedPin.status === 'resolved' && styles.dotResolved)} />
-                  <b {...stylex.props(styles.name, u.truncate, t.caption, fw.title, styles.fg)}>{selectedPin.title}</b>
+                <div className="flex items-center gap-2 mb-2 last:mb-0">
+                  <span aria-hidden="true" className={cn('w-2 h-2 shrink-0 rounded-pill', !(selectedPin.status === 'resolved') && 'bg-warning', selectedPin.status === 'resolved' && 'bg-muted')} />
+                  <b className="min-w-0 truncate text-caption font-title text-fg">{selectedPin.title}</b>
                 </div>
-                {selectedPin.note && <p {...stylex.props(t.micro, styles.note, styles.fg, styles.gap15)}>{selectedPin.note}</p>}
-                <div {...stylex.props(t.micro, styles.muted, styles.num, styles.gap15)}>
+                {selectedPin.note && <p className="text-micro m-0 break-words text-fg mb-2 last:mb-0" style={{ lineHeight: 1.375 }}>{selectedPin.note}</p>}
+                <div className="text-micro text-muted tabular-nums mb-2 last:mb-0">
                   {selectedPin.status === 'resolved' ? 'Selesai' : 'Aktif'} · {selectedPin.author || 'Anonim'} · {fmtAgo(selectedPin.createdAt)} lalu
                 </div>
                 {editable && (
-                  <div {...stylex.props(styles.rowActions, styles.gap15)}>
+                  <div className="flex flex-wrap items-center gap-2 pt-1 mb-2 last:mb-0">
                     <Button label="Ubah" type="button" variant="secondary" size="sm" onClick={() => setEditingPinId(selectedPin.id)} />
                     <Button label={selectedPin.status === 'resolved' ? 'Buka lagi' : 'Selesai'} type="button" variant="secondary" size="sm" onClick={() => useDataStore.getState().resolvePin(selectedPin.id, selectedPin.status !== 'resolved')} />
                     <Button label="Hapus" type="button" variant="destructive" size="sm" onClick={() => { useDataStore.getState().removePin(selectedPin.id); selectPin(null) }} />

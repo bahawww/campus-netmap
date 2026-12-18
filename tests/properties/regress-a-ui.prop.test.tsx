@@ -1,15 +1,14 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from '../helpers/jestCompat'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { rectAround } from '../../src/geo'
 
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
-vi.mock('../../src/components/MapView', () => ({ default: () => null }))
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+jest.mock('../../src/components/MapView', () => ({ __esModule: true, default: () => null }))
 
-const { useDataStore } = await import('../../src/dataStore')
-const { maps, provider, ydoc } = await import('../../src/collab')
-const { default: DigitalTwin } = await import('../../src/pages/DigitalTwin')
-
+const { useDataStore } = require('../../src/dataStore')
+const { maps, provider, ydoc } = require('../../src/collab')
+const { default: DigitalTwin } = require('../../src/screens/DigitalTwin')
 provider.synced = true
 provider.disconnect()
 

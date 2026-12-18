@@ -1,8 +1,6 @@
 // Pagar font: label peta memakai glyph Plus Jakarta Sans yang di-host sendiri (public/fonts/glyphs).
 // Fontstack tanpa folder glyph = label hilang diam-diam di peta.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
-
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
 const glyphDir = (stack: string) => new URL(`../public/fonts/glyphs/${stack}/`, import.meta.url)
 

@@ -1,8 +1,6 @@
 // Fitur deteksi ditulis "Anomali" di UI, tanpa kata "AI" (permintaan pemilik 2026-12-11)
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-
 const files = (dir: string): string[] => readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? files(p) : /\.(tsx?|css|html)$/.test(n) ? [p] : [] })
 const src = files(new URL('../src', import.meta.url).pathname).map((f) => ({ f, s: readFileSync(f, 'utf8') }))
 // Baris kode tanpa komentar: hanya teks yang bisa tampil ke pengguna yang diperiksa

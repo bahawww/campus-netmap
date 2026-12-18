@@ -1,30 +1,32 @@
-// @vitest-environment happy-dom
+/** @jest-environment @happy-dom/jest-environment */
+import { stubGlobal } from './helpers/jestCompat'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import fc from 'fast-check'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
 // Regresi perbaikan lama yang logikanya ada di komponen (lihat docs/invariants.md, "Regresi dari perbaikan lama").
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati, store tetap jalan lokal.
-vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
+stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
 // MapView menarik maplibre/WebGL; cukup penampung
-vi.mock('../src/components/MapView', () => ({ default: () => null }))
-const { useMetrics } = await import('../src/metrics/client')
-const { useLive } = await import('../src/live')
-const { useSync } = await import('../src/collab')
-const { default: Shell } = await import('../src/shell/Shell')
-const { resetConnectionCheck } = await import('../src/connection')
-const { default: ContextMenu } = await import('../src/components/editor/ContextMenu')
-const { useEditor } = await import('../src/editorStore')
-const { useDataStore } = await import('../src/dataStore')
-const { useAlarms } = await import('../src/alarms')
-const { campusBearing } = await import('../src/pages/MapPanel')
-const { createLabels3dLayer } = await import('../src/components/labels3d')
-const { useEditorCtx } = await import('../src/components/editor/ctx')
-const { LOCAL, maps, undoManager, ydoc } = await import('../src/collab')
-const { AlarmSplit } = await import('../src/pages/AlarmSplit')
+jest.mock('../src/components/MapView', () => ({ __esModule: true, default: () => null }))
+const { useMetrics } = require('../src/metrics/client')
+const { useLive } = require('../src/live')
+const { useSync } = require('../src/collab')
+const { default: Shell } = require('../src/shell/Shell')
+const { resetConnectionCheck } = require('../src/connection')
+const { default: ContextMenu } = require('../src/components/editor/ContextMenu')
+const { useEditor } = require('../src/editorStore')
+const { useDataStore } = require('../src/dataStore')
+const { useAlarms } = require('../src/alarms')
+const { campusBearing } = require('../src/screens/MapPanel')
+const { createLabels3dLayer } = require('../src/components/labels3d')
+const { useEditorCtx } = require('../src/components/editor/ctx')
+const { LOCAL, maps, undoManager, ydoc, provider } = require('../src/collab')
+const { AlarmSplit } = require('../src/screens/AlarmSplit')
 type Alarm = import('../src/alarms').Alarm
 
 afterEach(cleanup)
+// Jest + happy-dom menunggu semua timer jendela selesai saat teardown; loop sambung-ulang y-websocket ke port mati
+// tidak pernah berhenti sendiri, jadi hentikan provider setelah semua tes.
+afterAll(() => provider.disconnect())
 
 const alarm = (over: Partial<Alarm> = {}): Alarm => ({ id: 7, device: 'sw1', name: 'SW-1', kind: 'down', opened: 1_000, state: 'open', ack_by: null, ack_at: null, resolved_at: null, note: null, suppressed: 0, parent: null, escalations: 0, ...over })
 const split = (a: Alarm) => render(
@@ -82,11 +84,11 @@ describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
 })
 
 describe('P1 shell: header', () => {
-  it('breadcrumb mulai dari halaman (tanpa nama produk), judul tab memakai NetTwin Kampus', () => {
+  it('breadcrumb mulai dari halaman (tanpa nama produk), judul tab memakai Campus NetMap', () => {
     render(<Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm' }]}>isi</Shell>)
     const bc = screen.getByRole('navigation', { name: 'Breadcrumb' })
     expect(bc.textContent).toBe('Alarm')
-    expect(document.title).toBe('Alarm · NetTwin Kampus')
+    expect(document.title).toBe('Alarm · Campus NetMap')
   })
   it('H26: avatar membuka menu dengan Akun saya, Tema, dan Keluar', async () => {
     const { useMe } = await import('../src/collab')
@@ -102,7 +104,7 @@ describe('P1 shell: header', () => {
   })
 })
 
-describe('e3ad5b6 shell: isi halaman ada di <main> Astryx di semua mode bleed', () => {
+describe('e3ad5b6 shell: isi halaman ada di <main> Shell di semua mode bleed', () => {
   it.each([[false], [true], ['split' as const]])('isi dirender di dalam main (bleed=%s)', (bleed) => {
     render(<Shell crumbs={[{ label: 'X' }]} bleed={bleed}>isi</Shell>)
     expect(screen.getByRole('main').textContent).toContain('isi')

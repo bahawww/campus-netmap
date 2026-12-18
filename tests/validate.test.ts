@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
 import * as Y from 'yjs'
-import { KINDS, idOf } from '../server/kinds'
-import { checkEntity } from '../server/validate'
+import { KINDS, SERVER, idOf } from '../server/kinds'
+import { attachValidator, checkEntity, makeWhoOf } from '../server/validate'
 
 // Data peta nyata (public/data) harus lolos validator server; kalau tidak, edit sah akan ditolak.
 const j = (f: string) => JSON.parse(readFileSync(`public/data/${f}`, 'utf8'))
@@ -64,9 +63,7 @@ describe('validator: denah latar', () => {
   })
 })
 
-describe('validator: pengirim transaksi (gagal tertutup)', async () => {
-  const { attachValidator, makeWhoOf } = await import('../server/validate')
-  const { SERVER } = await import('../server/kinds')
+describe('validator: pengirim transaksi (gagal tertutup)', () => {
   const doc = new Y.Doc()
   for (const k of KINDS) for (const v of data[k]) doc.getMap(k).set(idOf(k, v), v)
   const editorConn = {}, viewerConn = {}
@@ -87,8 +84,7 @@ describe('validator: pengirim transaksi (gagal tertutup)', async () => {
   it('server: dipercaya', async () => { rename(SERVER, 'oleh server'); await tick(); expect(devs.get(id)!.properties.name).toBe('oleh server') })
 })
 
-describe('validator: hapus, log, tipe root', async () => {
-  const { attachValidator, makeWhoOf } = await import('../server/validate')
+describe('validator: hapus, log, tipe root', () => {
   const doc = new Y.Doc()
   for (const k of KINDS) for (const v of data[k]) doc.getMap(k).set(idOf(k, v), v)
   const conn = {}
@@ -153,9 +149,7 @@ describe('validator: hapus, log, tipe root', async () => {
     expect((doc.share.get('liar') as unknown as { _map: Map<string, { deleted: boolean }> })._map.get('k')!.deleted).toBe(true)
   })
 })
-describe('validator: hapus lantai', async () => {
-  const { attachValidator, makeWhoOf } = await import('../server/validate')
-  const { SERVER } = await import('../server/kinds')
+describe('validator: hapus lantai', () => {
   const tick = () => new Promise((r) => setTimeout(r, 0))
   const mkDoc = () => {
     const doc = new Y.Doc()
@@ -254,8 +248,7 @@ describe('validator: level lantai', () => {
   })
 })
 
-describe('validator: field PoE (attachValidator)', async () => {
-  const { attachValidator, makeWhoOf } = await import('../server/validate')
+describe('validator: field PoE (attachValidator)', () => {
   const doc = new Y.Doc()
   for (const k of KINDS) for (const v of data[k]) doc.getMap(k).set(idOf(k, v), v)
   const conn = {}
@@ -294,8 +287,7 @@ describe('validator: field PoE (attachValidator)', async () => {
   })
 })
 
-describe('validator: field RF baru (attachValidator)', async () => {
-  const { attachValidator, makeWhoOf } = await import('../server/validate')
+describe('validator: field RF baru (attachValidator)', () => {
   const doc = new Y.Doc()
   for (const k of KINDS) for (const v of data[k]) doc.getMap(k).set(idOf(k, v), v)
   const conn = {}

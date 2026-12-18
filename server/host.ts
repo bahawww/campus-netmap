@@ -1,9 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 
-// Kontrak antara plugin server dan host-nya. Host = server mandiri (server/index.ts) atau server Vite saat dev/preview
-// (vite.config.ts mengadaptasi). Hanya bagian ini yang boleh dipakai plugin, jadi kode server tidak bergantung pada tipe Vite
-// dan compiler memeriksa bahwa server mandiri menyediakan semuanya.
+// Kontrak antara plugin server dan host-nya. Host = server mandiri (server/index.ts). Hanya bagian ini yang boleh dipakai plugin, jadi kode server tidak bergantung pada tipe framework.
 export type Next = (err?: unknown) => void
 export type Handler = (req: IncomingMessage, res: ServerResponse, next: Next) => unknown
 export interface ServerHost {
@@ -18,12 +16,10 @@ export interface ServerHost {
   config: {
     root: string
     publicDir: string
-    build: { outDir: string }
     logger: { info(msg: string): void; warn(msg: string): void; error(msg: string): void }
   }
 }
 export interface ServerPlugin {
   name: string
   install(host: ServerHost): void
-  previewOnly?: boolean // hanya untuk produksi (mis. aset hasil build); tidak dipasang di Vite dev
 }

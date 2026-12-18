@@ -1,23 +1,37 @@
 # Image produksi campus-netmap: build sekali, start tanpa internet.
 #   docker build -t campus-netmap .
 #   docker run -d -p 5173:5173 -v /path/data:/data --env-file .env.local campus-netmap
+# Server kustom (server/index.ts) menyajikan klien lewat next() dari .next/ hasil `next build`.
+# Output standalone tidak bisa dipakai (server kustom), jadi runtime membawa node_modules sendiri, dirampingkan di bawah.
 FROM node:22-alpine AS build
+ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+# .next/cache (cache Turbopack, puluhan MB) dibuang di stage ini supaya tidak masuk layer runtime
+RUN npx next build && rm -rf .next/cache
 
 FROM node:22-alpine
+ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 RUN apk add --no-cache iputils-tracepath
 ENV NODE_ENV=production NETMAP_DATA=/data PORT=5173 NODE_OPTIONS="--disable-warning=ExperimentalWarning"
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
-COPY --from=build /app/dist ./dist
+# Perampingan node_modules runtime (semua terukur, lihat laporan F1-B):
+# - klien sudah dibundel Turbopack ke .next/static; pustaka sisi-klien tidak pernah di-import server/ maupun next() produksi
+# - biner SWC (~100 MB per libc), sharp/@img dan playwright hanya perlu saat build/dev/next/image; next() produksi tidak memuatnya
+#   selama tidak ada next.config.ts di runtime (config .ts memaksa SWC; tanpa file config next() memakai bawaan)
+# Mengimpor salah satunya dari server/ akan gagal keras saat start, bukan diam-diam.
+RUN npm ci --omit=dev && npm cache clean --force \
+ && cd node_modules \
+ && rm -rf three lucide-react recharts es-toolkit @reduxjs @fontsource-variable @lucasmarkes @radix-ui \
+           @next/swc-* @next/safe-image-optimization* @img sharp playwright playwright-core @playwright
+# node harus bisa menulis .next saat runtime (next() menyimpan cache prerender di .next/server)
+COPY --from=build --chown=node:node /app/.next ./.next
 COPY server ./server
 COPY scripts/probe.mjs scripts/stair-data-fix.mjs ./scripts/
-COPY public/data ./public/data
+COPY public ./public
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data

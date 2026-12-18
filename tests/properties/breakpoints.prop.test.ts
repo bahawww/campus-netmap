@@ -1,38 +1,32 @@
-// Titik putus StyleX (bp di src/styles/app.stylex.ts) harus sama persis dengan varian Tailwind lama yang digantikannya:
-// sm 40rem, md 48rem, lg 64rem, xl 80rem; max-* = kebalikan tepat (tidak ada lebar yang cocok dua-duanya atau tidak sama sekali).
-// Mengganti sm: dengan mq.phone (700 px) menggeser tata letak di 640-700 px tanpa error, jadi angkanya dikunci di sini.
+// Titik putus di @theme app/globals.css harus sama persis dengan Tailwind v4 bawaan yang dipakai sejak awal:
+// sm 40rem, md 48rem, lg 64rem, xl 80rem. Varian phone/wide (700 px) terpisah dari sm dan saling melengkapi
+// (tidak ada lebar yang cocok dua-duanya atau tidak sama sekali). Mengganti sm: dengan phone menggeser tata letak di
+// 640-700 px tanpa error, jadi angkanya dikunci di sini.
+import { readFileSync } from 'node:fs'
 import fc from 'fast-check'
-import { describe, expect, it } from 'vitest'
-import { bp, mq } from '../../src/styles/app.stylex'
+const css = readFileSync('app/globals.css', 'utf8')
+const bp = Object.fromEntries([...css.matchAll(/^\s*--breakpoint-([a-z0-9]+):\s*([^;]+);/gm)].map((m) => [m[1], m[2].trim()]))
+const variant = (name: string) => new RegExp(`@custom-variant ${name} \\(@media \\(([^)]*)\\)\\);`).exec(css)?.[1]
 
-// Evaluator kecil untuk bentuk media yang dipakai bp: (width >= Nrem) / (width < Nrem)
+// Evaluator kecil untuk bentuk media varian: (max-width: Npx) / (min-width: Npx)
 const matches = (q: string, px: number) => {
-  const m = /^@media \(width (>=|<) ([0-9.]+)rem\)$/.exec(q)
+  const m = /^(max|min)-width: ([0-9.]+)px$/.exec(q)
   if (!m) throw new Error(`bentuk media tak dikenal: ${q}`)
-  const edge = Number(m[2]) * 16
-  return m[1] === '>=' ? px >= edge : px < edge
+  return m[1] === 'max' ? px <= Number(m[2]) : px >= Number(m[2])
 }
-const TAILWIND = { sm: 640, md: 768, lg: 1024, xl: 1280 } as const
 
 describe('titik putus', () => {
   it('nilai sama dengan Tailwind v4', () => {
-    expect(bp.sm).toBe('@media (width >= 40rem)')
-    expect(bp.md).toBe('@media (width >= 48rem)')
-    expect(bp.lg).toBe('@media (width >= 64rem)')
-    expect(bp.xl).toBe('@media (width >= 80rem)')
+    expect(bp).toMatchObject({ sm: '40rem', md: '48rem', lg: '64rem', xl: '80rem' })
   })
-  it('properti: bp.X cocok tepat saat lebar >= titik Tailwind, bp.maxX tepat kebalikannya', () => {
+  it('varian phone/wide tetap terpisah dari sm (700 px, bukan 640)', () => {
+    expect(variant('phone')).toBe('max-width: 699.98px')
+    expect(variant('wide')).toBe('min-width: 700px')
+  })
+  it('properti: phone dan wide saling melengkapi di setiap lebar piksel', () => {
+    const phone = variant('phone')!, wide = variant('wide')!
     fc.assert(fc.property(fc.integer({ min: 0, max: 4000 }), (w) => {
-      for (const [k, edge] of Object.entries(TAILWIND)) {
-        expect(matches(bp[k as keyof typeof TAILWIND], w)).toBe(w >= edge)
-      }
-      expect(matches(bp.maxSm, w)).toBe(!matches(bp.sm, w))
-      expect(matches(bp.maxMd, w)).toBe(!matches(bp.md, w))
-      expect(matches(bp.maxLg, w)).toBe(!matches(bp.lg, w))
+      expect(matches(phone, w)).toBe(!matches(wide, w))
     }))
-  })
-  it('mq ponsel/lebar tetap terpisah dari bp (700 px, bukan 640)', () => {
-    expect(mq.phone).toBe('@media (max-width: 699.98px)')
-    expect(mq.wide).toBe('@media (min-width: 700px)')
   })
 })

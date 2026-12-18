@@ -51,7 +51,7 @@ const MIGRATIONS = [
   `DROP TABLE IF EXISTS logs;`,
 ]
 
-// Satu koneksi per proses, juga saat Vite me-restart server (modul config dimuat ulang, globalThis tetap)
+// Satu koneksi per proses, juga saat modul server dimuat ulang (globalThis tetap)
 const g = globalThis as { netmapDb?: DatabaseSync }
 export const db: DatabaseSync = g.netmapDb ??= open()
 

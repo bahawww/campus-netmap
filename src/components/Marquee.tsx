@@ -1,22 +1,7 @@
 import { useEffect } from 'react'
-import * as stylex from '@stylexjs/stylex'
-import { c } from '../styles/app.stylex'
 import { useMap } from 'react-map-gl/maplibre'
 import { markDragEnd, useEditor } from '../editorStore'
 import { getTwinPicker } from './twin3dEdit'
-
-const styles = stylex.create({
-  box: {
-    pointerEvents: 'none',
-    position: 'absolute',
-    zIndex: 5,
-    borderRadius: 0,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: c.sigSelect,
-    backgroundColor: { default: c.sigSelect, '@supports (color: color-mix(in lab, red, red))': `color-mix(in oklab, ${c.sigSelect} 15%, transparent)` },
-  },
-})
 
 // Shift + seret di peta = kotak pilih. Selama Shift ditekan, geser peta dimatikan.
 // Ke kanan = terlingkup penuh (garis utuh), ke kiri = tersentuh (garis putus), Shift+Alt = kurangi dari pilihan.
@@ -30,7 +15,7 @@ export default function Marquee() {
     const m = map.getMap()
     const el = m.getCanvasContainer()
     const box = document.createElement('div')
-    box.className = stylex.props(styles.box).className ?? ''
+    box.className = 'pointer-events-none absolute z-5 rounded-none border border-sig-select bg-sig-select/15'
     box.style.display = 'none'
     el.appendChild(box)
     let start: { x: number; y: number } | null = null

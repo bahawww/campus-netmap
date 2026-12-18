@@ -1,17 +1,17 @@
+import { stubGlobal } from '../helpers/jestCompat'
 import fc from 'fast-check'
-import { describe, expect, it, vi } from 'vitest'
 import type { Tool } from '../../src/editorStore'
 import { distM, floorShape, inBuilding, nearestOnRing, rectRing, type Pt } from '../../src/geo'
 import { localFrame, localInto } from '../../src/components/twin3dGeom'
 import { canEditIn3d, canPlaceDevices3d, computeDrag3dEntries, drag3dCancel, drag3dCommit, drag3dEnd, drag3dFrame, EDIT_3D_TOOLS, mapTwin3dClick, toLngLatFrame, type Drag3d } from '../../src/components/twin3dEdit'
 import type { Building } from '../../src/types'
 
-vi.stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { useDataStore } = await import('../../src/dataStore')
-const { maps, provider, undo, undoManager, ydoc } = await import('../../src/collab')
-const { useEditor, devicePt } = await import('../../src/editorStore')
-const { useMapStore } = await import('../../src/store')
-const { beginDragUndo, endDragUndo } = await import('../../src/dragAssist')
+stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
+const { useDataStore } = require('../../src/dataStore')
+const { maps, provider, undo, undoManager, ydoc } = require('../../src/collab')
+const { useEditor, devicePt } = require('../../src/editorStore')
+const { useMapStore } = require('../../src/store')
+const { beginDragUndo, endDragUndo } = require('../../src/dragAssist')
 provider.synced = true
 provider.disconnect()
 
@@ -181,10 +181,10 @@ const near = (a: Pt, b: Pt) => expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBe
 const devAt = (id: string) => useDataStore.getState().data!.devices.features.find((f) => f.properties.id === id)!
 // Lapisan palsu: pickPlane mengembalikan lng/lat langsung (toLngLat = identitas), per lantai
 const fakeLayer = (pts: Record<number, Pt | null>, over: number | null = null) => ({
-  pickPlane: vi.fn((_: unknown, lv: number) => pts[lv] ?? null),
-  slabLevelAt: vi.fn(() => over),
-  setDragPreview: vi.fn(),
-  setEditGuides: vi.fn(),
+  pickPlane: jest.fn((_: unknown, lv: number) => pts[lv] ?? null),
+  slabLevelAt: jest.fn(() => over),
+  setDragPreview: jest.fn(),
+  setEditGuides: jest.fn(),
 })
 const grabOf = (id: string): Drag3d => { const p = devAt(id).geometry.coordinates as Pt; return { ids: [id], level: devAt(id).properties.level, orig: { [id]: p }, startPt: p, lastEntries: null, moved: true } }
 const frame = (g: Drag3d, layer: ReturnType<typeof fakeLayer>, labels: string[] = []) =>
@@ -225,7 +225,7 @@ describe('twin3dEdit S2: snap, pindah lantai, batal', () => {
   it('pindah lantai: kursor di pelat lantai lain → target lantai itu, pratinjau + garis jatuh, commit moveToLevel satu undo + setLevel', async () => {
     await seedRoom()
     const g = grabOf('sw-1'), P1: Pt = [110.43408, -7.05308], labels: string[] = []
-    const snap = vi.fn(devicePt)
+    const snap = jest.fn(devicePt)
     const l = fakeLayer({ 0: [110.4341, -7.0531], 1: P1 }, 1)
     const r = drag3dFrame({ layer: l, point: { x: 5, y: 5 }, g, building: useDataStore.getState().data!.buildings[0], toLngLat: (p) => p, setNotice: () => {}, zoom: 19, snap, setSnapLabel: (s) => labels.push(s) })!
     expect(l.pickPlane).toHaveBeenCalledWith({ x: 5, y: 5 }, 1)
@@ -241,7 +241,7 @@ describe('twin3dEdit S2: snap, pindah lantai, batal', () => {
     near(eg[2].pt, P1)
     expect(labels.at(-1)).toMatch(/^Ke Lantai 2 · Δ \d+,\d\d m$/)
     undoManager.stopCapturing()
-    const before = undoManager.undoStack.length, setLevel = vi.fn()
+    const before = undoManager.undoStack.length, setLevel = jest.fn()
     expect(drag3dCommit(g, { layer: l, ds: useDataStore.getState(), setNotice: () => {}, setLevel })).toBe(true)
     expect(devAt('sw-1').properties.level).toBe(1)
     near(devAt('sw-1').geometry.coordinates as Pt, P1)

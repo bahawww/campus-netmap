@@ -1,16 +1,12 @@
 // Kirim terjadwal (Laporan E): ringkasan SLA ke Telegram, mingguan atau bulanan.
 // Baris pertama Pusat ekspor; pengaturannya terbuka di tempat (bukan dialog), sesuai aturan tanpa overlay.
 import { useEffect, useState } from 'react'
-import { Button } from '@astryxdesign/core/Button'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import * as stylex from '@stylexjs/stylex'
+import { Button, SegmentedControl, SegmentedControlItem } from '../ui'
 import { useMe } from '../collab'
 import { authed } from '../live'
 import { toast } from '../toast'
 import { dateTime } from '../format'
 import { Send } from '../icons'
-import { c } from '../styles/app.stylex'
-import { fw, t } from '../styles/ui'
 
 type Freq = 'off' | 'weekly' | 'monthly'
 interface Schedule { freq: Freq; lastSent: number | null; telegram: boolean }
@@ -45,48 +41,34 @@ export function ReportSchedule({ isOpen, onOpenChange }: { isOpen: boolean; onOp
     : 'Ringkasan SLA kampus dikirim ke chat Telegram notifikasi.'
 
   return (
-    <div id="kirim-terjadwal" {...stylex.props(s.root)}>
-      <div {...stylex.props(s.row)}>
-        <div {...stylex.props(s.main)}>
-          <Send aria-hidden="true" size={16} {...stylex.props(s.icon)} />
-          <div {...stylex.props(s.text)}>
-            <span {...stylex.props(t.body, fw.title, s.fg)}>Kirim terjadwal</span>
-            <span {...stylex.props(t.caption, s.muted)}>{status}</span>
+    <div id="kirim-terjadwal" className="flex flex-col gap-3 border-b border-hairline pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex min-w-0 grow shrink basis-56 items-start gap-3">
+          <Send aria-hidden="true" size={16} className="shrink-0 text-muted" style={{ marginTop: 2 }} />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-body font-title text-fg">Kirim terjadwal</span>
+            <span className="text-caption text-muted m-0">{status}</span>
           </div>
         </div>
-        <span {...stylex.props(s.btn)}>
-          <Button xstyle={s.full} variant="secondary" label={isOpen ? 'Tutup' : 'Atur jadwal'} aria-expanded={isOpen} aria-controls="jadwal-laporan" onClick={() => onOpenChange(!isOpen)} />
+        <span className="min-w-36 shrink-0">
+          <Button width="100%" variant="secondary" size="sm" label={isOpen ? 'Tutup' : 'Atur jadwal'} aria-expanded={isOpen} aria-controls="jadwal-laporan" onClick={() => onOpenChange(!isOpen)} />
         </span>
       </div>
       {isOpen && (
-        <div id="jadwal-laporan" role="group" aria-label="Kirim terjadwal" {...stylex.props(s.editor)}>
-          <p {...stylex.props(t.caption, s.muted)}>Ringkasan SLA kampus (uptime, gedung di bawah target, insiden) dikirim ke chat Telegram notifikasi.</p>
-          <SegmentedControl label="Jadwal kirim" value={freq} onChange={(v) => setFreq(v as Freq)} isDisabled={!canEdit}>
+        <div id="jadwal-laporan" role="group" aria-label="Kirim terjadwal" className="flex flex-col items-start gap-3 ps-7">
+          <p className="text-caption text-muted m-0">Ringkasan SLA kampus (uptime, gedung di bawah target, insiden) dikirim ke chat Telegram notifikasi.</p>
+          <SegmentedControl size="sm" label="Jadwal kirim" value={freq} onChange={(v) => setFreq(v as Freq)} isDisabled={!canEdit}>
             <SegmentedControlItem value="off" label="Nonaktif" />
             <SegmentedControlItem value="weekly" label="Mingguan" />
             <SegmentedControlItem value="monthly" label="Bulanan" />
           </SegmentedControl>
-          <p {...stylex.props(t.caption, s.muted)}>{freq === 'off' ? 'Tidak ada kiriman.' : `${WHEN[freq]} WIB.`} {plan && !plan.telegram && 'Telegram belum diatur di server, jadi jadwal tersimpan tetapi belum terkirim.'} {!canEdit && 'Hanya editor yang bisa mengubah jadwal.'}</p>
-          <div {...stylex.props(s.actions)}>
-            <Button variant="primary" label="Simpan jadwal" isLoading={busy} isDisabled={!canEdit} onClick={() => void save()} />
-            <Button variant="ghost" label="Batal" onClick={() => onOpenChange(false)} />
+          <p className="text-caption text-muted m-0">{freq === 'off' ? 'Tidak ada kiriman.' : `${WHEN[freq]} WIB.`} {plan && !plan.telegram && 'Telegram belum diatur di server, jadi jadwal tersimpan tetapi belum terkirim.'} {!canEdit && 'Hanya editor yang bisa mengubah jadwal.'}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" size="sm" label="Simpan jadwal" isLoading={busy} isDisabled={!canEdit} onClick={() => void save()} />
+            <Button variant="ghost" size="sm" label="Batal" onClick={() => onOpenChange(false)} />
           </div>
         </div>
       )}
     </div>
   )
 }
-
-const s = stylex.create({
-  root: { display: 'flex', flexDirection: 'column', gap: '0.75rem', paddingBottom: '0.75rem', borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: c.hairline },
-  row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', paddingTop: '0.25rem' },
-  main: { display: 'flex', minWidth: 0, flex: '1 1 14rem', alignItems: 'flex-start', gap: '0.75rem' },
-  icon: { marginTop: '0.125rem', flexShrink: 0, color: c.muted },
-  text: { display: 'flex', minWidth: 0, flexDirection: 'column', gap: '0.125rem' },
-  fg: { color: c.fg },
-  muted: { color: c.muted, margin: 0 },
-  btn: { minWidth: '9rem', flexShrink: 0 },
-  full: { width: '100%' },
-  editor: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.75rem', paddingInlineStart: '1.75rem' },
-  actions: { display: 'flex', flexWrap: 'wrap', gap: '0.5rem' },
-})

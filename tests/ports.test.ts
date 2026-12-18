@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { capacity, nearlyFull, portUsage } from '../src/ports'
 import type { Link } from '../src/types'
 

@@ -1,4 +1,3 @@
-import { describe, expect, it } from 'vitest'
 import { mikrotikAdapter, mikrotikConfigFromEnv, parseRosSpeed, type FetchLike } from '../server/vendors/mikrotik'
 import { parseRosUptime } from '../server/vendors/util'
 import type { Target } from '../server/vendors/types'
