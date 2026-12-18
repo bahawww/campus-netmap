@@ -9,6 +9,7 @@ vi.stubGlobal('location', Object.assign(window.location, { protocol: 'http:', ho
 const { default: Shell } = await import('../src/shell/Shell')
 const { BottomNav, subGroupFor } = await import('../src/shell/BottomNav')
 const { useRoute } = await import('../src/router')
+const { LEGACY_REDIRECTS } = await import('../next.config')
 const root = join(__dirname, '..')
 const read = (rel: string) => readFileSync(join(root, rel), 'utf8')
 
@@ -33,9 +34,9 @@ describe('Syslog dan menu Log dihapus', () => {
     }
     expect(read('server/plugins.ts')).not.toContain('./logs.ts')
     expect(read('server/monitor.ts')).not.toContain('pruneLogs')
-    const app = read('src/App.tsx')
-    expect(app).not.toContain('screens/Logs')
-    expect(app).toContain("const goneLog = path === '/log'")
-    expect(app).toContain("if (goneLog) navigate('/', { replace: true })")
+    // Rute: tidak ada halaman Log di app/(shell) atau tabel rute; /log dialihkan oleh next.config.ts redirects()
+    expect(existsSync(join(root, 'app/(shell)/log'))).toBe(false)
+    for (const f of ['src/routes/screens.tsx', 'src/routes/routes.tsx', 'src/routes/table.ts']) expect(read(f), f).not.toMatch(/screens\/Logs|'\/log'/)
+    expect(LEGACY_REDIRECTS).toContainEqual({ source: '/log', destination: '/', permanent: false })
   })
 })

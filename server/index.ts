@@ -62,9 +62,9 @@ for (const p of serverPlugins(process.env as { NETMAP_USER?: string; NETMAP_PASS
 
 // Next.js: handler terakhir untuk semua yang tidak ditangani plugin (halaman, /_next/*, public/).
 // Disiapkan malas pada permintaan pertama, jadi start server (dan tes yang men-spawn-nya) tidak menunggu Next.
-// Next memasang listener 'upgrade' pada permintaan pertama. Rute catch-all app/[[...slug]] cocok dengan /collab, dan
-// listener Next menutup soket (socket.end()) untuk jalur yang cocok rute, jadi WebSocket /collab ikut mati. Karena itu
-// listener Next hanya diteruskan untuk /_next/* (HMR) lewat httpServer tiruan.
+// Next memasang listener 'upgrade' pada permintaan pertama dan menutup soket (socket.end()) untuk jalur yang ia tangani
+// (dulu catch-all app/[[...slug]] cocok dengan /collab, sekarang halaman not-found dan rute opsional app/(shell)/**), jadi
+// WebSocket /collab bisa ikut mati. Karena itu listener Next hanya diteruskan untuk /_next/* (HMR) lewat httpServer tiruan.
 const nextUpgrades = { on: (ev: 'upgrade', fn: (req: IncomingMessage, socket: Duplex, head: Buffer) => void) => httpServer.on(ev, (req, socket, head) => { if (req.url?.startsWith('/_next/')) fn(req, socket, head) }) }
 let nextHandler: Promise<(req: IncomingMessage, res: ServerResponse) => Promise<void>> | undefined
 function getNext() {

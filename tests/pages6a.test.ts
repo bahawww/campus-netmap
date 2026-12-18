@@ -82,10 +82,16 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     for (const sym of ['<SplitPane', '<SplitOption', 'useSplitNav', 'ListSkeleton', 'role="listbox"', "bleed=\"split\"", 'devicePath(']) {
       expect(src).toContain(sym)
     }
-    const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
-    expect(app).toContain('/^\\/perangkat\\/([^/]+)$/')
-    expect(app).toContain('/^\\/alarm\\/([^/]+)$/')
-    expect(app).not.toContain("import('./screens/DeviceDetail')")
+    // Rute App Router: satu segmen detail opsional, halaman dipasang di layout segmen (tidak remount saat id berganti)
+    for (const seg of ['perangkat/[[...id]]', 'alarm/[[...id]]']) {
+      expect(readFileSync(new URL(`../app/(shell)/${seg}/page.tsx`, import.meta.url), 'utf8')).toContain('return null')
+    }
+    const routes = readFileSync(new URL('../src/routes/routes.tsx', import.meta.url), 'utf8')
+    expect(routes).toContain('<Devices id={match.id} />')
+    expect(routes).toContain('<Alarms id={match.id} />')
+    expect(readFileSync(new URL('../app/(shell)/perangkat/layout.tsx', import.meta.url), 'utf8')).toContain('<DevicesRoute />')
+    expect(readFileSync(new URL('../app/(shell)/alarm/layout.tsx', import.meta.url), 'utf8')).toContain('<AlarmsRoute />')
+    expect(readFileSync(new URL('../src/routes/screens.tsx', import.meta.url), 'utf8')).not.toContain('screens/DeviceDetail')
     const split = readFileSync(new URL('../src/components/SplitPane.tsx', import.meta.url), 'utf8')
     expect(split).toContain('role="option"')
     expect(split).toContain('aria-selected')

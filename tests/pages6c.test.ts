@@ -45,7 +45,8 @@ describe('Fase 6c: pagar kebersihan token & anti-slop', () => {
 describe('W6: pengguna & akun di dalam SPA', () => {
   const shellSrc = readFileSync(new URL('../src/shell/Shell.tsx', import.meta.url), 'utf8')
   const accountSrc = readFileSync(new URL('../src/screens/Account.tsx', import.meta.url), 'utf8')
-  const appSrc = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8')
+  const routesSrc = readFileSync(new URL('../src/routes/routes.tsx', import.meta.url), 'utf8')
+  const akunPage = readFileSync(new URL('../app/(shell)/akun/page.tsx', import.meta.url), 'utf8')
   const accessSrc = PAGES[1][1]
 
   it('tool WebMCP dari halaman server lama pindah ke form SPA dengan nama & deskripsi yang sama, masing-masing sekali', () => {
@@ -63,7 +64,9 @@ describe('W6: pengguna & akun di dalam SPA', () => {
   })
 
   it('Akun saya = rute /akun di dalam Shell: ganti sandi lewat /api/account/password, satu-satunya /logout', () => {
-    expect(appSrc).toContain("path === '/akun' ? <Account />")
+    expect(akunPage).toContain('<AccountRoute />')
+    expect(routesSrc).toContain("useMatch('account')")
+    expect(routesSrc).toContain('<Account />')
     expect(accountSrc).toContain('<Shell')
     expect(accountSrc).toContain("'/api/account/password'")
     expect(stripComments(accountSrc).match(/href="\/logout"/g)).toHaveLength(1)

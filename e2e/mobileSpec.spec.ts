@@ -80,6 +80,9 @@ for (const width of [320, 375, 414]) {
     await page.locator('nav[aria-label="Sub-menu"] a', { hasText: 'Laporan' }).tap()
     await page.waitForURL('**/laporan')
     await page.waitForLoadState('networkidle')
+    // Next meng-commit halaman baru secara asinkron (setelah RSC diambil) dan URL ikut berganti saat commit itu, jadi tunggu dua frame:
+    // kill switch reduced-motion (transisi 0,01 ms) baru selesai setelah frame pertama
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
     const b = await probe()
     expect(b, `Laporan sama dengan Pemantauan @${width}`).toEqual(a)
     await page.evaluate(() => { (window as unknown as { __op: number[] }).__op = []; const el = () => document.querySelector('[data-vt-page]'); const f = () => { (window as unknown as { __op: number[] }).__op.push(+getComputedStyle(el()!).opacity); requestAnimationFrame(f) }; f() })
