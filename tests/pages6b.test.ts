@@ -80,7 +80,8 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
     expect(src).not.toContain('HEALTH_CLS')
     expect(src).not.toContain('SEV_CLS')
     expect(src).not.toContain('btnOutline')
-    expect(src).toContain('href="/perangkat"')
+    // Mockup 18 Des: kartu Ketersediaan per gedung tanpa kaki "Tabel perangkat"; nama gedung membuka fokus area di Digital twin
+    expect(src).toContain('/digital-twin?b=')
     expect(src).toContain('href="/alarm"')
   })
 

@@ -3,7 +3,7 @@
 // Tata letak mengikuti mockup hi-fi Pemantauan (token B): bilah filter, pita KPI 5 angka, grafik + daftar, garis waktu gedung.
 import { useMedia } from '../shell/phone'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Building2, Download, ExternalLink, MapPin } from '../icons'
+import { Building2, Download, ExternalLink } from '../icons'
 import { retryData, useDataStore, type Data } from '../dataStore'
 import { buildGraph, impactOf } from '../analysis'
 import {
@@ -30,25 +30,25 @@ import { AreaChart } from '../formwork/AreaChart'
 import { Sparkline } from '../formwork/Sparkline'
 import { PageHeader } from '../components/PageHeader'
 import { SubSwitch } from '../shell/BottomNav'
-import { TrafficSection } from './NetworkPressure'
+import { RangeControl, TrafficSection } from './NetworkPressure'
 import { MonitoringSkeleton } from '../components/Skeletons'
 import { ErrorState } from '../components/ErrorState'
 import { DataState } from '../components/DataState'
 import { toast } from '../toast'
-import { Panel, RouterLink, StatusText, type Tone } from '../components/Panel'
+import { StatusText, type Tone } from '../components/Panel'
 import { Notice } from '../components/Notice'
 import { num, pct, relTime, time, unit, THIN_SP, NONE } from '../format'
 import { flatNote, hhmm } from '../availNote'
 import { Ticker } from '../components/Row'
-import { GroupList, GroupRow } from './dashUi'
+import { DashCard, GroupList, GroupRow } from './dashUi'
 import { STATE_LABEL, type BState } from '../overview'
 import { CAMPUS, STATUS_LABEL } from '../labels'
 import { useOverview } from '../overviewHooks'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { enterDelay } from '../formwork/styles'
 import { cn } from '../ui/cn'
-import { Button, EmptyState, IconButton, SegmentedControl, SegmentedControlItem, Selector, Skeleton, StatusDot, Table, Text } from '../ui'
-import { AvailabilityTimeline, DisconnectedMark, KpiBand, TimelineLegend, type BandKpi, type KpiTone, type TimelineRow } from './monitoringUi'
+import { Badge, Button, EmptyState, SegmentedControl, SegmentedControlItem, Selector, Skeleton, StatusDot, Table, Text } from '../ui'
+import { AttentionList, AttentionRow, AvailabilityTimeline, CardLink, DisconnectedMark, KpiBand, TimelineLegend, type BandKpi, type KpiTone, type TimelineRow } from './monitoringUi'
 import { buildingCells, sumHours } from './monitoringData'
 
 type EventFilter = 'semua' | 'down' | 'up'
@@ -298,6 +298,17 @@ function Monitoring({ data }: { data: Data }) {
           ? 'Data LibreNMS sudah lama (server gagal menyegarkan).'
           : null
 
+  // Ping gagal per jam (persen): deret "paket hilang" untuk grafik bertumpuk dan sparkline KPI
+  const lossSeries = useMemo(() => hours.map((h) => (h.n ? Math.round(((h.n - h.up) / h.n) * 1000) / 10 : null)), [hours])
+  // Perangkat merespons per jam (dalam cakupan gedung): tren KPI "Perangkat terpantau"
+  const respSeries = useMemo(() => {
+    if (!stats) return []
+    return hours.map((h) => scoped.reduce((n, d) => {
+      const p = stats.devices[d.id]?.series.find((x) => x.t === h.t)
+      return n + (p && p.n && p.up > 0 ? 1 : 0)
+    }, 0))
+  }, [stats, hours, scoped])
+
   const lastIn = tput?.inbound.length ? tput.inbound[tput.inbound.length - 1] : undefined
   const up = lastIn === undefined ? null : rate(lastIn)
   const kpis: BandKpi[] = [
@@ -325,6 +336,8 @@ function Monitoring({ data }: { data: Data }) {
       label: 'Paket hilang',
       value: loss ? num(loss.avg, 1) : NONE,
       unit: loss ? '%' : undefined,
+      spark: lossSeries.filter((v): v is number => v !== null),
+      sparkLabel: 'Tren ping gagal per jam',
       note: loss ? (loss.top.lossPct! > 0 ? `Tertinggi ${pct(loss.top.lossPct!, 1)} di ${loss.top.name}` : `Rata-rata ${num(loss.n)} perangkat`) : 'Belum ada data metrik',
       tone: loss && loss.top.lossPct! > 0 ? 'warning' : undefined,
     },
@@ -341,57 +354,77 @@ function Monitoring({ data }: { data: Data }) {
       id: 'online',
       label: 'Perangkat terpantau',
       value: `${num(counts.up)}/${num(counts.monitored)}`,
+      spark: respSeries,
+      sparkLabel: 'Perangkat merespons per jam',
       note: `${counts.down ? `${num(counts.down)} mati` : 'Semua merespons'}${counts.none ? `, ${num(counts.none)} tanpa data` : ''}`,
       tone: counts.down ? 'error' : undefined,
+      wideOnly: true, // mockup HP: pita 2x2 empat angka
     },
   ]
 
   const liveLabel = stale ? `Tertunda${seen ? ` · data terakhir ${fmtAgo(seen)} lalu` : ''}` : liveAt ? `Langsung · diperbarui ${time(liveAt)}` : 'Menyambung…'
   const bOptions = [{ value: ALL, label: 'Semua gedung' }, ...data.buildings.map((b) => ({ value: b.id, label: b.name }))]
   const bLabel = bld === ALL ? 'Semua gedung' : bName(bld)
+  const bSelect = (
+    <Selector
+      size="md"
+      label="Gedung"
+      isLabelHidden
+      width={narrow ? '100%' : 240}
+      value={bld}
+      options={bOptions}
+      onChange={(v) => setBld(v)}
+      hasSearch={bOptions.length > 8}
+      renderValue={() => (
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <Building2 aria-hidden="true" size={16} className="shrink-0 text-muted" />
+          <span className="text-muted max-sm:hidden">Gedung</span>
+          <span className="truncate">{bLabel}</span>
+        </span>
+      )}
+    />
+  )
+  // Ponsel (mockup 390): gedung dan rentang satu baris di kepala halaman. Kepala jadi setinggi kepala Laporan (judul, subjudul
+  // 2 baris tercadangkan, satu baris kontrol 40/44), jadi sub-menu Pemantauan|Laporan tidak melompat saat berpindah.
+  const phoneFilters = (
+    <div className="flex w-full min-w-0 items-center gap-2">
+      <div className="min-w-0 flex-1">{bSelect}</div>
+      <RangeControl size="md" short />
+    </div>
+  )
+  const ticks = narrow ? timelineTicks.filter((_, i, arr) => i === 0 || i === arr.length - 1 || i === Math.round((arr.length - 1) / 3) || i === Math.round(((arr.length - 1) * 2) / 3)) : timelineTicks
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]} >
-      <div className="mx-auto flex w-full max-w-300 flex-col gap-6 text-body text-fg">
+      <div className="mx-auto flex w-full max-w-300 flex-col gap-4 text-body text-fg sm:gap-6">
         <PageHeader
           title="Pemantauan"
-          subtitle={`${CAMPUS.short} · ${num(data.buildings.length)} gedung · ${num(devs.length)} perangkat · 24 jam terakhir`}
+          subtitle={narrow
+            ? `${CAMPUS.short} · ${num(devs.length)} perangkat · 24 jam`
+            : `${CAMPUS.short} · ${num(data.buildings.length)} gedung · ${num(devs.length)} perangkat · 24 jam terakhir`}
           stack
+          actions={narrow ? phoneFilters : undefined}
         />
-        <div className="-my-2 block sm:my-0 lg:hidden"><SubSwitch /></div>
+        <div className="-my-1 block sm:my-0 lg:hidden"><SubSwitch /></div>
 
-        {/* Satu bilah filter: cakupan gedung di kiri, status data dan ekspor di kanan */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <Selector
-            size="md"
-            label="Gedung"
-            isLabelHidden
-            width={narrow ? '100%' : 240}
-            value={bld}
-            options={bOptions}
-            onChange={(v) => setBld(v)}
-            hasSearch={bOptions.length > 8}
-            renderValue={() => (
-              <span className="inline-flex min-w-0 items-center gap-2">
-                <Building2 aria-hidden="true" size={16} className="shrink-0 text-muted" />
-                <span className="text-muted max-sm:hidden">Gedung</span>
-                <span className="truncate">{bLabel}</span>
-              </span>
-            )}
-          />
+        {/* Satu bilah filter (mockup): gedung dan rentang di kiri, status data dan ekspor di kanan. Ponsel: hanya status data */}
+        <div className="flex flex-wrap items-center gap-2">
+          {!narrow && bSelect}
+          {!narrow && <RangeControl size="md" />}
           <span className="inline-flex min-w-0 items-center gap-2 text-caption text-muted tabular-nums slashed-zero sm:ml-auto" aria-live="polite">
             <StatusDot variant={stale ? 'warning' : liveAt ? 'success' : 'neutral'} label={stale ? 'Data tertunda' : 'Data langsung'} />
             {liveLabel}
           </span>
-          <Button
-            label={busy ? 'Menyiapkan…' : 'Ekspor Excel'}
-            variant="secondary"
-            size="md"
-            isLoading={busy}
-            className="max-sm:hidden"
-            icon={<Download aria-hidden="true" size={16} className="shrink-0" />}
-            onClick={runExport}
-          />
+          {!narrow && (
+            <Button
+              label={busy ? 'Menyiapkan…' : 'Ekspor Excel'}
+              variant="secondary"
+              size="md"
+              isLoading={busy}
+              icon={<Download aria-hidden="true" size={16} className="shrink-0" />}
+              onClick={runExport}
+            />
+          )}
         </div>
 
         {staleMsg && (
@@ -402,13 +435,16 @@ function Monitoring({ data }: { data: Data }) {
 
         <KpiBand items={kpis} label="Ringkasan telemetri" />
 
-        {/* Baris 1: grafik latensi + ketersediaan (7) dan Perlu perhatian (5); di HP daftar lebih dulu */}
-        <div className="grid items-stretch grid-cols-1 gap-4 xl:grid-cols-12 xl:gap-6">
-          <Panel
-            className="rounded-card xl:col-span-7"
-            title="Latensi dan ketersediaan"
+        {/* Desktop: grafik (lebar sisa) + Perlu perhatian (400), lalu garis waktu gedung selebar penuh; celah 16.
+            Ponsel (mockup 390): Perlu perhatian, Ketersediaan per gedung, lalu grafik; kartu melebur ke halaman. */}
+        <div className="flex flex-wrap items-stretch gap-6 sm:mt-2 sm:gap-4">
+          <DashCard
+            flat
+            className="order-3 w-full xl:order-1 xl:w-auto xl:flex-1"
+            title="Latensi dan paket hilang"
             subtitle={`Ping ke ${num(scoped.length)} perangkat${bld === ALL ? '' : ` di ${bLabel}`}, per jam`}
-            footer={
+            bodyClassName="gap-4 px-6 pb-5 max-sm:px-0"
+            footer={narrow ? undefined : (
               <>
                 <span className="min-w-0 flex-1 text-caption text-muted tabular-nums slashed-zero">
                   {downDevices.length ? (
@@ -420,16 +456,9 @@ function Monitoring({ data }: { data: Data }) {
                     ))
                   ) : flat ?? (worst ? `Terendah ${pctOf(worst.up / worst.n)} pukul ${hhmm(worst.t)}` : 'Belum ada data')}
                 </span>
-                <Button
-                  label="Buka di alarm"
-                  variant="ghost"
-                  size="sm"
-                  href="/alarm"
-                  as={RouterLink}
-                  endContent={<ArrowRight aria-hidden="true" size={16} className="shrink-0" />}
-                />
+                <CardLink href="/alarm" label="Buka di alarm" />
               </>
-            }
+            )}
           >
             {!stats && !nmsErr ? (
               <Skeleton width="100%" height={280} radius={3} />
@@ -440,13 +469,13 @@ function Monitoring({ data }: { data: Data }) {
                 onRetry={() => { loadTelemetry() }}
               />
             ) : (
-              // Dua grafik bertumpuk dengan sumbu x yang sama (bukan dua sumbu y dalam satu grafik)
+              // Dua grafik bertumpuk dengan sumbu x yang sama (bukan dua sumbu y dalam satu grafik): latensi lalu paket hilang
               <div className="fade-in flex grow flex-col gap-4">
                 <AreaChart
                   fill
                   title="Rata-rata latensi per jam"
                   labels={hourLabels}
-                  height={168}
+                  height={176}
                   unit={`${THIN_SP}ms`}
                   // Latensi: pembulatan yang sama dengan KPI (< 10 satu desimal, selebihnya bulat)
                   fmt={(v) => num(v < 10 ? v : Math.round(v), v < 10 ? 1 : 0)}
@@ -455,58 +484,47 @@ function Monitoring({ data }: { data: Data }) {
                   series={[{ name: 'Latensi', values: rttSeries, tone: 'chart-1' }]}
                 />
                 <AreaChart
-                  title="Ketersediaan jaringan per jam"
+                  title="Paket hilang per jam (ping gagal)"
                   labels={hourLabels}
-                  height={112}
-                  domain={[0, 100]}
+                  height={96}
                   unit="%"
-                  fmt={(v) => num(v, 0)}
+                  fmt={(v) => num(v, v < 10 ? 1 : 0)}
                   marker={incident && { index: incident.index, label: '' }}
                   emptyText="Belum ada data pemantauan 24 jam terakhir."
-                  series={[{ name: 'Ketersediaan', values: availSeries, tone: 'chart-2' }]}
+                  series={[{ name: 'Paket hilang', values: lossSeries, tone: 'chart-2' }]}
                 />
               </div>
             )}
-          </Panel>
+          </DashCard>
 
-          <Panel
-            className="rounded-card max-xl:order-first xl:col-span-5"
+          <DashCard
+            flat
+            className="order-1 w-full xl:order-2 xl:w-100 xl:shrink-0"
             title="Perlu perhatian"
-            subtitle="Terburuk dulu"
-            meta={
-              downDevices.length > 0 ? (
-                <span className="inline-flex h-5 items-center rounded-pill bg-surface-error px-2 text-caption text-error tabular-nums">
-                  <Ticker value={downDevices.length} />{THIN_SP}mati
-                </span>
-              ) : undefined
-            }
-            footer={
+            count={downDevices.length > 0 ? <Badge variant="crit" size="md" label={`${num(downDevices.length)}${THIN_SP}mati`} /> : undefined}
+            action={narrow ? <CardLink href="/alarm" label="Alarm" ariaLabel="Buka alarm" /> : <span className="text-caption text-muted">terburuk dulu</span>}
+            footer={narrow ? undefined : (
               <>
                 <span className="inline-flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-caption text-muted tabular-nums">
                   {num(warnCount)} peringatan · {num(downDevices.length)} mati
                   {disconnected > 0 && <> · <DisconnectedMark /> {num(disconnected)} terputus</>}
                 </span>
-                <Button
-                  label="Buka alarm"
-                  variant="ghost"
-                  size="sm"
-                  href="/alarm"
-                  as={RouterLink}
-                  endContent={<ArrowRight aria-hidden="true" size={16} className="shrink-0" />}
-                />
+                <CardLink href="/alarm" label="Buka alarm" />
               </>
-            }
+            )}
           >
             {!attention.length ? (
-              <EmptyState
-                isCompact
-                icon={<EmptyFigure name="Hub" label="Hub: semua perangkat normal" />}
-                title="Semua perangkat terpantau normal"
-                description="Tidak ada perangkat mati, anomali, atau latensi di atas ambang."
-              />
+              <div className="px-6 pb-5 max-sm:px-0">
+                <EmptyState
+                  isCompact
+                  icon={<EmptyFigure name="Hub" label="Hub: semua perangkat normal" />}
+                  title="Semua perangkat terpantau normal"
+                  description="Tidak ada perangkat mati, anomali, atau latensi di atas ambang."
+                />
+              </div>
             ) : (
-              <GroupList label="Perangkat yang perlu perhatian">
-                {attention.slice(0, ATTENTION_SHOWN).map((a, i) => {
+              <AttentionList label="Perangkat yang perlu perhatian">
+                {attention.slice(0, ATTENTION_SHOWN).map((a) => {
                   const d = devById.get(a.id)
                   const down = a.level === 'down'
                   const aff = impactEach.get(a.id) ?? 0
@@ -520,91 +538,73 @@ function Monitoring({ data }: { data: Data }) {
                     ? since ? `Mati ${fmtAgo(since)}` : 'Mati'
                     : a.level === 'latency' && typeof m?.latencyMs === 'number' ? ms(m.latencyMs) : a.detail
                   const sub = down
-                    ? aff > 0 ? <span className="inline-flex items-center gap-1"><DisconnectedMark />{num(aff)} terputus</span> : 'Status manual'
+                    ? aff > 0 ? <><DisconnectedMark />{num(aff)} terputus</> : 'Status manual'
                     : a.level === 'latency' && latencyTarget !== undefined ? `ambang ${ms(latencyTarget)}` : a.level === 'anomaly' ? 'Anomali' : undefined
                   return (
-                    <GroupRow
+                    <AttentionRow
                       key={a.id}
-                      first={i === 0}
-                      lead={<StatusDot variant={down ? 'error' : 'warning'} label={down ? STATUS_LABEL.down : STATUS_LABEL.warning} />}
+                      tone={down ? 'error' : 'warning'}
+                      dotLabel={down ? STATUS_LABEL.down : STATUS_LABEL.warning}
                       title={a.name}
                       meta={d ? placeOf(d).join(' · ') : a.building}
-                      trail={
-                        <span className="flex items-center gap-4">
-                          {!narrow && trend.length > 1 && (
-                            <Sparkline values={trend} label={`Tren ${a.name}`} tone={down ? 'error' : 'warning'} width={64} height={24} />
-                          )}
-                          <span className="flex flex-col items-end gap-0">
-                            <span className={cn('text-body font-title tabular-nums slashed-zero', down ? 'text-error' : 'text-warning')}>{head}</span>
-                            {sub && <span className="text-caption text-muted">{sub}</span>}
-                          </span>
-                        </span>
-                      }
+                      spark={!narrow && trend.length > 1 ? <Sparkline values={trend} label={`Tren ${a.name}`} tone={down ? 'error' : 'warning'} width={64} height={24} /> : undefined}
+                      value={head}
+                      sub={sub}
                       href={a.href}
                       label={`${a.action} ${a.name}`}
-                      after={
-                        d ? (
-                          <IconButton
-                            label={`Buka ${a.name} di peta`}
-                            variant="ghost"
-                            size="sm"
-                            icon={<MapPin aria-hidden="true" size={16} className="shrink-0" />}
-                            onClick={() => openMap(d)}
-                          />
-                        ) : undefined
-                      }
                     />
                   )
                 })}
-              </GroupList>
+              </AttentionList>
             )}
-          </Panel>
-        </div>
+          </DashCard>
 
-        {/* Ketersediaan per gedung per jam: warna = status terburuk gedung pada jam itu */}
-        <Panel
-          className="rounded-card"
-          title="Ketersediaan per gedung"
-          subtitle="Per jam, 24 jam terakhir. Warna mengikuti status terburuk di gedung."
-          meta={<TimelineLegend />}
-          footer={
-            <>
-              <span className="min-w-0 flex-1 text-caption text-muted">Klik gedung untuk membuka fokus area pada peta Digital twin</span>
-              <Button label="Tabel perangkat" variant="ghost" size="sm" href="/perangkat" as={RouterLink} endContent={<ArrowRight aria-hidden="true" size={16} className="shrink-0" />} />
-            </>
-          }
-        >
-          {!perBuilding.length ? (
-            <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />} isCompact title="Belum ada perangkat" description="Tambahkan gedung dan perangkat pada peta Digital twin." />
-          ) : !stats && !nmsErr ? (
-            <Skeleton width="100%" height={perBuilding.length * 24} radius={3} />
-          ) : !stats ? (
-            // Tanpa telemetri per jam: status sekarang per gedung tetap tampil
-            <GroupList label="Status per gedung">
-              {perBuilding.map((b, i) => (
-                <GroupRow
-                  key={b.id}
-                  first={i === 0}
-                  lead={<StatusDot variant={b.state === 'down' ? 'error' : b.state === 'warn' ? 'warning' : b.state === 'up' ? 'success' : 'neutral'} label={STATE_LABEL[b.state]} />}
-                  title={b.name}
-                  meta={b.monitored ? `${b.monitored - b.down}/${b.monitored} merespons${b.total > b.monitored ? `, ${b.total - b.monitored} tanpa data` : ''}` : 'tanpa data'}
-                  trail={STATE_LABEL[b.state]}
-                  href={`/digital-twin?b=${encodeURIComponent(b.id)}`}
-                />
-              ))}
-            </GroupList>
-          ) : (
-            <AvailabilityTimeline rows={timeline} ticks={timelineTicks} />
-          )}
-        </Panel>
+          {/* Ketersediaan per gedung per jam: warna = status terburuk gedung pada jam itu */}
+          <DashCard
+            flat
+            className="order-2 w-full xl:order-3"
+            title="Ketersediaan per gedung"
+            subtitle={narrow ? undefined : 'Per jam, 24 jam terakhir. Warna mengikuti status terburuk di gedung.'}
+            action={narrow ? <span className="text-hint text-muted">per jam</span> : <TimelineLegend />}
+            bodyClassName="px-6 pb-4 max-sm:px-0 max-sm:pt-2"
+          >
+            {!perBuilding.length ? (
+              <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />} isCompact title="Belum ada perangkat" description="Tambahkan gedung dan perangkat pada peta Digital twin." />
+            ) : !stats && !nmsErr ? (
+              <Skeleton width="100%" height={perBuilding.length * 32} radius={3} />
+            ) : !stats ? (
+              // Tanpa telemetri per jam: status sekarang per gedung tetap tampil
+              <GroupList label="Status per gedung">
+                {perBuilding.map((b, i) => (
+                  <GroupRow
+                    key={b.id}
+                    first={i === 0}
+                    lead={<StatusDot variant={b.state === 'down' ? 'error' : b.state === 'warn' ? 'warning' : b.state === 'up' ? 'success' : 'neutral'} label={STATE_LABEL[b.state]} />}
+                    title={b.name}
+                    meta={b.monitored ? `${b.monitored - b.down}/${b.monitored} merespons${b.total > b.monitored ? `, ${b.total - b.monitored} tanpa data` : ''}` : 'tanpa data'}
+                    trail={STATE_LABEL[b.state]}
+                    href={`/digital-twin?b=${encodeURIComponent(b.id)}`}
+                  />
+                ))}
+              </GroupList>
+            ) : (
+              <AvailabilityTimeline rows={timeline} ticks={ticks} />
+            )}
+          </DashCard>
+        </div>
 
         {/* Trafik router core dan tekanan infrastruktur */}
         <TrafficSection />
 
         {/* Pola topologi + Kejadian terbaru */}
-        <div className="grid items-stretch grid-cols-1 gap-4 xl:grid-cols-12 xl:gap-6">
-          <Panel
-            className="rounded-card xl:col-span-7"
+        <div className="grid items-stretch grid-cols-1 gap-6 sm:gap-4 xl:grid-cols-12">
+          <DashCard
+            flat
+            className="xl:col-span-7"
+            title="Pola topologi"
+            subtitle={cls.overall}
+            action={<Text type="supporting" color="secondary" hasTabularNumbers><Ticker value={patterns.length} /> pola</Text>}
+            bodyClassName="px-6 pb-5 max-sm:px-0"
             footer={
               patterns.length > PATTERNS_SHOWN ? (
                 <Button
@@ -617,7 +617,7 @@ function Monitoring({ data }: { data: Data }) {
                 />
               ) : undefined
             }
-            title="Pola topologi" subtitle={cls.overall} meta={<Text type="supporting" color="secondary" hasTabularNumbers><Ticker value={patterns.length} /> pola</Text>}>
+          >
             {!patterns.length ? (
               <EmptyState icon={<EmptyFigure name="Rebuild" label="Rebuild: belum ada pola topologi" />}
                 isCompact
@@ -626,7 +626,7 @@ function Monitoring({ data }: { data: Data }) {
               />
             ) : (
               <>
-                {/* Tabel hanya bila panel >= 48rem (D5); di bawahnya baris daftar supaya kolom tidak membungkus tak rata */}
+                {/* Tabel hanya bila kartu >= 48rem (D5); di bawahnya baris daftar supaya kolom tidak membungkus tak rata */}
                 <div className="hidden @3xl:block">
                   <Table
                     data={shownPatterns}
@@ -665,13 +665,14 @@ function Monitoring({ data }: { data: Data }) {
                 </div>
               </>
             )}
-          </Panel>
+          </DashCard>
 
-          <Panel
-            className="rounded-card xl:col-span-5"
+          <DashCard
+            flat
+            className="xl:col-span-5"
             title="Kejadian status terbaru"
             subtitle="30 kejadian terakhir sesi server ini"
-            meta={
+            action={
               <SegmentedControl
                 label="Filter kejadian"
                 size="sm"
@@ -683,6 +684,7 @@ function Monitoring({ data }: { data: Data }) {
                 <SegmentedControlItem value="up" label="Pulih" />
               </SegmentedControl>
             }
+            bodyClassName="px-6 pb-5 max-sm:px-0"
             footer={
               events.length > 0 || filteredEvents.length > EVENTS_SHOWN ? (
                 <>
@@ -697,7 +699,7 @@ function Monitoring({ data }: { data: Data }) {
                     />
                   )}
                   {events.length > 0 && (
-                    <Button label="Ekspor CSV" size="sm" variant="ghost" className={filteredEvents.length > EVENTS_SHOWN ? 'max-sm:-ms-3' : '-ms-3'} icon={<Download aria-hidden="true" size={16} className="shrink-0" />} onClick={() => exportEventsCsv(events)} />
+                    <Button label="Ekspor CSV" size="sm" variant="ghost" className={filteredEvents.length > EVENTS_SHOWN ? undefined : '-ms-3'} icon={<Download aria-hidden="true" size={16} className="shrink-0" />} onClick={() => exportEventsCsv(events)} />
                   )}
                 </>
               ) : undefined
@@ -731,17 +733,19 @@ function Monitoring({ data }: { data: Data }) {
                 })}
               </GroupList>
             )}
-          </Panel>
+          </DashCard>
         </div>
 
         {/* Kondisional LibreNMS: Alert 7 col + Pencocokan 5 col */}
         {L && (
-          <div className="grid items-stretch grid-cols-1 gap-4 xl:grid-cols-12 xl:gap-6">
-            <Panel
-              className="rounded-card xl:col-span-7"
+          <div className="grid items-stretch grid-cols-1 gap-6 sm:gap-4 xl:grid-cols-12">
+            <DashCard
+              flat
+              className="xl:col-span-7"
               title="Alert LibreNMS"
               subtitle={`${num(lAlerts.length)} alert aktif dari server LibreNMS`}
-              meta={
+              bodyClassName="px-6 pb-5 max-sm:px-0"
+              action={
                 <Button
                   label="Buka LibreNMS"
                   variant="secondary"
@@ -778,13 +782,15 @@ function Monitoring({ data }: { data: Data }) {
                   </ul>
                 </div>
               )}
-            </Panel>
+            </DashCard>
 
-            <Panel
-              className="rounded-card xl:col-span-5"
+            <DashCard
+              flat
+              className="xl:col-span-5"
               title="Pencocokan LibreNMS"
               subtitle="Dicocokkan lewat kolom LibreNMS, IP, atau sysName/hostname"
-              meta={<Text type="supporting" color="secondary" hasTabularNumbers>{num(lMatched)} dari {num(devs.length)} cocok</Text>}
+              bodyClassName="px-6 pb-5 max-sm:px-0"
+              action={<Text type="supporting" color="secondary" hasTabularNumbers>{num(lMatched)} dari {num(devs.length)} cocok</Text>}
             >
               {!L.unmatchedLnms.length && !L.unmatchedNet.length ? (
                 <EmptyState icon={<EmptyFigure name="Patch" label="Patch: semua perangkat cocok" />} isCompact title="Semua perangkat cocok" description="Seluruh perangkat peta dan LibreNMS telah terhubung." />
@@ -821,7 +827,7 @@ function Monitoring({ data }: { data: Data }) {
                   )}
                 </div>
               )}
-            </Panel>
+            </DashCard>
           </div>
         )}
 
@@ -841,16 +847,17 @@ function Monitoring({ data }: { data: Data }) {
               <ExternalLink aria-hidden="true" size={16} className="shrink-0" />
             </a>
           )}
-          {/* HP: ekspor turun ke kaki halaman (bilah filter atas hanya gedung dan status) */}
-          <Button
-            label={busy ? 'Menyiapkan…' : 'Ekspor Excel'}
-            variant="secondary"
-            size="sm"
-            isLoading={busy}
-            className="sm:hidden"
-            icon={<Download aria-hidden="true" size={16} className="shrink-0" />}
-            onClick={runExport}
-          />
+          {/* HP: ekspor turun ke kaki halaman (bilah filter atas hanya status data) */}
+          {narrow && (
+            <Button
+              label={busy ? 'Menyiapkan…' : 'Ekspor Excel'}
+              variant="secondary"
+              size="sm"
+              isLoading={busy}
+              icon={<Download aria-hidden="true" size={16} className="shrink-0" />}
+              onClick={runExport}
+            />
+          )}
         </div>
       </div>
     </Shell>
@@ -860,18 +867,21 @@ function Monitoring({ data }: { data: Data }) {
 export default function MonitoringPage() {
   const data = useDataStore((s) => s.data)
   const error = useDataStore((s) => s.error)
+  const narrow = useMedia('(width < 40rem)')
 
   if (data) return <Monitoring data={data} />
-  // H18: judul halaman tetap tampil selama memuat; blok data memakai DataState (batas 10 dtk, Coba lagi)
+  // H18: judul halaman tetap tampil selama memuat; blok data memakai DataState (batas 10 dtk, Coba lagi).
+  // Ponsel: baris kontrol kepala dicadangkan (40/44) supaya kepala dan sub-menu tidak bergeser saat data tiba.
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]}>
-      <div className="mx-auto flex w-full max-w-300 flex-col gap-6 text-body text-fg">
+      <div className="mx-auto flex w-full max-w-300 flex-col gap-4 text-body text-fg sm:gap-6">
         <PageHeader
           title="Pemantauan"
           subtitle={`${CAMPUS.short} · 24 jam terakhir`}
           stack
+          actions={narrow ? <span aria-hidden="true" className="block h-10 w-full rounded-pill bg-skeleton coarse:h-11" /> : undefined}
         />
-        <div className="-my-2 block sm:my-0 lg:hidden"><SubSwitch /></div>
+        <div className="-my-1 block sm:my-0 lg:hidden"><SubSwitch /></div>
         <DataState
           label="data perangkat"
           loading
