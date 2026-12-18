@@ -74,10 +74,10 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
   const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el)
   const box = (h: string) => /<div[^>]*role="group"[^>]*>/.exec(h)?.[0].match(/class="([^"]*)"/)?.[1] ?? ''
 
-  it('Toast dirender Astryx (useToast + LayerProvider); tombol aksi memakai Button Astryx, tanpa pil tinta buatan sendiri', () => {
+  it('Toast dirender src/ui (useToast + LayerProvider); tombol aksi memakai Button Astryx, tanpa pil tinta buatan sendiri', () => {
     const src = readFileSync(new URL('../src/toast.tsx', import.meta.url), 'utf8')
-    expect(src).toContain("from '@astryxdesign/core/Toast'")
-    expect(src).toContain("from '@astryxdesign/core/Button'")
+    expect(src).toMatch(/\buseToast\b[^;]*from '\.\/ui'/)
+    expect(src).toMatch(/\bButton\b[^;]*from '\.\/ui'/)
     expect(src).not.toContain('rounded-full bg-(--color-ink)')
     expect(src).not.toContain('ON_INK_BTN')
   })
@@ -94,9 +94,9 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
     expect(formworkStyles.enterDelay(3)).toEqual({ '--i': 3 })
   })
 
-  it('kerangka muat memakai Skeleton Astryx', () => {
+  it('kerangka muat memakai Skeleton src/ui', () => {
     const skel = readFileSync(new URL('../src/components/Skeletons.tsx', import.meta.url), 'utf8')
-    expect(skel).toContain("from '@astryxdesign/core/Skeleton'")
+    expect(skel).toMatch(/\bSkeleton\b[^;]*from '\.\.\/ui'/)
   })
 
   it('ConfirmAction merender tombol pemicu saat diam dan konfirmasi inline dengan aria-live="polite" saat terbuka', () => {

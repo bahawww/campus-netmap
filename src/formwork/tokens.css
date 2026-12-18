@@ -170,15 +170,13 @@
   /* Popover, menu tarik-turun, daftar pilihan, kartu hover, dan palet perintah (dialog berlabel "Pencarian cepat", src/components/CommandPalette.tsx):
      padat, tanpa blur. Panel berisi teks di atas teks: 82% + blur tetap menampakkan tulisan di belakang (kaca murah), dan popover di dalam
      bilah atas (yang sudah ber-backdrop-filter) hanya mengaburkan bilah itu. Vibrancy hanya untuk chrome tipis (.nm-material). */
-  :is(.astryx-popover, .astryx-dropdown-menu, .astryx-selector-popup, .astryx-hover-card, .astryx-dialog[aria-label="Pencarian cepat"]) {
+  :is(.astryx-popover, .astryx-dropdown-menu, .astryx-selector-popup, .astryx-hover-card) {
     background-color: var(--material-solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     border-color: var(--hairline);
     box-shadow: var(--shadow-3);
   }
-  /* Palet: dialog yang terbuka sudah menandai fokus (ala Spotlight); cincin persegi di dalam lembar 18 px tidak dipakai */
-  .astryx-dialog[aria-label="Pencarian cepat"] input:focus-visible { outline: none; }
   /* Panel melayang di atas peta: material + radius kartu + bayangan */
   .nm-map-float {
     background-color: var(--material-bg);
@@ -221,7 +219,6 @@
   /* Baris atas desktop tanpa aksi halaman: buang, jangan sisakan celah kosong (status koneksi dan alarm kritis ada di bilah atas) */
   [data-toprow]:has(> [data-actions]:empty) { display: none; }
   /* Cincin fokus item sidebar di dalam bentuk item (bukan kotak kedua berjarak di luarnya) */
-  .astryx-side-nav-item { --focus-outline-offset: -2px; }
   /* Segmen di bilah alat twin = keluarga kontrol peta 36 px (sejajar kapsul Pin isu/Putar ulang/Simulasi); layar sentuh tetap 44 */
   @media (pointer: fine) { .nm-seg36 { --size-element-md: 36px; } }
   .nm-divide-rule > :not(:first-child) { border-top: var(--rule-w) solid var(--rule-color); }
@@ -375,7 +372,6 @@
 }
 
 /* Palet perintah ditambatkan di atas (15vh): kolom isian tidak melompat saat jumlah hasil berubah */
-.astryx-dialog[aria-label="Pencarian cepat"] { margin-block: 15vh auto; }
 
 /* Layar sentuh: semua ukuran kontrol Astryx 44 px (target sentuh WCAG 2.5.5). Dipasang di [data-astryx-theme], elemen yang sama
    tempat tema menaruh --size-element-*; tanpa layer supaya menang atas @layer astryx-theme (di :root kalah oleh pewarisan). */
@@ -399,7 +395,6 @@
 .astryx-table-header-cell:first-child:not(:has(button)) { padding-inline-start: 1rem; }
 .astryx-table-header-cell:last-child:not(:has(button)) { padding-inline-end: 1rem; }
 /* Palet: baris aktif papan ketik terlihat (isian netral bersudut kontrol), bukan hanya warna teks */
-.astryx-command-palette-item[data-highlighted] { background-color: var(--fill-tertiary); border-radius: var(--radius-ctl); }
 /* Perluasan area sentuh tanpa mengubah ukuran visual: sisipan negatif = (44 - ukuran visual) / 2. Jangan dipakai bila menimpa target tetangga. */
 .nm-hit { position: relative; }
 .nm-hit::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)) min(0px, calc((100% - 44px) / 2)); }

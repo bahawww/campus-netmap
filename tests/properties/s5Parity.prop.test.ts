@@ -26,8 +26,8 @@ describe('paritas nilai StyleX vs Tailwind', () => {
 
   it('navbar bawah: warna garis atas di semua sisi (borderColor), bukan hanya borderTopColor', () => {
     const src = readFileSync(join(SRC, 'shell/BottomNav.tsx'), 'utf8')
-    const nav = /\n  nav: \{[^\n]*\},\n/.exec(src)?.[0] ?? ''
-    expect(nav).toContain('borderColor: c.border')
-    expect(nav).not.toContain('borderTopColor')
+    const nav = /<nav\b[^>]*className=\{?['"`]([^'"`]*)['"`]/.exec(src)?.[1] ?? ''
+    expect(nav).toContain('border-hairline')
+    expect(nav).not.toMatch(/border-t-/)
   })
 })

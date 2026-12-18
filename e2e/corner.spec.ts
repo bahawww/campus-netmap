@@ -26,7 +26,7 @@ for (const path of ['/perangkat', '/']) {
         for (; el; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return c }
         return ''
       }
-      return { corner: paint(document.elementFromPoint(main.left + 24, main.top + 4)), bar: getComputedStyle(document.querySelector('.astryx-app-shell')!).backgroundColor }
+      return { corner: paint(document.elementFromPoint(main.left + 24, main.top + 4)), bar: getComputedStyle(document.querySelector('[data-app-shell]')!).backgroundColor }
     })
     expect(corner).not.toBe('')
     expect(corner).not.toBe(bar)

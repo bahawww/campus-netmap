@@ -1,19 +1,8 @@
-// Frame Campus NetMap di atas Astryx: AppShell + TopNav + SideNav, MobileNav otomatis di bawah lg. Revisi nav: logo (tombol ciut), judul, cari, tema, avatar di topbar; sidebar hanya menu.
+// Frame Campus NetMap: AppShell + TopNav + SideNav (./frame), bilah ponsel otomatis di bawah lg. Revisi nav: logo (tombol ciut), judul, cari, tema, avatar di topbar; sidebar hanya menu.
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
-import { AppShell } from '@astryxdesign/core/AppShell'
-import { Badge } from '@astryxdesign/core/Badge'
-import { StatusDot } from '@astryxdesign/core/StatusDot'
-import { Breadcrumbs, BreadcrumbItem } from '@astryxdesign/core/Breadcrumbs'
-import { Button } from '@astryxdesign/core/Button'
-import { IconButton } from '@astryxdesign/core/IconButton'
-import { Popover } from '@astryxdesign/core/Popover'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { colorVars, spacingVars } from '@astryxdesign/core/theme/tokens.stylex'
-import * as stylex from '@stylexjs/stylex'
-import { Tooltip } from '@astryxdesign/core/Tooltip'
-import { Kbd } from '@astryxdesign/core/Kbd'
-import { SideNav, SideNavItem, SideNavSection, useSideNavCollapse } from '@astryxdesign/core/SideNav'
-import { TopNav } from '@astryxdesign/core/TopNav'
+import { Badge, BreadcrumbItem, Breadcrumbs, Button, IconButton, Kbd, Popover, SegmentedControl, SegmentedControlItem, StatusDot, Tooltip } from '../ui'
+import { cn } from '../ui/cn'
+import { AppShell, SideNav, SideNavItem, SideNavSection, TopNav, useSideNavCollapse } from './frame'
 import {
   ChevronRight,
   FileText,
@@ -42,9 +31,6 @@ import { isSectionChange, onLinkClick, useRoute } from '../router'
 import { CAMPUS, PRODUCT_NAME } from '../labels'
 import { useDataStore } from '../dataStore'
 import { createPortal } from 'react-dom'
-import { bp, c, motion, r } from '../styles/app.stylex'
-import { fw, t, u } from '../styles/ui'
-import { brandMarker, mat } from './shell.stylex'
 import { Avatar } from '../account/Avatar'
 import { ROLE } from '../account/roles'
 import { useTheme, type ThemeMode } from '../theme'
@@ -130,36 +116,36 @@ function NavSections() {
                 href={item.href}
                 label={item.label}
                 icon={(
-                  <span {...stylex.props(sh.rel, sh.inlineFlex)}>
-                    <Icon aria-hidden="true" {...stylex.props(sh.sz18)} />
+                  <span className="relative inline-flex">
+                    <Icon aria-hidden="true" className="size-5" />
                     {isCollapsed && n > 0 && (
-                      <span aria-hidden="true" {...stylex.props(t.micro, sh.railBadge)}>{badge}</span>
+                      <span aria-hidden="true" className="absolute -top-1.5 left-3 min-w-4 rounded-pill bg-error-fill px-1 text-center text-micro leading-4 text-on-fill tabular-nums ring-2 ring-bg">{badge}</span>
                     )}
                   </span>
                 )}
                 selectedIcon={(
-                  <span {...stylex.props(sh.rel, sh.inlineFlex, sh.accent)}>
-                    <Icon aria-hidden="true" {...stylex.props(sh.sz18)} />
+                  <span className="relative inline-flex text-cta">
+                    <Icon aria-hidden="true" className="size-5" />
                     {isCollapsed && n > 0 && (
-                      <span aria-hidden="true" {...stylex.props(t.micro, sh.railBadge)}>{badge}</span>
+                      <span aria-hidden="true" className="absolute -top-1.5 left-3 min-w-4 rounded-pill bg-error-fill px-1 text-center text-micro leading-4 text-on-fill tabular-nums ring-2 ring-bg">{badge}</span>
                     )}
                   </span>
                 )}
                 isSelected={isActive(path, item.href)}
                 aria-label={n > 0 ? `${item.label}, ${n} terbuka` : count > 0 ? `${item.label}, ${count}` : undefined}
                 endContent={n > 0
-                  ? <span {...stylex.props(sh.capsule)}>{badge}</span>
-                  : count > 0 ? <span {...stylex.props(t.caption, sh.count)}>{count}</span> : undefined}
+                  ? <span className="box-border inline-grid h-4.5 min-w-4.5 place-items-center rounded-pill bg-error-fill px-list text-micro leading-4.5 font-title text-on-fill tabular-nums">{badge}</span>
+                  : count > 0 ? <span className="text-caption text-muted tabular-nums">{count}</span> : undefined}
                 onClick={navClick}
               />
             )
           })}
           {gi === NAV_GROUPS.length - 1 && role === 'admin' && (
-            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" {...stylex.props(sh.sz18)} />} selectedIcon={<Users aria-hidden="true" {...stylex.props(sh.sz18, sh.accent)} />} isSelected={isActive(path, '/akses')} onClick={navClick} />
+            <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} selectedIcon={<Users aria-hidden="true" className="size-5 text-cta" />} isSelected={isActive(path, '/akses')} onClick={navClick} />
           )}
           {gi === NAV_GROUPS.length - 1 && role === null && (
-            <div aria-hidden="true" inert {...stylex.props(sh.hidden)}>
-              <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" {...stylex.props(sh.sz18)} />} />
+            <div aria-hidden="true" inert className="invisible">
+              <SideNavItem href="/akses" label="Akses" icon={<Users aria-hidden="true" className="size-5" />} />
             </div>
           )}
         </SideNavSection>
@@ -174,7 +160,7 @@ function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled
   const act = railed ? 'Lebarkan sidebar' : 'Ciutkan sidebar'
   const Panel = railed ? PanelLeftOpen : PanelLeftClose
   return (
-    <div {...stylex.props(sh.brandBar)} style={{ width: railed ? SIDE_RAIL : SIDE_OPEN }}>
+    <div className="box-border flex h-13 shrink-0 items-center px-2" style={{ width: railed ? SIDE_RAIL : SIDE_OPEN }}>
       <Tooltip content={`${act} (${TOGGLE_KEY})`}>
         <button
           // native: tombol logo berpindah ikon saat hover (marker grup), bukan tombol aksi biasa
@@ -184,16 +170,16 @@ function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled
           aria-expanded={!railed}
           disabled={disabled}
           onClick={onToggle}
-          {...stylex.props(brandMarker, sh.brandBtn, sh.colorsFast, sh.ring, disabled ? sh.brandDisabled : sh.brandHover, railed ? sh.brandRail : sh.brandOpen)}
+          className={cn('group inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-ctl border-0 bg-transparent text-left disabled:cursor-default', COLORS, RING, !disabled && 'hover:bg-fill-tertiary', railed ? 'size-10 justify-center' : 'p-1 pr-2')}
         >
-          <span {...stylex.props(sh.logoBox)}>
-            <LogoMark xstyle={[sh.logo, !disabled && sh.logoHide]} />
-            {!disabled && <Panel aria-hidden="true" {...stylex.props(sh.panelIcon)} />}
+          <span className="relative inline-flex size-7 shrink-0 items-center justify-center text-cta">
+            <LogoMark className={cn('size-7 transition-opacity duration-fast', !disabled && 'group-hover:opacity-0 group-focus-visible:opacity-0')} />
+            {!disabled && <Panel aria-hidden="true" className="absolute size-5 opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-visible:opacity-100" />}
           </span>
           {!railed && (
-            <span {...stylex.props(sh.brandText)}>
-              <span {...stylex.props(sh.brandName)}>{PRODUCT_NAME}</span>
-              <span {...stylex.props(sh.brandSub)}>{CAMPUS.short}</span>
+            <span className="flex min-w-0 flex-col">
+              <span className="text-body-lg leading-4.5 font-title whitespace-nowrap text-fg" style={{ letterSpacing: '-0.01em' }}>{PRODUCT_NAME}</span>
+              <span className="text-caption leading-4 whitespace-nowrap text-muted">{CAMPUS.short}</span>
             </span>
           )}
         </button>
@@ -207,10 +193,10 @@ function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled
 // tinggal logo, tidak pernah terpotong atau menimpa tombol. Nama tetap ada di aria-label.
 function PhoneBrand() {
   return (
-    <div {...stylex.props(sh.phoneBrandBox)}>
-      <a href="/" onClick={spa} aria-label={`${PRODUCT_NAME}, ke Ringkasan`} {...stylex.props(sh.phoneBrand, sh.colorsFast, sh.ring)}>
-        <LogoMark xstyle={sh.phoneLogo} />
-        <span {...stylex.props(sh.phoneBrandName)}>{PRODUCT_NAME}</span>
+    <div className="@container me-2 w-screen min-w-0 shrink grow-0">
+      <a href="/" onClick={spa} aria-label={`${PRODUCT_NAME}, ke Ringkasan`} className={cn('box-border inline-flex min-h-11 min-w-11 max-w-full items-center gap-2 rounded-ctl pr-1 pl-0 text-fg no-underline', COLORS, RING)}>
+        <LogoMark className="size-7 shrink-0 text-cta" />
+        <span className="nm-brand-name text-title font-title whitespace-nowrap">{PRODUCT_NAME}</span>
       </a>
     </div>
   )
@@ -225,19 +211,19 @@ function TopSearch({ onOpen }: { onOpen: () => void }) {
       aria-label={`Cari atau lompat (${SHORTCUT})`}
       title={`Cari halaman, perangkat, atau alarm (${SHORTCUT})`}
       onClick={onOpen}
-      {...stylex.props(sh.topSearch, sh.colorsFast, sh.ring)}
+      className={cn('flex h-9 coarse:min-h-11 w-104 max-w-full cursor-pointer items-center gap-2 rounded-pill border-0 bg-fill-tertiary pr-1 pl-3 text-body text-muted hover:text-fg', COLORS, RING)}
     >
-      <Search aria-hidden="true" {...stylex.props(sh.icon16)} />
-      <span {...stylex.props(sh.searchText)}>Cari halaman, perangkat, atau alarm</span>
+      <Search aria-hidden="true" className="size-4 shrink-0" />
+      <span className="flex-1 text-left whitespace-nowrap">Cari halaman, perangkat, atau alarm</span>
       <Kbd keys="mod+k" />
     </button>
   )
 }
 
 // Logo Campus NetMap "Cermin Kembar": segi enam dibelah dua, kiri padat (gedung nyata), kanan garis (kembaran digital). Bentuknya sama dengan public/favicon.svg.
-function LogoMark({ xstyle }: { xstyle?: stylex.StyleXStyles }) {
+function LogoMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 64 64" aria-hidden="true" {...stylex.props(xstyle)} fill="currentColor">
+    <svg viewBox="0 0 64 64" aria-hidden="true" className={className} fill="currentColor">
       <path d="M29.6 5.4L29.6 58.6L7.75 46L7.75 18Z" />
       <path fillRule="evenodd" d="M34.4 5.4L56.25 18L56.25 46L34.4 58.6ZM39.86 45.3L50.79 39L50.79 25L39.86 18.7Z" />
     </svg>
@@ -247,30 +233,11 @@ function LogoMark({ xstyle }: { xstyle?: stylex.StyleXStyles }) {
 // Akun di topbar kanan: avatar saja, tautan ke halaman Akun saya (profil, kata sandi, keluar) di dalam app.
 // H26: avatar membuka menu akun (Akun saya, Akses untuk admin, Tema, Keluar), juga jalan ke Akses dan Akun di ponsel (M1)
 const THEME_ORDER: ThemeMode[] = ['light', 'dark', 'system']
-const menu = stylex.create({
-  panel: { display: 'flex', flexDirection: 'column', gap: 2, padding: spacingVars['--spacing-1'] },
-  head: { display: 'flex', alignItems: 'center', gap: spacingVars['--spacing-2'], padding: spacingVars['--spacing-2'] },
-  who: { display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 },
-  name: { fontWeight: 'var(--font-weight-title)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: colorVars['--color-text-primary'] },
-  user: { fontSize: 'var(--text-caption)', lineHeight: 'var(--text-caption--line-height)', color: colorVars['--color-text-secondary'] },
-  item: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: spacingVars['--spacing-2'],
-    minHeight: { default: 32, '@media (pointer: coarse)': 44, [bp.maxLg]: 48 },
-    fontSize: { default: null, [bp.maxLg]: 'var(--text-body-lg)' },
-    lineHeight: { default: null, [bp.maxLg]: 'var(--text-body-lg--line-height)' },
-    paddingInline: spacingVars['--spacing-2'],
-    borderRadius: r.ctl,
-    color: colorVars['--color-text-primary'],
-    textDecoration: 'none',
-    backgroundColor: { default: null, ':hover': colorVars['--color-background-muted'] },
-    outlineColor: colorVars['--color-accent'],
-  },
-  ico: { width: { default: '1rem', [bp.maxLg]: '1.5rem' }, height: { default: '1rem', [bp.maxLg]: '1.5rem' }, flexShrink: 0 },
-  theme: { justifyContent: 'space-between', backgroundColor: 'transparent' },
-  rule: { borderWidth: 0, borderTopWidth: 1, borderTopStyle: 'solid', borderColor: colorVars['--color-border'], marginBlock: spacingVars['--spacing-1'], marginInline: 0 },
-})
+const RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta'
+const COLORS = 'transition-colors duration-fast ease-out'
+const MENU_ITEM = 'flex min-h-8 items-center gap-2 rounded-ctl px-2 text-fg no-underline outline-cta nm-hover-muted coarse:min-h-11 max-lg:min-h-12 max-lg:text-body-lg'
+const MENU_ICO = 'size-4 shrink-0 max-lg:size-6'
+const MENU_RULE = 'm-0 my-1 border-0 border-t border-hairline'
 
 // Menu akun (Dropdown R): popover tertambat (juga di ponsel), bukan menu, supaya baris tema bisa berupa tiga tombol ikon.
 function UserBlock() {
@@ -281,7 +248,7 @@ function UserBlock() {
   const roleLabel = role ? ROLE[role].label : ''
   const label = `Menu akun: ${name}${roleLabel ? ` (${roleLabel})` : ''}`
   const link = (href: string, text: string, icon: ReactNode) => (
-    <a href={href} {...stylex.props(menu.item)} onClick={(e) => { setOpen(false); onLinkClick(e) }}>{icon}{text}</a>
+    <a href={href} className={MENU_ITEM} onClick={(e) => { setOpen(false); onLinkClick(e) }}>{icon}{text}</a>
   )
   return (
     <Popover
@@ -294,29 +261,29 @@ function UserBlock() {
       hasCloseButton={false}
       // Isi hanya dirender saat terbuka: tautan di menu tertutup tidak boleh ikut ada di DOM
       content={open && (
-        <div {...stylex.props(menu.panel)}>
-          <div {...stylex.props(menu.head)}>
+        <div className="flex flex-col gap-0.5 p-1">
+          <div className="flex items-center gap-2 p-2">
             <Avatar name={name} seed={username || name} size="sm" />
-            <span {...stylex.props(menu.who)}>
-              <span {...stylex.props(menu.name)}>{name}</span>
-              {username && <span {...stylex.props(menu.user)}>@{username}</span>}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate font-title text-fg">{name}</span>
+              {username && <span className="text-caption text-muted">@{username}</span>}
             </span>
             {roleLabel && <Badge label={roleLabel} />}
           </div>
-          <hr {...stylex.props(menu.rule)} />
-          {link('/akun', 'Akun saya', <UserRound aria-hidden="true" {...stylex.props(menu.ico)} />)}
-          {role === 'admin' && link('/akses', 'Akses', <Users aria-hidden="true" {...stylex.props(menu.ico)} />)}
-          <div {...stylex.props(menu.item, menu.theme)}>
+          <hr className={MENU_RULE} />
+          {link('/akun', 'Akun saya', <UserRound aria-hidden="true" className={MENU_ICO} />)}
+          {role === 'admin' && link('/akses', 'Akses', <Users aria-hidden="true" className={MENU_ICO} />)}
+          <div className={cn(MENU_ITEM, 'justify-between bg-transparent')}>
             <span>Tema</span>
             <SegmentedControl label="Tema" value={mode} onChange={(m) => setMode(m as ThemeMode)} size="sm">
               {THEME_ORDER.map((m) => {
                 const I = THEME_ICON[m]
-                return <SegmentedControlItem key={m} value={m} label={THEME_NAME[m]} isLabelHidden icon={<I aria-hidden="true" {...stylex.props(sh.sz16)} />} />
+                return <SegmentedControlItem key={m} value={m} label={THEME_NAME[m]} isLabelHidden icon={<I aria-hidden="true" className="size-4" />} />
               })}
             </SegmentedControl>
           </div>
-          <hr {...stylex.props(menu.rule)} />
-          <a href="/logout" {...stylex.props(menu.item)}><LogOut aria-hidden="true" {...stylex.props(menu.ico)} />Keluar</a>
+          <hr className={MENU_RULE} />
+          <a href="/logout" className={MENU_ITEM}><LogOut aria-hidden="true" className={MENU_ICO} />Keluar</a>
         </div>
       )}
     >
@@ -325,7 +292,7 @@ function UserBlock() {
         type="button"
         aria-label={label}
         title={label}
-        {...stylex.props(sh.avatarBtn, sh.colorsFast, sh.ring, sh.avatarOff)}
+        className={cn('nm-hit inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-pill border-0 bg-transparent p-0 hover:bg-surface coarse:mx-1 max-lg:mx-0 max-lg:size-11', COLORS, RING)}
       >
         <Avatar name={name} seed={username || name} size="sm" />
       </button>
@@ -420,7 +387,7 @@ function StatusPill() {
   if (conn.key === 'demo' || (pending && !lastLabel)) return null
 
   return (
-    <div ref={wrapRef} data-pill {...stylex.props(sh.rel)}>
+    <div ref={wrapRef} data-pill className="relative">
       <button
         // native: pemicu popover status, jangkarnya triggerRef untuk fokus
         ref={triggerRef}
@@ -430,14 +397,14 @@ function StatusPill() {
         aria-label={`Status koneksi: ${label}. Klik untuk rincian`}
         title={`Status: ${label}`}
         onClick={() => setOpen((v) => !v)}
-        {...stylex.props(t.caption, sh.pill, sh.colorsFast, sh.ring, tone === 'error' && sh.pillErr)}
+        className={cn('inline-flex h-8 coarse:min-h-11 cursor-pointer items-center gap-2 rounded-ctl border-0 bg-transparent px-2 text-caption whitespace-nowrap max-lg:h-11 max-lg:min-h-11 max-lg:min-w-11 max-sm:justify-center', tone === 'error' ? 'text-error-fill hover:text-fg' : 'text-muted hover:text-fg', COLORS, RING)}
       >
-        <span {...stylex.props(sh.inlineFlex, pending && sh.hidden)}><StatusDot variant={tone} label={label} /></span>
+        <span className={cn('inline-flex', pending && 'invisible')}><StatusDot variant={tone} label={label} /></span>
         {/* Selama sumber belum diketahui, lebar dicadangkan untuk label kunjungan terakhir (::after tanpa teks DOM), jadi topbar tidak bergeser dan tidak ada celah sesudahnya */}
-        <span {...stylex.props(sh.rsv)} style={{ '--rsv-label': JSON.stringify(pending ? lastLabel : label) } as CSSProperties}>
-          <span {...stylex.props(sh.cell, sh.hideSm, pending && sh.hidden)}>{label}</span>
+        <span className="nm-rsv" style={{ '--rsv-label': JSON.stringify(pending ? lastLabel : label) } as CSSProperties}>
+          <span className={cn('col-start-1 row-start-1 max-sm:hidden', pending && 'invisible')}>{label}</span>
           {/* M6: di ponsel titik tetap diberi teks pendek (Live, Offline), bukan titik saja */}
-          <span aria-hidden="true" {...stylex.props(sh.cell, sh.showSmOnly, pending && sh.hidden)}>{conn.short}</span>
+          <span aria-hidden="true" className={cn('col-start-1 row-start-1 sm:hidden', pending && 'invisible')}>{conn.short}</span>
         </span>
       </button>
 
@@ -445,28 +412,29 @@ function StatusPill() {
         <div
           role="dialog"
           aria-label="Rincian status koneksi"
-          {...stylex.props(u.pop, t.body, sh.pop)}
+          className="pop absolute top-full right-0 z-popover mt-2 w-72 rounded-tile border border-hairline bg-bg p-4 text-body text-fg shadow-float"
+          style={{ maxWidth: 'calc(100vw - 24px)' }}
         >
-          <div {...stylex.props(sh.popHead, u.ruleB)}>
-            <span {...stylex.props(fw.title, sh.fg)}>Status koneksi</span>
+          <div className="rule-b mb-3 flex items-center justify-between gap-2 pb-2">
+            <span className="font-title text-fg">Status koneksi</span>
             <Badge variant={tone} label={label} />
           </div>
-          <p {...stylex.props(t.caption, sh.desc)}>{conn.description}</p>
-          <dl {...stylex.props(t.caption, sh.dl)}>
-            <div {...stylex.props(sh.dlRow)}>
-              <dt {...stylex.props(sh.dt)}>Status perangkat</dt>
-              <dd {...stylex.props(sh.dd, sh.fg)}>{liveDetail}</dd>
+          <p className="mb-3 text-caption text-muted">{conn.description}</p>
+          <dl className="flex flex-col gap-2 text-caption">
+            <div className="flex items-start justify-between gap-3">
+              <dt className="shrink-0 text-muted">Status perangkat</dt>
+              <dd className="min-w-0 text-right text-fg">{liveDetail}</dd>
             </div>
-            <div {...stylex.props(sh.dlRow)}>
-              <dt {...stylex.props(sh.dt)}>Metrik</dt>
-              <dd {...stylex.props(sh.dd, sh.tab, metricsErr ? sh.err : sh.fg)}>{metricsDetail}</dd>
+            <div className="flex items-start justify-between gap-3">
+              <dt className="shrink-0 text-muted">Metrik</dt>
+              <dd className={cn('min-w-0 text-right tabular-nums', metricsErr ? 'text-error-fill' : 'text-fg')}>{metricsDetail}</dd>
             </div>
-            <div {...stylex.props(sh.dlRow)}>
-              <dt {...stylex.props(sh.dt)}>Sinkronisasi tim</dt>
-              <dd {...stylex.props(sh.dd, collabStatus === 'offline' ? sh.err : sh.fg)}>{collabDetail}</dd>
+            <div className="flex items-start justify-between gap-3">
+              <dt className="shrink-0 text-muted">Sinkronisasi tim</dt>
+              <dd className={cn('min-w-0 text-right', collabStatus === 'offline' ? 'text-error-fill' : 'text-fg')}>{collabDetail}</dd>
             </div>
           </dl>
-          <div {...stylex.props(sh.popFoot, u.ruleT)}>
+          <div className="rule-t mt-3 pt-3">
             <Button
               label="Muat ulang sekarang"
               variant="secondary"
@@ -494,8 +462,8 @@ function ThemeToggle() {
   const I = dark ? Sun : Moon
   return (
     <Tooltip content={label}>
-      <span {...stylex.props(sh.circle)}>
-        <IconButton label={label} variant="ghost" size="md" icon={<I aria-hidden="true" {...stylex.props(sh.sz18)} />} onClick={() => setMode(dark ? 'light' : 'dark')} />
+      <span className="inline-flex overflow-hidden rounded-pill">
+        <IconButton label={label} variant="ghost" size="md" icon={<I aria-hidden="true" className="size-5" />} onClick={() => setMode(dark ? 'light' : 'dark')} />
       </span>
     </Tooltip>
   )
@@ -625,29 +593,26 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   return (
     <>
       {/* Navbar bawah dalam alur normal: AppShell mengisi sisa tinggi, bukan 100dvh penuh */}
-      <div {...stylex.props(sh.root)}>
-        <div {...stylex.props(sh.rootFill)}>
+      <div className="flex h-dvh flex-col">
+        <div className="min-h-0 flex-1">
           <AppShell
-            height="fill"
-            style={{ height: '100%' }}
-            contentPadding={0}
-            mobileNav={{ breakpoint: 'lg', hasToggle: false }}
+            mobile={phone}
             topNav={(
               <TopNav
                 label="Navigasi utama"
-                xstyle={sh.topBar}
+                mobile={phone}
                 // Vibrancy hanya di ponsel (isi bergulir di bawah bilah); desktop pekat supaya bilah atas = sidebar (satu warna chrome)
-                className={phone ? 'nm-material' : undefined}
+                className={phone ? 'nm-material' : 'bg-bar'}
                 style={phone ? { height: 'calc(56px + env(safe-area-inset-top))', minHeight: 'calc(56px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 0, paddingInline: tiny ? 12 : 16 } : { padding: 0, paddingInlineEnd: 16 }}
                 heading={phone
                   ? <PhoneBrand />
                   : <BrandToggle railed={railed} disabled={editing} onToggle={toggleRail} />}
                 centerContent={phone ? undefined : <TopSearch onOpen={openPalette} />}
                 startContent={(
-                  <div {...stylex.props(sh.crumbRow)}>
+                  <div className="flex min-w-0 items-center gap-2" style={phone ? undefined : { paddingInlineStart: 'calc(var(--split-x) - 1rem)' }}>
                     {/* Revisi: judul halaman (breadcrumb) di samping logo mulai lg; di bawahnya judul lewat heading */}
-                    <div {...stylex.props(sh.crumbs, fw.title)}>
-                      <Breadcrumbs label="Breadcrumb" separator={<ChevronRight aria-hidden="true" {...stylex.props(sh.icon16, sh.subtle)} />}>
+                    <div className="hidden min-w-0 font-title lg:block">
+                      <Breadcrumbs label="Breadcrumb" separator={<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-subtle" />}>
                         {normalizedCrumbs.map((c, i) => (
                           <BreadcrumbItem
                             key={i}
@@ -663,7 +628,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                   </div>
                 )}
                 endContent={(
-                  <div {...stylex.props(sh.end)}>
+                  <div className="flex shrink-0 items-center gap-2">
                     {/* Desktop: cari di tengah topbar. Ponsel: tetap seperti sebelumnya */}
                     {phone && (
                       <button
@@ -672,18 +637,18 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                         aria-label={`Cari cepat (${SHORTCUT})`}
                         title={`Cari perangkat, gedung, halaman (${SHORTCUT})`}
                         onClick={openPalette}
-                        {...stylex.props(sh.phoneSearch, sh.colorsFast, sh.ring)}
+                        className={cn('inline-flex h-8 coarse:min-h-11 cursor-pointer items-center gap-2 rounded-pill border-0 bg-fill-tertiary px-2 text-body text-muted hover:text-fg max-lg:h-11 max-lg:min-h-11 max-lg:min-w-11 max-md:w-11 max-md:justify-center max-md:bg-transparent max-md:px-0 max-md:active:bg-fill-tertiary', COLORS, RING)}
                       >
-                        <Search aria-hidden="true" {...stylex.props(sh.sz18)} />
-                        <span {...stylex.props(sh.hideTouch)}>Cari atau tekan</span>
-                        <span {...stylex.props(sh.hideTouch)}><Kbd keys="mod+k" /></span>
+                        <Search aria-hidden="true" className="size-5" />
+                        <span className="coarse:hidden">Cari atau tekan</span>
+                        <span className="coarse:hidden"><Kbd keys="mod+k" /></span>
                       </button>
                     )}
                     {/* Status koneksi di bilah atas (desktop dan ponsel): tidak pernah menggeser judul halaman saat muncul */}
                     <StatusPill />
                     {/* Ponsel: slot actions halaman tetap terpasang tapi tersembunyi; di desktop slot ada di baris atas konten */}
-                    {phone && <span ref={setActionsEl} {...stylex.props(sh.none)} />}
-                    <span ref={setMobileActionsEl} {...stylex.props(sh.mobActions)} />
+                    {phone && <span ref={setActionsEl} className="hidden" />}
+                    <span ref={setMobileActionsEl} className="flex items-center gap-2 empty:hidden lg:hidden" />
                     {/* Desktop: kanan atas hanya tombol tema lalu avatar; ruang di kirinya sengaja kosong */}
                     {/* Alarm kritis: kapsul status di bilah atas, popover non-modal; tidak menggeser atau menutupi isi */}
                     <CriticalAlarm />
@@ -696,9 +661,9 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             )}
             sideNav={(
               <SideNav
-                style={{ width: railed ? SIDE_RAIL : SIDE_OPEN }}
-                xstyle={sh.sideBar}
-                collapsible={{ isCollapsed: railed, onCollapsedChange: (v) => { if (!editing) setCollapsed(v) }, hasButton: false }}
+                width={railed ? SIDE_RAIL : SIDE_OPEN}
+                className="bg-bar"
+                collapsible={{ isCollapsed: railed }}
               >
                 <NavSections />
               </SideNav>
@@ -706,16 +671,16 @@ export function ShellFrame({ children }: { children: ReactNode }) {
           >
             {/* Peta penuh: isi mengisi area main tanpa padding; halaman lain memakai padding standar */}
             {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
-            <div ref={slot} data-vt-page {...stylex.props(sh.slot, sub && sh.slotSub, fillTop && sh.slotFill, bleed ? sh.slotBleed : sh.slotPad)}>
+            <div ref={slot} data-vt-page className={cn('min-h-0 min-w-0', sub && 'max-lg:flex max-lg:flex-col', fillTop && 'flex flex-col', bleed ? 'h-full print:h-auto print:p-0' : 'px-split pt-4 pb-12 sm:pt-6 lg:pb-8 print:h-auto print:p-0')}>
               {/* Revisi desktop: baris atas konten memegang status Live dan aksi halaman (dulu di topbar) */}
               {!phone && (
-                <div data-toprow {...stylex.props(sh.topRow, bleed ? sh.topRowBleed : sh.topRowGap)}>
-                  <span {...stylex.props(sh.grow)} />
-                  <span ref={setActionsEl} data-actions {...stylex.props(sh.actions)} />
+                <div data-toprow className={cn('flex min-h-10 flex-wrap items-center gap-2 print:hidden', bleed ? 'shrink-0 border-b border-hairline bg-bar px-split py-1' : 'mb-4')}>
+                  <span className="grow" />
+                  <span ref={setActionsEl} data-actions className="flex flex-wrap items-center gap-2 empty:hidden" />
                 </div>
               )}
               {/* Pembungkus flex: di ponsel saat ada sub-menu; di desktop untuk halaman penuh supaya peta mengisi sisa tinggi di bawah baris atas */}
-              <FrameCtx.Provider value={frame}>{fillTop ? <div {...stylex.props(sh.fillWrap)}>{children}</div> : sub ? <div {...stylex.props(sh.subWrap)}>{children}</div> : children}</FrameCtx.Provider>
+              <FrameCtx.Provider value={frame}>{fillTop ? <div className="relative min-h-0 flex-1">{children}</div> : sub ? <div className="min-h-0 flex-1 lg:contents">{children}</div> : children}</FrameCtx.Provider>
             </div>
           </AppShell>
         </div>
@@ -726,144 +691,3 @@ export function ShellFrame({ children }: { children: ReactNode }) {
     </>
   )
 }
-
-// Fokus papan ketik seragam: cincin 2px aksen, jarak 2px
-const ringKeys = { outlineStyle: { default: null, ':focus-visible': 'solid' }, outlineWidth: { default: null, ':focus-visible': 2 }, outlineColor: { default: null, ':focus-visible': c.accent }, outlineOffset: { default: null, ':focus-visible': 2 } } as const
-
-const sh = stylex.create({
-  ring: ringKeys,
-  colorsFast: { transitionProperty: 'color, background-color, border-color, outline-color, text-decoration-color, fill, stroke', transitionDuration: motion.fast, transitionTimingFunction: motion.ease },
-  rel: { position: 'relative' },
-  inlineFlex: { display: 'inline-flex' },
-  hidden: { visibility: 'hidden' },
-  none: { display: 'none' },
-  fg: { color: c.fg },
-  muted: { color: c.muted },
-  subtle: { color: c.subtle },
-  err: { color: c.error },
-  tab: { fontVariantNumeric: 'tabular-nums' },
-  grow: { flex: 1 },
-  sz16: { width: '1rem', height: '1rem' },
-  // Ikon navigasi/kontrol bilah: 20 px (inline 16)
-  sz18: { width: '1.25rem', height: '1.25rem' },
-  accent: { color: c.accent },
-  // Tombol ikon bundar 32 px (44 px di layar sentuh): tema, lonceng, cari ponsel
-  circle: { display: 'inline-flex', borderRadius: r.pill, overflow: 'hidden' },
-  // Bilah atas: pekat dengan garis rambut bawah; sidebar: permukaan pekat dengan garis rambut kanan
-  topBar: { backgroundColor: mat.barBg, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: mat.hairline },
-  sideBar: { backgroundColor: mat.barBg, borderRightWidth: 1, borderRightStyle: 'solid', borderRightColor: mat.hairline },
-  // Jumlah alarm: kapsul merah kecil, angka tabular
-  capsule: { display: 'inline-grid', placeItems: 'center', minWidth: 18, height: 18, boxSizing: 'border-box', paddingInline: 5, borderRadius: r.pill, backgroundColor: c.errorFill, color: c.onFill, fontSize: 'var(--text-micro)', lineHeight: '18px', fontWeight: 'var(--font-weight-title)', fontVariantNumeric: 'tabular-nums' },
-  icon16: { width: '1rem', height: '1rem', flexShrink: 0 },
-  hideSm: { display: { default: null, [bp.maxSm]: 'none' } },
-  // Petunjuk papan ketik: tidak di ponsel/tablet sentuh (tanpa papan ketik)
-  hideTouch: { display: { default: null, [bp.maxMd]: 'none', [bp.coarse]: 'none' } },
-  // Judul halaman ponsel: membungkus, tidak dipotong; sejajar talang konten
-  // Lebar dasar 10rem (container tak punya lebar isi); mengecil mengikuti ruang sisa di kiri tombol kanan
-  // Lebar 100vw (bukan 0%): pembungkus heading TopNav selebar isinya, container berisi-penuh akan jatuh ke 0 px dan nama selalu tersembunyi; ia menyusut ke ruang sisa kiri tombol kanan
-  phoneBrandBox: { width: '100vw', flex: '0 1 auto', minWidth: 0, marginInlineEnd: '0.5rem', containerType: 'inline-size' },
-  phoneBrand: { display: 'inline-flex', alignItems: 'center', gap: '0.5rem', boxSizing: 'border-box', minHeight: '2.75rem', minWidth: '2.75rem', maxWidth: '100%', borderRadius: r.ctl, paddingInlineStart: 0, paddingInlineEnd: '0.25rem', textDecoration: 'none', color: c.fg },
-  phoneLogo: { width: '1.75rem', height: '1.75rem', flexShrink: 0, color: c.accent },
-  phoneBrandName: { fontSize: 'var(--text-title)', lineHeight: 'var(--text-title--line-height)', fontWeight: 'var(--font-weight-title)', letterSpacing: '-0.01em', whiteSpace: 'nowrap', display: { default: null, '@container (width < 11rem)': 'none' } },
-  showSmOnly: { display: { default: null, [bp.sm]: 'none' } },
-  railBadge: { position: 'absolute', top: '-0.375rem', left: '0.75rem', boxShadow: '0 0 0 2px var(--color-bg)', minWidth: '1rem', borderRadius: r.pill, backgroundColor: c.errorFill, paddingInline: '0.25rem', textAlign: 'center', lineHeight: '1rem', color: c.onFill, fontVariantNumeric: 'tabular-nums' },
-  count: { color: c.muted, fontVariantNumeric: 'tabular-nums' },
-  brandBar: { boxSizing: 'border-box', display: 'flex', height: '3.25rem', flexShrink: 0, alignItems: 'center', paddingInline: '0.5rem' },
-  brandBtn: { display: 'inline-flex', minWidth: 0, cursor: { default: 'pointer', ':disabled': 'default' }, alignItems: 'center', gap: '0.5rem', borderRadius: r.ctl, textAlign: 'left' },
-  brandHover: { backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: mat.fieldFill } } },
-  brandName: { fontSize: 'var(--text-body-lg)', lineHeight: '18px', fontWeight: 'var(--font-weight-title)', letterSpacing: '-0.01em', color: c.fg, whiteSpace: 'nowrap' },
-  brandSub: { fontSize: 'var(--text-caption)', lineHeight: '16px', color: c.muted, whiteSpace: 'nowrap' },
-  brandDisabled: {},
-  brandRail: { width: '2.5rem', height: '2.5rem', justifyContent: 'center' },
-  brandOpen: { padding: '0.25rem', paddingRight: '0.5rem' },
-  logoBox: { position: 'relative', display: 'inline-flex', width: '1.75rem', height: '1.75rem', flexShrink: 0, alignItems: 'center', justifyContent: 'center', color: c.accent },
-  logo: { width: '1.75rem', height: '1.75rem', transitionProperty: 'opacity', transitionDuration: motion.fast },
-  logoHide: { opacity: { default: null, [stylex.when.ancestor(':hover', brandMarker)]: { default: null, [bp.hover]: 0 }, [stylex.when.ancestor(':focus-visible', brandMarker)]: 0 } },
-  panelIcon: { position: 'absolute', width: '1.25rem', height: '1.25rem', opacity: { default: 0, [stylex.when.ancestor(':hover', brandMarker)]: { default: 0, [bp.hover]: 1 }, [stylex.when.ancestor(':focus-visible', brandMarker)]: 1 }, transitionProperty: 'opacity', transitionDuration: motion.fast },
-  brandText: { display: 'flex', minWidth: 0, flexDirection: 'column' },
-  // Kolom cari gaya iOS: isian abu lembut tanpa bingkai, sudut 10 px
-  topSearch: {
-    display: 'flex',
-    height: '2.25rem',
-    width: '26rem',
-    maxWidth: '100%',
-    cursor: 'pointer',
-    alignItems: 'center',
-    gap: '0.5rem',
-    borderRadius: r.pill,
-    borderWidth: 0,
-    backgroundColor: mat.fieldFill,
-    paddingRight: '0.25rem',
-    paddingLeft: '0.75rem',
-    fontSize: 'var(--text-body)',
-    color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
-  },
-  // Placeholder utuh satu baris (tanpa potong kata); kolom 26rem cukup untuk teks dan Kbd
-  searchText: { flex: 1, textAlign: 'left', whiteSpace: 'nowrap' },
-  // Ponsel: lingkaran ikon seperti lonceng dan avatar; tablet (md+): kolom cari gaya iOS
-  phoneSearch: {
-    display: 'inline-flex',
-    height: { default: '2rem', [bp.maxLg]: '2.75rem' },
-    minHeight: { default: null, [bp.maxLg]: '2.75rem' },
-    minWidth: { default: null, [bp.maxLg]: '2.75rem' },
-    width: { default: null, [bp.maxMd]: '2.75rem' },
-    cursor: 'pointer',
-    alignItems: 'center',
-    justifyContent: { default: null, [bp.maxMd]: 'center' },
-    gap: '0.5rem',
-    borderRadius: { default: r.pill, [bp.maxMd]: r.pill },
-    borderWidth: 0,
-    fontSize: 'var(--text-body)',
-    backgroundColor: { default: mat.fieldFill, [bp.maxMd]: { default: 'transparent', ':active': mat.fieldFill } },
-    paddingRight: { default: '0.5rem', [bp.maxMd]: 0 },
-    paddingLeft: { default: '0.5rem', [bp.maxMd]: 0 },
-    color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
-  },
-  // 32 px terlihat (cincin aktif pas di avatar); di layar sentuh area ketuk 44 px lewat ::after
-  avatarBtn: { position: 'relative', display: 'inline-flex', width: { default: '2rem', [bp.maxLg]: '2.75rem' }, height: { default: '2rem', [bp.maxLg]: '2.75rem' }, flexShrink: 0, cursor: 'pointer', alignItems: 'center', justifyContent: 'center', borderRadius: r.pill, marginInline: { default: null, [bp.coarse]: '0.25rem', [bp.maxLg]: 0 }, '::after': { content: '""', position: 'absolute', inset: { default: 0, [bp.coarse]: '-0.25rem', [bp.maxLg]: 0 } } },
-  avatarOff: { backgroundColor: { default: null, ':hover': { default: null, [bp.hover]: c.surface } } },
-  pill: {
-    display: 'inline-flex',
-    height: { default: '2rem', [bp.maxLg]: '2.75rem' },
-    minHeight: { default: null, [bp.maxLg]: '2.75rem' },
-    minWidth: { default: null, [bp.maxLg]: '2.75rem' },
-    cursor: 'pointer',
-    alignItems: 'center',
-    justifyContent: { default: null, [bp.maxSm]: 'center' },
-    gap: '0.5rem',
-    borderRadius: r.ctl,
-    paddingInline: '0.5rem',
-    whiteSpace: 'nowrap',
-    color: { default: c.muted, ':hover': { default: null, [bp.hover]: c.fg } },
-  },
-  pillErr: { color: { default: c.error, ':hover': { default: null, [bp.hover]: c.fg } } },
-  rsv: { display: 'grid', '::after': { content: 'var(--rsv-label)', visibility: 'hidden', gridColumnStart: 1, gridRowStart: 1, display: { default: null, [bp.maxSm]: 'none' } } },
-  cell: { gridColumnStart: 1, gridRowStart: 1 },
-  pop: { position: 'absolute', top: '100%', right: 0, zIndex: 40, marginTop: '0.5rem', width: '18rem', maxWidth: 'calc(100vw - 24px)', borderRadius: r.tile, borderWidth: 1, borderStyle: 'solid', borderColor: c.border, backgroundColor: c.bg, padding: '1rem', color: c.fg, boxShadow: `0 0 transparent, 0 0 transparent, 0 0 transparent, 0 0 transparent, ${r.float}` },
-  popHead: { marginBottom: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', paddingBottom: '0.5rem' },
-  desc: { marginBottom: '0.75rem', color: c.muted },
-  dl: { display: 'flex', flexDirection: 'column', gap: '0.5rem' },
-  dlRow: { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.75rem' },
-  dt: { flexShrink: 0, color: c.muted },
-  dd: { minWidth: 0, textAlign: 'right' },
-  popFoot: { marginTop: '0.75rem', paddingTop: '0.75rem' },
-  root: { display: 'flex', height: '100dvh', flexDirection: 'column' },
-  rootFill: { minHeight: 0, flex: 1 },
-  // Judul halaman segaris dengan h1 isi: tepi sidebar + talang konten (--split-x)
-  crumbRow: { display: 'flex', minWidth: 0, alignItems: 'center', gap: '0.5rem', paddingInlineStart: { default: null, [bp.lg]: 'calc(var(--split-x) - 1rem)' } },
-  crumbs: { display: { default: 'none', [bp.lg]: 'block' }, minWidth: 0 },
-  end: { display: 'flex', flexShrink: 0, alignItems: 'center', gap: '0.5rem' },
-  mobActions: { display: { default: 'flex', ':empty': 'none', [bp.lg]: 'none' }, alignItems: 'center', gap: '0.5rem' },
-  slot: { minHeight: 0, minWidth: 0 },
-  slotSub: { display: { default: null, [bp.maxLg]: 'flex' }, flexDirection: { default: null, [bp.maxLg]: 'column' } },
-  slotFill: { display: 'flex', flexDirection: 'column' },
-  slotBleed: { height: { default: '100%', [bp.print]: 'auto' }, paddingInline: { default: null, [bp.print]: 0 }, paddingTop: { default: null, [bp.print]: 0 }, paddingBottom: { default: null, [bp.print]: 0 } },
-  slotPad: { height: { default: null, [bp.print]: 'auto' }, paddingInline: { default: 'var(--split-x)', [bp.print]: 0 }, paddingTop: { default: '1rem', [bp.sm]: '1.5rem', [bp.print]: 0 }, paddingBottom: { default: '3rem', [bp.lg]: '2rem', [bp.print]: 0 } },
-  topRow: { display: { default: 'flex', [bp.print]: 'none' }, minHeight: '2.5rem', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
-  // Bilah alat halaman penuh (twin): warna chrome + garis rambut, menyatu dengan bilah atas, bukan pita hitam
-  topRowBleed: { flexShrink: 0, backgroundColor: mat.barBg, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: mat.hairline, paddingInline: 'var(--split-x)', paddingBlock: '0.25rem' },
-  topRowGap: { marginBottom: '1rem' },
-  actions: { display: { default: 'flex', ':empty': 'none' }, flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
-  fillWrap: { position: 'relative', minHeight: 0, flex: 1 },
-  subWrap: { minHeight: 0, flex: 1, display: { default: null, [bp.lg]: 'contents' } },
-})

@@ -131,7 +131,7 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
       expect(src, f).not.toContain('variant="plain"')
     }
     const panel = readFileSync(new URL('../src/components/Panel.tsx', import.meta.url), 'utf8')
-    expect(panel).toContain("from '@astryxdesign/core/Card'")
+    expect(panel).toMatch(/import \{[^}]*\bCard\b[^}]*\} from '\.\.\/ui'/)
   })
 
   it('kartu di halaman showcase memakai Panel (Card Astryx berjudul) atau Card Astryx tanpa variant plain', () => {
