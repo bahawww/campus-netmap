@@ -1,8 +1,8 @@
 import '../maplibreWorker' // harus sebelum peta dibuat; sengaja di sini agar maplibre tidak ikut entry
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Map, { Layer, Marker, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
-import { ArrowLeft, ArrowRight, ChevronRight, House, Minus, Pause, Plus, Play, Wrench, X } from '../icons'
+import { ArrowLeft, ArrowRight, ChevronRight, Crosshair, House, Minus, Pause, Plus, Play, Wrench, X } from '../icons'
 import { MercatorCoordinate, type ExpressionSpecification, type FilterSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './mapPhone.css'
@@ -1392,33 +1392,43 @@ export default function MapView({
     {!preview && !chromeHidden && <>
     {viewDesk && (
       <div className="absolute right-4 bottom-4 z-2 flex items-end gap-2">
-        {/* native: tombol kontrol peta (ukuran 36/44 dan permukaan sendiri), bukan tombol aksi form */}
-        <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className={cn(STACK_BTN, 'size-9 rounded-tile border border-hairline bg-surface')} onClick={goNorth}>
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
-            <path d="M12 3 15 12H9Z" fill={pal.sig.down} />
-            <path d="M12 21 9 12h6Z" fill="currentColor" opacity="0.35" />
-          </svg>
-        </button>
-        {can3d && (
-          <div role="group" aria-label="Mode tampilan peta" className="flex overflow-hidden rounded-tile border border-hairline bg-surface">
-            <button type="button" aria-pressed={!is3d} aria-label="Tampilan 2D" title="Tampilan 2D" className={cn(STACK_BTN, 'h-9 w-11 text-caption font-title', !is3d && 'bg-ink text-on-ink hover:bg-ink')} onClick={() => { if (is3d) toggle3d() }}>2D</button>
-            <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title="Tampilan gedung 3D" className={cn(STACK_BTN, 'h-9 w-11 border-l border-hairline text-caption font-title', is3d && 'bg-ink text-on-ink hover:bg-ink')} onClick={() => { if (!is3d) toggle3d() }}>3D</button>
-          </div>
+        {/* Kompas hanya muncul bila peta diputar (hi-fi tanpa kompas saat utara di atas) */}
+        {Math.round(bearing) % 360 !== 0 && (
+          // native: tombol kontrol peta (ukuran 36/44 dan permukaan sendiri), bukan tombol aksi form
+          <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className={cn(STACK_BTN, 'size-9 rounded-tile border border-hairline bg-surface')} onClick={goNorth}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
+              <path d="M12 3 15 12H9Z" fill={pal.sig.down} />
+              <path d="M12 21 9 12h6Z" fill="currentColor" opacity="0.35" />
+            </svg>
+          </button>
         )}
-        <div role="group" aria-label="Kontrol kamera" className="flex flex-col overflow-hidden rounded-tile border border-hairline bg-surface">
+        {/* Tumpukan kamera (hi-fi): perbesar, perkecil, pusatkan; sel 44x36, garis rambut antar sel */}
+        <div role="group" aria-label="Kontrol kamera" className="flex flex-col overflow-hidden rounded-tile border border-hairline bg-surface text-muted">
           <button type="button" aria-label="Perbesar" title="Perbesar" className={cn(STACK_BTN, 'h-9 w-11')} onClick={() => zoomBy(1)}>
             <Plus aria-hidden="true" size={16} className="shrink-0" />
           </button>
           <button type="button" aria-label="Perkecil" title="Perkecil" className={cn(STACK_BTN, 'h-9 w-11 border-t border-hairline')} onClick={() => zoomBy(-1)}>
             <Minus aria-hidden="true" size={16} className="shrink-0" />
           </button>
-          <button type="button" aria-label="Kembali ke kampus Polines" title="Kembali ke kampus" className={cn(STACK_BTN, 'h-9 w-11 border-t border-hairline')} onClick={goHome}>
-            <House aria-hidden="true" size={16} className="shrink-0" />
+          <button type="button" aria-label="Kembali ke kampus Polines" title="Pusatkan ke kampus" className={cn(STACK_BTN, 'h-9 w-11 border-t border-hairline')} onClick={goHome}>
+            <Crosshair aria-hidden="true" size={16} className="shrink-0" />
           </button>
         </div>
+        {/* Mode 2D/3D: tumpukan tegak terpisah, mode aktif bertinta (hi-fi) */}
+        {can3d && (
+          <div role="group" aria-label="Mode tampilan peta" className="flex flex-col overflow-hidden rounded-tile border border-hairline bg-surface">
+            <button type="button" aria-pressed={!is3d} aria-label="Tampilan 2D" title="Tampilan 2D" className={cn(STACK_BTN, 'h-9 w-11 text-caption font-title', !is3d && 'bg-ink text-on-ink hover:bg-ink')} onClick={() => { if (is3d) toggle3d() }}>2D</button>
+            <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title="Tampilan gedung 3D" className={cn(STACK_BTN, 'h-9 w-11 border-t border-hairline text-caption font-title', is3d && 'bg-ink text-on-ink hover:bg-ink')} onClick={() => { if (!is3d) toggle3d() }}>3D</button>
+          </div>
+        )}
       </div>
     )}
-    {viewDesk && <MapLegend pal={pal} links={showLinks} />}
+    {viewDesk && (
+      <div className="pointer-events-none absolute bottom-4 left-4 z-2 flex items-center gap-2">
+        <MapLegend pal={pal} links={showLinks} />
+        {mapLoaded && <MapScale mapRef={mapRef} />}
+      </div>
+    )}
     {/* Kontrol kamera mode edit: satu grup padat (rumah + kompas) dan tombol 3D terpisah di bawahnya, gaya Apple Maps */}
     {!hosted && !viewDesk && <div role="group" aria-label="Kontrol kamera" style={ctlAt(0)} className={cn('nm-material', FLOAT, 'absolute z-2 flex items-center overflow-hidden p-0', mobileEdit ? 'top-19 right-auto left-3 flex-row' : cn('flex-col right-3 phone:right-4', focusOn ? 'top-9 phone:top-auto' : 'top-3 phone:top-auto', can3d ? 'phone:bottom-17' : 'phone:bottom-4'))}>
       {/* native: tombol bulat kontrol peta (ukuran dan permukaan sendiri), bukan tombol aksi form */}
@@ -1798,18 +1808,45 @@ export default function MapView({
 // Sel tumpukan kontrol peta mode lihat (44x36, garis rambut antar sel)
 const STACK_BTN = 'grid place-items-center p-0 border-0 cursor-pointer text-fg bg-transparent transition-colors duration-fast ease-out hover:bg-background-muted focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-3'
 
-// Legenda peta (kiri bawah): status perangkat dan jenis kabel. Warna diambil dari palet peta yang sama dengan lapisan.
+// Legenda peta (kiri bawah, hi-fi): status Normal/Peringatan/Mati, pemisah, jenis kabel. Warna dari palet peta yang sama dengan lapisan.
 function MapLegend({ pal, links }: { pal: typeof MAP.light; links: boolean }) {
   return (
-    <div role="group" aria-label="Legenda peta" className="pointer-events-none absolute bottom-4 left-4 z-2 flex h-8 items-center gap-3 rounded-pill border border-hairline bg-surface px-3 text-caption text-muted">
+    <div role="group" aria-label="Legenda peta" className="flex h-8 items-center gap-3 rounded-pill border border-hairline bg-surface px-3 text-caption text-fg">
       <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-full" style={{ background: pal.sig.normal }} />Normal</span>
+      <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-full" style={{ background: pal.sig.warn }} />Peringatan</span>
       <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-full" style={{ background: pal.sig.down }} />Mati</span>
       {links && <>
+        <span aria-hidden="true" className="h-4 w-px bg-border" />
         <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-0.5 w-4 rounded-full" style={{ background: pal.link.fiber }} />Fiber</span>
         <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-px w-4" style={{ background: pal.link.utp }} />UTP</span>
       </>}
     </div>
   )
+}
+
+// Skala peta (hi-fi "Skala 1 : 200 · 10 m"): dihitung dari zoom dan lintang tengah, dibulatkan ke 1-2-5.
+// Berlangganan 'move' sendiri agar MapView tidak dirender ulang tiap langkah zoom.
+const nice125 = (v: number) => { const e = 10 ** Math.floor(Math.log10(v)); const f = v / e; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * e }
+export function mapScale(zoom: number, lat: number): { ratio: number; meters: number } {
+  const mPerPx = (40_075_016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom)
+  return { ratio: nice125(mPerPx / 0.000_264_583_3), meters: nice125(mPerPx * 96) }
+}
+function MapScale({ mapRef }: { mapRef: RefObject<MapRef | null> }) {
+  const [txt, setTxt] = useState('')
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!m) return
+    const upd = () => {
+      const { ratio, meters } = mapScale(m.getZoom(), m.getCenter().lat)
+      const t = `Skala 1 : ${ratio.toLocaleString('id-ID')} · ${meters >= 1000 ? `${(meters / 1000).toLocaleString('id-ID')} km` : `${meters.toLocaleString('id-ID')} m`}`
+      setTxt((p) => (p === t ? p : t))
+    }
+    upd()
+    m.on('move', upd)
+    return () => { m.off('move', upd) }
+  }, [mapRef])
+  if (!txt) return null
+  return <div className="flex h-8 items-center rounded-pill border border-hairline bg-surface px-3 text-caption text-muted tabular-nums slashed-zero">{txt}</div>
 }
 
 const CTL_BTN = 'grid place-items-center p-0 cursor-pointer w-10 h-10 coarse:w-11 coarse:h-11 transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-3'

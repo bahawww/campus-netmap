@@ -94,8 +94,9 @@ test('pil kaca "Kontrol 3D" berubah latar saat disorot', async ({ page }) => {
   await page.mouse.move(0, 0)
   const bg = () => pill.evaluate((e) => getComputedStyle(e).backgroundColor)
   const idle = await bg()
-  const surface = await pill.evaluate((e) => { const p = document.createElement('i'); p.style.backgroundColor = 'var(--color-surface)'; e.parentElement!.append(p); const v = getComputedStyle(p).backgroundColor; p.remove(); return v })
+  // Mockup putaran 2: pil diam berlatar surface (putih), saat disorot berlatar background-muted (rgb 245,245,245)
+  const muted = await pill.evaluate((e) => { const p = document.createElement('i'); p.style.backgroundColor = 'var(--color-background-muted)'; e.parentElement!.append(p); const v = getComputedStyle(p).backgroundColor; p.remove(); return v })
   // Pil bisa bergeser setelah peta dimuat (posisi kontrol dari padding): sorot ulang di tiap poll supaya penunjuk tetap di atasnya
-  await expect.poll(async () => { await pill.hover(); return bg() }).toBe(surface)
-  expect(surface).not.toBe(idle)
+  await expect.poll(async () => { await pill.hover(); return bg() }).toBe(muted)
+  expect(muted).not.toBe(idle)
 })
