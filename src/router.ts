@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import { durations, easings, prefersReducedMotion } from './formwork/motionTokens'
+import { ROUTES, resolveRoute } from './routes/table'
 
 // Router kecil dengan API tetap untuk seluruh aplikasi. Di Next, rute = halaman App Router (app/(shell)/**): ganti jalur
 // lewat next/navigation (RouterBridge di src/routes/RouterBridge.tsx mendaftarkan useRouter() ke sini dan menyalin
@@ -136,6 +137,14 @@ function withNextTransition(start: () => Promise<void>, toPath: string) {
   morph(doc as Parameters<typeof morph>[0], start)
 }
 
+// Dua jalur rute bertanda detail yang sama (mis. /perangkat/a dan /perangkat/b); jalur tak dikenal atau bersegmen lebih: false
+function sameDetailRoute(from: string, to: string) {
+  try {
+    const a = resolveRoute(from), b = resolveRoute(to)
+    return !!a && !!b && a.name === b.name && ROUTES[a.name].detail
+  } catch { return false } // segmen bersandi rusak (decodeURIComponent)
+}
+
 // transition: paksa (true) atau matikan (false) pudar halaman; tanpa nilai berlaku aturan shouldTransition
 export function navigate(to: string, opts: { replace?: boolean; transition?: boolean } = {}) {
   const fade = shouldTransition(useRoute.getState().path, to, opts)
@@ -145,7 +154,11 @@ export function navigate(to: string, opts: { replace?: boolean; transition?: boo
     // Jalur berganti: halaman App Router baru lewat next/navigation; gulir ke atas setelah halaman baru ter-commit
     const start = () => {
       const done = waitCommit(target.pathname)
-      router[opts.replace ? 'replace' : 'push'](to, { scroll: false })
+      // Detail di rute yang sama (/perangkat -> /perangkat/:id, J/K di panel terbelah): halaman dipasang di layout segmen dan
+      // membaca usePathname(), sedangkan page.tsx detail kosong. History API asli (disinkronkan Next ke usePathname) cukup, tanpa
+      // round trip RSC per id yang menahan tiap klik/J/K sejauh latensi ke server. Jalur lain tetap lewat router Next.
+      if (sameDetailRoute(location.pathname, target.pathname)) history[opts.replace ? 'replaceState' : 'pushState'](null, '', to)
+      else router[opts.replace ? 'replace' : 'push'](to, { scroll: false })
       return done.then(() => scrollTo(0, 0))
     }
     if (fade) withNextTransition(start, to)

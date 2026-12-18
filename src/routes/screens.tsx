@@ -1,4 +1,5 @@
 import { lazy, useState, type ComponentType } from 'react'
+import { resolveRoute, type RouteName } from './table'
 
 // Halaman dimuat malas lalu di-prefetch saat idle (AppRoot). Halaman yang chunk-nya sudah ada dirender langsung, bukan lewat React.lazy:
 // lazy tetap suspend sekali pada render pertamanya, dan fallback (Shell + skeleton) ditahan React ~300 ms, jadi tiap halaman yang
@@ -26,3 +27,14 @@ export const Laporan = page(() => import('../screens/Laporan'))
 export const NotFound = page(() => import('./NotFound'))
 // Urutan prefetch: yang paling sering dibuka dulu; DigitalTwin (maplibre 1 MB) terakhir supaya tidak berebut dengan render pertama
 export const PAGES = [Overview, Devices, Monitoring, Laporan, Alarms, Access, Account, DigitalTwin, NotFound]
+
+const SCREEN: Record<RouteName, { preload: () => Promise<unknown> }> = {
+  overview: Overview, twin: DigitalTwin, devices: Devices, access: Access, account: Account, monitoring: Monitoring, alarms: Alarms, reports: Laporan,
+}
+/** Mulai unduh chunk halaman untuk jalur ini. Dipanggil ShellClient bersamaan dengan chunk AppRoot: tanpa ini urutannya berantai
+ * HTML -> AppRoot -> halaman, karena modul rute baru dievaluasi saat AppRoot merender children. */
+export function preloadScreen(pathname: string) {
+  let r: ReturnType<typeof resolveRoute> = null
+  try { r = resolveRoute(pathname) } catch { return } // segmen bersandi rusak: biarkan render biasa yang menanganinya
+  void (r ? SCREEN[r.name] : NotFound).preload().catch(() => undefined) // gagal: React.lazy di page() mencoba lagi saat render
+}
