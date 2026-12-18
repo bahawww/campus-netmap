@@ -13,7 +13,18 @@ TL;DR: `npm test` menjalankan tes unit (vitest). `npm run test:e2e` menjalankan 
 
 ## Unit test (vitest)
 
-`vitest.config.ts` memuat `tests/**/*.test.{ts,tsx}` dan memakai `vitest.setup.ts` (shim happy-dom untuk animasi Astryx). Tidak ada konfigurasi Vite: StyleX dikompilasi langsung oleh `@babel/core` dan `@stylexjs/babel-plugin` lewat plugin kecil di `vitest.config.ts`. Vitest tetap memakai paket `vite` sebagai peer-nya; itu bukan konfigurasi aplikasi.
+`vitest.config.ts` berdiri sendiri (tanpa konfigurasi build aplikasi): memuat `tests/**/*.test.{ts,tsx}` dan `vitest.setup.ts` (shim happy-dom untuk `Element.animate`). Tes logika berjalan di Node, tes komponen di happy-dom (`@testing-library/react`). Paket build yang ditarik vitest sebagai peer dependency di `package-lock.json` bukan konfigurasi aplikasi.
+
+Penjaga desain ada di `tests/tailwind/`:
+
+| Berkas | Isi |
+|---|---|
+| `rules.ts` | Aturan yang bisa dicek mesin dari [design-rules.md](design-rules.md): tanpa nilai arbitrer `[...]`, tanpa hex/rgb di komponen, warna/tipe/radius hanya dari tema, kisi 4 px, `size`/`variant`/`label` wajib pada primitif `src/ui`, satu h1, 44 px di layar sentuh, `var(--x)` harus terdefinisi |
+| `designSystem.test.ts` | Menjalankan setiap aturan pada kode nyata di `app/` dan `src/` |
+| `meta.test.ts` | Memastikan setiap aturan menangkap fixture pelanggarannya (`tests/tailwind/fixtures/`) dan contoh bersih lolos |
+| `globalsCss.test.ts` | `app/globals.css`: satu blok `@theme static`, cermin `:root, .dark` sama dengan `@theme`, urutan layer, keluaran build Tailwind |
+
+Pelanggaran dilaporkan sebagai `berkas:baris: pesan`. Pengecualian hanya lewat daftar di kepala `rules.ts`, masing-masing dengan alasan.
 
 ## Tes E2E
 
@@ -25,12 +36,17 @@ TL;DR: `npm test` menjalankan tes unit (vitest). `npm run test:e2e` menjalankan 
 | `e2e/twin.spec.ts` | Buka digital twin dari navigasi. Ganti lantai LTT (Lantai 1 ke Lantai 2). Cari perangkat `AP 6`, hasilnya tampil di popup peta. |
 | `e2e/editor.spec.ts` | Masuk editor. Tambah AP, pindah AP, urungkan pindah, tambah kabel AP ke Switch 2, urungkan kabel, hapus AP. Simpan versi bernama, ubah data, lalu kembalikan versi. Tes `menu Opsi sesi edit bisa diklik di desktop` menjaga agar menu ⋮ tidak tertutup panel Properti lagi. |
 | `e2e/logout.spec.ts` | Login lewat form, keluar dari halaman Akun, sesi lama tidak berlaku lagi. |
+| `e2e/mobileNav4.spec.ts`, `e2e/mobileSpec.spec.ts`, `e2e/mobileFit.spec.ts`, `e2e/phoneBrand.spec.ts` | Ponsel: navbar bawah 4 item, angka spesifikasi UI (tinggi navbar, header, satu H1), label tidak terpotong, merek di bilah atas menuju Ringkasan. |
+| `e2e/navOverlap.spec.ts` | Navbar bawah ponsel tetap di atas View Transitions dari dan ke Digital twin. |
+| `e2e/corner.spec.ts`, `e2e/noDemoLabel.spec.ts` | Area konten menempel rata ke chrome; tidak ada tulisan "Data contoh". |
+| `e2e/mobileAudit.spec.ts` | Audit ponsel semua rute x lebar 320..414 x terang/gelap (`AUDIT_PHASE=baseline\|after`). |
+| `e2e/devui.spec.ts` | Galeri primitif `/dev/ui` terender di terang dan gelap tanpa galat konsol; 404 tanpa `NETMAP_DEV_PAGES=1`. |
 
-Setiap tes jalan di project `desktop` (1440 x 900) dan `mobile` (375 x 812).
+Setiap tes jalan di project `desktop` (1440 x 900) dan `mobile` (375 x 812, `isMobile` + `hasTouch`), kecuali tes yang membatasi dirinya ke satu project.
 
 ### Cara kerja
 
-1. `playwright.config.ts` menyalakan 2 server lewat `e2e/serve.ts`: port 5191 (desktop) dan 5192 (mobile).
+1. `playwright.config.ts` menyalakan 2 server lewat `e2e/serve.ts`: port 5191 (desktop) dan 5192 (mobile), bisa diganti dengan `E2E_PORT_DESKTOP` dan `E2E_PORT_MOBILE`.
 2. `e2e/serve.ts` membuat folder data baru di tmp (`NETMAP_DATA`), lalu menjalankan `node server/index.ts` dengan `.next/` hasil `next build` (memeriksa `.next/BUILD_ID`). Database kosong otomatis diisi seed dari `public/data` (8 gedung, 191 ruangan, 28 perangkat, 29 kabel). Folder dihapus saat server berhenti.
 3. Admin pertama dibuat dari `E2E_USER` dan `E2E_PASS`. Bila kosong, user `e2e-admin` dengan sandi acak per run.
 4. Setiap worker login sekali lewat `POST /login`. Cookie disimpan di folder tmp, bukan di `test-results/`.

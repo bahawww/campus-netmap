@@ -1,5 +1,7 @@
 # Campus NetMap — UI/UX & WebMCP Audit Report
 
+> History note (December 2026): this audit describes the app before the Next.js 16 + Tailwind v4 migration. File paths, the build tool and the `dist/` output named here no longer exist. Current state: [architecture.md](architecture.md).
+
 **Branch:** `feat/ui-redesign-webmcp` (branched from `development` @ `2274400`)  
 **Target Audited:** `/opt/campus-netmap-redesign` & live `http://localhost:5174`  
 **Date:** 2026-11-25  
@@ -12,14 +14,14 @@
 Campus NetMap already has strong functional coverage for campus network admins (instant `/` search, floor-aware indoor MapLibre map, live status polling, React Flow topology, and Monitoring dashboard). However, the UI has grown across three disconnected styling systems, suffers from critical contrast and touch-target gaps, lacks a unified status signal on map/topology markers, has mobile layout collisions at 360px/768px, and is not yet agent-ready (only 1 client-side `<form>` exists; 35+ controls are un-wrapped React inputs/buttons).
 
 ### Baseline Lighthouse (`http://localhost:5174/`, authenticated)
-> Note: `localhost:5174` runs Vite dev server, so unbundled module transforms inflate JS bootup/unused JS compared to `npm run build`. Post-redesign Lighthouse will be measured identically and against `vite preview` for apples-to-apples comparison.
+> Note: `localhost:5174` runs the old bundler's dev server, so unbundled module transforms inflate JS bootup/unused JS compared to `npm run build`. Post-redesign Lighthouse will be measured identically and against the bundler's preview server for apples-to-apples comparison.
 
 | Category | Score | Key Metrics / Notes |
 |---|---:|---|
 | **Performance** | **43** | FCP `1.1s`, LCP `6.9s`, TBT `4,260ms`, CLS `0.029`, Speed Index `5.1s`, mainthread `8.8s`, bootup `7.7s` |
 | **Accessibility** | **100** | Automated checks pass, but manual WCAG 2.1 AA audit found contrast failures, missing labels, suppressed focus rings, and modal focus-trap gaps |
 
-### Baseline Production Bundle (`npm run build` — Vite 8.3.4, 1.03s)
+### Baseline Production Bundle (`npm run build` — old bundler 8.3.4, 1.03s)
 - `dist/assets/maplibre-BsxY99Je.js`: **1,075.40 kB** (gzip `289.32 kB`) + `maplibre-gl-worker`: **508.31 kB**
 - `dist/assets/index-Bftrir2r.js`: **295.53 kB** (gzip `83.39 kB`)
 - `dist/assets/react-BW1Hl-yX.js`: **222.89 kB** (gzip `69.62 kB`)

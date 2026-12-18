@@ -565,7 +565,7 @@ Uji di `tests/regress.test.ts` (tahap 1), `tests/regress2.test.ts` (statis/murni
 | `13a280c` | tombol Urungkan toast tak membatalkan edit lain | TERUJI |
 | `081475f` | salinan lantai selisih cm = satu tangga lurus (properti); lajur berdampingan tetap U | TERUJI |
 | `81d712c` | nudge tidak menggeser perangkat dalam ruangan dua kali; `importAll` normalisasi sudah dicakup `floorOps.prop.test.ts` | TERUJI |
-| `81d712c` | crash Origin `/collab` (`vite.config.ts`, sejarah; kini di `server/index.ts`) dan penjaga gedung kosong (`App.tsx`, JSX) | **tidak diuji** (server dev / JSX tanpa setup render) |
+| `81d712c` | crash Origin `/collab` (konfigurasi dev server lama, sejarah; kini di `server/index.ts`) dan penjaga gedung kosong (`App.tsx`, JSX) | **tidak diuji** (server dev / JSX tanpa setup render) |
 | `b8fd241` | `{!!a.suppressed && ...}` di `AlarmDetail` (tidak diekspor, JSX) | TERUJI di `render.test.tsx` (tahap 2) |
 | `12cdf63` | putar peta 90° ada di `useMemo` dalam `MapPanel.tsx` | TERUJI di `render.test.tsx` lewat `campusBearing` (tahap 2) |
 | `ba29861` | `refreshMetrics` coba lagi tiap 5 dtk, satu timer, berhenti saat sukses | TERUJI |
