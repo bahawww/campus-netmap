@@ -5,6 +5,8 @@ const TARGETS = [
   'src/screens/Alarms.tsx',
   'src/screens/AlarmSplit.tsx',
   'src/screens/Monitoring.tsx',
+  'src/screens/monitoringUi.tsx',
+  'src/screens/monitoringData.ts',
   'src/formwork/AreaChart.tsx',
 ] as const
 
@@ -62,9 +64,9 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
   it('Monitoring.tsx dibangun ulang di atas AreaChart dan primitif bersama tanpa HourChart/konstanta lokal', () => {
     const src = read('src/screens/Monitoring.tsx')
     expect(src).toContain('<AreaChart')
-    // Ubin KPI berkartu (label, angka, catatan) lewat KpiTiles dasbor, tanpa sparkline
-    expect(src).toContain('<KpiTiles')
-    expect(src).not.toMatch(/\bspark\s*:/)
+    // Pita KPI 5 angka dengan sparkline (mockup hi-fi Pemantauan 18 Des) lewat KpiBand milik halaman ini
+    expect(src).toContain('<KpiBand')
+    expect(src).not.toContain('<StatStrip')
     expect(src).toContain('<SegmentedControl')
     expect(src).toContain('<StatusText')
     expect(src).toContain('<Table')

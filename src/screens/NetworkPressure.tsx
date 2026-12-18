@@ -323,12 +323,12 @@ export function InfraPressureCard({ className }: { className?: string }) {
   )
 }
 
-// Bagian di Pemantauan: dua kartu berdampingan mulai xl (7/5, rasio sama dengan baris lain di halaman). Rentang waktu ada di kartu throughput.
+// Bagian di Pemantauan: dua kartu sama lebar mulai xl (mockup: Trafik + kartu kanan). Rentang waktu ada di kartu throughput.
 export function TrafficSection() {
   return (
-    <section aria-label="Trafik dan kapasitas" className="grid items-stretch grid-cols-1 gap-3 xl:grid-cols-12 sm:gap-6">
-      <ThroughputCard className="rounded-card shadow-1 xl:col-span-7" />
-      <InfraPressureCard className="rounded-card shadow-1 xl:col-span-5" />
+    <section aria-label="Trafik dan kapasitas" className="grid items-stretch grid-cols-1 gap-4 xl:grid-cols-2 xl:gap-6">
+      <ThroughputCard className="rounded-card" />
+      <InfraPressureCard className="rounded-card" />
     </section>
   )
 }
