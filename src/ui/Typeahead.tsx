@@ -5,7 +5,7 @@ import { FOCUS, HEIGHT, type ControlSize } from './control'
 import { Popup } from './popup'
 import { X } from '../icons'
 
-// Tipe sama dengan @astryxdesign/core/Typeahead (CommandPalette mengimpornya).
+// Tipe sama dengan Typeahead pustaka lama (CommandPalette mengimpornya).
 export interface SearchableItem<TAuxData = unknown> {
   id: string
   label: string

@@ -1,4 +1,4 @@
-// String bawaan primitif overlay, langsung Bahasa Indonesia (pengganti src/astryx-id.ts untuk komponen di sini).
+// String bawaan primitif overlay, langsung Bahasa Indonesia (pengganti berkas string lokal pustaka lama untuk komponen di sini).
 export const strings = {
   close: 'Tutup',
   toastDismiss: 'Tutup notifikasi',
