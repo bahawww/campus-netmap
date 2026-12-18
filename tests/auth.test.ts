@@ -92,7 +92,7 @@ describe('halaman server (login)', () => {
     expect(html).toContain(`href="/apple-touch-icon.png?v=${ICON_V}"`)
     expect(html).toContain('border-radius:18px')
     expect(html).toContain('--field:#FFFFFF')
-    expect(html).toContain('--cta:#0071E3')
+    expect(html).toContain('--cta:#2B4FD6')
     expect(html).toContain('border-radius:980px')
     expect(html).toContain('@media(prefers-color-scheme:dark)')
     expect(html).toContain('@media(max-width:719.98px)')
@@ -145,7 +145,7 @@ describe('halaman server (login)', () => {
     expect(svg.length).toBeLessThan(20000)
   })
 
-  it('satu biru: tombol halaman server = isian aksen padat (mapPalette accentFill #0071E3), aksen = --color-accent (#0066CC, app/globals.css)', () => {
+  it('satu biru: tombol halaman server = isian aksen padat (mapPalette accentFill #2B4FD6), aksen = --color-accent (#2B4FD6, app/globals.css)', () => {
     const globals = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8')
     const accent = /--color-accent: light-dark\((#[0-9a-fA-F]{6})/.exec(globals)![1].toUpperCase()
     const cta = MAP.light.surface.accentFill.toUpperCase()

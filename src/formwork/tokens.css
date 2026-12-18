@@ -5,28 +5,22 @@
 /* Nama warna app. Komponen membacanya langsung (var(--color-muted)), jadi variabelnya harus ada di :root.
    Nama --color-accent, -border, -error, -success, -warning, -neutral ada di @theme app/globals.css: tidak dideklarasikan ulang. */
 :root {
-  /* Halaman = background-body (#F5F5F7 / #000), kartu = background-surface (putih / #1C1C1E), sama di kedua mode */
+  /* Halaman = background-body (putih / hitam), kartu = background-surface (putih / #0A0A0A); nilai token B di app/globals.css */
   --color-bg: var(--color-background-body);
   --color-surface: var(--color-background-surface);
-  --color-surface-2: color-mix(in oklab, var(--color-text-primary) 8%, var(--color-background-surface));
+  --color-surface-2: var(--color-background-muted);
   --color-fg: var(--color-text-primary);
   --color-muted: var(--color-text-secondary);
   --color-subtle: var(--color-text-secondary);
   --color-border-strong: var(--color-icon-secondary);
-  --color-surface-accent: color-mix(in oklab, var(--color-accent) 10%, var(--color-background-surface));
-  --color-surface-success: color-mix(in oklab, var(--color-success) 10%, var(--color-background-surface));
-  --color-surface-warning: color-mix(in oklab, var(--color-warning) 10%, var(--color-background-surface));
-  --color-surface-error: color-mix(in oklab, var(--color-error) 10%, var(--color-background-surface));
-  --color-accent-fill: var(--color-accent);
+  --color-accent-fill: var(--color-ink);
   --color-error-fill: var(--color-error);
   --color-success-fill: var(--color-success);
   --color-warning-fill: var(--color-warning);
-  --color-on-fill: var(--color-on-accent);
-  --color-cta: var(--color-accent);
-  --color-cta-hover: color-mix(in oklab, var(--color-accent) 86%, var(--color-text-primary));
-  --color-on-cta: var(--color-on-accent);
-  --color-ink: light-dark(var(--color-text-primary), var(--color-background-surface));
-  --color-on-ink: light-dark(var(--color-background-surface), var(--color-text-primary));
+  --color-on-fill: var(--color-on-ink);
+  --color-cta: var(--color-ink);
+  --color-cta-hover: color-mix(in oklab, var(--color-ink) 90%, var(--color-background-surface));
+  --color-on-cta: var(--color-on-ink);
   --color-hairline: var(--hairline);
   --color-chart-1: var(--color-data-categorical-blue);
   --color-chart-2: var(--color-data-categorical-orange);
@@ -59,51 +53,49 @@
 
 :root {
   /* Kedalaman ala Apple: terang = bayangan sangat lembut; gelap = nyaris nol, andalkan permukaan + garis rambut */
-  --shadow-1: 0 1px 2px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0)), 0 1px 1px light-dark(rgba(0, 0, 0, 0.02), rgba(0, 0, 0, 0));
-  --shadow-2: 0 4px 16px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.24));
-  --shadow-3: 0 12px 40px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.5));
+  --shadow-1: none;
+  --shadow-2: 0 8px 24px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.5)), 0 1px 2px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.3));
+  --shadow-3: 0 16px 48px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6)), 0 2px 4px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.3));
   --shadow-sm: var(--shadow-1);
   --shadow-float: var(--shadow-2);
   --elev-float: var(--shadow-2);
   --elev-modal: var(--shadow-3);
 
   /* Bentuk */
-  --radius-card: 18px;
+  --radius-card: 16px;
   --radius-tile: 12px;
-  --radius-ctl: 10px;
+  --radius-ctl: 12px;
   --radius-pill: 980px;
   /* Nama lama untuk wadah, kontrol, dan jempol bersegmen (10 - sisipan 2), dipetakan ke skala yang sama */
   --radius-container: var(--radius-card);
   --radius-element: var(--radius-ctl);
-  --radius-inner: calc(var(--radius-ctl) - 2px);
+  --radius-inner: calc(var(--radius-ctl) - 4px);
   /* Bentuk: kartu 18, ubin/popover/menu 12, kontrol/baris/isian 10, pil 980. Satu-satunya definisi. */
 
   /* Garis rambut: satu warna transparan, terbaca di atas halaman maupun kartu */
-  --hairline: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
 
   /* Material vibrancy (hanya chrome: bilah atas, bilah tab ponsel, kontrol/panel peta, popover, palet perintah, kartu alarm).
      Kartu konten tetap padat. Tanpa dukungan backdrop-filter: padat (lihat .nm-material). */
-  --material-bg: light-dark(rgba(255, 255, 255, 0.82), rgba(28, 28, 30, 0.82));
+  --material-bg: var(--color-background-surface);
   --material-solid: var(--color-background-surface);
-  --material-filter: saturate(180%) blur(24px);
+  --material-filter: none;
   --bar-bg: var(--color-background-surface);
   /* Indikator tab aktif: aksen 14% (terang) / 22% (gelap) */
-  --nav-ind: light-dark(color-mix(in srgb, var(--color-accent) 14%, transparent), color-mix(in srgb, var(--color-accent) 22%, transparent));
   --bar-blur: var(--material-filter);
 
   /* Isian netral ala iOS: trek kontrol bersegmen, kolom cari, tombol sekunder */
-  --fill-tertiary: rgba(118, 118, 128, 0.12);
-  --seg-track: var(--fill-tertiary);
-  --seg-thumb: light-dark(rgba(255, 255, 255, 1), rgba(99, 99, 102, 1));
-  --fill-secondary-btn: light-dark(rgba(232, 232, 237, 1), rgba(44, 44, 46, 1));
+  --fill-tertiary: var(--nav-ind);
+  --seg-track: var(--color-background-muted);
+  --seg-thumb: var(--color-ink);
+  --fill-secondary-btn: var(--color-background-muted);
 
-  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --dur-standard: 220ms;
 
   --motion-dur-fast: 120ms;
   --motion-dur-pop: 140ms;
   --motion-dur-swap: 160ms;
-  --motion-dur-glide: 180ms;
+  --motion-dur-glide: 280ms;
   --motion-dur-base: 200ms;
   --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-stagger: 40ms;
@@ -231,31 +223,31 @@
 
 /* Nilai skala app sebagai variabel biasa. Dibaca src/styles/ui.ts dan kit.ts. */
 :root {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "Segoe UI Variable", Roboto, system-ui, sans-serif;
-  --font-mono: "SF Mono", "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
   --font-weight-body: 400;
-  --font-weight-title: 600;
-  --font-weight-figure: 700;
+  --font-weight-title: 500;
+  --font-weight-figure: 500;
   --text-micro: 11px;
-  --text-micro--line-height: 14px;
+  --text-micro--line-height: 16px;
   --text-caption: 13px;
-  --text-caption--line-height: 18px;
+  --text-caption--line-height: 20px;
   --text-body: 14px;
   --text-body--line-height: 20px;
   --text-body-lg: 15px;
   --text-body-lg--line-height: 22px;
-  --text-title: 17px;
-  --text-title--line-height: 22px;
-  --text-title--letter-spacing: -0.015em;
+  --text-title: 16px;
+  --text-title--line-height: 24px;
+  --text-title--letter-spacing: -0.011em;
   --text-detail: 20px;
-  --text-detail--line-height: 25px;
-  --text-detail--letter-spacing: -0.01em;
-  --text-page: 28px;
-  --text-page--line-height: 34px;
-  --text-page--letter-spacing: -0.02em;
-  --text-value: 28px;
-  --text-value--line-height: 32px;
-  --text-value--letter-spacing: -0.02em;
+  --text-detail--line-height: 28px;
+  --text-detail--letter-spacing: -0.02em;
+  --text-page: 32px;
+  --text-page--line-height: 40px;
+  --text-page--letter-spacing: -0.03em;
+  --text-value: 40px;
+  --text-value--line-height: 44px;
+  --text-value--letter-spacing: -0.03em;
   --text-wall: 40px;
   --text-wall--line-height: 44px;
   --text-wall--letter-spacing: -0.025em;
@@ -265,14 +257,14 @@
 :root {
   --text-secondary: 14px;
   --text-secondary--line-height: 20px;
-  /* Ritme ponsel (SPEC): jarak section 24, jarak kartu 12, padding kartu 16 */
-  --nm-gap-section: 1.5rem;
-  --nm-gap-card: 0.75rem;
-  --nm-pad-card: 1rem;
+  /* Ritme token B: jarak section 40 (24 di < lg), jarak kartu 16, padding kartu 24 (16 di < lg) */
+  --nm-gap-section: 2.5rem;
+  --nm-gap-card: 1rem;
+  --nm-pad-card: 1.5rem;
 }
-/* Skala teks ponsel/tablet (< lg): judul halaman 24/32, isi 15/22 (14/20 = --text-secondary), judul section 17/22, caption 13/18, micro 11/14; desktop tidak berubah */
+/* Skala teks ponsel/tablet (< lg): token B: judul 28/36, angka 32/36, padding kartu 16, jarak section 24 */
 @media (width < 64rem) {
-  :root { --text-page: 24px; --text-page--line-height: 32px; --text-body: 15px; --text-body--line-height: 22px; }
+  :root { --text-page: 28px; --text-page--line-height: 36px; --text-value: 32px; --text-value--line-height: 36px; --nm-pad-card: 1rem; --spacing-section: 1.5rem; --nm-gap-section: 1.5rem; }
 }
 /* Margin halaman 12 di bawah 360 px (16 di atasnya): --split-x dipakai Shell dan semua halaman */
 @media (width < 22.5rem) {
