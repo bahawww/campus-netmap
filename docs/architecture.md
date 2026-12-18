@@ -44,12 +44,13 @@ flowchart LR
 
 | Lapisan | Pilihan |
 |---|---|
-| UI | React 19, TypeScript, Next.js 16 (App Router, Turbopack). Gaya: StyleX + Astryx; Tailwind v4 disiapkan di `app/globals.css`, belum diimpor (Fase 2) |
+| UI | React 19, TypeScript, Next.js 16 (App Router, Turbopack). Halaman dirender di klien (shell `next/dynamic` dengan `ssr: false`) |
+| Gaya | Tailwind CSS v4 saja. Token di satu blok `@theme static` di `app/globals.css`, `@utility` di berkas yang sama. Primitif sendiri di `src/ui/` (perilaku aksesibel dari Radix). Aturan: [design-rules.md](design-rules.md) |
 | Peta | MapLibre GL JS via `react-map-gl/maplibre`, basemap vektor OpenFreeMap |
 | State UI | Zustand |
 | Kolaborasi | Yjs (CRDT) + `y-websocket` (util server dipasang di `server/collab.ts`) |
 | Server | Node 22 `node:http` + `node:sqlite`, TypeScript dijalankan langsung (type stripping). Tanpa framework server; Next.js hanya sebagai handler terakhir |
-| Tes | `vitest` (unit, validator, integrasi server). StyleX dikompilasi plugin Babel langsung di `vitest.config.ts`, tanpa konfigurasi Vite |
+| Tes | `vitest` (logika, validator, integrasi server, render happy-dom, penjaga desain `tests/tailwind/`) dan Playwright e2e (`e2e/`). Lihat [testing.md](testing.md) |
 | Graf / analisis | `graphology`, `graphology-shortest-path` |
 | Pohon topologi | `@xyflow/react` untuk menggambar; susunan pohon ditulis sendiri di `src/topology/tree.ts` + `tidy.ts` |
 | Laporan | `jspdf`, `jspdf-autotable`, `write-excel-file`, `uqr` untuk label QR (dimuat saat dibutuhkan) |
@@ -118,16 +119,22 @@ server/            kode server (Node 22, TypeScript dijalankan langsung)
   backup.ts        backup harian VACUUM INTO
   cli.ts           export / import / user / backup
 scripts/probe.mjs  probe untuk mesin di LAN kampus
-tests/             vitest: modul murni, validator, integrasi server
+tests/             vitest: modul murni, validator, integrasi server, penjaga desain (tests/tailwind/)
+e2e/               Playwright: alur login, twin, editor, ponsel (docs/testing.md)
 public/data/       seed untuk database kosong (tidak ditulis server)
 app/                         Next.js App Router
   layout.tsx                 kerangka HTML, skrip tema awal, CSS WebMCP
-  globals.ts, globals.css    impor CSS global; globals.css = tema Tailwind v4 (belum diimpor)
-  [[...slug]]/page.tsx       rute catch-all, force-dynamic
-  [[...slug]]/client.tsx     memuat App client-only (theme dulu, lalu App)
+  globals.ts, globals.css    impor CSS global; globals.css = tema Tailwind v4 (satu-satunya token)
+  (shell)/layout.tsx         memasang shell sekali (client-only, next/dynamic ssr:false); tidak remount antar halaman
+  (shell)/**/page.tsx        satu page.tsx per rute (tabel rute di bagian 8)
+  not-found.tsx              halaman 404
+  dev/ui/                    galeri primitif src/ui (hanya dev, atau NETMAP_DEV_PAGES=1)
+next.config.ts               allowedDevOrigins, redirects() tautan lama
 src/
-  App.tsx                    UI utama, tab Peta/Topologi, deep link /d/<id>
-  screens/                   halaman per tab (dulu src/pages/)
+  router.ts                  navigate, useRoute, onLinkClick, useQueryState, ... di atas next/navigation
+  shell/                     bilah atas, sidebar, BottomNav ponsel, lonceng notifikasi
+  screens/                   isi halaman per rute (dulu src/pages/)
+  ui/                        primitif UI sendiri (Button, IconButton, Dialog, BottomSheet, Popover, DropdownMenu, Tooltip, Toast, Kbd, CommandPalette, ...)
   types.ts                   tipe data domain
   geo.ts                     geometri murni (tanpa state)
   links.ts                   panjang & cakupan kabel (lantai / antar lantai / backbone)
@@ -188,10 +195,10 @@ Validasi (`server/validate.ts`): setiap transaksi yang datang dari koneksi WebSo
 
 ## 6. Plugin sisi server
 
-Urutan di `server/plugins.ts`: auth, collab, monitor, versions, plans, backup. Setiap plugin adalah `ServerPlugin` (`server/host.ts`): `install(host)` hanya memakai `middlewares`, `httpServer` (event `upgrade`, `close`), dan `config`. `server/index.ts` menyediakan host itu, lalu meneruskan permintaan yang tidak ditangani plugin ke Next.js. Kode server tidak mengimpor paket `vite` (dijaga `tests/hygiene.test.ts`).
+Urutan di `server/plugins.ts`: auth, collab, monitor, versions, plans, backup. Setiap plugin adalah `ServerPlugin` (`server/host.ts`): `install(host)` hanya memakai `middlewares`, `httpServer` (event `upgrade`, `close`), dan `config`. `server/index.ts` menyediakan host itu, lalu meneruskan permintaan yang tidak ditangani plugin ke Next.js. Kontrak plugin hanya `server/host.ts`; kode server tidak mengimpor alat build (dijaga `tests/hygiene.test.ts`).
 
 ### Ketergantungan pada y-websocket (`server/y.ts`)
-Satu-satunya pintu ke `yjs` dan util server `y-websocket` 2.x (`bin/utils`; versi 3 tidak punya, karena itu `package.json` mengunci `^2`). Saat start server menolak jalan bila: `YPERSISTENCE` diisi (persistensi util menghancurkan dokumen saat klien terakhir putus), `GC=false`/`0`, util punya persistensi aktif, atau util memakai salinan `yjs` lain. Konstanta protokol untuk filter viewer diambil dari `y-protocols/sync`. Filter viewer menutup koneksi bila `setupWSConnection` tidak mendaftar listener lewat jalur yang dibungkus. Validator gagal tertutup: transaksi dengan origin selain koneksi yang dikenal atau `SERVER`/`RESTORE` diperlakukan sebagai viewer dan dikembalikan. `tests/hygiene.test.ts` menjaga batas impor (`vite` tidak dipakai server, `yjs`/`y-websocket` hanya lewat `y.ts`).
+Satu-satunya pintu ke `yjs` dan util server `y-websocket` 2.x (`bin/utils`; versi 3 tidak punya, karena itu `package.json` mengunci `^2`). Saat start server menolak jalan bila: `YPERSISTENCE` diisi (persistensi util menghancurkan dokumen saat klien terakhir putus), `GC=false`/`0`, util punya persistensi aktif, atau util memakai salinan `yjs` lain. Konstanta protokol untuk filter viewer diambil dari `y-protocols/sync`. Filter viewer menutup koneksi bila `setupWSConnection` tidak mendaftar listener lewat jalur yang dibungkus. Validator gagal tertutup: transaksi dengan origin selain koneksi yang dikenal atau `SERVER`/`RESTORE` diperlakukan sebagai viewer dan dikembalikan. `tests/hygiene.test.ts` menjaga batas impor (server tidak mengimpor alat build, `yjs`/`y-websocket` hanya lewat `y.ts`).
 
 ### auth (`server/auth.ts`)
 Gerbang login untuk semua halaman, `/data/*`, `/api/*`, dan upgrade WebSocket `/collab`. Pengecualian: `/healthz` dan `/api/probe/*` (token sendiri). Pengguna di tabel `users` (kata sandi scrypt), sesi di tabel `sessions` (cookie berisi token acak, database menyimpan sha256-nya, 7 hari, bertahan saat restart). Peran: `viewer` (lihat, laporan), `editor` (ubah peta, simpan versi, unggah denah), `admin` (+ kelola pengguna, kembalikan versi). Login gagal: jeda 1 detik, maksimal 10 per username dan 50 per IP per 15 menit. Permintaan non-GET dengan header `Origin` dari host lain ditolak. Kelola pengguna ada di tab "Pengguna" halaman Akses (SPA, lewat `GET/POST /api/users` yang memakai `adminAction`); ganti kata sandi sendiri lewat panel akun di kaki sidebar (`POST /api/account/password`). `/admin` dan `/account` lama hanya redirect ke tempat baru.
@@ -225,7 +232,22 @@ GET `/api/nms` (semua pengguna login): satu query ke `rtt_hourly` 7 hari terakhi
 
 ## 8. Front-end
 
-`App.tsx` merangkai panel kiri (mode lihat: `DevicePanel` + `Insights`; mode edit: `EditorPanel`), peta, dan overlay.
+Shell (`src/shell/Shell.tsx`: bilah atas, sidebar, `BottomNav` ponsel dengan 4 item, lonceng notifikasi, palet perintah) dipasang sekali oleh `app/(shell)/layout.tsx`, client-only lewat `next/dynamic` dengan `ssr: false`. Setiap rute punya `page.tsx` sendiri yang memuat layarnya dari `src/screens/`:
+
+| Rute | Layar |
+|---|---|
+| `/` | Ringkasan (`Overview`) |
+| `/digital-twin` | Peta + 3D + topologi (`DigitalTwin`); MapLibre dan three.js selalu client-only |
+| `/perangkat`, `/perangkat/:id` | Daftar dan detail perangkat (`Devices`, detail lewat prop `id`) |
+| `/akses`, `/akses/:user` | Pengguna dan peran (`Access`, prop `user`) |
+| `/akun` | Akun sendiri (`Account`) |
+| `/pemantauan` | Dashboard monitoring (`Monitoring`) |
+| `/alarm`, `/alarm/:id` | Alarm (`Alarms`, prop `id`) |
+| `/laporan`, `/laporan/:gedung` | Laporan (`Laporan`, prop `building`) |
+
+Rute yang tidak ada dijawab `app/not-found.tsx`. Tautan lama dialihkan oleh `redirects()` di `next.config.ts`: `/d/:id` ke `/digital-twin?node=:id`, `/anomali` ke `/digital-twin`, `/log` ke `/`. Kode lain tetap memakai `src/router.ts` (`navigate`, `useRoute`, `onLinkClick`, `useQueryState`, `devicePath`, ...); API-nya sama seperti sebelum migrasi, kini di atas `next/navigation`.
+
+Layar `DigitalTwin` merangkai panel kiri (mode lihat: `DevicePanel` + `Insights`; mode edit: `EditorPanel`), peta, dan overlay.
 
 | Komponen | Peran |
 |---|---|
@@ -237,7 +259,7 @@ GET `/api/nms` (semua pengguna login): satu query ke `rtt_hourly` 7 hari terakhi
 | `PortGrid` | Kotak port per perangkat; bisa diedit di mode edit. |
 | `Topology` | Menampilkan `TopologyTree`: pohon dari gateway (`topology/tree.ts` + `topology/tidy.ts`) di kanvas geser/zoom, gedung lain dilipat, panel detail, mode simulasi (klik perangkat atau kabel). Dimuat malas lewat `React.lazy`. |
 | `FloorSwitcher` | Tombol lantai. |
-| `Monitoring` | Tab dashboard monitoring (NMS), dimuat lazy: KPI (perangkat, UP, alarm, availability & RTT 24 jam), alarm aktif diurutkan menurut dampak (`impactOf`), availability per jam, ringkasan per gedung, kesehatan pola topologi (`classify.ts`), tabel perangkat dengan sparkline RTT & uptime 24 jam/7 hari, log kejadian. Data dari `/api/status` (10 dtk) dan `/api/nms` (30 dtk). Klik perangkat = buka di peta. |
+| `Monitoring` | Halaman `/pemantauan` (NMS): KPI (perangkat, UP, alarm, availability & RTT 24 jam), alarm aktif diurutkan menurut dampak (`impactOf`), availability per jam, ringkasan per gedung, kesehatan pola topologi (`classify.ts`), tabel perangkat dengan sparkline RTT & uptime 24 jam/7 hari, log kejadian. Data dari `/api/status` (10 dtk) dan `/api/nms` (30 dtk). Klik perangkat = buka di peta. |
 
 ### Aturan tampil peta
 - **Ringkasan** (tanpa gedung terpilih): semua gedung, isi lantai dasar saat zoom ≥ 17,5.
@@ -254,7 +276,7 @@ Snap ke titik/sisi/garis bantu/grid, ortho 45°, ketik ukuran saat menggambar, m
 - **`topology/tree.ts`, `topology/tidy.ts`**: pohon dari gateway (router yang menghubungkan paling banyak gedung lain), gedung di luar sorotan dilipat, kabel di luar pohon disimpan sebagai jalur cadangan; `tidy` menghitung posisi (AP dua kolom). Fungsi murni.
 - **`topology/classify.ts`**: deteksi pola topologi dari graf lengkap (termasuk AP), fungsi murni dan deterministik. Ring (dari `findRings` di `topology/rings.ts`), mesh (blok biconnected ≥ 4 simpul yang bukan siklus; full bila semua pasangan tersambung), star (hub dengan ≥ 3 ujung berderajat 1), bus (rantai ≥ 4 router/switch/server yang simpul tengahnya hanya punya 2 tetangga jaringan; AP yang menggantung tidak memutus rantai), tree (komponen tanpa siklus dengan ≥ 2 hub), point-to-point (komponen 2 perangkat). Ringkasan: satu jenis = nama jenis itu, lebih dari satu = "Hybrid (…)"; star yang seluruhnya di dalam tree dianggap bagian tree. `patternHealth` generik: semua UP = Normal, semua DOWN = Mati, anggota UP masih tersambung lewat kabel pola = berkurang, terpecah = terpisah/terputus. Toolbar Topologi menampilkan satu chip per jenis (klik: semua → satu per satu → selesai) dan penanda peran di kartu perangkat. Uji: `tests/classify.test.ts`.
 - **`coverage.ts`**: model log-distance, RSSI = Tx − 40 − 30·log10(d) − (jumlah tembok × redaman). Tembok = sisi ruangan tanpa duplikat. Grid maksimal sekitar 3000 sel. Hasil di-cache per argumen. Ini perkiraan, bukan hasil ukur.
-- **`report.ts`**: PDF (denah vektor per lantai + tabel perangkat dan kabel), Excel (sheet Perangkat dan Kabel), dan label QR A4 (3 × 8) yang membuka `/d/<id>`.
+- **`report.ts`**: PDF (denah vektor per lantai + tabel perangkat dan kabel), Excel (sheet Perangkat dan Kabel), dan label QR A4 (3 × 8) yang membuka `/d/<id>` (dialihkan ke `/digital-twin?node=<id>`).
 
 ## 10. Keamanan
 
@@ -279,7 +301,8 @@ Snap ke titik/sisi/garis bantu/grid, ortho 45°, ketik ukuran saat menggambar, m
 ```bash
 npm run dev                         # pengembangan (node server/index.ts, mode dev Next)
 npm run build && npm run start      # build Next lalu server produksi lokal
-npm test                            # vitest (unit + integrasi server)
+npm test                            # vitest (unit, integrasi server, penjaga desain)
+npm run test:e2e                    # Playwright desktop + ponsel (next build dulu)
 npm run typecheck && npm run lint   # sama dengan CI (.github/workflows/ci.yml)
 docker build -t campus-netmap:beta .
 docker logs --tail 50 campus-netmap-beta

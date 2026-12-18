@@ -1,5 +1,7 @@
 # Rencana Major Upgrade campus-netmap (v1.0)
 
+> Catatan (Desember 2026): dokumen ini sejarah rencana v1.0. "Bundler" di sini adalah alat build front-end sebelum migrasi ke Next.js 16; alat itu sudah dicabut. Keadaan sekarang: [architecture.md](architecture.md).
+
 Disusun 2026-10-22. Dasar: kode di `main` (cbd9ec9), `docs/architecture.md`, container `campus-netmap` dan `campus-netmap-beta`.
 
 ## 1. Kondisi sekarang
@@ -8,7 +10,7 @@ Aplikasi sudah kaya fitur (editor CAD, kolaborasi Yjs, topologi, ping, versi, la
 
 | Area | Temuan | Dampak |
 |---|---|---|
-| Runtime | Server = plugin Vite yang dijalankan lewat `vite preview`. Container menjalankan `npm ci && vite build` setiap start. | Start lambat, butuh internet saat restart, server terikat ke Vite. |
+| Runtime | Server = plugin dev server bundler lama yang dijalankan lewat perintah `preview` bundler itu. Container menjalankan `npm ci` lalu build bundler setiap start. | Start lambat, butuh internet saat restart, server terikat ke bundler. |
 | Persistensi | `Y.Doc` hanya di memori. Server menulis ulang 5 file `public/data/*` (tanpa tulis atomik) 0,8 dtk setelah tiap perubahan. | Crash saat menulis bisa merusak file. File data yang dilacak git selalu "modified". |
 | Data prod vs beta | Dua salinan `public/data` terpisah, isinya sudah berbeda. | Tidak jelas mana sumber kebenaran. Merge `development` ke `main` berisiko menimpa data. |
 | Auth | Satu akun dari `.env.local`. Sesi di memori. | Restart = semua logout. Log riwayat tidak tahu siapa yang mengubah. Tidak ada mode lihat-saja. |
@@ -39,7 +41,7 @@ Urutan disusun agar tiap fase bisa dirilis sendiri lewat beta (`:5174`) lalu `ma
 - Putuskan satu sumber kebenaran data: prod. Beta diisi ulang dari salinan prod setiap rilis.
 - Tambah `vitest` (dev dependency). Tes pertama: `geo.ts` (titik-dalam-poligon, snap), `stairs.ts` (migrasi deterministik), `links.ts` (panjang kabel), normalisasi data lama di `dataStore.ts`.
 - Pindahkan `check-topology.mts` ke runner yang sama.
-- GitHub Actions: `tsc -p tsconfig.app.json`, `tsc -p tsconfig.node.json`, `oxlint`, `vitest run`, `vite build`.
+- GitHub Actions: `tsc -p tsconfig.app.json`, `tsc -p tsconfig.node.json`, `oxlint`, `vitest run`, build bundler.
 - Perbaiki `architecture.md` bagian 2a.
 
 Selesai bila: CI hijau di `development`, backup terverifikasi bisa dibaca.
@@ -47,15 +49,15 @@ Selesai bila: CI hijau di `development`, backup terverifikasi bisa dibaca.
 ### Fase 1 — Server mandiri (3–5 hari)
 
 - Buat `server/index.ts` berbasis `node:http`. Isinya merangkai middleware yang sudah ada (auth, collab, monitor, versions, plans, assets) dan menyajikan `dist/`.
-- Ubah tiap plugin menjadi fungsi `install(app, httpServer, cfg)`. Plugin Vite tinggal pembungkus tipis supaya `npm run dev` tetap jalan.
+- Ubah tiap plugin menjadi fungsi `install(app, httpServer, cfg)`. Plugin bundler tinggal pembungkus tipis supaya `npm run dev` tetap jalan.
 - Jalankan TypeScript langsung dengan Node 22 (type stripping sudah bawaan di 22.18+, container 22.23). Tidak perlu `tsx` atau bundler server.
-- `Dockerfile` multi-stage: stage build (`npm ci`, `vite build`), stage run (`node:22-alpine`, hanya dependency runtime, user non-root). Data di volume `/data`, bukan bind mount kode.
+- `Dockerfile` multi-stage: stage build (`npm ci`, build bundler), stage run (`node:22-alpine`, hanya dependency runtime, user non-root). Data di volume `/data`, bukan bind mount kode.
 - Healthcheck `GET /healthz`.
 - Container prod dan beta dibuat dari image, bukan `sh -c "npm ci && ..."`.
 
 Selesai bila: `docker run` image baru melayani peta, kolaborasi, ping, versi, dan denah. Restart tidak butuh internet. RAM ≤ hasil ukur sekarang (±110–150 MB).
 
-Risiko: perilaku `vite preview` yang diandalkan diam-diam (gzip, header cache). Mitigasi: bandingkan header respons lama dan baru dengan `curl -I` untuk setiap jalur.
+Risiko: perilaku `preview` bundler lama yang diandalkan diam-diam (gzip, header cache). Mitigasi: bandingkan header respons lama dan baru dengan `curl -I` untuk setiap jalur.
 
 ### Fase 2 — Persistensi SQLite (3–4 hari)
 
@@ -150,7 +152,7 @@ Semua fase dikerjakan di worktree `development` (`/opt/campus-netmap-beta`) dan 
 | Fase | Status | Catatan / penyimpangan dari rencana |
 |---|---|---|
 | 0 | Selesai | Backup prod+beta di `~/backups/campus-netmap/20261022-1445/`. vitest, CI GitHub Actions, dokumen diperbarui. |
-| 1 | Selesai | Plugin tetap memakai antarmuka plugin Vite; `server/index.ts` menyediakan host pengganti (lebih sedikit perubahan daripada refaktor `install()`). Image 274 MB, RAM ±30 MB. |
+| 1 | Selesai | Plugin tetap memakai antarmuka plugin bundler lama; `server/index.ts` menyediakan host pengganti (lebih sedikit perubahan daripada refaktor `install()`). Image 274 MB, RAM ±30 MB. |
 | 2 | Selesai | Versi disimpan sebagai JSON gzip (bukan state Yjs) supaya logika restore tetap sama. `public/data` tetap di git sebagai seed beku; server tidak lagi menulis ke sana. |
 | 3 | Selesai | Pengguna/peran/sesi SQLite, `/admin`, `/account`, batas login, admin pertama dari `.env.local`. |
 | 4 | Selesai | Viewer read-only di level WebSocket; validator mengembalikan entitas rusak. Pesan penolakan muncul sebagai baris log dari `server`. |

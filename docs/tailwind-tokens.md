@@ -1,6 +1,6 @@
 # Token Tailwind
 
-Berkas `app/globals.css` (diimpor terakhir oleh `app/globals.ts`) memuat tema Tailwind v4 untuk Campus NetMap. Skala bawaan Tailwind (warna, ukuran teks, radius, bayangan, ketebalan, titik putus, animasi) dibuang dengan `--*-*: initial`, sehingga hanya token app yang punya kelas. Kelas seperti `bg-red-500`, `text-sm`, `rounded-lg`, dan `shadow-md` tidak menghasilkan CSS apa pun. Nilai lepas lewat tanda kurung siku (`p-[13px]`) tetap bisa ditulis oleh Tailwind, jadi tes penjaga di Fase 2 langkah 4 yang menolaknya.
+Berkas `app/globals.css` (diimpor oleh `app/globals.ts`) memuat tema Tailwind v4 untuk Campus NetMap dan satu-satunya tempat token app. Skala bawaan Tailwind (warna, ukuran teks, radius, bayangan, ketebalan, titik putus, animasi) dibuang dengan `--*-*: initial`, sehingga hanya token app yang punya kelas. Kelas seperti `bg-red-500`, `text-sm`, `rounded-lg`, dan `shadow-md` tidak menghasilkan CSS apa pun. Nilai lepas lewat tanda kurung siku (`p-[13px]`) tetap bisa ditulis oleh Tailwind, jadi tes penjaga yang menolaknya (aturan 1 di `tests/tailwind/rules.ts`, lihat [design-rules.md](design-rules.md)).
 
 Mode gelap memakai kelas `.dark` di `<html>` (`src/theme.ts`). Kelas itu hanya mengubah `color-scheme`; nilai warna ditulis dengan `light-dark()`, jadi satu variabel berlaku untuk kedua mode. Varian `dark:` tetap tersedia untuk kasus yang memang berbeda struktur.
 
@@ -8,17 +8,17 @@ Semua variabel tema memakai `@theme static`: variabel dikeluarkan walaupun belum
 
 ## Varian
 
-| Varian | Arti | Pengganti StyleX |
-|---|---|---|
-| `dark:` | di bawah `.dark` | `light-dark()` di token |
-| `coarse:` | `@media (pointer: coarse)` | `bp.coarse` |
-| `short:` | `@media (max-height: 500px)` | `bp.short` |
-| `phone:` / `wide:` | lebar < 700 px / >= 700 px (sama dengan `usePhone()`) | `mq.phone` / `mq.wide` |
-| `sm:` `md:` `lg:` `xl:` | lebar >= 40 / 48 / 64 / 80 rem | `bp.sm` `bp.md` `bp.lg` `bp.xl` |
-| `max-sm:` `max-md:` `max-lg:` | lebar < 40 / 48 / 64 rem | `bp.maxSm` `bp.maxMd` `bp.maxLg` |
-| `motion-reduce:` | `prefers-reduced-motion: reduce` | `bp.reduce` |
-| `print:` | cetak | `bp.print` |
-| `hover:` | sudah dibungkus `@media (hover: hover)` oleh Tailwind v4 | `bp.hover` |
+| Varian | Arti |
+|---|---|
+| `dark:` | di bawah `.dark` |
+| `coarse:` | `@media (pointer: coarse)` |
+| `short:` | `@media (max-height: 500px)` |
+| `phone:` / `wide:` | lebar < 700 px / >= 700 px (sama dengan `usePhone()`) |
+| `sm:` `md:` `lg:` `xl:` | lebar >= 40 / 48 / 64 / 80 rem |
+| `max-sm:` `max-md:` `max-lg:` | lebar < 40 / 48 / 64 rem |
+| `motion-reduce:` | `prefers-reduced-motion: reduce` |
+| `print:` | cetak |
+| `hover:` | sudah dibungkus `@media (hover: hover)` oleh Tailwind v4 |
 
 ## Tipe
 
@@ -41,7 +41,7 @@ Tinggi baris dan tracking ikut di dalam kelas `text-*`; jangan menambah `leading
 
 ## Warna
 
-Nama kelas = nama variabel tanpa `--color-`, dipakai dengan awalan `bg-`, `text-`, `border-`, `ring-`, dan seterusnya. Kolom kiri adalah konstanta `c.*` di `src/styles/app.stylex.ts` atau variabel lama.
+Nama kelas = nama variabel tanpa `--color-`, dipakai dengan awalan `bg-`, `text-`, `border-`, `ring-`, dan seterusnya. Kolom kiri tabel di dokumen ini adalah nama lama (konstanta `c.*`, `t.*`, `r.*`, `u.*` dari modul gaya sebelum migrasi, sudah dihapus) atau variabel CSS lama. Kolom itu hanya untuk membaca commit lama; kode baru memakai kolom kanan.
 
 | Token lama | Kelas (akhiran) |
 |---|---|
@@ -104,37 +104,16 @@ Contoh: `bg-surface text-muted border-hairline`, `bg-cta hover:bg-cta-hover text
 
 Kelas `nm-*` ditulis dengan `@utility`, jadi bisa dipasangi varian (`lg:nm-hit`).
 
-## Token yang tidak dipindahkan
+## Asal nilai (Fase 2)
 
-Skrip pembanding membaca setiap deklarasi custom property di `src/formwork/tokens.css` (174 deklarasi) dan mencocokkan nama, konteks (`:root`, `@media`, `@keyframes`), dan nilainya dengan `app/globals.css`. Hasilnya 143 identik, 0 berbeda nilai, 31 tidak dipindahkan. Semua 31 itu menyetel variabel Astryx atau kelas internal Astryx. Astryx dibuang di migrasi ini, jadi pengaturnya ikut hilang.
+Nilai `@theme` disalin apa adanya dari token lama, jadi peralihan tidak mengubah piksel. Skrip pembanding mencocokkan 174 deklarasi custom property lama dengan `app/globals.css`: 143 identik, 0 berbeda nilai, 31 tidak dipindahkan. Ke-31 itu hanya menyetel variabel atau kelas internal pustaka komponen lama (pemetaan radius dan langkah spasi 3,5 px, ukuran segmen 36 px, variabel privat segmented control, cincin fokus item sidebar, ukuran teks di bawah 11 px). Primitif `src/ui/` memakai token app langsung, jadi pengatur itu tidak diperlukan. `--size-element-sm/md/lg` untuk layar sentuh tidak dibuang: nilainya (44/44/48 px) dipindah ke `:root`.
 
-| Token yang dibuang | Alasan |
-|---|---|
-| `--radius-container`, `--radius-element`, `--radius-inner` pada `[data-astryx-theme]` | Hanya menyambungkan radius Astryx ke token app. Primitif baru memakai `rounded-card`, `rounded-ctl`, `rounded-inset` langsung. |
-| `--spacing-0-5` sampai `--spacing-12` pada `[data-astryx-theme]` | Memetakan ulang langkah spasi Astryx (3,5 px) ke kelipatan 4 px. Tailwind memakai `--spacing: 4px`, jadi pemetaan itu tidak diperlukan. |
-| `--size-element-sm/md/lg` pada `[data-astryx-theme]` di `pointer: coarse` | Dipindah ke `:root` dengan nilai sama (44/44/48 px), bukan dibuang. Skrip menandainya karena konteks selektornya berbeda. |
-| `--size-element-md` pada `.nm-seg36` (`pointer: fine`) | Kelas `.nm-seg36` mengubah ukuran segmen Astryx menjadi 36 px. Segmen buatan sendiri memakai `h-9` langsung. |
-| `--size-element-*` pada `.nm-phone-ctl` | Kelas pembantu panel ponsel untuk kontrol Astryx. Primitif baru memakai `h-ctl` dan varian `coarse:` / `phone:`. |
-| `--_segmented-control-padding`, `--_segmented-control-radius` | Variabel privat komponen `SegmentedControl` Astryx. |
-| `--focus-outline-offset` pada `.astryx-side-nav-item` | Mengatur cincin fokus item sidebar Astryx. |
-| `--font-size-xs`, `-2xs`, `-3xs`, `-4xs` pada `[data-astryx-theme]` | Menaikkan teks terkecil Astryx ke 11 px di ponsel. Skala baru tidak punya ukuran di bawah `text-micro` (11 px). |
+Warna dasar yang dulu datang dari tema pustaka lama (`--color-background-surface`, `--color-background-body`, `--color-text-primary`, `--color-text-secondary`, `--color-text-disabled`, `--color-icon-secondary`, `--color-accent`, `--color-on-accent`, `--color-success`, `--color-warning`, `--color-error`, `--color-neutral`, `--color-border`, dan enam `--color-data-categorical-*`) sekarang didefinisikan di `app/globals.css`. Variabel `--map-ground`, `--sig-*`, dan `--sev-*` tetap dipasang oleh `src/theme.ts` dari `src/mapPalette.ts` (satu-satunya sumber hex peta); `globals.css` hanya membacanya.
 
-Aturan CSS yang menargetkan kelas Astryx (`.astryx-*`, `.nm-pill`, `.nm-map-tools`, `.nm-toggle-pill`, `.nm-panel-foot`, `.nm-band-tabs`, `.nm-seg36`, `.nm-phone-ctl`) juga tidak disalin. Primitif di `src/ui/` menggantikannya. Aturan yang berlaku umum tetap ada: transisi tampilan (View Transitions), pudar tepi gulir, popup MapLibre, dan penanda `[data-glide-ready]`.
+## Pemasangan dan urutan layer
 
-## Nilai yang dipindahkan dari Astryx
+`app/globals.css` mengimpor `tailwindcss/theme.css` ke layer `theme` dan `tailwindcss/utilities.css` ke layer `utilities` dengan `source(none)`, lalu `@source` hanya `src/` dan `app/` (bukan `docs/`, `.scratch/`, `.worktrees/`). Urutan layer dideklarasikan sekali di `src/layers.css`, impor pertama `app/globals.ts`; `utilities` paling akhir supaya kelas Tailwind menang atas CSS biasa. `tests/tailwind/globalsCss.test.ts` menjaga urutan impor, isi layer di keluaran build, dan bahwa kelas yang tidak dipakai tidak menghasilkan CSS.
 
-Variabel berikut tidak ada di `tokens.css` karena berasal dari tema Astryx (`themes/netmap/netmap.css`, blok akar). Nilainya disalin apa adanya ke `app/globals.css` supaya `tokens.css` tetap bisa dibaca tanpa Astryx: `--color-background-surface`, `--color-background-body`, `--color-text-primary`, `--color-text-secondary`, `--color-text-disabled`, `--color-icon-secondary`, `--color-accent`, `--color-on-accent`, `--color-success`, `--color-warning`, `--color-error`, `--color-neutral`, `--color-border`. Enam warna data kategori (`--color-data-categorical-blue/orange/purple/green/teal/red`) diambil dari hasil build Astryx core 0.7.17; nilainya sama di kedua mode. Variabel `--map-ground`, `--sig-*`, dan `--sev-*` tetap dipasang oleh `src/theme.ts` dari `src/mapPalette.ts` (satu-satunya sumber hex peta); `globals.css` hanya membacanya.
+Mode gelap: kelas `.dark` di `<html>`. Skop `.dark` yang bersarang (mis. `<div class="dark">` di halaman terang) dulu tidak membalik warna: lightningcss menulis `light-dark()` sebagai `var(--lightningcss-light/-dark)` yang diselesaikan di elemen tempat variabel dideklarasikan (`:root`), jadi `bg-surface` membeku terang. Perbaikan: semua variabel warna dan bayangan (primitif + isi `@theme`) dideklarasikan ulang di `@layer base { :root, .dark { ... } }`. Tes penjaga membandingkan blok itu dengan `@theme`.
 
-## Pemasangan, urutan layer, dan tabrakan nama (Fase 2)
-
-Tailwind dipasang tanpa preflight (preflight milik sendiri, `src/styles/preflight.css`, tetap sampai Fase 4): `app/globals.css` mengimpor `tailwindcss/theme.css` ke layer `theme` dan `tailwindcss/utilities.css` ke layer `utilities` dengan `source(none)`, lalu `@source` hanya `src/` dan `app/`. Urutan layer satu-satunya, di `src/layers.css`:
-
-`reset, theme, base, astryx-base, astryx-theme, components, stylex, utilities`
-
-Utilitas Tailwind ada di layer paling akhir, jadi pada elemen yang masih campuran selama Fase 3 kelas Tailwind menang atas `astryx-*`, `components`, dan `stylex`. Kelas `nm-*` lama di `tokens.css` juga ada di layer `utilities`; `globals.css` diimpor paling akhir supaya utilitas Tailwind menang seri (spesifisitas sama).
-
-Tabrakan nama yang diperiksa (setiap `--color-*`, `--spacing*`, `--radius*`, `--font*`, `--text*`, `--shadow*`, `--ease*` dari `@theme` terhadap `tokens.css`, `netmap.css`, `index.css`): semuanya bernilai sama dengan definisi lama (diperiksa otomatis oleh `tests/tailwind/globalsCss.test.ts`), jadi tidak ada piksel yang berubah. Karena `@theme` ada di layer `theme` (paling bawah), definisi lama (tak-berlayer atau `astryx-theme`) menang; nilai Tailwind baru dipakai setelah Fase 4 menghapusnya.
-
-Mode gelap: kelas `.dark` di `<html>` bekerja seperti sebelumnya. Skop `.dark` yang bersarang (mis. `<div class="dark">` di halaman terang) dulu tidak membalik warna: lightningcss menulis `light-dark()` sebagai `var(--lightningcss-light/-dark)` yang diselesaikan di elemen tempat variabel dideklarasikan (`:root`), jadi `bg-surface` membeku terang. Perbaikan: semua variabel warna dan bayangan (primitif + isi `@theme`) dideklarasikan ulang di `@layer base { :root, .dark { ... } }`. Tes penjaga membandingkan blok itu dengan `@theme`.
-
-Tambahan untuk primitif baru (nilai sama dengan tema Astryx, tidak mengubah tampilan sampai dipakai): `bg-background-muted` / `border-border-emphasized`, `animate-spin`, `animate-pulse` (+ `@keyframes spin`, `pulse`), `duration-standard` (220 ms), `leading-relaxed` (1.625). Kueri kontainer (`@container`, `@md:`) sudah bawaan Tailwind v4, tanpa varian tambahan.
+Token tambahan untuk primitif: `bg-background-muted` / `border-border-emphasized`, `animate-spin`, `animate-pulse` (+ `@keyframes spin`, `pulse`), `duration-standard` (220 ms), `leading-relaxed` (1.625). Kueri kontainer (`@container`, `@md:`) sudah bawaan Tailwind v4, tanpa varian tambahan.
