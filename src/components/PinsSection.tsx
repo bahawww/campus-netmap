@@ -6,50 +6,11 @@ import { floorLabel } from '../dataUtil'
 import { fmtAgo } from '../live'
 import { filterPins, usePinUi, type SpatialPin } from '../pins'
 import { useMapStore } from '../store'
-import * as stylex from '@stylexjs/stylex'
-import { c, r } from '../styles/app.stylex'
-import { kit } from '../styles/kit'
-import { t, fw, u } from '../styles/ui'
-import { Badge } from '@astryxdesign/core/Badge'
+import { Badge, Button } from '../ui'
 import PinEditForm from './PinEditForm'
-import { Button } from '@astryxdesign/core/Button'
+import { cn } from '../ui/cn'
 
 const NO_PINS: SpatialPin[] = []
-
-const styles = stylex.create({
-  root: { marginTop: '1rem', paddingTop: '0.75rem' },
-  head: { marginBottom: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' },
-  title: { display: 'flex', alignItems: 'center', gap: '0.5rem', color: c.muted },
-  icon: { width: 14, height: 14, flexShrink: 0 },
-  tools: { display: 'flex', alignItems: 'center', gap: '0.25rem' },
-  placing: {
-    marginBottom: '0.5rem',
-    borderRadius: r.ctl,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: 'color-mix(in oklab, var(--color-warning) 40%, transparent)',
-    backgroundColor: c.surfaceWarning,
-    paddingInline: '0.75rem',
-    paddingBlock: '0.5rem',
-    color: c.warning,
-  },
-  // Bekas space-y-1 / space-y-1.5: margin bawah semua anak kecuali yang terakhir (':nth-last-child(1)', bukan ':last-child')
-  gap1: { marginBlockEnd: { default: '0.25rem', ':nth-last-child(1)': 0 } },
-  gap15: { marginBlockEnd: { default: '0.5rem', ':nth-last-child(1)': 0 } },
-  card: { borderRadius: r.ctl },
-  cardSel: { backgroundColor: c.surface, boxShadow: '0 0 0 1px var(--color-border)' },
-  itemBtn: { display: 'block', width: '100%', textAlign: 'left' },
-  line: { display: 'flex', alignItems: 'center', gap: '0.5rem' },
-  dot: { width: 8, height: 8, flexShrink: 0, borderRadius: r.pill, backgroundColor: c.warning },
-  dotResolved: { backgroundColor: c.muted },
-  name: { minWidth: 0, flex: 1 },
-  nameResolved: { textDecorationLine: 'line-through', opacity: 0.7 },
-  check: { width: 14, height: 14, flexShrink: 0, color: c.muted },
-  sub: { marginLeft: '1rem', fontVariantNumeric: 'tabular-nums' },
-  detail: { paddingInline: '0.75rem', paddingTop: '0.125rem', paddingBottom: '0.5rem' },
-  note: { margin: 0, lineHeight: 1.375, overflowWrap: 'break-word', color: c.fg },
-  actions: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' },
-})
 
 // Daftar pin isu spasial di panel samping: klik = terbang ke posisi + pulihkan sudut 3D.
 export default function PinsSection({ data }: { data: Data }) {
@@ -72,14 +33,14 @@ export default function PinsSection({ data }: { data: Data }) {
   )
 
   return (
-    <section aria-label="Daftar pin isu" {...stylex.props(styles.root, u.ruleT)}>
-      <div {...stylex.props(styles.head)}>
-        <div {...stylex.props(styles.title, t.micro, fw.title)}>
-          <MapPin aria-hidden="true" {...stylex.props(styles.icon)} />
+    <section aria-label="Daftar pin isu" className="mt-4 pt-3 rule-t">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-muted text-micro font-title">
+          <MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
           <span>Pin isu</span>
           {openCount > 0 && <Badge variant="warning" label={`${openCount} aktif`} />}
         </div>
-        <div {...stylex.props(styles.tools)}>
+        <div className="flex items-center gap-1">
           {totalScope > openCount && (
             <Button label={showResolved ? 'Aktif saja' : `Semua (${totalScope})`} type="button" variant="ghost" size="sm" onClick={() => setShowResolved((v) => !v)} />
           )}
@@ -87,46 +48,46 @@ export default function PinsSection({ data }: { data: Data }) {
       </div>
 
       {placing && (
-        <p {...stylex.props(styles.placing, t.micro)}>
+        <p className="mb-2 rounded-ctl border border-warning/40 bg-surface-warning px-3 py-2 text-warning text-micro">
           Klik lokasi di peta untuk menaruh pin isu baru.
         </p>
       )}
 
       {list.length === 0 ? (
-        <p {...stylex.props(kit.hint)}>{showResolved ? 'Belum ada pin isu.' : 'Tidak ada isu aktif.'}</p>
+        <p className="text-caption leading-relaxed text-muted">{showResolved ? 'Belum ada pin isu.' : 'Tidak ada isu aktif.'}</p>
       ) : (
         <div>
           {list.map((p) => {
             const sel = p.id === selectedPinId
             const resolved = p.status === 'resolved'
             return (
-              <div key={p.id} {...stylex.props(styles.card, sel && styles.cardSel, styles.gap1)}>
+              <div key={p.id} className={cn('rounded-ctl mb-1 last:mb-0', sel && 'bg-surface ring-1 ring-border')}>
                 <button
                   type="button"
-                  {...stylex.props(kit.item, sel ? kit.itemOn : kit.itemOff, styles.itemBtn)}
+                  className={cn('text-body cursor-pointer rounded-ctl px-3 py-2 transition-colors duration-fast ease-out block w-full text-left', sel ? 'bg-surface-accent text-accent ring-1 ring-accent/30' : 'text-fg hover:bg-surface')}
                   onClick={() => flyToPin(p)}
                 >
-                  <span {...stylex.props(styles.line, fw.title)}>
+                  <span className="flex items-center gap-2 font-title">
                     <span
                       aria-hidden="true"
-                      {...stylex.props(styles.dot, resolved && styles.dotResolved)}
+                      className={cn('w-2 h-2 shrink-0 rounded-pill', !resolved && 'bg-warning', resolved && 'bg-muted')}
                     />
-                    <span {...stylex.props(styles.name, u.truncate, resolved && styles.nameResolved)}>{p.title}</span>
-                    {resolved && <Check aria-hidden="true" {...stylex.props(styles.check)} />}
+                    <span className={cn('min-w-0 flex-1 truncate', resolved && 'line-through opacity-70')}>{p.title}</span>
+                    {resolved && <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted" />}
                   </span>
-                  <small {...stylex.props(kit.sub, u.truncate, styles.sub)}>
+                  <small className="block truncate ml-4 tabular-nums text-caption text-muted" style={{ marginTop: 2 }}>
                     {floorLabel(data.buildings, p, true)} · {p.author || 'Anonim'} · {fmtAgo(p.createdAt)} lalu
                   </small>
                 </button>
                 {sel && (
-                  <div {...stylex.props(styles.detail)}>
+                  <div className="p-0.5 px-3 pb-2">
                     {editable && editingPinId === p.id ? (
                       <PinEditForm pin={p} onDone={() => setEditingPinId(null)} />
                     ) : (
                       <>
-                        {p.note && <p {...stylex.props(t.micro, styles.note, styles.gap15)}>{p.note}</p>}
+                        {p.note && <p className="text-micro m-0 break-words text-fg mb-2 last:mb-0" style={{ lineHeight: 1.375 }}>{p.note}</p>}
                         {editable && (
-                          <div {...stylex.props(styles.actions, styles.gap15)}>
+                          <div className="flex flex-wrap items-center gap-2 mb-2 last:mb-0">
                             <Button label="Ubah" type="button" variant="secondary" size="sm" onClick={() => setEditingPinId(p.id)} />
                             <Button label={resolved ? 'Buka lagi' : 'Tandai selesai'} type="button" variant="secondary" size="sm" onClick={() => useDataStore.getState().resolvePin(p.id, !resolved)} />
                             <Button label="Hapus" type="button" variant="destructive" size="sm" onClick={() => { useDataStore.getState().removePin(p.id); selectPin(null) }} />
