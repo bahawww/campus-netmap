@@ -4,7 +4,7 @@ import { X } from '../icons'
 import { strings } from './i18n'
 import { useLayer } from './Layer'
 
-// Ikon 16 px menyusut bila dibiarkan: className shrink-0 dipasang di tiap pemakaian (penjaga iconShrink hanya mengenali stylex.props, jadi ukuran lewat konstanta)
+// Ikon 16 px menyusut bila dibiarkan: className shrink-0 dipasang di tiap pemakaian (ukuran lewat konstanta)
 const ICON = 16
 
 export interface ToastOptions {

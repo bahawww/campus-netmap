@@ -188,7 +188,7 @@ const STATUS_ID: Record<Card3d['status'], string> = { up: STATUS_LABEL.up, down:
 const CARD_BOX = 'absolute bottom-3 left-1/2 w-max max-w-56 -translate-x-1/2 rounded-card border border-hairline bg-surface px-3 py-2 font-sans text-caption text-fg shadow-2'
 const CARD_STATUS: Record<Card3d['status'], string> = { up: 'text-success', down: 'text-error', none: 'text-muted' }
 const RULER_BOX = '-translate-1/2 rounded-pill border border-hairline bg-surface px-2 py-0.5 font-mono text-micro whitespace-nowrap text-fg shadow-2'
-// Gaya kartu = permukaan padat chrome peta (mf.float); semua teks lewat textContent
+// Gaya kartu = permukaan padat chrome peta (FLOAT di mapFloat.ts); semua teks lewat textContent
 const makeCardEl = (c: Card3d): HTMLDivElement => {
   const root = document.createElement('div')
   const box = document.createElement('div')

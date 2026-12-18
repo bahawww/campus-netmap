@@ -5,7 +5,7 @@ import { buttonClasses, type ButtonVariant, type ControlSize } from './control'
 import { cn } from './cn'
 import { MOTION, SURFACE, type Alignment } from './Popover'
 
-// Ikon 16 px menyusut bila dibiarkan: className shrink-0 dipasang di tiap pemakaian (penjaga iconShrink hanya mengenali stylex.props, jadi ukuran lewat konstanta)
+// Ikon 16 px menyusut bila dibiarkan: className shrink-0 dipasang di tiap pemakaian (ukuran lewat konstanta)
 const ICON = 16
 
 export type MenuItem =

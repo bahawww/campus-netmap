@@ -10,7 +10,7 @@ export type SwitchProps = {
   isLabelHidden?: boolean
   isDisabled?: boolean
   htmlName?: string
-  /** Pengganti `xstyle` Astryx (di app dipakai untuk target 44 px; sekarang sudah bawaan di coarse). */
+  /** Kelas tambahan pemanggil (target 44 px sudah bawaan di coarse). */
   className?: string
 }
 

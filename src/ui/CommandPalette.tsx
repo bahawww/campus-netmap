@@ -4,7 +4,7 @@ import { cn } from './cn'
 import { Dialog } from './Dialog'
 import { strings } from './i18n'
 
-// Ikon 16 px menyusut bila dibiarkan: className shrink-0 dipasang di tiap pemakaian (penjaga iconShrink hanya mengenali stylex.props, jadi ukuran lewat konstanta)
+// Ikon 16 px menyusut bila dibiarkan: className shrink-0 dipasang di tiap pemakaian (ukuran lewat konstanta)
 const ICON = 16
 
 export interface SearchableItem<A = unknown> { id: string; label: string; auxiliaryData?: A }

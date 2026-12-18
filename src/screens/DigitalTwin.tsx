@@ -44,7 +44,7 @@ const menuCls = (kind: 'phone' | 'float' | 'plain', on: boolean) => cn(
   kind === 'float' && cn(CTL_FLOAT, 'h-10 w-10 coarse:nm-hit', on ? 'text-accent' : 'text-fg'),
   kind === 'plain' && cn('h-8 w-8 rounded-pill border-0 coarse:nm-hit', on ? 'bg-surface-accent text-accent' : 'bg-transparent text-fg hover:bg-surface-2'),
 )
-// Kapsul alat peta melayang (Pin isu, Putar ulang, Simulasi; dulu .nm-map-tools .astryx-toggle-button.nm-pill): 40 px, permukaan padat + garis rambut; aktif = aksen lembut di atas permukaan
+// Kapsul alat peta melayang (Pin isu, Putar ulang, Simulasi; dulu tombol toggle lama .nm-map-tools .nm-pill): 40 px, permukaan padat + garis rambut; aktif = aksen lembut di atas permukaan
 const TOOL_PILL = 'min-h-10 coarse:min-h-11 px-4 text-body border border-hairline !bg-surface shadow-2 hover:!bg-surface-2 aria-pressed:bg-linear-to-b aria-pressed:from-nav-ind aria-pressed:to-nav-ind'
 // Item menu aksi peta
 const ITEM = 'flex min-h-9 coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-ctl px-3 py-2 text-left text-body transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'

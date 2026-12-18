@@ -19,7 +19,7 @@ type Own = {
   tooltip?: string
   /** CSS width, mis. "100%". */
   width?: string | number
-  /** Ganti `xstyle` Astryx. */
+  /** Kelas tambahan pemanggil. */
   className?: string
   /** Elemen/komponen tautan (mis. RouterLink) saat `href` diberikan. */
   as?: ElementType

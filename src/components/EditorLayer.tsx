@@ -17,7 +17,7 @@ let rot: { pivot: Pt; last: number; total: number; applied: number } | null = nu
 // Seret badan (mover): titik tengah saat mulai, untuk Δ total. Dorong dinding: bentuk saat mulai + indeks sisi.
 let moveFrom: Pt | null = null
 let push: { pts: Pt[]; i: number } | null = null
-// Pegangan edit di atas peta (Marker): area sentuh diperbesar lewat ::after, layar sentuh lebih besar lagi (setara handle.* di styles/kit.ts).
+// Pegangan edit di atas peta (Marker): area sentuh diperbesar lewat ::after, layar sentuh lebih besar lagi.
 const HANDLE = 'relative touch-none after:absolute after:-inset-2 after:rounded-pill coarse:after:-inset-4'
 const HANDLE_HOVER = 'hover:scale-125'
 const RING = 'ring-1 ring-border-strong'
