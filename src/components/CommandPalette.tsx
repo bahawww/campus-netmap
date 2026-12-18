@@ -399,19 +399,44 @@ function PaletteInput({ value, onText, onShift, placeholder }: { value: string; 
   )
 }
 
+// Bagian label yang cocok dengan kueri digarisbawahi aksen (mockup palet). Kueri multi-kata: token pertama yang ditemukan.
+function Highlight({ text, query }: { text: string; query: string }) {
+  const q = norm(query)
+  const tok = q ? q.split(/\s+/).find((t) => text.toLowerCase().includes(t)) : undefined
+  if (!tok) return <>{text}</>
+  const at = text.toLowerCase().indexOf(tok)
+  return <>{text.slice(0, at)}<span className="underline decoration-accent decoration-2 underline-offset-4">{text.slice(at, at + tok.length)}</span>{text.slice(at + tok.length)}</>
+}
+
+// Status di kanan baris: kapsul tint merah untuk mati/terbuka, kapsul netral untuk lainnya
+const STATUS_PILL: Record<Tone, string> = {
+  error: 'bg-surface-error text-error',
+  warning: 'bg-background-muted text-warning',
+  success: 'bg-background-muted text-muted',
+  accent: 'bg-background-muted text-muted',
+  neutral: 'bg-background-muted text-muted',
+}
+
 function PaletteRow({ item, isSelected }: { item: PaletteItem; isSelected: boolean }) {
   const a = item.auxiliaryData
+  const query = useCommandPaletteContext()?.search ?? ''
+  const bad = a?.status?.tone === 'error'
   return (
     // Item palet sudah memberi padding 8px/12px; baris ini tanpa padding sendiri supaya tinggi total sekitar 44 sampai 52px (H27)
     <div className={cn('flex min-h-9 w-full items-center gap-3', isSelected && 'text-fg')}>
-      {a?.icon}
+      {/* Ubin ikon 32: netral, merah tint untuk perangkat mati dan alarm terbuka */}
+      {a?.icon && <span aria-hidden="true" className={cn('flex size-8 shrink-0 items-center justify-center rounded-inset', bad ? 'bg-surface-error text-error' : 'bg-background-muted')}>{a.icon}</span>}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span title={item.label} className="text-body font-title text-fg wrap-anywhere">{item.label}</span>
-        {a?.meta && <span title={typeof a.meta === 'string' ? a.meta : undefined} className="text-caption text-muted tabular-nums wrap-anywhere">{a.meta}</span>}
+        <span title={item.label} className="text-body font-title text-fg wrap-anywhere">
+          {/* Nama aksesibel utuh; versi bergaris bawah hanya visual supaya teks tidak terpecah bagi pembaca layar */}
+          <span className="sr-only">{item.label}</span>
+          <span aria-hidden="true"><Highlight text={item.label} query={query} /></span>
+        </span>
+        {a?.meta && <span title={typeof a.meta === 'string' ? a.meta : undefined} className="text-caption text-muted tabular-nums slashed-zero wrap-anywhere">{a.meta}</span>}
       </span>
       {a?.shortcut && <Kbd keys={a.shortcut} />}
       {a?.status && (
-        <span className="flex shrink-0 items-center gap-1 text-caption text-muted">
+        <span className={cn('inline-flex h-6 shrink-0 items-center gap-1 rounded-pill px-2 text-hint font-title', STATUS_PILL[a.status.tone])}>
           <StatusDot variant={a.status.tone === 'accent' ? 'info' : a.status.tone} label={a.status.text} />
           <span aria-hidden="true">{a.status.text}</span>
         </span>

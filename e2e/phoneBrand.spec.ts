@@ -1,4 +1,5 @@
 // Pemilik (15 Des 2026): di ponsel, pojok kiri atas bilah atas bukan nama halaman (dobel dengan h1) tapi logo + nama aplikasi.
+// Sistem desain 03 (18 Des): bilah HP 52 hanya menampilkan logo; nama aplikasi tetap ada untuk pembaca layar (sr-only, lebar 1 px).
 import { test, expect } from './fixtures'
 
 const PAGES = [['/', 'Ringkasan'], ['/pemantauan', 'Pemantauan'], ['/perangkat', 'Perangkat'], ['/alarm', 'Alarm']] as const
@@ -33,7 +34,7 @@ for (const [path, name] of PAGES) {
       const name = a.querySelector('span') as HTMLElement
       const right = Math.max(...[...a.children].filter((e) => e.getBoundingClientRect().width).map((e) => e.getBoundingClientRect().right))
       const hit = [...bar.querySelectorAll('button, a')].filter((e) => !a.contains(e) && e.getBoundingClientRect().width && e.getBoundingClientRect().left < right - 0.5).length
-      return hit + (name.offsetWidth && name.scrollWidth > name.clientWidth + 1 ? 1 : 0)
+      return hit + (name.offsetWidth > 1 && name.scrollWidth > name.clientWidth + 1 ? 1 : 0)
     })
     expect(clash).toBe(0)
   })

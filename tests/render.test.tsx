@@ -1,6 +1,6 @@
 /** @jest-environment @happy-dom/jest-environment */
 import { stubGlobal } from './helpers/jestCompat'
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import fc from 'fast-check'
 // Regresi perbaikan lama yang logikanya ada di komponen (lihat docs/invariants.md, "Regresi dari perbaikan lama").
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati, store tetap jalan lokal.
@@ -50,13 +50,13 @@ describe('b8fd241 alarm: angka 0 tidak nyasar di detail', () => {
 })
 
 describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
-  // Teks terlihat di layar lebar; label pendek ponsel (M6) aria-hidden dan tidak dihitung
+  // Sistem desain 01: status ada di kaki sidebar ("Polines · tersinkron 15.05"); label status dibaca dari nama aksesibel
   const visibleText = (el: Element) => {
     const c = el.cloneNode(true) as Element
     c.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove())
     return c.textContent
   }
-  const pill = () => visibleText(screen.getByRole('button', { name: /Status koneksi/ }))
+  const pill = () => /^Status koneksi: ([^,.]+)/.exec(screen.getByRole('button', { name: /Status koneksi/ }).getAttribute('aria-label') ?? '')?.[1]
   const setup = (m: { error?: string }, l: { ok: boolean; enabled: boolean }, sync: 'online' | 'offline') => {
     useMetrics.setState({ error: m.error, summary: { source: 'snmp' } as never })
     useLive.setState({ ...l, stale: false })
@@ -76,28 +76,38 @@ describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
     useLive.setState({ ok: true, enabled: true, stale: false })
     useSync.setState({ status: 'online' })
     resetConnectionCheck()
+    sessionStorage.setItem('fw.rail.narrow', '0') // sidebar terbuka: kaki menampilkan teks status
+    localStorage.removeItem('fw.rail')
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
+    sessionStorage.removeItem('fw.rail.narrow')
     const btn = screen.getByRole('button', { name: /Status koneksi/ })
-    expect(visibleText(btn)).toBe('Memeriksa')
+    expect(visibleText(btn)).toBe('Polines · memeriksa')
     expect(btn.getAttribute('aria-label')).toContain('Memeriksa')
+    expect(btn.getAttribute('aria-label')).toContain(visibleText(btn)) // teks terlihat bagian dari nama aksesibel
   })
 })
 
 describe('P1 shell: header', () => {
-  it('breadcrumb mulai dari halaman (tanpa nama produk), judul tab memakai Campus NetMap', () => {
+  it('halaman utama tanpa breadcrumb (judul di kop halaman), judul tab memakai Campus NetMap', () => {
     render(<Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm' }]}>isi</Shell>)
-    const bc = screen.getByRole('navigation', { name: 'Breadcrumb' })
-    expect(bc.textContent).toBe('Alarm')
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull()
     expect(document.title).toBe('Alarm · Campus NetMap')
   })
-  it('H26: avatar membuka menu dengan Akun saya, Tema, dan Keluar', async () => {
+  it('halaman detail: breadcrumb di topbar mulai dari halaman induk (tanpa nama produk)', () => {
+    render(<Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: '/alarm' }, { label: 'Alarm #12' }]}>isi</Shell>)
+    const bc = screen.getByRole('navigation', { name: 'Breadcrumb' })
+    expect(bc.textContent).toBe('AlarmAlarm #12')
+    expect(within(bc).getByRole('link', { name: 'Alarm' }).getAttribute('href')).toBe('/alarm')
+    expect(document.title).toBe('Alarm #12 · Campus NetMap')
+  })
+  it('H26: avatar membuka menu dengan Profil saya, Tema, dan Keluar', async () => {
     const { useMe } = await import('../src/collab')
     useMe.setState({ name: 'Bahar', username: 'bahar', role: 'admin' })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     const trigger = screen.getByRole('button', { name: /Menu akun: Bahar/ })
     expect(trigger.getAttribute('aria-haspopup')).toBeTruthy()
     act(() => { fireEvent.click(trigger) })
-    expect(await screen.findByText('Akun saya')).toBeTruthy()
+    expect(await screen.findByText('Profil saya')).toBeTruthy()
     expect(screen.getAllByText('Akses').length).toBeGreaterThan(1) // sidebar + menu avatar
     expect(screen.getByText('Keluar')).toBeTruthy()
     expect(screen.getByRole('radio', { name: 'Gelap' })).toBeTruthy()
