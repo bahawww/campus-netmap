@@ -1,8 +1,10 @@
-/* DeviceConsole: kolom grid dan tinggi layar terminal yang tak punya padanan kelas Tailwind bertema (minmax px, 50dvh, tinggi baris 1.6).
+/* DeviceConsole: kolom grid dan tinggi layar terminal yang tak punya padanan kelas Tailwind bertema (minmax px, 50dvh).
+   Warna terminal tidak didefinisikan di sini: layar memakai skop .dark bersarang, jadi token tema (bg-bg, text-fg, text-muted,
+   text-success/warning) otomatis memakai nilai gelapnya di mode terang juga.
    @layer components: kelas Tailwind (layer utilities) menang, jadi bagian ini tak boleh bentrok dengan kelas di TSX. */
 @layer components {
-  .nm-console-grid { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); }
+  .nm-console-grid { grid-template-columns: minmax(240px, 288px) minmax(0, 1fr); }
   @media (width < 700px) { .nm-console-grid { grid-template-columns: minmax(0, 1fr); } }
-  .nm-console-screen { height: 420px; font-size: var(--text-micro); line-height: 1.6; }
+  .nm-console-screen { height: 420px; }
   @media (width < 700px) { .nm-console-screen { height: 50dvh; } }
 }
