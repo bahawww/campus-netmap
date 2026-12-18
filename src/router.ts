@@ -3,18 +3,68 @@ import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import { durations, easings, prefersReducedMotion } from './formwork/motionTokens'
 
-// Router kecil di atas History API: rute aplikasi sedikit dan datar, jadi tanpa dependensi router.
-// Server sudah menyajikan index.html untuk semua jalur tanpa ekstensi (Next, catch-all app/[[...slug]]).
+// Router kecil dengan API tetap untuk seluruh aplikasi. Di Next, rute = halaman App Router (app/(shell)/**): ganti jalur
+// lewat next/navigation (RouterBridge di src/routes/RouterBridge.tsx mendaftarkan useRouter() ke sini dan menyalin
+// usePathname()+useSearchParams() ke useRoute). Ganti query saja tetap lewat History API (Next ikut menyinkronkan useSearchParams).
+// Tanpa router Next terdaftar (tes vitest) semuanya berjalan di atas History API seperti dulu.
+const trim = (p: string) => p.replace(/\/+$/, '') || '/'
 const here = () =>
   typeof location === 'undefined'
     ? { path: '/', search: '' }
-    : { path: location.pathname.replace(/\/+$/, '') || '/', search: location.search }
+    : { path: trim(location.pathname), search: location.search }
 
 export const useRoute = create<{ path: string; search: string; navSeq: number }>(() => ({ ...here(), navSeq: 0 }))
+
+// ---- Jembatan ke next/navigation
+type NextRouterLike = { push: (href: string, opts?: { scroll?: boolean }) => void; replace: (href: string, opts?: { scroll?: boolean }) => void }
+let nextRouter: NextRouterLike | null = null
+/** Dipanggil RouterBridge saat mount; kembalikan fungsi pelepas untuk unmount. */
+export function registerNextRouter(router: NextRouterLike) {
+  nextRouter = router
+  return () => { if (nextRouter === router) nextRouter = null }
+}
+// Navigasi yang menunggu halaman baru ter-commit (bridge memanggil resolve di layout effect, sebelum paint)
+const same = (a: string, b: string) => { try { return decodeURIComponent(trim(a)) === decodeURIComponent(trim(b)) } catch { return trim(a) === trim(b) } }
+let pending: { path: string; resolve: () => void } | null = null
+const COMMIT_TIMEOUT_MS = 3000 // pengaman: server lambat atau navigasi dibatalkan tidak boleh menggantung transisi
+function waitCommit(path: string): Promise<void> {
+  pending?.resolve()
+  return new Promise((res) => {
+    const finish = () => { clearTimeout(timer); if (pending?.resolve === finish) pending = null; res() }
+    const timer = setTimeout(finish, COMMIT_TIMEOUT_MS)
+    pending = { path, resolve: finish }
+  })
+}
+// React me-render pembaruan di dalam event popstate secara sinkron, jadi halaman Next bisa sudah ter-commit sebelum listener popstate
+// di bawah berjalan (listener Next terpasang lebih dulu). Jalur sebelum sinkron terakhir dan event-nya dicatat untuk kasus itu.
+let synced: { from: string; event: Event | undefined } | null = null
+const currentEvent = () => (typeof window === 'undefined' ? undefined : (window as Window & { event?: Event }).event)
+/** RouterBridge: jalur/query Next sudah ter-commit. navSeq naik bila berbeda dari store (navigate() jalur sama sudah menaikkannya sendiri). */
+export function syncFromNext(pathname: string, search: string) {
+  const path = trim(pathname)
+  // Query dari location bila sudah cocok: penyandian useSearchParams (toString) bisa berbeda dengan URL asli
+  const s = typeof location !== 'undefined' && same(location.pathname, path) ? location.search : search
+  const cur = useRoute.getState()
+  if (cur.path !== path || cur.search !== s) {
+    synced = { from: cur.path, event: currentEvent() }
+    useRoute.setState({ path, search: s, navSeq: cur.navSeq + 1 })
+  }
+  if (pending && same(pending.path, path)) pending.resolve()
+}
+
 if (typeof addEventListener === 'function') {
-  addEventListener('popstate', () => {
+  addEventListener('popstate', (e) => {
+    const to = here().path
+    if (nextRouter) {
+      // Next memulihkan halaman dari riwayat dan bridge menyalin jalurnya; di sini hanya pudar setelah halaman baru ter-commit
+      if (prefersReducedMotion()) return
+      if (synced?.event === e) { if (isSectionChange(synced.from, to)) fadeIn(); return } // sudah ter-commit di event ini, belum dilukis
+      if (isSectionChange(useRoute.getState().path, to)) void waitCommit(to).then(fadeIn)
+      return
+    }
+    const fade = isSectionChange(useRoute.getState().path, to)
     const go = () => useRoute.setState((s) => ({ ...here(), navSeq: s.navSeq + 1 }))
-    if (isSectionChange(useRoute.getState().path, here().path)) withPageTransition(go, here().path)
+    if (fade) withPageTransition(go, to)
     else go()
   })
 }
@@ -33,43 +83,82 @@ let running: ViewTransitionLike | null = null
 export const isMapMorph = (fromPath: string, toPath: string) => section(fromPath) === 'digital-twin' || section(toPath) === 'digital-twin'
 // Pindah halaman lain: isi baru memudar masuk lewat WAAPI (opacity/transform di compositor). View Transitions memotret halaman lama
 // dan baru dulu; di mesin lemah potretnya saja ratusan milidetik, sebelum animasi pertama tampil.
-function withPageTransition(go: () => void, toPath: string) {
-  const doc = typeof document === 'undefined' ? null : (document as Document & { startViewTransition?: (cb: () => void) => ViewTransitionLike })
-  if (!doc || prefersReducedMotion()) return go()
-  if (!doc.startViewTransition || !isMapMorph(useRoute.getState().path, toPath)) {
-    running?.skipTransition()
-    flushSync(go)
-    const el = doc.querySelector<HTMLElement>('[data-vt-page]')
-    const y = (el && getComputedStyle(el).getPropertyValue('--motion-enter-y').trim()) || '4px'
-    el?.animate([{ opacity: 0, transform: `translateY(${y})` }, { opacity: 1, transform: 'none' }], { duration: parseFloat(durations.base), easing: easings.out })
-    return
-  }
+type Doc = Document & { startViewTransition?: (cb: () => void | Promise<void>) => ViewTransitionLike }
+const getDoc = () => (typeof document === 'undefined' ? null : (document as Doc))
+function fadeIn() {
+  const el = getDoc()?.querySelector<HTMLElement>('[data-vt-page]')
+  const y = (el && getComputedStyle(el).getPropertyValue('--motion-enter-y').trim()) || '4px'
+  el?.animate([{ opacity: 0, transform: `translateY(${y})` }, { opacity: 1, transform: 'none' }], { duration: parseFloat(durations.base), easing: easings.out })
+}
+// Nama `page` hanya di satu slot: selama commit Shell bisa sesaat punya dua [data-vt-page], dan nama ganda membatalkan transisi
+function nameSlots(doc: Doc, n: string) {
+  doc.querySelectorAll<HTMLElement>('[data-vt-page]').forEach((el, i) => { el.style.viewTransitionName = i === 0 ? n : '' })
+  // navbar bawah ikut lapisan transisi supaya potret halaman tidak menimpanya
+  const nav = doc.querySelector<HTMLElement>('[data-vt-bottomnav]')
+  if (nav) { nav.style.viewTransitionName = n ? 'bottomnav' : ''; nav.toggleAttribute('data-vt-on', !!n) }
+}
+// update: ganti halaman; sinkron (History API) atau janji yang selesai saat halaman Next baru ter-commit
+function morph(doc: Doc & { startViewTransition: NonNullable<Doc['startViewTransition']> }, update: () => void | Promise<void>) {
   running?.skipTransition()
-  // Nama `page` hanya di satu slot: selama flushSync Shell bisa sesaat punya dua [data-vt-page], dan nama ganda membatalkan transisi
-  const name = (n: string) => {
-    doc.querySelectorAll<HTMLElement>('[data-vt-page]').forEach((el, i) => { el.style.viewTransitionName = i === 0 ? n : '' })
-    // navbar bawah ikut lapisan transisi supaya potret halaman tidak menimpanya
-    const nav = doc.querySelector<HTMLElement>('[data-vt-bottomnav]')
-    if (nav) { nav.style.viewTransitionName = n ? 'bottomnav' : ''; nav.toggleAttribute('data-vt-on', !!n) }
-  }
-  name('page')
-  const t = doc.startViewTransition(() => { flushSync(go); name('page') })
+  nameSlots(doc, 'page')
+  const t = doc.startViewTransition(() => {
+    const r = update()
+    if (r) return r.then(() => nameSlots(doc, 'page'))
+    nameSlots(doc, 'page')
+  })
   running = t
   void t.finished.finally(() => {
     if (running !== t) return
     running = null
-    name('')
+    nameSlots(doc, '')
   })
+}
+function withPageTransition(go: () => void, toPath: string) {
+  const doc = getDoc()
+  if (!doc || prefersReducedMotion()) return go()
+  if (!doc.startViewTransition || !isMapMorph(useRoute.getState().path, toPath)) {
+    running?.skipTransition()
+    flushSync(go)
+    fadeIn()
+    return
+  }
+  morph(doc as Parameters<typeof morph>[0], () => flushSync(go))
+}
+// Versi Next: start() memanggil router.push/replace dan selesai setelah halaman baru ter-commit (atau batas waktu)
+function withNextTransition(start: () => Promise<void>, toPath: string) {
+  const doc = getDoc()
+  if (!doc || prefersReducedMotion()) return void start()
+  if (!doc.startViewTransition || !isMapMorph(useRoute.getState().path, toPath)) {
+    running?.skipTransition()
+    void start().then(fadeIn)
+    return
+  }
+  morph(doc as Parameters<typeof morph>[0], start)
 }
 
 // transition: paksa (true) atau matikan (false) pudar halaman; tanpa nilai berlaku aturan shouldTransition
 export function navigate(to: string, opts: { replace?: boolean; transition?: boolean } = {}) {
+  const fade = shouldTransition(useRoute.getState().path, to, opts)
+  const router = nextRouter
+  const target = router && typeof location !== 'undefined' ? new URL(to, location.href) : null
+  if (router && target && !same(target.pathname, location.pathname)) {
+    // Jalur berganti: halaman App Router baru lewat next/navigation; gulir ke atas setelah halaman baru ter-commit
+    const start = () => {
+      const done = waitCommit(target.pathname)
+      router[opts.replace ? 'replace' : 'push'](to, { scroll: false })
+      return done.then(() => scrollTo(0, 0))
+    }
+    if (fade) withNextTransition(start, to)
+    else void start()
+    return
+  }
+  // Jalur sama (query/hash saja) atau tanpa Next: History API langsung, store dan navSeq naik seketika
   const go = () => {
     history[opts.replace ? 'replaceState' : 'pushState'](null, '', to)
     useRoute.setState((s) => ({ ...here(), navSeq: s.navSeq + 1 }))
     scrollTo(0, 0)
   }
-  if (shouldTransition(useRoute.getState().path, to, opts)) withPageTransition(go, to)
+  if (fade) withPageTransition(go, to)
   else go()
 }
 
