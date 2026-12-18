@@ -47,8 +47,8 @@ test('Perangkat: konsol, ikon, dan facet berukuran wajar', async ({ page }) => {
   else expect(Math.round(l.height)).toBe(420)
   expect(term.height).toBeLessThan(l.height + 120) // kepala + kaki
   expect(term.width).toBeLessThanOrEqual(vp.width)
-  const play = await box(page, '[aria-label="Diagnosis cepat"] svg')
-  expect(play.width).toBe(14)
+  // Ikon perintah 16 px hanya di desktop; di HP perintah tampil sebagai chip teks tanpa ikon
+  if (!isMobile(page)) expect((await box(page, '[aria-label="Diagnosis cepat"] svg')).width).toBe(16)
 })
 
 test.describe('peta (desktop)', () => {
