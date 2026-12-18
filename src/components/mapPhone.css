@@ -1,4 +1,4 @@
-/* Aturan ponsel (< 700 px) untuk DOM MapLibre yang tidak terjangkau StyleX: tombol tutup popup (44 px) dan atribusi.
+/* Aturan ponsel (< 700 px) untuk DOM MapLibre (pihak ketiga, tidak terjangkau kelas Tailwind): tombol tutup popup (44 px) dan atribusi.
    Atribusi pindah ke kiri bawah supaya kolom kanan bawah bebas untuk tumpukan kontrol peta. */
 @media (width < 700px) {
   .maplibregl-map .maplibregl-popup-close-button,

@@ -1,5 +1,5 @@
 /* Tema Tailwind v4 Campus NetMap. Sumber nilai: src/formwork/tokens.css (nama dan nilai disalin apa adanya),
-   themes/netmap/netmap.css (nilai Astryx yang selama ini melukis kontrol), src/mapPalette.ts (sig, sev, ground), docs/design-rules.md.
+   nilai tema Astryx lama yang selama ini melukis kontrol (sekarang hanya di sini), src/mapPalette.ts (sig, sev, ground), docs/design-rules.md.
    Aturannya: skala bawaan Tailwind dibuang, hanya token app yang punya utilitas, sehingga nilai di luar sistem tidak bisa ditulis.
    Peta nama lama ke kelas baru: docs/tailwind-tokens.md. Mode gelap = kelas .dark di <html> (src/theme.ts) -> color-scheme -> light-dark(). */
 
@@ -119,8 +119,9 @@
   --color-fill-secondary-btn: var(--fill-secondary-btn);
   --color-seg-thumb: var(--seg-thumb);
   --color-nav-ind: var(--nav-ind);
-  /* Nama yang dulu milik Astryx (themes/netmap/netmap.css, blok akar): dipindah ke sini apa adanya */
+  /* Nama yang dulu milik tema Astryx (blok akar): dipindah ke sini apa adanya. accent-muted = sorotan teks (::selection) */
   --color-accent: light-dark(#0066CC, #0A84FF);
+  --color-accent-muted: light-dark(#0071E31F, #0A84FF33);
   --color-on-accent: #FFFFFF;
   --color-success: light-dark(#1F7A35, #30D158);
   --color-warning: light-dark(#B25000, #FF9F0A);
@@ -128,7 +129,7 @@
   --color-neutral: light-dark(#7676801F, #7676803D);
   --color-border: light-dark(#00000014, #FFFFFF1A);
   --color-disabled: var(--color-text-disabled);
-  /* Dari tema Astryx (netmap.css), nilai sama; dipakai Tailwind sebagai bg-background-muted / border-border-emphasized */
+  /* Dari tema Astryx lama, nilai sama; dipakai Tailwind sebagai bg-background-muted / border-border-emphasized */
   --color-background-muted: light-dark(#F5F5F7, #1C1C1E);
   --color-border-emphasized: light-dark(#D2D2D7, #424245);
   /* Tepi kotak peringatan (Astryx netmap --color-border-warning); dipakai bersama bg-surface-warning */
@@ -423,6 +424,7 @@
     --color-seg-thumb: var(--seg-thumb);
     --color-nav-ind: var(--nav-ind);
     --color-accent: light-dark(#0066CC, #0A84FF);
+    --color-accent-muted: light-dark(#0071E31F, #0A84FF33);
     --color-on-accent: #FFFFFF;
     --color-success: light-dark(#1F7A35, #30D158);
     --color-warning: light-dark(#B25000, #FF9F0A);
@@ -661,7 +663,7 @@
 }
 
 /* Skala tipe komponen Astryx: 14/20 (body), 12/20 (supporting), 17/24 (large). Di layar sentuh < 1024 px tema netmap menaikkannya
-   (@media (width < 1024px) and (pointer: coarse) di themes/netmap): 16/24, 14/20, 19/28. Beda dari text-body (15/22 di bawah lg, berdasarkan lebar saja).
+   (@media (width < 1024px) and (pointer: coarse)): 16/24, 14/20, 19/28. Beda dari text-body (15/22 di bawah lg, berdasarkan lebar saja).
    Nama `type-*` supaya lolos aturan warna tests/tailwind. */
 @utility type-body { font-size: 14px; line-height: 20px; @media (width < 1024px) and (pointer: coarse) { font-size: 16px; line-height: 24px; } }
 @utility type-supporting { font-size: 12px; line-height: 20px; @media (width < 1024px) and (pointer: coarse) { font-size: 14px; line-height: 20px; } }

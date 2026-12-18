@@ -76,7 +76,7 @@ describe('aturan desain', () => {
     for (const f of ['src/screens/AlarmSplit.tsx', 'src/screens/DeviceDetail.tsx']) expect(readFileSync(f, 'utf8'), f).not.toMatch(/(detail|frame): \{ marginInline: 'auto'/)
   })
   it('tombol kapsul di semua lebar: tidak ada penimpaan radius tombol di CSS', () => {
-    for (const f of ['src/styles/astryx-pins.css', 'src/formwork/tokens.css', 'src/index.css']) expect(readFileSync(f, 'utf8'), f).not.toMatch(/\.astryx-button[^{]*\{[^}]*--radius-element:\s*\d/)
+    for (const f of ['src/formwork/tokens.css', 'src/index.css']) expect(readFileSync(f, 'utf8'), f).not.toMatch(/(?:button|\[data-variant[^\]]*\])[^{]*\{[^}]*(?:--radius-element|border-radius):\s*\d/)
   })
   // §5: ukuran dan ketebalan huruf hanya dari skala (t.* / fw.* atau var(--text-*) / var(--font-weight-*)), bukan angka lepas
   it('tidak ada fontSize/fontWeight angka lepas di gaya app', () => {

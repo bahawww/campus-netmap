@@ -334,8 +334,8 @@ export const RULES: Rule[] = [
         for (const m of code.matchAll(/setProperty\(\s*['"`](--[a-zA-Z0-9-]+)/g)) defined.add(m[1])
       }
       const hits: string[] = []
-      // Tema dan pin Astryx mengacu ke variabel yang didefinisikan paket Astryx; dihapus di Fase 4
-      for (const f of files.filter((x) => /\.(?:tsx?|css)$/.test(x.rel) && !/^src\/(?:themes\/|styles\/astryx-)/.test(x.rel))) {
+      // Halaman paritas dev (Astryx berdampingan dengan src/ui) mengacu ke variabel paket Astryx; dihapus bersama Astryx di Fase 4
+      for (const f of files.filter((x) => /\.(?:tsx?|css)$/.test(x.rel) && !/^src\/dev\/parity-/.test(x.rel))) {
         const code = stripComments(f.src)
         for (const m of code.matchAll(/var\(\s*(--[a-zA-Z0-9-]+)(\$?)/g)) {
           const v = m[1]
