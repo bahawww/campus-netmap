@@ -1,7 +1,7 @@
 /** @jest-environment @happy-dom/jest-environment */
 import './setup'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { Button, CheckboxInput, IconButton, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem, Selector, Switch, TextInput, ToggleButton } from '../../src/ui/index'
+import { Button, CheckboxInput, FilterChip, IconButton, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem, Selector, StatusLabel, Switch, TextInput, ToggleButton } from '../../src/ui/index'
 import '../../src/ui/types.check'
 
 afterEach(cleanup)
@@ -393,5 +393,62 @@ describe('Selector', () => {
     expect(t.disabled).toBe(true)
     expect(t.getAttribute('aria-invalid')).toBe('true')
     expect(screen.getByRole('alert').textContent).toBe('Wajib')
+  })
+})
+
+describe('FilterChip (token B forms.html §13)', () => {
+  it.each([['sm', 'h-7'], ['md', 'h-8']] as const)('kapsul %s %s, layar sentuh 44', (size, h) => {
+    render(<FilterChip label="Mati" size={size} isSelected={false} onChange={() => {}} count={2} />)
+    const b = screen.getByRole('button', { name: /Mati/ })
+    expect(b.className.split(' ')).toEqual(expect.arrayContaining([h, 'coarse:h-11', 'rounded-pill', 'border-border-emphasized', 'bg-surface']))
+    expect(b.getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByText('2').className).toContain('text-text-tertiary')
+  })
+  it('terpilih: tint aksen + centang menggantikan ikon; klik membalik', () => {
+    const on = jest.fn()
+    render(<FilterChip label="Semua" size="md" isSelected onChange={on} count={64} icon={<svg data-testid="lead" />} />)
+    const b = screen.getByRole('button', { name: /Semua/ })
+    expect(b.className.split(' ')).toEqual(expect.arrayContaining(['bg-surface-accent', 'text-accent', 'border-accent/40']))
+    expect(screen.queryByTestId('lead')).toBeNull()
+    expect(b.querySelector('svg')).toBeTruthy()
+    fireEvent.click(b)
+    expect(on).toHaveBeenCalledWith(false)
+  })
+  it('role radio: aria-checked, klik selalu true; tombol hapus', () => {
+    const on = jest.fn()
+    const rm = jest.fn()
+    render(<div role="radiogroup" aria-label="Status"><FilterChip label="Kritis" size="sm" role="radio" isSelected={false} onChange={on} onRemove={rm} /></div>)
+    const r = screen.getByRole('radio', { name: /Kritis/ })
+    expect(r.getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(r)
+    expect(on).toHaveBeenCalledWith(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Hapus filter Kritis' }))
+    expect(rm).toHaveBeenCalled()
+  })
+})
+
+describe('StatusLabel', () => {
+  it('titik 8 + label 13 medium berwarna; meta sekunder; pil 24 bertint', () => {
+    const { container } = render(<StatusLabel variant="error" label="Mati" meta="sejak 14.52" isPill hasHalo />)
+    const root = container.firstElementChild as HTMLElement
+    expect(root.className.split(' ')).toEqual(expect.arrayContaining(['text-caption', 'font-title', 'text-error', 'h-6', 'bg-surface-error']))
+    expect(root.querySelector('span[aria-hidden="true"]')!.className).toContain('ring-3')
+    expect(screen.getByText('sejak 14.52').className).toContain('text-muted')
+  })
+})
+
+describe('SegmentedControlItem count', () => {
+  it('hitungan tersier, di segmen terpilih on-ink 60%', () => {
+    render(<SegmentedControl label="Tampilan" size="md" value="a" onChange={() => {}}><SegmentedControlItem value="a" label="Aktif" count={5} /><SegmentedControlItem value="b" label="Riwayat" count={31} /></SegmentedControl>)
+    expect(screen.getByText('31').className.split(' ')).toEqual(expect.arrayContaining(['text-text-tertiary', 'group-aria-checked:text-on-ink/60']))
+  })
+})
+
+describe('Selector variant filter', () => {
+  it('garis tegas terang (bukan field-border), hover muted', () => {
+    render(<Selector label="Gedung" isLabelHidden size="md" variant="filter" value="a" onChange={() => {}} options={[{ value: 'a', label: 'Semua' }]} />)
+    const t = screen.getByRole('combobox')
+    expect(t.className.split(' ')).toEqual(expect.arrayContaining(['border-border-emphasized', 'bg-surface', 'hover:bg-background-muted']))
+    expect(t.className).not.toContain('border-field-border')
   })
 })

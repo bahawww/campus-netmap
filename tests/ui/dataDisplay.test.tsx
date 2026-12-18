@@ -91,6 +91,13 @@ describe('Table', () => {
       expect(b.tagName).toBe('BUTTON')
       expect(b.getAttribute('type')).toBe('button')
     })
+    it('kolom tidak aktif: petunjuk urut hanya saat disorot/fokus', () => {
+      run([{ sortKey: 'n', direction: 'descending' }])
+      const icon = (name: RegExp) => screen.getByRole('button', { name }).querySelector('svg')!.parentElement!.className
+      expect(icon(/Nama/)).toContain('hidden')
+      expect(icon(/Nama/)).toContain('group-hover:flex')
+      expect(icon(/Jumlah/)).not.toContain('hidden')
+    })
     it('tanpa plugin atau tanpa sortable: header polos', () => {
       render(<Table data={ROWS} idKey="id" columns={COLS} />)
       expect(screen.queryByRole('button')).toBeNull()
@@ -168,6 +175,20 @@ describe('TabList', () => {
     expect(ind(tab)).toContain('opacity-100')
     expect(ind(screen.getByRole('tab', { name: 'Riwayat' }))).not.toContain('opacity-100')
     expect(ind(tab)).toContain('bg-tab-fill')
+  })
+  it('rupa contained dan underline; count dan ikon', () => {
+    const { rerender } = render(<TabList value="a" onChange={() => {}} variant="contained" aria-label="Akses"><Tab value="a" label="Pengguna" count={7} icon={<svg data-testid="ti" />} /><Tab value="b" label="Peran" /></TabList>)
+    expect(screen.getByRole('tablist').className).toContain('bg-background-muted')
+    const ind = (el: HTMLElement) => el.querySelector('span[aria-hidden="true"]')!.className
+    expect(ind(screen.getByRole('tab', { name: /Pengguna/ }))).toContain('bg-surface')
+    expect(screen.getByText('7').className).toContain('text-text-tertiary')
+    expect(screen.getByTestId('ti')).toBeTruthy()
+    rerender(<TabList value="a" onChange={() => {}} variant="underline" aria-label="Notif"><Tab value="a" label="Semua" /><Tab value="b" label="Alarm" /></TabList>)
+    expect(ind(screen.getByRole('tab', { name: 'Semua' }))).toContain('bg-ink')
+  })
+  it('tab pill tanpa garis (mockup tab detail perangkat)', () => {
+    render(<Tabs />)
+    expect(screen.getByRole('tab', { name: 'Riwayat' }).className).not.toMatch(/\bborder\b/)
   })
   it('Tab di luar TabList melempar', () => {
     const e = console.error

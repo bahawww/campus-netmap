@@ -41,8 +41,8 @@ describe('Badge', () => {
 describe('StatusDot', () => {
   it.each([
     ['success', 'bg-dot-success'],
-    ['error', 'bg-status-down'],
-    ['warning', 'bg-status-warning'],
+    ['error', 'bg-error-dot'],
+    ['warning', 'bg-warning-dot'],
     ['neutral', 'bg-border-strong'],
     ['info', 'bg-cta'],
   ] as const)('variant %s', (variant, cls) => {
@@ -85,10 +85,10 @@ describe('Kbd', () => {
     render(<Kbd keys="j" />)
     expect(screen.getByRole('img', { name: 'J' }).textContent).toBe('J')
   })
-  it('kombinasi dipecah per cap; Enter = ↵, Esc dinamai Escape', () => {
+  it('kombinasi satu cap (mockup "Ctrl K"); Enter ditulis kata, Esc dinamai Escape', () => {
     const { container, rerender } = render(<Kbd keys="Shift+Enter" />)
     expect(screen.getByRole('img', { name: 'Shift + Enter' })).toBeTruthy()
-    expect(Array.from(container.querySelectorAll('kbd')).map((k) => k.textContent)).toEqual(['Shift', '↵'])
+    expect(Array.from(container.querySelectorAll('kbd')).map((k) => k.textContent)).toEqual(['Shift Enter'])
     rerender(<Kbd keys="Esc" />)
     expect(screen.getByRole('img', { name: 'Escape' })).toBeTruthy()
   })
@@ -96,11 +96,15 @@ describe('Kbd', () => {
     const { container } = render(<Kbd keys="k" />)
     expect(container.querySelector('kbd')!.className.split(' ')).toEqual(expect.arrayContaining(['h-5', 'min-w-5', 'rounded-chip', 'border-border-emphasized', 'text-micro']))
   })
-  it('mod = Ctrl di non-Apple; "↑↓" tetap satu cap', () => {
+  it('mod = Ctrl di non-Apple, satu cap "Ctrl K"; "↑↓" tetap satu cap', () => {
     const { container, rerender } = render(<Kbd keys="mod+k" />)
-    expect(Array.from(container.querySelectorAll('kbd')).map((k) => k.textContent)).toEqual(['Ctrl', 'K'])
+    expect(Array.from(container.querySelectorAll('kbd')).map((k) => k.textContent)).toEqual(['Ctrl K'])
     rerender(<Kbd keys="↑↓" />)
     expect(container.querySelectorAll('kbd')).toHaveLength(1)
+  })
+  it('tone onInk untuk Tooltip: tinggi 16, tanpa isian', () => {
+    const { container } = render(<Kbd keys="k" tone="onInk" />)
+    expect(container.querySelector('kbd')!.className.split(' ')).toEqual(expect.arrayContaining(['h-4', 'bg-transparent', 'text-on-ink/70']))
   })
 })
 

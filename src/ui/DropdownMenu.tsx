@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import * as DM from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronDown } from '../icons'
 import { buttonClasses, type ButtonVariant, type ControlSize } from './control'
@@ -33,21 +33,28 @@ export interface DropdownMenuProps {
   items: MenuItem[]
   hasChevron?: boolean
   alignment?: Alignment
+  /** Pemicu sendiri (mis. IconButton atau avatar) menggantikan tombol bawaan; harus meneruskan ref dan props. `button.label` tetap nama menu. */
+  trigger?: ReactElement
+  /** Kepala panel tak terpilih di atas baris (mis. nama dan peran pengguna), dipisah garis. */
+  header?: ReactNode
+  /** Lebar panel px; bawaan 240 (popover menu token B). */
+  width?: number
 }
 
 // Panel menu token B: lebar 240 (minimal selebar pemicu), radius 16, padding 4, bayangan 2, jarak 8 dari pemicu; baris 36 radius 12.
-export function DropdownMenu({ button, items, hasChevron, alignment = 'start' }: DropdownMenuProps) {
+export function DropdownMenu({ button, items, hasChevron, alignment = 'start', trigger, header, width }: DropdownMenuProps) {
   return (
     <DM.Root>
       <DM.Trigger asChild>
-        <button type="button" aria-label={button.label} className={buttonClasses({ size: button.size, variant: button.variant, className: 'group ui-trigger-open' })}>
+        {trigger ?? <button type="button" aria-label={button.label} className={buttonClasses({ size: button.size, variant: button.variant, className: 'group ui-trigger-open' })}>
           {button.icon}
           <span>{button.children ?? button.label}</span>
           {hasChevron && <ChevronDown aria-hidden="true" size={ICON} className="shrink-0 text-text-tertiary transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none" />}
-        </button>
+        </button>}
       </DM.Trigger>
       <DM.Portal>
-        <DM.Content aria-label={button.label} align={alignment} sideOffset={OFFSET} collisionPadding={16} className={cn('z-popover flex max-h-75 w-60 flex-col overflow-y-auto outline-none ui-origin-menu', PANEL, MOTION)}>
+        <DM.Content aria-label={button.label} align={alignment} sideOffset={OFFSET} collisionPadding={16} style={width === undefined ? undefined : { width }} className={cn('z-popover flex max-h-75 w-60 flex-col overflow-y-auto outline-none ui-origin-menu', PANEL, MOTION)}>
+          {header !== undefined && <><div className="px-3 pt-2 pb-2">{header}</div><DM.Separator className={MENU_SEPARATOR} /></>}
           {items.map((it, i) => {
             if (it.type === 'divider') return <DM.Separator key={`d${i}`} className={MENU_SEPARATOR} />
             if (it.type === 'label') return <DM.Label key={`l${i}`} className={MENU_CAPTION}>{it.label}</DM.Label>

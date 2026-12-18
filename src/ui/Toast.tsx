@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Info } from 'lucide-react' // belum ada di src/icons.ts
-import { CheckCircle2, CircleAlert, TriangleAlert, X } from '../icons'
+import { CheckCircle2, CircleAlert, Info, TriangleAlert, X } from '../icons'
 import { cn } from './cn'
 import { strings } from './i18n'
 import { useLayer } from './Layer'

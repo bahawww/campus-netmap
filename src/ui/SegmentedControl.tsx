@@ -42,10 +42,12 @@ export function SegmentedControl({ label, size, value, onChange, layout = 'hug',
   )
 }
 
-export function SegmentedControlItem({ value, label, icon, isLabelHidden, isDisabled, ...aria }: {
+export function SegmentedControlItem({ value, label, icon, count, isLabelHidden, isDisabled, ...aria }: {
   value: string
   label: string
   icon?: ReactNode
+  /** Hitungan 400 di kanan label (mockup Alarm "Aktif 5 · Riwayat 31"): tersier, di segmen terpilih on-ink 60%. */
+  count?: number | string
   isLabelHidden?: boolean
   isDisabled?: boolean
   'aria-label'?: string
@@ -57,7 +59,7 @@ export function SegmentedControlItem({ value, label, icon, isLabelHidden, isDisa
       disabled={isDisabled}
       aria-label={aria['aria-label'] ?? (isLabelHidden ? label : undefined)}
       className={cn(
-        'inline-flex min-w-0 cursor-pointer items-center justify-center gap-2 rounded-pill font-ctl whitespace-nowrap text-muted select-none',
+        'group inline-flex min-w-0 cursor-pointer items-center justify-center gap-2 rounded-pill font-ctl whitespace-nowrap text-muted select-none',
         'ctl-motion hover:not-disabled:text-fg aria-checked:bg-ink aria-checked:text-on-ink hover:not-disabled:aria-checked:text-on-ink disabled:cursor-not-allowed',
         ITEM[size],
         fill && 'grow',
@@ -68,6 +70,7 @@ export function SegmentedControlItem({ value, label, icon, isLabelHidden, isDisa
     >
       {icon && <span className="inline-flex size-4 shrink-0 items-center justify-center">{icon}</span>}
       {!isLabelHidden && <span className="truncate">{label}</span>}
+      {count !== undefined && !isLabelHidden && <span className="shrink-0 font-body text-text-tertiary tabular-nums slashed-zero group-aria-checked:text-on-ink/60">{count}</span>}
     </TG.Item>
   )
 }

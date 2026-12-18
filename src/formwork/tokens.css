@@ -79,7 +79,8 @@
   --material-bg: var(--color-background-surface);
   --material-solid: var(--color-background-surface);
   --material-filter: none;
-  --bar-bg: var(--color-background-surface);
+  /* Sidebar, topbar dan halaman satu warna latar (token B layout.html §App shell) */
+  --bar-bg: var(--color-background-body);
   /* Indikator tab aktif: aksen 14% (terang) / 22% (gelap) */
   --bar-blur: var(--material-filter);
 
