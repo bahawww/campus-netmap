@@ -70,9 +70,9 @@ describe('W6: pengguna & akun di dalam SPA', () => {
     expect(stripComments(accountSrc).match(/href="\/logout"/g)).toHaveLength(1)
   })
 
-  it('H26: menu avatar berisi Akun saya (/akun) dan satu Keluar (/logout); tanpa form, tanpa /account', () => {
+  it('H26: menu avatar berisi Profil saya (/akun, sistem desain) dan satu Keluar (/logout); tanpa form, tanpa /account', () => {
     const code = stripComments(shellSrc)
-    expect(code).toContain("link('/akun', 'Akun saya'")
+    expect(code).toContain("link('/akun', 'Profil saya'")
     expect(code).not.toContain("href=\"/account\"")
     expect(code).not.toContain("'/account'")
     expect(code.match(/href="\/logout"/g)).toHaveLength(1)

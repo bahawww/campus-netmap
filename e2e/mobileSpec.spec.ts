@@ -1,5 +1,5 @@
-// Mengunci angka spesifikasi UI ponsel: navbar bawah 64 + inset aman, indikator aktif 56 x 32, ikon 24, label >= 12 di semua lebar ("Pemantauan" 12 px muat di sel 80 px pada 320),
-// header 56, satu H1 per halaman, dan tidak ada isi yang tertutup navbar. Angka dibaca dari DOM sungguhan (isMobile + hasTouch).
+// Mengunci angka spesifikasi UI ponsel: navbar bawah 64 + inset aman, indikator aktif 56 x 32, ikon 20 (sistem desain 04), label >= 12 di semua lebar ("Pemantauan" 12 px muat di sel 80 px pada 320),
+// header 52 (sistem desain 03), satu H1 per halaman, dan tidak ada isi yang tertutup navbar. Angka dibaca dari DOM sungguhan (isMobile + hasTouch).
 import { test, expect } from './fixtures'
 
 const ROUTES = ['/', '/pemantauan', '/laporan', '/digital-twin', '/alarm', '/perangkat', '/akses', '/akun']
@@ -54,10 +54,10 @@ for (const width of [320, 375, 414]) {
       expect(m.navBottom, `navbar menempel dasar ${at}`).toBeLessThanOrEqual(740)
       expect(m.hasOn, `item aktif ${at}`).toBe(!['/alarm', '/akses', '/akun'].includes(route)) // Alarm lewat lonceng; Akses dan Akun lewat avatar
       expect([m.indW, m.indH], `indikator 56x32 ${at}`).toEqual([56, 32])
-      expect([m.svgW, m.svgH], `ikon 24 ${at}`).toEqual([24, 24])
+      expect([m.svgW, m.svgH], `ikon 20 ${at}`).toEqual([20, 20])
       for (const px of m.labelPx) expect(px, `label ${at}`).toBeGreaterThanOrEqual(12)
       expect(m.labelClipped, `label utuh ${at}`).toBe(0)
-      expect(m.headerH, `header 56 ${at}`).toBe(56)
+      expect(m.headerH, `header 52 ${at}`).toBe(52)
       expect(m.h1, `satu H1 ${at}`).toBe(1)
       expect(m.lowest, `isi berakhir di atas navbar ${at}`).toBeLessThanOrEqual(m.navTop + 0.5)
     }
