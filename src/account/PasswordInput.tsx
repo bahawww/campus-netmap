@@ -19,6 +19,7 @@ export function PasswordInput({
   autoComplete,
   error,
   size,
+  placeholder,
   onValue,
 }: {
   label: string
@@ -29,6 +30,8 @@ export function PasswordInput({
   autoComplete?: string
   error?: string
   size: 'sm' | 'md'
+  /** Petunjuk di kotak kosong (mockup: "Ketik sekali lagi" di ulangan sandi). */
+  placeholder?: string
   onValue?: (v: string) => void
 }) {
   const [value, setValue] = useState(defaultValue)
@@ -70,6 +73,7 @@ export function PasswordInput({
           value={value}
           onChange={(v) => { setValue(v); onValue?.(v) }}
           autoComplete={autoComplete}
+          placeholder={placeholder}
           hasSpellCheck={false}
           status={error ? { type: 'error', message: error } : undefined}
           controlStyle={{ paddingInlineEnd: narrow ? 44 : 32 }}

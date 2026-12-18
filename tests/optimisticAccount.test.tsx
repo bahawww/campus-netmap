@@ -26,7 +26,7 @@ describe('Akun: ganti kata sandi optimistic', () => {
     fill('Kata sandi baru', 'baru-sekali')
     fill('Ulangi kata sandi baru', 'baru-sekali')
     submit()
-    // form tetap terpasang (tool WebMCP) tetapi panel di tempatnya tertutup (hidden, bukan dialog modal) dan isiannya bersih
+    // dialog tertutup; form tetap terpasang tersembunyi (tool WebMCP) dan isiannya bersih
     const old = screen.getByLabelText('Kata sandi sekarang', { selector: 'input' }) as HTMLInputElement
     expect(old.closest('[hidden]')).not.toBeNull()
     expect(old.value).toBe('')
