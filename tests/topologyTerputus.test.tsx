@@ -45,10 +45,12 @@ describe('Topologi: status Terputus', () => {
     expect(within(tree).getByRole('button', { name: 'AP 11, Access point, Terputus' })).toBeTruthy()
     expect(within(tree).getByRole('button', { name: 'AP 12, Access point, Terputus' })).toBeTruthy()
     expect(within(tree).getByRole('button', { name: 'AP 20, Access point, Normal' })).toBeTruthy()
-    // hitungan: 1 mati, 2 AP terputus (AP terputus tidak ikut dihitung mati)
+    // hitungan: 1 mati, 2 AP terputus (AP terputus tidak ikut dihitung mati). Ponsel (mockup): jumlah perangkat di baris
+    // "Masalah dulu", kapsul status hanya memuat masalah.
     const facts = screen.getAllByRole('status').map((s) => s.textContent).join(' | ')
-    expect(facts).toContain('5 perangkat · 1 mati · 2 AP terputus')
+    expect(facts).toContain('1 mati · 2 AP terputus')
     expect(facts).not.toContain('3 mati')
+    expect(screen.getByText('Masalah dulu').parentElement!.textContent).toContain('5 perangkat')
   })
 
   it('masalah dulu: cabang dengan perangkat mati di atas cabang sehat', () => {
