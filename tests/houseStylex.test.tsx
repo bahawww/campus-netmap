@@ -32,7 +32,7 @@ describe('komponen rumah: StyleX', () => {
   it('baris ListSkeleton membawa kelas garis rambut: lebih banyak kelas daripada pembungkus tanpa garis', () => {
     const { container } = render(<ListSkeleton rows={1} label="Memuat" />)
     const row = container.querySelector('[role=status] > div')!
-    expect(row.className.split(' ').length).toBeGreaterThanOrEqual(8) // flex, kolom, gap, padding x2 + lebar/gaya/warna garis
+    expect(row.className.split(' ')).toContain('rule-b') // garis rambut bawah
   })
 
   it('className Tailwind lama tetap dipasang bersama kelas StyleX; xstyle ikut', () => {

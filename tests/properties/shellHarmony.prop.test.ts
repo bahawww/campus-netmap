@@ -17,7 +17,7 @@ describe('shell menyatu', () => {
     expect(read('src/index.css')).not.toMatch(/\[role='main'\]\s*\{[^}]*border-start-start-radius/)
   })
   it('pita SplitPane memakai permukaan panel, bukan latar halaman (pita dua warna)', () => {
-    expect(block(read('src/components/SplitPane.tsx'), 'band')).not.toMatch(/backgroundColor:\s*c\.bg/)
+    expect(read('src/components/SplitPane.tsx')).toMatch(/nm-band-tabs[^'"]*\bbg-split\b/)
   })
   it('bilah alat halaman penuh tidak berwarna latar halaman (pita hitam di twin)', () => {
     expect(block(read('src/shell/Shell.tsx'), 'topRowBleed')).not.toMatch(/--color-bg/)

@@ -1,0 +1,16 @@
+/* Bagian lipat <details> Rak: penanda segitiga bawaan diganti ▶ yang berputar saat [open]; pseudo-elemen tak punya padanan kelas
+   Tailwind bertema. Sisanya kelas Tailwind di RackSection.tsx. */
+@layer components {
+  .nm-summary::-webkit-details-marker { display: none; }
+  .nm-summary::before {
+    content: "▶";
+    display: inline-block;
+    font-size: var(--text-micro);
+    line-height: var(--text-micro--line-height);
+    color: var(--color-subtle);
+    transition-property: transform, translate, scale, rotate;
+    transition-duration: var(--motion-dur-fast);
+    transition-timing-function: var(--motion-ease-out);
+  }
+  details[open] > .nm-summary::before { rotate: 90deg; }
+}
