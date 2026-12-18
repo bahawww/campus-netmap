@@ -1,11 +1,11 @@
 import { createPortal } from 'react-dom'
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Building2, ChevronDown, ChevronRight, ChevronUp, Eye, FlaskConical, History, MapPin, MoreHorizontal, Network, PanelLeftOpen, PencilRuler } from '../icons'
+import { Building2, ChevronDown, ChevronRight, ChevronUp, Eye, FlaskConical, History, Layers, Map as MapIcon, MapPin, MoreHorizontal, Network, PanelLeftOpen, PencilRuler } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { countStatus, effStatus, useLiveDevices, useReplay } from '../live'
 import { canEdit, follow, useFollow, useMe, usePeerList } from '../collab'
-import DevicePanel from '../components/DevicePanel'
+import DevicePanel, { LayerToggles } from '../components/DevicePanel'
 import DeviceDetail from '../components/DeviceDetail'
 import DiffBar from '../components/DiffBar'
 import ReplayBar from '../components/ReplayBar'
@@ -31,7 +31,8 @@ import { devicePath, navigate, useQueryState, useRoute } from '../router'
 import { decodeTwinView, type TwinViewState } from '../twinView'
 import { TWIN_FOCUS, refocus } from '../components/refocus'
 import { cn } from '../ui/cn'
-import { Button, EmptyState, IconButton, SegmentedControl, SegmentedControlItem } from '../ui'
+import { useWarnIds } from '../components/twinWarn'
+import { Button, DropdownMenu, EmptyState, IconButton, Popover, SegmentedControl, SegmentedControlItem, type MenuItem } from '../ui'
 
 // Sama dengan phone: untuk JS: di sini alat peta pindah dari header ke tumpukan kontrol peta
 const PHONE_CTL_MQ = '(width < 700px)'
@@ -164,7 +165,7 @@ function ViewSwitch() {
   }
   return (
     <span className="inline-flex" title={ready ? undefined : NOT_READY_TIP} onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()}>
-      <SegmentedControl label="Tampilan" size="md" value={view} isDisabled={!ready} onChange={(v) => onChange(v as 'peta' | 'topologi')}>
+      <SegmentedControl label="Tampilan" size="sm" value={view} isDisabled={!ready} onChange={(v) => onChange(v as 'peta' | 'topologi')}>
         <SegmentedControlItem value="peta" label="Peta" />
         <SegmentedControlItem value="topologi" label="Topologi" />
       </SegmentedControl>
@@ -211,7 +212,7 @@ function TwinTopActions() {
       <ViewSwitch />
       {canEdit(role) && (
         <span data-twin="edit" className="contents">
-          <Button label="Edit peta" variant="secondary" size="md" isDisabled={!ready} tooltip={ready ? undefined : NOT_READY_TIP} icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />} onPointerEnter={() => twinBridge.preload()} onFocus={() => twinBridge.preload()} onClick={() => twinBridge.enterEdit?.()} />
+          <Button label="Edit peta" variant="secondary" size="sm" isDisabled={!ready} tooltip={ready ? undefined : NOT_READY_TIP} icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />} onPointerEnter={() => twinBridge.preload()} onFocus={() => twinBridge.preload()} onClick={() => twinBridge.enterEdit?.()} />
         </span>
       )}
       <MapActionsMenu />
@@ -445,20 +446,65 @@ const MAP_PILL = 'flex h-8 max-w-full items-center gap-2 rounded-pill border bor
 function LocationPill({ name, floor }: { name: string; floor?: string }) {
   return (
     <nav aria-label="Lokasi peta" className={cn(MAP_PILL, 'pointer-events-none min-w-0')}>
-      <Building2 aria-hidden="true" className="size-4 shrink-0 text-subtle" />
+      <Building2 aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
       <span className={cn('truncate', !floor && 'font-title')}>{name}</span>
-      {floor && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-subtle" />}
+      {floor && <ChevronRight aria-hidden="true" className="size-3 shrink-0 text-text-tertiary" />}
       {floor && <span aria-current="location" className="truncate font-title">{floor}</span>}
     </nav>
   )
 }
 
-// Ringkasan isi yang terlihat: jumlah perangkat di lantai (atau kampus) dan jumlah mati. Status dari data langsung, bukan teks tetap.
-function SummaryPill({ total, down }: { total: number; down: number }) {
+// Teks ringkas "N perangkat · N mati · N peringatan" (bagian nol tidak ditulis). Status dari data langsung, bukan teks tetap.
+const summaryText = (total: number, down: number, warn: number) =>
+  [`${total} perangkat`, down > 0 && `${down} mati`, warn > 0 && `${warn} peringatan`].filter(Boolean).join(' · ')
+
+// Ringkasan isi yang terlihat (lantai aktif atau kampus): satu teks abu dalam pil
+function SummaryPill({ total, down, warn }: { total: number; down: number; warn: number }) {
   return (
-    <div role="status" className={cn(MAP_PILL, 'pointer-events-none shrink-0 tabular-nums')}>
-      <span>{total} perangkat</span>
-      {down > 0 && <><span aria-hidden="true" className="text-subtle">·</span><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-error-dot" /><span>{down} mati</span></>}
+    <div role="status" className={cn(MAP_PILL, 'pointer-events-none shrink-0 text-muted tabular-nums')}>
+      <span>{summaryText(total, down, warn)}</span>
+    </div>
+  )
+}
+
+// Ponsel, mode lihat: baris chip di atas peta (mockup twin-light-390): pilih gedung dan lantai (menu), ringkasan status
+// lantai/kampus yang membuka panel, lalu tombol Lapisan (popover sakelar lapisan) di kanan. Kapsul 40 dari primitive.
+function PhoneChips({ data, total, down, warn, onStatus }: { data: Data; total: number; down: number; warn: number; onStatus: () => void }) {
+  const buildingId = useMapStore((s) => s.buildingId), level = useMapStore((s) => s.level)
+  const b = buildingId ? data.buildings.find((x) => x.id === buildingId) : undefined
+  const floor = b?.floors.find((f) => f.level === level)
+  const here = b ? `${b.name.trim()}${floor ? ` · ${floor.name.trim()}` : ''}` : 'Semua gedung'
+  const pick = (bid: string, lv?: number) => { const ms = useMapStore.getState(); if (ms.buildingId !== bid) ms.setBuilding(bid); if (lv !== undefined) useMapStore.getState().setLevel(lv) }
+  const items: MenuItem[] = [
+    { id: 'all', label: 'Semua gedung', icon: <MapIcon aria-hidden="true" className="size-4 shrink-0" />, isSelected: !buildingId, onClick: () => pick('') },
+    ...data.buildings.flatMap((x): MenuItem[] => [
+      { type: 'label', label: x.name.trim() },
+      ...[...x.floors].sort((p, q) => p.level - q.level).map((f): MenuItem => ({ id: `${x.id}:${f.level}`, label: `${x.name.trim()} · ${f.name.trim()}`, isSelected: x.id === buildingId && f.level === level, onClick: () => pick(x.id, f.level) })),
+    ]),
+  ]
+  const tone = down > 0 ? 'down' : warn > 0 ? 'warn' : null
+  return (
+    <div role="group" aria-label="Lokasi dan lapisan peta" className="pointer-events-none absolute inset-x-4 top-3 z-6 flex min-w-0 items-center gap-2">
+      <span className="pointer-events-auto inline-flex min-w-0">
+        <DropdownMenu hasChevron button={{ size: 'md', variant: 'secondary', label: `Gedung dan lantai: ${here}`, icon: <Building2 aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />, children: <span className="block truncate">{here}</span> }} items={items} />
+      </span>
+      <span className="pointer-events-auto inline-flex shrink-0">
+        <Button
+          label={tone === 'down' ? `${down} mati` : tone === 'warn' ? `${warn} peringatan` : `${total} perangkat`}
+          variant="secondary"
+          size="md"
+          className="text-muted tabular-nums"
+          tooltip="Buka panel"
+          icon={tone ? <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', tone === 'down' ? 'bg-error-dot' : 'bg-warning-dot')} /> : undefined}
+          onClick={onStatus}
+        />
+      </span>
+      <span className="flex-1" />
+      <span className="pointer-events-auto inline-flex shrink-0">
+        <Popover label="Lapisan peta" placement="below" alignment="end" width={280} content={<div className="py-1"><LayerToggles /></div>}>
+          <span className="inline-flex"><IconButton label="Lapisan peta" variant="secondary" size="md" icon={<Layers aria-hidden="true" className="size-4 shrink-0" />} /></span>
+        </Popover>
+      </span>
     </div>
   )
 }
@@ -540,10 +586,12 @@ function TwinBody() {
   const followed = usePeerList().find((p) => p.id === followId)
   const downCount = useMemo(() => data ? countStatus(data.devices.features.map((f) => f.properties), live).down : 0, [data, live])
   // Pil ringkasan peta: perangkat di lantai aktif (atau seluruh kampus) dan yang mati
+  const allDevs = useMemo(() => data ? data.devices.features.map((f) => f.properties) : [], [data])
+  const warnIds = useWarnIds(allDevs)
   const inView = useMemo(() => {
-    const ds = data ? data.devices.features.map((f) => f.properties).filter((d) => !buildingId || (d.building === buildingId && d.level === level)) : []
-    return { total: ds.length, down: ds.filter((d) => effStatus(d, live) === 'down').length }
-  }, [data, live, buildingId, level])
+    const ds = allDevs.filter((d) => !buildingId || (d.building === buildingId && d.level === level))
+    return { total: ds.length, down: ds.filter((d) => effStatus(d, live) === 'down').length, warn: ds.filter((d) => warnIds.has(d.id)).length }
+  }, [allDevs, live, buildingId, level, warnIds])
 
   const ready = !!data
   useEffect(() => {
@@ -820,7 +868,7 @@ function TwinBody() {
         <div className={cn('flex min-h-0 flex-1 flex-col wide:overflow-hidden', side.sheet === 'peek' && 'phone:hidden')}>
           {editing
             ? <Suspense fallback={<PanelSkeleton label="Memuat editor…" />}><EditorPanel mobile topHost={topHost} /></Suspense>
-            : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onCollapse={() => { side.setHidden(true); refocus(TWIN_FOCUS.panelOpen) }} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} externalDetail={!mobile} />}
+            : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} externalDetail={!mobile} />}
         </div>
         <div
           role="separator"
@@ -862,6 +910,7 @@ function TwinBody() {
       <div inert={topo || undefined} className="contents">
       <MapView {...data} ctlHost={phoneCtl && !topo ? ctlHost : null} noPopup={inspVisible || (mobile && side.sheet !== 'peek')} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk && buildingId ? edRailRight + 5 : undefined} ctlTop={edDesk && buildingId && !edPanel ? 132 : undefined} chromeHidden={sheetFull} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
       </div>
+      {mobile && !editing && !topo && !sheetFull && <PhoneChips data={data} total={inView.total} down={inView.down} warn={inView.warn} onStatus={() => { side.setHidden(false); setSheet((s) => (s === 'peek' ? 'half' : s)) }} />}
       {phoneCtl && !sheetFull && (
         <div ref={setCtlHost} role="group" aria-label="Kontrol peta" className="absolute right-4 bottom-4 z-6 flex flex-col items-end gap-2">
           <ViewToggleBtn />
@@ -921,7 +970,7 @@ function TwinBody() {
           <div className="pointer-events-none absolute top-4 left-4 z-6 flex min-w-0 items-center gap-2" style={{ right: inspVisible ? padRight : 16 }}>
             {side.hidden && <span data-twin="panel-open" className={cn('nm-map-tools', 'relative inline-flex pointer-events-auto')}><Button label="Panel" variant="secondary" size="sm" className="h-8 rounded-pill border border-hairline bg-surface" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} /></span>}
             <LocationPill name={activeBuilding?.name ?? 'Semua gedung'} floor={activeFloor?.name.trim()} />
-            <SummaryPill total={inView.total} down={inView.down} />
+            <SummaryPill total={inView.total} down={inView.down} warn={inView.warn} />
           </div>
           {/* Kartu detail perangkat melayang 336 px di kanan atas peta; bawah menyisakan kontrol kamera */}
           <div className={cn('pointer-events-none absolute top-4 right-4 bottom-36 z-6 w-84 flex-col', !inspHidden && 'flex', inspHidden && 'hidden')}>
