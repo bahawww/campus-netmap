@@ -1,6 +1,6 @@
 // Kerangka Campus NetMap (sistem desain 18 Des): sidebar 240 setinggi layar (merek, menu berkelompok, kaki status sinkron), rail 56
-// dengan tooltip, topbar 56 (cari kapsul Ctrl K, lonceng, tema, avatar). Di bawah lg: bilah atas 52 (logo kiri; cari, lonceng, avatar
-// kanan), navbar bawah 4 tab, dan lembar "Menu lain" dari avatar.
+// dengan tooltip, topbar 56 (judul peta penuh, cari kapsul Ctrl K, aksi halaman, lonceng, tema, avatar). Di bawah lg: bilah atas 52
+// (logo atau judul halaman di kiri; cari, lonceng, avatar di kanan), navbar bawah 4 tab, dan lembar "Menu lain" dari avatar.
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { BottomSheet, BreadcrumbItem, Breadcrumbs, Button, IconButton, Kbd, Popover, SegmentedControl, SegmentedControlItem, Tooltip, initials } from '../ui'
 import { cn } from '../ui/cn'
@@ -98,12 +98,12 @@ const RING = 'outline-none focus-visible:outline-2 focus-visible:outline-offset-
 const COLORS = 'transition-colors duration-fast ease-out'
 const fmtCount = (n: number) => (n > 99 ? '99+' : String(n))
 
-// Hitungan alarm: kapsul merah tint di sidebar, lingkaran isian merah bercincin di pojok ikon rail
+// Hitungan alarm: kapsul merah tint di sidebar dan di pojok ikon rail (.rb .badge b-crit, bercincin latar)
 function AlarmCount({ n }: { n: number }) {
   return <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-surface-error px-1 text-hint font-title text-error tabular-nums slashed-zero">{fmtCount(n)}</span>
 }
 function RailBadge({ n }: { n: number }) {
-  return <span aria-hidden="true" className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-error-dot px-1 text-micro font-title text-on-error tabular-nums slashed-zero ring-2 ring-bar">{fmtCount(n)}</span>
+  return <span aria-hidden="true" className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-surface-error px-1 text-micro font-title text-error tabular-nums slashed-zero ring-2 ring-bg">{fmtCount(n)}</span>
 }
 
 // Item navigasi. Alarm: jumlah alarm terbuka (merah), juga di pojok ikon saat rail. Perangkat: jumlah perangkat (abu).
@@ -171,7 +171,7 @@ function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled
       label={act}
       tooltip={`${act} (${TOGGLE_KEY})`}
       variant="ghost"
-      size="md"
+      size="sm"
       icon={<Panel aria-hidden="true" className="size-4 text-text-tertiary" />}
       aria-keyshortcuts={IS_APPLE ? 'Meta+B' : 'Control+B'}
       aria-expanded={!railed}
@@ -181,15 +181,16 @@ function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled
   )
 }
 
-// Kepala sidebar setinggi topbar: logo (ke Ringkasan) + nama produk + tombol ciut. Rail: logo saja.
+// Kepala sidebar (.brand): baris 32, logo 24 di x 20, nama produk 15/500 di x 56, tombol ciut 32 di kanan (x 192..224).
+// Nama tidak terpotong: tautan tanpa padding kanan dan tombol ciut 32 (bukan 40). Rail: logo saja di tengah.
 function SidebarHead({ railed, disabled, onToggle }: { railed: boolean; disabled: boolean; onToggle: () => void }) {
   return (
-    <div className={cn('box-border flex h-14 shrink-0 items-center', railed ? 'justify-center' : 'gap-2 px-3')}>
+    <div className={cn('box-border flex h-8 shrink-0 items-center', railed ? 'justify-center' : 'gap-1 pr-4 pl-3')}>
       <a
         href="/"
         onClick={spa}
         aria-label={`${PRODUCT_NAME}, ke Ringkasan`}
-        className={cn('flex min-w-0 items-center gap-2 rounded-inset text-fg no-underline', RING, railed ? 'size-10 justify-center coarse:size-11' : 'h-9 flex-1 px-2 coarse:h-11')}
+        className={cn('flex min-w-0 items-center gap-3 rounded-inset text-fg no-underline', RING, railed ? 'size-10 shrink-0 justify-center coarse:size-11' : 'h-8 flex-1 pl-2 coarse:h-11')}
       >
         <LogoMark className="size-6 shrink-0 text-logo" />
         {!railed && <span className="truncate text-body-lg font-title">{PRODUCT_NAME}</span>}
@@ -199,14 +200,20 @@ function SidebarHead({ railed, disabled, onToggle }: { railed: boolean; disabled
   )
 }
 
-// Ponsel: logo di kiri bilah atas; ketuk = Ringkasan. Nama produk untuk pembaca layar (mockup: logo saja).
+// Ponsel: logo 24 di kiri bilah atas (x 16, mockup ringkasan-light-390); ketuk = Ringkasan. Target sentuh 44 lewat nm-hit.
+// Nama produk untuk pembaca layar (mockup: logo saja).
 function PhoneBrand() {
   return (
-    <a href="/" onClick={spa} aria-label={`${PRODUCT_NAME}, ke Ringkasan`} className={cn('-ml-2 box-border inline-flex size-11 items-center justify-center rounded-pill text-logo no-underline', RING)}>
-      <LogoMark className="size-7 shrink-0" />
+    <a href="/" onClick={spa} aria-label={`${PRODUCT_NAME}, ke Ringkasan`} className={cn('nm-hit -ml-2 box-border inline-flex size-10 items-center justify-center rounded-pill text-logo no-underline', RING)}>
+      <LogoMark className="size-6 shrink-0" />
       <span className="sr-only">{PRODUCT_NAME}</span>
     </a>
   )
+}
+
+// Ponsel: judul halaman 16/24 medium di kiri bilah atas (mockup twin-light-390: "Digital twin"), dipilih halaman lewat Shell phoneHeader
+function PhoneTitle({ text }: { text: string }) {
+  return <span className="min-w-0 truncate text-title font-title text-fg">{text}</span>
 }
 
 // Cari di topbar: kapsul pemicu palette Ctrl K
@@ -218,11 +225,12 @@ function TopSearch({ onOpen, compact }: { onOpen: () => void; compact: boolean }
       aria-label={`Cari halaman, perangkat, atau alarm (${SHORTCUT})`}
       aria-keyshortcuts={IS_APPLE ? 'Meta+K' : 'Control+K'}
       onClick={onOpen}
-      className={cn('flex h-9 max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-pill border-0 bg-background-muted pr-2 pl-4 text-caption text-text-tertiary hover:text-fg coarse:h-11', compact ? 'w-70' : 'w-90', COLORS, RING)}
+      // .search: 36 x 360 (peta penuh 320, berbagi baris dengan judul dan aksi), satu cap Kbd "Ctrl K"
+      className={cn('flex h-9 max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-pill border-0 bg-background-muted pr-2 pl-4 text-caption text-text-tertiary hover:text-fg coarse:h-11', compact ? 'w-80' : 'w-90', COLORS, RING)}
     >
       <Search aria-hidden="true" className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate text-left">Cari halaman, perangkat, atau alarm</span>
-      <Kbd keys="mod+k" />
+      <Kbd keys={SHORTCUT} />
     </button>
   )
 }
@@ -294,9 +302,10 @@ function LogoutLink({ className, iconClass }: { className: string; iconClass: st
 // Pemicu avatar: lingkaran 32 dalam target 36 (44 di layar sentuh); menu terbuka = cincin aksen
 const AVATAR_BTN = cn('inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 coarse:size-11', 'aria-expanded:ring-2 aria-expanded:ring-accent', COLORS, RING)
 
-// Desktop: menu avatar (popover tertambat): kepala nama dan peran, Profil saya, Akses (admin), Tema, Keluar.
+// Desktop: menu avatar (popover 288, mockup avatar-light-1440): kepala nama dan peran, Profil saya, Tema, Keluar.
+// Akses ada di sidebar, tidak diulang di sini. Tema tetap ada karena hanya di sini mode Sistem bisa dipilih di desktop.
 function UserMenu() {
-  const { name, role, label, sub } = useAccount()
+  const { name, label, sub } = useAccount()
   const [open, setOpen] = useState(false)
   const link = (href: string, text: string, icon: ReactNode) => (
     <a href={href} className={MENU_ITEM} onClick={(e) => { setOpen(false); onLinkClick(e) }}>{icon}{text}</a>
@@ -316,7 +325,6 @@ function UserMenu() {
           <AccountHead name={name} sub={sub} />
           <hr className={MENU_RULE} />
           {link('/akun', 'Profil saya', <UserRound aria-hidden="true" className={MENU_ICO} />)}
-          {role === 'admin' && link('/akses', 'Akses', <Users aria-hidden="true" className={MENU_ICO} />)}
           <div className="flex h-11 items-center justify-between gap-3 px-3">
             <span className="text-body text-fg">Tema</span>
             <ThemeSwitch withLabels={false} />
@@ -338,8 +346,8 @@ function UserMenu() {
   )
 }
 
-// Baris lembar Menu lain (ponsel): tinggi 48, garis rambut di bawah
-const SHEET_ROW = cn('flex min-h-12 items-center gap-4 border-b border-hairline px-4 text-body-lg text-fg no-underline nm-hover-muted', 'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent')
+// Baris lembar Menu lain (ponsel): tinggi 48; garis rambut hanya di antara baris (mockup lainnya-light-390)
+const SHEET_ROW = cn('flex min-h-12 items-center gap-4 px-4 text-body-lg text-fg no-underline nm-hover-muted', 'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent')
 
 // Ponsel: avatar membuka lembar "Menu lain" berisi menu yang tidak ada di navbar bawah: Alarm, Laporan, Akses, Tema, Keluar.
 function PhoneUserSheet() {
@@ -378,14 +386,14 @@ function PhoneUserSheet() {
             />
           </div>
           <span className="px-4 pt-3 pb-2 text-caption text-muted">Menu lain</span>
-          <div>
+          <div className="divide-y divide-hairline">
             {row('/alarm', 'Alarm', TriangleAlert, openAlarms > 0 ? <AlarmCount n={openAlarms} /> : chev, openAlarms > 0 ? `Alarm, ${openAlarms} terbuka` : undefined)}
             {row('/laporan', 'Laporan', FileText, chev)}
             {role === 'admin' && row('/akses', 'Akses', Users, chev)}
           </div>
           <span className="px-4 pt-4 pb-2 text-caption text-muted">Tema</span>
           <div className="px-4 pb-4"><ThemeSwitch withLabels /></div>
-          <LogoutLink className={cn(SHEET_ROW, 'border-t border-b-0 text-error')} iconClass="size-6" />
+          <LogoutLink className={cn(SHEET_ROW, 'border-t border-hairline text-error')} iconClass="size-6" />
         </div>
       </BottomSheet>
     </>
@@ -396,8 +404,9 @@ const DOT_TONE = { success: 'bg-dot-success', warning: 'bg-warning-dot', error: 
 // Jam sinkron terakhir, format Indonesia 15.05
 const hhmm = (t: number) => new Date(t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace(':', '.')
 
-// Status sinkron: kaki sidebar "Polines · tersinkron 15.05" dengan titik; klik membuka rincian koneksi (status perangkat, metrik,
-// sinkronisasi tim, muat ulang). Rail: titik saja dengan tooltip. Ponsel: kapsul kecil hanya saat koneksi bermasalah.
+// Status sinkron: kaki sidebar "Polines · tersinkron 15.05" dengan titik (12/16, .side-foot); klik membuka rincian koneksi (status
+// perangkat, metrik, sinkronisasi tim, muat ulang). Rail dan ponsel: hanya saat koneksi bermasalah (mockup rail: kaki hanya tombol
+// lebarkan; peta twin menulis status sinkron di kaki panelnya sendiri).
 function SyncStatus({ variant }: { variant: 'foot' | 'rail' | 'phone' }) {
   const [open, setOpen] = useState(false)
   const [reloading, setReloading] = useState(false)
@@ -421,12 +430,10 @@ function SyncStatus({ variant }: { variant: 'foot' | 'rail' | 'phone' }) {
 
   // Pemilik: tidak ada keterangan "Data contoh" di UI. Mode data contoh: kaki tetap menulis waktu sinkron, tanpa rincian
   if (conn.key === 'demo') {
-    if (variant === 'phone') return null
-    return variant === 'rail'
-      ? <span className="flex size-10 items-center justify-center" title={text}>{dot}</span>
-      : <div className="flex h-9 items-center gap-2 px-2 text-hint text-muted tabular-nums slashed-zero">{dot}<span className="truncate">{text}</span></div>
+    if (variant !== 'foot') return null
+    return <div className="flex h-8 items-center gap-2 px-2 text-hint text-muted tabular-nums slashed-zero">{dot}<span className="truncate">{text}</span></div>
   }
-  if (variant === 'phone' && tone !== 'error' && tone !== 'warning') return null
+  if (variant !== 'foot' && tone !== 'error' && tone !== 'warning') return null
 
   const liveDetail = !liveEnabled
     ? `${SOURCE_NAME[liveSource]} (dimatikan)`
@@ -451,7 +458,7 @@ function SyncStatus({ variant }: { variant: 'foot' | 'rail' | 'phone' }) {
   const aria = `Status koneksi: ${label}, ${text}. Klik untuk rincian`
   const trigger = variant === 'foot'
     ? (
-      <button type="button" aria-label={aria} data-pill className={cn('flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-inset border-0 bg-transparent px-2 text-left text-hint text-muted tabular-nums slashed-zero hover:bg-nav-ind hover:text-fg coarse:h-11', COLORS, RING)}>
+      <button type="button" aria-label={aria} data-pill className={cn('flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-inset border-0 bg-transparent px-2 text-left text-hint text-muted tabular-nums slashed-zero hover:bg-nav-ind hover:text-fg coarse:h-11', COLORS, RING)}>
         {dot}<span className="truncate">{text}</span>
       </button>
     )
@@ -495,17 +502,18 @@ function SyncStatus({ variant }: { variant: 'foot' | 'rail' | 'phone' }) {
   return variant === 'rail' ? <Tooltip content={text}><span className="inline-flex">{pop}</span></Tooltip> : pop
 }
 
-// Kaki sidebar: status sinkron; di rail juga tombol lebarkan
+// Kaki sidebar (.side-foot): garis rambut selebar menu, status sinkron 4 px di bawahnya; teks berpusat 24 px dari tepi bawah.
+// Rail: tombol lebarkan di bawah (titik status hanya saat koneksi bermasalah).
 function SidebarFoot({ railed, disabled, onToggle }: { railed: boolean; disabled: boolean; onToggle: () => void }) {
   if (railed) {
     return (
-      <div className="flex shrink-0 flex-col items-center gap-1 border-t border-hairline py-3">
+      <div className="flex shrink-0 flex-col items-center gap-1 pb-2">
         <SyncStatus variant="rail" />
         <BrandToggle railed disabled={disabled} onToggle={onToggle} />
       </div>
     )
   }
-  return <div className="mx-3 shrink-0 border-t border-hairline pt-2 pb-3"><SyncStatus variant="foot" /></div>
+  return <div className="mx-3 shrink-0 border-t border-hairline pt-1"><SyncStatus variant="foot" /></div>
 }
 
 export interface Crumb { label: string; href?: string }
@@ -516,22 +524,26 @@ const SHORTCUT = IS_APPLE ? '⌘K' : 'Ctrl K'
 const TOGGLE_KEY = IS_APPLE ? '⌘B' : 'Ctrl B'
 
 type Bleed = boolean | 'split' // isi memenuhi area tanpa padding dan tanpa gulir halaman: true = peta penuh, 'split' = panel terbelah
-type PageChrome = { crumbs: Crumb[]; bleed?: Bleed; hasActions?: boolean }
+/** Kiri bilah atas ponsel: 'logo' (Ringkasan dan halaman berkop) atau 'title' = judul halaman dari remah terakhir (Digital twin). */
+export type PhoneHeader = 'logo' | 'title'
+type PageChrome = { crumbs: Crumb[]; bleed?: Bleed; phoneHeader?: PhoneHeader; hasMobileActions?: boolean }
 type Frame = { setPage: (p: PageChrome) => void; actions: HTMLElement | null; mobileActions: HTMLElement | null }
 const FrameCtx = createContext<Frame | null>(null)
 
 // Props chrome per halaman. Di dalam ShellFrame (App) hanya menyetel crumbs/bleed dan memasang actions lewat portal, sehingga sidebar,
 // topbar, dan palette tetap terpasang saat pindah halaman (dulu dibongkar dan dibangun ulang tiap rute: ~60 ms removeChild + render).
 // Tanpa ShellFrame (halaman dirender sendiri, mis. di tes) Shell membungkus dirinya dengan frame.
-export default function Shell({ crumbs, actions, mobileActions, children, bleed }: {
-  crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode; bleed?: Bleed
+// actions: desktop (>= lg) dirender DI DALAM topbar 56, kanan kapsul cari sebelum lonceng (mockup twin-light-1440).
+// phoneHeader: kiri bilah atas ponsel; bawaan 'title' untuk peta penuh (bleed true), 'logo' untuk halaman lain.
+export default function Shell({ crumbs, actions, mobileActions, children, bleed, phoneHeader }: {
+  crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode; bleed?: Bleed; phoneHeader?: PhoneHeader
 }) {
   const frame = useContext(FrameCtx)
   const key = JSON.stringify(crumbs)
-  const hasActions = !!actions
+  const hasMobileActions = !!mobileActions
   // Layout effect: frame sudah berganti crumbs/padding sebelum lukisan pertama halaman baru (juga di dalam flushSync view transition)
-  useLayoutEffect(() => { frame?.setPage({ crumbs, bleed, hasActions }) }, [frame, key, bleed, hasActions]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!frame) return <ShellFrame><Shell crumbs={crumbs} actions={actions} mobileActions={mobileActions} bleed={bleed}>{children}</Shell></ShellFrame>
+  useLayoutEffect(() => { frame?.setPage({ crumbs, bleed, phoneHeader, hasMobileActions }) }, [frame, key, bleed, phoneHeader, hasMobileActions]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!frame) return <ShellFrame><Shell crumbs={crumbs} actions={actions} mobileActions={mobileActions} bleed={bleed} phoneHeader={phoneHeader}>{children}</Shell></ShellFrame>
   return (
     <>
       {children}
@@ -543,7 +555,7 @@ export default function Shell({ crumbs, actions, mobileActions, children, bleed 
 
 // Frame Campus NetMap, dipasang sekali di App untuk semua halaman ber-Shell
 export function ShellFrame({ children }: { children: ReactNode }) {
-  const [{ crumbs, bleed, hasActions }, setPage] = useState<PageChrome>({ crumbs: [{ label: 'Jaringan kampus' }] })
+  const [{ crumbs, bleed, phoneHeader, hasMobileActions }, setPage] = useState<PageChrome>({ crumbs: [{ label: 'Jaringan kampus' }] })
   const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null)
   const [mobileActionsEl, setMobileActionsEl] = useState<HTMLElement | null>(null)
   const frame = useMemo(() => ({ setPage, actions: actionsEl, mobileActions: mobileActionsEl }), [actionsEl, mobileActionsEl])
@@ -591,6 +603,9 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   // Ctrl B / Cmd B membuka dan menciutkan sidebar (desktop). Tidak di kolom isian (tebal di editor teks) dan tidak saat mengedit.
   const phone = usePhone()
   const tiny = useMedia('(max-width: 359.98px)')
+  // Ponsel sempit: aksi halaman (mis. Tambah perangkat) menggantikan tombol cari di bilah atas (mockup perangkat list-light-390);
+  // halaman itu punya kolom cari sendiri. 700 sampai 1023 tetap memakai keduanya.
+  const narrowPhone = useMedia('(max-width: 699.98px)')
   const toggleRail = () => { if (!editing) setCollapsed(!railed) }
   useEffect(() => {
     if (phone || editing) return
@@ -633,10 +648,13 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   // Topbar kiri: peta penuh menulis judul halaman (Digital twin, Edit peta) karena tidak punya kop halaman; halaman detail menulis
   // remah (Alarm > Alarm #12) untuk jalan kembali; halaman biasa tanpa apa pun, judulnya kop halaman di isi.
   const title = bleed === true ? (editing && onTwin ? 'Edit peta' : page) : undefined
-  // Judul peta penuh mencadangkan lebar judul terpanjang (nm-rsv), supaya kapsul cari tidak bergeser saat masuk dan keluar Edit peta
+  // Ponsel: judul halaman di kiri bilah atas bila halaman memilihnya (bawaan peta penuh), selain itu logo
+  const phoneTitle = (phoneHeader ?? (bleed === true ? 'title' : 'logo')) === 'title' ? (title ?? page) : undefined
+  // Judul peta penuh mencadangkan lebar judul terpanjang (nm-rsv), supaya kapsul cari tidak bergeser saat masuk dan keluar Edit peta.
+  // pr-4: kapsul cari mulai 32 px setelah judul (mockup: judul x 76, cari x 192)
   const pageContext = title
     ? (
-      <span className="nm-rsv min-w-0 shrink-0 text-title font-title whitespace-nowrap text-fg" style={{ '--rsv-label': JSON.stringify(onTwin ? 'Digital twin' : title) } as CSSProperties}>
+      <span className="nm-rsv min-w-0 shrink-0 pr-4 text-title font-title whitespace-nowrap text-fg" style={{ '--rsv-label': JSON.stringify(onTwin ? 'Digital twin' : title) } as CSSProperties}>
         <span className="col-start-1 row-start-1">{title}</span>
       </span>
     )
@@ -662,21 +680,24 @@ export function ShellFrame({ children }: { children: ReactNode }) {
               <TopNav
                 label="Navigasi utama"
                 mobile={phone}
-                // Vibrancy hanya di ponsel (isi bergulir di bawah bilah); desktop pekat, satu warna dengan sidebar
-                className={phone ? cn('nm-material', tiny ? 'pr-2 pl-3' : 'pr-3 pl-4') : 'bg-bar'}
+                // Desktop: pekat satu warna dengan latar (sidebar dan main sama), padding kiri 20 di peta penuh ber-rail, 32 di halaman lain.
+                // Ponsel: vibrancy (isi bergulir di bawah bilah); judul halaman memberi garis rambut bawah seperti mockup twin-light-390.
+                className={phone ? cn('nm-material', tiny ? 'pr-2 pl-3' : 'px-4', phoneTitle && 'border-b border-hairline') : cn('bg-bg', title ? 'pl-5' : 'pl-8')}
                 style={phone ? { height: 'calc(52px + env(safe-area-inset-top))', minHeight: 'calc(52px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' } : undefined}
-                heading={phone ? <PhoneBrand /> : undefined}
+                heading={phone ? (phoneTitle ? <PhoneTitle text={phoneTitle} /> : <PhoneBrand />) : undefined}
                 startContent={phone ? undefined : pageContext}
                 centerContent={phone ? undefined : <TopSearch onOpen={openPalette} compact={!!pageContext} />}
                 endContent={(
                   <div className="flex shrink-0 items-center gap-1">
-                    {phone && (
+                    {phone && !(narrowPhone && hasMobileActions) && (
                       <IconButton label={`Cari cepat (${SHORTCUT})`} variant="ghost" size="md" icon={<Search aria-hidden="true" className="size-5 text-fg" />} onClick={openPalette} />
                     )}
                     {/* Ponsel: status koneksi hanya saat bermasalah (desktop: kaki sidebar) */}
                     {phone && <SyncStatus variant="phone" />}
-                    {/* Ponsel: slot actions halaman tetap terpasang tapi tersembunyi; di desktop slot ada di baris atas konten */}
-                    {phone && <span ref={setActionsEl} className="hidden" />}
+                    {/* Aksi halaman (Shell actions): desktop di topbar kanan kapsul cari, lalu garis 20 px sebelum lonceng (mockup twin-light-1440).
+                        Ponsel: slot tetap terpasang tapi tersembunyi; halaman memakai mobileActions. */}
+                    <span ref={setActionsEl} data-actions className={phone ? 'hidden' : 'peer flex items-center gap-2 empty:hidden print:hidden'} />
+                    {!phone && <span aria-hidden="true" className="mx-2 h-5 w-px shrink-0 bg-hairline peer-empty:hidden print:hidden" />}
                     <span ref={setMobileActionsEl} className="flex items-center gap-2 empty:hidden lg:hidden" />
                     {/* Alarm kritis: kapsul status di bilah atas, popover non-modal; tidak menggeser atau menutupi isi */}
                     <CriticalAlarm />
@@ -698,16 +719,9 @@ export function ShellFrame({ children }: { children: ReactNode }) {
               </SideNav>
             )}
           >
-            {/* Peta penuh dan panel terbelah: isi mengisi area main tanpa padding. Halaman lain: konten maks 1200, padding 32/40 */}
+            {/* Peta penuh dan panel terbelah: isi mengisi area main tanpa padding. Halaman lain: konten maks 1200, padding 32/40; ponsel judul 4 px di bawah bilah (.ptitle) */}
             {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
-            <div ref={slot} data-vt-page className={cn('min-h-0 min-w-0', sub && 'max-lg:flex max-lg:flex-col', fillTop && 'flex flex-col', bleed ? 'h-full print:h-auto print:p-0' : 'mx-auto box-content max-w-300 px-split pt-2 pb-12 sm:pt-4 lg:px-10 lg:pt-8 print:h-auto print:p-0')}>
-              {/* Desktop: baris atas konten memegang aksi halaman lewat Shell actions (hanya bila ada) */}
-              {!phone && hasActions && (
-                <div data-toprow className={cn('flex min-h-10 flex-wrap items-center gap-2 print:hidden', bleed ? 'shrink-0 border-b border-hairline bg-bar px-split py-1' : 'mb-4')}>
-                  <span className="grow" />
-                  <span ref={setActionsEl} data-actions className="flex flex-wrap items-center gap-2 empty:hidden" />
-                </div>
-              )}
+            <div ref={slot} data-vt-page className={cn('min-h-0 min-w-0', sub && 'max-lg:flex max-lg:flex-col', fillTop && 'flex flex-col', bleed ? 'h-full print:h-auto print:p-0' : 'mx-auto box-content max-w-300 px-split pt-1 pb-12 sm:pt-4 lg:px-10 lg:pt-8 print:h-auto print:p-0')}>
               {/* Pembungkus flex: di ponsel saat ada sub-menu; di desktop untuk halaman penuh supaya peta mengisi sisa tinggi */}
               <FrameCtx.Provider value={frame}>{fillTop ? <div className="relative min-h-0 flex-1">{children}</div> : sub ? <div className="min-h-0 flex-1 lg:contents">{children}</div> : children}</FrameCtx.Provider>
             </div>

@@ -1,6 +1,7 @@
-// Rangka aplikasi (sistem desain 18 Des): kolom sidebar setinggi layar di kiri (kepala merek 56, menu, kaki status), lalu kolom
-// kanan berisi topbar 56 dan main. Rail 56 menyisakan ikon dengan tooltip. Di bawah lg (`mobile`) sidebar tidak dirender dan bilah
-// atas jadi bilah ponsel 52: heading di kiri, endContent di kanan.
+// Rangka aplikasi (sistem desain 18 Des, components.css .side/.rail/.top): kolom sidebar setinggi layar di kiri (padding atas 16,
+// merek 32, jarak 20 ke menu, kaki status), lalu kolom kanan berisi topbar 56 dan main. Sidebar, topbar, dan main satu warna latar
+// (mockup terang dan gelap). Rail 56 menyisakan ikon dengan tooltip. Di bawah lg (`mobile`) sidebar tidak dirender dan bilah atas
+// jadi bilah ponsel 52: heading di kiri, endContent di kanan.
 import { createContext, useContext, useId, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Tooltip } from '../ui'
 import { cn } from '../ui/cn'
@@ -24,7 +25,7 @@ export function AppShell({ topNav, sideNav, mobile, children }: { topNav: ReactN
       <div className="flex h-full min-h-0">
         {!mobile && sideNav}
         <div className="flex min-w-0 flex-1 basis-0 flex-col">
-          <div role="banner" className="shrink-0 bg-bar">{topNav}</div>
+          <div role="banner" className="shrink-0 bg-bg">{topNav}</div>
           <div role="main" id={MAIN_ID} tabIndex={mobile ? 0 : -1} className="isolate min-h-0 min-w-0 flex-1 basis-0 overflow-auto bg-bg">{children}</div>
         </div>
       </div>
@@ -50,9 +51,10 @@ export function TopNav({ label, mobile, className, style, heading, startContent,
       </nav>
     )
   }
-  // Desktop: kiri judul/remah (bila ada) lalu cari; kanan lonceng, tema, avatar. Garis bawah hanya selebar kolom kanan.
+  // Desktop: kiri judul/remah (bila ada) lalu cari; kanan aksi halaman, lonceng, tema, avatar. Garis bawah hanya selebar kolom kanan.
+  // Padding kiri 32 (halaman biasa) atau 20 (peta penuh dengan rail) diberikan Shell lewat className.
   return (
-    <nav aria-label={label} style={style} className={cn('box-border flex h-14 min-h-14 items-center gap-4 border-b border-hairline pr-6 pl-8', className)}>
+    <nav aria-label={label} style={style} className={cn('box-border flex h-14 min-h-14 items-center gap-4 border-b border-hairline pr-6', className)}>
       {startContent && <div className="flex min-w-0 shrink items-center gap-4">{startContent}</div>}
       {centerContent && <div className="flex min-w-0 shrink items-center">{centerContent}</div>}
       <div className="flex min-w-fit grow basis-0 items-center justify-end gap-1">{endContent}</div>
@@ -72,10 +74,11 @@ export function SideNav({ width, collapsible, className, head, foot, children }:
   const { isCollapsed } = collapsible
   return (
     <Collapse.Provider value={{ isCollapsed }}>
-      <div data-sidebar className={cn('box-border flex h-full shrink-0 flex-col border-r border-hairline bg-bar', className)} style={{ width }}>
+      {/* .side: padding atas 16, merek 32 (pusat y 32), jarak 20 ke grup pertama; kaki menempel di bawah */}
+      <div data-sidebar className={cn('box-border flex h-full shrink-0 flex-col gap-5 border-r border-hairline bg-bg pt-4 pb-2', className)} style={{ width }}>
         {head}
         <nav aria-label="Navigasi samping" style={{ width }} className="box-border flex min-h-0 max-w-full flex-1 basis-0 flex-col overflow-hidden">
-          <div className={cn('flex min-h-0 flex-1 basis-0 flex-col overflow-x-hidden overflow-y-auto', isCollapsed ? 'items-center px-2 py-2' : 'gap-5 px-3 pt-2 pb-4')}>{children}</div>
+          <div className={cn('flex min-h-0 flex-1 basis-0 flex-col overflow-x-hidden overflow-y-auto', isCollapsed ? 'items-center gap-1 px-2' : 'gap-5 px-3')}>{children}</div>
         </nav>
         {foot}
       </div>
@@ -87,13 +90,14 @@ export function SideNavSection({ title, separator, children }: { title: string; 
   const { isCollapsed } = useSideNavCollapse()
   const id = useId()
   return (
-    <div role="group" aria-labelledby={id} className={cn('flex flex-col', isCollapsed && 'items-center')}>
-      {/* Rail: judul grup tetap dibaca pembaca layar; antargrup garis 24 px */}
+    <div role="group" aria-labelledby={id} className={cn('flex flex-col', isCollapsed && 'items-center gap-1')}>
+      {/* Rail: judul grup tetap dibaca pembaca layar; antargrup garis 24 px (.rsep: jarak 4 + 8 di kedua sisi) */}
       {isCollapsed && separator && <div aria-hidden="true" className="my-2 h-px w-6 bg-hairline" />}
       <div className={isCollapsed ? 'sr-only' : 'flex px-2 pb-2 select-none'}>
         <span id={id} className="min-w-0 truncate text-hint font-title text-text-tertiary">{title}</span>
       </div>
-      <div className={cn('flex flex-col gap-0.5', isCollapsed && 'items-center gap-1')}>{children}</div>
+      {/* .nav: baris 36 rapat tanpa celah (mockup: Ringkasan, Digital twin, Pemantauan berjarak 36) */}
+      <div className={cn('flex flex-col', isCollapsed && 'items-center gap-1')}>{children}</div>
     </div>
   )
 }

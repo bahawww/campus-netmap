@@ -1,6 +1,5 @@
 // Navbar bawah ponsel (di bawah lg) dan sub-menu untuk rute gabungan. Di desktop keduanya disembunyikan; sidebar tetap jadi navigasi.
 import { Gauge, LayoutGrid, Map as MapIcon, Server, type Icon } from '../icons'
-import { isOpen, useAlarms } from '../alarms'
 import { onLinkClick, useRoute } from '../router'
 import { cn } from '../ui/cn'
 
@@ -20,31 +19,28 @@ const SUB_GROUPS: readonly { href: string; label: string }[][] = [
 ]
 export const subGroupFor = (path: string) => SUB_GROUPS.find((g) => g.some((i) => isActive(path, i.href)))
 
-// Sistem desain 04: garis atas 1 px, empat tab sama lebar, kapsul aktif 56 x 32 (--nav) di belakang ikon 20, label di bawah ikon.
-// Tab aktif berteks utama, tab lain abu tersier. Titik merah di Ringkasan saat ada alarm terbuka (Alarm sendiri masuk lewat lonceng dan avatar).
+// Sistem desain 04 (.tabs/.tab): garis atas 1 px, empat tab sama lebar, kapsul aktif 56 x 32 (--nav) di belakang ikon 20, label 11 medium
+// di bawah ikon. Tab aktif berteks utama, tab lain abu tersier. Tanpa titik alarm di tab (mockup): alarm terbuka dibaca dari titik lonceng
+// dan hitungan Alarm di lembar avatar.
 export function BottomNav() {
   const path = useRoute((s) => s.path)
-  const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   return (
     <nav aria-label="Navigasi utama ponsel" data-vt-bottomnav style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} className="nm-material relative z-7 flex-none border-t border-hairline lg:hidden">
       {/* Layar pendek (ponsel miring): ringkas tanpa label, sama dengan predikat max-height:500px editor */}
       <ul className="m-0 grid h-16 list-none grid-cols-4 px-2 py-0 short:h-14">
         {ITEMS.map(({ href, label, icon: Ic, on }) => {
           const active = on.some((p) => isActive(path, p))
-          const pip = href === '/' && openAlarms > 0
           return (
             <li key={href} className="flex">
               <a
                 href={href}
                 onClick={(e) => onLinkClick(e)}
                 aria-current={active ? 'page' : undefined}
-                aria-label={pip ? `${label}, ${openAlarms} alarm terbuka` : undefined}
                 style={{ WebkitTapHighlightColor: 'transparent' }}
-                className={cn('relative flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-start gap-1 pt-2 text-hint font-title no-underline transition-colors duration-150 select-none ease-out focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent motion-reduce:transition-none short:justify-center short:pt-0', active ? 'text-fg' : 'text-text-tertiary active:text-fg')}
+                className={cn('relative flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-start gap-1 pt-2 text-micro font-title no-underline transition-colors duration-150 select-none ease-out focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent motion-reduce:transition-none short:justify-center short:pt-0', active ? 'text-fg' : 'text-text-tertiary active:text-fg')}
               >
                 <span className={cn('relative grid h-8 w-14 flex-none place-items-center rounded-pill bg-transparent transition-colors duration-150 ease-out motion-reduce:transition-none', active && 'nm-nav-ind')}>
                   <Ic aria-hidden="true" className="size-5" />
-                  {pip && <span aria-hidden="true" className="absolute top-1 right-4 size-2 rounded-full bg-error-dot ring-2 ring-bar" />}
                 </span>
                 <span className="max-w-full text-center whitespace-nowrap short:sr-only">{label}</span>
               </a>
