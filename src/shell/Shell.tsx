@@ -14,6 +14,7 @@ import {
   Map as MapIcon,
   Monitor,
   Moon,
+  Network,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -56,14 +57,15 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[] = [
     label: 'Pantau',
     items: [
       { href: '/', label: 'Ringkasan', icon: LayoutGrid },
-      { href: '/alarm', label: 'Alarm', icon: TriangleAlert },
       { href: '/pemantauan', label: 'Pemantauan', icon: Gauge },
+      { href: '/alarm', label: 'Alarm', icon: TriangleAlert },
     ],
   },
   {
     label: 'Peta',
     items: [
       { href: '/digital-twin', label: 'Digital twin', icon: MapIcon },
+      { href: '/digital-twin?view=topologi', label: 'Topologi', icon: Network },
     ],
   },
   {
@@ -111,6 +113,8 @@ function RailBadge({ n }: { n: number }) {
 // Item navigasi. Alarm: jumlah alarm terbuka (merah), juga di pojok ikon saat rail. Perangkat: jumlah perangkat (abu).
 function NavSections() {
   const path = useRoute((s) => s.path)
+  const search = useRoute((s) => s.search)
+  const onTopo = path === '/digital-twin' && new URLSearchParams(search).get('view') === 'topologi'
   const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   const devices = useDataStore((s) => s.data?.devices.features.length ?? 0)
   const { isCollapsed } = useSideNavCollapse()
@@ -124,13 +128,18 @@ function NavSections() {
             const Icon = item.icon
             const n = item.href === '/alarm' ? openAlarms : 0
             const count = item.href === '/perangkat' ? devices : 0
+            const selected = item.href === '/digital-twin?view=topologi'
+              ? onTopo
+              : item.href === '/digital-twin'
+                ? isActive(path, item.href) && !onTopo
+                : isActive(path, item.href)
             return (
               <SideNavItem
                 key={item.href}
                 href={item.href}
                 label={item.label}
                 icon={<Icon aria-hidden="true" className="size-5" />}
-                isSelected={isActive(path, item.href)}
+                isSelected={selected}
                 aria-label={n > 0 ? `${item.label}, ${n} terbuka` : count > 0 ? `${item.label}, ${count}` : undefined}
                 endContent={n > 0
                   ? <AlarmCount n={n} />
@@ -722,8 +731,10 @@ export function ShellFrame({ children }: { children: ReactNode }) {
 
   const openPalette = () => setPaletteOpen(true)
   const fillTop = !!bleed && !phone
+  const search = useRoute((s) => s.search)
+  const onTopo = onTwin && new URLSearchParams(search).get('view') === 'topologi'
   // Topbar kiri: semua halaman desktop (termasuk Digital twin) menampilkan breadcrumb datar konsisten (Polines > Halaman, atau Halaman > Detail).
-  const title = bleed === true ? (editing && onTwin ? 'Edit peta' : page) : undefined
+  const title = bleed === true ? (editing && onTwin ? 'Edit peta' : onTopo ? 'Topologi' : page) : undefined
   const baseCrumbs: Crumb[] = title
     ? [{ label: CAMPUS.short, href: '/' }, { label: title }]
     : normalizedCrumbs.length > 1

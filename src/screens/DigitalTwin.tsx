@@ -202,15 +202,16 @@ function ViewToggleBtn() {
 // Masuk mode edit dipegang TwinBody (perlu data, gedung aktif, dan panel); tombol di bilah atas memanggilnya lewat jembatan ini
 const twinBridge: { enterEdit: (() => void) | null; preload: () => void } = { enterEdit: null, preload: () => {} }
 
-// Bilah atas varian twin: segmen Peta/Topologi, Edit peta (editor/admin), lalu menu aksi peta (Pin isu, Putar ulang, Simulasi)
-function TwinTopActions() {
+// Bilah atas varian twin: Edit peta (editor/admin), lalu menu aksi peta (Pin isu, Putar ulang, Simulasi).
+// Peta/Topologi di desktop pindah ke sidebar (Digital twin & Topologi); tablet (showView) tetap menampilkannya di bilah atas.
+function TwinTopActions({ showView = false }: { showView?: boolean }) {
   const editing = useEditor((s) => s.editing)
   const role = useMe((s) => s.role)
   const ready = useMapReady()
   if (editing) return null
   return (
     <div className="flex items-center gap-2">
-      <ViewSwitch />
+      {showView && <ViewSwitch />}
       {canEdit(role) && (
         <span data-twin="edit" className="contents">
           <Button label="Edit peta" variant="secondary" size="sm" isDisabled={!ready} tooltip={ready ? undefined : NOT_READY_TIP} icon={<PencilRuler aria-hidden="true" className="size-4 shrink-0" />} onPointerEnter={() => twinBridge.preload()} onFocus={() => twinBridge.preload()} onClick={() => twinBridge.enterEdit?.()} />
@@ -527,7 +528,7 @@ export default function DigitalTwin() {
     <Shell
       crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Digital twin' }]}
       actions={phone || narrow ? undefined : <TwinTopActions />}
-      mobileActions={phone || !narrow ? undefined : <TwinTopActions />}
+      mobileActions={phone || !narrow ? undefined : <TwinTopActions showView />}
       bleed
     >
       <TwinBody />
