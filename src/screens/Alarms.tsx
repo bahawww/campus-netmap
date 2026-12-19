@@ -5,7 +5,7 @@ import { fetchAlarms, maintAction, refreshAlarms, useAlarms, type Alarm, type Ma
 import { useDataStore } from '../dataStore'
 import { canEdit, useMe } from '../collab'
 import { navigate, onLinkClick, useQueryState, useRoute, writeQueryParam } from '../router'
-import { ArrowRight, Check, CheckCircle2, MapPin, Search, SlidersHorizontal, Wrench } from '../icons'
+import { ArrowRight, Calendar, Check, CheckCircle2, MapPin, Search, SlidersHorizontal } from '../icons'
 import Shell from '../shell/Shell'
 import { Panel } from '../components/Panel'
 import { PageHeader } from '../components/PageHeader'
@@ -615,13 +615,14 @@ export default function Alarms({ id }: { id?: string }) {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: selectedId !== null ? `/alarm${search}` : undefined }, ...(selectedId !== null ? [{ label: `Alarm #${selectedId}` }] : [])]} bleed="split">
-      <div className="flex min-h-0 flex-col px-split pt-4 pb-6 sm:pt-6 lg:h-full">
+      {/* Talang halaman desktop 40 (mockup alarm-d: .page padding 24 40) */}
+      <div className="flex min-h-0 flex-col px-split pt-4 pb-6 sm:pt-6 lg:h-full lg:px-10">
         {/* Kepala dan bilah alat; layar sempit dengan detail terbuka: seluruh tinggi untuk detail */}
         <div className={cn('flex shrink-0 flex-col', selectedId !== null && 'max-lg:hidden')}>
           <PageHeader
             title="Alarm"
             subtitle={subtitle}
-            actions={<Button size="md" variant="secondary" label="Jadwal pemeliharaan" icon={<Wrench aria-hidden="true" className="size-4 shrink-0" />} onClick={() => onTab('maintenance')} className="phone:hidden" />}
+            actions={<Button size="md" variant="secondary" label="Jadwal pemeliharaan" icon={<Calendar aria-hidden="true" className="size-4 shrink-0" />} onClick={() => onTab('maintenance')} className="phone:hidden" />}
           />
 
           {tab === 'aktif' && activeMaintWindows.length > 0 && (
@@ -638,9 +639,10 @@ export default function Alarms({ id }: { id?: string }) {
             {/* Mockup: segmen 40 dengan hitungan di ketiga segmen (desktop); HP segmen 32, hitungan hanya di Aktif supaya muat 320 px.
                 Layar sentuh tetap 44 lewat primitif. */}
             <SegmentedControl label="Tampilan alarm" size={wide ? 'md' : 'sm'} value={tab} onChange={(v) => onTab(v as AlarmTab)} className="tabular-nums">
-              <SegmentedControlItem value="aktif" label={activeLoading ? 'Aktif' : `Aktif ${activeRoots.length}`} aria-label={TAB_LABEL.aktif} />
-              <SegmentedControlItem value="riwayat" label={doneLoading || !wide ? 'Riwayat' : `Riwayat ${shownRoots(done)}`} aria-label={TAB_LABEL.riwayat} />
-              <SegmentedControlItem value="maintenance" label={wide ? `${TAB_LABEL.maintenance} ${windows.length}` : TAB_LABEL.maintenance} aria-label={TAB_LABEL.maintenance} />
+              {/* Hitungan 400 tersier di kanan label (prop count primitif), bukan bagian label medium */}
+              <SegmentedControlItem value="aktif" label="Aktif" count={activeLoading ? undefined : activeRoots.length} aria-label={TAB_LABEL.aktif} />
+              <SegmentedControlItem value="riwayat" label="Riwayat" count={doneLoading || !wide ? undefined : shownRoots(done)} aria-label={TAB_LABEL.riwayat} />
+              <SegmentedControlItem value="maintenance" label={TAB_LABEL.maintenance} count={wide ? windows.length : undefined} aria-label={TAB_LABEL.maintenance} />
             </SegmentedControl>
             {tab !== 'maintenance' && (
               // Mockup HP kosong: tanpa baris chip (tidak ada yang disaring); desktop kosong tetap menampilkan chip 0

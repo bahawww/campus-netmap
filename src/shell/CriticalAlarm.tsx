@@ -17,7 +17,7 @@ import { Check, MapPin, TriangleAlert, X } from '../icons'
 import { markRead, needsAction, notifTitle, snooze, useNotifications } from '../notifications'
 import { useEditRail } from './editRail'
 import { NotifMeta } from './NotificationBell'
-import { canAck, focusBell, openMap, toastTime, useNow } from './notifUtil'
+import { canAck, focusBell, openMap, toastTime, useNotifPage, useNow } from './notifUtil'
 import { usePhone } from './phone'
 
 // Slot toast ponsel di dalam banner (di bawah header 52); diisi Shell
@@ -35,6 +35,7 @@ export function CriticalAlarm() {
   const active = useAlarms((st) => st.active)
   const role = useMe((st) => st.role)
   const editing = useEditRail((st) => st.on)
+  const notifPage = useNotifPage((st) => st.open)
   const phone = usePhone()
   const slot = useCriticalSlot((st) => st.el)
   const inFlow = phone && !!slot
@@ -50,7 +51,7 @@ export function CriticalAlarm() {
   const top = list[0]
   // IP perangkat dari peta (mockup "10.0.1.10 · Lantai 1"); kosong bila perangkat tidak ada di data peta
   const ip = useDataStore((s) => (top?.device ? s.data?.devices.features.find((f) => f.properties.id === top.device)?.properties.ip : undefined))
-  const shown = !!top && !editing && mounted && top.id !== dismissed
+  const shown = !!top && !editing && !(phone && notifPage) && mounted && top.id !== dismissed
   const floating = shown && !phone
   useEffect(() => { useCriticalFloat.setState({ on: floating }); return () => useCriticalFloat.setState({ on: false }) }, [floating])
 
@@ -109,7 +110,8 @@ export function CriticalAlarm() {
                 {!phone && tunda}
               </div>
             </div>
-            <span className="-mt-1 shrink-0"><IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" className="size-4" />} onClick={() => setDismissed(top.id)} /></span>
+            {/* Tutup: pusat 24 dari tepi atas dan kanan (mockup); layar sentuh 44 digeser lebih jauh ke sudut */}
+            <span className="-mt-2 -mr-1 shrink-0 coarse:-mt-3 coarse:-mr-3"><IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" className="size-4" />} onClick={() => setDismissed(top.id)} /></span>
           </div>
           <div className={cn('flex min-h-8 items-center justify-between gap-4 border-t border-hairline pl-4 text-hint text-text-tertiary', phone ? 'pr-2' : 'pr-4')}>
             <span>{telegram ? 'Terkirim juga ke Telegram' : ''}</span>

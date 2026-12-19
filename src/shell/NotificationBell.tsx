@@ -10,7 +10,7 @@ import { alarmAction, isOpen, useAlarms } from '../alarms'
 import { ArrowLeft, ArrowRight, AtSign, Bell, Check, CheckCircle2, MapPin, TriangleAlert, Wrench } from '../icons'
 import { markRead, needsAction, notifTitle, snooze, startNotifications, useNotifications, type Notif } from '../notifications'
 import { onLinkClick } from '../router'
-import { affectedText, bellFocus, canAck, channelSummary, focusBell, isToday, openMap, shortTime, useNow } from './notifUtil'
+import { affectedText, bellFocus, canAck, channelSummary, focusBell, isToday, openMap, shortTime, useNotifPage, useNow } from './notifUtil'
 import { useEditRail } from './editRail'
 import { usePhone } from './phone'
 
@@ -192,7 +192,8 @@ function Panel({ phone, onNavigate, onClose }: { phone: boolean; onNavigate: () 
         <UnderTabs value={tab} onChange={setTab} tabs={TABS.map((t) => ({ ...t, count: unread(t.value) }))} />
       </div>
 
-      <div className={cn('overflow-y-auto overscroll-contain', phone ? 'min-h-0 flex-1' : 'max-h-110')} style={phone ? undefined : { maxHeight: 'min(440px, 60dvh)' }}>
+      {/* Desktop: daftar setinggi mockup (popover 700 di layar 900, daftar 560), dibatasi 62% tinggi layar */}
+      <div className={cn('overflow-y-auto overscroll-contain', phone ? 'min-h-0 flex-1' : 'max-h-140')} style={phone ? undefined : { maxHeight: 'min(560px, 62dvh)' }}>
         {!rows.length && <p className="m-0 px-5 py-12 text-center text-body text-muted">Belum ada notifikasi di sini.</p>}
         {todo.length > 0 && <Group title="Perlu tindakan" phone={phone}>{todo.map((n, i) => <ActionRow key={n.id} n={n} now={now} full={i === 0} phone={phone} onNavigate={onNavigate} />)}</Group>}
         {today.length > 0 && <Group title="Hari ini" phone={phone}>{today.map((n) => <PastRow key={n.id} n={n} now={now} phone={phone} onNavigate={onNavigate} />)}</Group>}
@@ -227,6 +228,8 @@ function Panel({ phone, onNavigate, onClose }: { phone: boolean; onNavigate: () 
 // fokus kembali ke lonceng.
 function PhonePage({ onClose }: { onClose: () => void }) {
   const navHidden = useEditRail((st) => st.phone)
+  // Halaman terbuka: toast alarm kritis ponsel disembunyikan (mockup notif-list-light-390), baris Perlu tindakan sudah memuat Akui
+  useEffect(() => { useNotifPage.setState({ open: true }); return () => useNotifPage.setState({ open: false }) }, [])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -259,9 +262,9 @@ export function NotificationBell() {
   )
   if (phone) return <>{trigger}{open && <PhonePage onClose={closePage} />}</>
   return (
-    <Popover label="Notifikasi" placement="below" alignment="end" width={440} isOpen={open} onOpenChange={setOpen} hasCloseButton={false} hasAutoFocus={false}
-      // Popover memberi p-3; panel mengisi sampai tepi (garis pemisah penuh lebar seperti mockup)
-      content={open && <div className="-m-3"><Panel phone={false} onNavigate={() => setOpen(false)} onClose={() => setOpen(false)} /></div>}>
+    <Popover label="Notifikasi" placement="below" alignment="end" width={440} padding={0} className="overflow-clip" isOpen={open} onOpenChange={setOpen} hasCloseButton={false} hasAutoFocus={false}
+      // Tanpa padding panel: garis pemisah dan sorotan baris penuh lebar sampai tepi (mockup notif-popover); sudut 16 memotong isi
+      content={open && <Panel phone={false} onNavigate={() => setOpen(false)} onClose={() => setOpen(false)} />}>
       {trigger}
     </Popover>
   )
