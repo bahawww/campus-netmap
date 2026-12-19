@@ -1,19 +1,44 @@
 // Akun saya → Token akses agen: buat dan cabut token pribadi untuk agen (mis. Claude) yang membaca/menyunting peta lewat MCP (/mcp, lihat docs/mcp.md).
 // Token mentah hanya tampil sekali setelah dibuat; server hanya menyimpan hash-nya.
-import { useCallback, useEffect, useState } from 'react'
-import { Badge, Button, CheckboxInput, Notice, Selector, TextInput } from '../ui'
-import { Copy } from '../icons'
+// Mockup Profil: ringkasan "N token aktif" di baris, tombol Buat token membuka dialog, daftar token dalam kotak bergaris radius 12,
+// tiap token punya menu ⋯ (Cabut token). Tata letak dipegang pemanggil lewat render prop (desktop: baris kartu; ponsel: lembar bawah).
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Button, CheckboxInput, Dialog, DropdownMenu, FormLayout, IconButton, Notice, Selector, TextInput } from '../ui'
+import { Copy, KeyRound, MoreHorizontal, Plus, Trash, X } from '../icons'
 import { authed } from '../live'
 import { toast } from '../toast'
-import { dateTime } from '../format'
+import { dateTime, time } from '../format'
 
 interface Token { id: number; name: string; prefix: string; scope: 'read' | 'write'; created: number; expires: number | null; last_used: number | null }
 const DAYS = [{ value: '30', label: '30 hari' }, { value: '90', label: '90 hari' }, { value: '365', label: '1 tahun' }, { value: 'none', label: 'Tanpa batas' }]
 const date = (t: number) => dateTime(t, { day: 'numeric', month: 'short', year: 'numeric' })
+// "hari ini 14.52" untuk hari yang sama, selain itu tanggal dan jam
+const usedAt = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? `hari ini ${time(t)}` : dateTime(t))
 const NAME_MAX = 60 // batas server (POST /api/account/tokens)
-const CONFIRM_MS = 5000 // konfirmasi cabut kembali ke Cabut bila dibiarkan
+const CONFIRM_MS = 5000 // konfirmasi cabut kembali ke menu bila dibiarkan
 
-export function AgentTokens({ viewer }: { viewer: boolean }) {
+/** Bagian yang disusun pemanggil: nilai ringkas, keterangan, tombol Buat token (dengan dialognya), dan daftar token (null bila kosong). */
+export interface TokenParts {
+  value: string
+  desc: string
+  create: ReactNode
+  list: ReactNode
+}
+
+const stacked = (p: TokenParts) => (
+  <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex items-center gap-3">
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-body font-title text-fg">{p.value}</span>
+        <span className="text-caption text-muted">{p.desc}</span>
+      </span>
+      {p.create}
+    </div>
+    {p.list}
+  </div>
+)
+
+export function AgentTokens({ viewer, children = stacked, createWidth }: { viewer: boolean; children?: (p: TokenParts) => ReactNode; createWidth?: string }) {
   const [list, setList] = useState<Token[] | null>(null)
   const [name, setName] = useState('')
   const [days, setDays] = useState('90')
@@ -21,7 +46,7 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
   const [busy, setBusy] = useState(false)
   const [fresh, setFresh] = useState<{ name: string; token: string } | null>(null)
   const [confirm, setConfirm] = useState<number | null>(null)
-  const [open, setOpen] = useState(false) // ringkasan dulu; daftar dan form baru tampil lewat Kelola
+  const [open, setOpen] = useState(false) // dialog Buat token
 
   // Konfirmasi cabut tidak menunggu selamanya: klik nyasar berikutnya tidak boleh mencabut
   useEffect(() => {
@@ -48,12 +73,12 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
       if (!res.ok || !res.token) return void toast.error(res.message ?? `Gagal membuat token (${r.status})`)
       setFresh({ name: res.name ?? name.trim(), token: res.token })
       setName('')
+      setOpen(false)
       void load()
     } catch { toast.error('Gagal menghubungi server') } finally { setBusy(false) }
   }
 
   const revoke = async (t: Token) => {
-    if (confirm !== t.id) return setConfirm(t.id) // klik kedua = cabut
     setConfirm(null)
     try {
       const r = authed(await fetch(`/api/account/tokens/${t.id}`, { method: 'DELETE' }))
@@ -68,66 +93,82 @@ export function AgentTokens({ viewer }: { viewer: boolean }) {
     try { await navigator.clipboard.writeText(text); toast.success('Token disalin') } catch { toast.error('Gagal menyalin. Salin manual dari kotak di atas.') }
   }
 
-  const used = list?.filter((t) => t.last_used).sort((a, b) => b.last_used! - a.last_used!)[0]
-  return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-body text-fg">Token akses agen</span>
-          <span className="text-caption text-muted">
-            {list === null ? 'Memuat token…' : list.length ? `${list.length} token aktif${used ? `, terakhir dipakai ${date(used.last_used!)} oleh ${used.name}` : ''}.` : 'Untuk aplikasi atau asisten otomatis yang membaca atau mengubah peta atas nama Anda.'}
-          </span>
-        </span>
-        <Button size="sm" variant="secondary" label={open ? 'Tutup' : 'Kelola'} className="coarse:min-h-11" aria-expanded={open} onClick={() => setOpen((v) => !v)} />
-      </div>
-      {open && <>
+  const value = list === null ? 'Memuat token…' : list.length ? `${list.length} token aktif` : 'Belum ada token aktif'
+  const desc = 'Untuk agen dan skrip yang memakai NetMap atas nama kamu.'
+
+  // Dialog 480 token B: kepala judul 20/28 + keterangan 13, isi jarak 20, kaki bergaris dengan Batal lalu aksi utama
+  const create_ = (
+    <>
+      <Button size="sm" variant="secondary" label="Buat token" icon={<Plus aria-hidden="true" size={createWidth ? 16 : 14} className="shrink-0" />} width={createWidth} onClick={() => setOpen(true)} />
+      <Dialog label="Buat token" isOpen={open} onOpenChange={setOpen}>
+        <form onSubmit={(e) => { e.preventDefault(); void create() }} className="flex min-h-0 flex-col">
+          <div className="flex items-start gap-4 px-6 pt-6">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <h2 className="m-0 text-detail font-title text-fg">Buat token</h2>
+              <p className="m-0 text-caption text-muted">Token tampil sekali setelah dibuat. Simpan di agen atau skrip yang memakainya.</p>
+            </div>
+            <IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={() => setOpen(false)} />
+          </div>
+          <FormLayout className="gap-5 p-6">
+            <TextInput size="md" label="Nama token" placeholder="mis. Asisten di laptop" value={name} onChange={setName} width="100%" status={nameErr ? { type: 'error', message: nameErr } : undefined} />
+            <Selector size="md" label="Masa berlaku" variant="input" width="100%" value={days} onChange={(v) => setDays(String(v))} options={DAYS} />
+            {viewer
+              ? <p className="m-0 text-caption text-muted">Peran viewer: token hanya bisa membaca peta.</p>
+              : <CheckboxInput label="Baca saja (agen tidak bisa menyunting peta)" value={readOnly} onChange={setReadOnly} />}
+          </FormLayout>
+          <div className="flex items-center justify-end gap-2 border-t border-hairline px-6 py-4">
+            <Button size="md" variant="secondary" label="Batal" onClick={() => setOpen(false)} />
+            <Button type="submit" size="md" variant="primary" label="Buat" isLoading={busy} isDisabled={!name.trim() || !!nameErr} />
+          </div>
+        </form>
+      </Dialog>
+    </>
+  )
+
+  // Kotak daftar radius 12 bergaris: ikon 16, nama 14/500, meta 12 abu (prefiks · cakupan · terakhir dipakai), menu ⋯ di kanan
+  const listEl = fresh || (list && list.length > 0) ? (
+    <div className="flex min-w-0 flex-col gap-3">
       {fresh && (
         <Notice
           status="success"
           title={`Token ${fresh.name} dibuat. Salin sekarang: token ini tidak akan ditampilkan lagi.`}
-          description={<code className="min-w-0 break-all rounded-chip border border-hairline bg-surface px-2 py-1 font-mono text-fg text-caption">{fresh.token}</code>}
-          action={<Button size="sm" variant="secondary" label="Salin" className="coarse:min-h-11" icon={<Copy aria-hidden="true" />} onClick={() => void copy(fresh.token)} />}
+          description={<code className="min-w-0 break-all rounded-chip border border-hairline bg-surface px-2 py-1 text-caption text-fg tabular-nums slashed-zero">{fresh.token}</code>}
+          action={<Button size="sm" variant="secondary" label="Salin" icon={<Copy aria-hidden="true" size={16} className="shrink-0" />} onClick={() => void copy(fresh.token)} />}
         />
       )}
-
       {list && list.length > 0 && (
-        <ul className="nm-divide-rule flex flex-col">
+        <ul className="m-0 flex list-none flex-col rounded-tile border border-hairline p-0">
           {list.map((tk) => (
-            <li key={tk.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
-              <span className="flex min-w-0 grow shrink basis-64 flex-col gap-1">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-fg text-body">
-                  <span className="min-w-0 wrap-anywhere">{tk.name}</span>
-                  <span className="inline-flex shrink-0"><Badge variant="neutral" label={tk.scope === 'write' ? 'Baca dan tulis' : 'Baca saja'} /></span>
-                </span>
-                <span className="text-caption text-muted min-w-0 wrap-anywhere">
-                  <span className="font-mono">{tk.prefix}…</span> · dibuat {date(tk.created)} · {tk.expires ? `berlaku sampai ${date(tk.expires)}` : 'tanpa batas'} · {tk.last_used ? `terakhir dipakai ${date(tk.last_used)}` : 'belum dipakai'}
+            <li key={tk.id} className="flex min-h-14 items-center gap-3 border-t border-hairline py-2 ps-4 pe-3 first:border-t-0">
+              <KeyRound aria-hidden="true" size={16} className="shrink-0 text-muted" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="min-w-0 text-body font-title wrap-anywhere text-fg">{tk.name}</span>
+                <span className="min-w-0 text-hint wrap-anywhere text-muted">
+                  <span className="tabular-nums slashed-zero">{tk.prefix}…</span>
+                  {' · '}{tk.scope === 'write' ? 'baca dan tulis' : 'baca saja'}
+                  {' · '}{tk.last_used ? `dipakai ${usedAt(tk.last_used)}` : 'belum dipakai'}
+                  {tk.expires ? ` · berlaku sampai ${date(tk.expires)}` : ''}
                 </span>
               </span>
               {confirm === tk.id ? (
-                <span role="group" aria-label={`Cabut token ${tk.name}?`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setConfirm(null) } }} className="flex flex-wrap gap-2">
-                  <Button size="sm" variant="destructive" label="Yakin cabut?" className="coarse:min-h-11" onClick={() => void revoke(tk)} />
-                  <Button size="sm" variant="ghost" label="Batal" className="coarse:min-h-11" onClick={() => setConfirm(null)} />
+                <span role="group" aria-label={`Cabut token ${tk.name}?`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setConfirm(null) } }} className="flex shrink-0 gap-2">
+                  <Button size="sm" variant="destructive" label="Yakin cabut?" onClick={() => void revoke(tk)} />
+                  <Button size="sm" variant="ghost" label="Batal" onClick={() => setConfirm(null)} />
                 </span>
               ) : (
-                <Button size="sm" variant="secondary" label="Cabut" className="coarse:min-h-11" onClick={() => void revoke(tk)} />
+                <DropdownMenu
+                  alignment="end"
+                  button={{ size: 'sm', variant: 'ghost', label: `Aksi token ${tk.name}` }}
+                  trigger={<IconButton size="sm" variant="ghost" label={`Aksi token ${tk.name}`} icon={<MoreHorizontal aria-hidden="true" size={16} className="shrink-0" />} />}
+                  items={[{ id: 'cabut', label: 'Cabut token', icon: <Trash aria-hidden="true" size={16} className="shrink-0" />, isDanger: true, onClick: () => setConfirm(tk.id) }]}
+                />
               )}
             </li>
           ))}
         </ul>
       )}
-      {list && list.length === 0 && !fresh && <p className="text-caption text-muted">Belum ada token aktif.</p>}
-
-      <span className="flex flex-wrap items-end gap-3">
-        {/* Tanpa deskripsi: label 'Nama token' dan 'Masa berlaku' segaris; batas panjang muncul sebagai galat bila dilampaui */}
-        <span className="basis-full min-w-0 sm:basis-60"><TextInput size="sm" label="Nama token" placeholder="mis. Asisten di laptop" value={name} onChange={setName} onEnter={() => void create()} width="100%" status={nameErr ? { type: 'error', message: nameErr } : undefined} /></span>
-        <Selector size="sm" label="Masa berlaku" variant="input" width={140} value={days} onChange={(v) => setDays(String(v))} options={DAYS} />
-        {/* Sekunder: aksi utama halaman Akun tetap satu (form ganti kata sandi bisa terbuka bersamaan) */}
-        <Button size="sm" variant="secondary" label="Buat token" className="coarse:min-h-11" isDisabled={!name.trim() || !!nameErr || busy} onClick={() => void create()} />
-      </span>
-      {viewer
-        ? <p className="text-caption text-muted">Peran viewer: token hanya bisa membaca peta.</p>
-        : <CheckboxInput label="Baca saja (agen tidak bisa menyunting peta)" value={readOnly} onChange={setReadOnly} />}
-      </>}
     </div>
-  )
+  ) : null
+
+  return <>{children({ value, desc, create: create_, list: listEl })}</>
 }

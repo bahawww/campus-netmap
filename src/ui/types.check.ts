@@ -12,8 +12,8 @@ export const ok: ButtonProps = { label: 'a', variant: 'primary', size: 'md' }
 export const b1: ButtonProps = { label: 'a', variant: 'primary' }
 // @ts-expect-error variant wajib
 export const b2: ButtonProps = { label: 'a', size: 'sm' }
-// @ts-expect-error lg tidak ada
-export const b3: ButtonProps = { label: 'a', variant: 'primary', size: 'lg' }
+// @ts-expect-error xl tidak ada
+export const b3: ButtonProps = { label: 'a', variant: 'primary', size: 'xl' }
 // @ts-expect-error label wajib pada IconButton
 export const i1: IconButtonProps = { variant: 'ghost', size: 'sm', icon: null }
 // @ts-expect-error size wajib pada ToggleButton

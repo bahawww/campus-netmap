@@ -17,7 +17,7 @@ export default function DiffBar({ data }: { data: Data }) {
   const pal = dark ? MAP.dark : MAP.light
   const diff = useMemo(() => (active ? diffData(active.oldData, data) : null), [active, data])
   if (restoring && !active) return (
-    <div role="status" data-pending="pending" className="enter pointer-events-auto max-w-full flex items-center rounded-card border border-border-strong bg-bg px-3 py-2 text-fg shadow-float gap-3 text-caption">
+    <div role="status" data-pending="pending" className="enter pointer-events-auto max-w-full flex items-center rounded-card border border-border-emphasized bg-surface px-3 py-2 text-fg shadow-2 gap-3 text-caption">
       <span className="font-title">Memulihkan: {(restoreOp.patch as RestorePatch).version.label}</span>
       <span className="text-muted">Memuat pratinjau</span>
     </div>
@@ -25,7 +25,7 @@ export default function DiffBar({ data }: { data: Data }) {
   if (!active || !diff) return null
   const detail = formatDiffBreakdown(diff)
   return (
-    <div role="status" data-pending={restoring ? 'pending' : undefined} className="enter pointer-events-auto max-w-full flex items-center rounded-card border border-border-strong bg-bg px-3 py-2 text-fg shadow-float flex-wrap gap-x-3 gap-y-2 text-caption">
+    <div role="status" data-pending={restoring ? 'pending' : undefined} className="enter pointer-events-auto max-w-full flex items-center rounded-card border border-border-emphasized bg-surface px-3 py-2 text-fg shadow-2 flex-wrap gap-x-3 gap-y-2 text-caption">
       <span className="font-title">{restoring ? 'Memulihkan' : 'Bandingkan'}: {active.version.label}</span>
       {diff.counts.total === 0 ? (
         <span className="text-muted">Tidak ada perubahan</span>

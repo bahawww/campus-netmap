@@ -1,41 +1,160 @@
-// Primitif dasbor Ringkasan + Pemantauan (hanya dipakai dua halaman ini): ubin KPI berkartu, daftar berkelompok gaya iOS
-// (baris inset, garis rambut yang mulai setelah lead, chevron), dan gaya kartu 18px untuk Panel bersama.
-// Semua warna lewat token peran; radius lewat rounded-card / rounded-tile / rounded-ctl (18 / 12 / 10), sama dengan Card di semua halaman.
-import type { MouseEvent, ReactNode } from 'react'
-import { ChevronRight } from '../icons'
+// Primitif dasbor (Ringkasan, Pemantauan, Laporan, Detail perangkat): pita KPI bergaris rambut, kartu dasbor berkepala/berkaki,
+// dan daftar berkelompok (baris inset, garis rambut yang mulai setelah lead, chevron).
+// Token B: halaman putih/hitam, satu warna garis, tanpa bayangan diam; radius kartu 16, ubin 12, baris 8.
+import { useId, type MouseEvent, type ReactNode } from 'react'
+import { CheckCircle2, ChevronRight } from '../icons'
 import { onLinkClick } from '../router'
 import { cn } from '../ui/cn'
 import { Ticker } from '../components/Row'
-import { StatusDot } from '../ui'
+import { Card, ProgressBar, StatusDot } from '../ui'
 
-// Pembungkus Panel: bayangan lembut + radius sama dengan Card di dalamnya. Tema gelap: bayangan nyaris tak terlihat, permukaan + garis rambut yang bekerja
+// Pembungkus Panel lama (Pemantauan): radius kartu, tanpa bayangan diam (shadow-1 = none di token B)
 export const DASH_CARD = 'rounded-card shadow-1'
 // Kotak dalam kartu (peta): 12px
 export const DASH_TILE = 'rounded-tile'
+// Tinggi kotak peta Ringkasan: ponsel 192, tablet 288, desktop 352 (mockup); di sini agar kerangka Overview tidak mengimpor maplibre
+export const MAP_H = 'h-48 sm:h-72 lg:h-88'
 
 export type Tone = 'down' | 'warn' | 'up' | 'neutral'
 const DOT: Record<Tone, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', neutral: 'neutral' }
+// Teks catatan berwarna hanya bila pemanggil memintanya (noteTone); titik status tetap di depan catatan.
+// Pita 2x2 (ponsel, mockup 390): tanpa titik/ikon, warna pindah ke teks, jadi 'up' = teks hijau.
+const NOTE_TEXT: Record<Tone, string> = { down: 'text-error', warn: 'text-warning', up: 'text-muted @max-3xl:text-success', neutral: 'text-muted' }
 
-export interface Kpi { id: string; label: string; value: string | number; note?: ReactNode; tone?: Tone }
+export interface Kpi {
+  id: string
+  label: string
+  /** Label pendek di pita 2x2 ponsel ("Online"); bawaan = label. */
+  short?: string
+  value: string | number
+  /** Satuan kecil di belakang angka ("/64", "%", "ms"); ikut tabular. */
+  unit?: string
+  /** Satuan pendek di pita 2x2 ponsel ("/8" untuk "/8 gedung"); bawaan = unit. */
+  shortUnit?: string
+  note?: ReactNode
+  /** Catatan pendek di pita 2x2 ponsel ("Di atas SLA"); bawaan = note. */
+  shortNote?: ReactNode
+  /** Titik status di depan catatan (dulu di depan label). */
+  tone?: Tone
+  /** Warna teks catatan. 'up' = ikon centang hijau dengan teks abu, bukan titik. */
+  noteTone?: Tone
+  /** Batang tipis di bawah catatan (utilisasi), 0-100. */
+  bar?: { value: number; label: string; tone?: 'neutral' | 'warning' | 'error' }
+  /** Hanya di wadah lebar: di pita 2x2 ponsel ubin ini disembunyikan. */
+  wideOnly?: boolean
+}
 
-// Ubin KPI: label tenang 13px, angka besar tabular, catatan yang membungkus (tidak pernah dipotong).
-// Dua kolom di wadah sempit, empat mulai 46rem lebar wadah.
+// Kolom pita lebar mengikuti jumlah ubin (maks 5); kelas ditulis utuh supaya Tailwind menemukannya
+const WIDE_COLS: Record<number, string> = { 1: '@3xl:grid-cols-1', 2: '@3xl:grid-cols-2', 3: '@3xl:grid-cols-3', 4: '@3xl:grid-cols-4', 5: '@3xl:grid-cols-5' }
+
+// Pita KPI: satu baris bergaris rambut atas-bawah, pemisah tegak antar ubin (5 kolom desktop, 2x2 ponsel).
+// Garis = celah 1px di atas latar hairline; ubin berlatar halaman. Ubin kolom kiri rata ke talang halaman (tanpa padding kiri).
+// Ubin wideOnly ditaruh paling akhir: odd: menghitung anak DOM, jadi ubin tersembunyi di tengah menggeser kolom kiri.
+// Jumlah ganjil di pita 2 kolom: ubin terakhir merentang 2 kolom supaya tidak ada sel kosong berwarna garis.
 export function KpiTiles({ items, label }: { items: readonly Kpi[]; label: string }) {
+  const narrow = items.filter((it) => !it.wideOnly)
+  const lastNarrow = narrow.length % 2 ? narrow[narrow.length - 1].id : null
+  const wide = Math.min(items.length, 5)
+  const wideSpan = items.length > 5 && items.length % 5 ? items[items.length - 1].id : null
   return (
     <div className="@container">
-      <section aria-label={label} className="grid grid-cols-2 gap-3 @3xl:grid-cols-4 @3xl:gap-4">
+      <section aria-label={label} className={cn('grid grid-cols-2 gap-px border-y border-hairline bg-hairline', WIDE_COLS[wide])}>
         {items.map((it) => (
-          <div key={it.id} className="flex min-w-0 flex-col gap-1 rounded-card border border-hairline bg-surface p-4 shadow-1 sm:p-5" style={{ borderWidth: 'var(--rule-w)' }}>
-            <div className="text-caption flex min-w-0 items-center gap-2 text-muted">
-              {it.tone && it.tone !== 'neutral' && <span aria-hidden="true" className="inline-flex"><StatusDot variant={DOT[it.tone]} label={it.label} /></span>}
-              <span>{it.label}</span>
+          <div
+            key={it.id}
+            className={cn(
+              'flex min-w-0 flex-col gap-1 bg-bg py-3 pr-4 pl-4 @3xl:gap-2 @3xl:py-5 @3xl:pr-6 @3xl:pl-6 @3xl:first:pl-0 @max-3xl:odd:pl-0',
+              it.wideOnly && '@max-3xl:hidden',
+              it.id === lastNarrow && '@max-3xl:col-span-2',
+              it.id === wideSpan && '@3xl:col-span-full',
+            )}
+          >
+            <div className="text-caption min-w-0 text-muted"><Narrow wide={it.label} narrow={it.short} /></div>
+            {/* Angka 40/44 dengan satuan 16 abu yang menempel (mockup: "62/64", "4,8ms"). Ponsel (mockup 390, pband): angka 28,
+                satuan 13, catatan 12/16 */}
+            <div className="flex min-w-0 items-baseline gap-0.5 text-fg">
+              <span className="text-value font-title tabular-nums slashed-zero wrap-anywhere phone:text-page"><Ticker value={it.value} /></span>
+              {it.unit && <span className="text-title text-muted tabular-nums slashed-zero phone:text-caption"><Narrow wide={it.unit} narrow={it.shortUnit} /></span>}
             </div>
-            <div className="text-value font-title text-fg tabular-nums wrap-anywhere"><Ticker value={it.value} /></div>
-            {it.note && <div className="text-caption text-muted wrap-break-word tabular-nums">{it.note}</div>}
+            {it.note && (
+              <div className={cn('text-caption flex min-w-0 items-start gap-2 wrap-break-word tabular-nums slashed-zero phone:text-hint', NOTE_TEXT[it.noteTone ?? 'neutral'])}>
+                {/* Titik/ikon setinggi baris pertama catatan (catatan 2 baris tetap rata atas). Di pita 2x2 hilang bila warnanya
+                    sudah pindah ke teks (noteTone); tanpa noteTone titik tetap tampil supaya status tidak hilang */}
+                {(it.noteTone === 'up' || (it.tone && it.tone !== 'neutral')) && (
+                  <span className={cn('flex h-5 shrink-0 items-center phone:h-4', it.noteTone && it.noteTone !== 'neutral' && '@max-3xl:hidden')}>
+                    {it.noteTone === 'up'
+                      ? <CheckCircle2 aria-hidden="true" size={16} className="shrink-0 text-success" />
+                      : <StatusDot variant={DOT[it.tone ?? 'neutral']} label={it.label} />}
+                  </span>
+                )}
+                <span className="min-w-0"><Narrow wide={it.note} narrow={it.shortNote} /></span>
+              </div>
+            )}
+            {/* Batang utilisasi: isi tinta di jalur muted (mockup Uplink); peringatan/galat tetap berwarna status */}
+            {it.bar && <ProgressBar value={it.bar.value} variant={!it.bar.tone || it.bar.tone === 'neutral' ? 'accent' : it.bar.tone} label={it.bar.label} isLabelHidden className="mt-1" />}
           </div>
         ))}
       </section>
     </div>
+  )
+}
+
+// Teks dua versi: versi pendek hanya di pita 2x2 (@max-3xl), versi panjang di pita lebar. Tanpa versi pendek = satu teks.
+function Narrow({ wide, narrow }: { wide: ReactNode; narrow?: ReactNode }) {
+  if (narrow === undefined) return <>{wide}</>
+  return (
+    <>
+      <span className="@max-3xl:hidden">{wide}</span>
+      <span className="@3xl:hidden">{narrow}</span>
+    </>
+  )
+}
+
+// Kartu dasbor: kepala [judul + jumlah + subjudul | aksi], isi, kaki 44 bergaris rambut. Di ponsel (flat) kartu melebur ke halaman:
+// tanpa garis, radius, dan padding sisi, seperti bagian halaman biasa (mockup Ringkasan 390).
+// as="section": landmark berlabel judul kartu.
+export function DashCard({
+  title,
+  titleId,
+  count,
+  subtitle,
+  action,
+  footer,
+  flat,
+  className,
+  bodyClassName,
+  children,
+}: {
+  title: string
+  titleId?: string
+  count?: ReactNode
+  subtitle?: ReactNode
+  action?: ReactNode
+  footer?: ReactNode
+  flat?: boolean
+  className?: string
+  bodyClassName?: string
+  children: ReactNode
+}) {
+  const auto = useId()
+  const id = titleId ?? auto
+  return (
+    <section aria-labelledby={id} className={cn('@container flex min-w-0 flex-col', className)}>
+      <Card padding={0} className={cn('flex grow flex-col', flat && 'max-sm:overflow-visible max-sm:rounded-none max-sm:bg-transparent max-sm:border-0')}>
+        <div className={cn('flex items-start justify-between gap-3 px-6 pt-5', flat && 'max-sm:px-0 max-sm:pt-0')}>
+          <div className="flex min-w-0 flex-col">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 id={id} className="text-title font-title text-fg">{title}</h2>
+              {count}
+            </div>
+            {subtitle && <p className="text-secondary text-muted">{subtitle}</p>}
+          </div>
+          {action && <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">{action}</div>}
+        </div>
+        <div className={cn('flex grow flex-col pt-4', bodyClassName)}>{children}</div>
+        {footer && <div className={cn('flex min-h-11 flex-wrap items-center justify-between gap-x-4 border-t border-hairline px-6 py-2', flat && 'max-sm:px-0')}>{footer}</div>}
+      </Card>
+    </section>
   )
 }
 

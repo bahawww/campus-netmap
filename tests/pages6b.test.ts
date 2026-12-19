@@ -5,6 +5,8 @@ const TARGETS = [
   'src/screens/Alarms.tsx',
   'src/screens/AlarmSplit.tsx',
   'src/screens/Monitoring.tsx',
+  'src/screens/monitoringUi.tsx',
+  'src/screens/monitoringData.ts',
   'src/formwork/AreaChart.tsx',
 ] as const
 
@@ -39,12 +41,17 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
     }
   })
 
-  it('Alarms.tsx memakai TabList/SegmentedControl/Table src/ui, hapus seketika dengan Urungkan (tanpa dialog), dan Selector/DateTimeInput di form', () => {
+  // Redesain 18 Des: tampilan Aktif/Riwayat/Pemeliharaan = SegmentedControl, gedung dan status = DropdownMenu.
+  // Putaran 2: filter tingkat = LevelChip (chip kapsul bergaris dengan titik dan jumlah, mockup Alarm), bukan ToggleButton ghost tanpa garis.
+  it('Alarms.tsx memakai SegmentedControl/LevelChip/DropdownMenu/Table src/ui, hapus seketika dengan Urungkan (tanpa dialog), dan Selector/DateTimeInput di form', () => {
     const src = read('src/screens/Alarms.tsx')
-    expect(src).toContain('<TabList')
-    expect(src).toContain('<Tab ')
+    expect(src).toContain('<SegmentedControl label="Tampilan alarm"')
     expect(src).toContain("useQueryState<AlarmTab>('tab', 'aktif'")
-    expect(src).toContain('<SegmentedControl')
+    expect(src).toContain("useQueryState<LevelFilter>('level', 'semua'")
+    expect(src).toContain("useQueryState<TriageFilter>('status', 'semua'")
+    expect(src).toContain('<LevelChip')
+    expect(src).not.toContain('<ToggleButton') // chip tingkat wajib bergaris (mockup); ToggleButton ghost tidak bergaris
+    expect(src).toContain('<DropdownMenu')
     expect(src).toContain('<TextInput')
     expect(src).toContain('<Selector')
     expect(src).toContain('<DateTimeInput')
@@ -55,16 +62,16 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
     expect(src).toContain('<StatusDot')
     expect(src).toContain('<EmptyState')
     expect(src).toContain('<Notice')
-    expect(src).toContain('label="Pemeliharaan"')
+    expect(src).toContain("maintenance: 'Pemeliharaan'")
     expect(src).not.toMatch(/\bAck\b|label="Maintenance"/)
   })
 
   it('Monitoring.tsx dibangun ulang di atas AreaChart dan primitif bersama tanpa HourChart/konstanta lokal', () => {
     const src = read('src/screens/Monitoring.tsx')
     expect(src).toContain('<AreaChart')
-    // Ubin KPI berkartu (label, angka, catatan) lewat KpiTiles dasbor, tanpa sparkline
-    expect(src).toContain('<KpiTiles')
-    expect(src).not.toMatch(/\bspark\s*:/)
+    // Pita KPI 5 angka dengan sparkline (mockup hi-fi Pemantauan 18 Des) lewat KpiBand milik halaman ini
+    expect(src).toContain('<KpiBand')
+    expect(src).not.toContain('<StatStrip')
     expect(src).toContain('<SegmentedControl')
     expect(src).toContain('<StatusText')
     expect(src).toContain('<Table')
@@ -75,7 +82,8 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
     expect(src).not.toContain('HEALTH_CLS')
     expect(src).not.toContain('SEV_CLS')
     expect(src).not.toContain('btnOutline')
-    expect(src).toContain('href="/perangkat"')
+    // Mockup 18 Des: kartu Ketersediaan per gedung tanpa kaki "Tabel perangkat"; nama gedung membuka fokus area di Digital twin
+    expect(src).toContain('/digital-twin?b=')
     expect(src).toContain('href="/alarm"')
   })
 

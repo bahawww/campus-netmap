@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Calendar, CircleX, Clock } from 'lucide-react' // belum ada di src/icons.ts (bukan milik W3)
+import { Calendar, Clock } from '../icons'
 import { cn } from './cn'
-import { FIELD_SKIN, Field, fieldBorder, type FieldStatus } from './formField'
-import { FOCUS, HEIGHT, type ControlSize } from './control'
+import { FIELD_INPUT, FIELD_SKIN, Field, describedBy, fieldSize, fieldState, type FieldStatus } from './formField'
+import { FOCUS, type ControlSize } from './control'
 
 /** "YYYY-MM-DDTHH:mm" waktu lokal (sama dengan nilai input datetime-local). */
 export type ISODateTimeString = string & { readonly __brand: 'ISODateTimeString' }
@@ -60,28 +60,26 @@ export function DateTimeInput({ label, size = 'md', value, onChange, isLabelHidd
   const commitTime = () => { const nt = parseTime(tText); if (tText.trim() === '') { if (d) emit(d, '00:00') } else if (nt && d) emit(d, nt); else setTText(fmtTime(t)) }
   const enter = (commit: () => void) => (e: React.KeyboardEvent) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); commit() } }
   const errId = `${id}-err`
-  const seg = cn(FIELD_SKIN, 'min-w-0 flex-1', HEIGHT[size], 'bg-surface', fieldBorder(!!status), isDisabled && 'opacity-50')
-  const input = 'h-5 coarse:h-full min-w-0 flex-1 bg-transparent text-secondary text-fg outline-none placeholder:text-subtle coarse:text-touch'
+  const descId = `${id}-hint`
+  const ariaDesc = describedBy(description !== undefined && descId, !!status && errId)
+  const fs = fieldSize(size, { icon: true })
+  const seg = cn(FIELD_SKIN, 'min-w-0 flex-1', fs.h, fs.pad, fs.text, fieldState({ error: !!status, disabled: isDisabled, within: true }))
+  const input = FIELD_INPUT
   return (
-    <Field size={size} label={label} htmlFor={`${id}-date`} isLabelHidden={isLabelHidden} isRequired={isRequired} description={description} errId={errId} width={width} className={className}>
+    <Field label={label} htmlFor={`${id}-date`} isLabelHidden={isLabelHidden} isRequired={isRequired} description={description} descId={descId} status={status} errId={errId} width={width} className={className}>
       <div className="flex gap-2" data-size={size}>
         <div className={seg}>
-          <button type="button" disabled={isDisabled} aria-label="Buka kalender" onClick={() => { try { native.current?.showPicker() } catch { native.current?.focus() } }} className={cn('flex shrink-0 cursor-pointer items-center justify-center rounded-ctl text-border-strong', FOCUS)}>
+          <button type="button" disabled={isDisabled} aria-label="Buka kalender" onClick={() => { try { native.current?.showPicker() } catch { native.current?.focus() } }} className={cn('flex shrink-0 cursor-pointer items-center justify-center rounded-ctl text-text-tertiary hover:text-fg disabled:cursor-not-allowed', FOCUS)}>
             <Calendar aria-hidden="true" className="size-4" />
           </button>
-          <input id={`${id}-date`} role="combobox" aria-haspopup="dialog" aria-expanded="false" aria-autocomplete="none" aria-required={isRequired || undefined} aria-invalid={status ? true : undefined} aria-describedby={status ? errId : undefined} autoComplete="off" type="text" disabled={isDisabled} placeholder="Pilih tanggal" value={dText} onChange={(e) => setDText(e.target.value)} onBlur={commitDate} onKeyDown={enter(commitDate)} className={input} />
+          <input id={`${id}-date`} role="combobox" aria-haspopup="dialog" aria-expanded="false" aria-autocomplete="none" aria-required={isRequired || undefined} aria-invalid={status ? true : undefined} aria-describedby={ariaDesc} autoComplete="off" type="text" disabled={isDisabled} placeholder="Pilih tanggal" value={dText} onChange={(e) => setDText(e.target.value)} onBlur={commitDate} onKeyDown={enter(commitDate)} className={input} />
           <input ref={native} type="date" tabIndex={-1} aria-hidden="true" value={d} onChange={(e) => emit(e.target.value, t)} className="pointer-events-none absolute inset-0 opacity-0" />
         </div>
         <div className={seg}>
-          <span aria-hidden="true" className="flex shrink-0 items-center justify-center text-border-strong"><Clock className="size-4" /></span>
-          <input type="text" disabled={isDisabled} aria-label={`Waktu ${label}`} aria-required={isRequired || undefined} aria-invalid={status ? true : undefined} placeholder="Pilih waktu" value={tText} onChange={(e) => setTText(e.target.value)} onBlur={commitTime} onKeyDown={enter(commitTime)} className={input} />
+          <span aria-hidden="true" className="flex shrink-0 items-center justify-center text-text-tertiary"><Clock className="size-4" /></span>
+          <input type="text" disabled={isDisabled} aria-label={`Waktu ${label}`} aria-required={isRequired || undefined} aria-invalid={status ? true : undefined} aria-describedby={ariaDesc} placeholder="Pilih waktu" value={tText} onChange={(e) => setTText(e.target.value)} onBlur={commitTime} onKeyDown={enter(commitTime)} className={input} />
         </div>
       </div>
-      {status && (
-        <div id={errId} role="alert" className="mt-2 flex items-center gap-1 rounded-ctl bg-error-muted p-2 text-hint text-on-error-muted coarse:text-secondary">
-          <CircleX aria-hidden="true" className="size-4 shrink-0" />{status.message}
-        </div>
-      )}
     </Field>
   )
 }

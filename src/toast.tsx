@@ -66,7 +66,7 @@ export const toast = {
   info: (message: string, opts?: ToastOptions) => useToastStore.getState().push('info', message, opts),
 }
 
-// Lapisan toast hanya punya info dan error; success dan warning netral, nadanya dibawa teks dan ikon di pesan
+// Nada diteruskan ke Toast (src/ui): ikon status 16 berwarna success/warning/error/info di kiri teks
 function toLayer(t: ToastItem, hide: (id: number) => void, phone: boolean): LayerToastOptions {
   const actions = t.actions ?? (t.action && [t.action])
   // Ponsel: tombol aksi setinggi target sentuh 44 px
@@ -74,7 +74,7 @@ function toLayer(t: ToastItem, hide: (id: number) => void, phone: boolean): Laye
   return {
     // Dua tombol atau lebih diletakkan di bawah teks; teks membungkus, tidak dipotong
     body: buttons && buttons.length > 1 ? <span className="flex max-w-full min-w-0 flex-col items-start gap-0.5"><span className="wrap-anywhere">{t.message}</span><span className="flex flex-wrap gap-1">{buttons}</span></span> : t.message,
-    type: t.tone === 'error' ? 'error' : 'info',
+    type: t.tone,
     // Aksi tidak auto-hide: lapisan toast tidak menjeda timer saat hover/fokus, jadi tombol Urungkan/Coba lagi dibiarkan sampai dipilih atau ditutup
     isAutoHide: t.durationMs > 0 && !actions,
     autoHideDuration: t.durationMs,

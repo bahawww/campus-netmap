@@ -19,8 +19,9 @@ const newDevice = (d: MapData, before: Set<string>) => d.devices.find((f) => !be
 /** Ponsel: tutup lembar bawah editor (mis. Properti yang terbuka otomatis) supaya peta bisa diklik. */
 async function clearSheet(page: Page) {
   if (!isMobile(page)) return
-  const tutup = page.getByRole('button', { name: 'Tutup panel', exact: true }).filter({ visible: true })
-  if (await tutup.count()) await tutup.first().click()
+  // Lembar ditutup lewat tab Alat (lembar tanpa tombol tutup, seperti desain)
+  const alat = page.getByRole('navigation', { name: 'Navigasi editor' }).getByRole('button', { name: 'Alat' })
+  if ((await alat.getAttribute('aria-current')) !== 'page') await alat.click()
 }
 
 async function press(page: Page, key: string) {
@@ -123,8 +124,7 @@ test('simpan versi lalu kembalikan', async ({ page }) => {
       await page.getByRole('navigation', { name: 'Navigasi editor' }).getByRole('button', { name: 'Lainnya' }).click()
       await visibleButton(page, 'Data & riwayat').click()
     } else {
-      await visibleButton(page, 'Opsi sesi edit').click()
-      await page.getByRole('menuitem', { name: 'Data & riwayat' }).click()
+      await visibleButton(page, 'Riwayat').click()
     }
     const summary = page.locator('summary', { hasText: 'Riwayat & versi' }).filter({ visible: true }).first()
     await summary.click()
@@ -162,12 +162,13 @@ test('simpan versi lalu kembalikan', async ({ page }) => {
   })
 })
 
-// Regresi (desktop): menu "Opsi sesi edit" dulu tergambar di belakang panel Properti (kartu map-float = stacking context,
-// z-30 menu terkurung di dalamnya), jadi item menu tidak bisa diklik dengan mouse. Diperbaiki dengan z-10 di pembungkus TopRight.
-test('menu Opsi sesi edit bisa diklik di desktop', async ({ page }) => {
+// Regresi (desktop): kontrol bilah atas editor dulu tertutup panel Properti. Bilah sekarang penuh lebar di atas;
+// tombol Riwayat dan menu Otomatis harus bisa diklik (trial = hanya uji keterjangkauan).
+test('bilah atas editor bisa diklik di desktop', async ({ page }) => {
   test.skip(isMobile(page), 'hanya desktop')
   await openTwin(page, { b: LTT.id, floor: 0 })
   await enterEditor(page)
-  await visibleButton(page, 'Opsi sesi edit').click()
-  await page.getByRole('menuitem', { name: 'Data & riwayat' }).click({ trial: true, timeout: 3_000 })
+  await visibleButton(page, 'Riwayat').click({ trial: true, timeout: 3_000 })
+  await visibleButton(page, 'Otomatis').click()
+  await page.getByRole('menuitem', { name: /Periksa denah/ }).click({ trial: true, timeout: 3_000 })
 })

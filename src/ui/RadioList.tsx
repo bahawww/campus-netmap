@@ -17,14 +17,14 @@ export type RadioListProps = {
   className?: string
 }
 
-// Bentuk: radiogroup vertikal, jarak 8, tiap butir = tombol radio 24 px di baris pertama + label/deskripsi.
+// Bentuk: radiogroup vertikal, tiap butir baris min 32: lingkaran 16 (tercentang = isian tinta + titik 6 on-ink), label 14, jarak 12.
 export function RadioList({ label, value, onChange, children, isLabelHidden, isDisabled, htmlName, className }: RadioListProps) {
   const id = useId()
   return (
     <div className={cn('flex min-w-0 flex-col gap-1', className)}>
       <FieldLabel id={`${id}-label`} as="span" hidden={isLabelHidden}>{label}</FieldLabel>
       <RadioCtx.Provider value={{ name: htmlName ?? id, value, onChange, isDisabled }}>
-        <div role="radiogroup" aria-labelledby={`${id}-label`} className="flex flex-col gap-2">{children}</div>
+        <div role="radiogroup" aria-labelledby={`${id}-label`} className="flex flex-col">{children}</div>
       </RadioCtx.Provider>
     </div>
   )
@@ -37,8 +37,8 @@ export function RadioListItem({ value, label, description, isDisabled }: { value
   const dis = isDisabled || ctx.isDisabled
   const on = ctx.value === value
   return (
-    <div className={cn('relative flex items-start gap-2 coarse:min-h-11', dis && 'opacity-50')}>
-      <div className="relative flex h-7 w-6 shrink-0 items-center justify-center">
+    <div className={cn('relative flex min-h-8 gap-3 coarse:min-h-11', description ? 'items-start py-1' : 'items-center', dis && 'opacity-40')}>
+      <div className="relative flex h-5 w-4 shrink-0 items-center justify-center">
         <input
           id={id}
           type="radio"
@@ -51,13 +51,17 @@ export function RadioListItem({ value, label, description, isDisabled }: { value
           onChange={() => ctx.onChange(value)}
           className="peer absolute inset-0 z-10 m-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
         />
-        <span aria-hidden="true" className={cn('flex size-6 items-center justify-center rounded-full border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cta', on ? 'border-cta bg-cta' : 'border-field-border bg-surface')}>
-          {on && <span className="size-2.5 rounded-full bg-on-cta" />}
+        <span aria-hidden="true" className={cn(
+          'flex size-4 items-center justify-center rounded-full border ctl-motion',
+          'peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-bg',
+          on ? 'border-ink bg-ink' : 'border-field-border bg-surface peer-hover:peer-enabled:border-text-tertiary',
+        )}>
+          {on && <span className="size-1.5 rounded-full bg-on-ink" />}
         </span>
       </div>
       <div className="flex min-w-0 flex-col">
-        <span className="text-secondary text-fg coarse:text-touch"><span id={`${id}-l`}>{label}</span></span>
-        {description && <span className="text-hint text-muted coarse:text-secondary"><span id={`${id}-d`}>{description}</span></span>}
+        <label htmlFor={id} className={cn('text-body font-body text-fg', dis ? 'cursor-not-allowed' : 'cursor-pointer')}><span id={`${id}-l`}>{label}</span></label>
+        {description && <span className="text-hint text-muted"><span id={`${id}-d`}>{description}</span></span>}
       </div>
     </div>
   )

@@ -45,6 +45,11 @@ beforeEach(() => {
   useMapStore.setState({ buildingId: 'b1', level: 0 })
 })
 
+// Grup jenis masalah tertutup kalau ada lebih dari satu jenis: buka semuanya dulu
+const openAll = () => {
+  for (const b of screen.queryAllByRole('button', { expanded: false })) fireEvent.click(b)
+}
+
 afterEach(() => {
   cleanup()
   jest.useRealTimers()
@@ -55,7 +60,7 @@ describe('CheckTab dan store useIssues', () => {
   it('menampilkan status bersih saat tidak ada masalah', () => {
     const ctx = { data: DATA, goTo: jest.fn() } as unknown as EditorCtx
     render(<CheckTab ctx={ctx} />)
-    expect(screen.getByText('Periksa denah (0)')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Periksa denah' })).toBeTruthy()
     expect(screen.getByText('Tidak ada masalah ditemukan.')).toBeTruthy()
   })
 
@@ -69,9 +74,19 @@ describe('CheckTab dan store useIssues', () => {
     const ctx = { data: DATA, goTo } as unknown as EditorCtx
 
     render(<CheckTab ctx={ctx} />)
-    expect(screen.getByText('Periksa denah (2)')).toBeTruthy()
-    expect(screen.getByText('Perlu diperbaiki (1)')).toBeTruthy()
-    expect(screen.getByText('Saran (1)')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Periksa denah' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Semua lantai · 2' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Lantai ini · 1' })).toBeTruthy()
+    // Satu grup per jenis, err lebih dulu; isi grup tersembunyi sampai dibuka
+    const heads = screen.getAllByRole('button', { expanded: false })
+    expect(heads.map((b) => b.textContent)).toEqual([
+      expect.stringContaining('IP tidak valid'),
+      expect.stringContaining('Ruang tanpa nama'),
+    ])
+    expect(screen.queryByText('SW1: IP tidak valid')).toBeNull()
+    openAll()
+    expect(screen.getByLabelText('Perlu diperbaiki')).toBeTruthy()
+    expect(screen.getByLabelText('Saran')).toBeTruthy()
     expect(screen.getByText('SW1: IP tidak valid')).toBeTruthy()
     expect(screen.getByText('Gedung A, Lantai 1')).toBeTruthy()
     expect(screen.getByText('Ruangan tanpa nama')).toBeTruthy()
@@ -96,6 +111,7 @@ describe('CheckTab dan store useIssues', () => {
       { key: 'out-d1', sev: 'warn', text: 'SW1 tidak berada di dalam ruangan', bid: 'b1', level: 0, ids: ['d1'] },
     ] })
     render(<CheckTab ctx={{ data: DATA, goTo } as unknown as EditorCtx} />)
+    openAll()
     expect(screen.getAllByText('Perbaiki')).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: 'Perbaiki: SW1: IP tidak valid' }))
     expect(upd).toHaveBeenCalledWith([['d1', { ip: '10.0.1.10' }]])
@@ -124,6 +140,7 @@ describe('CheckTab dan store useIssues', () => {
 
     render(<CheckTab ctx={result.current!} />)
     expect(setSpy).toHaveBeenCalledTimes(1)
+    openAll()
     for (const iss of checks.findIssues(DATA)) {
       expect(screen.getByText(iss.text)).toBeTruthy()
     }

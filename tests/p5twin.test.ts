@@ -9,8 +9,8 @@ describe('P5: Digital twin', () => {
     expect(tw).not.toContain('ErrorState')
   })
   it('semua alat header nonaktif sampai peta siap, dengan alasan di tooltip', () => {
-    expect(tw.match(/isDisabled=\{!ready\}/g)?.length).toBe(4) // Tampilan, Simulasi, Pin isu, Putar ulang
-    expect(tw).toContain('disabled={!ready}') // menu aksi ponsel
+    expect(tw.match(/isDisabled=\{!ready\}/g)?.length).toBe(2) // Tampilan (Peta/Topologi), Edit peta di bilah atas
+    expect(tw.match(/\sdisabled=\{!ready\}/g)?.length).toBe(2) // menu aksi peta (Pin isu, Putar ulang, Simulasi) dan sakelar tampilan ponsel
     expect(tw).toContain("NOT_READY_TIP = 'Tersedia setelah peta selesai dimuat'")
   })
 })

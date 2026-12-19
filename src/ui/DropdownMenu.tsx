@@ -1,16 +1,31 @@
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import * as DM from '@radix-ui/react-dropdown-menu'
-import { ChevronDown } from '../icons'
+import { Check, ChevronDown } from '../icons'
 import { buttonClasses, type ButtonVariant, type ControlSize } from './control'
 import { cn } from './cn'
-import { MOTION, SURFACE, type Alignment } from './Popover'
+import { MENU_CAPTION, MENU_ROW, MENU_SEPARATOR, MOTION, OFFSET, PANEL, type Alignment } from './Popover'
 
 // Ikon 16 px menyusut bila dibiarkan: className shrink-0 dipasang di tiap pemakaian (ukuran lewat konstanta)
 const ICON = 16
 
 export type MenuItem =
   | { type: 'divider' }
-  | { id: string; label: string; endContent?: ReactNode; icon?: ReactNode; isDisabled?: boolean; onClick?: () => void; type?: undefined }
+  /** Judul grup 12/16 (mis. "Urutkan"), tidak bisa dipilih. */
+  | { type: 'label'; label: string }
+  | {
+    id: string
+    label: string
+    /** Konten kanan: pintasan (Kbd), jumlah, atau teks 12 abu. */
+    endContent?: ReactNode
+    icon?: ReactNode
+    isDisabled?: boolean
+    /** Pilihan aktif: centang di kanan, teks medium. */
+    isSelected?: boolean
+    /** Aksi bahaya (merah), letakkan paling bawah setelah pemisah. */
+    isDanger?: boolean
+    onClick?: () => void
+    type?: undefined
+  }
 
 export interface DropdownMenuProps {
   /** Tombol pemicu. `label` = nama aksesibel; `children` = teks yang tampak bila beda dari label. */
@@ -18,36 +33,45 @@ export interface DropdownMenuProps {
   items: MenuItem[]
   hasChevron?: boolean
   alignment?: Alignment
+  /** Pemicu sendiri (mis. IconButton atau avatar) menggantikan tombol bawaan; harus meneruskan ref dan props. `button.label` tetap nama menu. */
+  trigger?: ReactElement
+  /** Kepala panel tak terpilih di atas baris (mis. nama dan peran pengguna), dipisah garis. */
+  header?: ReactNode
+  /** Lebar panel px; bawaan 240 (popover menu token B). */
+  width?: number
 }
 
-export function DropdownMenu({ button, items, hasChevron, alignment = 'start' }: DropdownMenuProps) {
+// Panel menu token B: lebar 240 (minimal selebar pemicu), radius 16, padding 4, bayangan 2, jarak 8 dari pemicu; baris 36 radius 12.
+export function DropdownMenu({ button, items, hasChevron, alignment = 'start', trigger, header, width }: DropdownMenuProps) {
   return (
     <DM.Root>
       <DM.Trigger asChild>
-        <button type="button" aria-label={button.label} className={buttonClasses({ size: button.size, variant: button.variant, className: 'ui-trigger-open' })}>
+        {trigger ?? <button type="button" aria-label={button.label} className={buttonClasses({ size: button.size, variant: button.variant, className: 'group ui-trigger-open' })}>
           {button.icon}
           <span>{button.children ?? button.label}</span>
-          {hasChevron && <ChevronDown aria-hidden="true" size={ICON} className="shrink-0" />}
-        </button>
+          {hasChevron && <ChevronDown aria-hidden="true" size={ICON} className="shrink-0 text-text-tertiary transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none" />}
+        </button>}
       </DM.Trigger>
       <DM.Portal>
-        <DM.Content aria-label={button.label} align={alignment} sideOffset={4} collisionPadding={16} className={cn('z-popover outline-none ui-origin-menu', SURFACE, MOTION)}>
-          <div className="flex max-h-75 flex-col gap-0.5 overflow-y-auto rounded-card border border-hairline p-1">
-            {items.map((it, i) => it.type === 'divider'
-              ? <DM.Separator key={`d${i}`} className="my-1 h-px bg-hairline" />
-              : (
-                <DM.Item
-                  key={it.id}
-                  disabled={it.isDisabled}
-                  onSelect={() => it.onClick?.()}
-                  className="flex cursor-pointer items-center gap-2 rounded-ctl px-2 py-1 text-body touch-type outline-none select-none ui-item"
-                >
-                  {it.icon}
-                  <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                  {it.endContent}
-                </DM.Item>
-              ))}
-          </div>
+        <DM.Content aria-label={button.label} align={alignment} sideOffset={OFFSET} collisionPadding={16} style={width === undefined ? undefined : { width }} className={cn('z-popover flex max-h-75 w-60 flex-col overflow-y-auto outline-none ui-origin-menu', PANEL, MOTION)}>
+          {header !== undefined && <><div className="px-3 pt-2 pb-2">{header}</div><DM.Separator className={MENU_SEPARATOR} /></>}
+          {items.map((it, i) => {
+            if (it.type === 'divider') return <DM.Separator key={`d${i}`} className={MENU_SEPARATOR} />
+            if (it.type === 'label') return <DM.Label key={`l${i}`} className={MENU_CAPTION}>{it.label}</DM.Label>
+            return (
+              <DM.Item
+                key={it.id}
+                disabled={it.isDisabled}
+                onSelect={() => it.onClick?.()}
+                className={cn(MENU_ROW, it.isSelected && 'font-title', it.isDanger && 'text-error')}
+              >
+                {it.icon && <span aria-hidden="true" className={cn('flex size-4 shrink-0 items-center justify-center', it.isDanger ? 'text-error' : 'text-text-tertiary')}>{it.icon}</span>}
+                <span className="min-w-0 flex-1 truncate">{it.label}</span>
+                {it.endContent && <span className="flex shrink-0 items-center text-hint text-text-tertiary">{it.endContent}</span>}
+                {it.isSelected && <><span className="sr-only">, dipilih</span><Check aria-hidden="true" size={ICON} className="shrink-0 text-fg" /></>}
+              </DM.Item>
+            )
+          })}
         </DM.Content>
       </DM.Portal>
     </DM.Root>

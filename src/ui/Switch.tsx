@@ -14,16 +14,16 @@ export type SwitchProps = {
   className?: string
 }
 
-const TRACK: Record<ControlSize, string> = { sm: 'h-5 w-8', md: 'h-6 w-10' }
-const THUMB: Record<ControlSize, string> = { sm: 'size-4', md: 'size-5' }
-const THUMB_OFF: Record<ControlSize, string> = { sm: 'size-3.5', md: 'size-4.5' }
-const SHIFT: Record<ControlSize, string> = { sm: 'translate-x-3', md: 'translate-x-4' }
+// Jalur kapsul sm 28x16 / md 32x20 (lg = md), kenop 12 / 16 berjarak 2 dari tepi, geser 12. Mati: jalur garis tegas, kenop token knob.
+// Nyala: jalur tinta, kenop on-ink. role="switch". Target sentuh: input menutupi jalur dan melebar 12 ke atas/bawah di coarse.
+const TRACK: Record<ControlSize, string> = { sm: 'h-4 w-7', md: 'h-5 w-8', lg: 'h-5 w-8' }
+const KNOB: Record<ControlSize, string> = { sm: 'size-3', md: 'size-4', lg: 'size-4' }
+const LABEL: Record<ControlSize, string> = { sm: 'text-caption', md: 'text-body', lg: 'text-body' }
 
-// Ukuran: jalur pil 32x20 (sm) isi 2 px, bulatan putih 16. role="switch". Target sentuh: input menutupi jalur, tinggi baris min 44.
 export function Switch({ label, value, onChange, size = 'md', isLabelHidden, isDisabled, htmlName, className }: SwitchProps) {
   const id = useId()
   return (
-    <div className={cn('flex items-center gap-2', isDisabled && 'opacity-50', className)}>
+    <div className={cn('flex items-center gap-3', isDisabled && 'opacity-40', className)}>
       <div className="relative flex shrink-0 items-center">
         <input
           id={id}
@@ -35,11 +35,11 @@ export function Switch({ label, value, onChange, size = 'md', isLabelHidden, isD
           onChange={(e) => onChange(e.target.checked)}
           className="peer absolute inset-0 coarse:-inset-y-3 m-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
         />
-        <div aria-hidden="true" className={cn('flex items-center rounded-pill p-0.5 transition-colors motion-reduce:transition-none peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-cta', TRACK[size], value ? 'bg-cta' : 'bg-field-border')}>
-          <div className={cn('rounded-full bg-surface transition-transform motion-reduce:transition-none', value ? THUMB[size] : cn(THUMB_OFF[size], 'm-px'), value && SHIFT[size])} />
+        <div aria-hidden="true" className={cn('flex items-center rounded-pill p-0.5 peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-bg', TRACK[size], value ? 'bg-ink' : 'bg-border-emphasized')}>
+          <div className={cn('rounded-full transition-transform duration-fast ease-standard motion-reduce:transition-none', KNOB[size], value ? 'translate-x-3 bg-on-ink' : 'bg-knob')} />
         </div>
       </div>
-      <label htmlFor={id} className={cn('flex cursor-pointer items-center gap-1 text-secondary font-title text-fg coarse:text-touch', isLabelHidden && 'sr-only', isDisabled && 'cursor-not-allowed')}>{label}</label>
+      <label htmlFor={id} className={cn('flex cursor-pointer items-center gap-1 font-body text-fg', LABEL[size], isLabelHidden && 'sr-only', isDisabled && 'cursor-not-allowed')}>{label}</label>
     </div>
   )
 }

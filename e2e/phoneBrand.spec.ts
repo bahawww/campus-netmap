@@ -1,4 +1,5 @@
 // Pemilik (15 Des 2026): di ponsel, pojok kiri atas bilah atas bukan nama halaman (dobel dengan h1) tapi logo + nama aplikasi.
+// Sistem desain 03 (18 Des): bilah HP 52 hanya menampilkan logo; nama aplikasi tetap ada untuk pembaca layar (sr-only, lebar 1 px).
 import { test, expect } from './fixtures'
 
 const PAGES = [['/', 'Ringkasan'], ['/pemantauan', 'Pemantauan'], ['/perangkat', 'Perangkat'], ['/alarm', 'Alarm']] as const
@@ -33,7 +34,7 @@ for (const [path, name] of PAGES) {
       const name = a.querySelector('span') as HTMLElement
       const right = Math.max(...[...a.children].filter((e) => e.getBoundingClientRect().width).map((e) => e.getBoundingClientRect().right))
       const hit = [...bar.querySelectorAll('button, a')].filter((e) => !a.contains(e) && e.getBoundingClientRect().width && e.getBoundingClientRect().left < right - 0.5).length
-      return hit + (name.offsetWidth && name.scrollWidth > name.clientWidth + 1 ? 1 : 0)
+      return hit + (name.offsetWidth > 1 && name.scrollWidth > name.clientWidth + 1 ? 1 : 0)
     })
     expect(clash).toBe(0)
   })
@@ -44,4 +45,31 @@ test('ponsel: ketuk merek menuju Ringkasan', async ({ page }) => {
   await page.goto('/perangkat')
   await page.getByRole('link', { name: 'Campus NetMap, ke Ringkasan' }).click()
   await expect(page).toHaveURL(/\/$/)
+})
+
+// Keputusan pemilik 19 Des (mockup perangkat/detail-light-390, terminal/konsol-ro-light-390): di detail ponsel bilah kembali
+// menggantikan header aplikasi. Tanpa logo, cari, lonceng, avatar; kanan menu aksi. Header tetap 52, navbar bawah tetap.
+test('ponsel: detail perangkat memakai bilah kembali di header', async ({ page }) => {
+  test.skip(test.info().project.name !== 'mobile', 'khusus ponsel')
+  await page.goto('/perangkat/SW-1')
+  const bar = page.locator('nav[aria-label="Navigasi utama"]')
+  const back = bar.getByRole('link', { name: 'Kembali ke Perangkat' })
+  await expect(back).toBeVisible({ timeout: 20_000 })
+  await expect(back).toHaveText('Perangkat')
+  expect(Math.round((await back.boundingBox())!.height)).toBeGreaterThanOrEqual(44)
+  await expect(bar.getByRole('button', { name: /^Aksi untuk/ })).toBeVisible()
+  await expect(bar.getByRole('link', { name: 'Campus NetMap, ke Ringkasan' })).toHaveCount(0)
+  await expect(bar.getByRole('button', { name: /^Notifikasi/ })).toHaveCount(0)
+  await expect(bar.getByRole('button', { name: /^Menu akun/ })).toHaveCount(0)
+  expect(Math.round((await bar.boundingBox())!.height)).toBe(52)
+  await expect(page.getByRole('navigation', { name: 'Navigasi utama ponsel' })).toBeVisible()
+  // Tab Konsol: kembali ke perangkat (label = nama perangkat), lalu kembali ke daftar
+  await page.getByRole('radio', { name: 'Konsol' }).click()
+  const toDevice = bar.getByRole('link', { name: /^Kembali ke / })
+  await expect(toDevice).not.toHaveText('Perangkat')
+  await toDevice.click()
+  await expect(page).not.toHaveURL(/tab=konsol/)
+  await back.click()
+  await expect(page).toHaveURL(/\/perangkat(\?|$)/)
+  await expect(bar.getByRole('link', { name: 'Campus NetMap, ke Ringkasan' })).toBeVisible()
 })

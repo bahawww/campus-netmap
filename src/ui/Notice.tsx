@@ -2,11 +2,11 @@ import type { ReactNode } from 'react'
 import { AlertTriangle, CheckCircle2, CircleAlert, CircleHelp } from '../icons'
 import { cn } from './cn'
 
-// Pemberitahuan inline (design-rules §3): isi netral + garis rambut, hanya ikon berwarna status.
-// Aksi di kanan; saat sempit turun di bawah teks, sejajar tepi teks (pl-8 = lebar ikon 20 + jarak 12).
+// Pemberitahuan inline token B: isi netral + garis hairline, radius 12, padding 12/16, hanya ikon 16 berwarna status.
+// Judul 14/20 medium, deskripsi 13/20. Aksi di kanan; saat sempit turun di bawah teks, sejajar tepi teks (pl-7 = ikon 16 + jarak 12).
 export type NoticeStatus = 'warning' | 'error' | 'info' | 'success'
 const ICON = { warning: AlertTriangle, error: CircleAlert, info: CircleHelp, success: CheckCircle2 } as const
-const TONE: Record<NoticeStatus, string> = { warning: 'text-status-warning', error: 'text-status-down', info: 'text-cta', success: 'text-status-normal' }
+const TONE: Record<NoticeStatus, string> = { warning: 'text-status-warning', error: 'text-status-down', info: 'text-accent', success: 'text-status-normal' }
 
 export function Notice({ status, title, description, action, className }: {
   status: NoticeStatus
@@ -18,12 +18,12 @@ export function Notice({ status, title, description, action, className }: {
   const Icon = ICON[status]
   return (
     <div role={status === 'error' ? 'alert' : 'status'} className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 rounded-tile border border-hairline bg-fill-tertiary px-4 py-3', className)}>
-      <Icon aria-hidden="true" className={cn('mt-px size-5 shrink-0 self-start', TONE[status])} />
+      <span aria-hidden="true" className="flex h-5 shrink-0 items-center self-start"><Icon className={cn('size-4 shrink-0', TONE[status])} /></span>
       <div className="flex min-w-0 flex-1 basis-0 flex-col gap-0.5">
         <p className="text-body font-title text-fg">{title}</p>
-        {description && <p className="text-body text-muted">{description}</p>}
+        {description && <p className="text-caption text-muted">{description}</p>}
       </div>
-      {action && <div className="flex w-full flex-wrap gap-2 pl-8 sm:w-auto sm:pl-0">{action}</div>}
+      {action && <div className="flex w-full flex-wrap gap-2 pl-7 wide:w-auto wide:pl-0">{action}</div>}
     </div>
   )
 }

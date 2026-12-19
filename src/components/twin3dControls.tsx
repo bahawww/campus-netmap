@@ -94,8 +94,8 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         title="Buka kontrol 3D"
         onClick={() => { setOpen(true); refocus('[aria-label="Tutup kontrol 3D"]') }}
         className={cn(
-          'nm-material nm-float-hover text-caption font-title rounded-pill border border-hairline text-fg shadow-2',
-          'inline-flex h-10 coarse:min-h-11 cursor-pointer items-center gap-2 px-3 transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-accent',
+          'text-caption font-title rounded-pill border border-hairline bg-surface text-fg hover:bg-background-muted',
+          'inline-flex h-8 coarse:min-h-11 cursor-pointer items-center gap-2 px-3 transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-accent',
           mobile ? cn('absolute z-6', mobileOffsetTop ? 'top-45 left-39' : 'top-3 left-3') : 'absolute z-2',
           !mobile && className,
         )}

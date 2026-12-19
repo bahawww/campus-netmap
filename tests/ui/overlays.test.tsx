@@ -3,7 +3,7 @@ import './setup'
 import { useState } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import {
-  BottomSheet, Button, CommandPalette, CommandPaletteInput, Dialog, DropdownMenu, LayerProvider, Popover, Tooltip, useCommandPaletteContext, useToast,
+  BottomSheet, Button, IconButton, CommandPalette, CommandPaletteInput, Dialog, DropdownMenu, LayerProvider, Popover, Tooltip, useCommandPaletteContext, useToast,
   type SearchSource, type SearchableItem, type ToastOptions,
 } from '../../src/ui/index'
 
@@ -40,6 +40,17 @@ describe('Popover', () => {
 })
 
 describe('DropdownMenu', () => {
+  it('pemicu ikon saja (trigger IconButton): tanpa teks di tombol, panah bawah tetap membuka menu', async () => {
+    render(<DropdownMenu button={{ size: 'sm', variant: 'ghost', label: 'Filter status alarm: Semua' }}
+      trigger={<IconButton size="sm" variant="ghost" label="Filter status alarm: Semua" icon={<svg aria-hidden="true" />} />}
+      items={[{ id: 'a', label: 'Semua', onClick: jest.fn() }]} />)
+    const t = screen.getByRole('button', { name: 'Filter status alarm: Semua' })
+    expect(t.textContent).toBe('')
+    t.focus()
+    key(t, 'ArrowDown')
+    expect(await screen.findByRole('menu')).toBeTruthy()
+    expect(t.getAttribute('aria-expanded')).toBe('true')
+  })
   const setup = (onA = jest.fn(), onB = jest.fn()) => {
     render(<DropdownMenu hasChevron alignment="end" button={{ size: 'sm', variant: 'ghost', label: 'Urut: Nama, naik', children: 'Nama' }}
       items={[{ id: 'a', label: 'Nama', onClick: onA }, { id: 'x', label: 'Mati', isDisabled: true, onClick: onB }, { type: 'divider' }, { id: 'b', label: 'Status', endContent: <span>✓</span>, onClick: onB }]} />)
@@ -212,7 +223,7 @@ describe('CommandPalette', () => {
   it('klik baris memilih; Esc menutup; footer bawaan berbahasa Indonesia dan fragmen kosong menghilangkannya', async () => {
     const onPick = jest.fn(); const onClose = jest.fn()
     const { unmount } = render(<Harness onPick={onPick} onClose={onClose} />)
-    expect(await screen.findByText(/Navigasi/)).toBeTruthy()
+    expect(await screen.findByText(/pindah/)).toBeTruthy()
     fireEvent.click(screen.getAllByRole('option')[1])
     expect(onPick).toHaveBeenCalledWith('b')
     key(screen.getByRole('dialog', { name: 'Pencarian cepat' }), 'Escape')
@@ -220,7 +231,7 @@ describe('CommandPalette', () => {
     unmount()
     render(<Harness onPick={onPick} footer={<></>} />)
     await screen.findByRole('combobox')
-    expect(screen.queryByText(/Navigasi/)).toBeNull()
+    expect(screen.queryByText(/pindah/)).toBeNull()
   })
   it('useCommandPaletteContext: setSearch dari luar isian menyaring dan menyorot hasil teratas', async () => {
     function Seed() {
