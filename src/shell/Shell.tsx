@@ -194,7 +194,7 @@ function SidebarHead({ railed, disabled, onToggle }: { railed: boolean; disabled
           href="/"
           onClick={spa}
           aria-label={`${PRODUCT_NAME}, ke Ringkasan`}
-          className={cn('flex h-8 items-center rounded-inset text-fg no-underline coarse:h-11', RING, railed ? 'w-8 shrink-0 justify-center' : 'min-w-0 flex-1 gap-2')}
+          className={cn('flex h-8 items-center rounded-inset text-fg no-underline coarse:h-11', RING, railed ? 'w-8 shrink-0 justify-center' : 'min-w-0 flex-1 gap-1')}
         >
           <span className="flex size-8 shrink-0 items-center justify-center">
             <LogoMark className={cn('size-6 shrink-0 text-logo transition-opacity duration-150', canHover && 'group-hover/logo:opacity-0 group-focus-within/logo:opacity-0')} />
