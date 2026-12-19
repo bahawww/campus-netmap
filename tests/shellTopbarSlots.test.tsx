@@ -2,9 +2,10 @@
 import { stubGlobal } from './helpers/jestCompat'
 // Putaran 2 redesign (mockup digital-twin/twin-light-1440 dan twin-light-390): aksi halaman di dalam topbar 56 (bukan baris sendiri di
 // atas isi), dan halaman memilih judul atau logo di kiri bilah atas ponsel lewat prop phoneHeader.
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
 const { default: Shell } = require('../src/shell/Shell')
+const { useRoute } = require('../src/router')
 const { provider } = require('../src/collab')
 
 const phone = () => {
@@ -17,17 +18,37 @@ afterEach(() => { cleanup(); jest.restoreAllMocks() })
 afterAll(() => provider.disconnect())
 
 describe('desktop: Shell actions di topbar', () => {
-  it('aksi dirender di banner, di kanan kapsul cari dan sebelum lonceng; tidak ada baris aksi di main', () => {
+  it('aksi dirender di banner sebelum pil cari dan lonceng; tidak ada baris aksi di main', () => {
     render(<Shell crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Digital twin' }]} bleed actions={<button type="button">Edit peta</button>}>isi</Shell>)
     const banner = screen.getByRole('banner')
     const edit = within(banner).getByRole('button', { name: 'Edit peta' })
     const search = within(banner).getByRole('button', { name: /^Cari halaman, perangkat, atau alarm/ })
     const bell = within(banner).getByRole('button', { name: /^Notifikasi/ })
-    expect(search.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(edit.compareDocumentPosition(bell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(edit.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(search.compareDocumentPosition(bell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(screen.getByRole('main')).queryByRole('button', { name: 'Edit peta' })).toBeNull()
     expect(document.querySelector('[data-toprow]')).toBeNull()
     expect(within(banner).getByText('Digital twin')).toBeTruthy() // judul peta penuh di kiri topbar
+    expect(within(banner).getByRole('navigation', { name: 'Navigasi utama' }).className).toContain('border-hairline')
+  })
+
+  it('halaman biasa menampilkan breadcrumb Polines > Halaman; garis bawah topbar baru muncul saat bergulir', () => {
+    useRoute.setState({ path: '/perangkat' })
+    render(<Shell crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Perangkat' }]}>isi</Shell>)
+    const banner = screen.getByRole('banner')
+    const crumbNav = within(banner).getByRole('navigation', { name: 'Breadcrumb' })
+    expect(within(crumbNav).getByRole('link', { name: 'Polines' }).getAttribute('href')).toBe('/')
+    expect(within(crumbNav).getByText('Perangkat')).toBeTruthy()
+    const topNav = within(banner).getByRole('navigation', { name: 'Navigasi utama' })
+    expect(topNav.className).toContain('border-transparent')
+    const main = screen.getByRole('main')
+    Object.defineProperty(main, 'scrollTop', { value: 40, configurable: true })
+    fireEvent.scroll(main)
+    expect(topNav.className).toContain('border-hairline')
+    Object.defineProperty(main, 'scrollTop', { value: 0, configurable: true })
+    fireEvent.scroll(main)
+    expect(topNav.className).toContain('border-transparent')
+    useRoute.setState({ path: '/' })
   })
 })
 

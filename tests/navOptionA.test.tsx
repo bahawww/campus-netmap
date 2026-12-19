@@ -34,17 +34,20 @@ afterEach(() => {
 afterAll(() => provider.disconnect())
 
 describe('opsi A: sidebar berkelompok di desktop', () => {
-  it('menu dalam tiga kelompok: Pantau, Insiden, Aset dan laporan', () => {
+  it('menu dalam tiga kelompok: Pantau, Peta, Aset dan laporan', () => {
     open()
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     const nav = document.querySelector('nav[style*="width: 240px"]') as HTMLElement
     expect(nav).not.toBeNull()
     const text = nav.textContent ?? ''
     const at = (s: string) => text.indexOf(s)
-    for (const s of ['Pantau', 'Insiden', 'Aset dan laporan']) expect(at(s)).toBeGreaterThan(-1)
+    for (const s of ['Pantau', 'Peta', 'Aset dan laporan']) expect(at(s)).toBeGreaterThan(-1)
     expect(at('Pantau')).toBeLessThan(at('Ringkasan'))
-    expect(at('Pemantauan')).toBeLessThan(at('Insiden'))
-    expect(at('Insiden')).toBeLessThan(at('Alarm'))
+    expect(at('Ringkasan')).toBeLessThan(at('Pemantauan'))
+    expect(at('Pemantauan')).toBeLessThan(at('Alarm'))
+    expect(at('Alarm')).toBeLessThan(at('Peta'))
+    expect(at('Peta')).toBeLessThan(at('Digital twin'))
+    expect(at('Digital twin')).toBeLessThan(at('Topologi'))
     expect(at('Aset dan laporan')).toBeLessThan(at('Perangkat'))
     expect(at('Perangkat')).toBeLessThan(at('Laporan'))
   })
@@ -76,7 +79,7 @@ describe('opsi A: sidebar berkelompok di desktop', () => {
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     const nav = document.querySelector('nav[style*="width: 240px"]') as HTMLElement
     expect(within(nav).queryAllByRole('button')).toHaveLength(0)
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Ringkasan', 'Digital twin', 'Pemantauan', 'Alarm', 'Perangkat', 'Laporan', 'Akses'])
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Ringkasan', 'Pemantauan', 'Alarm', 'Digital twin', 'Topologi', 'Perangkat', 'Laporan', 'Akses'])
     const banner = screen.getByRole('banner')
     expect(within(banner).getAllByRole('button', { name: /^Cari halaman, perangkat, atau alarm/ })).toHaveLength(1)
     expect(within(banner).getAllByRole('button', { name: /Menu akun: Bahar/ })).toHaveLength(1)

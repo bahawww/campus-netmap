@@ -402,7 +402,7 @@ function Monitoring({ data }: { data: Data }) {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]} >
-      <div className="mx-auto flex w-full max-w-300 flex-col gap-4 text-body text-fg sm:gap-6">
+      <div className="mx-auto flex w-full max-w-360 flex-col gap-4 text-body text-fg sm:gap-6">
         <PageHeader
           title="Pemantauan"
           subtitle={narrow
@@ -882,7 +882,7 @@ export default function MonitoringPage() {
   // Ponsel: baris kontrol kepala dicadangkan (40/44) supaya kepala dan sub-menu tidak bergeser saat data tiba.
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]}>
-      <div className="mx-auto flex w-full max-w-300 flex-col gap-4 text-body text-fg sm:gap-6">
+      <div className="mx-auto flex w-full max-w-360 flex-col gap-4 text-body text-fg sm:gap-6">
         <PageHeader
           title="Pemantauan"
           subtitle={`${CAMPUS.short} · 24 jam terakhir`}

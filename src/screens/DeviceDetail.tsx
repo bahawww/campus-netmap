@@ -633,7 +633,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   const panel = layout === 'panel'
   // Panel 400 tidak punya tab: Ringkasan saja; Port dan Konsol dibuka di halaman perangkat lebar
   const tab: DetailTab = panel ? 'ringkasan' : !admin && tabParam === 'konsol' ? 'ringkasan' : tabParam
-  const pad = phone ? 'pb-2' : panel ? 'px-6 py-6' : 'px-split pt-8 pb-12 lg:px-10'
+  const pad = phone ? 'pb-2' : panel ? 'px-6 py-6' : 'px-split pt-1 pb-12 sm:pt-4 lg:px-10 lg:pt-8'
 
   const mapHref = `/digital-twin?node=${encodeURIComponent(id)}`
 

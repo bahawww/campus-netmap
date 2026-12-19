@@ -292,7 +292,7 @@ function Latency({ rows, limit, down }: { rows: Hist | undefined; limit?: number
 }
 
 // overlay: kontrol melayang milik halaman (alat Digital twin), dipasang di kanvas
-export default function TopologyTree({ data, overlay }: { data: Data; overlay?: ReactNode }) {
+export default function TopologyTree({ data, overlay, panelWidth = 288 }: { data: Data; overlay?: ReactNode; panelWidth?: number }) {
   const phone = usePhone()
   const live = useLiveDevices()
   const liveOk = useLive((l) => l.ok)
@@ -732,7 +732,7 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
   ].filter(Boolean).join(' · ')
   const normal = devices.filter((p) => toneOf(p) === 'up').length
   const summary = (
-    <p className={cn('m-0 flex flex-wrap items-center gap-x-2 text-hint text-muted', NUM)} role="status">
+    <p className={cn('m-0 mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-hint text-muted', NUM)} role="status">
       <span>{normal}/{devices.length} normal</span>
       {downIds.length > 0 && <span className="inline-flex items-center gap-1">· <StatusDot variant="error" label={STATUS_LABEL.down} />{downIds.length} mati</span>}
       {cut.size > 0 && <span className="inline-flex items-center gap-1">· <CutRing />{cut.size} terputus</span>}
@@ -740,11 +740,11 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
     </p>
   )
   const buildings = data.buildings.filter((b) => devices.some((p) => p.building === b.id))
-  const ROW_BTN = 'flex w-full h-8 coarse:h-11 items-center gap-2 px-2 rounded-inset border-0 text-start text-caption text-fg cursor-pointer outline-none hover:bg-btn-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent'
-  const sectionTitle = (t: string) => <h2 className="m-0 px-2 pt-4 pb-1 text-hint font-title text-text-tertiary">{t}</h2>
+  const ROW_BTN = 'flex w-full min-h-8 coarse:min-h-11 items-center gap-2 px-2 rounded-inset border-0 text-start text-caption text-fg cursor-pointer outline-none transition-colors duration-fast ease-out hover:bg-background-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent'
+  const sectionTitle = (t: string, first = false) => <h2 className={cn('m-0 px-2 pb-1 text-hint font-title text-text-tertiary', !first && 'pt-4')}>{t}</h2>
   const spotList = (
-    <nav aria-label="Sorot gedung" className="flex flex-col">
-      {sectionTitle('Sorot gedung')}
+    <nav aria-label="Sorot gedung" className="-mx-2 flex flex-col">
+      {sectionTitle('Sorot gedung', true)}
       {/* native: baris daftar panel (pilihan tunggal), bukan tombol aksi */}
       <button type="button" className={cn(ROW_BTN, !spot && 'bg-nav-ind font-title')} aria-current={!spot || undefined} onClick={() => setSpot(null)}>
         <MapIcon aria-hidden="true" size={16} className="size-4 shrink-0 text-text-tertiary" />
@@ -768,7 +768,7 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
   )
   const toggleRow = (icon: ReactNode, sw: ReactNode) => <div className="flex min-h-8 coarse:min-h-11 items-center gap-2 px-2">{icon}{sw}</div>
   const toggles = (
-    <section aria-label="Tampilan" className="flex flex-col">
+    <section aria-label="Tampilan" className="-mx-2 flex flex-col">
       {sectionTitle('Tampilan')}
       <div className="flex flex-col">
         {toggleRow(<Gauge aria-hidden="true" size={16} className="size-4 shrink-0 text-text-tertiary" />, <Switch size="sm" label="Kecepatan tautan" value={speedOn} onChange={setSpeedOn} className="flex-1 flex-row-reverse justify-between" />)}
@@ -790,7 +790,7 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
     }),
   ]
   const attentionList = attention.length > 0 && (
-    <section aria-label="Perlu perhatian" className="flex flex-col">
+    <section aria-label="Perlu perhatian" className="-mx-2 flex flex-col">
       {sectionTitle('Perlu perhatian')}
       {attention.map(({ p, tone, meta }) => (
         // native: baris daftar panel (memilih perangkat), bukan tombol aksi
@@ -803,13 +803,13 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
     </section>
   )
   const sync = (
-    <p className={cn('m-0 flex items-center gap-2 px-4 py-3 border-t border-border text-hint text-muted', NUM)}>
+    <p className={cn('m-0 flex flex-none items-center gap-2 px-4 py-3 rule-t text-hint text-muted', NUM)}>
       <StatusDot variant={liveOk ? 'success' : 'neutral'} label={liveOk ? 'Tersambung' : 'Belum tersambung'} />
       {liveOk ? `Data langsung · tersinkron ${liveAt ? time(liveAt) : ''}` : 'Data langsung belum tersambung'}
     </p>
   )
   const search = (
-    <TextInput ref={searchRef} type="search" size={phone ? 'md' : 'sm'} label="Cari perangkat di topologi" isLabelHidden placeholder="Cari perangkat, IP, gedung" startIcon={<Search aria-hidden="true" size={16} />} shortcut={phone ? undefined : '/'} value={query} onChange={setQuery} hasClear />
+    <TextInput ref={searchRef} type="search" size={phone ? 'md' : 'sm'} label="Cari perangkat di topologi" isLabelHidden placeholder="Cari perangkat, IP, gedung" startIcon={<Search aria-hidden="true" size={16} />} shortcut={phone ? undefined : '/'} value={query} onChange={setQuery} hasClear className={!phone ? '[&>div]:h-9 [&>div]:pl-3 [&>div]:pr-2' : undefined} />
   )
   const clearHl = hl && !sim && <Button size={phone ? 'md' : 'sm'} variant="secondary" label="Hapus sorotan" onClick={() => useAnalysis.getState().set(null)} />
   const chipCls = 'inline-flex h-8 items-center gap-2 px-3 rounded-pill border border-border bg-surface text-caption whitespace-nowrap'
@@ -966,12 +966,12 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
 
   return (
     <div ref={rootRef} className="flex h-full min-h-0 bg-bg text-fg">
-      <aside aria-label="Panel topologi" className="flex flex-col w-72 shrink-0 min-h-0 border-e border-border bg-bg">
-        <div className="flex-1 min-h-0 overflow-y-auto px-2 pt-4 pb-4">
-          <div className="flex flex-col gap-3 px-2">
-            {search}
-            {summary}
-          </div>
+      <aside aria-label="Panel topologi" style={{ width: panelWidth }} className="flex shrink-0 min-h-0 flex-col border-r border-hairline bg-bg">
+        <div className="flex-none px-4 pt-4 pb-2">
+          {search}
+          {summary}
+        </div>
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto nm-scroll-fade-y px-4 pt-2 pb-4">
           {spotList}
           {toggles}
           {attentionList}
