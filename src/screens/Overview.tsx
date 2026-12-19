@@ -205,7 +205,7 @@ function IncidentBanner() {
         <Icon size={18} />
       </span>
       <div className="flex min-w-0 flex-1 basis-60 flex-col">
-        <span className={cn('text-caption font-title', tone === 'down' ? 'text-error' : tone === 'warn' ? 'text-warning' : 'text-success')}>{eyebrow}</span>
+        <span className={cn('text-hint font-title', tone === 'down' ? 'text-error' : tone === 'warn' ? 'text-warning' : 'text-success')}>{eyebrow}</span>
         <span className="text-title font-title text-fg wrap-break-word tabular-nums">{title}</span>
         {short && short !== sub ? (
           <span className="text-caption text-muted wrap-break-word tabular-nums">
@@ -399,7 +399,7 @@ function AlarmRow({ dot, title, meta, ack, when, href, label, actions, className
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-baseline justify-between gap-3">
             <span className="min-w-0 text-body font-title wrap-anywhere tabular-nums">{title}</span>
-            {when && <span className="shrink-0 text-caption text-muted tabular-nums">{when}</span>}
+            {when && <span className="shrink-0 text-hint text-text-tertiary tabular-nums">{when}</span>}
           </span>
           <span className="text-caption text-muted wrap-anywhere tabular-nums">{meta}</span>
         </span>

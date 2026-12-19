@@ -162,7 +162,8 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
         renderCell: (r) => {
           const sub = subOf(r)
           return (
-            <span className="flex min-w-0 flex-col">
+            // py-1: baris dua tingkat setinggi 60 (mockup 1440), bukan 52 bawaan Table
+            <span className="flex min-w-0 flex-col py-1">
               <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} title={r.name} className="block truncate rounded-chip text-body text-fg hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{r.name}</a>
               {sub && <span className="truncate text-hint text-muted tabular-nums">{sub}</span>}
             </span>
@@ -181,15 +182,15 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
     }
     cols.push(
       { key: 'uptime', header: 'Uptime', align: 'end', sortable: true, width: pixel(120), renderCell: (r) => <UptimeCell uptime={r.uptime} target={target} /> },
-      { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, width: pixel(96), renderCell: (r) => <span className="text-body tabular-nums slashed-zero">{num(r.incidents)}</span> },
+      { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, width: pixel(88), renderCell: (r) => <span className="text-body tabular-nums slashed-zero">{num(r.incidents)}</span> },
       { key: 'longestDown', header: 'Gangguan terlama', sortable: true, width: pixel(160), renderCell: (r) => <span className={cn('whitespace-nowrap text-body tabular-nums slashed-zero', !r.longestDown && 'text-muted')}>{r.longestDown ? dur(r.longestDown) : 'Tidak ada'}</span> },
-      { key: 'rtt', header: 'RTT rata-rata', align: 'end', sortable: true, width: pixel(128), renderCell: (r) => <span className="whitespace-nowrap text-body tabular-nums slashed-zero">{rttOf(r.rtt)}</span> },
+      { key: 'rtt', header: 'RTT rata-rata', align: 'end', sortable: true, width: pixel(120), renderCell: (r) => <span className="whitespace-nowrap text-body tabular-nums slashed-zero">{rttOf(r.rtt)}</span> },
       {
         key: 'coverage',
         header: 'Data ping',
         align: 'end',
         sortable: true,
-        width: pixel(112),
+        width: pixel(104),
         renderCell: (r) => {
           const low = r.coverage < LOW_COVERAGE
           return (
@@ -204,7 +205,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
         key: 'go',
         header: <span className="sr-only">Buka</span>,
         align: 'end',
-        width: pixel(48),
+        width: pixel(40),
         // Tautan kedua ke tujuan yang sama: tidak masuk urutan Tab, nama baris sudah tautan
         renderCell: (r) => (
           <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} tabIndex={-1} aria-hidden="true" className="inline-flex text-muted hover:text-fg">
@@ -267,7 +268,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
 function ReportCard({ id, title, subtitle, meta, aside, children, className }: { id: string; title: string; subtitle?: ReactNode; meta?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section id={id} aria-labelledby={`${id}-judul`} className={cn('@container flex min-w-0 flex-col', className)}>
-      <Card padding={0} className="flex flex-col max-sm:rounded-none max-sm:bg-transparent max-sm:inset-ring-0">
+      <Card padding={0} className="flex flex-col max-sm:rounded-none max-sm:bg-transparent max-sm:border-0">
         <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 pt-2 pb-4 sm:px-6 sm:pt-6">
           <div className="flex min-w-0 grow basis-64 flex-col">
             <h2 id={`${id}-judul`} className="text-title font-title text-fg">{title}</h2>
@@ -549,14 +550,17 @@ export default function Laporan({ building }: { building?: string }) {
           id: 'up', label: 'Uptime kampus', value: upNum(summary.avgUptime, rep.target), unit: summary.avgUptime === null ? undefined : '%',
           noteTone: level === 'ok' ? 'up' : level ? 'down' : undefined,
           note: `${level === null ? 'Belum ada sampel' : level === 'ok' ? 'Di atas target' : 'Di bawah target'} ${pct(rep.target, 1)}${lowCov ? `, sampel baru ${pctOf(summary.avgCoverage, 0)}` : ''}`,
+          // Ponsel (mockup 390): catatan satu baris
+          shortNote: level === null ? 'Belum ada sampel' : level === 'ok' ? 'Di atas target' : 'Di bawah target',
         },
         {
-          id: 'below', label: 'Di bawah target', value: num(summary.below), unit: `/${num(summary.monitored)} gedung`, noteTone: summary.below ? 'down' : undefined,
+          id: 'below', label: 'Di bawah target', value: num(summary.below), unit: `/${num(summary.monitored)} gedung`, shortUnit: `/${num(summary.monitored)}`, noteTone: summary.below ? 'down' : undefined,
           note: summary.below ? names(summary.belowNames) : 'Semua gedung memenuhi target',
         },
         {
           id: 'inc', label: 'Insiden', value: num(summary.totalIncidents),
           note: delta === null ? `Dalam ${days} hari terakhir` : delta === 0 ? `Sama dengan ${days} hari sebelumnya` : `${delta > 0 ? 'Naik' : 'Turun'} ${num(Math.abs(delta))} dari ${days} hari sebelumnya`,
+          shortNote: delta === null ? `${days} hari terakhir` : delta === 0 ? 'Sama' : `${delta > 0 ? 'Naik' : 'Turun'} ${num(Math.abs(delta))}`,
         },
         { id: 'down', label: 'Gangguan terlama', value: worst ? worst.value : NONE, unit: worst?.unit, note: summary.worst ? summary.worst.name : 'Tidak ada gangguan' },
         // Ubin kelima (hanya desktop): API belum memberi rata-rata waktu pulih, jadi cakupan sampel ping kampus yang ditampilkan

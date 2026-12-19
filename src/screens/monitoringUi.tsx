@@ -17,15 +17,20 @@ import { cn } from '../ui/cn'
 
 export type KpiTone = 'success' | 'warning' | 'error' | 'neutral'
 // Catatan: sukses = ikon centang hijau + teks abu (sama dengan KpiTiles Ringkasan), peringatan/mati = titik + teks berwarna
-const NOTE_TONE: Record<KpiTone, string> = { success: 'text-muted', warning: 'text-warning', error: 'text-error', neutral: 'text-muted' }
+// Pita 2x2 ponsel (mockup 390): tanpa ikon/titik, warna pindah ke teks ("Di atas SLA" hijau, "Naik sejak 14.27" oranye)
+const NOTE_TONE: Record<KpiTone, string> = { success: 'text-muted @max-3xl:text-success', warning: 'text-warning', error: 'text-error', neutral: 'text-muted' }
 const TEXT_TONE: Record<KpiTone, string> = { success: 'text-success', warning: 'text-warning', error: 'text-error', neutral: 'text-fg' }
 
 export interface BandKpi {
   id: string
   label: string
+  /** Label pendek di pita 2x2 ponsel ("Ketersediaan"); bawaan = label. */
+  short?: string
   value: string
   unit?: string
   note?: ReactNode
+  /** Catatan pendek satu baris di pita 2x2 ponsel ("Di atas SLA"); bawaan = note. */
+  shortNote?: ReactNode
   tone?: KpiTone
   spark?: readonly number[]
   sparkLabel?: string
@@ -49,14 +54,15 @@ export function KpiBand({ items, label }: { items: readonly BandKpi[]; label: st
           <div
             key={it.id}
             className={cn(
-              'flex min-w-0 flex-col gap-1 bg-bg py-4 pr-4 pl-4 @3xl:gap-2 @3xl:py-5 @3xl:pr-6 @3xl:pl-6 @3xl:first:pl-0 @max-3xl:odd:pl-0',
+              'flex min-w-0 flex-col gap-1 bg-bg py-3 pr-4 pl-4 @3xl:gap-2 @3xl:py-5 @3xl:pr-6 @3xl:pl-6 @3xl:first:pl-0 @max-3xl:odd:pl-0',
               it.wideOnly && '@max-3xl:hidden',
               it.id === lastNarrow && '@max-3xl:col-span-2',
             )}
           >
-            <div className="min-w-0 text-caption text-muted">{it.label}</div>
+            <div className="min-w-0 text-caption text-muted"><Narrow wide={it.label} narrow={it.short} /></div>
+            {/* Angka 40/44; ponsel (mockup 390) 28 dengan satuan 13 */}
             <div className="flex min-w-0 items-baseline gap-1 text-fg">
-              <span className="text-value font-title tabular-nums slashed-zero wrap-anywhere"><Ticker value={it.value} /></span>
+              <span className="text-value font-title tabular-nums slashed-zero wrap-anywhere phone:text-page"><Ticker value={it.value} /></span>
               {it.unit && <span className="text-caption text-muted tabular-nums @3xl:text-title">{it.unit}</span>}
             </div>
             <div className="flex h-6 items-center overflow-hidden @3xl:mt-1 @3xl:h-8" aria-hidden={it.spark && it.spark.length > 1 ? undefined : true}>
@@ -65,17 +71,27 @@ export function KpiBand({ items, label }: { items: readonly BandKpi[]; label: st
               )}
             </div>
             {it.note && (
-              <div className={cn('flex min-w-0 items-center gap-2 text-caption tabular-nums slashed-zero wrap-break-word', NOTE_TONE[it.tone ?? 'neutral'])}>
+              <div className={cn('flex min-w-0 items-center gap-2 text-caption tabular-nums slashed-zero wrap-break-word phone:text-hint', NOTE_TONE[it.tone ?? 'neutral'])}>
                 {it.tone === 'success'
-                  ? <CheckCircle2 aria-hidden="true" size={16} className="shrink-0 text-success" />
-                  : (it.tone === 'warning' || it.tone === 'error') && <StatusDot variant={it.tone} label={it.label} />}
-                <span className="min-w-0">{it.note}</span>
+                  ? <CheckCircle2 aria-hidden="true" size={16} className="shrink-0 text-success @max-3xl:hidden" />
+                  : (it.tone === 'warning' || it.tone === 'error') && <StatusDot variant={it.tone} label={it.label} className="@max-3xl:hidden" />}
+                <span className="min-w-0"><Narrow wide={it.note} narrow={it.shortNote} /></span>
               </div>
             )}
           </div>
         ))}
       </section>
     </div>
+  )
+}
+// Teks dua versi: versi pendek hanya di pita 2x2 (@max-3xl), versi panjang di pita lebar
+function Narrow({ wide, narrow }: { wide: ReactNode; narrow?: ReactNode }) {
+  if (narrow === undefined) return <>{wide}</>
+  return (
+    <>
+      <span className="@max-3xl:hidden">{wide}</span>
+      <span className="@3xl:hidden">{narrow}</span>
+    </>
   )
 }
 const sparkTone = (t: KpiTone | undefined): SparkTone => (t === 'warning' || t === 'error' ? t : 'neutral')

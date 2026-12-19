@@ -29,6 +29,8 @@ export interface Kpi {
   value: string | number
   /** Satuan kecil di belakang angka ("/64", "%", "ms"); ikut tabular. */
   unit?: string
+  /** Satuan pendek di pita 2x2 ponsel ("/8" untuk "/8 gedung"); bawaan = unit. */
+  shortUnit?: string
   note?: ReactNode
   /** Catatan pendek di pita 2x2 ponsel ("Di atas SLA"); bawaan = note. */
   shortNote?: ReactNode
@@ -61,24 +63,25 @@ export function KpiTiles({ items, label }: { items: readonly Kpi[]; label: strin
           <div
             key={it.id}
             className={cn(
-              'flex min-w-0 flex-col gap-1 bg-bg py-4 pr-4 pl-4 @3xl:py-6 @3xl:pr-6 @3xl:pl-6 @3xl:first:pl-0 @max-3xl:odd:pl-0',
+              'flex min-w-0 flex-col gap-1 bg-bg py-3 pr-4 pl-4 @3xl:gap-2 @3xl:py-5 @3xl:pr-6 @3xl:pl-6 @3xl:first:pl-0 @max-3xl:odd:pl-0',
               it.wideOnly && '@max-3xl:hidden',
               it.id === lastNarrow && '@max-3xl:col-span-2',
               it.id === wideSpan && '@3xl:col-span-full',
             )}
           >
             <div className="text-caption min-w-0 text-muted"><Narrow wide={it.label} narrow={it.short} /></div>
-            {/* Angka 40/44 (ponsel 32/36) dengan satuan 16 abu yang menempel (mockup: "62/64", "4,8ms") */}
+            {/* Angka 40/44 dengan satuan 16 abu yang menempel (mockup: "62/64", "4,8ms"). Ponsel (mockup 390, pband): angka 28,
+                satuan 13, catatan 12/16 */}
             <div className="flex min-w-0 items-baseline gap-0.5 text-fg">
-              <span className="text-value font-title tabular-nums slashed-zero wrap-anywhere"><Ticker value={it.value} /></span>
-              {it.unit && <span className="text-title text-muted tabular-nums slashed-zero">{it.unit}</span>}
+              <span className="text-value font-title tabular-nums slashed-zero wrap-anywhere phone:text-page"><Ticker value={it.value} /></span>
+              {it.unit && <span className="text-title text-muted tabular-nums slashed-zero phone:text-caption"><Narrow wide={it.unit} narrow={it.shortUnit} /></span>}
             </div>
             {it.note && (
-              <div className={cn('text-caption flex min-w-0 items-start gap-2 wrap-break-word tabular-nums slashed-zero', NOTE_TEXT[it.noteTone ?? 'neutral'])}>
+              <div className={cn('text-caption flex min-w-0 items-start gap-2 wrap-break-word tabular-nums slashed-zero phone:text-hint', NOTE_TEXT[it.noteTone ?? 'neutral'])}>
                 {/* Titik/ikon setinggi baris pertama catatan (catatan 2 baris tetap rata atas). Di pita 2x2 hilang bila warnanya
                     sudah pindah ke teks (noteTone); tanpa noteTone titik tetap tampil supaya status tidak hilang */}
                 {(it.noteTone === 'up' || (it.tone && it.tone !== 'neutral')) && (
-                  <span className={cn('flex h-5 shrink-0 items-center', it.noteTone && it.noteTone !== 'neutral' && '@max-3xl:hidden')}>
+                  <span className={cn('flex h-5 shrink-0 items-center phone:h-4', it.noteTone && it.noteTone !== 'neutral' && '@max-3xl:hidden')}>
                     {it.noteTone === 'up'
                       ? <CheckCircle2 aria-hidden="true" size={16} className="shrink-0 text-success" />
                       : <StatusDot variant={DOT[it.tone ?? 'neutral']} label={it.label} />}
@@ -88,7 +91,7 @@ export function KpiTiles({ items, label }: { items: readonly Kpi[]; label: strin
               </div>
             )}
             {/* Batang utilisasi: isi tinta di jalur muted (mockup Uplink); peringatan/galat tetap berwarna status */}
-            {it.bar && <ProgressBar value={it.bar.value} variant={!it.bar.tone || it.bar.tone === 'neutral' ? 'accent' : it.bar.tone} label={it.bar.label} isLabelHidden className="mt-3" />}
+            {it.bar && <ProgressBar value={it.bar.value} variant={!it.bar.tone || it.bar.tone === 'neutral' ? 'accent' : it.bar.tone} label={it.bar.label} isLabelHidden className="mt-1" />}
           </div>
         ))}
       </section>
@@ -137,7 +140,7 @@ export function DashCard({
   const id = titleId ?? auto
   return (
     <section aria-labelledby={id} className={cn('@container flex min-w-0 flex-col', className)}>
-      <Card padding={0} className={cn('flex grow flex-col', flat && 'max-sm:overflow-visible max-sm:rounded-none max-sm:bg-transparent max-sm:inset-ring-0')}>
+      <Card padding={0} className={cn('flex grow flex-col', flat && 'max-sm:overflow-visible max-sm:rounded-none max-sm:bg-transparent max-sm:border-0')}>
         <div className={cn('flex items-start justify-between gap-3 px-6 pt-5', flat && 'max-sm:px-0 max-sm:pt-0')}>
           <div className="flex min-w-0 flex-col">
             <div className="flex min-w-0 items-center gap-2">
