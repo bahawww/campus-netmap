@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { Building2, Cable, Check, ChevronDown, ChevronRight, Map as MapIcon, MapPin, PencilRuler, Search, FileText, SlidersHorizontal, Wifi, X } from '../icons'
+import { List } from 'lucide-react' // daftar bertitik untuk sakelar Label perangkat (mockup twin-light-1440); belum ada di icons.ts
+import { Building2, Cable, Check, ChevronDown, ChevronRight, Map as MapIcon, MapPin, PencilRuler, Search, SlidersHorizontal, Wifi, X } from '../icons'
 import type { Data } from '../dataStore'
 import { canEdit, useMe } from '../collab'
 import { countStatus, effStatus, fmtAgo, useLive, useLiveDevices } from '../live'
@@ -26,7 +27,7 @@ import { useWarnIds } from './twinWarn'
 const CHIP = 'text-caption inline-flex h-7 cursor-pointer items-center gap-2 rounded-pill border border-hairline bg-surface px-3 font-title text-fg tabular-nums transition-colors duration-fast ease-out has-checked:border-transparent has-checked:bg-surface-accent has-checked:text-accent hover:bg-background-muted has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent coarse:h-11'
 // kit.field + kit.input + kit.search + isi 2rem untuk ikon dan tombol hapus
 // Cari (token B): kapsul 36 isi muted tanpa garis, ikon 16, kbd 20, hapus 24; fokus = permukaan + garis aksen + cincin 3 px
-const SEARCH = 'min-w-0 w-full rounded-pill border border-transparent bg-background-muted text-fg transition-colors duration-fast ease-out outline-none focus-visible:border-accent focus-visible:bg-surface focus-visible:ring-3 focus-visible:ring-ring placeholder:text-subtle motion-reduce:transition-none coarse:min-h-11 text-body h-9 pl-9 pr-8'
+const SEARCH = 'min-w-0 w-full rounded-pill border border-transparent bg-background-muted text-fg transition-colors duration-fast ease-out outline-none focus-visible:border-accent focus-visible:bg-surface focus-visible:ring-3 focus-visible:ring-ring placeholder:text-text-tertiary motion-reduce:transition-none coarse:min-h-11 text-caption h-9 pl-9 pr-8'
 // Judul bagian panel (12/500, abu) dan baris pohon (32, radius 8, teks 13; hitungan 12)
 const SEC_TITLE = 'px-2 pb-1 text-hint font-title text-text-tertiary'
 const TREE_ROW = 'flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-inset px-2 text-left text-caption text-fg transition-colors duration-fast ease-out hover:bg-background-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent coarse:min-h-11'
@@ -87,7 +88,7 @@ export function LayerToggles() {
   const { showLinks, showLabels, toggleView, showCoverage, setCoverage } = useMapStore(useShallow((s) => ({ showLinks: s.showLinks, showLabels: s.showLabels, toggleView: s.toggleView, showCoverage: s.showCoverage, setCoverage: s.setCoverage })))
   return (
     <div className="flex flex-col">
-      {([['Kabel', Cable, showLinks, () => toggleView('showLinks')], ['Label perangkat', FileText, showLabels, () => toggleView('showLabels')], ['Pin isu', MapPin, showPins, toggleShowPins], ['Heatmap Wi-Fi', Wifi, showCoverage, () => setCoverage(!showCoverage)]] as const).map(([text, Icon, on, flip]) => (
+      {([['Kabel', Cable, showLinks, () => toggleView('showLinks')], ['Label perangkat', List, showLabels, () => toggleView('showLabels')], ['Pin isu', MapPin, showPins, toggleShowPins], ['Heatmap Wi-Fi', Wifi, showCoverage, () => setCoverage(!showCoverage)]] as const).map(([text, Icon, on, flip]) => (
         <div key={text} className={ROW_32}>
           <Icon aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
           <span className="min-w-0 flex-1 truncate">{text}</span>
@@ -265,7 +266,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
               autoSubmit: true,
             })}
           >
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle" aria-hidden="true" />
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-tertiary" aria-hidden="true" />
             <input
               // native: pencarian dengan petunjuk /, navigasi panah, dan parameter WebMCP
               ref={searchRef}
@@ -404,14 +405,14 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
             aria-pressed={statusFilter === 'down'}
             title={statusFilter === 'down' ? 'Tampilkan semua perangkat' : 'Tampilkan hanya perangkat mati'}
             onClick={() => { if (inspecting) closeInspector(); toggleDownOnly() }}
-            className={cn('inline-flex cursor-pointer items-center gap-2 rounded-chip transition-colors duration-fast ease-out hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent coarse:min-h-11', statusFilter === 'down' ? 'font-title text-accent hover:text-accent' : 'text-muted')}
+            className={cn('inline-flex cursor-pointer items-center gap-1 rounded-chip transition-colors duration-fast ease-out hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent coarse:min-h-11', statusFilter === 'down' ? 'font-title text-accent hover:text-accent' : 'text-muted')}
           >
             {statusFilter === 'down' ? <Check aria-hidden="true" className="size-3 shrink-0" /> : <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', downCount > 0 ? 'bg-error-dot' : 'bg-border-strong')} />}
             {downCount} mati
           </button>
           {warnCount > 0 && <>
             <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning-dot" />{warnCount} peringatan</span>
+            <span className="inline-flex items-center gap-1"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning-dot" />{warnCount} peringatan</span>
           </>}
         </div>
         {!ok ? (
@@ -606,7 +607,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                       {/* Gedung dan lantai: pohon satu tingkat; gedung aktif terbuka dengan chip lantai */}
                       <section aria-labelledby="twin-sec-bld" className="-mx-2">
                         <h2 id="twin-sec-bld" className={SEC_TITLE}>Gedung dan lantai</h2>
-                        <ul className="flex flex-col gap-0.5">
+                        <ul className="flex flex-col">
                           <li>
                             <button
                               type="button"

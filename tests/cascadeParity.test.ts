@@ -6,11 +6,13 @@ const src = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'ut
 
 // Dulu 6px (paritas Tailwind gap-1.5/p-1.5); kini dibulatkan ke grid 4px (8pt) sesuai sistem desain kanonis
 describe('TopBar bar (S8): tinggi, gap dan padding di grid 4px', () => {
-  it('desktop: tinggi 56px, gap 8px, padding 20/24px (topbar desain)', () => {
-    expect(src('src/components/editor/TopBar.tsx')).toContain("'pointer-events-auto relative flex h-14 min-w-0 items-center gap-2 pr-6 pl-5'")
+  it('desktop: tinggi 56px, gap 8px, kiri 20px, isi selebar slot topbar (Batal/Selesai rata kanan); kanan 24px di luar slot', () => {
+    const s = src('src/components/editor/TopBar.tsx')
+    expect(s).toContain("'pointer-events-auto relative flex h-14 min-w-0 flex-1 items-center gap-2 pl-5'")
+    expect(s).toContain("cn(BAR_DESK, title ? 'pr-0' : 'pr-6')")
   })
-  it('mobile: tinggi 60px, gap 4px, padding 4/12px', () => {
-    expect(src('src/components/editor/TopBar.tsx')).toContain("'pointer-events-auto relative flex h-15 min-w-0 items-center gap-1 pr-3 pl-1'")
+  it('mobile: setinggi header (min 52px), gap 4px, padding 4/12px', () => {
+    expect(src('src/components/editor/TopBar.tsx')).toContain("'pointer-events-auto relative flex h-full min-h-13 min-w-0 flex-1 items-center gap-1 pr-3 pl-1'")
   })
 })
 
