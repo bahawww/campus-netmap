@@ -468,7 +468,7 @@ function HeaderMeta() {
 export default function Overview() {
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Ringkasan' }]}>
-      <div className="mx-auto flex max-w-300 flex-col gap-6 max-sm:gap-4">
+      <div className="mx-auto flex w-full max-w-360 flex-col gap-6 max-sm:gap-4">
         <PageHeader title="Ringkasan" subtitle={<HeaderMeta />} />
 
         {/* Tidak ada banner error halaman; setiap kartu menampilkan error dan Coba lagi-nya sendiri lewat DataState */}

@@ -650,7 +650,7 @@ export default function Laporan({ building }: { building?: string }) {
 
   return (
     <Shell crumbs={crumbs}>
-      <div className="mx-auto flex max-w-300 flex-col gap-4 text-body text-fg sm:gap-6">
+      <div className="mx-auto flex w-full max-w-360 flex-col gap-4 text-body text-fg sm:gap-6">
         {/* Kop laporan khusus mode cetak */}
         <div className="rule-b hidden pb-3 print:block">
           <p className="text-title font-title text-fg">Laporan SLA dan uptime Campus NetMap: {isCampus ? 'seluruh kampus' : (selRow?.name ?? building)}</p>
