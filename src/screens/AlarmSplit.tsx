@@ -123,19 +123,21 @@ function AlarmRow({ a, kids, now, selectedId, expanded, last, tabbableId, hrefOf
   )
 }
 
-// Baris perangkat di kolom Terdampak: penyebab (ikon jaringan) atau anak (cincin Terputus)
-function ImpactRow({ lead, title, sub, trail, cause, href, className }: { lead: ReactNode; title: string; sub: string; trail: string; cause?: boolean; href?: string; className?: string }) {
+// Baris perangkat di kolom Terdampak (mockup alarm-d .impr): tinggi 40, nama 13/16 medium, sub 12/16 tersier, kata kanan 12
+// sekunder ("Penyebab" ikut sekunder seperti render mockup; ikon jaringan sudah menandai penyebab). Penyebab: ikon jaringan,
+// anak: cincin Terputus.
+function ImpactRow({ lead, title, sub, trail, href, className }: { lead: ReactNode; title: string; sub: string; trail: string; href?: string; className?: string }) {
   const body = (
     <>
       <span className="flex w-4 shrink-0 justify-center text-text-tertiary">{lead}</span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-caption font-title text-fg">{title}</span>
-        {sub && <span className="block truncate text-hint text-text-tertiary tabular-nums slashed-zero">{sub}</span>}
+        <span className="block truncate text-caption leading-4 font-title text-fg">{title}</span>
+        {sub && <span className="block truncate text-hint leading-4 text-text-tertiary tabular-nums slashed-zero">{sub}</span>}
       </span>
-      <span className={cn('shrink-0 text-hint', cause ? 'text-error' : 'text-muted')}>{trail}</span>
+      <span className="shrink-0 text-hint text-muted">{trail}</span>
     </>
   )
-  const cls = cn('flex min-h-10 items-center gap-3 border-b border-hairline py-1 last:border-b-0 coarse:min-h-11', className)
+  const cls = cn('flex min-h-10 items-center gap-3 border-b border-hairline last:border-b-0 coarse:min-h-11', className)
   return href
     ? <a href={href} onClick={(e: MouseEvent<HTMLAnchorElement>) => onLinkClick(e)} className={cn(cls, 'hover:bg-background-muted', FOCUS_RING)}>{body}</a>
     : <div className={cls}>{body}</div>
@@ -242,6 +244,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onMana
       : { key: 'now', label: `Masih berjalan ${dur(now - a.opened)}`, tone: 'neutral' },
   ]
 
+  const stampCol = steps.every((s) => s.at === undefined || stamp(s.at, now).length <= 8) ? '4rem' : '5.5rem'
   const cause = parent ?? (kids.length > 0 ? a : undefined)
   const causePlace = cause ? placeOf(cause.device) : p
   const impactTitle = kids.length || parent ? 'Terdampak' : 'Perangkat'
@@ -308,7 +311,8 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onMana
             <h3 className="flex h-6 items-center text-body font-title text-fg">Garis waktu</h3>
             <ol className="mt-2 flex flex-col">
               {steps.map((s, i) => (
-                <li key={s.key} className="grid gap-x-2 py-1" style={{ gridTemplateColumns: '5.5rem 1rem minmax(0,1fr)' }}>
+                // Kolom jam 64 (mockup) bila semua cap hari ini ("14.50.57"); 88 bila ada cap bertanggal ("18 Des 14.51")
+                <li key={s.key} className="grid gap-x-2 py-1" style={{ gridTemplateColumns: `${stampCol} 1rem minmax(0,1fr)` }}>
                   {s.at !== undefined
                     ? <time dateTime={new Date(s.at).toISOString()} className="text-hint text-text-tertiary tabular-nums slashed-zero whitespace-nowrap">{stamp(s.at, now)}</time>
                     : <span aria-hidden="true" />}
@@ -343,7 +347,6 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onMana
               title={cause ? cause.name || cause.device : name}
               sub={[causePlace.device?.ip, causePlace.device?.room].filter(Boolean).join(' · ')}
               trail={cause ? 'Penyebab' : alarmStatusTone(a).label}
-              cause={!!cause}
               href={parent ? `/alarm/${parent.id}${search}` : devicePath(a.device)}
             />
             {(parent ? [a] : kids).map((k) => {

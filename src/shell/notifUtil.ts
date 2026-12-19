@@ -1,8 +1,12 @@
 // Bantuan bersama lonceng notifikasi dan toast alarm kritis (NotificationBell.tsx, CriticalAlarm.tsx).
 import { useEffect, useState, type FocusEvent } from 'react'
+import { create } from 'zustand'
 import { useMe } from '../collab'
 import type { Channels, Notif } from '../notifications'
 import { navigate } from '../router'
+
+// Halaman notifikasi ponsel sedang terbuka: CriticalAlarm menyembunyikan toast selama itu
+export const useNotifPage = create<{ open: boolean }>(() => ({ open: false }))
 
 export const canAck = () => { const r = useMe.getState().role; return r === 'editor' || r === 'admin' }
 export const openMap = (n: Notif) => navigate(n.device ? `/digital-twin?node=${encodeURIComponent(n.device)}` : '/alarm')

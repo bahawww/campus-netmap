@@ -225,6 +225,16 @@ describe('toast alarm kritis', () => {
     act(() => useCriticalSlot.setState({ el: null }))
     slot.remove()
   })
+  it('ponsel: halaman Notifikasi terbuka menyembunyikan toast (mockup notif-list-light-390); Kembali memunculkannya lagi', async () => {
+    phoneMQ(true)
+    render(<><NotificationBell /><CriticalAlarm /></>)
+    await waitFor(() => expect(toast()).not.toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: /^Notifikasi/ }))
+    await waitFor(() => expect(document.querySelector('[data-notif-page]')).not.toBeNull())
+    expect(toast()).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Kembali' }))
+    await waitFor(() => expect(toast()).not.toBeNull())
+  })
   it('desktop: toast melayang menandai useCriticalFloat; Tunda bernama lengkap "Tunda 1 jam"', async () => {
     phoneMQ(false)
     render(<CriticalAlarm />)

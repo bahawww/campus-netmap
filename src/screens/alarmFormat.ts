@@ -73,7 +73,8 @@ export function kidNoun(kids: readonly Alarm[], placeOf: (id: string) => DeviceP
 }
 
 // Kartu di desktop (lg+), polos di bawah lg: daftar dan detail HP tanpa bingkai
-export const FRAME = 'max-lg:overflow-visible max-lg:rounded-none max-lg:bg-transparent max-lg:inset-ring-0'
+// Card bergaris 1 px (border, bukan inset-ring): di bawah lg garisnya dilepas, jadi daftar HP tidak berbingkai kiri-kanan (mockup alarm-light-390)
+export const FRAME = 'max-lg:overflow-visible max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:inset-ring-0'
 // Tautan teks di kepala bagian ("Di twin", "Riwayat"): aksen, garis bawah saat hover
 export const LINK = 'inline-flex cursor-pointer items-center gap-1 rounded-chip text-caption text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
