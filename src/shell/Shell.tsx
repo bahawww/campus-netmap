@@ -40,7 +40,7 @@ import { useEditorBarHost } from '../components/editor/editorHost'
 import { useMedia, usePhone } from './phone'
 import { NotificationBell } from './NotificationBell'
 import { BottomNav, isActive, subGroupFor } from './BottomNav'
-import { CriticalAlarm } from './CriticalAlarm'
+import { CriticalAlarm, useCriticalSlot } from './CriticalAlarm'
 import CommandPalette from '../components/CommandPalette'
 
 interface NavItem {
@@ -608,6 +608,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   const deskEditBar = editing && onTwin && !phone
   const phoneEditBar = phoneEditing && onTwin && phone
   const setDeskHost = (el: HTMLElement | null) => { if (useEditorBarHost.getState().desk !== el) useEditorBarHost.setState({ desk: el }) }
+  const setCriticalSlot = (el: HTMLElement | null) => { if (useCriticalSlot.getState().el !== el) useCriticalSlot.setState({ el }) }
   const setPhoneHost = (el: HTMLElement | null) => { if (useEditorBarHost.getState().phone !== el) useEditorBarHost.setState({ phone: el }) }
   const tiny = useMedia('(max-width: 359.98px)')
   // Ponsel sempit: aksi halaman (mis. Tambah perangkat) menggantikan tombol cari di bilah atas (mockup perangkat list-light-390);
@@ -683,6 +684,8 @@ export function ShellFrame({ children }: { children: ReactNode }) {
         <div className="min-h-0 flex-1">
           <AppShell
             mobile={phone}
+            // Ponsel: slot toast alarm kritis di bawah header 52 (mockup notif-toast-light-390), ikut alur sehingga tidak menutupi isi
+            bannerExtra={phone ? <div ref={setCriticalSlot} data-critical-slot className="empty:hidden" /> : undefined}
             topNav={(
               <TopNav
                 label="Navigasi utama"

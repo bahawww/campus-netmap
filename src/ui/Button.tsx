@@ -77,7 +77,8 @@ export function Button({ label, variant, size, icon, endContent, isDisabled, isL
     // data-variant/data-size: kontrak dengan aturan .nm-panel-foot di tokens.css (tarik tombol ghost ke tepi isi kaki kartu)
     'data-variant': variant,
     'data-size': size,
-    'aria-label': isIconOnly ? label : undefined,
+    // Label pendek yang terlihat boleh diberi nama aksesibel lebih lengkap lewat aria-label (mis. "Tunda" = "Tunda 1 jam")
+    'aria-label': isIconOnly ? label : (rest as { 'aria-label'?: string })['aria-label'],
     'aria-busy': isLoading || undefined,
     onClick: isLoading ? (e: MouseEvent) => e.preventDefault() : onClick,
   }

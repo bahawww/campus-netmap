@@ -22,7 +22,7 @@ import { Notice } from '../components/Notice'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { alarmKindLabel } from '../labels'
 import { time } from '../format'
-import { Button, Card, DateTimeInput, DropdownMenu, EmptyState, FormLayout, pixel, proportional, SegmentedControl, SegmentedControlItem, Selector, Skeleton, StatusDot, Table, TextInput, type ISODateTimeString } from '../ui'
+import { Button, Card, DateTimeInput, DropdownMenu, EmptyState, IconButton, FormLayout, pixel, proportional, SegmentedControl, SegmentedControlItem, Selector, Skeleton, StatusDot, Table, TextInput, type ISODateTimeString } from '../ui'
 import { cn } from '../ui/cn'
 import { FRAME, LEVELS, LINK, alarmTitle, dur, levelOf, recoveryStats, shortDur, useDevicePlaces, zone, type AlarmLevel } from './alarmFormat'
 import { LevelChip } from './alarmParts'
@@ -565,7 +565,9 @@ export default function Alarms({ id }: { id?: string }) {
   const statusMenu = (
     <DropdownMenu
       alignment="end"
-      button={{ size: 'sm', variant: 'ghost', label: `Filter status alarm: ${triageWord}`, icon: <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />, children: <span className="sr-only">Filter status</span> }}
+      button={{ size: 'sm', variant: 'ghost', label: `Filter status alarm: ${triageWord}` }}
+      // Pemicu ikon saja (nama = aria-label); teks sr-only di dalam tombol terbaca sebagai teks terpotong oleh cek mobileFit
+      trigger={<IconButton size="sm" variant="ghost" label={`Filter status alarm: ${triageWord}`} icon={<SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />} />}
       items={triageOptions.map(([v, word, n]) => ({
         id: v,
         label: word,

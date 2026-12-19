@@ -194,6 +194,8 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
     return base.filter((d) => types[d.type] && (statusFilter === 'all' || effStatus(d, live) === 'down'))
   }, [q, searchMatchedAll, floorDevicesAll, types, statusFilter, live])
 
+  // Lantai aktif benar-benar kosong (bukan tersaring): pesan kosong ditaruh di pohon, di bawah chip lantai
+  const floorEmpty = !overview && !q && floorDevicesAll.length === 0
   const floorName = (d: { building: string; level: number }) => floorLabel(buildings, d, true)
 
   const rooms = useMemo(() => {
@@ -664,6 +666,18 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                                     })}
                                   </div>
                                 )}
+                                {/* Lantai tanpa perangkat sama sekali: pesan kosong tepat di bawah chip lantai yang baru dipilih, bukan di dasar panel
+                                    (QA 868b9cb: di bawah Lapisan dan Perlu perhatian judulnya di luar layar, juga di lembar ponsel) */}
+                                {on && floorEmpty && (
+                                  <div className="pt-2 pl-8">
+                                    <EmptyState
+                                      isCompact
+                                      icon={<EmptyFigure name="Elevator" label="Elevator: lantai ini kosong" surface="var(--color-bg)" wideOnly />}
+                                      title="Tidak ada perangkat di lantai ini"
+                                      description="Tambahkan perangkat lewat Edit peta."
+                                    />
+                                  </div>
+                                )}
                               </li>
                             )
                           })}
@@ -723,7 +737,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                       )}
 
                       {/* Gedung aktif: perangkat di lantai ini (peta menampilkan yang sama) */}
-                      {!overview && (
+                      {!overview && !floorEmpty && (
                         <section aria-labelledby="twin-sec-dev" className="mt-4">
                           <h2 id="twin-sec-dev" className={cn(SEC_TITLE, 'px-0 tabular-nums')}>Perangkat di {activeFloorLabel} ({list.length})</h2>
                           {TYPES.some((t) => floorCounts[t] > 0) && <div className="flex flex-wrap gap-2 mb-3">

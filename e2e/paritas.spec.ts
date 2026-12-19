@@ -17,8 +17,8 @@ const box = async (page: Page, selector: string) => {
 test('Perangkat: konsol, ikon, dan facet berukuran wajar', async ({ page }) => {
   const vp = page.viewportSize()!
   await page.goto('/perangkat')
-  // Kolom cari daftar (mockup: "Cari perangkat" desktop); nama aksesibel sama di desktop dan ponsel
-  const search = page.getByRole('searchbox', { name: 'Cari nama, IP, atau ruang' }).filter({ visible: true }).first()
+  // Kolom cari daftar: placeholder "Cari hostname" (desktop); nama aksesibel sama di desktop dan ponsel
+  const search = page.getByRole('searchbox', { name: 'Cari hostname, IP, atau ruang' }).filter({ visible: true }).first()
   await expect(search).toBeVisible()
   // ikon kaca pembesar di kolom cari dan panah di tombol urut: 16 px (desktop) / 20 px (sentuh), bukan ratusan piksel
   const icon = (await search.locator('xpath=..').locator('svg').first().boundingBox())!

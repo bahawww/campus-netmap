@@ -1,10 +1,12 @@
 // Alarm kritis (token B, mockup notif-toast-light-1440 dan notif-toast-light-390): toast yang menetap sampai alarm diakui,
 // ditunda, atau ditutup. Desktop pojok kanan bawah (400); ponsel di ATAS, tepat di bawah header 52, selebar layar dikurangi
-// talang 12, jadi tidak menutupi navbar bawah dan tombol di bawah layar. Isi: lingkar merah 32, kicker "Kritis" + jam, judul,
+// talang 12. Ponsel memakai slot di bawah header (Shell, useCriticalSlot): toast ikut alur dan isi halaman mulai di bawahnya,
+// jadi tidak ada tombol yang tertutup (QA 868b9cb: toast melayang menutupi sub-menu, pemilih lantai, judul). Tanpa slot: melayang. Isi: lingkar merah 32, kicker "Kritis" + jam, judul,
 // baris lokasi (IP · tempat · lingkar Terputus + dampak), Akui (tinta) + Buka di peta (garis) [+ Tunda di desktop], kaki
 // kanal "Terkirim juga ke Telegram" bila kanal aktif dan "tampil sampai diakui" (desktop). Ponsel: Tunda 1 jam di kaki kanan.
 // Tidak merebut fokus; alarm teratas baru diumumkan ke pembaca layar.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { create } from 'zustand'
 import { createPortal } from 'react-dom'
 import { Button, IconButton } from '../ui'
 import { cn } from '../ui/cn'
@@ -18,6 +20,11 @@ import { NotifMeta } from './NotificationBell'
 import { canAck, focusBell, openMap, toastTime, useNow } from './notifUtil'
 import { usePhone } from './phone'
 
+// Slot toast ponsel di dalam banner (di bawah header 52); diisi Shell
+export const useCriticalSlot = create<{ el: HTMLElement | null }>(() => ({ el: null }))
+// Toast desktop melayang di pojok kanan bawah (400 + 24): halaman peta penuh menggeser dok bawahnya ke kiri selama toast tampil
+export const useCriticalFloat = create<{ on: boolean }>(() => ({ on: false }))
+
 const noop = () => () => {}
 const yes = () => true
 const no = () => false
@@ -29,6 +36,8 @@ export function CriticalAlarm() {
   const role = useMe((st) => st.role)
   const editing = useEditRail((st) => st.on)
   const phone = usePhone()
+  const slot = useCriticalSlot((st) => st.el)
+  const inFlow = phone && !!slot
   const now = useNow()
   const [said, setSaid] = useState('')
   // Toast yang ditutup (X) tetap tertutup untuk alarm itu; alarm kritis teratas yang baru memunculkannya lagi
@@ -42,6 +51,8 @@ export function CriticalAlarm() {
   // IP perangkat dari peta (mockup "10.0.1.10 · Lantai 1"); kosong bila perangkat tidak ada di data peta
   const ip = useDataStore((s) => (top?.device ? s.data?.devices.features.find((f) => f.properties.id === top.device)?.properties.ip : undefined))
   const shown = !!top && !editing && mounted && top.id !== dismissed
+  const floating = shown && !phone
+  useEffect(() => { useCriticalFloat.setState({ on: floating }); return () => useCriticalFloat.setState({ on: false }) }, [floating])
 
   // Alarm teratas baru: diumumkan sekali ke pembaca layar (toast sendiri tidak merebut fokus)
   useEffect(() => {
@@ -66,7 +77,7 @@ export function CriticalAlarm() {
   if (!shown) return status
   const n = list.length
   const others = list.slice(1, 3).map(notifTitle).join(', ') + (n > 3 ? `, dan ${n - 3} lainnya` : '')
-  const tunda = <Button size="sm" variant="ghost" label={phone ? 'Tunda 1 jam' : 'Tunda'} tooltip={phone ? undefined : 'Tunda 1 jam'} onClick={() => snooze(top.id)} />
+  const tunda = <Button size="sm" variant="ghost" label={phone ? 'Tunda 1 jam' : 'Tunda'} aria-label="Tunda 1 jam" tooltip={phone ? undefined : 'Tunda 1 jam'} onClick={() => snooze(top.id)} />
   const telegram = !!channels?.telegram
 
   return (
@@ -78,9 +89,9 @@ export function CriticalAlarm() {
           aria-label={`Alarm kritis: ${notifTitle(top)}`}
           onFocus={() => { focusIn.current = true }}
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) focusIn.current = false }}
-          className={cn('fixed z-toast overflow-hidden rounded-tile border border-error/40 bg-surface text-fg shadow-2 enter',
-            phone ? 'inset-x-3 top-14' : 'right-6 bottom-6 w-100')}
-          style={phone ? { marginTop: 'env(safe-area-inset-top)' } : undefined}
+          className={cn('overflow-hidden rounded-tile border border-error/40 bg-surface text-fg shadow-2 enter',
+            inFlow ? 'relative mx-3 mt-1 mb-1' : phone ? 'fixed z-toast inset-x-3 top-14' : 'fixed z-toast right-6 bottom-6 w-100')}
+          style={phone && !inFlow ? { marginTop: 'env(safe-area-inset-top)' } : undefined}
         >
           <div className="flex gap-3 py-4 pr-3 pl-4">
             <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-error-fill text-on-error"><TriangleAlert className="size-4" /></span>
@@ -105,7 +116,7 @@ export function CriticalAlarm() {
             {phone ? tunda : <span>tampil sampai diakui</span>}
           </div>
         </section>,
-        document.body,
+        inFlow ? slot! : document.body,
       )}
     </>
   )

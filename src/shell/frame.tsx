@@ -11,7 +11,7 @@ export const useSideNavCollapse = () => useContext(Collapse)
 
 const MAIN_ID = 'app-shell-main'
 
-export function AppShell({ topNav, sideNav, mobile, children }: { topNav: ReactNode; sideNav: ReactNode; mobile: boolean; children: ReactNode }) {
+export function AppShell({ topNav, sideNav, mobile, children, bannerExtra }: { topNav: ReactNode; sideNav: ReactNode; mobile: boolean; children: ReactNode; bannerExtra?: ReactNode }) {
   return (
     <div data-app-shell className="relative flex h-full flex-col overflow-clip bg-bg text-body">
       <a
@@ -25,7 +25,7 @@ export function AppShell({ topNav, sideNav, mobile, children }: { topNav: ReactN
       <div className="flex h-full min-h-0">
         {!mobile && sideNav}
         <div className="flex min-w-0 flex-1 basis-0 flex-col">
-          <div role="banner" className="shrink-0 bg-bg">{topNav}</div>
+          <div role="banner" className="shrink-0 bg-bg">{topNav}{bannerExtra}</div>
           <div role="main" id={MAIN_ID} tabIndex={mobile ? 0 : -1} className="isolate min-h-0 min-w-0 flex-1 basis-0 overflow-auto bg-bg">{children}</div>
         </div>
       </div>

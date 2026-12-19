@@ -24,6 +24,7 @@ import { PanelSkeleton } from '../components/Skeletons'
 import type { Data } from '../dataStore'
 import Shell from '../shell/Shell'
 import { useEditRail } from '../shell/editRail'
+import { useCriticalFloat } from '../shell/CriticalAlarm'
 import { useMedia, usePhone } from '../shell/phone'
 import MobileNav from '../components/editor/MobileNav'
 import { useMobileEdit } from '../components/editor/mobileTab'
@@ -551,6 +552,7 @@ function TwinBody() {
   const side = useSidebar()
   const [topHost, setTopHost] = useState<HTMLElement | null>(null) // ponsel: slot bilah atas editor
   const phoneCtl = useMedia(PHONE_CTL_MQ) && !editing
+  const toastFloat = useCriticalFloat((s) => s.on)
   const [ctlHost, setCtlHost] = useState<HTMLElement | null>(null) // ponsel: kolom kanan bawah, berisi Tampilan, Aksi peta, lalu kontrol kamera dari MapView
   const [mainW, setMainW] = useState(1440)
   const mainRef = useRef<HTMLDivElement>(null)
@@ -929,7 +931,8 @@ function TwinBody() {
       {showBottomDock && (
         <div
           ref={edDesk ? setDockEl : undefined}
-          className={cn('pointer-events-none absolute right-0 bottom-3 flex flex-col items-center gap-2 px-3', editing && mobile ? 'z-7' : 'z-6', !editing && 'phone:bottom-4 phone:pr-17 phone:pl-14')}
+          // Toast alarm kritis desktop (kanan bawah, 400 + 24) tidak boleh menutupi tombol dok (Keluar simulasi, Selesai putar ulang)
+          className={cn('pointer-events-none absolute right-0 bottom-3 flex flex-col items-center gap-2 px-3', editing && mobile ? 'z-7' : 'z-6', !editing && 'phone:bottom-4 phone:pr-17 phone:pl-14', toastFloat && !mobile && !editing && 'pr-106')}
           style={{ left: padLeft, right: edDesk ? padRight : 0 }}
         >
           {showFollow && (

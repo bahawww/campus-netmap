@@ -5,7 +5,7 @@ import { stubGlobal } from './helpers/jestCompat'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
 const { NotificationBell } = require('../src/shell/NotificationBell')
-const { CriticalAlarm } = require('../src/shell/CriticalAlarm')
+const { CriticalAlarm, useCriticalSlot, useCriticalFloat } = require('../src/shell/CriticalAlarm')
 const { shortTime, toastTime, channelSummary, focusBell } = require('../src/shell/notifUtil')
 const { useNotifications } = require('../src/notifications')
 const { useAlarms } = require('../src/alarms')
@@ -193,7 +193,7 @@ describe('toast alarm kritis', () => {
     expect(t.querySelector('.border-dashed')).not.toBeNull()
     expect(within(t).getByRole('button', { name: 'Akui' }).getAttribute('data-variant')).toBe('primary')
     expect(within(t).getByRole('button', { name: 'Buka di peta' }).getAttribute('data-variant')).toBe('secondary')
-    expect(within(t).getByRole('button', { name: 'Tunda' })).toBeTruthy()
+    expect(within(t).getByRole('button', { name: 'Tunda 1 jam' })).toBeTruthy()
     expect(within(t).getByText('Terkirim juga ke Telegram')).toBeTruthy()
     expect(within(t).getByText('tampil sampai diakui')).toBeTruthy()
     expect(screen.getByRole('status').textContent).toBe('Alarm kritis: SW-1: Mati')
@@ -210,6 +210,28 @@ describe('toast alarm kritis', () => {
     expect(within(t).queryByText('tampil sampai diakui')).toBeNull()
   })
 
+  it('ponsel dengan slot Shell: toast ikut alur di slot (tidak melayang, tidak menutupi kontrol)', async () => {
+    phoneMQ(true)
+    const slot = document.createElement('div')
+    document.body.append(slot)
+    act(() => useCriticalSlot.setState({ el: slot }))
+    render(<CriticalAlarm />)
+    await waitFor(() => expect(toast()).not.toBeNull())
+    const t = toast()!
+    expect(slot.contains(t)).toBe(true)
+    expect(t.className).not.toMatch(/\bfixed\b/)
+    expect(t.className).not.toContain('top-14')
+    expect(useCriticalFloat.getState().on).toBe(false)
+    act(() => useCriticalSlot.setState({ el: null }))
+    slot.remove()
+  })
+  it('desktop: toast melayang menandai useCriticalFloat; Tunda bernama lengkap "Tunda 1 jam"', async () => {
+    phoneMQ(false)
+    render(<CriticalAlarm />)
+    await waitFor(() => expect(toast()).not.toBeNull())
+    expect(useCriticalFloat.getState().on).toBe(true)
+    expect(within(toast()!).getByRole('button', { name: 'Tunda 1 jam' }).textContent).toContain('Tunda')
+  })
   it('Tutup menyembunyikan toast untuk alarm itu; Tunda menghilangkannya', async () => {
     phoneMQ(false)
     const { unmount } = render(<CriticalAlarm />)
@@ -219,7 +241,7 @@ describe('toast alarm kritis', () => {
     unmount()
     render(<CriticalAlarm />)
     await waitFor(() => expect(toast()).not.toBeNull())
-    act(() => { fireEvent.click(within(toast()!).getByRole('button', { name: 'Tunda' })) })
+    act(() => { fireEvent.click(within(toast()!).getByRole('button', { name: 'Tunda 1 jam' })) })
     expect(toast()).toBeNull()
   })
 
