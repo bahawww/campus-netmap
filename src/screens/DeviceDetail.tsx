@@ -7,7 +7,7 @@
 import { DataState } from '../components/DataState'
 import { Fragment, useCallback, useEffect, useState, type AnchorHTMLAttributes } from 'react'
 import { MapProvider } from 'react-map-gl/maplibre'
-import { ArrowRight, Check, ChevronLeft, CircleAlert, Copy, MapPin, X } from '../icons'
+import { ArrowRight, Check, ChevronLeft, Copy, Info, MapPin, Pencil, SquareTerminal, X } from '../icons'
 import { alarmAction, isOpen, useAlarms } from '../alarms'
 import { usePending } from '../pending'
 import { canEdit, useMe } from '../collab'
@@ -449,14 +449,15 @@ function StatusBox({ id, row, tone, health, hasAlarmLink = true }: { id: string;
   const text = recovered ? 'text-fg' : tone === 'down' ? 'text-error' : tone === 'warning' ? 'text-warning' : 'text-fg'
 
   return (
-    <div role="region" data-pending={pend?.status} aria-label="Status alarm perangkat" className={cn('flex items-start gap-3 rounded-card p-4', tint)}>
-      <span className="flex h-6 shrink-0 items-center"><StatusGlyph tone={recovered ? 'up' : tone} className="size-5" /></span>
-      <div className="flex min-w-0 flex-col gap-1">
-        <p className={cn('text-title tabular-nums slashed-zero', text)}>{title}</p>
-        <p className="text-secondary text-text-secondary">{desc}</p>
-        {failed && <span className="text-secondary text-error">Gagal menandai ditangani: {pend?.error}</span>}
+    // Mockup .alert: radius 12, padding 12/16, ikon 18 (di sini 20 = skala ikon), judul 14/500, teks dan tautan 13
+    <div role="region" data-pending={pend?.status} aria-label="Status alarm perangkat" className={cn('flex items-start gap-3 rounded-tile px-4 py-3', tint)}>
+      <span className="flex h-5 shrink-0 items-center"><StatusGlyph tone={recovered ? 'up' : tone} className="size-5" /></span>
+      <div className="flex min-w-0 flex-col">
+        <p className={cn('text-body font-title tabular-nums slashed-zero', text)}>{title}</p>
+        <p className="text-caption text-text-secondary">{desc}</p>
+        {failed && <span className="text-caption text-error">Gagal menandai ditangani: {pend?.error}</span>}
         {alarm && (hasAlarmLink || (open && canEdit(role))) && (
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-secondary">
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-caption">
             {hasAlarmLink && (
               <a href={`/alarm/${alarm.id}`} onClick={(e) => onLinkClick(e, { transition: true })} className="inline-flex items-center gap-1 rounded-chip text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                 Buka alarm #{alarm.id}
@@ -492,14 +493,15 @@ const uptimeOf = (hs?: HourStat[]) => {
 }
 
 /** Tiga angka di bawah status: uptime 7 hari, paket hilang, port aktif. Garis atas-bawah selebar panel, pemisah tegak. */
+// Mockup .dband: sel padding 12/16 (sel pertama 24 di panel, 0 di ponsel/halaman), label 12, angka 20/28
 function Band({ items, inset }: { items: { label: string; value: string; tone?: 'error' | 'warning' }[]; inset: 'panel' | 'none' }) {
   return (
     <dl className="grid grid-cols-3 rule-t rule-b">
       {items.map((it, i) => {
         const [main, rest] = it.value.includes('/') ? it.value.split('/') : [it.value, undefined]
         return (
-          <div key={it.label} className={cn('flex min-w-0 flex-col gap-1 py-4', i > 0 && 'rule-l', inset === 'panel' ? 'px-6' : i > 0 ? 'px-4' : 'pe-4')}>
-            <dt className="truncate text-secondary text-muted">{it.label}</dt>
+          <div key={it.label} className={cn('flex min-w-0 flex-col gap-1 py-3', i > 0 && 'rule-l', inset === 'panel' ? (i > 0 ? 'px-4' : 'ps-6 pe-4') : i > 0 ? 'px-3' : 'pe-3')}>
+            <dt className="truncate text-hint text-muted">{it.label}</dt>
             <dd className={cn('type-heading-detail tabular-nums slashed-zero', it.tone === 'error' ? 'text-error' : it.tone === 'warning' ? 'text-warning' : 'text-fg')}>
               {main}{rest !== undefined && <span className="text-secondary text-muted">/{rest}</span>}
             </dd>
@@ -521,8 +523,8 @@ function LatencyChart({ name, day, dead, since, hasMedian }: { name: string; day
   return (
     <section aria-label="Latensi 24 jam" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-title text-fg">Latensi 24 jam</h3>
-        <span className="text-secondary tabular-nums slashed-zero text-muted">{meta}</span>
+        <h3 className="text-caption font-title text-fg">Latensi 24 jam</h3>
+        <span className="text-hint tabular-nums slashed-zero text-muted">{meta}</span>
       </div>
       {pts.length > 1 ? (
         <AreaChart
@@ -533,7 +535,7 @@ function LatencyChart({ name, day, dead, since, hasMedian }: { name: string; day
           series={[{ name: 'Latensi', values: vals, tone: dead ? 'error' : 'accent', label: `Latensi rata-rata per jam ${name}` }]}
         />
       ) : (
-        <p className="rounded-tile bg-background-muted px-3 py-4 text-secondary text-muted">Belum ada riwayat ping untuk 24 jam terakhir.</p>
+        <p className="rounded-tile bg-background-muted px-3 py-4 text-caption text-muted">Belum ada riwayat ping untuk 24 jam terakhir.</p>
       )}
     </section>
   )
@@ -556,19 +558,19 @@ function PortMap({ d, at, onAll }: { d: Detail; at?: number; onAll?: () => void 
   const empty = rows.length - up - warn
   const uplink = d.info.uplink?.trim()
   return (
-    <section aria-label="Port" className="flex flex-col gap-3">
+    <section aria-label="Port" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-title text-fg">Port</h3>
-        {at ? <span className="text-secondary tabular-nums text-muted">keadaan terakhir {clock(at)}</span> : null}
+        <h3 className="text-caption font-title text-fg">Port</h3>
+        {at ? <span className="text-hint tabular-nums text-muted">keadaan terakhir {clock(at)}</span> : null}
       </div>
       <ul aria-label={`Status ${rows.length} antarmuka`} className="grid grid-cols-12 gap-1">
         {rows.map((p) => (
-          <li key={p.name} title={`${p.name}: ${PORT_STATUS[p.status].label}`} className={cn('h-6 rounded-chip border', PORT_CELL[p.status])}>
+          <li key={p.name} title={`${p.name}: ${PORT_STATUS[p.status].label}`} className={cn('h-5 rounded-chip border', PORT_CELL[p.status])}>
             <span className="sr-only">{p.name}: {PORT_STATUS[p.status].label}</span>
           </li>
         ))}
       </ul>
-      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-secondary text-muted tabular-nums">
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-hint text-muted tabular-nums">
         <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-3 rounded-chip border border-dot-success bg-surface-success" />Terhubung {up}</span>
         {warn > 0 && <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-3 rounded-chip border border-warning-dot bg-surface-warning" />Peringatan {warn}</span>}
         {empty > 0 && <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-3 rounded-chip border border-border-emphasized bg-surface" />Kosong {empty}</span>}
@@ -630,7 +632,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   const panel = layout === 'panel'
   // Panel 400 tidak punya tab: Ringkasan saja; Port dan Konsol dibuka di halaman perangkat lebar
   const tab: DetailTab = panel ? 'ringkasan' : !admin && tabParam === 'konsol' ? 'ringkasan' : tabParam
-  const pad = phone ? 'py-2' : panel ? 'px-6 py-6' : 'px-8 pt-8 pb-12'
+  const pad = phone ? 'py-2' : panel ? 'px-6 py-6' : 'px-split pt-8 pb-12 lg:px-10'
 
   const mapHref = `/digital-twin?node=${encodeURIComponent(id)}`
 
@@ -706,6 +708,8 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   const menu = (
     <ActionMenu
       size={phone || layout === 'page' ? 'md' : 'sm'}
+      // Halaman lebar: tombol ⋯ bergaris di samping Lihat di twin (mockup .iconbtn.line)
+      variant={layout === 'page' ? 'secondary' : 'ghost'}
       label={`Aksi untuk ${d.device.name}`}
       items={[
         ...(d.device.ip ? [{ id: 'ip', label: 'Salin alamat IP', icon: <Copy size={16} />, onSelect: () => void copyIp() }] : []),
@@ -724,7 +728,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
       {admin && <SegmentedControlItem value="konsol" label="Konsol" />}
     </SegmentedControl>
   ) : layout === 'page' ? (
-    <div className="pb-4 rule-b">
+    <div className="pb-2 rule-b">
       <TabList aria-label="Bagian detail perangkat" value={tab} onChange={(v) => setTab(v as DetailTab)}>
         <Tab value="ringkasan" label="Ringkasan" />
         <Tab value="port" label="Port" endContent={d.ports.total ? <span className="tabular-nums">{d.ports.total}</span> : undefined} />
@@ -734,7 +738,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   ) : null
 
   const info = (
-    <MetadataList label={{ position: 'start', width: '8rem' }}>
+    <MetadataList label={{ position: 'start', width: phone ? '4rem' : '4.5rem' }}>
       <MetadataListItem label="IP">
         {d.device.ip ? (
           <span className="inline-flex items-center gap-1 tabular-nums slashed-zero text-fg">
@@ -812,9 +816,10 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   if (panel) {
     return (
       <div className="flex min-h-full w-full grow flex-col fade-in">
-        <div className="flex flex-col gap-6 px-6 pt-6 pb-6">
+        {/* Mockup .dp-head: padding 20/16/0/24, kotak status 16 di bawahnya, pita 16 di bawah kotak */}
+        <div className="flex flex-col gap-4 px-6 pt-5 pb-4">
           {syncNotice}
-          <div className="flex items-start gap-3">
+          <div className="-me-2 flex items-start gap-3">
             <TypeTile type={d.device.type} tone={tone} size="md" />
             <div className="min-w-0 grow">
               <PageHeader
@@ -833,7 +838,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
           {statusBox}
         </div>
         <Band items={band} inset="panel" />
-        <div className="flex flex-col gap-6 px-6 py-6">
+        <div className="flex flex-col gap-4 px-6 pt-4 pb-6">
           {chart}
           {ports}
           {info}
@@ -841,16 +846,17 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
           {technical}
           <Location id={id} d={d} />
         </div>
-        <div className="sticky bottom-0 mt-auto flex flex-col gap-3 bg-surface px-6 py-4 rule-t">
-          {onPage && <Button size="md" variant="primary" label="Buka halaman perangkat" onClick={() => onPage()} className="h-12 w-full" />}
-          <div className="grid grid-cols-3 gap-3">
-            <Button size="md" variant="secondary" icon={<MapPin aria-hidden="true" size={16} />} label="Di twin" href={mapHref} as={SpaLink} />
-            <Button size="md" variant="secondary" label="Ubah" isDisabled={!onEdit} onClick={onEdit} />
-            <Button size="md" variant="secondary" label="Konsol" isDisabled={!admin || dead || !onPage} onClick={() => onPage?.('konsol')} />
+        {/* Mockup .dp-foot: padding 16/24, jarak 8; tombol utama 40, tiga tombol 32 berikon, petunjuk 12 */}
+        <div className="sticky bottom-0 mt-auto flex flex-col gap-2 bg-surface px-6 py-4 rule-t">
+          {onPage && <Button size="md" variant="primary" label="Buka halaman perangkat" onClick={() => onPage()} className="w-full" />}
+          <div className="grid grid-cols-3 gap-2">
+            <Button size="sm" variant="secondary" icon={<MapPin aria-hidden="true" size={16} />} label="Di twin" href={mapHref} as={SpaLink} />
+            <Button size="sm" variant="secondary" icon={<Pencil aria-hidden="true" size={16} />} label="Ubah" isDisabled={!onEdit} onClick={onEdit} />
+            <Button size="sm" variant="secondary" icon={<SquareTerminal aria-hidden="true" size={16} />} label="Konsol" isDisabled={!admin || dead || !onPage} onClick={() => onPage?.('konsol')} />
           </div>
           {consoleNote && (
-            <p className="flex items-start gap-2 text-caption text-muted">
-              <CircleAlert aria-hidden="true" size={16} className="shrink-0" />
+            <p className="flex items-start gap-2 text-hint text-muted">
+              <Info aria-hidden="true" size={16} className="shrink-0" />
               <span>{consoleNote}</span>
             </p>
           )}
@@ -902,8 +908,8 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   return (
     <div className={cn('flex w-full flex-col gap-6 fade-in', pad)}>
       {syncNotice}
-      <div className="flex items-start gap-4">
-        <TypeTile type={d.device.type} tone={tone} size="lg" />
+      <div className="flex items-center gap-4">
+        <TypeTile type={d.device.type} tone={tone} size="md" />
         <div className="min-w-0 grow">
           <PageHeader
             title={d.device.name}
@@ -919,22 +925,25 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
         </div>
       </div>
       {tone !== 'up' && tone !== 'unknown' || alarm ? statusBox : null}
-      {tabs}
-      {tab === 'konsol' ? <DeviceConsole key={id} id={id} name={d.device.name} /> : tab === 'port' ? <Ports d={d} /> : (
-        <div className="grid items-start gap-8 xl:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-6">
-            <Band items={band} inset="none" />
-            {chart}
-            {ports}
+      {/* Mockup: isi tab 16 di bawah garis tab */}
+      <div className="flex flex-col gap-4">
+        {tabs}
+        {tab === 'konsol' ? <DeviceConsole key={id} id={id} name={d.device.name} /> : tab === 'port' ? <Ports d={d} /> : (
+          <div className="grid items-start gap-8 xl:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-6">
+              <Band items={band} inset="none" />
+              {chart}
+              {ports}
+            </div>
+            <div className="flex min-w-0 flex-col gap-6">
+              {info}
+              {analysis}
+              {technical}
+              <Location id={id} d={d} />
+            </div>
           </div>
-          <div className="flex min-w-0 flex-col gap-6">
-            {info}
-            {analysis}
-            {technical}
-            <Location id={id} d={d} />
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }
