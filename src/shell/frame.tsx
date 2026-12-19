@@ -1,6 +1,8 @@
-// Rangka aplikasi: AppShell, TopNav, SideNav, SideNavSection, SideNavItem dan useSideNavCollapse (ukuran dikunci ke
-// nilai terukur tema lama). Di bawah lg (`mobile`) sidebar tidak dirender dan bilah atas jadi bilah ponsel: heading di kiri, endContent di kanan.
-import { createContext, useContext, useId, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+// Rangka aplikasi (sistem desain 18 Des, components.css .side/.rail/.top): kolom sidebar setinggi layar di kiri (padding atas 16,
+// merek 32, jarak 20 ke menu, kaki status), lalu kolom kanan berisi topbar 56 dan main. Sidebar, topbar, dan main satu warna latar
+// (mockup terang dan gelap). Rail 56 menyisakan ikon dengan tooltip. Di bawah lg (`mobile`) sidebar tidak dirender dan bilah atas
+// jadi bilah ponsel 52: heading di kiri, endContent di kanan.
+import { createContext, useContext, useEffect, useId, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Tooltip } from '../ui'
 import { cn } from '../ui/cn'
 
@@ -9,93 +11,131 @@ export const useSideNavCollapse = () => useContext(Collapse)
 
 const MAIN_ID = 'app-shell-main'
 
-export function AppShell({ topNav, sideNav, mobile, children }: { topNav: ReactNode; sideNav: ReactNode; mobile: boolean; children: ReactNode }) {
+export function AppShell({ topNav, sideNav, mobile, children, bannerExtra, mainClassName, onScrolledChange }: { topNav: ReactNode; sideNav: ReactNode; mobile: boolean; children: ReactNode; bannerExtra?: ReactNode; mainClassName?: string; onScrolledChange?: (scrolled: boolean) => void }) {
+  const mainRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = mainRef.current
+    if (!el || !onScrolledChange) return
+    const tracked = new Set<HTMLElement>()
+    const sync = () => {
+      if (el.scrollTop > 0) { onScrolledChange(true); return }
+      for (const n of tracked) {
+        if (!el.contains(n)) tracked.delete(n)
+        else if (n.scrollTop > 0) { onScrolledChange(true); return }
+      }
+      onScrolledChange(false)
+    }
+    const onScroll = (e: Event) => {
+      const t = e.target
+      if (t instanceof HTMLElement && t !== el && el.contains(t)) {
+        if (t.scrollTop > 0) tracked.add(t)
+        else tracked.delete(t)
+      }
+      sync()
+    }
+    el.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => el.removeEventListener('scroll', onScroll, { capture: true })
+  }, [onScrolledChange])
+
   return (
-    <div data-app-shell className="relative flex h-full flex-col overflow-clip bg-bar text-body">
+    <div data-app-shell className="relative flex h-full flex-col overflow-clip bg-bg text-body">
       <a
         href={`#${MAIN_ID}`}
         data-testid="skip-to-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-toast focus-visible:rounded-ctl focus-visible:bg-surface focus-visible:px-3 focus-visible:py-2 focus-visible:font-title focus-visible:text-cta"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-toast focus-visible:rounded-ctl focus-visible:bg-surface focus-visible:px-3 focus-visible:py-2 focus-visible:font-title focus-visible:text-accent"
         onClick={(e) => { e.preventDefault(); document.getElementById(MAIN_ID)?.focus() }}
       >
         Lewati ke konten
       </a>
-      <div className="flex h-full min-h-0 flex-col">
-        <div role="banner" className={mobile ? "shrink-0" : "shrink-0 bg-bar"}>{topNav}</div>
-        <div className="flex min-h-0 flex-1 basis-0">
-          {!mobile && sideNav}
-          <div className="flex min-w-0 flex-1 basis-0">
-            <div role="main" id={MAIN_ID} tabIndex={mobile ? 0 : -1} className="isolate min-w-0 flex-1 basis-0 overflow-auto bg-bg">{children}</div>
-          </div>
+      <div className="flex h-full min-h-0">
+        {!mobile && sideNav}
+        <div className="flex min-w-0 flex-1 basis-0 flex-col">
+          <div role="banner" className="shrink-0 bg-bg">{topNav}{bannerExtra}</div>
+          <div ref={mainRef} role="main" id={MAIN_ID} tabIndex={mobile ? 0 : -1} className={cn('isolate min-h-0 min-w-0 flex-1 basis-0 overflow-auto bg-bg', mainClassName)}>{children}</div>
         </div>
       </div>
     </div>
   )
 }
 
-export function TopNav({ label, mobile, className, style, heading, centerContent, startContent, endContent }: {
+export function TopNav({ label, mobile, className, style, heading, startContent, centerContent, endContent, fillStart, tall, bordered = true }: {
   label: string
   mobile: boolean
   className?: string
   style?: CSSProperties
   heading?: ReactNode
-  centerContent?: ReactNode
   startContent?: ReactNode
+  centerContent?: ReactNode
   endContent?: ReactNode
+  fillStart?: boolean // startContent mengisi lebar (bilah editor di topbar)
+  tall?: boolean // ponsel: bilah 60 (bilah editor, mockup edit-light-390), bukan 52
+  bordered?: boolean // desktop: garis bawah tampil saat digulir atau di peta penuh/editor
 }) {
   if (mobile) {
     return (
-      <nav aria-label={label} data-mode="mobile-bar" style={style} className={cn('box-border flex h-14 min-h-14 items-center border-b border-hairline px-4', className)}>
-        <div className="flex min-w-0 items-center">{heading}</div>
-        <div className="ml-auto flex max-w-full shrink-0 items-center gap-1">{endContent}</div>
+      <nav aria-label={label} data-mode="mobile-bar" style={style} className={cn('box-border flex items-center', tall ? 'h-15 min-h-15' : 'h-13 min-h-13', className)}>
+        <div className="flex min-w-0 flex-1 items-center">{heading}</div>
+        {endContent && <div className="ml-auto flex max-w-full shrink-0 items-center gap-1">{endContent}</div>}
       </nav>
     )
   }
+  // Desktop: kiri judul/remah; kanan aksi halaman, cari, lonceng, tema, avatar. Garis bawah muncul saat bergulir (atau peta penuh/editor).
   return (
-    <nav aria-label={label} style={style} className={cn('box-content flex h-13 flex-wrap items-center border-b border-hairline', className)}>
-      <div className="flex h-13 min-w-fit grow basis-0 flex-wrap items-center gap-4">
-        <div className="flex items-center">{heading}</div>
-        {startContent && <div className="flex flex-wrap items-center gap-1">{startContent}</div>}
-      </div>
-      {centerContent && <div className="flex basis-min max-w-max items-center justify-center gap-1" style={{ flexGrow: 1000 }}>{centerContent}</div>}
-      <div className="flex min-w-fit grow basis-0 flex-wrap items-center justify-end gap-1">{endContent}</div>
+    <nav aria-label={label} style={style} className={cn('box-border flex h-14 min-h-14 items-center gap-4 border-b pr-6 transition-colors duration-fast lg:pr-10', bordered ? 'border-hairline' : 'border-transparent', className)}>
+      {startContent && <div className={cn('flex min-w-0 items-center gap-4', fillStart ? 'flex-1' : 'shrink')}>{startContent}</div>}
+      {centerContent && <div className="flex min-w-0 shrink items-center">{centerContent}</div>}
+      <div className={cn('flex min-w-fit items-center justify-end gap-1', fillStart ? 'shrink-0' : 'grow basis-0')}>{endContent}</div>
     </nav>
   )
 }
 
-export function SideNav({ width, collapsible, className, children }: { width: number; collapsible: { isCollapsed: boolean }; className?: string; children: ReactNode }) {
+/** Kolom sidebar: kepala (merek), menu, kaki. `nav` hanya memuat tautan menu; tombol ciut dan status ada di kepala/kaki. */
+export function SideNav({ width, collapsible, className, head, foot, children }: {
+  width: number
+  collapsible: { isCollapsed: boolean }
+  className?: string
+  head?: ReactNode
+  foot?: ReactNode
+  children: ReactNode
+}) {
   const { isCollapsed } = collapsible
   return (
     <Collapse.Provider value={{ isCollapsed }}>
-      <div className="h-full shrink-0 overflow-auto bg-bar">
-        <nav aria-label="Navigasi samping" style={{ width }} className={cn('box-border flex h-full flex-col overflow-hidden border-r border-hairline', className)}>
-          <div className={cn('min-h-0 flex-1 basis-0 overflow-x-hidden overflow-y-auto p-2', isCollapsed && 'flex flex-col items-center')}>{children}</div>
+      {/* .side: padding atas 12 + merek 32 = pusat y 28 (segaris persis dengan topbar h-14 pusat y 28); jarak 24 ke grup pertama */}
+      <div data-sidebar className={cn('box-border flex h-full shrink-0 flex-col gap-6 bg-bg pt-3 pb-2', className)} style={{ width }}>
+        {head}
+        <nav aria-label="Navigasi samping" style={{ width }} className="box-border flex min-h-0 max-w-full flex-1 basis-0 flex-col overflow-hidden">
+          <div className="flex min-h-0 flex-1 basis-0 flex-col gap-5 overflow-x-hidden overflow-y-auto px-2">{children}</div>
         </nav>
+        {foot}
       </div>
     </Collapse.Provider>
   )
 }
 
-export function SideNavSection({ title, children }: { title: string; children: ReactNode }) {
+export function SideNavSection({ title, separator, children }: { title: string; separator?: boolean; children: ReactNode }) {
   const { isCollapsed } = useSideNavCollapse()
   const id = useId()
   return (
-    <div role="group" aria-labelledby={id} className={cn('flex flex-col py-1', isCollapsed && 'w-8')}>
-      <div className={isCollapsed ? 'sr-only' : 'box-border flex h-7 items-center gap-2 px-2 py-1 select-none'}>
-        <span id={id} className="min-w-0 truncate text-hint font-title text-muted">{title}</span>
+    <div role="group" aria-labelledby={id} className="flex flex-col">
+      {/* Tinggi kepala grup tetap (h-6) di mode terbuka maupun rail agar posisi Y semua ikon tidak bergeser */}
+      <div className={cn('flex h-6 items-center select-none', isCollapsed ? 'justify-center' : 'px-2.5')}>
+        <span id={id} className={isCollapsed ? 'sr-only' : 'min-w-0 truncate text-hint font-title text-text-tertiary'}>{title}</span>
       </div>
-      <div className="flex flex-col gap-0.5">{children}</div>
+      {/* .nav: baris 36 rapat tanpa celah, sama persis saat terbuka maupun rail */}
+      <div className="flex flex-col">{children}</div>
     </div>
   )
 }
 
-export function SideNavItem({ href, label, icon, selectedIcon, isSelected, endContent, onClick, ...rest }: {
+export function SideNavItem({ href, label, icon, isSelected, endContent, railBadge, onClick, ...rest }: {
   href: string
   label: string
   icon: ReactNode
-  selectedIcon?: ReactNode
   isSelected?: boolean
   endContent?: ReactNode
+  /** Rail: hitungan kecil di pojok ikon. */
+  railBadge?: ReactNode
   'aria-label'?: string
   onClick?: (e: MouseEvent) => void
 }) {
@@ -107,14 +147,17 @@ export function SideNavItem({ href, label, icon, selectedIcon, isSelected, endCo
       aria-label={rest['aria-label']}
       aria-current={isSelected ? 'page' : undefined}
       className={cn(
-        'box-border flex h-ctl min-h-ctl items-center gap-2 rounded-ctl text-fg no-underline transition-colors duration-fast ease-out hover:bg-fill-tertiary focus-visible:bg-fill-tertiary focus-visible:outline-none',
-        isCollapsed ? 'w-8 justify-center' : 'px-2',
-        isSelected && 'bg-fill-tertiary font-ctl',
+        'relative box-border flex h-9 w-full items-center rounded-inset text-body no-underline transition-colors duration-fast ease-out hover:bg-nav-ind coarse:h-11',
+        'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+        !isCollapsed && 'pr-2.5',
+        isSelected ? 'bg-nav-ind font-title text-fg' : 'text-muted hover:text-fg',
       )}
     >
-      <span className={cn('relative flex size-5 shrink-0', isSelected && 'text-cta')}>{isSelected && selectedIcon ? selectedIcon : icon}</span>
+      {/* Slot ikon lebar tetap 40 px (x 8..48, pusat 28 px = pusat logo & rail 56 px) agar posisi ikon diam saat ciut/lebar */}
+      <span className={cn('relative flex w-10 shrink-0 items-center justify-center', isSelected ? 'text-fg' : 'text-text-tertiary')}>{icon}</span>
       <span className={isCollapsed ? 'sr-only' : 'min-w-0 flex-1 truncate'}>{label}</span>
       {!isCollapsed && endContent && <span className="flex shrink-0 items-center">{endContent}</span>}
+      {isCollapsed && railBadge}
     </a>
   )
   return <div className="flex flex-col">{isCollapsed ? <Tooltip content={label}>{link}</Tooltip> : link}</div>

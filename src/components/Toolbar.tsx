@@ -137,7 +137,7 @@ export default function Toolbar({ side = 'top', mobile = false }: { side?: 'top'
     )
   }
   return (
-    <div className="pointer-events-none flex w-full flex-col items-center @container">
+    <div className="pointer-events-none flex w-full flex-col items-start @container">
       <div className={cn('nm-map-float pointer-events-auto flex w-max phone:w-full max-w-full flex-wrap items-center gap-y-1 p-1 phone:overflow-x-auto', side === 'bottom' && 'nm-tb-bottom')}>
         {dock}
         <ToolOptions lockAction={lockAction} bmode={bmode} />

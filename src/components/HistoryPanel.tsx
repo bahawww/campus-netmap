@@ -50,20 +50,20 @@ export default function HistoryPanel() {
   return (
     <details className="group mt-4 border-t border-border pt-3" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
       <summary className="text-body flex cursor-pointer list-none select-none items-center gap-2 font-title text-muted transition-colors duration-fast ease-out hover:text-fg">
-        <span aria-hidden="true" className="text-micro inline-block text-subtle transition-transform duration-fast ease-out group-open:rotate-90">▶</span>
+        <span aria-hidden="true" className="text-hint inline-block text-text-tertiary transition-transform duration-fast ease-out group-open:rotate-90">▶</span>
         Riwayat &amp; versi
       </summary>
       {open && <>{/* isi hanya dirender saat dibuka */}
       <h3 className="text-caption mt-3 mb-1 font-title text-muted">Versi data</h3>
       <div className="my-2 flex items-center gap-2">
         {/* native: isian panel editor (kit.field) */}
-        <input className="min-w-0 w-full rounded-pill border border-border-strong bg-bg text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3" aria-label="Nama versi" value={label} placeholder="Nama versi (mis. sebelum bimbingan)" onChange={(e) => setLabel(e.target.value)} />
+        <input className="min-w-0 w-full rounded-pill border border-border-emphasized bg-surface text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-text-tertiary disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-text-tertiary motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3" aria-label="Nama versi" value={label} placeholder="Nama versi (mis. sebelum bimbingan)" onChange={(e) => setLabel(e.target.value)} />
         <Button label="Simpan versi" variant="secondary" size="sm" onClick={() => { saveVersion(label.trim() || 'Manual'); setLabel('') }} />
       </div>
       {msg && <p className={HINT}>{msg}</p>}
       {diffError && <p className={HINT} role="alert">{diffError}</p>}
       {diffActive && diff && (
-        <div role="status" className="my-2 flex flex-col gap-2 rounded-card border border-border-strong bg-surface p-3 text-caption">
+        <div role="status" className="my-2 flex flex-col gap-2 rounded-card border border-border-emphasized bg-surface p-3 text-caption">
           <div className="flex items-center justify-between gap-2">
             <strong className="truncate font-title text-fg">Bandingkan: {diffActive.version.label}</strong>
             <Button label="Keluar banding" variant="secondary" size="sm" onClick={exitDiff} />
@@ -118,7 +118,7 @@ export default function HistoryPanel() {
               <strong className="font-title text-fg">{v.label}</strong>
               {!v.auto && <Badge variant="info" label="Manual" />}
               {isComparing && <Badge variant="warning" label="Dibandingkan" />}
-              <small className="text-subtle tabular-nums">{isTemp ? 'menunggu server' : time(v.t)}</small>
+              <small className="text-text-tertiary tabular-nums">{isTemp ? 'menunggu server' : time(v.t)}</small>
             </div>
             <small className="text-muted tabular-nums">{v.counts.buildings} gedung · {v.counts.rooms} ruangan · {v.counts.devices} perangkat · {v.counts.links} kabel</small>
             {failed && <small role="alert" className={HINT}>Gagal mengembalikan: {failed.error}</small>}
@@ -150,7 +150,7 @@ export default function HistoryPanel() {
       <h3 className="text-caption mt-3 mb-1 font-title text-muted">Log perubahan</h3>
       <ul className="mt-1 mb-2 max-h-60 list-none overflow-auto p-0 text-caption">
         {log.length === 0 && <li className={cn(LI, 'text-muted')}>Belum ada perubahan sejak log dinyalakan.</li>}
-        {log.slice(0, 60).map((l, i) => <li key={i} className={LI}><small className="text-subtle tabular-nums">{time(l.t)}</small> <strong className="font-title text-fg">{l.u}</strong> {l.x}</li>)}
+        {log.slice(0, 60).map((l, i) => <li key={i} className={LI}><small className="text-text-tertiary tabular-nums">{time(l.t)}</small> <strong className="font-title text-fg">{l.u}</strong> {l.x}</li>)}
       </ul>
       </>}
     </details>

@@ -1,6 +1,6 @@
 /** @jest-environment @happy-dom/jest-environment */
 import { stubGlobal } from './helpers/jestCompat'
-// Navigasi opsi A (desktop), revisi: sidebar hanya menu berkelompok dengan jumlah, rail 56px. Logo (tombol ciut), judul, cari, tema, dan avatar di topbar.
+// Navigasi opsi A (desktop), sistem desain 18 Des: sidebar 240 setinggi layar (merek + tombol ciut, menu berkelompok dengan jumlah, kaki status), rail 56px.\n// Topbar: cari, lonceng, tema, avatar.
 // Opsi C khusus Digital twin: panel gedung, lantai, dan lapisan peta. Ponsel tetap memakai navigasi lama.
 import { join } from 'node:path'
 import { readFileSync } from 'node:fs'
@@ -34,17 +34,20 @@ afterEach(() => {
 afterAll(() => provider.disconnect())
 
 describe('opsi A: sidebar berkelompok di desktop', () => {
-  it('menu dalam tiga kelompok: Pantau, Insiden, Aset dan laporan', () => {
+  it('menu dalam tiga kelompok: Pantau, Peta, Aset dan laporan', () => {
     open()
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     const nav = document.querySelector('nav[style*="width: 240px"]') as HTMLElement
     expect(nav).not.toBeNull()
     const text = nav.textContent ?? ''
     const at = (s: string) => text.indexOf(s)
-    for (const s of ['Pantau', 'Insiden', 'Aset dan laporan']) expect(at(s)).toBeGreaterThan(-1)
+    for (const s of ['Pantau', 'Peta', 'Aset dan laporan']) expect(at(s)).toBeGreaterThan(-1)
     expect(at('Pantau')).toBeLessThan(at('Ringkasan'))
-    expect(at('Pemantauan')).toBeLessThan(at('Insiden'))
-    expect(at('Insiden')).toBeLessThan(at('Alarm'))
+    expect(at('Ringkasan')).toBeLessThan(at('Pemantauan'))
+    expect(at('Pemantauan')).toBeLessThan(at('Alarm'))
+    expect(at('Alarm')).toBeLessThan(at('Peta'))
+    expect(at('Peta')).toBeLessThan(at('Digital twin'))
+    expect(at('Digital twin')).toBeLessThan(at('Topologi'))
     expect(at('Aset dan laporan')).toBeLessThan(at('Perangkat'))
     expect(at('Perangkat')).toBeLessThan(at('Laporan'))
   })
@@ -55,16 +58,20 @@ describe('opsi A: sidebar berkelompok di desktop', () => {
     expect(screen.getByRole('link', { name: 'Perangkat, 4' }).textContent).toContain('4')
     useDataStore.setState({ data: null })
   })
-  it('revisi: satu kampus tanpa pemilih; logo di topbar dengan Campus NetMap dan Polines kecil', () => {
+  it('sistem desain 01: kepala sidebar = logo + Campus NetMap + tombol ciut; kaki = Polines dan status sinkron', () => {
     open()
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     expect(screen.queryByRole('button', { name: /^Kampus:/ })).toBeNull()
     expect(screen.queryByText('Satu-satunya kampus di data saat ini')).toBeNull()
-    const banner = screen.getByRole('banner')
-    const brand = within(banner).getByRole('button', { name: 'Campus NetMap Polines, ciutkan sidebar' })
-    expect(brand.textContent).toBe('Campus NetMapPolines')
-    expect(brand.getAttribute('aria-expanded')).toBe('true')
+    const side = document.querySelector('[data-sidebar]') as HTMLElement
+    const brand = within(side).getByRole('link', { name: 'Campus NetMap, ke Ringkasan' })
+    expect(brand.textContent).toBe('Campus NetMap')
     expect(brand.querySelector('svg path[d^="M29.6 5.4"]')).not.toBeNull() // logo Cermin Kembar
+    const toggle = within(side).getByRole('button', { name: 'Ciutkan sidebar' })
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(side.textContent).toContain('Polines · ')
+    // Merek tidak lagi di topbar
+    expect(within(screen.getByRole('banner')).queryByRole('link', { name: /ke Ringkasan/ })).toBeNull()
   })
   it('revisi: sidebar hanya berisi menu; cari di tengah topbar, tema lalu avatar di kanan atas', () => {
     open()
@@ -72,9 +79,9 @@ describe('opsi A: sidebar berkelompok di desktop', () => {
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     const nav = document.querySelector('nav[style*="width: 240px"]') as HTMLElement
     expect(within(nav).queryAllByRole('button')).toHaveLength(0)
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Ringkasan', 'Digital twin', 'Pemantauan', 'Alarm', 'Perangkat', 'Laporan', 'Akses'])
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Ringkasan', 'Pemantauan', 'Alarm', 'Digital twin', 'Topologi', 'Perangkat', 'Laporan', 'Akses'])
     const banner = screen.getByRole('banner')
-    expect(within(banner).getAllByRole('button', { name: /^Cari atau lompat/ })).toHaveLength(1)
+    expect(within(banner).getAllByRole('button', { name: /^Cari halaman, perangkat, atau alarm/ })).toHaveLength(1)
     expect(within(banner).getAllByRole('button', { name: /Menu akun: Bahar/ })).toHaveLength(1)
     expect(screen.queryByRole('button', { name: /^Cari cepat/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Tema:/ })).toBeNull()

@@ -32,7 +32,7 @@ function BulkField({ label, shown, type = 'text', parse, onCommit, onError }: { 
   const txt = shown ?? ''
   return (
     <label className="text-caption mt-2 block text-muted">{label}
-      <input className="min-w-0 w-full rounded-pill border border-border-strong bg-bg text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3 mt-1" type={type} key={txt} defaultValue={txt} placeholder={shown === null ? MIX : undefined}
+      <input className="min-w-0 w-full rounded-pill border border-border-emphasized bg-surface text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-text-tertiary disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-text-tertiary motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3 mt-1" type={type} key={txt} defaultValue={txt} placeholder={shown === null ? MIX : undefined}
         onBlur={(e) => {
           if (e.target.value === txt) return
           const r = parse(e.target.value)
@@ -72,7 +72,7 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
         <BulkField label="Rak" shown={same(devs, (p) => p.rack)} parse={text(40)} onCommit={(v) => put({ rack: v as string | undefined })} onError={setMsg} />
       </div>
       {aps.length > 0 && <>
-        <p className="text-micro text-muted">WiFi · hanya {aps.length} AP</p>
+        <p className="text-hint text-muted">WiFi · hanya {aps.length} AP</p>
         <PropRow label="Pita"><Selector label="Pita frekuensi" isLabelHidden size="sm" width="100%" placeholder={MIX} value={band === null ? undefined : band || 'def'} onChange={(v) => put({ band: (v === 'def' ? undefined : v) as WifiBand | undefined }, aps)} options={BANDS} /></PropRow>
         <div className="grid grid-cols-2 gap-x-2">
           <BulkField label="Kanal" type="number" shown={same(aps, (p) => p.channel)} parse={numIn(1, 233, true)} onCommit={(v) => put({ channel: v as number | undefined }, aps)} onError={setMsg} />

@@ -1,14 +1,16 @@
-// Detail perangkat kanonis, dirender di panel kanan halaman Perangkat (/perangkat/:id): identitas, status alarm aktif,
-// telemetri, analisis AI adaptif, lokasi di digital twin (tanpa membocorkan seleksi global ke /digital-twin), info perangkat,
-// port SNMP, dan rekomendasi. Satu kolom: lebar panel tergantung layar, bukan tata letak 12 kolom.
+// Detail perangkat kanonis, tiga tata letak:
+// - panel: kanan 400 di halaman Perangkat (/perangkat/:id). Identitas, kotak status, pita 3 angka, latensi 24 jam, peta
+//   port, info; kaki menempel: Buka halaman perangkat, lalu Di twin / Ubah / Konsol.
+// - page: halaman perangkat lebar (?lihat=halaman, atau tab Konsol) dengan tab Ringkasan / Port / Konsol.
+// - phone: halaman sendiri dengan tombol kembali, Buka alarm + Lihat di twin, segmen Ringkasan / Port / Konsol.
+// Lokasi di digital twin dipratinjau tanpa membocorkan seleksi global ke /digital-twin.
 import { DataState } from '../components/DataState'
 import { Fragment, useCallback, useEffect, useState, type AnchorHTMLAttributes } from 'react'
 import { MapProvider } from 'react-map-gl/maplibre'
-import { ArrowRight, Check, Copy, Map as MapIcon } from '../icons'
+import { ArrowRight, Check, Copy, Info, MapPin, Pencil, SquareTerminal, X } from '../icons'
 import { alarmAction, isOpen, useAlarms } from '../alarms'
 import { usePending } from '../pending'
 import { canEdit, useMe } from '../collab'
-import DeviceIcon from '../components/DeviceIcon'
 import MapView from '../components/MapView'
 import { DeviceStatus, type DeviceStatusTone } from '../components/DeviceStatus'
 import { PageHeader } from '../components/PageHeader'
@@ -20,18 +22,20 @@ import { retryData, useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
 import { type Tone } from '../formwork/styles'
 import { Panel } from '../components/Panel'
-import { KpiTiles, type Kpi } from './dashUi'
-import { authed, useLiveDevices } from '../live'
+import { authed, fmtAgo, history, useLiveDevices, type HourStat } from '../live'
 import { useMetrics } from '../metrics/client'
 import type { DeviceDetail as Detail, Health } from '../metrics/types'
 import { nearlyFull, portUsage } from '../ports'
-import { onLinkClick, useQueryState } from '../router'
+import { devicePath, navigate, onLinkClick, useQueryState } from '../router'
+import { PhoneBack } from '../shell/Shell'
 import { useMapStore } from '../store'
 import { num, pct, unit } from '../format'
 import { alarmKindLabel, STATUS_LABEL, stripCopy } from '../labels'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { cn } from '../ui/cn'
-import { Button, EmptyState, IconButton, MetadataList, MetadataListItem, ProgressBar, SegmentedControl, SegmentedControlItem, Skeleton, StatusDot, Tab, TabList, Table } from '../ui'
+import { Button, EmptyState, IconButton, MetadataList, MetadataListItem, ProgressBar, SegmentedControl, SegmentedControlItem, Skeleton, StatusDot, Tab, Table, TabList } from '../ui'
+import { median, reason, TYPE_LABEL, type DeviceRow, type RowTone } from './devicesModel'
+import { ActionMenu, StatusGlyph, TypeTile } from './deviceGlyphs'
 import './DeviceDetail.css'
 
 // Tautan untuk Button: tetap navigasi SPA dengan transisi tampilan
@@ -58,8 +62,6 @@ const DOT: Record<DeviceStatusTone, 'success' | 'warning' | 'error' | 'neutral'>
   unknown: 'neutral',
   maintenance: 'neutral',
 }
-
-const sign = (v: number, fmt: (n: number) => string) => `${v > 0 ? '+' : ''}${fmt(v)}`
 
 function useDetail(id: string) {
   const at = useMetrics((s) => s.at)
@@ -202,54 +204,6 @@ function PortSummary({ id, name }: { id: string; name: string }) {
         />
       ) : null}
     </MetadataListItem>
-  )
-}
-
-function ActiveAlarmBanner({ id, recovered, now }: { id: string; recovered: boolean; now: string }) {
-  const alarms = useAlarms((s) => s.active)
-  const role = useMe((s) => s.role)
-  const alarm = alarms.find((a) => a.device === id && a.state !== 'resolved')
-  const pend = usePending((s) => s.ops.find((o) => o.target === `alarm:${alarm?.id}`))
-  if (!alarm) return null
-
-  const open = isOpen(alarm)
-
-  // Tampil seketika; gagal ditangani watch() di alarms.ts (toast + Coba lagi)
-  const handleAck = () => {
-    alarmAction(alarm.id, 'ack')
-    toast.success('Alarm ditandai sedang ditangani')
-  }
-
-  // Gagal ditampilkan inline di bawah status; toast + Coba lagi tetap dari watch() di alarms.ts
-  const failed = pend?.status === 'failed'
-  const by = alarm.ack_by ? ` oleh ${alarm.ack_by}` : ''
-  // Perangkat sudah Normal tapi alarm belum ditutup server: jangan tulis "Gangguan aktif (Mati)" di bawah judul Normal
-  const title = recovered ? 'Pulih, alarm belum ditutup' : open ? 'Alarm terbuka' : alarm.suppressed ? 'Diredam pemeliharaan' : `Ditangani${by}`
-  const desc = recovered
-    ? `Perangkat aktif kembali (${now}). Gangguan sebelumnya: ${alarmKindLabel(alarm.kind)}${open ? '' : alarm.suppressed ? ', diredam' : `, ditangani${by}`}.`
-    : alarm.note || `Gangguan aktif (${alarmKindLabel(alarm.kind)})`
-
-  const actions = (
-    <span className="flex flex-wrap items-center gap-2">
-      {open && canEdit(role) && <Button size="sm" variant="secondary" label="Akui" onClick={handleAck} />}
-      <Button size="sm" variant="secondary" label="Buka di Alarm" href={`/alarm/${alarm.id}`} as={SpaLink} />
-    </span>
-  )
-
-  return (
-    <div role="region" data-pending={pend?.status} aria-label="Status alarm perangkat">
-      <Notice
-        status={recovered ? 'info' : open ? 'error' : alarm.suppressed ? 'warning' : 'info'}
-        title={title}
-        description={
-          <span className="flex flex-col gap-1">
-            <span>{desc}</span>
-            {failed && <span className="text-error">Gagal menandai ditangani: {pend?.error}</span>}
-          </span>
-        }
-        action={actions}
-      />
-    </div>
   )
 }
 
@@ -444,17 +398,205 @@ function Recommendations({ d, className }: { d: Detail; className?: string }) {
   )
 }
 
+// Jam lokal "14.51" (titik, gaya Indonesia)
+const clock = (t: number) => {
+  const d = new Date(t)
+  return `${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+const BOX: Partial<Record<RowTone, string>> = {
+  down: 'bg-surface-error',
+  warning: 'bg-surface-warning',
+}
+
+/** Kotak status di bawah judul: kenapa perangkat ini bermasalah dan alarm yang menyertainya (Akui, Buka alarm). */
+function StatusBox({ id, row, tone, health, hasAlarmLink = true }: { id: string; row?: DeviceRow; tone: RowTone; health: Health; hasAlarmLink?: boolean }) {
+  const alarms = useAlarms((s) => s.active)
+  const role = useMe((s) => s.role)
+  const alarm = alarms.find((a) => a.device === id && a.state !== 'resolved')
+  const pend = usePending((s) => s.ops.find((o) => o.target === `alarm:${alarm?.id}`))
+  const recovered = tone === 'up' || tone === 'warning' || tone === 'unknown' ? !!alarm && (health === 'online' || health === 'warning') : false
+  if (!alarm && (tone === 'up' || tone === 'unknown')) return null
+
+  const open = alarm ? isOpen(alarm) : false
+  // Tampil seketika; gagal ditangani watch() di alarms.ts (toast + Coba lagi)
+  const handleAck = () => {
+    if (!alarm) return
+    alarmAction(alarm.id, 'ack')
+    toast.success('Alarm ditandai sedang ditangani')
+  }
+  // Gagal ditampilkan inline di bawah status; toast + Coba lagi tetap dari watch() di alarms.ts
+  const failed = pend?.status === 'failed'
+  const by = alarm?.ack_by ? ` oleh ${alarm.ack_by}` : ''
+  const ago = row?.since ? `${clock(row.since)} · ${fmtAgo(row.since)}` : ''
+
+  const title = recovered
+    ? 'Pulih, alarm belum ditutup'
+    : tone === 'down' ? (ago ? `Mati sejak ${ago}` : 'Mati')
+      : tone === 'cut' ? (row?.parentName ? `Terputus di bawah ${row.parentName}` : 'Terputus')
+        : tone === 'maintenance' ? 'Sedang pemeliharaan'
+          : tone === 'warning' ? `Peringatan: ${row ? reason(row, (v) => unit(v, 'ms', 0)).toLowerCase() : 'pola tidak biasa'}`
+            : alarm && !open ? (alarm.suppressed ? 'Diredam pemeliharaan' : `Ditangani${by}`) : 'Alarm terbuka'
+  const desc = recovered
+    ? `Perangkat aktif kembali (${STATUS_LABEL[HEALTH_TONE[health]]}). Gangguan sebelumnya: ${alarm ? alarmKindLabel(alarm.kind) : '-'}${open ? '' : alarm?.suppressed ? ', diredam' : `, ditangani${by}`}.`
+    : tone === 'cut'
+      ? `Perangkat ini tidak terjangkau karena ${row?.parentName ?? 'perangkat di atasnya'} mati. Tidak dihitung sebagai mati; pulihkan perangkat di atasnya dulu.`
+      : alarm
+        ? [alarm.note || `Gangguan aktif (${alarmKindLabel(alarm.kind)})`, !open && !alarm.suppressed ? `Ditangani${by}.` : ''].filter(Boolean).join('. ')
+        : tone === 'down'
+          ? `Tidak menjawab ping${row?.cutCount ? `; ${row.cutCount} ${row.cutAp ? 'AP' : 'perangkat'} di bawahnya ikut terputus` : ''}.`
+          : tone === 'maintenance' ? 'Alarm untuk perangkat ini diredam selama jendela pemeliharaan.' : 'Skor anomali di atas ambang. Lihat penjelasan di bawah.'
+  const tint = recovered ? 'bg-background-muted' : (BOX[tone] ?? 'bg-background-muted')
+  const text = recovered ? 'text-fg' : tone === 'down' ? 'text-error' : tone === 'warning' ? 'text-warning' : 'text-fg'
+
+  return (
+    // Mockup .alert: radius 12, padding 12/16, ikon 18 (di sini 20 = skala ikon), judul 14/500, teks dan tautan 13
+    <div role="region" data-pending={pend?.status} aria-label="Status alarm perangkat" className={cn('flex items-start gap-3 rounded-tile px-4 py-3', tint)}>
+      <span className="flex h-5 shrink-0 items-center"><StatusGlyph tone={recovered ? 'up' : tone} className="size-5" /></span>
+      <div className="flex min-w-0 flex-col">
+        <p className={cn('text-body font-title tabular-nums slashed-zero', text)}>{title}</p>
+        <p className="text-caption text-text-secondary">{desc}</p>
+        {failed && <span className="text-caption text-error">Gagal menandai ditangani: {pend?.error}</span>}
+        {alarm && (hasAlarmLink || (open && canEdit(role))) && (
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-caption">
+            {hasAlarmLink && (
+              <a href={`/alarm/${alarm.id}`} onClick={(e) => onLinkClick(e, { transition: true })} className="inline-flex items-center gap-1 rounded-chip text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+                Buka alarm #{alarm.id}
+                <ArrowRight aria-hidden="true" size={16} className="shrink-0" />
+              </a>
+            )}
+            {open && canEdit(role) && <Button size="sm" variant="ghost" label="Akui" onClick={handleAck} />}
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Riwayat per jam dari server: latensi 24 jam dan uptime 7 hari. Diulang saat metrik tersinkron. */
+function useHistory(id: string) {
+  const at = useMetrics((s) => s.at)
+  const [h, setH] = useState<{ id: string; day?: HourStat[]; week?: HourStat[] }>({ id })
+  useEffect(() => {
+    let alive = true
+    history(id, 168).then(
+      (week) => { if (alive) setH({ id, week, day: week.slice(-24) }) },
+      () => { if (alive) setH({ id }) },
+    )
+    return () => { alive = false }
+  }, [id, at])
+  return h.id === id ? h : { id }
+}
+
+const uptimeOf = (hs?: HourStat[]) => {
+  const n = (hs ?? []).reduce((a, x) => a + x.n, 0)
+  return n ? ((hs ?? []).reduce((a, x) => a + x.up, 0) / n) * 100 : null
+}
+
+/** Tiga angka di bawah status: uptime 7 hari, paket hilang, port aktif. Garis atas-bawah selebar panel, pemisah tegak. */
+// Mockup .dband: sel padding 12/16 (sel pertama 24 di panel, 0 di ponsel/halaman), label 12, angka 20/28
+function Band({ items, inset }: { items: { label: string; value: string; tone?: 'error' | 'warning' }[]; inset: 'panel' | 'none' }) {
+  return (
+    <dl className="grid grid-cols-3 rule-t rule-b">
+      {items.map((it, i) => {
+        const [main, rest] = it.value.includes('/') ? it.value.split('/') : [it.value, undefined]
+        return (
+          <div key={it.label} className={cn('flex min-w-0 flex-col gap-1 py-3', i > 0 && 'rule-l', inset === 'panel' ? (i > 0 ? 'px-4' : 'ps-6 pe-4') : i > 0 ? 'px-3' : 'pe-3')}>
+            <dt className="truncate text-hint text-muted">{it.label}</dt>
+            <dd className={cn('type-heading-detail tabular-nums slashed-zero', it.tone === 'error' ? 'text-error' : it.tone === 'warning' ? 'text-warning' : 'text-fg')}>
+              {main}{rest !== undefined && <span className="text-secondary text-muted">/{rest}</span>}
+            </dd>
+          </div>
+        )
+      })}
+    </dl>
+  )
+}
+
+function LatencyChart({ name, day, dead, since, hasMedian }: { name: string; day?: HourStat[]; dead: boolean; since?: number; hasMedian: boolean }) {
+  const pts = (day ?? []).filter((x) => x.n > 0)
+  const vals = pts.map((x) => x.avg ?? 0)
+  const last = [...pts].reverse().find((x) => x.avg !== null)?.avg
+  const med = median(pts.map((x) => x.avg).filter((v): v is number => typeof v === 'number'))
+  const ms = (v: number) => unit(v, 'ms', v < 10 ? 1 : 0)
+  // "median 3,1 ms · putus 14.51" (desktop); ponsel cukup "putus 14.51"
+  const meta = [hasMedian && med !== null ? `median ${ms(med)}` : '', dead ? (since ? `putus ${clock(since)}` : 'tidak ada balasan') : !hasMedian && last !== null && last !== undefined ? `terakhir ${ms(last)}` : ''].filter(Boolean).join(' · ')
+  return (
+    <section aria-label="Latensi 24 jam" className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-caption font-title text-fg">Latensi 24 jam</h3>
+        <span className="text-hint tabular-nums slashed-zero text-muted">{meta}</span>
+      </div>
+      {pts.length > 1 ? (
+        <AreaChart
+          title={`Latensi 24 jam ${name}`}
+          labels={pts.map((x) => clock(x.t))}
+          unit=" ms"
+          height={120}
+          series={[{ name: 'Latensi', values: vals, tone: dead ? 'error' : 'accent', label: `Latensi rata-rata per jam ${name}` }]}
+        />
+      ) : (
+        <p className="rounded-tile bg-background-muted px-3 py-4 text-caption text-muted">Belum ada riwayat ping untuk 24 jam terakhir.</p>
+      )}
+    </section>
+  )
+}
+
+// Kotak port: terhubung = hijau muda bergaris, peringatan = kuning muda, tidak terhubung = kosong bergaris abu
+const PORT_CELL: Record<PortRow['status'], string> = {
+  up: 'border-dot-success bg-surface-success',
+  down: 'border-border-emphasized bg-surface',
+  warning: 'border-warning-dot bg-surface-warning',
+  anomaly: 'border-warning-dot bg-surface-warning',
+}
+
+/** Peta port ringkas: satu kotak per antarmuka (keadaan terakhir); isi lengkap ada di tab Port. */
+function PortMap({ d, at, onAll }: { d: Detail; at?: number; onAll?: () => void }) {
+  const rows = d.ports.rows
+  if (!rows.length) return null
+  const up = rows.filter((p) => p.status === 'up').length
+  const warn = rows.filter((p) => p.status === 'warning' || p.status === 'anomaly').length
+  const empty = rows.length - up - warn
+  const uplink = d.info.uplink?.trim()
+  return (
+    <section aria-label="Port" className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-caption font-title text-fg">Port</h3>
+        {at ? <span className="text-hint tabular-nums text-muted">keadaan terakhir {clock(at)}</span> : null}
+      </div>
+      <ul aria-label={`Status ${rows.length} antarmuka`} className="grid grid-cols-12 gap-1">
+        {rows.map((p) => (
+          <li key={p.name} title={`${p.name}: ${PORT_STATUS[p.status].label}`} className={cn('h-5 rounded-chip border', PORT_CELL[p.status])}>
+            <span className="sr-only">{p.name}: {PORT_STATUS[p.status].label}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-hint text-muted tabular-nums">
+        <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-3 rounded-chip border border-dot-success bg-surface-success" />Terhubung {up}</span>
+        {warn > 0 && <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-3 rounded-chip border border-warning-dot bg-surface-warning" />Peringatan {warn}</span>}
+        {empty > 0 && <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-3 rounded-chip border border-border-emphasized bg-surface" />Kosong {empty}</span>}
+        {uplink && <span>Uplink {uplink}</span>}
+      </p>
+      {onAll && <span><Button size="sm" variant="ghost" label={`Lihat ${rows.length} port`} onClick={onAll} className="-ms-3" /></span>}
+    </section>
+  )
+}
+
 function DetailSkeleton() {
   return (
     <div role="status" aria-label="Memuat detail perangkat" className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <Skeleton width={192} height={28} />
-        <Skeleton width={256} height={16} />
+      <div className="flex items-center gap-3">
+        <Skeleton width={40} height={40} radius={4} />
+        <div className="flex flex-col gap-2">
+          <Skeleton width={192} height={24} />
+          <Skeleton width={224} height={16} />
+        </div>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        {[0, 1, 2, 3].map((i) => <Skeleton key={i} height={80} radius={4} index={i} />)}
+      <Skeleton height={88} radius={4} />
+      <div className="grid grid-cols-3 gap-3">
+        {[0, 1, 2].map((i) => <Skeleton key={i} height={64} radius={4} index={i} />)}
       </div>
-      <Skeleton height={192} radius={4} />
+      <Skeleton height={144} radius={4} />
       <div aria-label="Memuat tabel antarmuka" className="flex flex-col gap-2">
         {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} height={28} index={i} />)}
       </div>
@@ -463,25 +605,45 @@ function DetailSkeleton() {
   )
 }
 
-export default function DeviceDetailPane({ id, onClose }: { id: string; onClose: () => void }) {
+export type DetailTab = 'ringkasan' | 'port' | 'konsol'
+const TAB_VALS = ['ringkasan', 'port', 'konsol'] as const
+const HEALTH_ROW: Record<DeviceStatusTone, RowTone> = { up: 'up', down: 'down', warning: 'warning', unknown: 'unknown', maintenance: 'maintenance' }
+
+export type DetailLayout = 'panel' | 'page' | 'phone'
+
+export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout = 'panel', row }: {
+  id: string
+  onClose: () => void
+  onEdit?: () => void
+  onPage?: (tab?: DetailTab) => void // panel: buka halaman perangkat lebar (opsional langsung ke satu tab)
+  layout?: DetailLayout
+  row?: DeviceRow // baris daftar (status terputus, sejak kapan); tanpa ini status dihitung dari ping dan metrik
+}) {
   const { d, missing, error, retry } = useDetail(id)
+  const hist = useHistory(id)
   const maint = useAlarms((s) => s.maint)
+  const alarms = useAlarms((s) => s.active)
+  const metricsAt = useMetrics((s) => s.at)
   const ping = useLiveDevices()[id]
   const [copied, setCopied] = useState(false)
   // Konsol hanya untuk admin (server juga menolak selain admin)
   const admin = useMe((st) => st.role) === 'admin'
-  const [tabParam, setTab] = useQueryState<'ringkasan' | 'konsol'>('tab', 'ringkasan', ['ringkasan', 'konsol'])
-  const tab = admin ? tabParam : 'ringkasan'
+  const [tabParam, setTab] = useQueryState<DetailTab>('tab', 'ringkasan', TAB_VALS)
+  const phone = layout === 'phone'
+  const panel = layout === 'panel'
+  // Panel 400 tidak punya tab: Ringkasan saja; Port dan Konsol dibuka di halaman perangkat lebar
+  const tab: DetailTab = panel ? 'ringkasan' : !admin && tabParam === 'konsol' ? 'ringkasan' : tabParam
+  const pad = phone ? 'pb-2' : panel ? 'px-6 py-6' : 'px-split pt-1 pb-12 sm:pt-4 lg:px-10 lg:pt-8'
 
   const mapHref = `/digital-twin?node=${encodeURIComponent(id)}`
-  // Aksi di header panel detail = tier panel (sm)
-  const toMap = <Button size="sm" variant="secondary" icon={<MapIcon aria-hidden="true" size={16} />} label="Lihat di peta" href={mapHref} as={SpaLink} />
 
-  // Padding dan lebar maksimum panel; di layar lebar konten tidak melar sampai tepi
+  // Ponsel: bilah kembali sudah di header selama memuat atau bila perangkat tidak ada (header tidak melompat dari logo)
+  const loadingBack = phone ? <PhoneBack label="Perangkat" href="/perangkat" onBack={onClose} /> : null
 
   if (missing) {
     return (
-      <div className="flex w-full max-w-240 flex-col gap-4 px-split py-4 sm:py-6">
+      <div className={cn('flex w-full flex-col gap-4', pad)}>
+        {loadingBack}
         <EmptyState icon={<EmptyFigure name="Query" label="Query: perangkat tidak ditemukan" page />}
           title="Perangkat tidak ditemukan"
           description={`Tidak ada perangkat dengan ID ${id} di peta. Mungkin sudah dihapus atau diganti namanya.`}
@@ -493,11 +655,12 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
 
   if (!d) {
     return (
-      <div className="flex w-full max-w-240 flex-col gap-4 px-split py-4 sm:py-6">
+      <div className={cn('flex w-full flex-col gap-4', pad)}>
+        {loadingBack}
         {error ? (
           <Notice
             status="error"
-                title="Gagal memuat detail perangkat"
+            title="Gagal memuat detail perangkat"
             description={`Server tidak merespons (${error}).`}
             action={<Button size="sm" variant="secondary" label="Coba lagi" onClick={retry} />}
           />
@@ -512,28 +675,11 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
   // Status ping menang atas metrik (dummy): perangkat yang 'Mati' di daftar dan alarm tidak pernah 'Normal' di sini
   const health: Health = ping ? (ping.status === 'down' ? 'down' : d.device.health === 'down' || d.device.health === 'unknown' ? 'online' : d.device.health) : d.device.health
   const statusTone: DeviceStatusTone = inMaint ? 'maintenance' : HEALTH_TONE[health]
+  // Baris daftar tahu "Terputus" (akar masalah ada di atasnya); bila tidak ada, ikuti ping dan metrik
+  const tone: RowTone = row && (row.tone === 'cut' || (row.tone === 'down' && statusTone === 'down')) ? row.tone : HEALTH_ROW[statusTone]
+  const dead = tone === 'down' || tone === 'cut'
   const s = d.stats
-
-  // Ubin sama dengan halaman lain (KpiTiles); selisih tren dilipat ke catatan supaya tidak hilang
-  const withDelta = (delta: string | undefined, note: string) => (delta ? `${delta} · ${note}` : note)
-  const kpis: Kpi[] = [
-    { id: 'cpu', label: 'CPU', value: pct(s.cpu, 0), tone: s.cpuDelta > 10 ? 'warn' : 'neutral', note: withDelta(sign(s.cpuDelta, (n) => pct(n, 0)), `rata-rata 7 hari ${pct(s.cpuAvg7d, 0)}`) },
-    { id: 'mem', label: 'Memori', value: pct(s.mem, 0), note: withDelta(sign(s.memDelta, (n) => pct(n, 0)), `dari ${unit(s.memTotalGb, 'GB', 0)}`) },
-    {
-      id: 'lat',
-      label: 'Latensi ke core',
-      value: d.device.latencyMs === null ? 'timeout' : unit(s.latency, 'ms', 1),
-      tone: d.device.latencyMs === null || s.latencyDelta > 5 ? 'warn' : 'neutral',
-      note: withDelta(d.device.latencyMs === null ? undefined : sign(s.latencyDelta, (n) => unit(n, 'ms', 1)), `baseline ${unit(s.baseline, 'ms', 1)}`),
-    },
-    {
-      id: 'up',
-      label: 'Uptime',
-      value: health === 'down' || s.uptimeDays === 0 ? 'Mati' : `${num(s.uptimeDays)} hari`,
-      tone: health === 'down' || s.uptimeDays === 0 ? 'down' : 'up',
-      note: s.uptimeDays ? `reboot terakhir ${s.lastReboot}` : 'sedang tidak merespons',
-    },
-  ]
+  const alarm = alarms.find((a) => a.device === id && a.state !== 'resolved')
 
   const copyIp = async () => {
     if (!d.device.ip) return
@@ -547,94 +693,263 @@ export default function DeviceDetailPane({ id, onClose }: { id: string; onClose:
     }
   }
 
-  return (
-    <div className="flex w-full max-w-240 flex-col gap-4 px-split py-4 sm:py-6 fade-in">
-      {error && (
-        <Notice
-          status="warning"
-            title="Sinkronisasi terbaru gagal"
-          description={`Menampilkan data terakhir (${error}).`}
-          action={<Button size="sm" variant="secondary" label="Coba lagi" onClick={retry} />}
-        />
-      )}
+  const up7 = uptimeOf(hist.week)
+  const loss = row?.lossPct ?? d.device.lossPct ?? null
+  const pu = row?.portUse
+  const band = [
+    { label: 'Uptime 7 hari', value: up7 === null ? '-' : pct(up7, up7 >= 99.95 || up7 < 10 ? 0 : 1), tone: up7 !== null && up7 < 95 ? ('warning' as const) : undefined },
+    { label: 'Paket hilang', value: dead ? '100%' : loss === null ? '-' : pct(loss, loss < 10 ? 1 : 0), tone: dead ? ('error' as const) : loss !== null && loss >= 2 ? ('warning' as const) : undefined },
+    { label: 'Port aktif', value: pu?.total ? `${pu.used}/${pu.total}` : d.ports.total ? `${d.ports.rows.filter((p) => p.status === 'up').length}/${d.ports.total}` : '-' },
+  ]
 
-      <PageHeader
-        size="detail"
-        title={
-          <span className="inline-flex min-w-0 items-center gap-2">
-            <DeviceIcon type={d.device.type} className="w-5 h-5 shrink-0" />
-            <span className="min-w-0 wrap-break-word">{d.device.name}</span>
+  const kind = d.info.role || TYPE_LABEL[d.device.type]
+  const room = stripCopy(d.device.room)
+  const place = [stripCopy(d.device.buildingName), stripCopy(d.device.floorName), room].filter(Boolean).join('\u00a0· ')
+  const where = [kind, place].filter(Boolean).join('\u00a0· ')
+  // Halaman lebar: identitas lengkap di subjudul (jenis, lokasi, IP, model)
+  const whereLong = [where, d.device.ip, d.info.model].filter(Boolean).join('\u00a0· ')
+
+  const consoleNote = !admin ? 'Konsol SSH hanya untuk admin.' : dead ? `Konsol tidak bisa dibuka: ${d.device.name} tidak menjawab SSH.` : ''
+
+  const menu = (
+    <ActionMenu
+      size={phone || layout === 'page' ? 'md' : 'sm'}
+      // Halaman lebar: tombol ⋯ bergaris di samping Lihat di twin (mockup .iconbtn.line)
+      variant={layout === 'page' ? 'secondary' : 'ghost'}
+      label={`Aksi untuk ${d.device.name}`}
+      items={[
+        ...(d.device.ip ? [{ id: 'ip', label: 'Salin alamat IP', icon: <Copy size={16} />, onSelect: () => void copyIp() }] : []),
+        { id: 'twin', label: 'Lihat di digital twin', icon: <MapPin size={16} />, onSelect: () => navigate(mapHref) },
+        ...(onEdit ? [{ id: 'ubah', label: 'Ubah perangkat', onSelect: onEdit }] : []),
+        ...(admin && !panel ? [{ id: 'konsol', label: 'Buka konsol', isDisabled: dead, onSelect: () => setTab('konsol') }] : []),
+        ...(layout === 'page' ? [{ id: 'tutup', label: 'Kembali ke daftar', onSelect: onClose }] : []),
+      ]}
+    />
+  )
+
+  const tabs = phone ? (
+    <SegmentedControl label="Bagian detail perangkat" size="md" layout="fill" value={tab} onChange={(v) => setTab(v as DetailTab)} className="w-full">
+      <SegmentedControlItem value="ringkasan" label="Ringkasan" />
+      <SegmentedControlItem value="port" label="Port" />
+      {admin && <SegmentedControlItem value="konsol" label="Konsol" />}
+    </SegmentedControl>
+  ) : layout === 'page' ? (
+    <div className="pb-2 rule-b">
+      <TabList aria-label="Bagian detail perangkat" value={tab} onChange={(v) => setTab(v as DetailTab)}>
+        <Tab value="ringkasan" label="Ringkasan" />
+        <Tab value="port" label="Port" endContent={d.ports.total ? <span className="tabular-nums">{d.ports.total}</span> : undefined} />
+        {admin && <Tab value="konsol" label="Konsol" />}
+      </TabList>
+    </div>
+  ) : null
+
+  const info = (
+    <MetadataList label={{ position: 'start', width: phone ? '4rem' : '4.5rem' }}>
+      <MetadataListItem label="IP">
+        {d.device.ip ? (
+          <span className="inline-flex items-center gap-1 tabular-nums slashed-zero text-fg">
+            <span>{d.device.ip}</span>
+            <IconButton
+              size="sm"
+              variant="ghost"
+              label={`Salin IP ${d.device.ip}`}
+              onClick={() => void copyIp()}
+              icon={copied ? <Check aria-hidden="true" size={16} className="shrink-0 text-success" /> : <Copy aria-hidden="true" size={16} />}
+            />
           </span>
-        }
-        badge={<DeviceStatus tone={statusTone} />}
-        subtitle={
-          <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            {d.device.ip ? (
-              <span className="inline-flex shrink-0 items-center gap-1 py-1 pr-1 pl-0 font-mono text-fg text-caption">
-                <span>{d.device.ip}</span>
-                <IconButton
-                  size="sm"
-                  variant="ghost"
-                  label={`Salin IP ${d.device.ip}`}
-                  onClick={() => void copyIp()}
-                  icon={copied ? <Check aria-hidden="true" size={16} className="shrink-0 text-success" /> : <Copy aria-hidden="true" size={16} />}
-                />
-              </span>
-            ) : (
-              <span className="text-caption">tanpa IP</span>
-            )}
-            {/* Teks biasa yang membungkus per kata; titik pemisah menempel ke kata sebelumnya (nbsp) supaya baris baru tidak diawali '·'. H16: tanpa akhiran (salin) */}
-            <span className="min-w-0 shrink grow basis-48 text-caption text-muted">
-              {[d.info.role, `${stripCopy(d.device.buildingName)} ${stripCopy(d.device.floorName)}`, stripCopy(d.device.room)].filter(Boolean).join('\u00a0· ')}
-            </span>
-          </span>
-        }
-        stack
-        actions={toMap}
-      />
+        ) : 'tanpa IP'}
+      </MetadataListItem>
+      <MetadataListItem label="Model">{d.info.model}</MetadataListItem>
+      {!phone && <MetadataListItem label="Firmware">{d.info.firmware}</MetadataListItem>}
+      <MetadataListItem label="Uplink">{d.info.uplink}</MetadataListItem>
+      <MetadataListItem label="Lokasi">
+        <span className="inline-flex flex-wrap items-baseline gap-x-3">
+          <span>{place || '-'}</span>
+          {!phone && <a href={mapHref} onClick={(e) => onLinkClick(e, { transition: true })} className="rounded-chip text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Lihat di twin</a>}
+        </span>
+      </MetadataListItem>
+    </MetadataList>
+  )
 
-      <ActiveAlarmBanner id={id} recovered={!inMaint && (health === 'online' || health === 'warning')} now={STATUS_LABEL[HEALTH_TONE[health]]} />
+  // Data teknis tambahan (tidak ada di mockup ringkas, tetap tersedia di bawah)
+  const technical = (
+    <Panel title="Detail teknis">
+      <MetadataList label={{ position: 'start', width: '8rem' }}>
+        {phone && <MetadataListItem label="Firmware">{d.info.firmware}</MetadataListItem>}
+        <MetadataListItem label="VLAN"><span className="tabular-nums slashed-zero">{d.info.vlans}</span></MetadataListItem>
+        <MetadataListItem label="Peran">{d.info.role}</MetadataListItem>
+        <MetadataListItem label="Polling">{d.info.polling}</MetadataListItem>
+        <MetadataListItem label="CPU"><span className="tabular-nums">{pct(s.cpu, 0)} · rata-rata 7 hari {pct(s.cpuAvg7d, 0)}</span></MetadataListItem>
+        <MetadataListItem label="Memori"><span className="tabular-nums">{pct(s.mem, 0)} dari {unit(s.memTotalGb, 'GB', 0)}</span></MetadataListItem>
+        <MetadataListItem label="Menyala"><span className="tabular-nums">{health === 'down' || s.uptimeDays === 0 ? 'Tidak merespons' : `${num(s.uptimeDays)} hari, reboot terakhir ${s.lastReboot}`}</span></MetadataListItem>
+        <PortSummary id={id} name={d.device.name} />
+      </MetadataList>
+    </Panel>
+  )
 
-      {admin && (
-        <TabList role="tablist" aria-label="Bagian detail perangkat" value={tab} onChange={(v) => setTab(v as 'ringkasan' | 'konsol')}>
-          <Tab value="ringkasan" label="Ringkasan" />
-          <Tab value="konsol" label="Konsol" />
-        </TabList>
-      )}
-
-      {tab === 'konsol' ? <DeviceConsole key={id} id={id} name={d.device.name} /> : (<>
-      <KpiTiles label={`Ringkasan ${d.device.name}`} items={kpis} />
-
-
-      {/* Perangkat mati: tidak ada pola untuk dinilai, jadi jangan tulis "Pola normal" di bawah status Mati */}
+  // Perangkat mati: tidak ada pola untuk dinilai, jadi jangan tulis "Pola normal" di bawah status Mati
+  const analysis = (
+    <>
       {d.anomaly ? (
         <Why d={d} />
-      ) : health !== 'down' && (
+      ) : !dead && (
         <ListRow
           role="status"
-          className="rounded-card bg-surface px-4 py-3"
+          className="rounded-tile bg-background-muted px-4 py-3"
           lead={<StatusDot variant="success" label="Pola normal" />}
           title={`Tidak ada anomali di atas ambang ${num(0.8, 2)}`}
           meta={<Meta items={['Pola normal', 'Pemantauan trafik, latensi, dan pola klien aktif']} />}
         />
       )}
-
-      <Ports d={d} />
       {(d.anomaly || d.recommendations.length > 0) && <Recommendations d={d} />}
-      <Location id={id} d={d} />
+    </>
+  )
 
-      <Panel title="Info perangkat">
-        <MetadataList label={{ position: 'start', width: '9rem' }}>
-          <MetadataListItem label="Peran">{d.info.role}</MetadataListItem>
-          <MetadataListItem label="Model">{d.info.model}</MetadataListItem>
-          <MetadataListItem label="Firmware">{d.info.firmware}</MetadataListItem>
-          <MetadataListItem label="VLAN"><span className="font-mono">{d.info.vlans}</span></MetadataListItem>
-          <MetadataListItem label="Uplink">{d.info.uplink}</MetadataListItem>
-          <MetadataListItem label="Polling">{d.info.polling}</MetadataListItem>
-          <PortSummary id={id} name={d.device.name} />
-        </MetadataList>
-      </Panel>
-      </>)}
+  const chart = <LatencyChart name={d.device.name} day={hist.day} dead={dead} since={row?.since} hasMedian={!phone} />
+  const ports = <PortMap d={d} at={metricsAt ?? undefined} onAll={panel ? (onPage ? () => onPage('port') : undefined) : () => setTab('port')} />
+
+  const syncNotice = error && (
+    <Notice
+      status="warning"
+      title="Sinkronisasi terbaru gagal"
+      description={`Menampilkan data terakhir (${error}).`}
+      action={<Button size="sm" variant="secondary" label="Coba lagi" onClick={retry} />}
+    />
+  )
+
+  const statusBox = <StatusBox id={id} row={row} tone={tone} health={health} hasAlarmLink={!phone} />
+
+  if (panel) {
+    return (
+      <div className="flex min-h-full w-full grow flex-col fade-in">
+        {/* Mockup .dp-head: padding 20/16/0/24, kotak status 16 di bawahnya, pita 16 di bawah kotak */}
+        <div className="flex flex-col gap-4 px-6 pt-5 pb-4">
+          {syncNotice}
+          <div className="-me-2 flex items-start gap-3">
+            <TypeTile type={d.device.type} tone={tone} size="md" />
+            <div className="min-w-0 grow">
+              <PageHeader
+                size="detail"
+                title={d.device.name}
+                // Bermasalah: status ada di kotak di bawah; Normal dan Tanpa data cukup kata kecil di samping nama
+                badge={tone === 'up' || tone === 'unknown' ? <DeviceStatus tone={statusTone} /> : undefined}
+                subtitle={where}
+              />
+            </div>
+            <span className="flex shrink-0 items-center gap-1">
+              {menu}
+              <IconButton size="sm" variant="ghost" label="Tutup detail" icon={<X aria-hidden="true" size={16} />} onClick={onClose} />
+            </span>
+          </div>
+          {statusBox}
+        </div>
+        <Band items={band} inset="panel" />
+        <div className="flex flex-col gap-4 px-6 pt-4 pb-6">
+          {chart}
+          {ports}
+          {info}
+          {analysis}
+          {technical}
+          <Location id={id} d={d} />
+        </div>
+        {/* Mockup .dp-foot: padding 16/24, jarak 8; tombol utama 40, tiga tombol 32 berikon, petunjuk 12 */}
+        <div className="nm-sticky-foot sticky bottom-0 mt-auto flex flex-col gap-2 bg-surface px-6 py-4 rule-t">
+          {onPage && <Button size="md" variant="primary" label="Buka halaman perangkat" onClick={() => onPage()} className="w-full" />}
+          <div className="grid grid-cols-3 gap-2">
+            <Button size="sm" variant="secondary" icon={<MapPin aria-hidden="true" size={16} />} label="Di twin" href={mapHref} as={SpaLink} />
+            <Button size="sm" variant="secondary" icon={<Pencil aria-hidden="true" size={16} />} label="Ubah" isDisabled={!onEdit} onClick={onEdit} />
+            <Button size="sm" variant="secondary" icon={<SquareTerminal aria-hidden="true" size={16} />} label="Konsol" isDisabled={!admin || dead || !onPage} onClick={() => onPage?.('konsol')} />
+          </div>
+          {consoleNote && (
+            <p className="flex items-start gap-2 text-hint text-muted">
+              <Info aria-hidden="true" size={16} className="shrink-0" />
+              <span>{consoleNote}</span>
+            </p>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  if (phone) {
+    return (
+      <div className={cn('flex w-full flex-col gap-6 fade-in', pad)}>
+        {/* Bilah kembali di header aplikasi (mockup detail-light-390); tab Konsol kembali ke perangkat (konsol-ro-light-390) */}
+        {tab === 'konsol'
+          ? <PhoneBack label={d.device.name} href={devicePath(id)} onBack={() => setTab('ringkasan')} actions={menu} />
+          : <PhoneBack label="Perangkat" href="/perangkat" onBack={onClose} actions={menu} />}
+        {syncNotice}
+        <div className="flex items-center gap-4">
+          <TypeTile type={d.device.type} tone={tone} size="md" />
+          <div className="min-w-0 grow">
+            <PageHeader
+              title={d.device.name}
+              badge={tone === 'up' || tone === 'unknown' ? <DeviceStatus tone={statusTone} /> : undefined}
+              subtitle={[kind, stripCopy(d.device.buildingName), stripCopy(d.device.floorName)].filter(Boolean).join('\u00a0· ')}
+            />
+          </div>
+        </div>
+        {statusBox}
+        <div className="grid grid-cols-2 gap-3">
+          {alarm
+            ? <Button size="md" variant="primary" label="Buka alarm" href={`/alarm/${alarm.id}`} as={SpaLink} className="h-12" />
+            : onEdit ? <Button size="md" variant="secondary" label="Ubah" onClick={onEdit} className="h-12" /> : null}
+          <Button size="md" variant="secondary" icon={<MapPin aria-hidden="true" size={16} />} label="Lihat di twin" href={mapHref} as={SpaLink} className={cn('h-12', !alarm && !onEdit && 'col-span-2')} />
+        </div>
+        {tabs}
+        {tab === 'konsol' ? <DeviceConsole key={id} id={id} name={d.device.name} /> : tab === 'port' ? <Ports d={d} /> : (<>
+          <Band items={band} inset="none" />
+          {chart}
+          {info}
+          {ports}
+          {analysis}
+          {technical}
+          <Location id={id} d={d} />
+        </>)}
+      </div>
+    )
+  }
+
+  // Halaman perangkat lebar
+  return (
+    <div className={cn('flex w-full flex-col gap-6 fade-in', pad)}>
+      {syncNotice}
+      <div className="flex items-center gap-4">
+        <TypeTile type={d.device.type} tone={tone} size="md" />
+        <div className="min-w-0 grow">
+          <PageHeader
+            title={d.device.name}
+            badge={tone === 'up' || tone === 'unknown' ? <DeviceStatus tone={statusTone} /> : undefined}
+            subtitle={<span className="tabular-nums slashed-zero">{whereLong}</span>}
+            actions={(
+              <>
+                <Button size="md" variant="secondary" icon={<MapPin aria-hidden="true" size={16} />} label="Lihat di twin" href={mapHref} as={SpaLink} />
+                {menu}
+              </>
+            )}
+          />
+        </div>
+      </div>
+      {tone !== 'up' && tone !== 'unknown' || alarm ? statusBox : null}
+      {/* Mockup: isi tab 16 di bawah garis tab */}
+      <div className="flex flex-col gap-4">
+        {tabs}
+        {tab === 'konsol' ? <DeviceConsole key={id} id={id} name={d.device.name} /> : tab === 'port' ? <Ports d={d} /> : (
+          <div className="grid items-start gap-8 xl:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-6">
+              <Band items={band} inset="none" />
+              {chart}
+              {ports}
+            </div>
+            <div className="flex min-w-0 flex-col gap-6">
+              {info}
+              {analysis}
+              {technical}
+              <Location id={id} d={d} />
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

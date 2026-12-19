@@ -32,13 +32,13 @@ export function ActionRow({ icon: Ic, label, kbd, danger, disabled, expanded, ha
       aria-haspopup={hasSubmenu ? 'menu' : undefined}
       aria-expanded={expanded}
       onClick={onClick}
-      className={cn('flex h-8 w-full items-center gap-3 px-2 text-left rounded-ctl cursor-pointer coarse:h-11 disabled:cursor-default disabled:opacity-40 enabled:hover:bg-surface text-body transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent', danger ? 'text-error' : 'text-fg')}
+      className={cn('flex h-8 w-full items-center gap-3 px-2 text-left rounded-inset cursor-pointer coarse:h-11 disabled:cursor-default disabled:opacity-40 enabled:hover:bg-surface-2 text-caption transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent', danger ? 'text-error' : 'text-fg')}
     >
-      {Ic && <Ic className={cn('w-4 h-4 shrink-0', !danger && 'text-muted')} aria-hidden />}
+      {Ic && <Ic className={cn('w-4 h-4 shrink-0', !danger && 'text-text-tertiary')} aria-hidden />}
       <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
       {kbd && <span className="coarse:hidden"><Kbd keys={kbd} /></span>}
-      {hasSubmenu && <ChevronRight aria-hidden className="w-4 h-4 shrink-0 text-muted" />}
-      {expanded !== undefined && !hasSubmenu && <ChevronDown aria-hidden className={cn('w-4 h-4 shrink-0 text-muted transition-transform duration-150 motion-reduce:transition-none', expanded && 'rotate-180')} />}
+      {hasSubmenu && <ChevronRight aria-hidden className="w-4 h-4 shrink-0 text-text-tertiary" />}
+      {expanded !== undefined && !hasSubmenu && <ChevronDown aria-hidden className={cn('w-4 h-4 shrink-0 text-text-tertiary transition-transform duration-150 motion-reduce:transition-none', expanded && 'rotate-180')} />}
     </button>
   )
 }

@@ -4,6 +4,8 @@ import { join } from 'node:path'
 // Penjaga aturan sudut (docs/ui-radius.md): hanya skala token, tanpa arbitrer dan tanpa bawaan Tailwind
 // Token radius tema (@theme app/globals.css) + none/full
 const SCALE = ['none', 'full', ...[...readFileSync('app/globals.css', 'utf8').matchAll(/^\s*--radius-([a-z0-9-]+):/gm)].map((m) => m[1])]
+// Lembar bawah menempel ke tepi bawah layar: sudut atas saja (docs/ui-radius.md aturan 10, sama dengan src/ui/BottomSheet)
+SCALE.push('t-card')
 // Berkas yang sementara dikecualikan; harus kosong kecuali ada perbaikan yang sedang berjalan
 const PENDING_OTHER_SLICES: string[] = []
 // Pengecualian rounded-full di tombol (aturan 5): tombol di atas pil tinta ikut kapsul
@@ -41,13 +43,13 @@ function violations(kind: 'scale' | 'full', skipPending = true): string[] {
 
 describe('aturan sudut (docs/ui-radius.md)', () => {
   // Satu sistem radius: token app sekali di tokens.css; nama lama container/element/inner dipetakan ke skala yang sama
-  it('radius: skala Apple di tokens.css (chip 4, tile 12, ctl 10, card 18, pill 980); container/element/inner dipetakan ke token app', () => {
+  it('radius: skala token B di tokens.css (chip 4, tile 12, ctl 12, card 16, pill 980); container/element/inner dipetakan ke token app', () => {
     const css = readFileSync('src/formwork/tokens.css', 'utf8')
     const defs = Object.fromEntries([...css.matchAll(/--radius-([a-z0-9]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]))
-    expect(defs).toEqual({ chip: '4px', frame: 'var(--radius-card)', card: '18px', tile: '12px', ctl: '10px', pill: '980px', container: 'var(--radius-card)', element: 'var(--radius-ctl)', inner: 'calc(var(--radius-ctl) - 2px)' })
+    expect(defs).toEqual({ chip: '4px', frame: 'var(--radius-card)', card: '16px', tile: '12px', ctl: '12px', pill: '980px', container: 'var(--radius-card)', element: 'var(--radius-ctl)', inner: 'calc(var(--radius-ctl) - 4px)' })
     // Nilai @theme app/globals.css (utilitas rounded-*) sama dengan skala tokens.css
     const globals = readFileSync('app/globals.css', 'utf8')
-    for (const [name, px] of [['ctl', '10px'], ['tile', '12px'], ['card', '18px']]) expect(globals).toMatch(new RegExp(`--radius-${name}: ${px};`))
+    for (const [name, px] of [['ctl', '12px'], ['tile', '12px'], ['card', '16px']]) expect(globals).toMatch(new RegExp(`--radius-${name}: ${px};`))
   })
 
   it('objek gaya: radius angka hanya 0/1/2 (garis dan titik kecil) atau 999 (kapsul); selebihnya pakai token', () => {

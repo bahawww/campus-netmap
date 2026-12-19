@@ -5,23 +5,31 @@ import { Badge, EmptyState, Kbd, Notice, ProgressBar, Skeleton, StatusDot } from
 afterEach(cleanup)
 
 describe('Badge', () => {
-  it('netral bawaan: isian abu, kapsul, title = label', () => {
+  it('netral bawaan: isian abu, kapsul md 20, title = label', () => {
     render(<Badge label="Baca saja" />)
     const b = screen.getByText('Baca saja').parentElement!
-    expect(b.className).toContain('bg-pill-neutral')
-    expect(b.className).toContain('rounded-pill')
+    expect(b.className.split(' ')).toEqual(expect.arrayContaining(['bg-background-muted', 'text-muted', 'rounded-pill', 'h-5', 'min-w-5', 'tabular-nums']))
     expect(b.getAttribute('title')).toBe('Baca saja')
   })
   it.each([
-    ['info', 'bg-pill-info'],
-    ['success', 'bg-pill-success'],
-    ['warning', 'bg-pill-warning'],
-    ['error', 'bg-pill-error'],
-  ] as const)('variant %s: isian penuh, teks on-pill', (variant, cls) => {
+    ['crit', 'bg-surface-error', 'text-error'],
+    ['warn', 'bg-surface-warning', 'text-warning'],
+    ['ok', 'bg-surface-success', 'text-success'],
+    ['ink', 'bg-ink', 'text-on-ink'],
+    ['solid', 'bg-error', 'text-on-error'],
+    ['info', 'bg-surface-accent', 'text-accent'],
+    ['success', 'bg-surface-success', 'text-success'],
+    ['warning', 'bg-surface-warning', 'text-warning'],
+    ['error', 'bg-surface-error', 'text-error'],
+  ] as const)('variant %s: tint lembut atau isian token B', (variant, bg, fg) => {
     render(<Badge label="x" variant={variant} />)
     const b = screen.getByText('x').parentElement!
-    expect(b.className).toContain(cls)
-    expect(b.className).toContain('text-on-pill')
+    expect(b.className.split(' ')).toEqual(expect.arrayContaining([bg, fg]))
+  })
+  it('ukuran sm 16; cincin latar saat menempel ikon', () => {
+    render(<Badge label="3" variant="solid" size="sm" hasRing />)
+    const b = screen.getByText('3').parentElement!
+    expect(b.className.split(' ')).toEqual(expect.arrayContaining(['h-4', 'min-w-4', 'text-micro', 'ring-2', 'ring-bg']))
   })
   it('ikon di kiri label', () => {
     render(<Badge label="Offline" icon={<svg data-testid="i" />} />)
@@ -33,8 +41,8 @@ describe('Badge', () => {
 describe('StatusDot', () => {
   it.each([
     ['success', 'bg-dot-success'],
-    ['error', 'bg-status-down'],
-    ['warning', 'bg-status-warning'],
+    ['error', 'bg-error-dot'],
+    ['warning', 'bg-warning-dot'],
     ['neutral', 'bg-border-strong'],
     ['info', 'bg-cta'],
   ] as const)('variant %s', (variant, cls) => {
@@ -43,6 +51,12 @@ describe('StatusDot', () => {
     expect(d.className).toContain(cls)
     expect(d.className).toContain('rounded-full')
     expect(d.className).toContain('size-2')
+  })
+  it('disconnected (Terputus): cincin putus-putus abu tanpa isi', () => {
+    render(<StatusDot variant="disconnected" label="Terputus" />)
+    const d = screen.getByRole('img', { name: 'Terputus' })
+    expect(d.className.split(' ')).toEqual(expect.arrayContaining(['size-2', 'rounded-full', 'border', 'border-dashed', 'border-border-strong', 'bg-transparent']))
+    expect(d.className).not.toMatch(/\bbg-(?:dot|status)-/)
   })
 })
 
@@ -71,18 +85,26 @@ describe('Kbd', () => {
     render(<Kbd keys="j" />)
     expect(screen.getByRole('img', { name: 'J' }).textContent).toBe('J')
   })
-  it('kombinasi dipecah per cap; Enter = ↵, Esc dinamai Escape', () => {
+  it('kombinasi satu cap (mockup "Ctrl K"); Enter ditulis kata, Esc dinamai Escape', () => {
     const { container, rerender } = render(<Kbd keys="Shift+Enter" />)
     expect(screen.getByRole('img', { name: 'Shift + Enter' })).toBeTruthy()
-    expect(Array.from(container.querySelectorAll('kbd')).map((k) => k.textContent)).toEqual(['Shift', '↵'])
+    expect(Array.from(container.querySelectorAll('kbd')).map((k) => k.textContent)).toEqual(['Shift Enter'])
     rerender(<Kbd keys="Esc" />)
     expect(screen.getByRole('img', { name: 'Escape' })).toBeTruthy()
   })
-  it('mod = Ctrl di non-Apple; "↑↓" tetap satu cap', () => {
+  it('cap 20, radius 4, garis tegas, teks 11', () => {
+    const { container } = render(<Kbd keys="k" />)
+    expect(container.querySelector('kbd')!.className.split(' ')).toEqual(expect.arrayContaining(['h-5', 'min-w-5', 'rounded-chip', 'border-border-emphasized', 'text-micro']))
+  })
+  it('mod = Ctrl di non-Apple, satu cap "Ctrl K"; "↑↓" tetap satu cap', () => {
     const { container, rerender } = render(<Kbd keys="mod+k" />)
-    expect(Array.from(container.querySelectorAll('kbd')).map((k) => k.textContent)).toEqual(['Ctrl', 'K'])
+    expect(Array.from(container.querySelectorAll('kbd')).map((k) => k.textContent)).toEqual(['Ctrl K'])
     rerender(<Kbd keys="↑↓" />)
     expect(container.querySelectorAll('kbd')).toHaveLength(1)
+  })
+  it('tone onInk untuk Tooltip: tinggi 16, tanpa isian', () => {
+    const { container } = render(<Kbd keys="k" tone="onInk" />)
+    expect(container.querySelector('kbd')!.className.split(' ')).toEqual(expect.arrayContaining(['h-4', 'bg-transparent', 'text-on-ink/70']))
   })
 })
 

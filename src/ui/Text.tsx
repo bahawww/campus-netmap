@@ -15,7 +15,7 @@ export function Text({ type = 'body', color = 'primary', weight, hasTabularNumbe
   children?: ReactNode
 }) {
   return (
-    <As className={cn(TYPE[type], color === 'secondary' ? 'text-muted' : 'text-fg', weight === 'semibold' && 'font-title', hasTabularNumbers && 'tabular-nums', className)}>
+    <As className={cn(TYPE[type], color === 'secondary' ? 'text-muted' : 'text-fg', weight === 'semibold' && 'font-title', hasTabularNumbers && 'tabular-nums slashed-zero', className)}>
       {children}
     </As>
   )

@@ -7,7 +7,7 @@ export interface TreeRowProps {
   level: number
   icon?: Icon
   label: string
-  /** meta kanan mono 11 px, mis. "96 m²" */
+  /** meta kanan 12 px angka tabular, mis. "96 m²" */
   meta?: string
   selected?: boolean
   /** undefined = daun; boolean = baris induk */
@@ -25,9 +25,10 @@ export interface TreeRowProps {
   onToggle?: () => void
 }
 
-// Satu baris Lapisan: 30 px, indent 14 px per level. Panah kanan/kiri membuka/menutup, Enter/Spasi memilih.
+// Satu baris Lapisan: 32 px, radius 8, teks 13. Anak (level 2) sejajar ikon induknya. Panah kanan/kiri membuka/menutup, Enter/Spasi memilih.
 export function TreeRow({ level, icon: Ic, label, meta, selected = false, expanded, dim, status, tabIndex = 0, rowKey, actions, onSelect, onToggle }: TreeRowProps) {
   const parent = expanded !== undefined
+  const child = !parent && level > 1 // anak: tanpa ruang chevron, ikon sejajar ikon induk
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(e) }
@@ -43,21 +44,21 @@ export function TreeRow({ level, icon: Ic, label, meta, selected = false, expand
       aria-expanded={parent ? expanded : undefined}
       onClick={onSelect}
       onKeyDown={onKeyDown}
-      style={{ paddingLeft: 8 + (level - 1) * 14 }}
+      style={{ paddingLeft: child ? 8 + (level - 1) * 24 : 8 }}
       className={cn(
-        'group/row flex h-7.5 coarse:h-11 cursor-pointer items-center gap-2 rounded-ctl pr-2 text-body',
+        'group/row flex h-8 coarse:h-11 cursor-pointer items-center gap-2 rounded-inset pr-2 text-caption',
         'transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
-        selected ? 'bg-surface-accent text-accent font-title' : cn('hover:bg-surface', dim ? 'text-muted' : 'text-fg'),
+        selected ? 'bg-surface-accent text-accent font-title' : cn('hover:bg-surface-2', dim ? 'text-text-tertiary' : 'text-fg'),
       )}
     >
       {parent
-        ? <span aria-hidden onClick={(e) => { e.stopPropagation(); onToggle?.() }} className="grid w-4 h-4 shrink-0 place-items-center coarse:w-11 coarse:h-11"><ChevronRight className={cn('w-4 h-4 shrink-0 text-muted transition-transform duration-fast motion-reduce:transition-none', expanded && 'rotate-90')} /></span>
-        : <span aria-hidden className="w-4 h-4 shrink-0" />}
-      {Ic && <Ic aria-hidden className={cn('w-4 h-4 shrink-0', selected ? 'text-accent' : 'text-muted')} />}
+        ? <span aria-hidden onClick={(e) => { e.stopPropagation(); onToggle?.() }} className="grid w-4 h-4 shrink-0 place-items-center coarse:w-11 coarse:h-11"><ChevronRight className={cn('w-4 h-4 shrink-0 text-text-tertiary transition-transform duration-fast motion-reduce:transition-none', expanded && 'rotate-90')} /></span>
+        : !child && <span aria-hidden className="w-4 h-4 shrink-0" />}
+      {Ic && <Ic aria-hidden className={cn('w-4 h-4 shrink-0', selected ? 'text-accent' : 'text-text-tertiary')} />}
       <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
       {status}
-      {actions && <span onClick={(e) => e.stopPropagation()} className="hidden shrink-0 items-center gap-0.5 text-muted coarse:flex group-hover/row:flex group-focus-within/row:flex">{actions}</span>}
-      {meta && <span className={cn('shrink-0 font-mono tabular-nums text-muted text-micro', !!actions && 'coarse:hidden group-hover/row:hidden group-focus-within/row:hidden')}>{meta}</span>}
+      {actions && <span onClick={(e) => e.stopPropagation()} className={cn('shrink-0 items-center gap-0.5', selected ? 'flex text-accent' : 'hidden text-text-tertiary coarse:flex group-hover/row:flex group-focus-within/row:flex')}>{actions}</span>}
+      {meta && <span className={cn('shrink-0 tabular-nums slashed-zero text-text-tertiary text-hint', !!actions && (selected ? 'hidden' : 'coarse:hidden group-hover/row:hidden group-focus-within/row:hidden'))}>{meta}</span>}
     </div>
   )
 }

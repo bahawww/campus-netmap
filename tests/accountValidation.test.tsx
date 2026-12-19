@@ -74,6 +74,9 @@ describe('Access: validasi tambah pengguna sebelum optimistic', () => {
     const fetchMock = jest.fn()
     stubGlobal('fetch', fetchMock)
     render(<AddUser onDone={jest.fn()} onCancel={jest.fn()} refresh={jest.fn()} />)
+    // Sandi sementara terisi acak saat form dibuka; dikosongkan supaya error wajib-isi teruji
+    expect((screen.getByLabelText('Kata sandi sementara') as HTMLInputElement).value.length).toBeGreaterThanOrEqual(8)
+    fill('Kata sandi sementara', '')
     fireEvent.submit(screen.getByRole('button', { name: 'Tambah pengguna' }).closest('form')!)
     expect(fetchMock).not.toHaveBeenCalled()
     expect(screen.getByText('Nama tampil wajib diisi.')).toBeTruthy()
@@ -87,7 +90,7 @@ describe('Access: validasi tambah pengguna sebelum optimistic', () => {
     render(<AddUser onDone={jest.fn()} onCancel={jest.fn()} refresh={jest.fn()} />)
     fill('Nama tampil', 'Rina Prasetyo')
     fill('Username', 'r')
-    fill('Kata sandi awal', 'sandi-awal-ok')
+    fill('Kata sandi sementara', 'sandi-awal-ok')
     fireEvent.submit(screen.getByRole('button', { name: 'Tambah pengguna' }).closest('form')!)
     expect(fetchMock).not.toHaveBeenCalled()
     const u = screen.getByLabelText('Username') as HTMLInputElement

@@ -27,7 +27,7 @@ export default function StampsSection({ ctx }: { ctx: EditorCtx }) {
         type="button"
         aria-pressed={armed === s.id}
         title={armed === s.id ? 'Klik lagi: taruh di tengah tampilan · G: taruh di kursor' : 'Pilih stamp'}
-        className={cn('text-body cursor-pointer rounded-ctl px-3 py-2 transition-colors duration-fast ease-out min-w-0 flex-1 text-left coarse:min-h-11', armed === s.id ? 'bg-surface-accent text-accent ring-1 ring-accent/30' : 'text-fg hover:bg-surface')}
+        className={cn('text-body cursor-pointer rounded-ctl px-3 py-2 transition-colors duration-fast ease-out min-w-0 flex-1 text-left coarse:min-h-11', armed === s.id ? 'bg-surface-accent text-accent ring-1 ring-accent/30' : 'text-fg hover:bg-surface-2')}
         onClick={() => (armed === s.id ? placeArmedAt(view.center) : arm(s.id))}
       >
         <span className="block truncate font-title">{s.name}</span>
@@ -41,7 +41,7 @@ export default function StampsSection({ ctx }: { ctx: EditorCtx }) {
   )
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-caption leading-relaxed text-muted">Klik untuk memilih, klik lagi untuk menaruh di tengah tampilan. <kbd className="text-micro rounded-chip border border-border bg-surface px-2 py-px font-mono whitespace-nowrap text-fg">G</kbd> menaruh di posisi kursor.</p>
+      <p className="text-caption leading-relaxed text-muted">Klik untuk memilih, klik lagi untuk menaruh di tengah tampilan. <kbd className="text-hint rounded-chip border border-border bg-surface px-2 py-px whitespace-nowrap text-fg">G</kbd> menaruh di posisi kursor.</p>
       <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">{[...BUILTIN_STAMPS, ...custom].map(card)}</ul>
       {armed && <Button className="coarse:min-h-11" label="Lepas stamp" variant="ghost" size="sm" width="100%" onClick={() => arm(null)} />}
       {canSave && (

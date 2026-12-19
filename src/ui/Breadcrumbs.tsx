@@ -1,8 +1,10 @@
 import { Children, cloneElement, isValidElement, type MouseEvent, type ReactElement, type ReactNode } from 'react'
+import { ChevronRight } from '../icons'
 import { cn } from './cn'
 import { FOCUS } from './control'
 
-// Breadcrumbs/BreadcrumbItem: jejak navigasi. Pemisah dipasang sebelum tiap item kecuali yang pertama.
+// Breadcrumbs/BreadcrumbItem: jejak navigasi datar tanpa kapsul (teks 15/22 selaras kepala sidebar); induk sekunder,
+// bagian aktif medium; pemisah chevron tersier. Pemisah dipasang sebelum tiap item kecuali yang pertama.
 type ItemProps = {
   href?: string
   isCurrent?: boolean
@@ -15,18 +17,20 @@ type ItemProps = {
 
 export function BreadcrumbItem({ href, isCurrent, onClick, children, separator, isFirst }: ItemProps) {
   return (
-    <li className="flex items-center gap-1 type-body text-muted">
-      {!isFirst && <span aria-hidden="true" className="flex items-center py-1">{separator}</span>}
-      {isCurrent && !href ? (
-        <span aria-current="page" className="flex items-center gap-1 font-title text-fg">{children}</span>
+    <li className={cn('flex min-w-0 items-center gap-1.5 text-muted', isCurrent ? 'shrink' : 'shrink-0')}>
+      {!isFirst && <span aria-hidden="true" className="flex shrink-0 items-center text-text-tertiary">{separator}</span>}
+      {!href ? (
+        <span aria-current={isCurrent ? 'page' : undefined} className={cn('min-w-0 truncate', isCurrent ? 'font-title text-fg phone:max-w-24' : 'text-muted')}>{children}</span>
       ) : (
-        <a href={href} onClick={onClick} aria-current={isCurrent ? 'page' : undefined} className={cn('flex items-center gap-1 rounded-chip py-1 text-muted no-underline', FOCUS)}>{children}</a>
+        <a href={href} onClick={onClick} aria-current={isCurrent ? 'page' : undefined} className={cn('flex min-w-0 items-center gap-1 rounded-chip no-underline hover:text-fg', isCurrent ? 'truncate font-title text-fg phone:max-w-24' : 'text-muted', FOCUS)}>{children}</a>
       )}
     </li>
   )
 }
 
-export function Breadcrumbs({ label, separator = '/', className, children }: {
+const CHEVRON = <ChevronRight aria-hidden="true" width={16} height={16} className="shrink-0" />
+
+export function Breadcrumbs({ label, separator = CHEVRON, className, children }: {
   label: string
   separator?: ReactNode
   className?: string
@@ -34,8 +38,8 @@ export function Breadcrumbs({ label, separator = '/', className, children }: {
 }) {
   const items = Children.toArray(children).filter(isValidElement) as ReactElement<ItemProps>[]
   return (
-    <nav aria-label={label} className={className}>
-      <ol className="m-0 flex list-none items-center gap-1 p-0">
+    <nav aria-label={label} className={cn('min-w-0', className)}>
+      <ol className="m-0 inline-flex max-w-full list-none items-center gap-1.5 p-0 text-body-lg">
         {items.map((el, i) => cloneElement(el, { separator, isFirst: i === 0 }))}
       </ol>
     </nav>

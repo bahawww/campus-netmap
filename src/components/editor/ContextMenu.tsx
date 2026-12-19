@@ -18,6 +18,7 @@ import { pickableHit } from '../../editorLayers'
 import { useMapStore } from '../../store'
 import { open as openRing, type Pt } from '../../geo'
 import { getTwinPicker } from '../twin3dEdit'
+import { useEditorMap } from './editorHost'
 
 const HIT = ['devices-hit', 'devices', 'doors-hit', 'links-hit', 'rooms-fill'] // urutan sama dengan klik biasa di MapView
 const Blank: Icon = (p) => <svg {...p} /> // jaga kolom ikon untuk aksi tanpa ikon supaya label sejajar
@@ -30,6 +31,15 @@ export default function ContextMenu({ mapRef }: { mapRef: RefObject<MapRef | nul
   const [at, setAt] = useState<{ x: number; y: number; key?: boolean } | null>(null)
   const [kind, setKind] = useState<MenuKind>('empty')
   const close = useCallback(() => { setAt(null); mapRef.current?.getMap().getCanvas().focus() }, [mapRef])
+
+  // Terbitkan instans peta untuk kontrol zoom bilah bawah editor; ref terisi setelah peta siap, jadi coba tiap frame
+  useEffect(() => {
+    if (!editing) return
+    let raf = 0
+    const tick = () => { const m = mapRef.current?.getMap(); if (m) useEditorMap.setState({ map: m }); else raf = requestAnimationFrame(tick) }
+    tick()
+    return () => { cancelAnimationFrame(raf); useEditorMap.setState({ map: null }) }
+  }, [editing, mapRef])
 
   useEffect(() => {
     if (!editing) return
@@ -215,7 +225,7 @@ function List({ items, label, initial, header, style, openId, onRun, onSub, onHo
     else if (items[idx] && (e.key === 'Enter' || e.key === ' ' || (e.key === 'ArrowRight' && items[idx]!.items))) { e.preventDefault(); run(items[idx]!, true) }
   }
   return (
-    <div ref={ref} role="menu" aria-label={label} tabIndex={-1} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} className="enter fixed z-50 w-max min-w-60 overflow-y-auto overscroll-contain rounded-card border border-border bg-bg p-1 shadow-float outline-none" style={{ maxHeight: 'calc(100dvh - 8px)', maxWidth: 'calc(100vw - 8px)', ...style }}>
+    <div ref={ref} role="menu" aria-label={label} tabIndex={-1} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} className="enter fixed z-50 w-max min-w-60 overflow-y-auto overscroll-contain rounded-card border border-border bg-surface p-1 shadow-2 outline-none" style={{ maxHeight: 'calc(100dvh - 8px)', maxWidth: 'calc(100vw - 8px)', ...style }}>
       {header}
       {items.map((a, i) => (
         // pointermove bergerak, bukan mouseenter: menu dari keyboard bisa muncul di bawah kursor diam dan mencuri fokus baris

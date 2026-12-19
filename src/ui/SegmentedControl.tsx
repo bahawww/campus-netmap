@@ -3,11 +3,15 @@ import * as TG from '@radix-ui/react-toggle-group'
 import { cn } from './cn'
 import { FOCUS, HEIGHT, type ControlSize } from './control'
 
-type Ctx = { size: ControlSize; fill: boolean }
-const SegCtx = createContext<Ctx>({ size: 'sm', fill: false })
+type Ctx = { size: ControlSize; fill: boolean; groupDisabled: boolean }
+const SegCtx = createContext<Ctx>({ size: 'sm', fill: false, groupDisabled: false })
 
-// Item = tinggi akar - 4 (padding 2 + 2); 44 px sentuh: akar 44, item 40.
-const ITEM: Record<ControlSize, string> = { md: 'h-7 coarse:h-10 px-3 text-secondary max-lg:coarse:text-touch', sm: 'h-6 coarse:h-10 px-2 text-hint max-lg:coarse:text-secondary' }
+// Wadah abu padding 4, segmen = tinggi wadah - 8: sm 32/24, md 40/32, lg 48/40. Layar sentuh: wadah 44, segmen 36.
+const ITEM: Record<ControlSize, string> = {
+  sm: 'h-6 coarse:h-9 px-3 text-caption',
+  md: 'h-8 coarse:h-9 px-4 text-body',
+  lg: 'h-10 px-5 text-body',
+}
 
 export function SegmentedControl({ label, size, value, onChange, layout = 'hug', isDisabled, className, children }: {
   /** aria-label grup. */
@@ -21,7 +25,7 @@ export function SegmentedControl({ label, size, value, onChange, layout = 'hug',
   children: ReactNode
 }) {
   return (
-    <SegCtx.Provider value={{ size, fill: layout === 'fill' }}>
+    <SegCtx.Provider value={{ size, fill: layout === 'fill', groupDisabled: !!isDisabled }}>
       <TG.Root
         type="single"
         aria-label={label}
@@ -30,7 +34,7 @@ export function SegmentedControl({ label, size, value, onChange, layout = 'hug',
         onValueChange={(v) => { if (v) onChange(v) }}
         disabled={isDisabled}
         data-size={size}
-        className={cn('items-center gap-0.5 rounded-pill bg-fill-ctl p-0.5', HEIGHT[size], layout === 'fill' ? 'flex w-full' : 'inline-flex', isDisabled && 'opacity-50', className)}
+        className={cn('items-center rounded-pill bg-background-muted p-1', HEIGHT[size], layout === 'fill' ? 'flex w-full' : 'inline-flex', isDisabled && 'opacity-40', className)}
       >
         {children}
       </TG.Root>
@@ -38,30 +42,35 @@ export function SegmentedControl({ label, size, value, onChange, layout = 'hug',
   )
 }
 
-export function SegmentedControlItem({ value, label, icon, isLabelHidden, isDisabled, ...aria }: {
+export function SegmentedControlItem({ value, label, icon, count, isLabelHidden, isDisabled, ...aria }: {
   value: string
   label: string
   icon?: ReactNode
+  /** Hitungan 400 di kanan label (mockup Alarm "Aktif 5 · Riwayat 31"): tersier, di segmen terpilih on-ink 60%. */
+  count?: number | string
   isLabelHidden?: boolean
   isDisabled?: boolean
   'aria-label'?: string
 }) {
-  const { size, fill } = useContext(SegCtx)
+  const { size, fill, groupDisabled } = useContext(SegCtx)
   return (
     <TG.Item
       value={value}
       disabled={isDisabled}
       aria-label={aria['aria-label'] ?? (isLabelHidden ? label : undefined)}
       className={cn(
-        'inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-pill font-ctl whitespace-nowrap text-seg-fg select-none',
-        'ctl-motion aria-checked:bg-seg-thumb aria-checked:font-title aria-checked:text-fg disabled:cursor-default disabled:text-disabled aria-checked:disabled:text-disabled',
+        'group inline-flex min-w-0 cursor-pointer items-center justify-center gap-2 rounded-pill font-ctl whitespace-nowrap text-muted select-none',
+        'ctl-motion hover:not-disabled:text-fg aria-checked:bg-ink aria-checked:text-on-ink hover:not-disabled:aria-checked:text-on-ink disabled:cursor-not-allowed',
         ITEM[size],
         fill && 'grow',
+        // Grup nonaktif sudah pudar 40% di wadah; segmen nonaktif sendiri pudar 40%.
+        !groupDisabled && 'disabled:opacity-40',
         FOCUS,
       )}
     >
-      {icon && <span className={cn('inline-flex shrink-0 items-center justify-center', size === 'sm' ? 'size-3.5' : 'size-4')}>{icon}</span>}
+      {icon && <span className="inline-flex size-4 shrink-0 items-center justify-center">{icon}</span>}
       {!isLabelHidden && <span className="truncate">{label}</span>}
+      {count !== undefined && !isLabelHidden && <span className="shrink-0 font-body text-text-tertiary tabular-nums slashed-zero group-aria-checked:text-on-ink/60">{count}</span>}
     </TG.Item>
   )
 }

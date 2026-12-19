@@ -29,10 +29,12 @@ describe('Table', () => {
     cells.forEach((c) => expect(c.className).not.toContain('border-b'))
     container.querySelectorAll('tbody tr:first-child td').forEach((c) => expect(c.className).toContain('border-b'))
   })
-  it('density bawaan = padding 12/8; idKey fungsi', () => {
-    render(<Table data={ROWS} idKey={(r) => `k${r.id}`} columns={COLS} />)
-    expect(screen.getByRole('columnheader', { name: 'Nama' }).className).toContain('px-3')
-    expect(screen.getByRole('columnheader', { name: 'Nama' }).className).toContain('py-2')
+  it('density bawaan = kepala 40, baris 52, padding 16 (kolom pertama 24), angka tabular; idKey fungsi', () => {
+    const { container } = render(<Table data={ROWS} idKey={(r) => `k${r.id}`} columns={COLS} />)
+    const th = screen.getByRole('columnheader', { name: 'Nama' }).className
+    for (const k of ['h-10', 'px-4', 'first:pl-6', 'text-hint', 'text-text-tertiary']) expect(th).toContain(k)
+    expect(container.querySelector('td')!.className).toContain('h-13')
+    expect(container.querySelector('table')!.className).toContain('tabular-nums slashed-zero')
   })
   it('emptyState menggantikan baris saat data kosong', () => {
     render(<Table data={[] as Row[]} idKey="id" columns={COLS} emptyState={<EmptyState isCompact title="Kosong" />} />)
@@ -88,6 +90,13 @@ describe('Table', () => {
       const b = screen.getByRole('button', { name: /Nama/ })
       expect(b.tagName).toBe('BUTTON')
       expect(b.getAttribute('type')).toBe('button')
+    })
+    it('kolom tidak aktif: petunjuk urut hanya saat disorot/fokus', () => {
+      run([{ sortKey: 'n', direction: 'descending' }])
+      const icon = (name: RegExp) => screen.getByRole('button', { name }).querySelector('svg')!.parentElement!.className
+      expect(icon(/Nama/)).toContain('hidden')
+      expect(icon(/Nama/)).toContain('group-hover:flex')
+      expect(icon(/Jumlah/)).not.toContain('hidden')
     })
     it('tanpa plugin atau tanpa sortable: header polos', () => {
       render(<Table data={ROWS} idKey="id" columns={COLS} />)
@@ -166,6 +175,20 @@ describe('TabList', () => {
     expect(ind(tab)).toContain('opacity-100')
     expect(ind(screen.getByRole('tab', { name: 'Riwayat' }))).not.toContain('opacity-100')
     expect(ind(tab)).toContain('bg-tab-fill')
+  })
+  it('rupa contained dan underline; count dan ikon', () => {
+    const { rerender } = render(<TabList value="a" onChange={() => {}} variant="contained" aria-label="Akses"><Tab value="a" label="Pengguna" count={7} icon={<svg data-testid="ti" />} /><Tab value="b" label="Peran" /></TabList>)
+    expect(screen.getByRole('tablist').className).toContain('bg-background-muted')
+    const ind = (el: HTMLElement) => el.querySelector('span[aria-hidden="true"]')!.className
+    expect(ind(screen.getByRole('tab', { name: /Pengguna/ }))).toContain('bg-surface')
+    expect(screen.getByText('7').className).toContain('text-text-tertiary')
+    expect(screen.getByTestId('ti')).toBeTruthy()
+    rerender(<TabList value="a" onChange={() => {}} variant="underline" aria-label="Notif"><Tab value="a" label="Semua" /><Tab value="b" label="Alarm" /></TabList>)
+    expect(ind(screen.getByRole('tab', { name: 'Semua' }))).toContain('bg-ink')
+  })
+  it('tab pill tanpa garis (mockup tab detail perangkat)', () => {
+    render(<Tabs />)
+    expect(screen.getByRole('tab', { name: 'Riwayat' }).className).not.toMatch(/\bborder\b/)
   })
   it('Tab di luar TabList melempar', () => {
     const e = console.error
@@ -250,10 +273,20 @@ describe('Text, Heading, Card', () => {
     expect(screen.getByRole('heading', { level: 1 }).className).toContain('text-page')
     expect(screen.getByRole('heading', { level: 2 }).className).toContain('type-heading-detail')
   })
-  it('Card: padding 4 = p-4, garis rambut inset, sudut 18', () => {
+  it('Card: padding 4 = p-4, garis hairline, sudut 16, tanpa bayangan', () => {
     const { container } = render(<Card padding={4}>isi</Card>)
     const c = (container.firstElementChild as HTMLElement).className
-    for (const k of ['p-4', 'rounded-card', 'bg-surface', 'inset-ring-hairline']) expect(c).toContain(k)
+    for (const k of ['p-4', 'rounded-card', 'bg-surface', 'border-hairline']) expect(c).toContain(k)
+    expect(c).not.toContain('shadow')
+  })
+  it('Card: kepala judul + sub + aksi, kaki 44 bergaris atas', () => {
+    const { container } = render(<Card padding={0} title="Perangkat" description="12 aktif" action={<button>Lihat</button>} footer="Diperbarui">isi</Card>)
+    expect(screen.getByText('Perangkat').className).toContain('text-title')
+    expect(screen.getByText('12 aktif').className).toContain('text-caption')
+    expect(screen.getByRole('button', { name: 'Lihat' })).toBeTruthy()
+    const foot = screen.getByText('Diperbarui')
+    for (const k of ['min-h-11', 'border-t']) expect(foot.className).toContain(k)
+    expect(container.textContent).toContain('isi')
   })
 })
 
@@ -292,14 +325,16 @@ describe('MetadataList, List, Breadcrumbs', () => {
 })
 
 describe('EmptyState: ukuran normal dan ringkas', () => {
-  it('normal: padding 32/24 jarak 16, judul 17/24; ringkas: 16, jarak 8, judul 14/20 dan deskripsi 12/20', () => {
-    const { container, rerender } = render(<EmptyState title="T" description="D" actions={<i />} />)
+  it('normal: tinggi min 280, padding 48/32, ikon dalam lingkaran 48, judul 16/24, deskripsi 13/20; ringkas: 16, jarak 8, judul 14/20 dan deskripsi 12/16', () => {
+    const { container, rerender } = render(<EmptyState icon={<svg />} title="T" description="D" actions={<i />} />)
     const root = () => container.firstElementChild as HTMLElement
-    for (const k of ['gap-4', 'px-6', 'py-8']) expect(root().className).toContain(k)
-    expect(screen.getByText('T').className).toContain('type-large')
+    for (const k of ['min-h-70', 'px-8', 'py-12']) expect(root().className).toContain(k)
+    for (const k of ['size-12', 'rounded-full', 'bg-background-muted']) expect(container.querySelector('svg')!.parentElement!.className).toContain(k)
+    expect(screen.getByText('T').className).toContain('text-title')
+    expect(screen.getByText('D').className).toContain('text-caption')
     rerender(<EmptyState title="T" description="D" isCompact />)
     for (const k of ['gap-2', 'p-4']) expect(root().className).toContain(k)
-    expect(screen.getByText('T').className).toContain('type-body')
-    expect(screen.getByText('D').className).toContain('type-supporting')
+    expect(screen.getByText('T').className).toContain('text-body')
+    expect(screen.getByText('D').className).toContain('text-hint')
   })
 })

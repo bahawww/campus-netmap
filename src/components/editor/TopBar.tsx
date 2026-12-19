@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
-import { Button, IconButton, Selector, DropdownMenu, Popover, ToggleButton } from '../../ui'
+import { useEffect, useState } from 'react'
+import { Button, IconButton, Selector, Popover } from '../../ui'
 import { follow, redo, undo, undoAll, useUndo } from '../../collab'
 import { useDataStore } from '../../dataStore'
 import { useMapStore } from '../../store'
-import { useAddFloor } from '../../addFloorActions'
 import { useIssues } from '../../checks'
 import { editorActions } from '../../editorActions'
+import { time } from '../../format'
 import CheckTab from './CheckTab'
-import { Check, Database, Eye, MoreVertical, Plus, Redo2, RefreshCw, RotateCcw, Search, TriangleAlert, Undo2, WifiOff } from '../../icons'
+import { ArrowLeft, Building2, Cable, Check, CheckCircle2, ChevronDown, CircleAlert, Eye, History, ListChecks, Redo2, RefreshCw, SlidersHorizontal, Undo2, Wifi, WifiOff, Zap, type Icon } from '../../icons'
 import { textOn } from '../../textOn'
 import { ConfirmAction } from '../ConfirmAction'
 import type { EditorCtx } from './ctx'
@@ -15,10 +15,7 @@ import { cn } from '../../ui/cn'
 
 const NO_BUILDINGS: { id: string; name: string; floors: { level: number; name: string }[] }[] = []
 
-// Ctrl+K dibaca Shell di window: cukup kirim kejadian yang sama supaya palette yang sudah ada terbuka
-const openPalette = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))
-
-// Gedung + lantai aktif; bila `compact` (ponsel) hanya pemilih gedung·lantai tanpa cari/tambah
+// Gedung + lantai aktif dalam satu pemilih. Desktop: pil bergaris dengan ikon gedung. Ponsel (`compact`): judul bilah 16/500.
 function BuildingFloor({ compact }: { compact?: boolean }) {
   const buildings = useDataStore((s) => s.data?.buildings) ?? NO_BUILDINGS
   const buildingId = useMapStore((s) => s.buildingId)
@@ -26,64 +23,63 @@ function BuildingFloor({ compact }: { compact?: boolean }) {
   const setBuilding = useMapStore((s) => s.setBuilding)
   const setLevel = useMapStore((s) => s.setLevel)
   const b = buildings.find((x) => x.id === buildingId)
-  if (compact) {
-    return (
-      <div className="flex min-h-11 min-w-0 items-center">
-        <Selector
-          label="Gedung dan lantai"
-          isLabelHidden
-          variant="ghost"
-          size="md"
-          value={`${buildingId}|${level}`}
-          onChange={(v) => { const [bid, l] = v.split('|'); if (bid !== buildingId) setBuilding(bid); setLevel(Number(l)) }}
-          options={buildings.flatMap((x) => x.floors.map((f) => ({ value: `${x.id}|${f.level}`, label: `${x.name} · ${f.name.trim()}` })))}
-          renderValue={() => <span className="truncate">{b?.name} · L{level + 1}</span>}
-          hasSearch
-          searchPlaceholder="Cari gedung atau lantai…"
-          emptySearchText="Tidak ditemukan"
-        />
-      </div>
-    )
-  }
-  // Lantai dipilih lewat rail FloorSwitcher di tepi kanan peta (sama dengan mode lihat)
+  const floorName = b?.floors.find((f) => f.level === level)?.name.trim() || `Lantai ${level + 1}`
   return (
-    <>
-      <div className="min-w-0 flex-1">
-        <Selector
-          label="Gedung"
-          isLabelHidden
-          variant="ghost"
-          size="sm"
-          value={buildingId ?? ''}
-          onChange={(v) => setBuilding(v)}
-          options={buildings.map((x) => ({ value: x.id, label: x.name }))}
-          hasSearch
-          searchPlaceholder="Cari gedung…"
-          emptySearchText="Gedung tidak ditemukan"
-        />
-      </div>
-      <IconButton label="Tambah lantai" tooltip="Tambah lantai" variant="ghost" size="sm" icon={<Plus aria-hidden="true" size={16} className="shrink-0" />} onClick={() => useAddFloor.getState().open()} />
-    </>
-  )
-}
-
-// Atas kiri (264 px): di mana saya = gedung, tambah lantai, cari aksi
-export function TopLeft() {
-  return (
-    <div className={cn('nm-map-float', 'pointer-events-auto flex h-13 items-center gap-1 p-2')}>
-      <BuildingFloor />
-      <IconButton label="Cari aksi" tooltip="Cari aksi (Ctrl+K)" variant="ghost" size="sm" icon={<Search aria-hidden="true" size={16} className="shrink-0" />} onClick={openPalette} />
+    <div className={cn('flex min-w-0', compact ? '-ml-3 flex-1' : 'shrink')}>
+      <Selector
+        label="Gedung dan lantai"
+        isLabelHidden
+        variant={compact ? 'ghost' : 'input'}
+        size="sm"
+        value={`${buildingId}|${level}`}
+        onChange={(v) => { const [bid, l] = v.split('|'); if (bid !== buildingId) setBuilding(bid); setLevel(Number(l)) }}
+        options={buildings.flatMap((x) => x.floors.map((f) => ({ value: `${x.id}|${f.level}`, label: `${x.name} · ${f.name.trim()}` })))}
+        renderValue={() => compact
+          ? <span className="truncate text-title font-title">{b?.name} · {floorName}</span>
+          : (
+            <span className="flex min-w-0 items-center gap-2">
+              <Building2 aria-hidden="true" size={14} className="shrink-0 text-text-tertiary" />
+              <span className="truncate font-title">{b?.name} · {floorName}</span>
+            </span>
+          )}
+        hasSearch
+        searchPlaceholder="Cari gedung atau lantai…"
+        emptySearchText="Tidak ditemukan"
+      />
     </div>
   )
 }
 
+// Status simpan tiga keadaan. Edit dikirim langsung ke server saat tersambung, jadi waktu perubahan terakhir saat online = waktu tersimpan.
 function useSyncState(ctx: EditorCtx) {
-  const { sync, synced } = ctx
+  const { sync, synced, data } = ctx
+  const online = sync === 'online' && synced
+  const [at, setAt] = useState<number | null>(null)
+  // Dijadwalkan sesudah render (bukan setState sinkron di efek)
+  useEffect(() => {
+    if (!online) return
+    const t = setTimeout(() => setAt(Date.now()))
+    return () => clearTimeout(t)
+  }, [online, data])
   return sync === 'offline'
-    ? { label: 'Offline', tone: 'text-error', dot: 'bg-error', Icon: WifiOff, spin: false, title: 'Offline: perubahan tersimpan di browser dan dikirim saat tersambung lagi' }
-    : sync === 'online' && synced
-      ? { label: 'Tersimpan', tone: 'text-success', dot: 'bg-success', Icon: Check, spin: false, title: 'Perubahan langsung dikirim ke semua orang yang membuka peta ini dan disimpan otomatis di server' }
-      : { label: 'Menyambung', tone: 'text-muted', dot: 'bg-muted animate-pulse motion-reduce:animate-none', Icon: RefreshCw, spin: true, title: 'Menyambung dan menyinkronkan ke server…' }
+    ? { label: 'Offline', text: 'Offline', tone: 'text-error', Icon: WifiOff, spin: false, title: 'Offline: perubahan tersimpan di browser dan dikirim saat tersambung lagi' }
+    : online
+      ? { label: 'Tersimpan', text: at ? `Tersimpan ${time(at)}` : 'Tersimpan', tone: 'text-success', Icon: CheckCircle2, spin: false, title: 'Perubahan langsung dikirim ke semua orang yang membuka peta ini dan disimpan otomatis di server' }
+      : { label: 'Menyambung', text: 'Menyambung…', tone: 'text-text-tertiary', Icon: RefreshCw, spin: true, title: 'Menyambung dan menyinkronkan ke server…' }
+}
+
+// Baris status simpan: ikon berwarna status, teks abu 13 px (merah bila offline)
+// `compact` (subjudul ponsel, mockup edit-light-390): tanpa ikon saat tersimpan, huruf kecil sesudah "Draf ·"
+function SyncLine({ ctx, className, compact, lower }: { ctx: EditorCtx; className?: string; compact?: boolean; lower?: boolean }) {
+  const st = useSyncState(ctx)
+  const plain = compact && st.label === 'Tersimpan'
+  const text = lower ? st.text.charAt(0).toLowerCase() + st.text.slice(1) : st.text
+  return (
+    <span role="status" aria-label={st.label} title={st.title} className={cn('flex min-w-0 items-center gap-2 whitespace-nowrap tabular-nums slashed-zero', st.label === 'Offline' ? 'text-error' : 'text-muted', className)}>
+      {!plain && <st.Icon aria-hidden="true" size={compact ? 14 : 16} className={cn('shrink-0', st.tone, st.spin && 'animate-spin motion-reduce:animate-none')} />}
+      <span className="truncate">{text}</span>
+    </span>
+  )
 }
 
 // Avatar kolaborator: klik = tonton (kamera mengikuti), klik lagi = berhenti
@@ -91,7 +87,7 @@ function Peers({ ctx }: { ctx: EditorCtx }) {
   const { peers, following } = ctx
   if (!peers.length) return null
   return (
-    <div className="flex items-center" role="group" aria-label="Kolaborator">
+    <div className="flex items-center pr-2" role="group" aria-label="Kolaborator">
       {peers.map((p) => (
         // native: avatar kolaborator = sakelar bulat berwarna pengguna, bukan tombol aksi
         <button
@@ -101,134 +97,183 @@ function Peers({ ctx }: { ctx: EditorCtx }) {
           aria-label={following === p.id ? `Berhenti menonton ${p.user.name}` : `Tonton ${p.user.name}`}
           title={following === p.id ? 'Berhenti menonton' : `Tonton ${p.user.name}: kamera mengikuti dia`}
           onClick={() => follow(following === p.id ? null : p.id)}
-          className={cn('relative grid shrink-0 cursor-pointer place-items-center rounded-pill w-7 h-7 coarse:w-11 coarse:h-11 not-last:-me-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent text-micro font-title', !(following === p.id) && 'ring-2 ring-bg', following === p.id && 'ring-2 ring-accent')}
+          className={cn('relative grid shrink-0 cursor-pointer place-items-center rounded-pill w-8 h-8 coarse:w-11 coarse:h-11 not-last:-me-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent text-hint font-title', following === p.id ? 'ring-2 ring-accent' : 'ring-2 ring-surface')}
           style={{ background: p.user.color, color: textOn(p.user.color) }}
         >
-          {following === p.id ? <Eye aria-hidden="true" size={14} /> : (p.user.name.trim()[0] ?? '?').toUpperCase()}
+          {following === p.id ? <Eye aria-hidden="true" size={14} className="shrink-0" /> : (p.user.name.trim()[0] ?? '?').toUpperCase()}
         </button>
       ))}
     </div>
   )
 }
 
-// Menu ⋮: Urungkan semua (konfirmasi sebaris di bawah bilah) dan Data & riwayat (panel kanan)
-function SessionMenu({ ctx, onConfirm, mobile }: { ctx: EditorCtx; onConfirm: (open: boolean) => void; mobile?: boolean }) {
-  const { past, setShowData, ed } = ctx
-  const [open, setOpen] = useState(false)
-  const wrap = useRef<HTMLDivElement>(null)
-  const btn = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => { if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false) }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); btn.current?.focus() } }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
-  }, [open])
-  const big = mobile ? 'h-11 w-11' : undefined
+// Baris menu dua tingkat (judul 13/500, keterangan 12 abu) untuk popover Otomatis
+function AutoItem({ icon: Ic, label, hint, disabled, onClick }: { icon: Icon; label: string; hint: string; disabled?: boolean; onClick: () => void }) {
   return (
-    <div ref={wrap} className="relative">
-      <IconButton ref={btn} label="Opsi sesi edit" tooltip={mobile ? undefined : 'Opsi sesi edit'} variant="ghost" size="sm" className={big} aria-haspopup="menu" aria-expanded={open} icon={<MoreVertical aria-hidden="true" size={16} className="shrink-0" />} onClick={() => setOpen((v) => !v)} />
-      {open && (
-        <div role="menu" aria-label="Opsi sesi edit" style={mobile ? { maxWidth: 'calc(100vw - 24px)' } : undefined} className="enter absolute top-full right-0 z-30 mt-2 w-56 rounded-tile p-1 border-border border bg-bg shadow-float">
-          {/* native: butir menu role=menuitem pada menu kustom */}
-          <button type="button" role="menuitem" className={cn('text-body flex w-full cursor-pointer items-center gap-3 rounded-ctl p-2 text-left transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-accent coarse:min-h-11 hover:bg-surface', mobile && 'min-h-11')} onClick={() => { setOpen(false); ed.setHelp(false); setShowData(true) }}>
-            <Database aria-hidden="true" size={16} className="shrink-0 text-muted" />Data &amp; riwayat
-          </button>
-          <button type="button" role="menuitem" disabled={!past} className={cn('text-body flex w-full cursor-pointer items-center gap-3 rounded-ctl p-2 text-left transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-45 focus-visible:outline-2 focus-visible:outline-accent coarse:min-h-11 text-error hover:bg-surface-error', mobile && 'min-h-11')} title={past ? 'Kembalikan seluruh edit sesi ini; edit kolaborator tetap' : 'Belum ada perubahan di sesi ini'} onClick={() => { setOpen(false); onConfirm(true) }}>
-            <RotateCcw aria-hidden="true" size={16} className="shrink-0" />Urungkan semua
-          </button>
+    // native: baris menu dua baris (judul + keterangan); DropdownMenu hanya punya label satu baris
+    <button type="button" role="menuitem" disabled={disabled} onClick={onClick} className="flex w-full cursor-pointer items-center gap-3 rounded-ctl px-3 py-2 text-left transition-colors duration-fast ease-out enabled:hover:bg-surface-2 disabled:cursor-default disabled:opacity-40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent coarse:min-h-11">
+      <Ic aria-hidden="true" className="w-4 h-4 shrink-0 text-muted" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-caption font-title text-fg">{label}</span>
+        <span className="block truncate text-hint text-muted">{hint}</span>
+      </span>
+    </button>
+  )
+}
+
+// Chip masalah denah: popover Periksa denah. Tint peringatan bila ada masalah.
+export function IssueChip({ ctx, mobile }: { ctx: EditorCtx; mobile?: boolean }) {
+  const n = useIssues((s) => s.issues.length)
+  const [check, setCheck] = useState(false)
+  useEffect(() => {
+    const on = () => setCheck(true)
+    window.addEventListener('nm-editor-check', on)
+    return () => window.removeEventListener('nm-editor-check', on)
+  }, [])
+  return (
+    <Popover
+      label="Periksa denah"
+      placement="below"
+      alignment={mobile ? 'start' : 'end'}
+      width={mobile ? 320 : 400}
+      isOpen={check}
+      onOpenChange={setCheck}
+      content={<div className="-m-3 flex flex-col overflow-hidden" style={{ maxHeight: '70dvh' }}><CheckTab ctx={ctx} onClose={() => setCheck(false)} /></div>}
+    >
+      {/* native: chip status masalah (tint peringatan + garis peringatan); Button tidak punya nada status */}
+      <button
+        type="button"
+        aria-label={n ? `${n} masalah denah` : 'Denah beres'}
+        className={cn(
+          'pointer-events-auto inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-pill border px-3 whitespace-nowrap text-caption font-title tabular-nums slashed-zero transition-colors duration-fast ease-out coarse:h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+          n ? 'border-border-warning bg-surface-warning text-warning' : 'border-border bg-surface text-fg hover:bg-surface-2',
+          mobile && 'shadow-2',
+          n > 0 && check && 'ring-3 ring-surface-warning',
+        )}
+      >
+        {n ? <CircleAlert aria-hidden="true" size={16} className="shrink-0" /> : <CheckCircle2 aria-hidden="true" size={16} className="shrink-0 text-success" />}
+        {n ? `${n} masalah` : 'Denah beres'}
+        {!mobile && <ChevronDown aria-hidden="true" size={16} className="shrink-0" />}
+      </button>
+    </Popover>
+  )
+}
+
+// Menu Otomatis: aksi otomatis lantai ini, setelan lantai, periksa denah
+function AutoMenu({ ctx, onFloor }: { ctx: EditorCtx; onFloor: () => void }) {
+  const n = useIssues((s) => s.issues.length)
+  const [auto, setAuto] = useState(false)
+  const acts = editorActions()
+  const act = (id: string) => acts.find((x) => x.id === id)
+  const run = (fn: () => void) => { setAuto(false); fn() }
+  const ap = act('ap-plan'), route = act('link-autoroute-floor'), num = act('auto-number')
+  return (
+    <Popover
+      label="Otomatis"
+      placement="below"
+      alignment="end"
+      width={296}
+      isOpen={auto}
+      onOpenChange={setAuto}
+      content={(
+        <div className="-m-3 flex flex-col">
+          <div role="menu" aria-label="Otomatis" className="flex flex-col gap-0.5 p-1">
+            {ap && <AutoItem icon={Wifi} label="Rencana AP otomatis" hint="Usulkan posisi AP dari luas ruang" disabled={!ap.enabled()} onClick={() => run(ap.run)} />}
+            {route && <AutoItem icon={Cable} label="Rutekan semua kabel" hint="Lewat koridor, semua kabel di lantai ini" disabled={!route.enabled()} onClick={() => run(route.run)} />}
+            {num && <AutoItem icon={ListChecks} label="Penomoran otomatis" hint="Nama urut untuk objek yang dipilih" disabled={!num.enabled()} onClick={() => run(num.run)} />}
+            <span aria-hidden="true" className="mx-2 my-1 h-px bg-border" />
+            {!ctx.bmode && <AutoItem icon={SlidersHorizontal} label="Setelan lantai" hint="Nama, bentuk, tambah lantai, denah latar" onClick={() => run(onFloor)} />}
+            <AutoItem icon={CircleAlert} label="Periksa denah" hint={n ? `${n} masalah ditemukan` : 'Tidak ada masalah'} onClick={() => run(() => window.dispatchEvent(new Event('nm-editor-check')))} />
+          </div>
+          <p className="border-t border-border px-4 py-3 text-hint text-muted">Hasil otomatis masuk ke draf. Kamu bisa urungkan.</p>
         </div>
       )}
-    </div>
+    >
+      <Button size="sm" variant="secondary" label="Otomatis" aria-haspopup="menu" icon={<Zap aria-hidden="true" size={16} className="shrink-0" />} endContent={<ChevronDown aria-hidden="true" size={16} className="shrink-0" />} className="shrink-0" />
+    </Popover>
   )
 }
 
-// Baris kedua (Edit peta R): masalah denah jadi satu chip, aksi otomatis jadi satu menu, dan setelan lantai dibuka bila perlu
-function PlanRow({ ctx, floor }: { ctx: EditorCtx; floor: { open: boolean; toggle: () => void; show: () => void } }) {
-  const n = useIssues((s) => s.issues.length)
-  const auto = editorActions()
-  const item = (id: string, text?: string) => {
-    const a = auto.find((x) => x.id === id)
-    return a ? [{ id, label: text ?? a.label, isDisabled: !a.enabled(), onClick: () => a.run() }] : []
-  }
-  return (
-    <div className={cn('nm-map-float', 'pointer-events-auto mt-2 flex w-max min-w-full items-center gap-1 p-1')}>
-      <Popover
-        label="Periksa denah"
-        placement="below"
-        alignment="end"
-        width={340}
-        content={<div className="overflow-y-auto p-3" style={{ maxHeight: '60dvh' }}><CheckTab ctx={ctx} /></div>}
-      >
-        <Button size="sm" variant="ghost" label={n ? `${n} masalah` : 'Denah beres'} icon={n ? <TriangleAlert aria-hidden="true" size={16} className="text-warning" /> : <Check aria-hidden="true" size={16} className="text-success" />} />
-      </Popover>
-      {/* noShrink: label tombol terpotong (Otoma…) bila baris menyempit */}
-      <span className="shrink-0"><DropdownMenu
-        button={{ size: 'sm', variant: 'ghost', label: 'Otomatis' }}
-        hasChevron
-        alignment="end"
-        items={[
-          ...item('ap-plan'),
-          ...item('link-autoroute-floor'),
-          ...item('auto-number'),
-          { id: 'floor-tools', label: 'Stamp dan denah latar', onClick: floor.show },
-        ]}
-      /></span>
-      {/* Lantai rata kanan; baris selebar isinya supaya tidak terpotong jadi "L…" */}
-      {!ctx.bmode && <span className="shrink-0 ml-auto"><ToggleButton size="sm" label="Lantai" isPressed={floor.open} onPressedChange={floor.toggle} tooltip="Setelan lantai dan gedung" /></span>}
-    </div>
-  )
-}
-
-// Atas kanan (296 px): sesi = kolaborator, status simpan, urungkan/ulangi, Selesai, menu ⋮. `mobile`: satu bar 52 px, gedung·lantai di kiri, status berupa ikon, tanpa kolaborator, target ≥44 px.
-export function TopRight({ ctx, mobile, floor }: { ctx: EditorCtx; mobile?: boolean; floor?: { open: boolean; toggle: () => void; show: () => void } }) {
-  const canUndo = useUndo((s) => s.canUndo)
-  const canRedo = useUndo((s) => s.canRedo)
+// Logika keluar bersama: Batal tanpa perubahan = langsung keluar; ada perubahan = tanya (Urungkan semua lalu keluar)
+function useExit(ctx: EditorCtx) {
   const [confirm, setConfirm] = useState(false)
-  const st = useSyncState(ctx)
   const { past, setEditing } = ctx
-  const big = mobile ? 'h-11 w-11' : undefined
   // Konfirmasi batal sendiri bila riwayat sesi habis, agar tidak muncul lagi tanpa diminta
   useEffect(() => { if (!past) setConfirm(false) }, [past])
+  const cancel = () => (past ? setConfirm(true) : setEditing(false))
+  const dialog = (className: string) => (
+    <ConfirmAction
+      open={confirm && past}
+      onOpenChange={setConfirm}
+      question="Urungkan semua perubahanmu?"
+      body="Semua perubahan yang kamu buat di sesi ini dikembalikan, lalu mode edit ditutup. Perubahan kolaborator lain tetap."
+      confirmText="Urungkan semua"
+      danger
+      size="sm"
+      className={cn('pointer-events-auto absolute top-full z-30 mt-2 w-full max-w-80', className)}
+      onConfirm={() => { undoAll(); setEditing(false) }}
+    />
+  )
+  return { cancel, dialog }
+}
+
+// Tag "Draf": sesi ini punya perubahan yang belum ditutup dengan Selesai edit
+const Draft = () => <span className="inline-flex h-6 shrink-0 items-center rounded-inset bg-surface-warning px-2 text-hint font-title text-warning">Draf</span>
+const BAR_DESK = 'pointer-events-auto relative flex h-14 min-w-0 flex-1 items-center gap-2 pl-5' // 56 px, gap 8, kiri 20; isi selebar slot sehingga Batal/Selesai rata kanan
+const BAR_PHONE = 'pointer-events-auto relative flex h-full min-h-13 min-w-0 flex-1 items-center gap-1 pr-3 pl-1' // setinggi header (mockup 60), target 40 px
+const VSep = () => <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border" />
+
+// Bilah atas editor desktop (56 px): judul, gedung·lantai, Draf, status simpan | urungkan/ulangi, Riwayat, kolaborator
+// … masalah, Otomatis | Batal, Selesai edit. `title` = tampilkan judul "Edit peta" (bila bilah tidak di topbar Shell yang sudah berjudul).
+export function EditorBar({ ctx, title, onFloor }: { ctx: EditorCtx; title?: boolean; onFloor: () => void }) {
+  const canUndo = useUndo((s) => s.canUndo)
+  const canRedo = useUndo((s) => s.canRedo)
+  const { past, setEditing, ed, showData, setShowData } = ctx
+  const { cancel, dialog } = useExit(ctx)
   return (
-    // z-10: kartu map-float (efek kaca glass) membuat stacking context sendiri, jadi z-30 menu ⋮ dan konfirmasi terkurung di dalamnya.
-    // Tanpa z-index di pembungkus ini, panel Properti (saudara sesudahnya) tergambar di atas menu dan menutupi "Data & riwayat".
-    <div className={cn('relative z-10', mobile ? 'max-w-full' : 'flex flex-col items-end')}>
-      <div className={cn('nm-map-float', 'pointer-events-auto flex h-13 items-center', mobile ? 'gap-2 p-2 pl-1' : 'relative z-2 w-max min-w-full gap-2 p-2 pl-3')}>
-        {mobile && <div className="min-w-0 flex-1"><BuildingFloor compact /></div>}
-        {!mobile && <Peers ctx={ctx} />}
-        {mobile ? (
-          // tersimpan = keadaan biasa, cukup dibacakan; ikon hanya muncul saat menyambung / offline supaya pemilih gedung lega
-          <span role="status" aria-label={st.label} title={st.title} className={cn('grid shrink-0 place-items-center', st.tone, st.label === 'Tersimpan' ? 'sr-only' : 'h-6 w-6')}>
-            <st.Icon aria-hidden="true" size={16} className={st.spin ? 'animate-spin motion-reduce:animate-none' : undefined} />
-            <span className="sr-only">{st.label}</span>
-          </span>
-        ) : (
-          <span role="status" aria-label={st.label} className={cn('mr-auto flex items-center gap-2 whitespace-nowrap text-caption font-title', st.tone)} title={st.title}>
-            <span aria-hidden="true" className={cn('h-2 w-2 rounded-pill', st.dot)} />
-            <span>{st.label}</span>
-          </span>
-        )}
-        <IconButton label="Urungkan" tooltip={mobile ? undefined : 'Urungkan (Ctrl+Z)'} variant="ghost" size="sm" className={big} isDisabled={!canUndo} icon={<Undo2 aria-hidden="true" size={16} className="shrink-0" />} onClick={() => undo()} />
-        <IconButton label="Ulangi" tooltip={mobile ? undefined : 'Ulangi (Ctrl+Y)'} variant="ghost" size="sm" className={big} isDisabled={!canRedo} icon={<Redo2 aria-hidden="true" size={16} className="shrink-0" />} onClick={() => redo()} />
-        {mobile
-          ? <span data-editor-done className="contents"><Button variant="primary" size="sm" label="Selesai" className="min-h-11 shrink-0 px-3" onClick={() => setEditing(false)} /></span>
-          : <span data-editor-done className="contents"><Button variant="primary" size="sm" label="Selesai edit" className="shrink-0 whitespace-nowrap" onClick={() => setEditing(false)} /></span>}
-        <SessionMenu ctx={ctx} onConfirm={setConfirm} mobile={mobile} />
+    <div className={cn(BAR_DESK, title ? 'pr-0' : 'pr-6')}>
+      {title && <h2 className="m-0 shrink-0 text-title font-title text-fg">Edit peta</h2>}
+      <BuildingFloor />
+      {past && <Draft />}
+      <SyncLine ctx={ctx} className="text-caption" />
+      <VSep />
+      <IconButton label="Urungkan" tooltip="Urungkan (Ctrl+Z)" variant="ghost" size="sm" isDisabled={!canUndo} icon={<Undo2 aria-hidden="true" size={18} className="shrink-0" />} onClick={() => undo()} />
+      <IconButton label="Ulangi" tooltip="Ulangi (Ctrl+Y)" variant="ghost" size="sm" isDisabled={!canRedo} icon={<Redo2 aria-hidden="true" size={18} className="shrink-0" />} onClick={() => redo()} />
+      <Button variant="ghost" size="sm" label="Riwayat" aria-pressed={showData} tooltip="Data & riwayat perubahan" icon={<History aria-hidden="true" size={16} className="shrink-0" />} className="shrink-0" onClick={() => { ed.setHelp(false); setShowData(!showData) }} />
+      <Peers ctx={ctx} />
+      <span className="min-w-0 flex-1" />
+      <IssueChip ctx={ctx} />
+      <AutoMenu ctx={ctx} onFloor={onFloor} />
+      <VSep />
+      <Button variant="ghost" size="sm" label="Batal" tooltip={past ? 'Urungkan semua perubahanmu lalu keluar' : 'Keluar dari mode edit'} className="shrink-0" onClick={cancel} />
+      <span data-editor-done className="contents"><Button variant="primary" size="sm" label="Selesai edit" icon={<Check aria-hidden="true" size={16} className="shrink-0" />} className="shrink-0 whitespace-nowrap" onClick={() => setEditing(false)} /></span>
+      {/* Di topbar Shell: garis pemisah sebelum tema dan avatar (mockup edit-light-1440) */}
+      {title && <span aria-hidden="true" className="ml-1 h-5 w-px shrink-0 bg-border" />}
+      {dialog('right-6')}
+    </div>
+  )
+}
+
+// Bilah atas editor ponsel (60 px): kembali (Batal), gedung·lantai dengan Draf · status simpan, urungkan/ulangi, Selesai tinta. Target ≥ 40 px.
+export function PhoneBar({ ctx }: { ctx: EditorCtx }) {
+  const canUndo = useUndo((s) => s.canUndo)
+  const canRedo = useUndo((s) => s.canRedo)
+  const { past, setEditing } = ctx
+  const { cancel, dialog } = useExit(ctx)
+  return (
+    <div className={BAR_PHONE}>
+      <IconButton label="Batal" variant="ghost" size="md" icon={<ArrowLeft aria-hidden="true" size={20} className="shrink-0" />} onClick={cancel} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <BuildingFloor compact />
+        <span className="-mt-1 flex min-w-0 items-center gap-1 text-hint text-muted">
+          {past && <><span className="shrink-0 font-title text-warning">Draf</span><span aria-hidden="true">·</span></>}
+          <SyncLine ctx={ctx} compact lower={past} />
+        </span>
       </div>
-      {!mobile && floor && <PlanRow ctx={ctx} floor={floor} />}
-      <ConfirmAction
-        open={confirm && past}
-        onOpenChange={setConfirm}
-        question="Urungkan semua perubahanmu?"
-        body="Semua perubahan yang kamu buat di sesi ini akan dikembalikan. Perubahan kolaborator lain tidak ikut terhapus."
-        confirmText="Urungkan semua"
-        danger
-        size="sm"
-        className="pointer-events-auto absolute top-full right-0 z-30 mt-2 w-full"
-        onConfirm={() => { undoAll(); setEditing(false) }}
-      />
+      <IconButton label="Urungkan" variant="ghost" size="md" isDisabled={!canUndo} icon={<Undo2 aria-hidden="true" size={20} className="shrink-0" />} onClick={() => undo()} />
+      <IconButton label="Ulangi" variant="ghost" size="md" isDisabled={!canRedo} icon={<Redo2 aria-hidden="true" size={20} className="shrink-0" />} onClick={() => redo()} />
+      <span data-editor-done className="contents"><Button variant="primary" size="md" label="Selesai" icon={<Check aria-hidden="true" size={16} className="shrink-0" />} className="ml-1 shrink-0" onClick={() => setEditing(false)} /></span>
+      {dialog('right-3')}
     </div>
   )
 }
