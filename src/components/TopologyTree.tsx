@@ -11,7 +11,7 @@ import { useAlarms } from '../alarms'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import type { Data } from '../dataStore'
 import { floorName } from '../dataUtil'
-import { Building2, Cable, ChevronDown, ChevronRight, CircleAlert, Copy, Focus, Gauge, Map as MapIcon, MapPin, Maximize2, Minus, Network, Plus, Route, Scissors, Search, Wifi, X } from '../icons'
+import { Building2, Cable, ChevronDown, ChevronRight, CircleAlert, Copy, Focus, Gauge, Map as MapIcon, MapPin, Maximize2, Minus, Network, PanelLeftClose, PanelLeftOpen, Plus, Route, Scissors, Search, Wifi, X } from '../icons'
 import { refocus } from './refocus'
 import { pct, time, unit } from '../format'
 import { EmptyFigure } from './EmptyFigure'
@@ -292,7 +292,7 @@ function Latency({ rows, limit, down }: { rows: Hist | undefined; limit?: number
 }
 
 // overlay: kontrol melayang milik halaman (alat Digital twin), dipasang di kanvas
-export default function TopologyTree({ data, overlay, panelWidth = 288 }: { data: Data; overlay?: ReactNode; panelWidth?: number }) {
+export default function TopologyTree({ data, overlay, panelWidth = 288, panelHidden = false, onClosePanel, onOpenPanel }: { data: Data; overlay?: ReactNode; panelWidth?: number; panelHidden?: boolean; onClosePanel?: () => void; onOpenPanel?: () => void }) {
   const phone = usePhone()
   const live = useLiveDevices()
   const liveOk = useLive((l) => l.ok)
@@ -965,18 +965,34 @@ export default function TopologyTree({ data, overlay, panelWidth = 288 }: { data
 
   return (
     <div ref={rootRef} className="flex h-full min-h-0 bg-bg text-fg">
-      <aside aria-label="Panel topologi" style={{ width: panelWidth }} className="flex shrink-0 min-h-0 flex-col border-r border-hairline bg-bg">
-        <div className="flex-none px-4 pt-4 pb-2">
-          {search}
-          {summary}
-        </div>
-        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto nm-scroll-fade-y px-4 pt-2 pb-4">
-          {spotList}
-          {toggles}
-          {attentionList}
-        </div>
-        {sync}
-      </aside>
+      {!panelHidden && (
+        <aside aria-label="Panel topologi" style={{ width: panelWidth }} className="flex shrink-0 min-h-0 flex-col border-r border-hairline bg-bg">
+          <div className="flex-none px-4 pt-4 pb-2">
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">{search}</div>
+              {onClosePanel && (
+                <span data-twin="panel-close" className="shrink-0">
+                  <IconButton
+                    label="Sembunyikan panel"
+                    tooltip="Sembunyikan panel (Ctrl+\)"
+                    variant="ghost"
+                    size="sm"
+                    icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />}
+                    onClick={onClosePanel}
+                  />
+                </span>
+              )}
+            </div>
+            {summary}
+          </div>
+          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto nm-scroll-fade-y px-4 pt-2 pb-4">
+            {spotList}
+            {toggles}
+            {attentionList}
+          </div>
+          {sync}
+        </aside>
+      )}
       <div ref={boxRef} className="relative flex-1 min-w-0 bg-background-muted">
         {!devices.length ? empty : (
           <Act.Provider value={act}>
@@ -990,6 +1006,11 @@ export default function TopologyTree({ data, overlay, panelWidth = 288 }: { data
           </Act.Provider>
         )}
         <div data-topo-chips className="absolute start-4 top-4 z-5 flex flex-wrap items-center gap-2" style={{ maxWidth: `calc(100% - ${detail ? CARD_W + 48 : 32}px)` }}>
+          {panelHidden && onOpenPanel && (
+            <span data-twin="panel-open" className="relative inline-flex pointer-events-auto">
+              <Button label="Panel" variant="secondary" size="sm" className="h-8 rounded-pill border border-hairline bg-surface" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="size-4 shrink-0" />} onClick={onOpenPanel} />
+            </span>
+          )}
           <span className={cn(chipCls, 'font-title text-fg')}>
             <MapIcon aria-hidden="true" size={16} className="size-4 shrink-0 text-text-tertiary" />
             {spot ? `Sorot: ${bName(spot)}` : 'Semua gedung'}

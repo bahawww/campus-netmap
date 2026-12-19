@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { List } from 'lucide-react' // daftar bertitik untuk sakelar Label perangkat (mockup twin-light-1440); belum ada di icons.ts
-import { Building2, Cable, Check, ChevronDown, ChevronRight, Map as MapIcon, PencilRuler, Search, SlidersHorizontal, Wifi, X } from '../icons'
+import { Building2, Cable, Check, ChevronDown, ChevronRight, Map as MapIcon, PanelLeftClose, PencilRuler, Search, SlidersHorizontal, Wifi, X } from '../icons'
 import type { Data } from '../dataStore'
 import { canEdit, useMe } from '../collab'
 import { countStatus, effStatus, fmtAgo, useLive, useLiveDevices } from '../live'
@@ -70,6 +70,7 @@ interface DevicePanelProps {
   onEditDevice?: (id: string) => void
   onPreloadEditor?: () => void
   externalDetail?: boolean // detail perangkat tampil di kartu inspektor kanan (desktop), bukan di panel ini
+  onClosePanel?: () => void // tombol tutup panel di samping kolom cari (desktop)
 }
 
 // Hitungan baris pohon gedung: merah "N mati", jingga "N peringatan", selain itu jumlah perangkat abu (12)
@@ -111,7 +112,7 @@ function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, onSel
   )
 }
 
-export default function DevicePanel({ buildings, devices, data, onEnterEdit, onEditDevice, onPreloadEditor, externalDetail }: DevicePanelProps) {
+export default function DevicePanel({ buildings, devices, data, onEnterEdit, onEditDevice, onPreloadEditor, externalDetail, onClosePanel }: DevicePanelProps) {
   const live = useLiveDevices()
   const ok = useLive((s) => s.ok)
   const enabled = useLive((s) => s.enabled)
@@ -325,6 +326,18 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
               <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 coarse:hidden"><Kbd keys="/" /></span>
             )}
           </form>
+          {!sheet && onClosePanel && (
+            <span data-twin="panel-close" className="shrink-0">
+              <IconButton
+                label="Sembunyikan panel"
+                tooltip="Sembunyikan panel (Ctrl+\)"
+                variant="ghost"
+                size="sm"
+                icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />}
+                onClick={onClosePanel}
+              />
+            </span>
+          )}
         </div>
 
         {/* Declarative WebMCP forms for status filter & device detail lookup (sr-only, synced with UI state).

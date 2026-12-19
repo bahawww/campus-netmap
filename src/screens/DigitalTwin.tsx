@@ -830,7 +830,7 @@ function TwinBody() {
         <div className={cn('flex min-h-0 flex-1 flex-col wide:overflow-hidden', side.sheet === 'peek' && 'phone:hidden')}>
           {editing
             ? <Suspense fallback={<PanelSkeleton label="Memuat editor…" />}><EditorPanel mobile topHost={topHost} /></Suspense>
-            : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} externalDetail={!mobile} />}
+            : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} externalDetail={!mobile} onClosePanel={() => { side.setHidden(true); refocus(TWIN_FOCUS.panelOpen) }} />}
         </div>
         <div
           role="separator"
@@ -883,7 +883,7 @@ function TwinBody() {
       {topo && (
         <div className="absolute top-0 bottom-0 right-0 z-5" style={{ left: padLeft }}>
           <Suspense fallback={<div className="absolute inset-0 bg-bg p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
-            <Topology data={data} panelWidth={side.width} />
+            <Topology data={data} panelWidth={side.width} panelHidden={side.hidden} onClosePanel={() => { side.setHidden(true); refocus(TWIN_FOCUS.panelOpen) }} onOpenPanel={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} />
           </Suspense>
         </div>
       )}
@@ -949,7 +949,7 @@ function TwinBody() {
       )}
       {/* Gedung satu lantai: tanpa pemilih lantai (lingkaran '1' yatim), kecuali saat menyunting (menambah lantai) */}
       {/* Mode edit: lantai dipilih di bilah editor (mockup edit-light-1440/390 tanpa rel lantai) */}
-      {buildingId && !editing && !sheetFull && (!mobile || !editing || edTab === null) && (editing || mobile || (side.hidden && !topo)) && (editing || (data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors.length > 1) && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={edDesk ? edRailRight : undefined} below={edDesk && !edPanel ? 280 : undefined} mobileEdit={mobile && editing} side={!editing && !mobile ? 'left' : undefined} />}
+      {buildingId && !editing && !sheetFull && (!mobile || !editing || edTab === null) && (editing || mobile || (side.hidden && !topo)) && (editing || (data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors.length > 1) && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={edDesk ? edRailRight : (!editing && !mobile && inspVisible ? 368 : undefined)} below={edDesk && !edPanel ? 280 : undefined} mobileEdit={mobile && editing} />}
     </div>
   )
 
