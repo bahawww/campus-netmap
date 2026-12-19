@@ -722,36 +722,31 @@ export function ShellFrame({ children }: { children: ReactNode }) {
 
   const openPalette = () => setPaletteOpen(true)
   const fillTop = !!bleed && !phone
-  // Topbar kiri: peta penuh menulis judul halaman (Digital twin, Edit peta) karena tidak punya kop halaman; semua halaman lain
-  // menampilkan breadcrumb konsisten (Polines > Halaman, atau Halaman > Detail).
+  // Topbar kiri: semua halaman desktop (termasuk Digital twin) menampilkan breadcrumb datar konsisten (Polines > Halaman, atau Halaman > Detail).
   const title = bleed === true ? (editing && onTwin ? 'Edit peta' : page) : undefined
-  const displayCrumbs: Crumb[] = normalizedCrumbs.length > 1
-    ? normalizedCrumbs
-    : normalizedCrumbs.length === 1
-      ? [{ label: CAMPUS.short, href: path === '/' ? undefined : '/' }, ...normalizedCrumbs]
-      : []
-  const displayLast = displayCrumbs.length - 1
+  const baseCrumbs: Crumb[] = title
+    ? [{ label: CAMPUS.short, href: '/' }, { label: title }]
+    : normalizedCrumbs.length > 1
+      ? normalizedCrumbs
+      : normalizedCrumbs.length === 1
+        ? [{ label: CAMPUS.short, href: path === '/' ? undefined : '/' }, ...normalizedCrumbs]
+        : []
+  const displayLast = baseCrumbs.length - 1
   // Ponsel: judul halaman di kiri bilah atas bila halaman memilihnya (bawaan peta penuh), selain itu logo
   const phoneTitle = (phoneHeader ?? (bleed === true ? 'title' : 'logo')) === 'title' ? (title ?? page) : undefined
   // Ponsel, halaman detail: bilah kembali menggantikan logo, cari, lonceng, dan avatar (keputusan 19 Des). Editor ponsel menang.
   const phoneBackBar = phone && !phoneEditBar && back ? back : null
-  const pageContext = title
+  const pageContext = baseCrumbs.length > 0
     ? (
-      <span className="nm-rsv min-w-0 shrink-0 pr-4 text-title font-title whitespace-nowrap text-fg" style={{ '--rsv-label': JSON.stringify(onTwin ? 'Digital twin' : title) } as CSSProperties}>
-        <span className="col-start-1 row-start-1">{title}</span>
-      </span>
+      <Breadcrumbs label="Breadcrumb" separator={<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />}>
+        {baseCrumbs.map((c, i) => (
+          <BreadcrumbItem key={i} href={c.href && i < displayLast ? c.href : undefined} isCurrent={i === displayLast} onClick={c.href && i < displayLast ? spa : undefined}>
+            {c.label}
+          </BreadcrumbItem>
+        ))}
+      </Breadcrumbs>
     )
-    : displayCrumbs.length > 0
-      ? (
-        <Breadcrumbs label="Breadcrumb" separator={<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />}>
-          {displayCrumbs.map((c, i) => (
-            <BreadcrumbItem key={i} href={c.href && i < displayLast ? c.href : undefined} isCurrent={i === displayLast} onClick={c.href && i < displayLast ? spa : undefined}>
-              {c.label}
-            </BreadcrumbItem>
-          ))}
-        </Breadcrumbs>
-      )
-      : undefined
+    : undefined
   return (
     <>
       {/* Navbar bawah dalam alur normal: AppShell mengisi sisa tinggi, bukan 100dvh penuh */}
@@ -773,7 +768,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 // Desktop: pekat satu warna dengan latar (sidebar dan main sama), padding kiri 20 di peta penuh ber-rail, 32 di halaman lain.
                 // Ponsel: vibrancy (isi bergulir di bawah bilah); judul halaman memberi garis rambut bawah seperti mockup twin-light-390.
                 tall={phoneEditBar}
-                className={phone ? cn(phoneEditBar ? 'bg-bg border-b border-border' : cn('nm-material', tiny ? 'pr-2 pl-3' : 'px-4', (phoneTitle || phoneBackBar) && 'border-b border-hairline')) : cn('bg-bg', deskEditBar ? 'pl-0' : title ? 'pl-5' : 'pl-8')}
+                className={phone ? cn(phoneEditBar ? 'bg-bg border-b border-border' : cn('nm-material', tiny ? 'pr-2 pl-3' : 'px-4', (phoneTitle || phoneBackBar) && 'border-b border-hairline')) : cn('bg-bg', deskEditBar ? 'pl-0' : 'pl-8')}
                 style={phone ? (phoneEditBar ? { height: 'calc(60px + env(safe-area-inset-top))', minHeight: 'calc(60px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' } : { height: 'calc(52px + env(safe-area-inset-top))', minHeight: 'calc(52px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' }) : undefined}
                 heading={phone ? (phoneEditBar ? <div ref={setPhoneHost} data-editor-bar="phone" className="flex min-w-0 flex-1 items-center" /> : phoneBackBar ? <PhoneBackLink label={phoneBackBar.label} href={phoneBackBar.href} fn={backFn} /> : phoneTitle ? <PhoneTitle text={phoneTitle} /> : <PhoneBrand />) : undefined}
                 fillStart={deskEditBar}
