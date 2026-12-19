@@ -41,7 +41,7 @@ import { useEditorBarHost } from '../components/editor/editorHost'
 import { useMedia, usePhone } from './phone'
 import { NotificationBell } from './NotificationBell'
 import { BottomNav, isActive, subGroupFor } from './BottomNav'
-import { CriticalAlarm, useCriticalSlot } from './CriticalAlarm'
+import { CriticalAlarm, useCriticalFloat, useCriticalSlot } from './CriticalAlarm'
 import CommandPalette from '../components/CommandPalette'
 
 interface NavItem {
@@ -662,6 +662,11 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   const deskEditBar = editing && onTwin && !phone
   const phoneEditBar = phoneEditing && onTwin && phone
   const setDeskHost = (el: HTMLElement | null) => { if (useEditorBarHost.getState().desk !== el) useEditorBarHost.setState({ desk: el }) }
+  const toastH = useCriticalFloat((s) => (s.on ? s.h : 0))
+  useEffect(() => {
+    const pad = !phone && toastH ? `${toastH + 48}px` : '0px'
+    document.documentElement.style.setProperty('--nm-toast-pad', pad)
+  }, [phone, toastH])
   const setCriticalSlot = (el: HTMLElement | null) => { if (useCriticalSlot.getState().el !== el) useCriticalSlot.setState({ el }) }
   const setPhoneHost = (el: HTMLElement | null) => { if (useEditorBarHost.getState().phone !== el) useEditorBarHost.setState({ phone: el }) }
   const tiny = useMedia('(max-width: 359.98px)')
@@ -742,6 +747,9 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             mobile={phone}
             // Ponsel: slot toast alarm kritis di bawah header 52 (mockup notif-toast-light-390), ikut alur sehingga tidak menutupi isi
             bannerExtra={phone ? <div ref={setCriticalSlot} data-critical-slot className="empty:hidden" /> : undefined}
+            // Desktop: toast melayang kanan bawah; area gulir (main dan panel terbelah bertanda nm-toast-pad) mendapat ruang di
+            // ujung setinggi toast + 48, jadi isi terbawah (Pusat ekspor, Nonaktifkan akun, Kirim) bisa digulir keluar dari bawahnya
+            mainClassName={bleed ? undefined : 'nm-toast-pad'}
             topNav={(
               <TopNav
                 label="Navigasi utama"

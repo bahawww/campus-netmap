@@ -604,6 +604,18 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                     </>
                   ) : (
                     <>
+                      {/* Lantai tanpa perangkat sama sekali: pesan kosong paling atas, sebelum pohon (QA 868b9cb/23d57a7: di dasar panel
+                          atau di dalam pohon judulnya di luar lembar setengah ponsel) */}
+                      {floorEmpty && (
+                        <div className="mb-4">
+                          <EmptyState
+                            isCompact
+                            icon={<EmptyFigure name="Elevator" label="Elevator: lantai ini kosong" surface="var(--color-bg)" wideOnly />}
+                            title="Tidak ada perangkat di lantai ini"
+                            description="Tambahkan perangkat lewat Edit peta."
+                          />
+                        </div>
+                      )}
                       {/* Gedung dan lantai: pohon satu tingkat; gedung aktif terbuka dengan chip lantai */}
                       <section aria-labelledby="twin-sec-bld" className="-mx-2">
                         <h2 id="twin-sec-bld" className={SEC_TITLE}>Gedung dan lantai</h2>
@@ -665,18 +677,6 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                                         </button>
                                       )
                                     })}
-                                  </div>
-                                )}
-                                {/* Lantai tanpa perangkat sama sekali: pesan kosong tepat di bawah chip lantai yang baru dipilih, bukan di dasar panel
-                                    (QA 868b9cb: di bawah Lapisan dan Perlu perhatian judulnya di luar layar, juga di lembar ponsel) */}
-                                {on && floorEmpty && (
-                                  <div className="pt-2 pl-8">
-                                    <EmptyState
-                                      isCompact
-                                      icon={<EmptyFigure name="Elevator" label="Elevator: lantai ini kosong" surface="var(--color-bg)" wideOnly />}
-                                      title="Tidak ada perangkat di lantai ini"
-                                      description="Tambahkan perangkat lewat Edit peta."
-                                    />
                                   </div>
                                 )}
                               </li>

@@ -23,7 +23,7 @@ import { usePhone } from './phone'
 // Slot toast ponsel di dalam banner (di bawah header 52); diisi Shell
 export const useCriticalSlot = create<{ el: HTMLElement | null }>(() => ({ el: null }))
 // Toast desktop melayang di pojok kanan bawah (400 + 24): halaman peta penuh menggeser dok bawahnya ke kiri selama toast tampil
-export const useCriticalFloat = create<{ on: boolean }>(() => ({ on: false }))
+export const useCriticalFloat = create<{ on: boolean; h: number }>(() => ({ on: false, h: 0 }))
 
 const noop = () => () => {}
 const yes = () => true
@@ -53,7 +53,19 @@ export function CriticalAlarm() {
   const ip = useDataStore((s) => (top?.device ? s.data?.devices.features.find((f) => f.properties.id === top.device)?.properties.ip : undefined))
   const shown = !!top && !editing && !(phone && notifPage) && mounted && top.id !== dismissed
   const floating = shown && !phone
-  useEffect(() => { useCriticalFloat.setState({ on: floating }); return () => useCriticalFloat.setState({ on: false }) }, [floating])
+  useEffect(() => { useCriticalFloat.setState({ on: floating }); return () => useCriticalFloat.setState({ on: false, h: 0 }) }, [floating])
+  // Tinggi toast melayang: Shell memberi ruang gulir di bawah isi halaman dan peta menaikkan kontrol kamera setinggi ini,
+  // supaya tidak ada tombol yang tetap tertutup (QA 23d57a7: zoom, Pusat ekspor, Nonaktifkan akun)
+  const [floatEl, setFloatEl] = useState<HTMLElement | null>(null)
+  useEffect(() => {
+    if (!floatEl || !floating) return
+    const put = () => useCriticalFloat.setState({ h: Math.round(floatEl.getBoundingClientRect().height) })
+    put()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(put)
+    ro.observe(floatEl)
+    return () => ro.disconnect()
+  }, [floatEl, floating])
 
   // Alarm teratas baru: diumumkan sekali ke pembaca layar (toast sendiri tidak merebut fokus)
   useEffect(() => {
@@ -78,7 +90,7 @@ export function CriticalAlarm() {
   if (!shown) return status
   const n = list.length
   const others = list.slice(1, 3).map(notifTitle).join(', ') + (n > 3 ? `, dan ${n - 3} lainnya` : '')
-  const tunda = <Button size="sm" variant="ghost" label={phone ? 'Tunda 1 jam' : 'Tunda'} aria-label="Tunda 1 jam" tooltip={phone ? undefined : 'Tunda 1 jam'} onClick={() => snooze(top.id)} />
+  const tunda = <Button size="sm" variant="ghost" label="Tunda" aria-label="Tunda 1 jam" tooltip="Tunda 1 jam" onClick={() => snooze(top.id)} />
   const telegram = !!channels?.telegram
 
   return (
@@ -86,6 +98,7 @@ export function CriticalAlarm() {
       {status}
       {createPortal(
         <section
+          ref={inFlow ? undefined : setFloatEl}
           data-critical
           aria-label={`Alarm kritis: ${notifTitle(top)}`}
           onFocus={() => { focusIn.current = true }}
@@ -100,10 +113,12 @@ export function CriticalAlarm() {
               <div className="flex items-baseline gap-2 text-hint">
                 <span className="font-title text-error">Kritis</span>
                 <span className="text-text-tertiary tabular-nums slashed-zero">{toastTime(top.t, now)}</span>
+                {/* Ponsel: alarm kritis lain cukup sebagai hitungan di kicker (mockup 390 tanpa baris "Juga"; toast lebih pendek) */}
+                {phone && n > 1 && <span className="text-text-tertiary tabular-nums" title={`Juga: ${others}`}>+{n - 1} lainnya</span>}
               </div>
               <div className="mt-1 text-body font-title wrap-anywhere">{notifTitle(top)}</div>
               <NotifMeta n={top} lead={ip} />
-              {n > 1 && <div className="text-caption wrap-anywhere text-muted tabular-nums">Juga: {others}</div>}
+              {!phone && n > 1 && <div className="text-caption wrap-anywhere text-muted tabular-nums">Juga: {others}</div>}
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 {canAck() && top.alarm_id !== null && <Button size="sm" variant="primary" label="Akui" icon={<Check aria-hidden="true" className="size-4" />} onClick={() => { alarmAction(top.alarm_id!, 'ack'); markRead([top.id]) }} />}
                 <Button size="sm" variant="secondary" label="Buka di peta" icon={<MapPin aria-hidden="true" className="size-4" />} onClick={() => { markRead([top.id]); setDismissed(top.id); openMap(top) }} />
@@ -115,7 +130,10 @@ export function CriticalAlarm() {
           </div>
           <div className={cn('flex min-h-8 items-center justify-between gap-4 border-t border-hairline pl-4 text-hint text-text-tertiary', phone ? 'pr-2' : 'pr-4')}>
             <span>{telegram ? 'Terkirim juga ke Telegram' : ''}</span>
-            {phone ? tunda : <span>tampil sampai diakui</span>}
+            {/* Ponsel: Tunda sebagai teks kaki (target sentuh 44 lewat nm-hit), jadi kaki tetap 32 seperti mockup */}
+            {phone
+              ? <button type="button" aria-label="Tunda 1 jam" className="nm-hit cursor-pointer rounded-chip px-2 py-1 text-hint font-title text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" onClick={() => snooze(top.id)}>Tunda 1 jam</button>
+              : <span>tampil sampai diakui</span>}
           </div>
         </section>,
         inFlow ? slot! : document.body,

@@ -37,19 +37,21 @@ test('ponsel: avatar akun di header 16 px dari tepi kanan', async ({ page }) => 
   expect(Math.abs(vw - (b.x + b.width) - 16), `kanan avatar di x=${b.x + b.width}, lebar layar ${vw}`).toBeLessThanOrEqual(1)
 })
 
-// Regresi kaki kartu ponsel: tombol ghost ditarik 12 px ke kiri supaya teksnya segaris dengan tepi isi kartu
-// (aturan .nm-panel-foot di tokens.css, butuh data-variant/data-size di Button). Alpha 0abc98a: tombol x = tepi isi - 12.
-test('ponsel: tombol ghost kaki "Perlu perhatian" segaris dengan tepi isi', async ({ page }) => {
+// Regresi tepi kartu ponsel. Dulu: tombol ghost kaki "Semua alarm" ditarik 12 px (alpha 0abc98a). Redesign (mockup
+// ringkasan-light-390): tautan "Semua" pindah ke kepala kartu "Perlu tindakan", rata kanan dengan tepi isi kepala.
+test('ponsel: tautan "Semua alarm" di kepala "Perlu tindakan" segaris dengan tepi isi', async ({ page }) => {
   test.skip(!isMobile(page), 'khusus ponsel')
   await page.goto('/')
-  const btn = page.getByRole('link', { name: /^Semua alarm/ }).filter({ visible: true }).first()
-  await expect(btn).toBeVisible()
-  const { bx, fx } = await btn.evaluate((el) => {
-    const foot = el.closest('.nm-panel-foot')!
-    const pad = parseFloat(getComputedStyle(foot).paddingLeft)
-    return { bx: el.getBoundingClientRect().x, fx: foot.getBoundingClientRect().x + pad }
+  const link = page.getByRole('link', { name: /^Semua alarm/ }).filter({ visible: true }).first()
+  await expect(link).toBeVisible()
+  const { lr, hr } = await link.evaluate((el) => {
+    const sec = el.closest('section[aria-labelledby]')!
+    let head: Element = document.getElementById(sec.getAttribute('aria-labelledby')!)!
+    while (!head.contains(el)) head = head.parentElement!
+    const pad = parseFloat(getComputedStyle(head).paddingRight)
+    return { lr: el.getBoundingClientRect().right, hr: head.getBoundingClientRect().right - pad }
   })
-  expect(Math.abs(bx - (fx - 12)), `tombol di x=${bx}, tepi isi kaki di x=${fx}`).toBeLessThanOrEqual(1)
+  expect(Math.abs(lr - hr), `tautan berakhir di x=${lr}, tepi isi kepala di x=${hr}`).toBeLessThanOrEqual(1)
 })
 
 // Regresi muat awal: tidak ada tooltip yang terbuka tanpa disentuh. Dulu CriticalAlarm memindah fokus ke lonceng saat

@@ -1,6 +1,7 @@
 import '../maplibreWorker' // harus sebelum peta dibuat; sengaja di sini agar maplibre tidak ikut entry
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useCriticalFloat } from '../shell/CriticalAlarm'
 import Map, { Layer, Marker, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
 import { ArrowLeft, ArrowRight, ChevronRight, Crosshair, House, Minus, Pause, Plus, Play, Wrench, X } from '../icons'
 import { MercatorCoordinate, type ExpressionSpecification, type FilterSpecification } from 'maplibre-gl'
@@ -121,6 +122,7 @@ export default function MapView({
   preview?: boolean // panel peta di dashboard: kontrol kamera disediakan kartu pembungkus (useMap id "netmap")
 }) {
   const hitPx = hitSizes(useCoarsePointer())
+  const toastH = useCriticalFloat((s) => (s.on ? s.h : 0)) // toast alarm kritis desktop: kontrol kamera naik di atasnya
   const level = useMapStore((s) => s.level)
   const levels = useMapStore((s) => s.levels)
   const buildingId = useMapStore((s) => s.buildingId)
@@ -1391,7 +1393,7 @@ export default function MapView({
     )}
     {!preview && !chromeHidden && <>
     {viewDesk && (
-      <div className="absolute right-4 bottom-4 z-2 flex items-end gap-2">
+      <div className="absolute right-4 bottom-4 z-2 flex items-end gap-2" style={toastH && !preview ? { bottom: toastH + 36 } : undefined}>
         {/* Kompas hanya muncul bila peta diputar (hi-fi tanpa kompas saat utara di atas) */}
         {Math.round(bearing) % 360 !== 0 && (
           // native: tombol kontrol peta (ukuran 36/44 dan permukaan sendiri), bukan tombol aksi form

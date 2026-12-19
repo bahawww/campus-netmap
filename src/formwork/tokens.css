@@ -331,3 +331,8 @@
 /* Panel ponsel (lonceng) di layar lebar tanpa pointer kasar: kontrol md 44, lg 48 */
 .nm-phone-ctl { --size-element-sm: 44px; --size-element-md: 44px; --size-element-lg: 48px; }
 .nm-map-tools .nm-seg36 { display: inline-flex; padding: 1px; border: 1px solid var(--hairline); border-radius: 999px; background: var(--color-background-surface); box-shadow: var(--shadow-2); }
+
+/* Toast alarm kritis desktop melayang di kanan bawah (400 lebar). Area gulir bertanda nm-toast-pad mendapat ruang kosong di
+   ujungnya setinggi toast + 48 (variabel diisi Shell; 0 di ponsel dan saat toast tidak tampil), jadi isi dan tombol terbawah
+   bisa digulir keluar dari bawah toast. Spacer ::after, bukan padding, supaya pb-* elemen tidak tertimpa. */
+.nm-toast-pad::after { content: ''; display: block; height: var(--nm-toast-pad, 0px); }
