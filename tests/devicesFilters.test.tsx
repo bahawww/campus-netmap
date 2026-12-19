@@ -81,9 +81,14 @@ describe('Perangkat redesign putaran 2: bilah alat dan tabel', () => {
     render(<Devices />)
     expect(screen.getByPlaceholderText(/Cari hostname/)).toBeTruthy()
     expect(screen.getAllByRole('button', { name: /^Aksi untuk / })).toHaveLength(4)
+    // Bawaan mockup: Latensi 24 jam turun (tanpa parameter di URL)
+    expect(screen.getByRole('button', { name: 'Urutkan menurut Latensi 24 jam, turun' })).toBeTruthy()
+    act(() => { fireEvent.click(screen.getByRole('button', { name: /^Urutkan menurut Nama/ })) })
+    expect(query().get('urut')).toBe('name')
+    expect(query().get('arah')).toBe('asc')
     act(() => { fireEvent.click(screen.getByRole('button', { name: /^Urutkan menurut Latensi/ })) })
-    expect(query().get('urut')).toBe('latency')
-    expect(query().get('arah')).toBe('desc')
+    expect(query().get('urut')).toBeNull()
+    expect(query().get('arah')).toBeNull()
   })
 
   it('"/" memfokuskan kolom cari', () => {

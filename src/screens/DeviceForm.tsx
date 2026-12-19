@@ -100,16 +100,18 @@ export function DeviceForm({ mode, device, phone, onClose, onSaved }: {
   }
 
   const twinHref = device ? `/digital-twin?node=${encodeURIComponent(device.id)}` : '/digital-twin'
-  const section = 'text-caption text-muted'
+  // Mockup .fsec: label bagian 12/500 abu, isi berjarak 12. Kontrol md (sentuh: 44 lewat coarse, aturan repo tanpa lg)
+  const section = 'text-hint font-title text-muted'
   const pair = cn('grid gap-4', !phone && 'grid-cols-2')
   const size = 'md' as const
+  const fieldLabel = 'text-caption font-title text-fg'
 
   const identity = (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <p className={section}>Identitas</p>
       <TextInput size={size} label="Nama perangkat" isRequired hasAutoFocus={mode === 'add'} value={d.name} onChange={(v) => set('name', v)} description="Nama yang tampil di peta, tabel, dan alarm." status={status('name')} htmlName="name" />
       <div className="flex flex-col gap-2">
-        <span className="text-secondary font-title text-fg">Jenis <span aria-hidden="true" className="text-muted">*</span></span>
+        <span className={fieldLabel}>Jenis <span aria-hidden="true" className="text-text-tertiary">*</span></span>
         <SegmentedControl label="Jenis perangkat" size={size} layout="fill" value={d.type} onChange={(v) => setD((x) => ({ ...x, type: v as DeviceType, model: x.type === v ? x.model : '' }))}>
           {TYPE_VALS.map((t) => <SegmentedControlItem key={t} value={t} label={TYPE_TEXT[t]} />)}
         </SegmentedControl>
@@ -118,20 +120,20 @@ export function DeviceForm({ mode, device, phone, onClose, onSaved }: {
     </div>
   )
   const network = (
-    <div className="flex flex-col gap-4 pt-6 rule-t">
+    <div className="flex flex-col gap-3 pt-5 rule-t">
       <p className={section}>Jaringan</p>
       <div className={pair}>
         <TextInput size={size} label="Alamat IP" isRequired inputMode="decimal" autoComplete="off" value={d.ip} onChange={(v) => set('ip', v)} status={status('ip')} htmlName="ip" controlClassName="tabular-nums slashed-zero" placeholder="10.0.1.17" />
         {/* "Opsional" sejajar label di kanan (mockup), bukan keterangan di bawah isian */}
         <div className="relative">
           <TextInput size={size} label="MAC" aria-description="Opsional" autoComplete="off" value={d.mac} onChange={(v) => set('mac', v)} status={status('mac')} htmlName="mac" controlClassName="tabular-nums slashed-zero" placeholder="AA:BB:CC:DD:EE:FF" />
-          <span aria-hidden="true" className="absolute end-0 top-0 text-secondary text-muted">Opsional</span>
+          <span aria-hidden="true" className="absolute end-0 top-0 text-caption text-text-tertiary">Opsional</span>
         </div>
       </div>
     </div>
   )
   const location = (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <p className={section}>Lokasi</p>
       <div className={pair}>
         <Selector size={size} label="Gedung" isDisabled={mode === 'edit'} value={d.building || undefined} status={tried && errors.building ? { type: 'error', message: errors.building } : undefined}
@@ -139,7 +141,7 @@ export function DeviceForm({ mode, device, phone, onClose, onSaved }: {
           options={buildings.map((b) => ({ value: b.id, label: b.name.trim() }))} />
         {floors.length > 1 && floors.length <= 3 ? (
           <div className="flex flex-col gap-2">
-            <span className="text-secondary font-title text-fg">Lantai</span>
+            <span className={fieldLabel}>Lantai</span>
             <SegmentedControl label="Lantai" size={size} layout="fill" isDisabled={mode === 'edit'} value={String(d.level)} onChange={(v) => setD((x) => ({ ...x, level: Number(v), room: '' }))}>
               {floors.map((f) => <SegmentedControlItem key={f.level} value={String(f.level)} label={f.name.trim()} />)}
             </SegmentedControl>
@@ -152,9 +154,10 @@ export function DeviceForm({ mode, device, phone, onClose, onSaved }: {
       <Selector size={size} label="Ruang" placeholder={rooms.length ? 'Pilih ruang' : 'Lantai ini belum punya ruang'} isDisabled={mode === 'edit' || !rooms.length} hasSearch={rooms.length > 8}
         value={d.room && rooms.some((r) => r.properties.id === d.room) ? d.room : undefined} onChange={(v) => set('room', v)}
         options={rooms.map((r) => ({ value: r.properties.id, label: roomText(r.properties.id) || r.properties.id }))} />
-      <div className="flex items-center gap-3 rounded-tile bg-background-muted px-4 py-3 text-secondary">
+      {/* Mockup .pinbox: r8, padding 12/16, teks 13 abu (ubah: teks utama) */}
+      <div className="flex items-center gap-3 rounded-inset bg-background-muted px-4 py-3 text-caption">
         <MapPin aria-hidden="true" className="size-4 shrink-0 text-muted" />
-        <span className="min-w-0 grow text-fg">
+        <span className={cn('min-w-0 grow', mode === 'edit' ? 'text-fg' : 'text-muted')}>
           {mode === 'edit' ? (roomText(d.room) ? `Ditempatkan di ${roomText(d.room)}` : 'Ditempatkan di denah') : d.room ? 'Ditaruh di tengah ruang, geser di twin' : 'Ditaruh di tengah lantai, geser di twin'}
         </span>
         {mode === 'edit' && <a href={twinHref} onClick={(e) => onLinkClick(e)} className="shrink-0 text-accent hover:underline underline-offset-4">Ubah di twin</a>}
@@ -167,27 +170,27 @@ export function DeviceForm({ mode, device, phone, onClose, onSaved }: {
   const deleteBtn = mode === 'edit' && (
     confirmDelete ? (
       <span className="flex flex-wrap items-center gap-2">
-        <span className="text-secondary text-fg">Hapus {device?.name}?</span>
+        <span className="text-caption text-fg">Hapus {device?.name}?</span>
         <Button size="md" variant="destructive" label="Hapus" onClick={remove} />
         <Button size="md" variant="ghost" label="Batal" onClick={() => setConfirmDelete(false)} />
       </span>
     ) : (
-      <Button size="md" variant="ghost" className="text-error" icon={<Trash aria-hidden="true" size={16} />} label="Hapus perangkat" onClick={() => setConfirmDelete(true)} />
+      <Button size="md" variant="ghost" className="-ms-4 text-error" icon={<Trash aria-hidden="true" size={16} />} label="Hapus perangkat" onClick={() => setConfirmDelete(true)} />
     )
   )
 
   if (phone) {
     return (
       <BottomSheet label={title} isOpen onOpenChange={(o) => { if (!o) onClose() }} height="100svh">
-        <form onSubmit={save} noValidate aria-label={title} className="flex min-h-full flex-col gap-6">
+        <form onSubmit={save} noValidate aria-label={title} className="flex min-h-full flex-col gap-5">
           <div className="-mx-4 flex items-center gap-3 px-2 pb-3 rule-b">
             <IconButton size="md" variant="ghost" label="Tutup" icon={<X aria-hidden="true" size={20} />} onClick={onClose} />
-            <h2 className="text-title text-fg">{title}</h2>
+            <h2 className="text-title font-title text-fg">{title}</h2>
           </div>
           {identity}
           {network}
-          <div className="pt-6 rule-t">{location}</div>
-          {deleteBtn && <div className="pt-6 rule-t">{deleteBtn}</div>}
+          <div className="pt-5 rule-t">{location}</div>
+          {deleteBtn && <div className="pt-5 rule-t">{deleteBtn}</div>}
           <div className="sticky bottom-0 -mx-4 mt-auto bg-surface px-4 pt-3 pb-2 rule-t">
             <Button size="md" variant="primary" type="submit" label={submitLabel} className="h-12 w-full" />
           </div>
@@ -199,19 +202,20 @@ export function DeviceForm({ mode, device, phone, onClose, onSaved }: {
   return (
     <Dialog label={title} isOpen onOpenChange={(o) => { if (!o) onClose() }} width={880} maxHeight={typeof window === 'undefined' ? undefined : window.innerHeight - 64}>
       <form onSubmit={save} noValidate aria-label={title} className="flex min-h-0 flex-col">
-        <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-6 rule-b">
-          <div className="flex min-w-0 flex-col gap-1">
+        {/* Mockup .sh-head: padding 20/16/20/24, judul 20/28, sub 13 */}
+        <div className="flex items-start justify-between gap-4 ps-6 pe-4 py-5 rule-b">
+          <div className="flex min-w-0 flex-col gap-0.5">
             <h2 className="type-heading-detail text-fg">{title}</h2>
-            <p className="text-secondary text-muted">{mode === 'add' ? 'Perangkat baru langsung masuk peta dan pemantauan.' : `${TYPE_TEXT[d.type]} di ${bName(d.building)}`}</p>
+            <p className="text-caption text-muted">{mode === 'add' ? 'Perangkat baru langsung masuk peta dan pemantauan.' : `${TYPE_TEXT[d.type]} di ${bName(d.building)}`}</p>
           </div>
           <IconButton size="md" variant="ghost" label="Tutup" icon={<X aria-hidden="true" size={20} />} onClick={onClose} />
         </div>
         <div className="grid min-h-0 grid-cols-2 overflow-y-auto">
-          <div className="flex flex-col gap-6 px-6 py-6 rule-r">{identity}{network}</div>
-          <div className="flex flex-col gap-6 px-6 py-6">{location}</div>
+          <div className="flex flex-col gap-5 px-6 py-5 rule-r">{identity}{network}</div>
+          <div className="flex flex-col gap-5 px-6 py-5">{location}</div>
         </div>
         <div className="flex items-center justify-between gap-4 px-6 py-4 rule-t">
-          {deleteBtn || <span className="text-caption text-muted">Kolom bertanda * wajib diisi.</span>}
+          {deleteBtn || <span className="text-hint text-muted">Kolom bertanda * wajib diisi.</span>}
           <span className="flex items-center gap-2">
             <Button size="md" variant="secondary" label="Batal" onClick={onClose} />
             <Button size="md" variant="primary" type="submit" label={submitLabel} />

@@ -21,12 +21,14 @@ const TILE: Record<RowTone, string> = {
 }
 
 const TILE_SIZE = { sm: 'size-8', md: 'size-10', lg: 'size-14' } as const
+// Mockup: ubin 32 dan 40 bersudut 8 (rounded-inset), ubin 56 bersudut ubin 12
+const TILE_RADIUS = { sm: 'rounded-inset', md: 'rounded-inset', lg: 'rounded-tile' } as const
 const TILE_ICON = { sm: 'size-4', md: 'size-5', lg: 'size-6' } as const
 
 export function TypeTile({ type, tone, size = 'sm' }: { type: string; tone: RowTone; size?: 'sm' | 'md' | 'lg' }) {
   const I = TYPE_ICON[type as keyof typeof TYPE_ICON] ?? Server
   return (
-    <span className={cn('inline-flex shrink-0 items-center justify-center rounded-tile', TILE_SIZE[size], TILE[tone])}>
+    <span className={cn('inline-flex shrink-0 items-center justify-center', TILE_RADIUS[size], TILE_SIZE[size], TILE[tone])}>
       <I aria-hidden="true" className={TILE_ICON[size]} />
       <span className="sr-only">{TYPE_LABEL[type] ?? 'Perangkat'}</span>
     </span>
@@ -37,10 +39,15 @@ const TONE_TEXT: Record<RowTone, string> = {
   down: 'text-error', warning: 'text-warning', cut: 'text-muted', maintenance: 'text-muted', unknown: 'text-muted', up: 'text-success',
 }
 
+// Ikon status memakai warna titik (mockup si-ok/si-warn: dot hijau/oranye); Terputus dan Tanpa data abu tersier
+const GLYPH_TEXT: Record<RowTone, string> = {
+  down: 'text-error', warning: 'text-warning-dot', cut: 'text-text-tertiary', maintenance: 'text-text-tertiary', unknown: 'text-text-tertiary', up: 'text-dot-success',
+}
+
 const STROKE = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
 export function StatusGlyph({ tone, className }: { tone: RowTone; className?: string }) {
-  const cls = cn('inline-block size-4 shrink-0', TONE_TEXT[tone], className)
+  const cls = cn('inline-block size-4 shrink-0', GLYPH_TEXT[tone], className)
   if (tone === 'maintenance') return <Wrench aria-hidden="true" className={cls} />
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true" data-shape={tone} className={cls}>
@@ -54,16 +61,26 @@ export function StatusGlyph({ tone, className }: { tone: RowTone; className?: st
 }
 
 /**
- * Ikon + kata status, kata berwarna status kecuali Terputus dan Tanpa data. `after` = keterangan abu ("· 14 mnt");
- * `isTinted` = keterangan ikut warna status (daftar ponsel: "Mati · 14 mnt" merah); `word` mengganti kata status.
+ * Ikon + kata status, kata berwarna status kecuali Terputus dan Tanpa data. `after` = keterangan abu tersier ("· 14 mnt",
+ * jarak 8 seperti mockup tabel). `isCompact` = daftar ponsel: jarak ikon 4, kata dan keterangan satu teks berwarna status
+ * ("Mati · 14 mnt"). `word` mengganti kata status.
  */
-export function StatusWord({ tone, after, word, isTinted, className }: { tone: RowTone; after?: string; word?: string; isTinted?: boolean; className?: string }) {
+export function StatusWord({ tone, after, word, isCompact, className }: { tone: RowTone; after?: string; word?: string; isCompact?: boolean; className?: string }) {
   const color = tone === 'up' ? 'text-fg' : TONE_TEXT[tone]
+  const text = word ?? TONE_LABEL[tone]
+  if (isCompact) {
+    return (
+      <span className={cn('inline-flex min-w-0 items-center gap-1 whitespace-nowrap', className)}>
+        <StatusGlyph tone={tone} />
+        <span className={cn('truncate tabular-nums slashed-zero', color)}>{after ? `${text} · ${after}` : text}</span>
+      </span>
+    )
+  }
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-2 whitespace-nowrap', className)}>
       <StatusGlyph tone={tone} />
-      <span className={color}>{word ?? TONE_LABEL[tone]}</span>
-      {after && <span className={cn('-ms-1 truncate tabular-nums slashed-zero', isTinted ? color : 'text-muted')}>· {after}</span>}
+      <span className={color}>{text}</span>
+      {after && <span className="truncate text-text-tertiary tabular-nums slashed-zero">· {after}</span>}
     </span>
   )
 }
@@ -71,7 +88,7 @@ export function StatusWord({ tone, after, word, isTinted, className }: { tone: R
 export interface ActionItem { id: string; label: string; icon?: ReactNode; isDisabled?: boolean; onSelect: () => void }
 
 /** Tombol ⋯ dengan panel aksi (popover menu 240). Dipakai di baris tabel dan kepala detail perangkat. */
-export function ActionMenu({ label, items, size = 'sm', isInTabOrder = true }: { label: string; items: ActionItem[]; size?: ControlSize; isInTabOrder?: boolean }) {
+export function ActionMenu({ label, items, size = 'sm', variant = 'ghost', isInTabOrder = true }: { label: string; items: ActionItem[]; size?: ControlSize; variant?: 'ghost' | 'secondary'; isInTabOrder?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <Popover
@@ -101,7 +118,7 @@ export function ActionMenu({ label, items, size = 'sm', isInTabOrder = true }: {
         </ul>
       )}
     >
-      <IconButton size={size} variant="ghost" label={label} tabIndex={isInTabOrder ? undefined : -1} icon={<MoreHorizontal aria-hidden="true" size={16} />} />
+      <IconButton size={size} variant={variant} label={label} tabIndex={isInTabOrder ? undefined : -1} icon={<MoreHorizontal aria-hidden="true" size={16} />} />
     </Popover>
   )
 }
