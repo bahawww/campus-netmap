@@ -666,6 +666,9 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   useEffect(() => {
     const pad = !phone && toastH ? `${toastH + 48}px` : '0px'
     document.documentElement.style.setProperty('--nm-toast-pad', pad)
+    // Kaki menempel (nm-sticky-foot) jadi biasa selama toast melayang: kaki menempel selalu di dasar panel, tepat di bawah toast
+    if (pad === '0px') delete document.documentElement.dataset.toastFloat
+    else document.documentElement.dataset.toastFloat = ''
   }, [phone, toastH])
   const setCriticalSlot = (el: HTMLElement | null) => { if (useCriticalSlot.getState().el !== el) useCriticalSlot.setState({ el }) }
   const setPhoneHost = (el: HTMLElement | null) => { if (useEditorBarHost.getState().phone !== el) useEditorBarHost.setState({ phone: el }) }

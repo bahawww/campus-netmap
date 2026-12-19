@@ -41,7 +41,7 @@ const unreachable = () => {
   return out
 }
 
-for (const path of ['/', '/alarm', '/alarm?tab=riwayat', '/akses', '/akses?tab=log', '/perangkat', '/perangkat/SW-1', '/laporan', '/pemantauan', '/digital-twin', '/digital-twin?view=topologi']) {
+for (const path of ['/', '/alarm', '/alarm?tab=riwayat', '/akses', '/akses?tab=log', '/perangkat', '/perangkat/SW-1', '/perangkat/SW-1?tab=port', '/perangkat/SW-1?tab=konsol', '/perangkat/SW-1?lihat=halaman', '/laporan', '/pemantauan', '/digital-twin', '/digital-twin?view=topologi']) {
   test(`toast kritis tidak membuat kontrol tak tercapai: ${path}`, async ({ page }) => {
     test.skip(test.info().project.name !== 'desktop', 'ponsel: toast ikut alur, tidak melayang (mobileFit)')
     await critical(page)

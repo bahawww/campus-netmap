@@ -336,8 +336,14 @@
    ujungnya setinggi toast + 48 (variabel diisi Shell; 0 di ponsel dan saat toast tidak tampil), jadi isi dan tombol terbawah
    bisa digulir keluar dari bawah toast. Spacer ::after, bukan padding, supaya pb-* elemen tidak tertimpa. */
 .nm-toast-pad::after { content: ''; display: block; flex-shrink: 0; height: var(--nm-toast-pad, 0px); }
+/* Anak langsung panel flex bergulir juga tidak menyusut: anak dengan min-h-full (detail perangkat) menyusut ke tinggi panel,
+   isinya meluap, dan spacer jatuh di dasar panel di atas isi yang meluap, bukan sesudahnya (QA 6e36dc8: kaki detail SW-1) */
+:root[data-toast-float] .nm-toast-pad > * { flex-shrink: 0; }
 /* flex-shrink 0: di panel flex-col yang bergulir (detail Akses, detail Alarm) spacer tanpa isi punya ukuran minimum 0 dan
    menyusut habis (QA f952c09: Nonaktifkan akun dan Kirim tetap di bawah toast) */
 /* Halaman terbelah (Alarm, Akses, Perangkat): panel yang bergulir sendiri memegang spacer; main tidak ikut, jadi tidak ada gulir ganda */
 .nm-toast-pad:has(.nm-toast-pad)::after { display: none; }
 @media print { .nm-toast-pad::after { display: none; } }
+/* Kaki menempel di panel (detail perangkat: Buka halaman perangkat, Di twin, Ubah, Konsol) selalu di dasar layar, persis di
+   bawah toast desktop. Selama toast melayang kaki ikut alur, jadi bisa digulir ke atas toast lewat spacer (QA 6e36dc8). */
+:root[data-toast-float] .nm-sticky-foot { position: static; }

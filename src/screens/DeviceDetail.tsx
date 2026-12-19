@@ -853,7 +853,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
           <Location id={id} d={d} />
         </div>
         {/* Mockup .dp-foot: padding 16/24, jarak 8; tombol utama 40, tiga tombol 32 berikon, petunjuk 12 */}
-        <div className="sticky bottom-0 mt-auto flex flex-col gap-2 bg-surface px-6 py-4 rule-t">
+        <div className="nm-sticky-foot sticky bottom-0 mt-auto flex flex-col gap-2 bg-surface px-6 py-4 rule-t">
           {onPage && <Button size="md" variant="primary" label="Buka halaman perangkat" onClick={() => onPage()} className="w-full" />}
           <div className="grid grid-cols-3 gap-2">
             <Button size="sm" variant="secondary" icon={<MapPin aria-hidden="true" size={16} />} label="Di twin" href={mapHref} as={SpaLink} />
