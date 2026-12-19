@@ -33,7 +33,7 @@ export function AppShell({ topNav, sideNav, mobile, children, bannerExtra }: { t
   )
 }
 
-export function TopNav({ label, mobile, className, style, heading, startContent, centerContent, endContent, fillStart }: {
+export function TopNav({ label, mobile, className, style, heading, startContent, centerContent, endContent, fillStart, tall }: {
   label: string
   mobile: boolean
   className?: string
@@ -43,10 +43,11 @@ export function TopNav({ label, mobile, className, style, heading, startContent,
   centerContent?: ReactNode
   endContent?: ReactNode
   fillStart?: boolean // startContent mengisi lebar (bilah editor di topbar)
+  tall?: boolean // ponsel: bilah 60 (bilah editor, mockup edit-light-390), bukan 52
 }) {
   if (mobile) {
     return (
-      <nav aria-label={label} data-mode="mobile-bar" style={style} className={cn('box-border flex h-13 min-h-13 items-center', className)}>
+      <nav aria-label={label} data-mode="mobile-bar" style={style} className={cn('box-border flex items-center', tall ? 'h-15 min-h-15' : 'h-13 min-h-13', className)}>
         <div className="flex min-w-0 flex-1 items-center">{heading}</div>
         {endContent && <div className="ml-auto flex max-w-full shrink-0 items-center gap-1">{endContent}</div>}
       </nav>

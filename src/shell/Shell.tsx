@@ -748,8 +748,9 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 mobile={phone}
                 // Desktop: pekat satu warna dengan latar (sidebar dan main sama), padding kiri 20 di peta penuh ber-rail, 32 di halaman lain.
                 // Ponsel: vibrancy (isi bergulir di bawah bilah); judul halaman memberi garis rambut bawah seperti mockup twin-light-390.
-                className={phone ? cn(phoneEditBar ? 'bg-surface border-b border-border' : cn('nm-material', tiny ? 'pr-2 pl-3' : 'px-4', (phoneTitle || phoneBackBar) && 'border-b border-hairline')) : cn('bg-bg', deskEditBar ? 'pl-0' : title ? 'pl-5' : 'pl-8')}
-                style={phone ? (phoneEditBar ? { minHeight: 'calc(52px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' } : { height: 'calc(52px + env(safe-area-inset-top))', minHeight: 'calc(52px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' }) : undefined}
+                tall={phoneEditBar}
+                className={phone ? cn(phoneEditBar ? 'bg-bg border-b border-border' : cn('nm-material', tiny ? 'pr-2 pl-3' : 'px-4', (phoneTitle || phoneBackBar) && 'border-b border-hairline')) : cn('bg-bg', deskEditBar ? 'pl-0' : title ? 'pl-5' : 'pl-8')}
+                style={phone ? (phoneEditBar ? { height: 'calc(60px + env(safe-area-inset-top))', minHeight: 'calc(60px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' } : { height: 'calc(52px + env(safe-area-inset-top))', minHeight: 'calc(52px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' }) : undefined}
                 heading={phone ? (phoneEditBar ? <div ref={setPhoneHost} data-editor-bar="phone" className="flex min-w-0 flex-1 items-center" /> : phoneBackBar ? <PhoneBackLink label={phoneBackBar.label} href={phoneBackBar.href} fn={backFn} /> : phoneTitle ? <PhoneTitle text={phoneTitle} /> : <PhoneBrand />) : undefined}
                 fillStart={deskEditBar}
                 startContent={phone ? undefined : deskEditBar ? <div ref={setDeskHost} data-editor-bar="desk" className="flex min-w-0 flex-1 items-center" /> : pageContext}
