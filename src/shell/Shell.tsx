@@ -539,7 +539,7 @@ function SidebarFoot({ railed }: { railed: boolean }) {
       </div>
     )
   }
-  return <div className="mx-3 shrink-0 border-t border-hairline pt-1"><SyncStatus variant="foot" /></div>
+  return <div className="mx-3 shrink-0 pt-1"><SyncStatus variant="foot" /></div>
 }
 
 export interface Crumb { label: string; href?: string }

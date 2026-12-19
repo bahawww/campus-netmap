@@ -102,7 +102,7 @@ export function SideNav({ width, collapsible, className, head, foot, children }:
   return (
     <Collapse.Provider value={{ isCollapsed }}>
       {/* .side: padding atas 16, merek 32 (pusat y 32), jarak 20 ke grup pertama; kaki menempel di bawah */}
-      <div data-sidebar className={cn('box-border flex h-full shrink-0 flex-col gap-5 border-r border-hairline bg-bg pt-4 pb-2', className)} style={{ width }}>
+      <div data-sidebar className={cn('box-border flex h-full shrink-0 flex-col gap-5 bg-bg pt-4 pb-2', className)} style={{ width }}>
         {head}
         <nav aria-label="Navigasi samping" style={{ width }} className="box-border flex min-h-0 max-w-full flex-1 basis-0 flex-col overflow-hidden">
           <div className="flex min-h-0 flex-1 basis-0 flex-col gap-5 overflow-x-hidden overflow-y-auto px-2">{children}</div>
@@ -121,7 +121,6 @@ export function SideNavSection({ title, separator, children }: { title: string; 
       {/* Tinggi kepala grup tetap (h-6) di mode terbuka maupun rail agar posisi Y semua ikon tidak bergeser */}
       <div className={cn('flex h-6 items-center select-none', isCollapsed ? 'justify-center' : 'px-2.5')}>
         <span id={id} className={isCollapsed ? 'sr-only' : 'min-w-0 truncate text-hint font-title text-text-tertiary'}>{title}</span>
-        {isCollapsed && separator && <div aria-hidden="true" className="h-px w-5 bg-hairline" />}
       </div>
       {/* .nav: baris 36 rapat tanpa celah, sama persis saat terbuka maupun rail */}
       <div className="flex flex-col">{children}</div>
