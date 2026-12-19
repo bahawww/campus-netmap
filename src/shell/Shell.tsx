@@ -244,8 +244,8 @@ function PhoneBackLink({ label, href, fn }: { label: string; href: string; fn: M
   )
 }
 
-// Cari di topbar: kapsul pemicu palette Ctrl K
-function TopSearch({ onOpen, compact }: { onOpen: () => void; compact: boolean }) {
+// Cari di topbar: kapsul pemicu palette Ctrl K (pil kompak 208 px, selalu di kanan sebelum lonceng & utilitas)
+function TopSearch({ onOpen }: { onOpen: () => void }) {
   return (
     <button
       // native: pemicu berbentuk kolom cari, bukan tombol aksi biasa
@@ -253,11 +253,10 @@ function TopSearch({ onOpen, compact }: { onOpen: () => void; compact: boolean }
       aria-label={`Cari halaman, perangkat, atau alarm (${SHORTCUT})`}
       aria-keyshortcuts={IS_APPLE ? 'Meta+K' : 'Control+K'}
       onClick={onOpen}
-      // .search: 36 x 360 (peta penuh 320, berbagi baris dengan judul dan aksi), satu cap Kbd "Ctrl K"
-      className={cn('flex h-9 max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-pill border-0 bg-background-muted pr-2 pl-4 text-caption text-text-tertiary hover:text-fg coarse:h-11', compact ? 'w-80' : 'w-90', COLORS, RING)}
+      className={cn('mr-1 flex h-9 w-52 max-w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-pill border-0 bg-background-muted pr-2 pl-3.5 text-caption text-text-tertiary hover:text-fg coarse:h-11', COLORS, RING)}
     >
       <Search aria-hidden="true" className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1 truncate text-left">Cari halaman, perangkat, atau alarm</span>
+      <span className="min-w-0 flex-1 truncate text-left">Cari…</span>
       <Kbd keys={SHORTCUT} />
     </button>
   )
@@ -771,7 +770,6 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 heading={phone ? (phoneEditBar ? <div ref={setPhoneHost} data-editor-bar="phone" className="flex min-w-0 flex-1 items-center" /> : phoneBackBar ? <PhoneBackLink label={phoneBackBar.label} href={phoneBackBar.href} fn={backFn} /> : phoneTitle ? <PhoneTitle text={phoneTitle} /> : <PhoneBrand />) : undefined}
                 fillStart={deskEditBar}
                 startContent={phone ? undefined : deskEditBar ? <div ref={setDeskHost} data-editor-bar="desk" className="flex min-w-0 flex-1 items-center" /> : pageContext}
-                centerContent={phone || deskEditBar ? undefined : <TopSearch onOpen={openPalette} compact={!!pageContext} />}
                 endContent={phoneEditBar ? <div className="hidden"><CriticalAlarm /></div> /* toast kritis tetap tampil lewat portal */ : (
                   <div className="flex shrink-0 items-center gap-1">
                     {/* Bilah kembali: aksi kanan halaman detail (PhoneBack actions) */}
@@ -781,10 +779,10 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                     )}
                     {/* Ponsel: status koneksi hanya saat bermasalah (desktop: kaki sidebar) */}
                     {phone && <SyncStatus variant="phone" />}
-                    {/* Aksi halaman (Shell actions): desktop di topbar kanan kapsul cari, lalu garis 20 px sebelum lonceng (mockup twin-light-1440).
-                        Ponsel: slot tetap terpasang tapi tersembunyi; halaman memakai mobileActions. */}
+                    {/* Aksi halaman (Shell actions): desktop di kiri garis pemisah; pil cari selalu terkunci di kanan sebelum lonceng */}
                     <span ref={setActionsEl} data-actions className={phone || deskEditBar ? 'hidden' : 'peer flex items-center gap-2 empty:hidden print:hidden'} />
                     {!phone && !deskEditBar && <span aria-hidden="true" className="mx-2 h-5 w-px shrink-0 bg-hairline peer-empty:hidden print:hidden" />}
+                    {!phone && !deskEditBar && <TopSearch onOpen={openPalette} />}
                     <span ref={setMobileActionsEl} className={cn('flex items-center gap-2 empty:hidden lg:hidden', phoneBackBar && 'hidden')} />
                     {/* Alarm kritis: di ponsel toast di slot bawah header (portal), di sini hanya status pembaca layar. Posisinya tetap
                         di pohon (juga dengan bilah kembali) supaya toast yang ditutup tidak muncul lagi karena dipasang ulang. */}

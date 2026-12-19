@@ -17,14 +17,14 @@ afterEach(() => { cleanup(); jest.restoreAllMocks() })
 afterAll(() => provider.disconnect())
 
 describe('desktop: Shell actions di topbar', () => {
-  it('aksi dirender di banner, di kanan kapsul cari dan sebelum lonceng; tidak ada baris aksi di main', () => {
+  it('aksi dirender di banner sebelum pil cari dan lonceng; tidak ada baris aksi di main', () => {
     render(<Shell crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Digital twin' }]} bleed actions={<button type="button">Edit peta</button>}>isi</Shell>)
     const banner = screen.getByRole('banner')
     const edit = within(banner).getByRole('button', { name: 'Edit peta' })
     const search = within(banner).getByRole('button', { name: /^Cari halaman, perangkat, atau alarm/ })
     const bell = within(banner).getByRole('button', { name: /^Notifikasi/ })
-    expect(search.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(edit.compareDocumentPosition(bell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(edit.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(search.compareDocumentPosition(bell) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(within(screen.getByRole('main')).queryByRole('button', { name: 'Edit peta' })).toBeNull()
     expect(document.querySelector('[data-toprow]')).toBeNull()
     expect(within(banner).getByText('Digital twin')).toBeTruthy() // judul peta penuh di kiri topbar
