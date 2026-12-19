@@ -646,7 +646,8 @@ function UserDetail({ u, self, now, log, names, onDone }: { u: AuditUser; self: 
   const menu = (
     <DropdownMenu
       alignment="end"
-      button={{ size: 'sm', variant: 'secondary', label: `Aksi lain untuk ${u.username}`, icon: <MoreHorizontal aria-hidden="true" size={16} className="shrink-0" />, children: 'Lainnya' }}
+      button={{ size: 'sm', variant: 'secondary', label: `Aksi lain untuk ${u.username}` }}
+      trigger={<IconButton size="sm" variant="secondary" label={`Aksi lain untuk ${u.username}`} icon={<MoreHorizontal aria-hidden="true" size={16} className="shrink-0" />} />}
       items={[
         { id: 'peran', label: 'Ubah peran', icon: <ShieldCheck aria-hidden="true" size={16} className="shrink-0" />, onClick: open('peran') },
         { type: 'divider' },
@@ -657,10 +658,10 @@ function UserDetail({ u, self, now, log, names, onDone }: { u: AuditUser; self: 
   return (
     <div className="@container flex flex-1 flex-col">
       <header className="flex items-center gap-4 lg:px-6 lg:pt-6">
-        <Avatar name={u.name} seed={u.username} size="lg" />
+        <Avatar name={u.name} seed={u.username} size={phone ? 'xl' : 'lg'} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className={cn('min-w-0 text-detail font-title wrap-break-word', off ? 'text-muted' : 'text-fg')}>{u.name}</h2>
+            <h2 className={cn('min-w-0 font-title wrap-break-word', phone ? 'text-page' : 'text-detail', off ? 'text-muted' : 'text-fg')}>{u.name}</h2>
             {self && <span className="inline-flex h-5 items-center rounded-chip bg-background-muted px-2 text-hint font-ctl text-muted">Anda</span>}
             {off ? <span className="inline-flex h-5 items-center rounded-chip bg-background-muted px-2 text-hint font-ctl text-muted">Nonaktif</span> : null}
           </div>
@@ -729,7 +730,7 @@ function UserDetail({ u, self, now, log, names, onDone }: { u: AuditUser; self: 
         <div className="flex flex-col gap-2 pt-6">
           <div className="grid grid-cols-2 gap-2">
             <Button size="md" variant="secondary" label="Reset sandi" icon={<KeyRound aria-hidden="true" size={16} className="shrink-0" />} onClick={open('sandi')} />
-            <Button size="md" variant="secondary" label={off ? 'Aktifkan' : 'Nonaktifkan'} icon={<UserRound aria-hidden="true" size={16} className={cn('shrink-0', !off && !self && 'text-error')} />} isDisabled={self} onClick={open('status')} />
+            <Button size="md" variant="secondary" label={off ? 'Aktifkan' : 'Nonaktifkan'} className={cn(!off && !self && '*:text-error')} icon={<UserRound aria-hidden="true" size={16} className="shrink-0" />} isDisabled={self} onClick={open('status')} />
           </div>
           <Button size="md" variant="ghost" label="Hapus pengguna" icon={<Trash aria-hidden="true" size={16} className="shrink-0" />} isDisabled={self} onClick={open('hapus')} />
           {self && <p className="text-caption text-muted">Akun Anda sendiri tidak bisa dinonaktifkan atau dihapus.</p>}
@@ -769,7 +770,7 @@ function UserDetail({ u, self, now, log, names, onDone }: { u: AuditUser; self: 
           <span className="min-w-0">
             {self ? 'Akun Anda sendiri tidak bisa dinonaktifkan atau dihapus.' : off ? `Akun ${who} tidak bisa masuk. Riwayatnya tetap di log.` : `Menonaktifkan akun menyimpan semua riwayat ${who} di log.`}
           </span>
-          <Button size="sm" variant="ghost" label={off ? 'Aktifkan akun' : 'Nonaktifkan akun'} icon={<UserRound aria-hidden="true" size={16} className={cn('shrink-0', !off && !self && 'text-error')} />} isDisabled={self} onClick={open('status')} />
+          <Button size="sm" variant="ghost" label={off ? 'Aktifkan akun' : 'Nonaktifkan akun'} className={cn(!off && !self && '*:text-error')} icon={<UserRound aria-hidden="true" size={16} className="shrink-0" />} isDisabled={self} onClick={open('status')} />
         </div>
       )}
 

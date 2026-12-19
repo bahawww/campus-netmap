@@ -1,7 +1,18 @@
-import { Avatar as UiAvatar } from '../ui'
+import { Avatar as UiAvatar, initials } from '../ui'
+import { UserRound } from '../icons'
 
-// Inisial dan warna dari src/ui; seed tidak dipakai lagi karena warna per akun akan jadi dekorasi tambahan
-export function Avatar({ name, size = 'md', className }: { name: string; seed?: string; size?: 'sm' | 'md' | 'lg'; className?: string }) {
+// Inisial dan warna dari src/ui; seed tidak dipakai lagi karena warna per akun akan jadi dekorasi tambahan.
+// xl 56 (kop detail pengguna di ponsel, mockup pengguna-detail-m .av.s56): primitif src/ui berhenti di 48, jadi kelasnya disalin di sini.
+export function Avatar({ name, size = 'md', className }: { name: string; seed?: string; size?: 'sm' | 'md' | 'lg' | 'xl'; className?: string }) {
+  if (size === 'xl') {
+    return (
+      <span className={className}>
+        <span role="img" aria-label={name} className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-avatar-fill text-detail font-ctl text-muted">
+          {initials(name) ? <span aria-hidden="true" className="select-none">{initials(name)}</span> : <UserRound aria-hidden="true" className="size-1/2 text-border-strong" />}
+        </span>
+      </span>
+    )
+  }
   return (
     <span className={className}>
       <UiAvatar name={name} size={size} />

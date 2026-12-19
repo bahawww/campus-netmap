@@ -19,6 +19,7 @@ import { PERMS, ROLE } from '../account/roles'
 import { firstInvalid, PW_MIN, pwErrors } from '../account/validate'
 import { webmcpFormProps } from '../webmcp'
 import { cn } from '../ui/cn'
+import { CAMPUS } from '../labels'
 
 type PwDraft = { old: string; pass: string; confirm: string }
 type PwErr = { old?: string; pass?: string; confirm?: string; form?: string }
@@ -141,10 +142,10 @@ export default function Account() {
         // Halaman penuh di atas isi dan bilah atas (bilah bawah tetap terlihat di atasnya, z 7)
         <div role="dialog" aria-label="Ganti kata sandi" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeForm() } }} style={{ paddingTop: 'env(safe-area-inset-top)' }} className="fixed inset-0 z-6 flex flex-col bg-bg">
           <div className="flex h-13 shrink-0 items-center gap-1 border-b border-hairline px-2">
-            <IconButton size="md" variant="ghost" label="Kembali" icon={<ArrowLeft aria-hidden="true" className="shrink-0" />} onClick={closeForm} />
+            <IconButton size="md" variant="ghost" label="Kembali" icon={<ArrowLeft aria-hidden="true" size={20} className="shrink-0" />} onClick={closeForm} />
             <h2 className="m-0 text-body font-title text-fg">Ganti kata sandi</h2>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-24">{pwForm(<div className="pt-8">{submit}</div>)}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-24">{pwForm(<div className="pt-6">{submit}</div>)}</div>
         </div>,
         document.body,
       )
@@ -155,7 +156,7 @@ export default function Account() {
               <h2 className="m-0 text-detail font-title text-fg">Ganti kata sandi</h2>
               <p className="m-0 text-caption text-muted">Akun <span className="tabular-nums slashed-zero">@{username}</span></p>
             </div>
-            <IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" className="shrink-0" />} onClick={closeForm} />
+            <IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={closeForm} />
           </div>
           {pwForm(
             <div className="flex items-center justify-end gap-2 border-t border-hairline px-6 py-4">
@@ -167,7 +168,7 @@ export default function Account() {
         </Dialog>
       )
 
-  const logout = <Button href="/logout" size={phone ? 'lg' : 'sm'} variant="secondary" label={phone ? 'Keluar dari perangkat ini' : 'Keluar'} width={phone ? '100%' : undefined} icon={<LogOut aria-hidden="true" className="shrink-0" />} />
+  const logout = <Button href="/logout" size={phone ? 'lg' : 'sm'} variant="secondary" label={phone ? 'Keluar dari perangkat ini' : 'Keluar'} width={phone ? '100%' : undefined} icon={<LogOut aria-hidden="true" size={phone ? 16 : 14} className="shrink-0" />} />
   const lock = <Lock aria-hidden="true" size={phone ? 16 : 14} className="shrink-0" />
   const perms = permsOpen && (
     <ul id="izin-peran" className={cn('m-0 grid list-none p-0', phone ? 'grid-cols-1 gap-2 px-4 pb-4' : 'grid-cols-2 gap-x-6 gap-y-2 pb-1')}>
@@ -196,6 +197,7 @@ export default function Account() {
         <span className="flex flex-wrap items-center gap-2 text-caption text-muted">
           <span className="min-w-0 tabular-nums slashed-zero wrap-anywhere">@{username || '…'}</span>
           {role && <span className="inline-flex h-5 shrink-0 items-center rounded-chip bg-background-muted px-2 text-hint font-title text-fg">{ROLE[role].label}</span>}
+          {!phone && <span>{CAMPUS.short}</span>}
         </span>
       </div>
     </div>
@@ -287,7 +289,7 @@ export default function Account() {
             label="Peran dan izin"
             value={roleValue}
             desc={`Diubah oleh admin${other} di halaman Akses.`}
-            action={<Button size="sm" variant="secondary" label={permsOpen ? 'Sembunyikan' : 'Lihat izin'} endContent={permsOpen ? <ChevronUp aria-hidden="true" className="shrink-0" /> : <ChevronDown aria-hidden="true" className="shrink-0" />} {...permsToggle} />}
+            action={<Button size="sm" variant="secondary" label={permsOpen ? 'Sembunyikan' : 'Lihat izin'} endContent={permsOpen ? <ChevronUp aria-hidden="true" size={14} className="shrink-0" /> : <ChevronDown aria-hidden="true" size={14} className="shrink-0" />} {...permsToggle} />}
           >
             {perms}
           </Row>
