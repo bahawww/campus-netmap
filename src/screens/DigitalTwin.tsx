@@ -924,7 +924,7 @@ function TwinBody() {
       {topo && (
         <div className="absolute top-0 bottom-0 right-0 z-5" style={{ left: padLeft }}>
           <Suspense fallback={<div className="absolute inset-0 bg-bg p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
-            <Topology data={data} />
+            <Topology data={data} panelWidth={side.width} />
           </Suspense>
         </div>
       )}
