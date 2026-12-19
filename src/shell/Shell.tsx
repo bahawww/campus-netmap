@@ -164,7 +164,7 @@ function LogoMark({ className }: { className?: string }) {
   )
 }
 
-// Tombol ciut/lebarkan sidebar (Ctrl B). Terbuka: di kanan merek. Rail: di kaki rail.
+// Tombol ciut/lebarkan sidebar (Ctrl B). Terpasang di balik logo (SidebarHead) pada posisi yang sama saat terbuka maupun rail.
 function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled: boolean; onToggle: () => void }) {
   const act = railed ? 'Lebarkan sidebar' : 'Ciutkan sidebar'
   const Panel = railed ? PanelLeftOpen : PanelLeftClose
@@ -183,21 +183,28 @@ function BrandToggle({ railed, disabled, onToggle }: { railed: boolean; disabled
   )
 }
 
-// Kepala sidebar (.brand): baris 32, logo 24 di x 20, nama produk 15/500 di x 56, tombol ciut 32 di kanan (x 192..224).
-// Nama tidak terpotong: tautan tanpa padding kanan dan tombol ciut 32 (bukan 40). Rail: logo saja di tengah.
+// Kepala sidebar (.brand): baris 32, slot logo 32x32 di x 12..44 (pusat 28, sama persis dengan rail 56).
+// Hover/fokus pada logo menampilkan tombol ciutkan/lebarkan di posisi yang sama persis di balik logo.
 function SidebarHead({ railed, disabled, onToggle }: { railed: boolean; disabled: boolean; onToggle: () => void }) {
+  const canHover = !disabled
   return (
-    <div className={cn('box-border flex h-8 shrink-0 items-center', railed ? 'justify-center' : 'gap-1 pr-4 pl-3')}>
-      <a
-        href="/"
-        onClick={spa}
-        aria-label={`${PRODUCT_NAME}, ke Ringkasan`}
-        className={cn('flex min-w-0 items-center gap-3 rounded-inset text-fg no-underline', RING, railed ? 'size-10 shrink-0 justify-center coarse:size-11' : 'h-8 flex-1 pl-2 coarse:h-11')}
-      >
-        <LogoMark className="size-6 shrink-0 text-logo" />
-        {!railed && <span className="truncate text-body-lg font-title">{PRODUCT_NAME}</span>}
-      </a>
-      {!railed && <BrandToggle railed={false} disabled={disabled} onToggle={onToggle} />}
+    <div className={cn('box-border flex h-8 shrink-0 items-center', railed ? 'justify-center' : 'pr-4 pl-3')}>
+      <div className={cn('group/logo relative flex h-8 items-center', !railed && 'min-w-0 flex-1')}>
+        <a
+          href="/"
+          onClick={spa}
+          aria-label={`${PRODUCT_NAME}, ke Ringkasan`}
+          className={cn('flex h-8 items-center rounded-inset text-fg no-underline coarse:h-11', RING, railed ? 'w-8 shrink-0 justify-center' : 'min-w-0 flex-1 gap-2')}
+        >
+          <span className="flex size-8 shrink-0 items-center justify-center">
+            <LogoMark className={cn('size-6 shrink-0 text-logo transition-opacity duration-150', canHover && 'group-hover/logo:opacity-0 group-focus-within/logo:opacity-0')} />
+          </span>
+          {!railed && <span className="truncate text-body-lg font-title">{PRODUCT_NAME}</span>}
+        </a>
+        <div className={cn('absolute top-0 left-0 flex size-8 items-center justify-center opacity-0 transition-opacity duration-150', canHover ? 'group-hover/logo:opacity-100 group-focus-within/logo:opacity-100' : 'pointer-events-none')}>
+          <BrandToggle railed={railed} disabled={disabled} onToggle={onToggle} />
+        </div>
+      </div>
     </div>
   )
 }
@@ -524,13 +531,12 @@ function SyncStatus({ variant }: { variant: 'foot' | 'rail' | 'phone' }) {
 }
 
 // Kaki sidebar (.side-foot): garis rambut selebar menu, status sinkron 4 px di bawahnya; teks berpusat 24 px dari tepi bawah.
-// Rail: tombol lebarkan di bawah (titik status hanya saat koneksi bermasalah).
-function SidebarFoot({ railed, disabled, onToggle }: { railed: boolean; disabled: boolean; onToggle: () => void }) {
+// Rail: titik status hanya saat koneksi bermasalah (tombol lebarkan ada di balik logo di atas).
+function SidebarFoot({ railed }: { railed: boolean }) {
   if (railed) {
     return (
       <div className="flex shrink-0 flex-col items-center gap-1 pb-2">
         <SyncStatus variant="rail" />
-        <BrandToggle railed disabled={disabled} onToggle={onToggle} />
       </div>
     )
   }
@@ -795,7 +801,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 width={railed ? SIDE_RAIL : SIDE_OPEN}
                 collapsible={{ isCollapsed: railed }}
                 head={<SidebarHead railed={railed} disabled={editing} onToggle={toggleRail} />}
-                foot={<SidebarFoot railed={railed} disabled={editing} onToggle={toggleRail} />}
+                foot={<SidebarFoot railed={railed} />}
               >
                 <NavSections />
               </SideNav>
