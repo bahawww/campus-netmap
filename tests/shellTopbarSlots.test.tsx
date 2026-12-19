@@ -95,3 +95,72 @@ describe('mode edit di twin: bilah editor menggantikan isi topbar', () => {
     expect(within(banner).queryByText('Digital twin')).toBeNull()
   })
 })
+
+// Keputusan Bahar 19 Des (mockup perangkat/detail-light-390, alarm/alarm-detail-light-390, akses/pengguna-detail-m-light-390,
+// terminal/konsol-ro-light-390): di detail ponsel bilah kembali MENGGANTIKAN header aplikasi. Tanpa logo, cari, lonceng, avatar;
+// kiri kembali (chevron + label, 44 sentuh), kanan aksi halaman. Toast kritis (slot) dan navbar bawah tetap.
+describe('ponsel: bilah kembali di detail', () => {
+  const { PhoneBack } = require('../src/shell/Shell')
+  const { act, fireEvent } = require('@testing-library/react')
+  const { useRoute } = require('../src/router')
+  afterEach(() => { useRoute.setState({ path: '/', search: '' }) })
+  const crumbs = [{ label: 'Campus NetMap', href: '/' }, { label: 'Perangkat', href: '/perangkat' }, { label: 'Switch 1' }]
+
+  it('prop phoneBack: kembali + aksi menggantikan logo, cari, lonceng, avatar; slot toast dan navbar bawah tetap', () => {
+    phone()
+    useRoute.setState({ path: '/perangkat/SW-1', search: '' })
+    const onBack = jest.fn()
+    render(<Shell crumbs={crumbs} bleed="split" phoneBack={{ label: 'Perangkat', href: '/perangkat', onBack, actions: <button type="button">Aksi untuk Switch 1</button> }}>isi</Shell>)
+    const banner = screen.getByRole('banner')
+    const back = within(banner).getByRole('link', { name: 'Kembali ke Perangkat' })
+    expect(back.getAttribute('href')).toBe('/perangkat')
+    expect(back.textContent).toBe('Perangkat')
+    expect(back.className).toMatch(/\bh-11\b/) // target sentuh 44
+    expect(back.querySelector('svg')).toBeTruthy() // chevron
+    expect(within(banner).getByRole('button', { name: 'Aksi untuk Switch 1' })).toBeTruthy()
+    expect(within(banner).queryByRole('link', { name: /ke Ringkasan/ })).toBeNull()
+    expect(within(banner).queryByRole('button', { name: /^Cari cepat/ })).toBeNull()
+    expect(within(banner).queryByRole('button', { name: /^Notifikasi/ })).toBeNull()
+    expect(within(banner).queryByRole('button', { name: /^Menu akun/ })).toBeNull()
+    expect(document.querySelector('[data-critical-slot]')).toBeTruthy()
+    expect(screen.getByRole('navigation', { name: 'Navigasi utama ponsel' })).toBeTruthy()
+    // tinggi header tetap 52 (+ safe area)
+    expect((banner.querySelector('nav[aria-label="Navigasi utama"]') as HTMLElement | null)?.style.height ?? (banner as HTMLElement).style.height).toContain('52px')
+    fireEvent.click(back)
+    expect(onBack).toHaveBeenCalledTimes(1)
+  })
+
+  it('PhoneBack di dalam isi halaman: terpasang = bilah kembali, dilepas = logo kembali', () => {
+    phone()
+    function Page({ open }: { open: boolean }) {
+      return <Shell crumbs={crumbs}>{open && <PhoneBack label="Alarm" href="/alarm" actions={<button type="button">Aksi lain</button>} />}</Shell>
+    }
+    const { rerender } = render(<Page open />)
+    let banner = screen.getByRole('banner')
+    expect(within(banner).getByRole('link', { name: 'Kembali ke Alarm' })).toBeTruthy()
+    expect(within(banner).getByRole('button', { name: 'Aksi lain' })).toBeTruthy()
+    expect(within(banner).queryByRole('link', { name: /ke Ringkasan/ })).toBeNull()
+    act(() => rerender(<Page open={false} />))
+    banner = screen.getByRole('banner')
+    expect(within(banner).queryByRole('link', { name: /^Kembali ke/ })).toBeNull()
+    expect(within(banner).queryByRole('button', { name: 'Aksi lain' })).toBeNull()
+    expect(within(banner).getByRole('link', { name: 'Campus NetMap, ke Ringkasan' })).toBeTruthy()
+    expect(within(banner).getByRole('button', { name: /^Notifikasi/ })).toBeTruthy()
+  })
+
+  it('tanpa onBack: klik memakai navigasi SPA ke href', () => {
+    phone()
+    render(<Shell crumbs={crumbs} phoneBack={{ label: 'Pengguna', href: '/akses' }}>isi</Shell>)
+    fireEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Kembali ke Pengguna' }))
+    expect(useRoute.getState().path).toBe('/akses')
+  })
+
+  it('desktop: phoneBack tidak mengubah topbar (remah, cari, lonceng tetap)', () => {
+    render(<Shell crumbs={crumbs} bleed="split" phoneBack={{ label: 'Perangkat', href: '/perangkat', actions: <button type="button">Aksi untuk Switch 1</button> }}>isi</Shell>)
+    const banner = screen.getByRole('banner')
+    expect(within(banner).queryByRole('link', { name: /^Kembali ke/ })).toBeNull()
+    expect(within(banner).queryByRole('button', { name: 'Aksi untuk Switch 1' })).toBeNull()
+    expect(within(banner).getByRole('button', { name: /^Notifikasi/ })).toBeTruthy()
+    expect(within(banner).getByRole('button', { name: /^Cari halaman, perangkat, atau alarm/ })).toBeTruthy()
+  })
+})

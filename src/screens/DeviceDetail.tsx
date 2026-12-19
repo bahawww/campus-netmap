@@ -7,7 +7,7 @@
 import { DataState } from '../components/DataState'
 import { Fragment, useCallback, useEffect, useState, type AnchorHTMLAttributes } from 'react'
 import { MapProvider } from 'react-map-gl/maplibre'
-import { ArrowRight, Check, ChevronLeft, CircleAlert, Copy, MapPin, X } from '../icons'
+import { ArrowRight, Check, CircleAlert, Copy, MapPin, X } from '../icons'
 import { alarmAction, isOpen, useAlarms } from '../alarms'
 import { usePending } from '../pending'
 import { canEdit, useMe } from '../collab'
@@ -26,7 +26,8 @@ import { authed, fmtAgo, history, useLiveDevices, type HourStat } from '../live'
 import { useMetrics } from '../metrics/client'
 import type { DeviceDetail as Detail, Health } from '../metrics/types'
 import { nearlyFull, portUsage } from '../ports'
-import { navigate, onLinkClick, useQueryState } from '../router'
+import { devicePath, navigate, onLinkClick, useQueryState } from '../router'
+import { PhoneBack } from '../shell/Shell'
 import { useMapStore } from '../store'
 import { num, pct, unit } from '../format'
 import { alarmKindLabel, STATUS_LABEL, stripCopy } from '../labels'
@@ -630,13 +631,17 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   const panel = layout === 'panel'
   // Panel 400 tidak punya tab: Ringkasan saja; Port dan Konsol dibuka di halaman perangkat lebar
   const tab: DetailTab = panel ? 'ringkasan' : !admin && tabParam === 'konsol' ? 'ringkasan' : tabParam
-  const pad = phone ? 'py-2' : panel ? 'px-6 py-6' : 'px-8 pt-8 pb-12'
+  const pad = phone ? 'pb-2' : panel ? 'px-6 py-6' : 'px-8 pt-8 pb-12'
 
   const mapHref = `/digital-twin?node=${encodeURIComponent(id)}`
+
+  // Ponsel: bilah kembali sudah di header selama memuat atau bila perangkat tidak ada (header tidak melompat dari logo)
+  const loadingBack = phone ? <PhoneBack label="Perangkat" href="/perangkat" onBack={onClose} /> : null
 
   if (missing) {
     return (
       <div className={cn('flex w-full flex-col gap-4', pad)}>
+        {loadingBack}
         <EmptyState icon={<EmptyFigure name="Query" label="Query: perangkat tidak ditemukan" page />}
           title="Perangkat tidak ditemukan"
           description={`Tidak ada perangkat dengan ID ${id} di peta. Mungkin sudah dihapus atau diganti namanya.`}
@@ -649,6 +654,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   if (!d) {
     return (
       <div className={cn('flex w-full flex-col gap-4', pad)}>
+        {loadingBack}
         {error ? (
           <Notice
             status="error"
@@ -862,10 +868,10 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   if (phone) {
     return (
       <div className={cn('flex w-full flex-col gap-6 fade-in', pad)}>
-        <div className="-ms-3 flex items-center justify-between gap-2">
-          <Button size="md" variant="ghost" label="Perangkat" icon={<ChevronLeft aria-hidden="true" size={20} />} onClick={onClose} />
-          {menu}
-        </div>
+        {/* Bilah kembali di header aplikasi (mockup detail-light-390); tab Konsol kembali ke perangkat (konsol-ro-light-390) */}
+        {tab === 'konsol'
+          ? <PhoneBack label={d.device.name} href={devicePath(id)} onBack={() => setTab('ringkasan')} actions={menu} />
+          : <PhoneBack label="Perangkat" href="/perangkat" onBack={onClose} actions={menu} />}
         {syncNotice}
         <div className="flex items-center gap-4">
           <TypeTile type={d.device.type} tone={tone} size="md" />

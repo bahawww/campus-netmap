@@ -1,11 +1,12 @@
 // Kerangka Campus NetMap (sistem desain 18 Des): sidebar 240 setinggi layar (merek, menu berkelompok, kaki status sinkron), rail 56
 // dengan tooltip, topbar 56 (judul peta penuh, cari kapsul Ctrl K, aksi halaman, lonceng, tema, avatar). Di bawah lg: bilah atas 52
-// (logo atau judul halaman di kiri; cari, lonceng, avatar di kanan), navbar bawah 4 tab, dan lembar "Menu lain" dari avatar.
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
+// (logo atau judul halaman di kiri; cari, lonceng, avatar di kanan; di detail bilah kembali + aksi menggantikannya), navbar bawah 4 tab, dan lembar "Menu lain" dari avatar.
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type ReactNode } from 'react'
 import { BottomSheet, BreadcrumbItem, Breadcrumbs, Button, IconButton, Kbd, Popover, SegmentedControl, SegmentedControlItem, Tooltip, initials } from '../ui'
 import { cn } from '../ui/cn'
 import { AppShell, SideNav, SideNavItem, SideNavSection, TopNav, useSideNavCollapse } from './frame'
 import {
+  ChevronLeft,
   ChevronRight,
   FileText,
   Gauge,
@@ -215,6 +216,25 @@ function PhoneBrand() {
 // Ponsel: judul halaman 16/24 medium di kiri bilah atas (mockup twin-light-390: "Digital twin"), dipilih halaman lewat Shell phoneHeader
 function PhoneTitle({ text }: { text: string }) {
   return <span className="min-w-0 truncate text-title font-title text-fg">{text}</span>
+}
+
+// Ponsel, halaman detail: bilah kembali menggantikan logo (mockup perangkat detail-light-390, alarm-detail-light-390,
+// pengguna-detail-m-light-390, konsol-ro-light-390). Chevron 20 + label 16/24, target sentuh 44. Tautan sungguhan (klik tengah,
+// tahan); bila halaman memberi onBack (mis. tutup detail dengan riwayat), klik biasa memanggilnya.
+function PhoneBackLink({ label, href, fn }: { label: string; href: string; fn: MutableRefObject<(() => void) | undefined> }) {
+  const onClick = (e: ReactMouseEvent<HTMLAnchorElement>) => {
+    const f = fn.current
+    if (!f) { spa(e); return }
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    f()
+  }
+  return (
+    <a href={href} onClick={onClick} aria-label={`Kembali ke ${label}`} data-phone-back className={cn('-ml-2 box-border inline-flex h-11 min-w-0 items-center gap-1 rounded-pill pr-3 pl-1 text-title font-title text-fg no-underline hover:bg-nav-ind', COLORS, RING)}>
+      <ChevronLeft aria-hidden="true" className="size-5 shrink-0" />
+      <span className="min-w-0 truncate">{label}</span>
+    </a>
+  )
 }
 
 // Cari di topbar: kapsul pemicu palette Ctrl K
@@ -528,26 +548,56 @@ type Bleed = boolean | 'split' // isi memenuhi area tanpa padding dan tanpa guli
 /** Kiri bilah atas ponsel: 'logo' (Ringkasan dan halaman berkop) atau 'title' = judul halaman dari remah terakhir (Digital twin). */
 export type PhoneHeader = 'logo' | 'title'
 type PageChrome = { crumbs: Crumb[]; bleed?: Bleed; phoneHeader?: PhoneHeader; hasMobileActions?: boolean }
-type Frame = { setPage: (p: PageChrome) => void; actions: HTMLElement | null; mobileActions: HTMLElement | null }
+/** Bilah kembali ponsel: label tujuan (mis. Perangkat), href tujuan, onBack opsional (klik biasa), aksi kanan (mis. menu ...). */
+export interface PhoneBackProps { label: string; href: string; onBack?: () => void; actions?: ReactNode }
+type BackState = { label: string; href: string }
+type Frame = {
+  setPage: (p: PageChrome) => void; actions: HTMLElement | null; mobileActions: HTMLElement | null
+  setBack: (b: BackState | null) => void; backFn: MutableRefObject<(() => void) | undefined>; backActions: HTMLElement | null
+}
 const FrameCtx = createContext<Frame | null>(null)
+
+/**
+ * Ponsel (< lg): bilah kembali menggantikan header aplikasi selama komponen ini terpasang. Logo, cari, lonceng, dan avatar hilang;
+ * kiri tombol kembali, kanan `actions` (dipasang lewat portal). Toast alarm kritis dan navbar bawah tetap. Desktop: tidak merender apa pun.
+ * Dipakai lewat prop Shell `phoneBack` atau langsung di dalam isi halaman (detail yang memegang menunya sendiri).
+ */
+export function PhoneBack({ label, href, onBack, actions }: PhoneBackProps) {
+  const frame = useContext(FrameCtx)
+  const phone = usePhone()
+  const on = !!frame && phone
+  // setBack dan backFn stabil sepanjang umur frame; host aksi yang berganti tidak memasang ulang bilah
+  const setBack = frame?.setBack
+  const backFn = frame?.backFn
+  useLayoutEffect(() => {
+    if (!on || !setBack) return
+    setBack({ label, href })
+    return () => setBack(null)
+  }, [on, setBack, label, href])
+  useLayoutEffect(() => { if (on && backFn) backFn.current = onBack })
+  useLayoutEffect(() => { if (on && backFn) return () => { backFn.current = undefined } }, [on, backFn])
+  return on && actions && frame.backActions ? createPortal(actions, frame.backActions) : null
+}
 
 // Props chrome per halaman. Di dalam ShellFrame (App) hanya menyetel crumbs/bleed dan memasang actions lewat portal, sehingga sidebar,
 // topbar, dan palette tetap terpasang saat pindah halaman (dulu dibongkar dan dibangun ulang tiap rute: ~60 ms removeChild + render).
 // Tanpa ShellFrame (halaman dirender sendiri, mis. di tes) Shell membungkus dirinya dengan frame.
 // actions: desktop (>= lg) dirender DI DALAM topbar 56, kanan kapsul cari sebelum lonceng (mockup twin-light-1440).
 // phoneHeader: kiri bilah atas ponsel; bawaan 'title' untuk peta penuh (bleed true), 'logo' untuk halaman lain.
-export default function Shell({ crumbs, actions, mobileActions, children, bleed, phoneHeader }: {
-  crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode; bleed?: Bleed; phoneHeader?: PhoneHeader
+// phoneBack: ponsel, bilah kembali menggantikan header aplikasi (lihat PhoneBack).
+export default function Shell({ crumbs, actions, mobileActions, children, bleed, phoneHeader, phoneBack }: {
+  crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode; bleed?: Bleed; phoneHeader?: PhoneHeader; phoneBack?: PhoneBackProps
 }) {
   const frame = useContext(FrameCtx)
   const key = JSON.stringify(crumbs)
   const hasMobileActions = !!mobileActions
   // Layout effect: frame sudah berganti crumbs/padding sebelum lukisan pertama halaman baru (juga di dalam flushSync view transition)
   useLayoutEffect(() => { frame?.setPage({ crumbs, bleed, phoneHeader, hasMobileActions }) }, [frame, key, bleed, phoneHeader, hasMobileActions]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!frame) return <ShellFrame><Shell crumbs={crumbs} actions={actions} mobileActions={mobileActions} bleed={bleed} phoneHeader={phoneHeader}>{children}</Shell></ShellFrame>
+  if (!frame) return <ShellFrame><Shell crumbs={crumbs} actions={actions} mobileActions={mobileActions} bleed={bleed} phoneHeader={phoneHeader} phoneBack={phoneBack}>{children}</Shell></ShellFrame>
   return (
     <>
       {children}
+      {phoneBack && <PhoneBack {...phoneBack} />}
       {actions && frame.actions && createPortal(actions, frame.actions)}
       {mobileActions && frame.mobileActions && createPortal(mobileActions, frame.mobileActions)}
     </>
@@ -559,7 +609,11 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   const [{ crumbs, bleed, phoneHeader, hasMobileActions }, setPage] = useState<PageChrome>({ crumbs: [{ label: 'Jaringan kampus' }] })
   const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null)
   const [mobileActionsEl, setMobileActionsEl] = useState<HTMLElement | null>(null)
-  const frame = useMemo(() => ({ setPage, actions: actionsEl, mobileActions: mobileActionsEl }), [actionsEl, mobileActionsEl])
+  // Bilah kembali ponsel (PhoneBack): label dan href di state (header dirender ulang), onBack di ref, aksi lewat portal
+  const [back, setBack] = useState<BackState | null>(null)
+  const backFn = useRef<(() => void) | undefined>(undefined)
+  const [backActionsEl, setBackActionsEl] = useState<HTMLElement | null>(null)
+  const frame = useMemo(() => ({ setPage, actions: actionsEl, mobileActions: mobileActionsEl, setBack, backFn, backActions: backActionsEl }), [actionsEl, mobileActionsEl, backActionsEl])
   // Wadah gulir bertahan antarhalaman: pindah seksi mulai dari atas seperti saat frame masih dipasang ulang; item dalam seksi yang sama tidak
   const path = useRoute((r) => r.path)
   const sub = !!subGroupFor(path) // rute gabungan: sub-menu ponsel di atas isi
@@ -658,6 +712,8 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   const title = bleed === true ? (editing && onTwin ? 'Edit peta' : page) : undefined
   // Ponsel: judul halaman di kiri bilah atas bila halaman memilihnya (bawaan peta penuh), selain itu logo
   const phoneTitle = (phoneHeader ?? (bleed === true ? 'title' : 'logo')) === 'title' ? (title ?? page) : undefined
+  // Ponsel, halaman detail: bilah kembali menggantikan logo, cari, lonceng, dan avatar (keputusan 19 Des). Editor ponsel menang.
+  const phoneBackBar = phone && !phoneEditBar && back ? back : null
   // Judul peta penuh mencadangkan lebar judul terpanjang (nm-rsv), supaya kapsul cari tidak bergeser saat masuk dan keluar Edit peta.
   // pr-4: kapsul cari mulai 32 px setelah judul (mockup: judul x 76, cari x 192)
   const pageContext = title
@@ -692,15 +748,17 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 mobile={phone}
                 // Desktop: pekat satu warna dengan latar (sidebar dan main sama), padding kiri 20 di peta penuh ber-rail, 32 di halaman lain.
                 // Ponsel: vibrancy (isi bergulir di bawah bilah); judul halaman memberi garis rambut bawah seperti mockup twin-light-390.
-                className={phone ? cn(phoneEditBar ? 'bg-surface border-b border-border' : cn('nm-material', tiny ? 'pr-2 pl-3' : 'px-4', phoneTitle && 'border-b border-hairline')) : cn('bg-bg', deskEditBar ? 'pl-0' : title ? 'pl-5' : 'pl-8')}
+                className={phone ? cn(phoneEditBar ? 'bg-surface border-b border-border' : cn('nm-material', tiny ? 'pr-2 pl-3' : 'px-4', (phoneTitle || phoneBackBar) && 'border-b border-hairline')) : cn('bg-bg', deskEditBar ? 'pl-0' : title ? 'pl-5' : 'pl-8')}
                 style={phone ? (phoneEditBar ? { minHeight: 'calc(52px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' } : { height: 'calc(52px + env(safe-area-inset-top))', minHeight: 'calc(52px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' }) : undefined}
-                heading={phone ? (phoneEditBar ? <div ref={setPhoneHost} data-editor-bar="phone" className="flex min-w-0 flex-1 items-center" /> : phoneTitle ? <PhoneTitle text={phoneTitle} /> : <PhoneBrand />) : undefined}
+                heading={phone ? (phoneEditBar ? <div ref={setPhoneHost} data-editor-bar="phone" className="flex min-w-0 flex-1 items-center" /> : phoneBackBar ? <PhoneBackLink label={phoneBackBar.label} href={phoneBackBar.href} fn={backFn} /> : phoneTitle ? <PhoneTitle text={phoneTitle} /> : <PhoneBrand />) : undefined}
                 fillStart={deskEditBar}
                 startContent={phone ? undefined : deskEditBar ? <div ref={setDeskHost} data-editor-bar="desk" className="flex min-w-0 flex-1 items-center" /> : pageContext}
                 centerContent={phone || deskEditBar ? undefined : <TopSearch onOpen={openPalette} compact={!!pageContext} />}
                 endContent={phoneEditBar ? <div className="hidden"><CriticalAlarm /></div> /* toast kritis tetap tampil lewat portal */ : (
                   <div className="flex shrink-0 items-center gap-1">
-                    {phone && !(narrowPhone && hasMobileActions) && (
+                    {/* Bilah kembali: aksi kanan halaman detail (PhoneBack actions) */}
+                    {phoneBackBar && <span ref={setBackActionsEl} data-back-actions className="flex items-center gap-2 empty:hidden" />}
+                    {phone && !phoneBackBar && !(narrowPhone && hasMobileActions) && (
                       <IconButton label={`Cari cepat (${SHORTCUT})`} variant="ghost" size="md" icon={<Search aria-hidden="true" className="size-5 text-fg" />} onClick={openPalette} />
                     )}
                     {/* Ponsel: status koneksi hanya saat bermasalah (desktop: kaki sidebar) */}
@@ -709,12 +767,13 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                         Ponsel: slot tetap terpasang tapi tersembunyi; halaman memakai mobileActions. */}
                     <span ref={setActionsEl} data-actions className={phone || deskEditBar ? 'hidden' : 'peer flex items-center gap-2 empty:hidden print:hidden'} />
                     {!phone && !deskEditBar && <span aria-hidden="true" className="mx-2 h-5 w-px shrink-0 bg-hairline peer-empty:hidden print:hidden" />}
-                    <span ref={setMobileActionsEl} className="flex items-center gap-2 empty:hidden lg:hidden" />
-                    {/* Alarm kritis: kapsul status di bilah atas, popover non-modal; tidak menggeser atau menutupi isi */}
+                    <span ref={setMobileActionsEl} className={cn('flex items-center gap-2 empty:hidden lg:hidden', phoneBackBar && 'hidden')} />
+                    {/* Alarm kritis: di ponsel toast di slot bawah header (portal), di sini hanya status pembaca layar. Posisinya tetap
+                        di pohon (juga dengan bilah kembali) supaya toast yang ditutup tidak muncul lagi karena dipasang ulang. */}
                     <CriticalAlarm />
-                    {!deskEditBar && <NotificationBell />}
+                    {!deskEditBar && !phoneBackBar && <NotificationBell />}
                     {!phone && <ThemeToggle />}
-                    {phone ? <PhoneUserSheet /> : <UserMenu />}
+                    {phone ? !phoneBackBar && <PhoneUserSheet /> : <UserMenu />}
                   </div>
                 )}
               />

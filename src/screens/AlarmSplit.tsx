@@ -2,7 +2,7 @@
 // Di bawah lg daftar dan detail bergantian (detail menggantikan daftar, aksi menempel di bawah). Seleksi hidup di URL: /alarm/:id.
 // Alarm turunan (anak, berstatus Terputus) digabung ke penyebabnya: ringkasan di baris induk, dibuka saat induk atau anaknya terpilih.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, MapPin, MoreHorizontal, Network, Send } from '../icons'
+import { ArrowRight, Check, ChevronDown, ChevronRight, MapPin, MoreHorizontal, Network, Send } from '../icons'
 import { alarmAction, type Alarm } from '../alarms'
 import { usePending } from '../pending'
 import { EmptyFigure } from '../components/EmptyFigure'
@@ -12,10 +12,11 @@ import { Notice } from '../components/Notice'
 import { ListSkeleton } from '../components/SplitPane'
 import { toast } from '../toast'
 import { devicePath, navigate, onLinkClick } from '../router'
+import { PhoneBack } from '../shell/Shell'
 import { useSplitNav, useWide } from '../splitNav'
 import { alarmStatusTone, orderAlarms } from '../alarmView'
 import { alarmKindLabel } from '../labels'
-import { Button, Card, DropdownMenu, EmptyState, Heading, IconButton, StatusDot, TextInput, type MenuItem, type StatusDotVariant } from '../ui'
+import { Button, Card, DropdownMenu, EmptyState, Heading, StatusDot, TextInput, type MenuItem, type StatusDotVariant } from '../ui'
 import { cn } from '../ui/cn'
 import { FRAME, LINK, alarmTitle, dayOrTime, dur, isKid, kidNoun, levelOf, shortDur, stamp, useDevicePlaces, when, whenZ, type DevicePlace } from './alarmFormat'
 import { DisconnectedRing, LevelTag } from './alarmParts'
@@ -252,12 +253,8 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onMana
 
   return (
     <div ref={root} data-pending={pend?.status} className="flex min-h-full flex-col @container">
-      {/* HP: kepala detail dengan kembali ke daftar dan aksi lain */}
-      <div className="sticky top-0 z-10 flex h-13 items-center gap-1 border-b border-hairline bg-bg lg:hidden">
-        <IconButton size="md" variant="ghost" label="Kembali ke daftar alarm" icon={<ArrowLeft aria-hidden="true" className="size-5 shrink-0" />} onClick={onBack} />
-        <span className="flex-1 text-title font-title text-fg">Alarm</span>
-        {moreMenu('ghost')}
-      </div>
+      {/* HP: bilah kembali menggantikan header aplikasi (mockup alarm-detail-light-390), aksi lain di kanannya */}
+      <PhoneBack label="Alarm" href={`/alarm${search}`} onBack={onBack} actions={moreMenu('ghost')} />
 
       <div className="flex flex-col gap-4 py-4 @2xl:flex-row @2xl:items-start @2xl:gap-6 lg:px-6 lg:py-5">
         <div className="min-w-0 flex-1">

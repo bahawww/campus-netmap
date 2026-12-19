@@ -8,7 +8,6 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   CircleAlert,
   Copy,
@@ -40,7 +39,7 @@ import { csvCell } from '../report'
 import { navigate, onLinkClick, useQueryState, useRoute, userPath } from '../router'
 import { useSplitNav } from '../splitNav'
 import { usePhone } from '../shell/phone'
-import Shell from '../shell/Shell'
+import Shell, { PhoneBack } from '../shell/Shell'
 import { ListSkeleton, SplitEmpty } from '../components/SplitPane'
 import { PageHeader } from '../components/PageHeader'
 import { Notice } from '../components/Notice'
@@ -1607,11 +1606,8 @@ export default function Access({ user }: { user?: string }) {
                 aria-label="Detail pengguna"
                 className={cn('flex min-h-0 min-w-0 flex-1 flex-col focus:outline-none lg:pt-6', !showDetail && 'max-lg:hidden')}
               >
-                {showDetail && (
-                  <div className="pb-2 lg:hidden">
-                    <Button size="md" variant="ghost" label="Pengguna" icon={<ChevronLeft aria-hidden="true" size={16} className="shrink-0" />} onClick={closeDetail} className="-ml-3" />
-                  </div>
-                )}
+                {/* HP: bilah kembali menggantikan header aplikasi (mockup pengguna-detail-m-light-390) */}
+                {showDetail && <PhoneBack label="Pengguna" href={`/akses${search}`} onBack={closeDetail} />}
                 <div className={cn('flex min-h-0 flex-1 flex-col lg:overflow-y-auto lg:overscroll-contain', PANEL)}>{usersDetail}</div>
               </section>
             </div>
