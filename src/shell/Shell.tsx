@@ -56,14 +56,14 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[] = [
     label: 'Pantau',
     items: [
       { href: '/', label: 'Ringkasan', icon: LayoutGrid },
-      { href: '/digital-twin', label: 'Digital twin', icon: MapIcon },
+      { href: '/alarm', label: 'Alarm', icon: TriangleAlert },
       { href: '/pemantauan', label: 'Pemantauan', icon: Gauge },
     ],
   },
   {
-    label: 'Insiden',
+    label: 'Peta',
     items: [
-      { href: '/alarm', label: 'Alarm', icon: TriangleAlert },
+      { href: '/digital-twin', label: 'Digital twin', icon: MapIcon },
     ],
   },
   {
