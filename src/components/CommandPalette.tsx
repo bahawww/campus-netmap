@@ -53,7 +53,6 @@ const ST_TONE: Record<St, { tone: Tone; text: string }> = {
   down: { tone: 'error', text: STATUS_LABEL.down },
   none: { tone: 'neutral', text: STATUS_LABEL.unknown },
 }
-const MAINT_STATUS = { tone: 'neutral' as Tone, text: STATUS_LABEL.maintenance }
 const THEME_LABEL: Record<ThemeMode, string> = { system: 'Sistem', light: 'Terang', dark: 'Gelap' }
 const THEME_ICON: Record<ThemeMode, typeof Monitor> = { system: Monitor, light: Sun, dark: Moon }
 
@@ -98,7 +97,6 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
   const data = useDataStore((s) => s.data)
   const live = useLiveDevices()
   const alarms = useAlarms((s) => s.active)
-  const maint = useAlarms((s) => s.maint)
   const role = useMe((s) => s.role)
   const themeMode = useTheme((s) => s.mode)
   const cycleTheme = useTheme((s) => s.cycle)
@@ -110,7 +108,6 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
       const out: PaletteItem[] = []
       const close = () => closeRef.current()
       const add = ({ id, label, ...aux }: { id: string; label: string } & Aux) => out.push({ id, label, auxiliaryData: aux })
-      const maintSet = new Set(maint)
       const bMap = new Map((data?.buildings ?? []).map((b) => [b.id, b]))
 
       // 1. Perangkat (Enter: peta, Shift+Enter: halaman detail)
@@ -133,7 +130,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
             // Subjudul: jenis dan lokasi (H27). IP tetap bisa dicari, tidak ditulis di subjudul
             meta: [deviceTypeLabel(p.type), [bName, p.room].filter(Boolean).join(' / ')].filter(Boolean).join(' · '),
             icon: <DeviceIcon type={p.type} label={false} />,
-            status: maintSet.has(p.id) ? MAINT_STATUS : ST_TONE[effStatus(p, live)],
+            status: ST_TONE[effStatus(p, live)],
             run: (secondary) => {
               close()
               navigate(secondary ? devicePath(p.id) : `/digital-twin?node=${encodeURIComponent(p.id)}`)
@@ -189,7 +186,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
       let alarmCount = 0
       for (const a of alarms) {
         if (alarmCount >= alarmLimit) break
-        if (!matches(q, [a.name, a.kind, alarmKindLabel(a.kind), a.device, a.note ?? '', 'alarm', 'insiden'])) continue
+        if (!matches(q, [a.name, a.kind, alarmKindLabel(a.kind), a.device, 'alarm', 'insiden'])) continue
         const openState = isOpen(a)
         add({
           id: `alarm:${a.id}`,
@@ -210,7 +207,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
       const pages: { href: string; label: string; keywords: string; icon: typeof LayoutGrid; adminOnly?: boolean }[] = [
         { href: '/', label: 'Ringkasan', keywords: 'overview home beranda dashboard', icon: LayoutGrid },
         { href: '/digital-twin', label: 'Digital twin', keywords: 'peta map topologi denah gedung', icon: MapIcon },
-        { href: '/alarm', label: 'Alarm', keywords: 'insiden gangguan alert maintenance', icon: TriangleAlert },
+        { href: '/alarm', label: 'Alarm', keywords: 'insiden gangguan alert', icon: TriangleAlert },
         { href: '/perangkat', label: 'Perangkat', keywords: 'inventaris device router switch ap server', icon: Server },
         { href: '/pemantauan', label: 'Pemantauan', keywords: 'monitoring rtt ping librenms telemetri', icon: Gauge },
         { href: '/laporan', label: 'Laporan', keywords: 'sla uptime ekspor csv pdf excel qr', icon: FileText },
@@ -294,7 +291,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
       bootstrap: () => build(seedRef.current),
       search: (query) => build(query),
     }
-  }, [alarms, cycleTheme, data, editing, live, maint, role, themeMode])
+  }, [alarms, cycleTheme, data, editing, live, role, themeMode])
 
   // Enter (dan klik) lewat onValueChange; Shift+Enter dicatat di input supaya bisa membuka halaman detail.
   const onValueChange = (value: string) => {

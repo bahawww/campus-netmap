@@ -615,7 +615,7 @@
   position: relative;
   &::after { content: ""; position: absolute; inset: min(0px, calc((100% - 44px) / 2)) min(0px, calc((100% - 44px) / 2)); }
 }
-/* Popup MapLibre (MapView, PinsLayer): DOM pihak ketiga */
+/* Popup MapLibre (MapView): DOM pihak ketiga */
 @utility nm-popup {
   font-family: var(--font-sans);
   font-size: var(--text-caption);

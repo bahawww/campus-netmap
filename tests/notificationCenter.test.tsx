@@ -21,7 +21,7 @@ const notif = (p: Partial<Notif> & Pick<Notif, 'id'>): Notif => ({
 })
 const ITEMS: Notif[] = [
   notif({ id: 1 }),
-  notif({ id: 2, kind: 'mention', title: 'Ani menyebut Anda di alarm SW-3', body: 'cek uplink', alarm_id: null, state: null, critical: false, affected: 0, where: null }),
+  notif({ id: 2, kind: 'system', title: 'SW-3 pulih', body: 'Mati 2 menit', alarm_id: null, state: null, critical: false, affected: 0, where: null }),
   notif({ id: 3, kind: 'system', title: 'SW-9 pulih', body: 'Mati 5 menit', alarm_id: null, state: null, critical: false, affected: 0, where: null, read: true, t: NOW - 3 * 86_400_000 }),
 ]
 const phoneMQ = (on: boolean) => {
@@ -33,8 +33,8 @@ beforeEach(() => {
   // startNotifications mengambil /api/notifications; tes mengisi store sendiri
   // POST cukup 200; GET (poll) tidak pernah selesai supaya isi store tetap milik tes
   stubGlobal('fetch', jest.fn((_u: string, init?: RequestInit) => (init?.method === 'POST' ? Promise.resolve(new Response('{}', { status: 200 })) : new Promise(() => {}))))
-  useNotifications.setState({ items: ITEMS.map((n) => ({ ...n })), channels: { telegram: true, email: false, quiet: '22-6' } })
-  useAlarms.setState({ active: [{ id: 1, device: 'sw1', name: 'SW-1', kind: 'down', opened: NOW, state: 'open', ack_by: null, ack_at: null, resolved_at: null, note: null, suppressed: 0, parent: null, escalations: 0 }] })
+  useNotifications.setState({ items: ITEMS.map((n) => ({ ...n })), channels: { quiet: '22-6' } })
+  useAlarms.setState({ active: [{ id: 1, device: 'sw1', name: 'SW-1', kind: 'down', opened: NOW, state: 'open', ack_by: null, ack_at: null, resolved_at: null, parent: null }] })
   useMe.setState({ name: 'Bahar', username: 'bahar', role: 'admin' })
   useEditRail.setState({ on: false, phone: false })
 })
@@ -50,9 +50,9 @@ describe('waktu ringkas', () => {
     expect(shortTime(new Date(2026, 11, 17, 9, 0).getTime(), at)).toBe('Kemarin')
     expect(toastTime(new Date(2026, 11, 18, 14, 51).getTime(), at)).toBe('14.51 · 14 mnt lalu')
   })
-  it('ringkasan kanal: kanal aktif dan jam tenang', () => {
-    expect(channelSummary({ telegram: true, email: false, quiet: '22-6' })).toBe('Telegram · Tenang 22.00–06.00')
-    expect(channelSummary({ telegram: false, email: false, quiet: null })).toBe('Hanya di aplikasi')
+  it('ringkasan kanal: jam tenang atau hanya di aplikasi', () => {
+    expect(channelSummary({ quiet: '22-6' })).toBe('Tenang 22.00–06.00')
+    expect(channelSummary({ quiet: null })).toBe('Hanya di aplikasi')
   })
 })
 
@@ -72,7 +72,7 @@ describe('lonceng desktop: popover', () => {
     expect(dlg.style.width).toBe('440px')
     expect(document.activeElement?.textContent).toBe('Notifikasi')
     const tabs = within(dlg).getAllByRole('tab').map((t) => t.textContent)
-    expect(tabs).toEqual(['SemuaSemua2', 'AlarmAlarm1', 'DisebutDisebut1', 'SistemSistem'])
+    expect(tabs).toEqual(['SemuaSemua2', 'AlarmAlarm1', 'SistemSistem1'])
     expect(within(dlg).getByRole('heading', { name: 'Perlu tindakan' })).toBeTruthy()
     expect(within(dlg).getByRole('heading', { name: 'Hari ini' })).toBeTruthy()
     expect(within(dlg).getByRole('heading', { name: 'Sebelumnya' })).toBeTruthy()
@@ -82,20 +82,20 @@ describe('lonceng desktop: popover', () => {
     expect(within(dlg).getAllByText('14 mnt')[0].tagName).toBe('TIME')
     const link = within(dlg).getByRole('link', { name: /^Lihat semua alarm \(1 terbuka\)/ })
     expect(link.getAttribute('href')).toBe('/alarm')
-    const ch = within(dlg).getByRole('button', { name: 'Telegram · Tenang 22.00–06.00' })
+    const ch = within(dlg).getByRole('button', { name: 'Tenang 22.00–06.00' })
     fireEvent.click(ch)
     expect(ch.getAttribute('aria-expanded')).toBe('true')
     expect(within(dlg).getByText(/NETMAP_QUIET_HOURS/)).toBeTruthy()
   })
 
-  it('tab Disebut hanya sebutan; Tandai semua dibaca menandai semuanya dan memanggil server', async () => {
+  it('tab Sistem hanya notifikasi sistem; Tandai semua dibaca menandai semuanya dan memanggil server', async () => {
     phoneMQ(false)
     render(<NotificationBell />)
     fireEvent.click(screen.getByRole('button', { name: /^Notifikasi/ }))
     const dlg = await screen.findByRole('dialog', { name: 'Notifikasi' })
-    fireEvent.click(within(dlg).getByRole('tab', { name: /^Disebut/ }))
+    fireEvent.click(within(dlg).getByRole('tab', { name: /^Sistem/ }))
     expect(within(dlg).queryByText('SW-1: Mati')).toBeNull()
-    expect(within(dlg).getByText(/Ani menyebut Anda/)).toBeTruthy()
+    expect(within(dlg).getByText('SW-3 pulih')).toBeTruthy()
     fireEvent.click(within(dlg).getByRole('button', { name: 'Tandai semua dibaca' }))
     expect(useNotifications.getState().items.every((n: Notif) => n.read)).toBe(true)
     expect((fetch as jest.Mock).mock.calls.some(([u]) => u === '/api/notifications/read')).toBe(true)
@@ -194,7 +194,7 @@ describe('toast alarm kritis', () => {
     expect(within(t).getByRole('button', { name: 'Akui' }).getAttribute('data-variant')).toBe('primary')
     expect(within(t).getByRole('button', { name: 'Buka di peta' }).getAttribute('data-variant')).toBe('secondary')
     expect(within(t).getByRole('button', { name: 'Tunda 1 jam' })).toBeTruthy()
-    expect(within(t).getByText('Terkirim juga ke Telegram')).toBeTruthy()
+    expect(within(t).queryByText(/Telegram/)).toBeNull()
     expect(within(t).getByText('tampil sampai diakui')).toBeTruthy()
     expect(screen.getByRole('status').textContent).toBe('Alarm kritis: SW-1: Mati')
   })

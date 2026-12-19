@@ -24,8 +24,9 @@ import { EmptyFigure } from '../components/EmptyFigure'
 import { EmptyState, Skeleton, Button, StatusDot } from '../ui'
 import { ArrowRight } from '../icons'
 import { num } from '../format'
-import { useAlarms } from '../alarms'
-import { ago, nounOf, useRootAlarms } from './attentionUtil'
+import { buildGraph, impactOf } from '../analysis'
+import { useLive, useLiveDevices } from '../live'
+import { ago, nounOf } from './attentionUtil'
 
 const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
 // Penanda daftar = token yang nilainya sama dengan warna isi gedung di peta (mapPalette.bld)
@@ -97,8 +98,9 @@ export default function MapPanel({ className }: { className?: string }) {
   // Titik status di pojok kanan atas denah gedung bermasalah (piksel kotak peta), dan kotak callout perangkat yang sudah ditempatkan
   const [corners, setCorners] = useState<readonly { id: string; down: boolean; x: number; y: number }[]>([])
   const [calloutAt, setCalloutAt] = useState<ReadonlyMap<string, LabelBox>>(new globalThis.Map())
-  const alarmsAt = useAlarms((s) => s.at)
-  const { root, kids } = useRootAlarms()
+  const live = useLiveDevices()
+  const liveAt = useLive((s) => s.at ?? 0)
+  const graph = useMemo(() => (data ? buildGraph(data.devices, data.links) : null), [data])
 
   const byId = useMemo(() => new globalThis.Map((ov?.buildings ?? []).map((b) => [b.id, b])), [ov])
   // Daftar gedung: terburuk dulu (lalu isu terbanyak, lalu nama); gedung kosong (tanpa perangkat) dilipat di balik satu tombol
@@ -106,7 +108,7 @@ export default function MapPanel({ className }: { className?: string }) {
   const listed = useMemo(() => [...(ov?.buildings ?? [])].sort((a, b) => RANK[a.state] - RANK[b.state] || b.issues - a.issues || a.name.localeCompare(b.name, 'id')), [ov])
   const emptyCount = listed.filter((b) => b.state === 'empty').length
   const firstEmpty = listed.length - emptyCount
-  // Callout perangkat: baris teratas Perlu tindakan yang gedungnya ada di peta; "SB · 4 AP terdampak · 38 mnt"
+  // Callout perangkat: baris teratas Perlu perhatian yang gedungnya ada di peta; "SB · 4 AP terdampak · 38 mnt"
   const callouts = useMemo<Callout[]>(() => {
     if (!data || !ov) return []
     const dev = new globalThis.Map(data.devices.features.map((f) => [f.properties.id, f.properties]))
@@ -115,8 +117,8 @@ export default function MapPanel({ className }: { className?: string }) {
       .filter((a) => blds.has(dev.get(a.id)?.building ?? ''))
       .slice(0, MAX_CALLOUTS)
       .map((a) => {
-        const al = root.get(a.id)
-        const affected = al ? kids.get(al.id) ?? [] : []
+        const affected = a.level === 'down' && graph ? impactOf(graph, data.devices, [a.id]).affected : []
+        const since = a.level === 'down' ? live[a.id]?.since : undefined
         return {
           id: a.id,
           bld: dev.get(a.id)?.building ?? '',
@@ -124,12 +126,12 @@ export default function MapPanel({ className }: { className?: string }) {
           title: `${a.name} ${a.detail.toLowerCase()}`,
           meta: [
             a.building,
-            affected.length ? `${num(affected.length)} ${nounOf(affected.map((x) => dev.get(x.device)?.type))} terdampak` : null,
-            al && alarmsAt ? ago(al.opened, alarmsAt) : null,
+            affected.length ? `${num(affected.length)} ${nounOf(affected.map((id) => dev.get(id)?.type))} terdampak` : null,
+            since && liveAt ? ago(since, liveAt) : null,
           ].filter(Boolean).join(' · '),
         }
       })
-  }, [data, ov, root, kids, alarmsAt])
+  }, [data, ov, graph, live, liveAt])
   const bounds = useMemo(() => {
     const pts = (data?.buildings ?? []).flatMap((b) => b.outline)
     if (!pts.length) return null

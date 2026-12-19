@@ -66,19 +66,6 @@ export interface RoomLabelSource {
   lift?: number // ketinggian tambahan dari dasar lantai (m), mis. agar label tangga tidak tenggelam di anak tangga
 }
 
-export interface Pin3d {
-  id: string
-  pt: Pt
-  z0: number
-  off: number
-  title: string
-  resolved: boolean
-  selected: boolean
-  color: string
-  bg: string
-  onClick?: (id: string) => void
-}
-
 export interface RulerLabel3d {
   pt: Pt
   z0: number
@@ -90,7 +77,6 @@ export interface Labels3dLayer extends CustomLayerInterface {
   update: (labels: Label3d[]) => void
   setExplode: (k: number) => void
   setCard: (card: Card3d | null) => void
-  setPins: (pins: Pin3d[]) => void
   setRulerLabel: (r: RulerLabel3d | null) => void
 }
 
@@ -202,35 +188,6 @@ const makeCardEl = (c: Card3d): HTMLDivElement => {
   return root
 }
 
-// Pin isu 3D: tombol kecil interaktif di atas pelat lantai, ikut faktor terurai
-const makePinEl = (p: Pin3d): HTMLButtonElement => {
-  const btn = document.createElement('button')
-  btn.type = 'button'
-  btn.title = p.title
-  btn.setAttribute('aria-label', `Pin isu: ${p.title}`)
-  btn.style.width = '16px'
-  btn.style.height = '16px'
-  btn.style.borderRadius = 'var(--radius-pill)'
-  btn.style.border = `2px solid ${p.bg}`
-  btn.style.background = p.color
-  btn.style.boxShadow = p.selected ? '0 0 0 2px var(--color-accent)' : 'var(--elev-float)'
-  btn.style.opacity = p.resolved ? '0.65' : '1'
-  btn.style.padding = '0'
-  btn.style.display = 'flex'
-  btn.style.alignItems = 'center'
-  btn.style.justifyContent = 'center'
-  btn.style.cursor = 'pointer'
-  btn.style.pointerEvents = 'auto'
-  const dot = document.createElement('span')
-  dot.style.width = '4px'
-  dot.style.height = '4px'
-  dot.style.borderRadius = 'var(--radius-pill)'
-  dot.style.background = p.bg
-  btn.appendChild(dot)
-  btn.addEventListener('click', (e) => { e.stopPropagation(); p.onClick?.(p.id) })
-  return btn
-}
-
 const makeRulerEl = (r: RulerLabel3d): HTMLDivElement => {
   const box = document.createElement('div')
   box.className = RULER_BOX
@@ -250,7 +207,6 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
   let pending: Label3d[] = []
   let originXY: [number, number] = [0, 0]
   let cardSrc: Card3d | null = null
-  let pinSrc: Pin3d[] = []
   let rulerSrc: RulerLabel3d | null = null
   let lastW = 0
   let lastH = 0
@@ -258,7 +214,6 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
   let k = EXPLODE_DEFAULT
   let zScale = 0
   let card: { obj: CSS2DObject; z0: number; off: number } | null = null
-  let pinObjs: CSS2DObject[] = []
   let ruler: { obj: CSS2DObject; z0: number; off: number } | null = null
   const placed: Box[] = []
   const zOf = (z0: number, off: number) => (z0 * explodeFactor(k) + off) * zScale
@@ -275,13 +230,7 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
     }
   }
 
-  const clearPins = () => {
-    for (const o of pinObjs) { group.remove(o); o.element.remove() }
-    pinObjs = []
-  }
-
   const clearLabels = () => {
-    clearPins()
     group.clear()
     card = null
     ruler = null
@@ -353,19 +302,13 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
         card.obj.visible = isLabelVisible(LABEL_MIN_ZOOM, tmpVec.x, tmpVec.y, tmpVec.z)
         if (card.obj.visible) placed.push(cardBox((tmpVec.x * 0.5 + 0.5) * lastW, (0.5 - tmpVec.y * 0.5) * lastH))
       }
-      // Pin isu 3D: selalu tampil dalam frustum, menempati kotak kecil agar tidak tertutup teks label
-      for (const po of pinObjs) {
-        tmpVec.copy(po.position).applyMatrix4(camera.projectionMatrix)
-        po.visible = isLabelVisible(LABEL_MIN_ZOOM, tmpVec.x, tmpVec.y, tmpVec.z)
-        if (po.visible) placed.push(labelBox((tmpVec.x * 0.5 + 0.5) * lastW, (0.5 - tmpVec.y * 0.5) * lastH, 18, 18))
-      }
       if (ruler) {
         tmpVec.copy(ruler.obj.position).applyMatrix4(camera.projectionMatrix)
         ruler.obj.visible = isLabelVisible(LABEL_MIN_ZOOM, tmpVec.x, tmpVec.y, tmpVec.z)
       }
       // group.children sudah berurutan prioritas (lihat buildLabels3d); yang menabrak label sebelumnya disembunyikan
       for (const child of group.children) {
-        if (child === card?.obj || child === ruler?.obj || child.userData.isPin) continue
+        if (child === card?.obj || child === ruler?.obj) continue
         if (cardSrc?.id && child.userData.id === cardSrc.id) { child.visible = false; continue }
         tmpVec.copy(child.position).applyMatrix4(camera.projectionMatrix)
         child.visible = isLabelVisible(zoom, tmpVec.x, tmpVec.y, tmpVec.z)
@@ -411,28 +354,6 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
       }
       map?.triggerRepaint()
     },
-    setPins(pins) {
-      pinSrc = pins
-      clearPins()
-      if (pins.length && renderer) {
-        if (!zScale) {
-          const mc0 = MercatorCoordinate.fromLngLat([pins[0].pt[0], pins[0].pt[1]], 0)
-          origin.makeTranslation(mc0.x, mc0.y, 0)
-          originXY = [mc0.x, mc0.y]
-          zScale = mc0.meterInMercatorCoordinateUnits()
-        }
-        for (const p of pins) {
-          const mc = MercatorCoordinate.fromLngLat([p.pt[0], p.pt[1]], 0)
-          const obj = new CSS2DObject(makePinEl(p))
-          obj.position.set(mc.x - originXY[0], mc.y - originXY[1], zOf(p.z0, p.off))
-          obj.userData = { z0: p.z0, off: p.off, isPin: true }
-          obj.element.style.zIndex = p.selected ? '4' : '3'
-          group.add(obj)
-          pinObjs.push(obj)
-        }
-      }
-      map?.triggerRepaint()
-    },
     setRulerLabel(r) {
       rulerSrc = r
       if (ruler) { group.remove(ruler.obj); ruler.obj.element.remove(); ruler = null }
@@ -457,10 +378,9 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
       if (renderer) {
         zScale = 0
         rebuild(labels)
-        if (pinSrc.length) this.setPins(pinSrc)
         if (cardSrc) this.setCard(cardSrc)
         if (rulerSrc) this.setRulerLabel(rulerSrc)
-        if (!labels.length && !pinSrc.length && !cardSrc && !rulerSrc) renderer.domElement.style.display = 'none'
+        if (!labels.length && !cardSrc && !rulerSrc) renderer.domElement.style.display = 'none'
       }
       map?.triggerRepaint()
     },

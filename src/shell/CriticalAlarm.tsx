@@ -3,7 +3,7 @@
 // talang 12. Ponsel memakai slot di bawah header (Shell, useCriticalSlot): toast ikut alur dan isi halaman mulai di bawahnya,
 // jadi tidak ada tombol yang tertutup (QA 868b9cb: toast melayang menutupi sub-menu, pemilih lantai, judul). Tanpa slot: melayang. Isi: lingkar merah 32, kicker "Kritis" + jam, judul,
 // baris lokasi (IP · tempat · lingkar Terputus + dampak), Akui (tinta) + Buka di peta (garis) [+ Tunda di desktop], kaki
-// kanal "Terkirim juga ke Telegram" bila kanal aktif dan "tampil sampai diakui" (desktop). Ponsel: Tunda 1 jam di kaki kanan.
+// "tampil sampai diakui" (desktop). Ponsel: Tunda 1 jam di kaki kanan.
 // Tidak merebut fokus; alarm teratas baru diumumkan ke pembaca layar.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
@@ -31,7 +31,6 @@ const no = () => false
 
 export function CriticalAlarm() {
   const items = useNotifications((st) => st.items)
-  const channels = useNotifications((st) => st.channels)
   const active = useAlarms((st) => st.active)
   const role = useMe((st) => st.role)
   const editing = useEditRail((st) => st.on)
@@ -91,7 +90,6 @@ export function CriticalAlarm() {
   const n = list.length
   const others = list.slice(1, 3).map(notifTitle).join(', ') + (n > 3 ? `, dan ${n - 3} lainnya` : '')
   const tunda = <Button size="sm" variant="ghost" label="Tunda" aria-label="Tunda 1 jam" tooltip="Tunda 1 jam" onClick={() => snooze(top.id)} />
-  const telegram = !!channels?.telegram
 
   return (
     <>
@@ -128,8 +126,7 @@ export function CriticalAlarm() {
             {/* Tutup: pusat 24 dari tepi atas dan kanan (mockup); layar sentuh 44 digeser lebih jauh ke sudut */}
             <span className="-mt-2 -mr-1 shrink-0 coarse:-mt-3 coarse:-mr-3"><IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" className="size-4" />} onClick={() => setDismissed(top.id)} /></span>
           </div>
-          <div className={cn('flex min-h-8 items-center justify-between gap-4 border-t border-hairline pl-4 text-hint text-text-tertiary', phone ? 'pr-2' : 'pr-4')}>
-            <span>{telegram ? 'Terkirim juga ke Telegram' : ''}</span>
+          <div className={cn('flex min-h-8 items-center justify-end gap-4 border-t border-hairline pl-4 text-hint text-text-tertiary', phone ? 'pr-2' : 'pr-4')}>
             {/* Ponsel: Tunda sebagai teks kaki (target sentuh 44 lewat nm-hit), jadi kaki tetap 32 seperti mockup */}
             {phone
               ? <button type="button" aria-label="Tunda 1 jam" className="nm-hit cursor-pointer rounded-chip px-2 py-1 text-hint font-title text-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" onClick={() => snooze(top.id)}>Tunda 1 jam</button>

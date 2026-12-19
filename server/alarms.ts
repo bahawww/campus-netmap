@@ -1,29 +1,29 @@
 import type { ServerPlugin } from './host.ts'
-import { body, json } from './http.ts'
+import { json } from './http.ts'
 import { audit } from './audit.ts'
 import { can, reqUser } from './auth.ts'
 import { db } from './db.ts'
-import { addNotification, mentions } from './notifications.ts'
+import { addNotification } from './notifications.ts'
 import { buildGraph, rootCause } from './graph.ts'
 import { readTopo } from './metrics/index.ts'
 
 // Alarm dari transisi status perangkat: DOWN membuka alarm (kind 'down'), UP menutupnya otomatis.
 // Satu alarm aktif (open/ack) per perangkat. Dipanggil monitor di dalam transaksinya, jadi tanpa tx() sendiri.
 export type AlarmState = 'open' | 'ack' | 'resolved'
-export interface Alarm { id: number; device: string; name: string; kind: string; opened: number; state: AlarmState; ack_by: string | null; ack_at: number | null; resolved_at: number | null; note: string | null; suppressed: number; parent: number | null; escalations: number; last_escalated: number | null }
+export interface Alarm { id: number; device: string; name: string; kind: string; opened: number; state: AlarmState; ack_by: string | null; ack_at: number | null; resolved_at: number | null; parent: number | null }
 const STATES: AlarmState[] = ['open', 'ack', 'resolved']
 
-/** Status 'unknown' (sumber basi) dan nilai lain diabaikan: hanya up/down yang mengubah alarm. suppressed: dibuka saat maintenance (server/maintenance.ts). */
-export function onStatus(device: string, name: string, status: string, now = Date.now(), suppressed = false) {
+/** Status 'unknown' (sumber basi) dan nilai lain diabaikan: hanya up/down yang mengubah alarm. */
+export function onStatus(device: string, name: string, status: string, now = Date.now()) {
   if (status === 'down') {
-    const r = db.prepare(`INSERT INTO alarms (device, name, kind, opened, state, suppressed) SELECT ?, ?, 'down', ?, 'open', ?
-      WHERE NOT EXISTS (SELECT 1 FROM alarms WHERE device = ? AND state IN ('open','ack'))`).run(device, name, now, suppressed ? 1 : 0, device)
+    const r = db.prepare(`INSERT INTO alarms (device, name, kind, opened, state) SELECT ?, ?, 'down', ?, 'open'
+      WHERE NOT EXISTS (SELECT 1 FROM alarms WHERE device = ? AND state IN ('open','ack'))`).run(device, name, now, device)
     if (r.changes) addNotification({ kind: 'alarm', title: `${name} mati`, device, alarmId: Number(r.lastInsertRowid) }, now)
   } else if (status === 'up') {
-    const cur = db.prepare("SELECT id, opened, parent, suppressed FROM alarms WHERE device = ? AND state IN ('open','ack')").get(device) as Pick<Alarm, 'id' | 'opened' | 'parent' | 'suppressed'> | undefined
+    const cur = db.prepare("SELECT id, opened, parent FROM alarms WHERE device = ? AND state IN ('open','ack')").get(device) as Pick<Alarm, 'id' | 'opened' | 'parent'> | undefined
     db.prepare("UPDATE alarms SET state = 'resolved', resolved_at = ? WHERE device = ? AND state IN ('open','ack')").run(now, device)
-    // Anak ikut pulih bersama akarnya, maintenance diam: tidak perlu baris sendiri
-    if (name && cur && cur.parent === null && !cur.suppressed) addNotification({ kind: 'system', title: `${name} pulih`, body: `Mati ${Math.max(1, Math.round((now - cur.opened) / 60_000))} menit`, device, alarmId: cur.id }, now)
+    // Anak ikut pulih bersama akarnya: tidak perlu baris sendiri
+    if (name && cur && cur.parent === null) addNotification({ kind: 'system', title: `${name} pulih`, body: `Mati ${Math.max(1, Math.round((now - cur.opened) / 60_000))} menit`, device, alarmId: cur.id }, now)
   }
 }
 
@@ -48,25 +48,10 @@ export function correlate() {
   return { parent, topo }
 }
 
-/** Eskalasi: alarm open (bukan ack), tidak suppressed, bukan anak (parent NULL), sudah lebih dari min menit sejak dibuka
- *  dan sejak eskalasi terakhir, maksimal 3 kali. Menaikkan escalations dan mengembalikan alarm yang perlu dikirim ulang. min <= 0: mati. */
-export const MAX_ESCALATIONS = 3
-export function escalate(min: number, now = Date.now()) {
-  if (!(min > 0)) return []
-  const cut = now - min * 60_000
-  const rows = db.prepare(`SELECT * FROM alarms WHERE state = 'open' AND suppressed = 0 AND parent IS NULL AND escalations < ?
-    AND opened <= ? AND (last_escalated IS NULL OR last_escalated <= ?)`).all(MAX_ESCALATIONS, cut, cut) as unknown as Alarm[]
-  const set = db.prepare('UPDATE alarms SET escalations = escalations + 1, last_escalated = ? WHERE id = ?')
-  for (const a of rows) { set.run(now, a.id); a.escalations++; a.last_escalated = now }
-  return rows
-}
-
 export const listAlarms = (states: AlarmState[], limit: number) =>
-  db.prepare(`SELECT * FROM alarms WHERE state IN (${states.map(() => '?').join(',')}) ORDER BY opened DESC, id DESC LIMIT ?`).all(...states, limit) as unknown as Alarm[]
+  db.prepare(`SELECT id, device, name, kind, opened, state, ack_by, ack_at, resolved_at, parent FROM alarms WHERE state IN (${states.map(() => '?').join(',')}) ORDER BY opened DESC, id DESC LIMIT ?`).all(...states, limit) as unknown as Alarm[]
 
-// Badan > 10KB: selesai dengan null (dijawab 413), tidak menggantung
-
-// GET /api/alarms?state=open,ack&limit=100 (viewer) · POST /api/alarms/<id>/ack · POST /api/alarms/<id>/note {note} (editor)
+// GET /api/alarms?state=open,ack&limit=100 (viewer) · POST /api/alarms/<id>/ack (editor)
 export function alarms(): ServerPlugin {
   return {
     name: 'netmap-alarms',
@@ -81,25 +66,16 @@ export function alarms(): ServerPlugin {
           if (!Number.isInteger(limit) || limit < 1 || limit > 500) return json(res, 400, { error: 'limit 1–500' })
           return json(res, 200, listAlarms(states, limit))
         }
-        const m = /^\/(\d{1,15})\/(ack|note)$/.exec(path)
+        const m = /^\/(\d{1,15})\/ack$/.exec(path)
         if (req.method !== 'POST' || !m) return json(res, 404, { error: 'url' })
         const user = reqUser(req)
         if (!can(user, 'editor')) return json(res, 403, { error: 'Hanya editor' })
         const id = Number(m[1])
-        const cur = db.prepare('SELECT state, name, device, note FROM alarms WHERE id = ?').get(id) as { state: AlarmState; name: string; device: string; note: string | null } | undefined
+        const cur = db.prepare('SELECT state, name FROM alarms WHERE id = ?').get(id) as { state: AlarmState; name: string } | undefined
         if (!cur) return json(res, 404, { error: 'tidak ada' })
-        if (m[2] === 'ack') {
-          if (cur.state !== 'open') return json(res, 409, { error: `alarm sudah ${cur.state}` })
-          if (db.prepare("UPDATE alarms SET state = 'ack', ack_by = ?, ack_at = ? WHERE id = ? AND state = 'open'").run(user!.name, Date.now(), id).changes) audit(user, 'alarm.ack', `#${id} ${cur.name}`)
-        } else {
-          const b = await body(req)
-          if (!b) return json(res, 413, { error: 'terlalu besar' })
-          if (typeof b.note !== 'string' || b.note.length > 500) return json(res, 400, { error: 'note: teks maks 500 karakter' })
-          db.prepare('UPDATE alarms SET note = ? WHERE id = ?').run(b.note.trim() || null, id)
-          audit(user, 'alarm.catatan', `#${id} ${cur.name}`, b.note.trim() || null)
-          mentions(b.note, user!, { id, name: cur.name, device: cur.device }, cur.note ?? '')
-        }
-        json(res, 200, db.prepare('SELECT * FROM alarms WHERE id = ?').get(id))
+        if (cur.state !== 'open') return json(res, 409, { error: `alarm sudah ${cur.state}` })
+        if (db.prepare("UPDATE alarms SET state = 'ack', ack_by = ?, ack_at = ? WHERE id = ? AND state = 'open'").run(user!.name, Date.now(), id).changes) audit(user, 'alarm.ack', `#${id} ${cur.name}`)
+        json(res, 200, db.prepare('SELECT id, device, name, kind, opened, state, ack_by, ack_at, resolved_at, parent FROM alarms WHERE id = ?').get(id))
       })
     },
   }

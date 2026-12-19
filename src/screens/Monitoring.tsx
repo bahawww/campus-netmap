@@ -1,5 +1,5 @@
 // Halaman /pemantauan: telemetri ping/RTT 24 jam, perangkat yang perlu perhatian, ketersediaan per gedung per jam,
-// trafik dan tekanan infrastruktur, pola topologi, kejadian status, dan integrasi LibreNMS.
+// trafik dan tekanan infrastruktur, pola topologi, dan integrasi LibreNMS.
 // Tata letak mengikuti mockup hi-fi Pemantauan (token B): bilah filter, pita KPI 5 angka, grafik + daftar, garis waktu gedung.
 import { useMedia } from '../shell/phone'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -20,9 +20,9 @@ import {
   type Nms,
 } from '../live'
 import { useMetrics } from '../metrics/client'
-import { exportEventsCsv, exportXlsx } from '../report'
+import { exportXlsx } from '../report'
 import Shell from '../shell/Shell'
-import { devicePath, navigate, useQueryState } from '../router'
+import { navigate, useQueryState } from '../router'
 import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern } from '../topology/classify'
 import type { DeviceProps, DeviceType } from '../types'
 import { floorName } from '../dataUtil'
@@ -37,7 +37,7 @@ import { DataState } from '../components/DataState'
 import { toast } from '../toast'
 import { StatusText, type Tone } from '../components/Panel'
 import { Notice } from '../components/Notice'
-import { num, pct, relTime, time, unit, THIN_SP, NONE } from '../format'
+import { num, pct, time, unit, THIN_SP, NONE } from '../format'
 import { flatNote, hhmm } from '../availNote'
 import { Ticker } from '../components/Row'
 import { DashCard, GroupList, GroupRow } from './dashUi'
@@ -45,18 +45,13 @@ import { STATE_LABEL, type BState } from '../overview'
 import { CAMPUS, STATUS_LABEL } from '../labels'
 import { useOverview } from '../overviewHooks'
 import { EmptyFigure } from '../components/EmptyFigure'
-import { enterDelay } from '../formwork/styles'
 import { cn } from '../ui/cn'
-import { Badge, Button, EmptyState, SegmentedControl, SegmentedControlItem, Selector, Skeleton, StatusDot, Table, Text } from '../ui'
+import { Badge, Button, EmptyState, Selector, Skeleton, StatusDot, Table, Text } from '../ui'
 import { AttentionList, AttentionRow, AvailabilityTimeline, CardLink, DisconnectedMark, KpiBand, TimelineLegend, type BandKpi, type KpiTone, type TimelineRow } from './monitoringUi'
 import { buildingCells, sumHours } from './monitoringData'
 
-type EventFilter = 'semua' | 'down' | 'up'
-
-const EVENT_FILTERS: readonly EventFilter[] = ['semua', 'down', 'up']
-const EVENTS_SHOWN = 8 // sisanya lewat "Tampilkan semua" (M11), tanpa scroll dalam panel
 const PATTERNS_SHOWN = 8 // pola bermasalah lebih dulu; pola normal sisanya di balik "Tampilkan semua"
-const ATTENTION_SHOWN = 5 // terburuk dulu; sisanya di Alarm
+const ATTENTION_SHOWN = 5 // terburuk dulu; sisanya di Perangkat
 const ALL = 'semua'
 
 const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 2 }
@@ -103,7 +98,6 @@ const availOf = (h: readonly HourPoint[]) => {
 
 function Monitoring({ data }: { data: Data }) {
   const live = useLiveDevices()
-  const events = useLive((s) => s.events)
   const source = useLive((s) => s.source)
   const stale = useLive((s) => s.stale)
   const seen = useLive((s) => s.seen)
@@ -118,13 +112,11 @@ function Monitoring({ data }: { data: Data }) {
   const [nmsErr, setNmsErr] = useState(false)
   const [lnmsErr, setLnmsErr] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [allEvents, setAllEvents] = useState(false)
   const [allPatterns, setAllPatterns] = useState(false)
   const ov = useOverview()
 
   const bIds = useMemo(() => [ALL, ...data.buildings.map((b) => b.id)], [data.buildings])
   const [bld, setBld] = useQueryState<string>('gedung', ALL, bIds)
-  const [eventFilter, setEventFilter] = useQueryState<EventFilter>('kejadian', 'semua', EVENT_FILTERS)
 
   const loadTelemetry = useCallback(() => {
     let active = true
@@ -272,12 +264,6 @@ function Monitoring({ data }: { data: Data }) {
     [L],
   )
   const lMatched = L ? Object.keys(L.devices).length : 0
-
-  const filteredEvents = useMemo(() => {
-    const rev = [...events].reverse().filter((e) => bld === ALL || scopedIds.has(e.id))
-    if (eventFilter === 'semua') return rev.slice(0, 30)
-    return rev.filter((e) => e.status === eventFilter).slice(0, 30)
-  }, [events, eventFilter, bld, scopedIds])
 
   const narrow = useMedia('(width < 40rem)')
   const runExport = () => {
@@ -510,14 +496,14 @@ function Monitoring({ data }: { data: Data }) {
             className="order-1 w-full xl:order-2 xl:w-100 xl:shrink-0"
             title="Perlu perhatian"
             count={downDevices.length > 0 ? <Badge variant="crit" size="md" label={`${num(downDevices.length)}${THIN_SP}mati`} /> : undefined}
-            action={narrow ? <CardLink href="/alarm" label="Alarm" ariaLabel="Buka alarm" /> : <span className="text-caption text-muted">terburuk dulu</span>}
+            action={narrow ? <CardLink href="/perangkat" label="Perangkat" ariaLabel="Semua perangkat" /> : <span className="text-caption text-muted">terburuk dulu</span>}
             footer={narrow ? undefined : (
               <>
                 <span className="inline-flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-caption text-muted tabular-nums">
                   {num(warnCount)} peringatan · {num(downDevices.length)} mati
                   {disconnected > 0 && <> · <DisconnectedMark /> {num(disconnected)} terputus</>}
                 </span>
-                <CardLink href="/alarm" label="Buka alarm" />
+                <CardLink href="/perangkat" label="Semua perangkat" />
               </>
             )}
           >
@@ -604,145 +590,74 @@ function Monitoring({ data }: { data: Data }) {
         {/* Trafik router core dan tekanan infrastruktur */}
         <TrafficSection />
 
-        {/* Pola topologi + Kejadian terbaru */}
-        <div className="grid items-stretch grid-cols-1 gap-6 sm:gap-4 xl:grid-cols-12">
-          <DashCard
-            flat
-            className="xl:col-span-7"
-            title="Pola topologi"
-            subtitle={cls.overall}
-            action={<Text type="supporting" color="secondary" hasTabularNumbers><Ticker value={patterns.length} /> pola</Text>}
-            bodyClassName="px-6 pb-5 max-sm:px-0"
-            footer={
-              patterns.length > PATTERNS_SHOWN ? (
-                <Button
-                  label={allPatterns ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${num(patterns.length)})`}
-                  className="-ms-3"
-                  variant="ghost"
-                  size="sm"
-                  aria-expanded={allPatterns}
-                  onClick={() => setAllPatterns((v) => !v)}
-                />
-              ) : undefined
-            }
-          >
-            {!patterns.length ? (
-              <EmptyState icon={<EmptyFigure name="Rebuild" label="Rebuild: belum ada pola topologi" />}
-                isCompact
-                title="Belum ada pola topologi"
-                description="Tambahkan kabel antar perangkat di mode edit Digital twin."
-              />
-            ) : (
-              <>
-                {/* Tabel hanya bila kartu >= 48rem (D5); di bawahnya baris daftar supaya kolom tidak membungkus tak rata */}
-                <div className="hidden @3xl:block">
-                  <Table
-                    data={shownPatterns}
-                    idKey={({ p }) => p.id}
-                    density="compact"
-                    columns={[
-                      { key: 'pola', header: 'Pola', renderCell: ({ p }) => <Text type="body" weight="semibold">{KIND_NAME[p.kind]}</Text> },
-                      { key: 'anggota', header: 'Anggota', renderCell: ({ p }) => <span className="block overflow-hidden text-ellipsis whitespace-nowrap text-caption text-muted" title={describe(p)}>{describe(p)}</span> },
-                      {
-                        key: 'kesehatan',
-                        header: 'Kesehatan',
-                        renderCell: ({ h }) => {
-                          const hb = HEALTH_TONE[h.health]
-                          return <StatusText tone={hb.tone} label={h.detail ? `${hb.label}: ${h.detail}` : hb.label} />
-                        },
-                      },
-                    ]}
-                  />
-                </div>
-                <div className="flex flex-col @3xl:hidden">
-                  <GroupList label="Daftar pola topologi">
-                    {shownPatterns.map(({ p, h }, i) => {
-                      const hb = HEALTH_TONE[h.health]
-                      return (
-                        <GroupRow
-                          key={p.id}
-                          first={i === 0}
-                          lead={<StatusDot variant={TONE_DOT[hb.tone]} label={hb.label} />}
-                          title={KIND_NAME[p.kind]}
-                          meta={[describe(p), h.detail].filter(Boolean).join(' · ')}
-                          trail={hb.label}
-                        />
-                      )
-                    })}
-                  </GroupList>
-                </div>
-              </>
-            )}
-          </DashCard>
-
-          <DashCard
-            flat
-            className="xl:col-span-5"
-            title="Kejadian status terbaru"
-            subtitle="30 kejadian terakhir sesi server ini"
-            action={
-              <SegmentedControl
-                label="Filter kejadian"
+        {/* Pola topologi */}
+        <DashCard
+          flat
+          title="Pola topologi"
+          subtitle={cls.overall}
+          action={<Text type="supporting" color="secondary" hasTabularNumbers><Ticker value={patterns.length} /> pola</Text>}
+          bodyClassName="px-6 pb-5 max-sm:px-0"
+          footer={
+            patterns.length > PATTERNS_SHOWN ? (
+              <Button
+                label={allPatterns ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${num(patterns.length)})`}
+                className="-ms-3"
+                variant="ghost"
                 size="sm"
-                value={eventFilter}
-                onChange={(v) => setEventFilter(v as EventFilter)}
-              >
-                <SegmentedControlItem value="semua" label="Semua" />
-                <SegmentedControlItem value="down" label="Mati" />
-                <SegmentedControlItem value="up" label="Pulih" />
-              </SegmentedControl>
-            }
-            bodyClassName="px-6 pb-5 max-sm:px-0"
-            footer={
-              events.length > 0 || filteredEvents.length > EVENTS_SHOWN ? (
-                <>
-                  {filteredEvents.length > EVENTS_SHOWN && (
-                    <Button
-                      label={allEvents ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${num(filteredEvents.length)})`}
-                      className="-ms-3"
-                      variant="ghost"
-                      size="sm"
-                      aria-expanded={allEvents}
-                      onClick={() => setAllEvents((v) => !v)}
-                    />
-                  )}
-                  {events.length > 0 && (
-                    <Button label="Ekspor CSV" size="sm" variant="ghost" className={filteredEvents.length > EVENTS_SHOWN ? undefined : '-ms-3'} icon={<Download aria-hidden="true" size={16} className="shrink-0" />} onClick={() => exportEventsCsv(events)} />
-                  )}
-                </>
-              ) : undefined
-            }
-          >
-            {!filteredEvents.length ? (
-              <EmptyState icon={<EmptyFigure name="Phosphor" label="Phosphor: belum ada perubahan status" />}
-                isCompact
-                title="Belum ada perubahan status"
-                description={events.length > 0 ? 'Tidak ada kejadian yang cocok dengan filter ini.' : 'Transisi perangkat mati atau pulih akan tercatat di sini.'}
+                aria-expanded={allPatterns}
+                onClick={() => setAllPatterns((v) => !v)}
               />
-            ) : (
-              <GroupList label="Daftar kejadian terbaru">
-                {(allEvents ? filteredEvents : filteredEvents.slice(0, EVENTS_SHOWN)).map((e, i) => {
-                  const d = devById.get(e.id)
-                  const extra = i >= EVENTS_SHOWN
-                  const upE = e.status === 'up'
-                  return (
-                    <GroupRow
-                      key={`${e.t}-${e.id}-${i}`}
-                      first={i === 0}
-                      className={extra ? 'enter' : undefined}
-                      style={extra ? enterDelay(i - EVENTS_SHOWN) : undefined}
-                      lead={<StatusDot variant={upE ? 'success' : 'error'} label={upE ? 'Pulih' : 'Mati'} />}
-                      title={`${e.name} ${upE ? 'kembali normal' : 'tidak merespons'}`}
-                      meta={d ? bName(d.building) : undefined}
-                      trail={<time dateTime={new Date(e.t).toISOString()} title={hhmm(e.t)} className="tabular-nums text-subtle">{relTime(e.t)}</time>}
-                      href={d ? devicePath(d.id) : undefined}
-                    />
-                  )
-                })}
-              </GroupList>
-            )}
-          </DashCard>
-        </div>
+            ) : undefined
+          }
+        >
+          {!patterns.length ? (
+            <EmptyState icon={<EmptyFigure name="Rebuild" label="Rebuild: belum ada pola topologi" />}
+              isCompact
+              title="Belum ada pola topologi"
+              description="Tambahkan kabel antar perangkat di mode edit Digital twin."
+            />
+          ) : (
+            <>
+              {/* Tabel hanya bila kartu >= 48rem (D5); di bawahnya baris daftar supaya kolom tidak membungkus tak rata */}
+              <div className="hidden @3xl:block">
+                <Table
+                  data={shownPatterns}
+                  idKey={({ p }) => p.id}
+                  density="compact"
+                  columns={[
+                    { key: 'pola', header: 'Pola', renderCell: ({ p }) => <Text type="body" weight="semibold">{KIND_NAME[p.kind]}</Text> },
+                    { key: 'anggota', header: 'Anggota', renderCell: ({ p }) => <span className="block overflow-hidden text-ellipsis whitespace-nowrap text-caption text-muted" title={describe(p)}>{describe(p)}</span> },
+                    {
+                      key: 'kesehatan',
+                      header: 'Kesehatan',
+                      renderCell: ({ h }) => {
+                        const hb = HEALTH_TONE[h.health]
+                        return <StatusText tone={hb.tone} label={h.detail ? `${hb.label}: ${h.detail}` : hb.label} />
+                      },
+                    },
+                  ]}
+                />
+              </div>
+              <div className="flex flex-col @3xl:hidden">
+                <GroupList label="Daftar pola topologi">
+                  {shownPatterns.map(({ p, h }, i) => {
+                    const hb = HEALTH_TONE[h.health]
+                    return (
+                      <GroupRow
+                        key={p.id}
+                        first={i === 0}
+                        lead={<StatusDot variant={TONE_DOT[hb.tone]} label={hb.label} />}
+                        title={KIND_NAME[p.kind]}
+                        meta={[describe(p), h.detail].filter(Boolean).join(' · ')}
+                        trail={hb.label}
+                      />
+                    )
+                  })}
+                </GroupList>
+              </div>
+            </>
+          )}
+        </DashCard>
 
         {/* Kondisional LibreNMS: Alert 7 col + Pencocokan 5 col */}
         {L && (

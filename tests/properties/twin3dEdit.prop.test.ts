@@ -65,7 +65,7 @@ describe('twin3dEdit: konversi & pemetaan klik/seret 3D', () => {
     )
   })
 
-  it('properti: canEditIn3d hanya mengizinkan select/device/link/pin/ruler di mode ruangan', () => {
+  it('properti: canEditIn3d hanya mengizinkan select/device/link/ruler di mode ruangan', () => {
     fc.assert(
       fc.property(
         fc.boolean(),
@@ -81,10 +81,6 @@ describe('twin3dEdit: konversi & pemetaan klik/seret 3D', () => {
       ),
       { numRuns: 150 },
     )
-  })
-
-  it('alat pin di mode edit ruangan tetap boleh 3D, tidak dipaksa ke 2D', () => {
-    expect(canEditIn3d(true, 'pin', 'rooms', false, false)).toBe(true)
   })
 
   it('alat ruler di mode edit ruangan boleh 3D (penggaris twin), tidak dipaksa ke 2D', () => {

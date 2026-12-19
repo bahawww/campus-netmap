@@ -62,7 +62,7 @@ function ToolOptions({ lockAction, bmode, mobile = false }: { lockAction?: Edito
   } else if (ed.tool === 'link') {
     body = <OptionSegment label="Jenis kabel baru" size="sm" mobile={mobile} value={ed.linkKind} onChange={(v) => ed.setLinkKind(v as LinkKind)} options={LINKS.map((l) => ({ value: l.id, label: l.label }))} />
   }
-  const lock = !bmode && lockAction && ed.tool !== 'select' && ed.tool !== 'ruler' && ed.tool !== 'pin'
+  const lock = !bmode && lockAction && ed.tool !== 'select' && ed.tool !== 'ruler'
   if (!body && !lock) return null
   return (
     // nm-tool-options(-m): selektor anak (shrink-0, snap-start, min-h-11 di ponsel) ada di CSS biasa karena anaknya komponen lain
@@ -97,7 +97,7 @@ export default function Toolbar({ side = 'top', mobile = false }: { side?: 'top'
   const shapeTool: Tool = SHAPE_TOOLS.includes(ed.tool) ? ed.tool : bmode ? 'brect' : 'rect'
   const shapeAct = byId(shapeTool)
   const dev = DEVICES().find(([t]) => t === ed.deviceType)
-  const placed = new Set(['select', 'rect', 'poly', 'brect', 'bpoly', 'door', 'stair', 'void', 'split', 'link', 'ruler', 'pin'])
+  const placed = new Set(['select', 'rect', 'poly', 'brect', 'bpoly', 'door', 'stair', 'void', 'split', 'link', 'ruler'])
   const extra = tools.filter((a) => !placed.has(a.id.slice('tool:'.length)))
   const btn = (id: string) => {
     const a = byId(id)
@@ -123,7 +123,7 @@ export default function Toolbar({ side = 'top', mobile = false }: { side?: 'top'
           {btn('link')}
         </ToolGroup>
       )}
-      <ToolGroup>{btn('ruler')}{btn('pin')}</ToolGroup>
+      <ToolGroup>{btn('ruler')}</ToolGroup>
     </Dock>
   )
   if (mobile) {

@@ -56,7 +56,7 @@ describe('pagar kebersihan primitif (anti-slop & satu sumber token)', () => {
     // label datang dari peta bersama STATUS_LABEL (labels.ts), bukan salinan lokal
     const labels = readFileSync(new URL('../src/labels.ts', import.meta.url), 'utf8')
     expect(src).toContain('STATUS_LABEL')
-    for (const label of ['Normal', 'Mati', 'Peringatan', 'Tanpa data', 'Pemeliharaan']) {
+    for (const label of ['Normal', 'Mati', 'Peringatan', 'Tanpa data']) {
       expect(labels).toContain(`'${label}'`)
     }
     expect(src).toContain('<StatusDot')

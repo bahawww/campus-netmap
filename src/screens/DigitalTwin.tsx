@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom'
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Building2, ChevronDown, ChevronRight, ChevronUp, Eye, FlaskConical, History, Layers, Map as MapIcon, MapPin, MoreHorizontal, Network, PanelLeftOpen, PencilRuler } from '../icons'
+import { Building2, ChevronDown, ChevronRight, ChevronUp, Eye, FlaskConical, History, Layers, Map as MapIcon, MoreHorizontal, Network, PanelLeftOpen, PencilRuler } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { countStatus, effStatus, useLiveDevices, useReplay } from '../live'
@@ -15,7 +15,6 @@ import { retryData, useDataStore } from '../dataStore'
 import { useDiffStore } from '../diffStore'
 import { useEditor } from '../editorStore'
 import { useMapStore } from '../store'
-import { usePinUi } from '../pins'
 import { rectAround } from '../geo'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { ConnectionStatus } from '../components/ConnectionStatus'
@@ -238,8 +237,6 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
   const sim = useAnalysis((s) => s.sim), setSim = useAnalysis((s) => s.setSim)
   const replayOn = useReplay((s) => s.on)
   const editing = useEditor((s) => s.editing)
-  const placing = usePinUi((s) => s.placing)
-  const role = useMe((s) => s.role)
   const [viewParam, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
   const setView = useMapStore((s) => s.setView)
   const ready = useMapReady()
@@ -283,14 +280,6 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
     triggerRef.current?.focus()
   }
 
-  // Sama dengan PinSwitch di header lebar: hanya editor/admin
-  const togglePin = () => {
-    if (!placing) { exitReplay(); setSim(false) }
-    usePinUi.getState().togglePlacing()
-    setOpen(false)
-    triggerRef.current?.focus()
-  }
-
   const toggleView = () => {
     const next = viewParam === 'peta' ? 'topologi' : 'peta'
     if (next === 'topologi') void loadTopology()
@@ -320,7 +309,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
         ref={triggerRef}
         type="button"
         data-twin="more"
-        aria-label={sim || replayOn || placing ? 'Aksi peta lainnya (aktif)' : 'Aksi peta lainnya'}
+        aria-label={sim || replayOn ? 'Aksi peta lainnya (aktif)' : 'Aksi peta lainnya'}
         aria-describedby={ready ? undefined : 'twin-not-ready'}
         title={ready ? 'Aksi peta lainnya' : NOT_READY_TIP}
         aria-haspopup="menu"
@@ -332,7 +321,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
           if (r) setAt(phone ? { top: Math.max(8, Math.min(r.top, window.innerHeight - 248)), right: window.innerWidth - r.left + 8 } : { top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) })
           setOpen((v) => !v)
         }}
-        className={menuCls(phone ? 'phone' : float ? 'float' : 'plain', sim || replayOn || placing)}
+        className={menuCls(phone ? 'phone' : float ? 'float' : 'plain', sim || replayOn)}
       >
         <MoreHorizontal aria-hidden="true" size={20} className="w-5 h-5 shrink-0" />
       </button>
@@ -357,19 +346,6 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
             <span className="flex-1">Tampilan Topologi</span>
             {viewParam === 'topologi' && <span className="text-micro">Aktif</span>}
           </button>}
-          {canEdit(role) && viewParam !== 'topologi' && (
-            <button
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={placing}
-              onClick={togglePin}
-              className={itemCls(placing && 'warn')}
-            >
-              <MapPin aria-hidden="true" className="w-4 h-4 shrink-0" />
-              <span className="flex-1">Pin isu</span>
-              {placing && <span className="text-micro">Aktif</span>}
-            </button>
-          )}
           {viewParam !== 'topologi' && <button
             type="button"
             role="menuitemcheckbox"
@@ -420,22 +396,6 @@ function SimPanel({ data }: { data: Data }) {
       <span className="ml-auto flex gap-2">
         <Button label="Reset" size="sm" variant="secondary" isDisabled={!imp} onClick={resetSim} />
         <Button label="Keluar" size="sm" variant="secondary" onClick={exitSim} />
-      </span>
-    </div>
-  )
-}
-
-// Mode taruh pin: bilah yang sama dengan Simulasi, supaya mode terlihat dan bisa dibatalkan (bukan tombol yang tampak mati)
-function PinPlaceBar() {
-  const placing = usePinUi((s) => s.placing), togglePlacing = usePinUi((s) => s.togglePlacing)
-  if (!placing) return null
-  return (
-    <div role="status" className={cn('nm-material', 'enter text-caption border rounded-card shadow-2 pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-fg')}>
-      <span aria-hidden="true" className="w-2 h-2 shrink-0 rounded-pill bg-warning" />
-      <span className="font-title">Mode pin isu</span>
-      <span>Klik titik di peta untuk menaruh pin.</span>
-      <span className="ml-auto flex gap-2">
-        <Button label="Batal" size="sm" variant="secondary" onClick={togglePlacing} />
       </span>
     </div>
   )
@@ -624,10 +584,9 @@ function TwinBody() {
   useEffect(() => { if (editing && useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [editing])
   useEffect(() => () => { if (useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [])
   const replay = useReplay((s) => s.on)
-  const placing = usePinUi((s) => s.placing)
   const diffActive = useDiffStore((s) => !!s.active)
   const restoreLocked = useEditor((s) => s.locked) // terkunci = pemulihan tertunda; berubah bersamaan keluar mode edit, jadi tidak menambah render
-  useEffect(() => { if (editing || view === 'topologi') { exitReplay(); usePinUi.getState().setPlacing(false) } }, [editing, view])
+  useEffect(() => { if (editing || view === 'topologi') exitReplay() }, [editing, view])
   useEffect(() => exitReplay, [])
   useEffect(() => () => useDiffStore.getState().exit(), [])
   useEffect(() => {
@@ -904,7 +863,7 @@ function TwinBody() {
   const edPad = inspHidden && !edPanel ? 12 : 320
   const padRight = edDesk ? (buildingId ? edPad + 56 : edPad - 12) : inspVisible ? 368 : 0 // kartu detail 336 + jarak 16 di kedua sisi
   const showFollow = followId !== null && !!followed
-  const showBottomDock = showFollow || editing || (sim && !editing) || (placing && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
+  const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
 
   const mainEl = (
     <div key="main" ref={mainRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
@@ -957,7 +916,6 @@ function TwinBody() {
           {editing && !mobile && <Suspense fallback={null}><Toolbar side="bottom" /><Hud /></Suspense>}
           {editing && mobile && edTab === null && <Suspense fallback={null}><SelectionBar /><Hud mobile /><Toolbar side="bottom" mobile /></Suspense>}
           {sim && !editing && <SimPanel data={data} />}
-          {!sim && !replay && !editing && <PinPlaceBar />}
           {replay && !editing && <ReplayBar />}
           {/* DiffBar memilih sendiri kapan tampil (banding aktif / pemulihan tertunda) supaya halaman ini tidak render ulang */}
           {!editing && <DiffBar data={data} />}

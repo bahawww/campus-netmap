@@ -2,11 +2,11 @@ import { StatusDot } from '../ui'
 import { cn } from '../ui/cn'
 import { STATUS_LABEL } from '../labels'
 
-export type DeviceStatusTone = 'up' | 'down' | 'warning' | 'unknown' | 'maintenance'
+export type DeviceStatusTone = 'up' | 'down' | 'warning' | 'unknown'
 
 // Status rumah: titik 8 px + kata (Normal/Peringatan/Mati), sama dengan palet, Ringkasan, dan Pemantauan
 const STATUS: Record<DeviceStatusTone, string> = STATUS_LABEL
-const DOT: Record<DeviceStatusTone, 'success' | 'warning' | 'error' | 'neutral'> = { up: 'success', warning: 'warning', down: 'error', unknown: 'neutral', maintenance: 'neutral' }
+const DOT: Record<DeviceStatusTone, 'success' | 'warning' | 'error' | 'neutral'> = { up: 'success', warning: 'warning', down: 'error', unknown: 'neutral' }
 
 export function DeviceStatus({ tone, label, className }: { tone: DeviceStatusTone; label?: string; className?: string }) {
   const word = label ?? STATUS[tone]

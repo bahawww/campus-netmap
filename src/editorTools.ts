@@ -2,7 +2,7 @@
 // bersumber dari sini. Alat/sakelar yang sudah punya aksi registry (Q tahan alat, L kunci, F zoom, S belah) tinggal diberi keys di modulnya.
 import type { EditorAction, Surface } from './editorActions'
 import { useEditor, type Tool } from './editorStore'
-import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Footprints, Frame, Hexagon, Magnet, Map, MapPin, MousePointer2, Router, Ruler, Scissors, Server, Square, SquareDashed, Waypoints, Wifi, type Icon } from './icons'
+import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Footprints, Frame, Hexagon, Magnet, Map, MousePointer2, Router, Ruler, Scissors, Server, Square, SquareDashed, Waypoints, Wifi, type Icon } from './icons'
 import { togglePlanHidden } from './planActions'
 import type { DeviceType } from './types'
 
@@ -24,7 +24,6 @@ const DEVICES: [DeviceType, string, string, Icon][] = [['router', 'Router', '1',
 export const toolActions: EditorAction[] = [
   tool('select', 'Pilih', 'V', MousePointer2, 'Klik pilih · Shift+klik tambah · Shift+seret kotak pilih', 'both'),
   tool('ruler', 'Ukur', 'M', Ruler, 'Klik titik pertama untuk mengukur', 'both'),
-  tool('pin', 'Pin isu', 'I', MapPin, 'Klik peta untuk menaruh pin isu · Esc selesai', 'both'),
   tool('rect', 'Ruangan kotak', 'B', Square, 'Klik sudut pertama ruangan · snap sudut/tengah/sejajar', 'rooms'),
   tool('brect', 'Gedung kotak', 'B', Square, 'Klik sudut pertama denah gedung · snap sudut/tengah', 'building'),
   tool('poly', 'Ruangan poligon', 'P', Hexagon, 'Klik titik pertama poligon', 'rooms'),

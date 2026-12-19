@@ -8,7 +8,7 @@ import type { TwinHit } from './twin3dGeom'
 import type { Twin3dLayer } from './twin3dScene'
 
 /** Alat editor yang tetap mengizinkan tampilan 3D aktif. */
-export const EDIT_3D_TOOLS: ReadonlySet<Tool> = new Set<Tool>(['select', 'device', 'link', 'pin', 'ruler'])
+export const EDIT_3D_TOOLS: ReadonlySet<Tool> = new Set<Tool>(['select', 'device', 'link', 'ruler'])
 
 /** Edit sedang tampil 3D (diisi MapView): dok hanya menampilkan EDIT_3D_TOOLS. */
 export const useEdit3d = create<{ on: boolean }>(() => ({ on: false }))

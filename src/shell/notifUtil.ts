@@ -51,11 +51,10 @@ export function useNow(ms = 60_000) {
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(id) }, [ms])
   return now
 }
-/** Kanal aktif dan jam tenang untuk kaki panel: "Telegram · Tenang 22.00–06.00". */
+/** Jam tenang untuk kaki panel: "Tenang 22.00–06.00" atau "Hanya di aplikasi". */
 export function channelSummary(ch: Channels): string {
   const quiet = ch.quiet ? `Tenang ${ch.quiet.split('-').map((h) => `${h.padStart(2, '0')}.00`).join('–')}` : null
-  const parts = [ch.telegram && 'Telegram', ch.email && 'Email', quiet].filter(Boolean)
-  return parts.length ? parts.join(' · ') : 'Hanya di aplikasi'
+  return quiet || 'Hanya di aplikasi'
 }
 
 /** "14.51 · 14 mnt lalu" hari ini; hari lain cukup "Kemarin" atau tanggal. */

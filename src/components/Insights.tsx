@@ -5,7 +5,6 @@ import type { Data } from '../dataStore'
 import { coverageCached } from '../coverage'
 import { history, useLive, type HourStat } from '../live'
 import { useMapStore } from '../store'
-import { usePinUi } from '../pins'
 import { DeviceHistorySkeleton } from './Skeletons'
 import { MAP } from '../mapPalette'
 import { useTheme } from '../theme'
@@ -57,8 +56,6 @@ export function MapDisplay({ data }: { data: Data }) {
   const showLinks = useMapStore((s) => s.showLinks)
   const showLabels = useMapStore((s) => s.showLabels)
   const toggleView = useMapStore((s) => s.toggleView)
-  const showPins = usePinUi((s) => s.showPins)
-  const toggleShowPins = usePinUi((s) => s.toggleShowPins)
   const showCoverage = useMapStore((s) => s.showCoverage)
   const wallDb = useMapStore((s) => s.wallDb)
   const setCoverage = useMapStore((s) => s.setCoverage)
@@ -78,7 +75,7 @@ export function MapDisplay({ data }: { data: Data }) {
       ) : (
         <>
           <div className="flex flex-wrap gap-2 mb-2" role="group" aria-label="Lapisan peta">
-            {([['Kabel', showLinks, () => toggleView('showLinks')], ['Label', showLabels, () => toggleView('showLabels')], ['Pin isu', showPins, toggleShowPins], ['Coverage WiFi', showCoverage, () => setCoverage(!showCoverage)]] as const).map(([text, on, flip]) => (
+            {([['Kabel', showLinks, () => toggleView('showLinks')], ['Label', showLabels, () => toggleView('showLabels')], ['Coverage WiFi', showCoverage, () => setCoverage(!showCoverage)]] as const).map(([text, on, flip]) => (
               <ToggleButton key={text} className={cn(on ? '!bg-surface-accent ring-1 ring-inset ring-accent' : 'bg-fill-secondary-btn')} size="sm" label={text} isPressed={on} onPressedChange={flip} />
             ))}
           </div>

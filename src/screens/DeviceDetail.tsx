@@ -60,7 +60,6 @@ const DOT: Record<DeviceStatusTone, 'success' | 'warning' | 'error' | 'neutral'>
   warning: 'warning',
   down: 'error',
   unknown: 'neutral',
-  maintenance: 'neutral',
 }
 
 function useDetail(id: string) {
@@ -434,18 +433,17 @@ function StatusBox({ id, row, tone, health, hasAlarmLink = true }: { id: string;
     ? 'Pulih, alarm belum ditutup'
     : tone === 'down' ? (ago ? `Mati sejak ${ago}` : 'Mati')
       : tone === 'cut' ? (row?.parentName ? `Terputus di bawah ${row.parentName}` : 'Terputus')
-        : tone === 'maintenance' ? 'Sedang pemeliharaan'
-          : tone === 'warning' ? `Peringatan: ${row ? reason(row, (v) => unit(v, 'ms', 0)).toLowerCase() : 'pola tidak biasa'}`
-            : alarm && !open ? (alarm.suppressed ? 'Diredam pemeliharaan' : `Ditangani${by}`) : 'Alarm terbuka'
+        : tone === 'warning' ? `Peringatan: ${row ? reason(row, (v) => unit(v, 'ms', 0)).toLowerCase() : 'pola tidak biasa'}`
+          : alarm && !open ? `Ditangani${by}` : 'Alarm terbuka'
   const desc = recovered
-    ? `Perangkat aktif kembali (${STATUS_LABEL[HEALTH_TONE[health]]}). Gangguan sebelumnya: ${alarm ? alarmKindLabel(alarm.kind) : '-'}${open ? '' : alarm?.suppressed ? ', diredam' : `, ditangani${by}`}.`
+    ? `Perangkat aktif kembali (${STATUS_LABEL[HEALTH_TONE[health]]}). Gangguan sebelumnya: ${alarm ? alarmKindLabel(alarm.kind) : '-'}${open ? '' : `, ditangani${by}`}.`
     : tone === 'cut'
       ? `Perangkat ini tidak terjangkau karena ${row?.parentName ?? 'perangkat di atasnya'} mati. Tidak dihitung sebagai mati; pulihkan perangkat di atasnya dulu.`
       : alarm
-        ? [alarm.note || `Gangguan aktif (${alarmKindLabel(alarm.kind)})`, !open && !alarm.suppressed ? `Ditangani${by}.` : ''].filter(Boolean).join('. ')
+        ? [`Gangguan aktif (${alarmKindLabel(alarm.kind)})`, !open ? `Ditangani${by}.` : ''].filter(Boolean).join('. ')
         : tone === 'down'
           ? `Tidak menjawab ping${row?.cutCount ? `; ${row.cutCount} ${row.cutAp ? 'AP' : 'perangkat'} di bawahnya ikut terputus` : ''}.`
-          : tone === 'maintenance' ? 'Alarm untuk perangkat ini diredam selama jendela pemeliharaan.' : 'Skor anomali di atas ambang. Lihat penjelasan di bawah.'
+          : 'Skor anomali di atas ambang. Lihat penjelasan di bawah.'
   const tint = recovered ? 'bg-background-muted' : (BOX[tone] ?? 'bg-background-muted')
   const text = recovered ? 'text-fg' : tone === 'down' ? 'text-error' : tone === 'warning' ? 'text-warning' : 'text-fg'
 
@@ -607,7 +605,7 @@ function DetailSkeleton() {
 
 export type DetailTab = 'ringkasan' | 'port' | 'konsol'
 const TAB_VALS = ['ringkasan', 'port', 'konsol'] as const
-const HEALTH_ROW: Record<DeviceStatusTone, RowTone> = { up: 'up', down: 'down', warning: 'warning', unknown: 'unknown', maintenance: 'maintenance' }
+const HEALTH_ROW: Record<DeviceStatusTone, RowTone> = { up: 'up', down: 'down', warning: 'warning', unknown: 'unknown' }
 
 export type DetailLayout = 'panel' | 'page' | 'phone'
 
@@ -621,7 +619,6 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
 }) {
   const { d, missing, error, retry } = useDetail(id)
   const hist = useHistory(id)
-  const maint = useAlarms((s) => s.maint)
   const alarms = useAlarms((s) => s.active)
   const metricsAt = useMetrics((s) => s.at)
   const ping = useLiveDevices()[id]
@@ -671,10 +668,9 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
     )
   }
 
-  const inMaint = maint.includes(id)
   // Status ping menang atas metrik (dummy): perangkat yang 'Mati' di daftar dan alarm tidak pernah 'Normal' di sini
   const health: Health = ping ? (ping.status === 'down' ? 'down' : d.device.health === 'down' || d.device.health === 'unknown' ? 'online' : d.device.health) : d.device.health
-  const statusTone: DeviceStatusTone = inMaint ? 'maintenance' : HEALTH_TONE[health]
+  const statusTone: DeviceStatusTone = HEALTH_TONE[health]
   // Baris daftar tahu "Terputus" (akar masalah ada di atasnya); bila tidak ada, ikuti ping dan metrik
   const tone: RowTone = row && (row.tone === 'cut' || (row.tone === 'down' && statusTone === 'down')) ? row.tone : HEALTH_ROW[statusTone]
   const dead = tone === 'down' || tone === 'cut'

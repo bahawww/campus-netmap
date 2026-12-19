@@ -1,7 +1,7 @@
 // Kerangka Campus NetMap (sistem desain 18 Des): sidebar 240 setinggi layar (merek, menu berkelompok, kaki status sinkron), rail 56
 // dengan tooltip, topbar 56 (judul peta penuh, cari kapsul Ctrl K, aksi halaman, lonceng, tema, avatar). Di bawah lg: bilah atas 52
 // (logo atau judul halaman di kiri; cari, lonceng, avatar di kanan; di detail bilah kembali + aksi menggantikannya), navbar bawah 4 tab, dan lembar "Menu lain" dari avatar.
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type MutableRefObject, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type MutableRefObject, type ReactNode } from 'react'
 import { BottomSheet, BreadcrumbItem, Breadcrumbs, Button, IconButton, Kbd, Popover, SegmentedControl, SegmentedControlItem, Tooltip, initials } from '../ui'
 import { cn } from '../ui/cn'
 import { AppShell, SideNav, SideNavItem, SideNavSection, TopNav, useSideNavCollapse } from './frame'

@@ -661,10 +661,9 @@ export default function TopologyTree({ data, overlay, panelWidth = 288 }: { data
         ) : <p className="m-0 text-caption text-muted">Belum ada kabel di perangkat ini.</p>)}
       </section>
     )
-    const ack = alarm && (alarm.ack_by || alarm.note) && (
+    const ack = alarm && alarm.ack_by && (
       <p className="m-0 px-3 py-2 rounded-inset bg-background-muted text-caption text-muted">
-        {alarm.ack_by && <><span className="font-title text-fg">{alarm.ack_by}</span> mengakui alarm{alarm.ack_at ? ` ${time(alarm.ack_at)}` : ''}{alarm.note ? ': ' : '.'}</>}
-        {alarm.note && `“${alarm.note}”`}
+        <span className="font-title text-fg">{alarm.ack_by}</span> mengakui alarm{alarm.ack_at ? ` ${time(alarm.ack_at)}` : ''}.
       </p>
     )
     const showPath = () => {

@@ -232,10 +232,9 @@ export function deviceColor(
   live: Record<string, LiveState>,
   telemetry: TelemetrySnapshot,
   pal: MapPalette,
-  opts: { maint?: boolean; dim?: boolean } = {},
+  opts: { dim?: boolean } = {},
 ): string {
   if (opts.dim) return pal.b3d.dim
-  if (opts.maint) return pal.sig.maint
   const st = deviceTelemetryStatus(d, live, telemetry)
   if (mode === 'status') {
     return st === 'down' ? pal.sig.down : st === 'warn' ? pal.sig.warn : st === 'none' ? pal.sig.unknown : pal.sig.normal

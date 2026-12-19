@@ -1,5 +1,4 @@
 // Model murni Ringkasan: status terburuk per gedung dan daftar "Perlu perhatian" berurutan. Tanpa React/DOM agar bisa diuji.
-import { isOpen, type Alarm } from './alarms'
 import { effStatus, type LiveState } from './live'
 import { devicePath } from './router'
 import type { Building, DeviceProps } from './types'
@@ -19,13 +18,10 @@ export interface Facts {
   metrics?: DeviceMetric[]
   anomalies?: Anomaly[]
   latencyTarget?: number // Summary.latencyTarget (ms); kosong = tidak ada penilaian latensi
-  alarms?: Pick<Alarm, 'id' | 'device' | 'opened' | 'state' | 'suppressed' | 'parent'>[]
-  maint?: string[] // id perangkat di jendela pemeliharaan: gangguan terencana, tidak dihitung sebagai perlu perhatian
 }
 
-// Tingkat terburuk satu perangkat; null = sehat, tak terpantau, atau sedang dipelihara
+// Tingkat terburuk satu perangkat; null = sehat atau tak terpantau
 export function deviceLevel(p: Pick<DeviceProps, 'id' | 'status' | 'sim'>, f: Facts, m?: DeviceMetric): Level | null {
-  if (f.maint?.includes(p.id)) return null
   if (effStatus(p, f.live) === 'down') return 'down'
   const score = m?.score ?? f.anomalies?.find((a) => a.device === p.id)?.score ?? null
   if (score !== null && score >= ANOMALY_SCORE) return 'anomaly'
@@ -70,20 +66,17 @@ export interface Attention { id: string; name: string; building: string; level: 
 export function attentionList(buildings: Pick<Building, 'id' | 'name'>[], devs: DeviceProps[], f: Facts): Attention[] {
   const byId = new Map((f.metrics ?? []).map((m) => [m.id, m]))
   const bname = new Map(buildings.map((b) => [b.id, b.name.trim()]))
-  const alarmOf = new Map<string, number>() // alarm terbuka tertua per perangkat
-  for (const a of [...(f.alarms ?? [])].filter(isOpen).sort((x, y) => x.opened - y.opened || x.id - y.id)) if (!alarmOf.has(a.device)) alarmOf.set(a.device, a.id)
   const rows: (Attention & { key: number })[] = []
   for (const d of devs) {
     const m = byId.get(d.id)
     const level = deviceLevel(d, f, m)
     if (!level) continue
     const score = m?.score ?? f.anomalies?.find((a) => a.device === d.id)?.score ?? 0
-    const alarm = alarmOf.get(d.id)
     rows.push({
       id: d.id, name: d.name, building: bname.get(d.building) ?? d.building, level,
       detail: level === 'down' ? 'Mati' : level === 'anomaly' ? `Anomali ${num(score, 2)}` : `Latensi ${m?.latencyMs} ms`,
-      href: alarm !== undefined ? `/alarm/${alarm}` : devicePath(d.id),
-      action: alarm !== undefined ? 'Buka alarm' : 'Buka detail',
+      href: devicePath(d.id),
+      action: 'Buka detail',
       key: level === 'anomaly' ? score : level === 'latency' ? m?.latencyMs ?? 0 : 0,
     })
   }

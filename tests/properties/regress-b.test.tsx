@@ -69,17 +69,14 @@ describe('regress-b: regresi peta & render alarm', () => {
     const stateArb = fc.constantFrom<AlarmState>('open', 'ack', 'resolved')
     const alarmCaseArb = fc.record({
       state: stateArb,
-      suppressed: fc.constantFrom(0, 1),
-      escalations: fc.integer({ min: 0, max: 5 }),
       edit: fc.boolean(),
-      note: fc.constantFrom(null, '', 'Sedang ditangani'),
       hasParent: fc.boolean(),
       kidCount: fc.integer({ min: 0, max: 3 }),
       kind: fc.constantFrom('down', 'high_latency', 'packet_loss'),
     })
 
     fc.assert(
-      fc.property(alarmCaseArb, ({ state, suppressed, escalations, edit, note, hasParent, kidCount, kind }) => {
+      fc.property(alarmCaseArb, ({ state, edit, hasParent, kidCount, kind }) => {
         const main: Alarm = {
           id: 10,
           device: 'sw-core',
@@ -90,13 +87,10 @@ describe('regress-b: regresi peta & render alarm', () => {
           ack_by: state === 'ack' ? 'admin' : null,
           ack_at: state === 'ack' ? 1_060_000 : null,
           resolved_at: state === 'resolved' ? 1_120_000 : null,
-          note,
-          suppressed,
           parent: hasParent ? 1 : null,
-          escalations,
         }
         const parentAlarm: Alarm[] = hasParent
-          ? [{ ...main, id: 1, device: 'rt-1', name: 'RT-1', parent: null, suppressed: 0, escalations: 0 }]
+          ? [{ ...main, id: 1, device: 'rt-1', name: 'RT-1', parent: null }]
           : []
         const kids: Alarm[] = Array.from({ length: kidCount }, (_, i) => ({
           ...main,
@@ -104,8 +98,6 @@ describe('regress-b: regresi peta & render alarm', () => {
           device: `ap-${i + 1}`,
           name: `AP-${i + 1}`,
           parent: main.id,
-          suppressed: 0,
-          escalations: 0,
         }))
         const all = [...parentAlarm, main, ...kids]
 
@@ -123,7 +115,6 @@ describe('regress-b: regresi peta & render alarm', () => {
               empty={null}
               loaded
               onDone={() => {}}
-              onManageMaint={() => {}}
               onClose={() => {}}
             />,
           )
@@ -137,7 +128,7 @@ describe('regress-b: regresi peta & render alarm', () => {
           expect(strayZeros).toEqual([])
 
           const hasMaintNotice = container.textContent?.includes('Diredam oleh jendela pemeliharaan') ?? false
-          expect(hasMaintNotice).toBe(suppressed !== 0 && state !== 'resolved')
+          expect(hasMaintNotice).toBe(false)
         } finally {
           cleanup()
         }

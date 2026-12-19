@@ -7,7 +7,7 @@ import { Button, IconButton, Popover } from '../ui'
 import { cn } from '../ui/cn'
 import { FOCUS } from '../ui/control'
 import { alarmAction, isOpen, useAlarms } from '../alarms'
-import { ArrowLeft, ArrowRight, AtSign, Bell, Check, CheckCircle2, MapPin, TriangleAlert, Wrench } from '../icons'
+import { ArrowLeft, ArrowRight, Bell, Check, CheckCircle2, MapPin, TriangleAlert, Wrench } from '../icons'
 import { markRead, needsAction, notifTitle, snooze, startNotifications, useNotifications, type Notif } from '../notifications'
 import { onLinkClick } from '../router'
 import { affectedText, bellFocus, canAck, channelSummary, focusBell, isToday, openMap, shortTime, useNotifPage, useNow } from './notifUtil'
@@ -19,14 +19,14 @@ const When = ({ t, now }: { t: number; now: number }) => (
   <time dateTime={new Date(t).toISOString()} title={FULL.format(t)} className="shrink-0 text-hint whitespace-nowrap text-text-tertiary tabular-nums slashed-zero">{shortTime(t, now)}</time>
 )
 
-type TabKey = 'semua' | 'alarm' | 'mention' | 'system'
-const TABS: { value: TabKey; label: string }[] = [{ value: 'semua', label: 'Semua' }, { value: 'alarm', label: 'Alarm' }, { value: 'mention', label: 'Disebut' }, { value: 'system', label: 'Sistem' }]
+type TabKey = 'semua' | 'alarm' | 'system'
+const TABS: { value: TabKey; label: string }[] = [{ value: 'semua', label: 'Semua' }, { value: 'alarm', label: 'Alarm' }, { value: 'system', label: 'Sistem' }]
 const inTab = (n: Notif, t: TabKey) => t === 'semua' || n.kind === t
 
-// Ikon jenis dalam lingkaran 32: alarm kritis merah, alarm lain kuning, pulih hijau, sebutan dan sistem netral
+// Ikon jenis dalam lingkaran 32: alarm kritis merah, alarm lain kuning, pulih hijau, sistem netral
 function KindIcon({ n }: { n: Notif }) {
   const recovered = n.kind === 'system' && n.title.endsWith(' pulih')
-  const I = n.kind === 'alarm' ? TriangleAlert : n.kind === 'mention' ? AtSign : recovered ? CheckCircle2 : Wrench
+  const I = n.kind === 'alarm' ? TriangleAlert : recovered ? CheckCircle2 : Wrench
   const tone = n.kind === 'alarm'
     ? (n.critical ? 'bg-surface-error text-error' : 'bg-surface-warning text-warning')
     : recovered ? 'bg-surface-success text-success' : 'bg-background-muted text-muted'
@@ -216,7 +216,7 @@ function Panel({ phone, onNavigate, onClose }: { phone: boolean; onNavigate: () 
         </div>
         {channels && help && (
           <p id={helpId} className="m-0 pb-2 text-hint wrap-anywhere text-muted">
-            Kanal diatur admin server: NETMAP_TELEGRAM_TOKEN dan NETMAP_TELEGRAM_CHAT, jam tenang NETMAP_QUIET_HOURS (mis. 22-06). Email belum tersedia.
+            Notifikasi hanya tampil di aplikasi. Jam tenang diatur admin server lewat NETMAP_QUIET_HOURS (mis. 22-06).
           </p>
         )}
       </div>

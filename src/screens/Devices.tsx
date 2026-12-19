@@ -94,7 +94,6 @@ export default function Devices({ id }: { id?: string }) {
   const data = useDataStore((s) => s.data)
   const dataErr = useDataStore((s) => s.error)
   const live = useLiveDevices()
-  const maint = useAlarms((s) => s.maint)
   const alarms = useAlarms((s) => s.active)
   const role = useMe((s) => s.role)
   const editor = canEdit(role)
@@ -141,10 +140,9 @@ export default function Devices({ id }: { id?: string }) {
     [data],
   )
   const metricsById = useMemo(() => new Map((devs ?? []).map((m) => [m.id, m])), [devs])
-  const maintSet = useMemo(() => new Set(maint), [maint])
   const all: DeviceRow[] = useMemo(
-    () => (data ? buildRows({ data, live, st: (p) => effStatus(p, live), metrics: metricsById, maint: maintSet, isWarn: isAnomalyWarn, ports }) : []),
-    [data, live, metricsById, maintSet, ports],
+    () => (data ? buildRows({ data, live, st: (p) => effStatus(p, live), metrics: metricsById, isWarn: isAnomalyWarn, ports }) : []),
+    [data, live, metricsById, ports],
   )
   // Satu alarm per perangkat: yang masih terbuka atau sedang ditangani
   const alarmOf = useMemo(() => {

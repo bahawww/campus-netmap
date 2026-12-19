@@ -61,7 +61,6 @@ async function seedBase(rooms: Room[] = [], devices: ReturnType<typeof mkDev>[] 
     put(devices.map((v) => ({ id: v.properties.id, v })), maps.devices as never)
     ;(maps.links as never as Map<string, unknown>).clear()
     ;(maps.doors as never as Map<string, unknown>).clear()
-    ;(maps.pins as never as Map<string, unknown>).clear()
     ;(maps.views as never as Map<string, unknown>).clear()
   }, 'seed')
   await useDataStore.getState().load()

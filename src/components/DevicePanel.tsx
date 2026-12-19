@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { List } from 'lucide-react' // daftar bertitik untuk sakelar Label perangkat (mockup twin-light-1440); belum ada di icons.ts
-import { Building2, Cable, Check, ChevronDown, ChevronRight, Map as MapIcon, MapPin, PencilRuler, Search, SlidersHorizontal, Wifi, X } from '../icons'
+import { Building2, Cable, Check, ChevronDown, ChevronRight, Map as MapIcon, PencilRuler, Search, SlidersHorizontal, Wifi, X } from '../icons'
 import type { Data } from '../dataStore'
 import { canEdit, useMe } from '../collab'
 import { countStatus, effStatus, fmtAgo, useLive, useLiveDevices } from '../live'
-import { usePinUi } from '../pins'
 import { time } from '../format'
 import { useAnalysis } from '../analysis'
 import { useMapStore } from '../store'
 import DeviceDetail from './DeviceDetail'
 import { MapDisplay } from './Insights'
-import PinsSection from './PinsSection'
 import DeviceIcon from './DeviceIcon'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
@@ -81,14 +79,13 @@ function CountTag({ down, warn, total, className }: { down: number; warn: number
   return <span className={cn('text-hint text-text-tertiary tabular-nums', className)}>{total}</span>
 }
 
-// Sakelar lapisan peta (Kabel, Label perangkat, Pin isu, Heatmap Wi-Fi): baris 32 teks 13, sakelar sm 28x16.
+// Sakelar lapisan peta (Kabel, Label perangkat, Heatmap Wi-Fi): baris 32 teks 13, sakelar sm 28x16.
 // Dipakai panel kiri desktop dan popover tombol Lapisan di ponsel.
 export function LayerToggles() {
-  const showPins = usePinUi((s) => s.showPins), toggleShowPins = usePinUi((s) => s.toggleShowPins)
   const { showLinks, showLabels, toggleView, showCoverage, setCoverage } = useMapStore(useShallow((s) => ({ showLinks: s.showLinks, showLabels: s.showLabels, toggleView: s.toggleView, showCoverage: s.showCoverage, setCoverage: s.setCoverage })))
   return (
     <div className="flex flex-col">
-      {([['Kabel', Cable, showLinks, () => toggleView('showLinks')], ['Label perangkat', List, showLabels, () => toggleView('showLabels')], ['Pin isu', MapPin, showPins, toggleShowPins], ['Heatmap Wi-Fi', Wifi, showCoverage, () => setCoverage(!showCoverage)]] as const).map(([text, Icon, on, flip]) => (
+      {([['Kabel', Cable, showLinks, () => toggleView('showLinks')], ['Label perangkat', List, showLabels, () => toggleView('showLabels')], ['Heatmap Wi-Fi', Wifi, showCoverage, () => setCoverage(!showCoverage)]] as const).map(([text, Icon, on, flip]) => (
         <div key={text} className={ROW_32}>
           <Icon aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
           <span className="min-w-0 flex-1 truncate">{text}</span>
@@ -772,7 +769,6 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
 
                     </>
                   )}
-                  <PinsSection data={data} />
                 </>
               )}
           </>

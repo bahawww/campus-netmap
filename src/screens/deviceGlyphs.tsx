@@ -1,9 +1,9 @@
 // Glif halaman Perangkat: ubin jenis (32/40/56, berwarna status hanya untuk Mati/Peringatan), ikon status garis 16 px,
 // dan menu aksi ikon (⋯) untuk baris tabel dan kepala detail.
 // Status dibedakan oleh bentuk, bukan hanya warna: Mati = lingkaran silang, Peringatan = segitiga, Terputus = lingkaran
-// putus-putus abu (bukan merah), Normal = lingkaran centang, Tanpa data = lingkaran garis miring, Pemeliharaan = kunci.
+// putus-putus abu (bukan merah), Normal = lingkaran centang, Tanpa data = lingkaran garis miring.
 import { useState, type ReactNode } from 'react'
-import { MoreHorizontal, Network, Router, Server, Wifi, Wrench } from '../icons'
+import { MoreHorizontal, Network, Router, Server, Wifi } from '../icons'
 import { IconButton, Popover, type ControlSize } from '../ui'
 import { MENU_ROW } from '../ui/Popover'
 import { cn } from '../ui/cn'
@@ -15,7 +15,6 @@ const TILE: Record<RowTone, string> = {
   down: 'bg-surface-error text-error',
   warning: 'bg-surface-warning text-warning',
   cut: 'bg-background-muted text-muted',
-  maintenance: 'bg-background-muted text-muted',
   unknown: 'bg-background-muted text-muted',
   up: 'bg-background-muted text-muted',
 }
@@ -36,19 +35,18 @@ export function TypeTile({ type, tone, size = 'sm' }: { type: string; tone: RowT
 }
 
 const TONE_TEXT: Record<RowTone, string> = {
-  down: 'text-error', warning: 'text-warning', cut: 'text-muted', maintenance: 'text-muted', unknown: 'text-muted', up: 'text-success',
+  down: 'text-error', warning: 'text-warning', cut: 'text-muted', unknown: 'text-muted', up: 'text-success',
 }
 
 // Ikon status memakai warna titik (mockup si-ok/si-warn: dot hijau/oranye); Terputus dan Tanpa data abu tersier
 const GLYPH_TEXT: Record<RowTone, string> = {
-  down: 'text-error', warning: 'text-warning-dot', cut: 'text-text-tertiary', maintenance: 'text-text-tertiary', unknown: 'text-text-tertiary', up: 'text-dot-success',
+  down: 'text-error', warning: 'text-warning-dot', cut: 'text-text-tertiary', unknown: 'text-text-tertiary', up: 'text-dot-success',
 }
 
 const STROKE = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
 export function StatusGlyph({ tone, className }: { tone: RowTone; className?: string }) {
   const cls = cn('inline-block size-4 shrink-0', GLYPH_TEXT[tone], className)
-  if (tone === 'maintenance') return <Wrench aria-hidden="true" className={cls} />
   return (
     <svg viewBox="0 0 16 16" aria-hidden="true" data-shape={tone} className={cls}>
       {tone === 'down' && <><circle cx="8" cy="8" r="6.25" {...STROKE} /><path d="M5.75 5.75l4.5 4.5M10.25 5.75l-4.5 4.5" {...STROKE} /></>}

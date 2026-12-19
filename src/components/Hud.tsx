@@ -31,7 +31,6 @@ function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
     case 'device': return toolHint(`tool:device-${ed.deviceType}`)
     case 'link': return ed.linkFrom ? 'Klik tujuan · Shift+klik banyak kabel · klik asal selesai' : toolHint('tool:link')
     case 'ruler': return n === 1 ? 'Klik titik kedua · atau ketik jarak lalu Enter' : toolHint('tool:ruler')
-    case 'pin': return toolHint('tool:pin')
     default:
       return ed.mode === 'building' ? (ed.shape === 'floor' ? 'Bentuk lantai: seret handle · B/P gambar ulang · F zoom' : 'Mode gedung: seret handle denah · klik gedung lain · F zoom')
         : nSel ? `${nSel} terpilih · panah geser · R putar · L kunci · Delete hapus` : toolHint('tool:select')
@@ -52,7 +51,6 @@ function hintTouch(ed: ReturnType<typeof useEditor.getState>, nSel: number): str
     case 'device': return `Ketuk peta untuk menaruh ${ed.deviceType}`
     case 'link': return ed.linkFrom ? 'Ketuk perangkat tujuan kabel' : 'Ketuk perangkat asal kabel'
     case 'ruler': return n === 1 ? 'Ketuk titik kedua, atau ketik jarak' : 'Ketuk titik pertama untuk mengukur'
-    case 'pin': return 'Ketuk peta untuk menaruh pin isu'
     default:
       if (ed.mode === 'building') return ed.shape === 'floor' ? 'Seret handle bentuk lantai · selesai lewat Properti' : 'Seret handle denah · ketuk gedung lain · kembali lewat Properti'
       return nSel ? `${nSel} terpilih · seret untuk geser` : ed.multiTap ? 'Ketuk objek untuk menambah ke pilihan' : 'Ketuk objek untuk memilih'

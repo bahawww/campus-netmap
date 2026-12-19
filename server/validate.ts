@@ -1,12 +1,20 @@
 import type { Doc, Transaction, YMapEvent, YArrayEvent } from 'yjs'
 import { KINDS, RESTORE, SERVER, idOf, type Kind } from './kinds.ts'
-import { checkPin, expectedPinAuthor, id, inRange, int, isObj, num, opt, pt, type V } from './pins.ts'
+
+type V = unknown
+const isObj = (v: V): v is Record<string, V> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const num = (v: V) => typeof v === 'number' && Number.isFinite(v)
+const int = (v: V) => Number.isInteger(v) && Math.abs(v as number) <= 1000
+const id = (v: V) => typeof v === 'string' && v.length > 0 && v.length <= 80
+const pt = (v: V) => Array.isArray(v) && (v.length === 2 || (v.length === 3 && num(v[2]))) && num(v[0]) && num(v[1]) && Math.abs(v[0] as number) <= 180 && Math.abs(v[1] as number) <= 90
+const opt = (v: V, f: (x: V) => boolean) => v === undefined || v === null || f(v)
+const inRange = (lo: number, hi: number) => (x: V) => num(x) && (x as number) >= lo && (x as number) <= hi
 
 // Validasi di server: setiap perubahan dari koneksi WebSocket diperiksa per entitas.
 // Entitas yang tidak valid dikembalikan ke nilai sebelumnya (atau dihapus bila baru), lalu dicatat di log riwayat.
 // Bentuk data mengikuti src/types.ts. Properti tambahan dibiarkan (kompatibel ke depan), tetapi ukurannya dibatasi.
 
-const MAX_ENTITIES: Record<Kind, number> = { buildings: 500, rooms: 50_000, devices: 20_000, links: 40_000, doors: 50_000, pins: 5_000, views: 500 }
+const MAX_ENTITIES: Record<Kind, number> = { buildings: 500, rooms: 50_000, devices: 20_000, links: 40_000, doors: 50_000, views: 500 }
 const MAX_JSON = 256 * 1024 // satu entitas (outline/denah besar masih muat)
 const MAX_PTS = 5000
 const MAX_LOG_X = 500 // teks satu entri log dari klien
@@ -70,7 +78,6 @@ const CHECKS: Record<Kind, Check> = {
     const p = props(v), g = v.geometry as Record<string, V> | undefined
     return first(feature(v, 'LineString'), placed(p), need(pts(g?.coordinates, 2), 'garis pintu tidak valid'), need(id(p.room) && num(p.width) && (p.width as number) > 0 && (p.width as number) < 50, 'properti pintu tidak valid'))
   },
-  pins: checkPin,
   views: (v) => need(
     id(v.id) && str(v.name, 80) && (v.name as string).trim().length > 0 && str(v.bid, 80) &&
     int(v.level) && (v.level as number) >= 0 && (v.level as number) <= 200 &&
@@ -103,9 +110,9 @@ function relation(doc: Doc, kind: Kind, v: Record<string, V>, old?: V): string |
     const ok = (x: V) => isObj(x) && Array.isArray(x.floors) && x.floors.every((f) => isObj(f) && Number.isInteger(f.level) && (f.level as number) >= 0 && (f.level as number) < (x.floors as V[]).length) && new Set(x.floors.map((f) => (f as Record<string, V>).level)).size === x.floors.length
     return need(ok(v) || (isObj(old) && !ok(old)), 'level lantai harus 0..n-1')
   }
-  const p = kind === 'pins' ? v : props(v)
+  const p = props(v)
   const b = doc.getMap('buildings').get(String(p.building))
-  const op = isObj(old) ? (kind === 'pins' ? old : props(old)) : null
+  const op = isObj(old) ? props(old) : null
   const same = !!op && op.building === p.building && op.level === p.level // data lama berlevel yatim tetap boleh diedit (geser/ganti nama); hanya pindah ke lantai yang tak ada yang ditolak
   const levelOk = same || !isObj(b) || !Array.isArray(b.floors) || b.floors.some((f) => isObj(f) && f.level === p.level) // lantai harus ada di gedungnya
   return first(need(has('buildings', p.building), 'gedung tidak ada'), need(levelOk, 'lantai tidak ada di gedung'), kind === 'doors' ? need(has('rooms', p.room), 'ruangan pintu tidak ada') : null)
@@ -116,23 +123,23 @@ function relation(doc: Doc, kind: Kind, v: Record<string, V>, old?: V): string |
 function stillReferenced(doc: Doc, kind: Kind, gone: Set<string>): Set<string> {
   const hit = new Set<string>()
   const scan = (k: Kind, refs: (v: Record<string, V>) => V[]) => doc.getMap(k).forEach((v) => { if (isObj(v)) for (const r of refs(v)) if (gone.has(String(r))) hit.add(String(r)) })
-  if (kind === 'buildings') { for (const k of ['rooms', 'devices', 'doors'] as const) scan(k, (v) => [props(v).building]); scan('pins', (v) => [v.building]); scan('views', (v) => (v.bid ? [v.bid] : [])) }
+  if (kind === 'buildings') { for (const k of ['rooms', 'devices', 'doors'] as const) scan(k, (v) => [props(v).building]); scan('views', (v) => (v.bid ? [v.bid] : [])) }
   if (kind === 'rooms') scan('doors', (v) => [props(v).room])
   if (kind === 'devices') scan('links', (v) => [v.a, v.b])
   return hit
 }
 
-// Lantai yang dihapus dari floors[] gedung namun masih dipakai ruangan/perangkat/pintu/pin di level tersebut.
+// Lantai yang dihapus dari floors[] gedung namun masih dipakai ruangan/perangkat/pintu di level tersebut.
 function removedFloorInUse(doc: Doc, bid: string, oldVal: V, curVal: V): boolean {
   if (!isObj(oldVal) || !Array.isArray(oldVal.floors) || !isObj(curVal) || !Array.isArray(curVal.floors)) return false
   const cur = new Set(curVal.floors.filter(isObj).map((f) => f.level))
   const gone = new Set(oldVal.floors.filter(isObj).map((f) => f.level).filter((l) => !cur.has(l)))
   if (!gone.size) return false
-  for (const k of ['rooms', 'devices', 'doors', 'pins'] as const) {
+  for (const k of ['rooms', 'devices', 'doors'] as const) {
     let hit = false
     doc.getMap(k).forEach((v) => {
       if (!hit && isObj(v)) {
-        const p = k === 'pins' ? v : props(v)
+        const p = props(v)
         if (String(p.building) === bid && gone.has(p.level)) hit = true
       }
     })
@@ -169,7 +176,6 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
   type Entry = { t: number; u: string; x: string; by?: string; k?: [string, string][] }
   const logArr = doc.getArray<Entry>('log')
   let logFix: { idx: number; who: string }[] = []
-  let pinFix: { key: string; author: string }[] = []
   // Log hanya boleh ditambah di ujung. shadow = isi log sebelum transaksi klien yang sedang diperiksa; dipakai untuk memulihkan.
   let shadow: Entry[] = logArr.toArray()
   let logBad: string | null = null // pengirim yang menghapus / menyisipkan di tengah log
@@ -182,9 +188,9 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
     try { return JSON.stringify(e).length <= MAX_LOG_ENTRY } catch { return false }
   }
   const flush = () => {
-    const fx = fixes, lf = logFix, pf = pinFix, bad = logBad, trim = logTrim
-    fixes = []; logFix = []; pinFix = []; logBad = null; logTrim = false
-    if (!fx.length && !lf.length && !pf.length && !bad && !trim) return
+    const fx = fixes, lf = logFix, bad = logBad, trim = logTrim
+    fixes = []; logFix = []; logBad = null; logTrim = false
+    if (!fx.length && !lf.length && !bad && !trim) return
     doc.transact(() => {
       if (bad) { logArr.delete(0, logArr.length); logArr.insert(0, shadow); logArr.push([{ t: Date.now(), u: 'server', x: `menolak perubahan log (hanya boleh ditambah) dari ${bad}` }]) }
       else if (trim && logArr.length > MAX_LOG) logArr.delete(0, logArr.length - KEEP_LOG)
@@ -192,12 +198,6 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
       for (const { idx, who } of bad ? [] : lf.sort((a, b) => b.idx - a.idx)) {
         const e = logArr.get(idx)
         if (e && e.u !== who) { logArr.delete(idx, 1); logArr.insert(idx, [{ ...e, u: who }]) }
-      }
-      // pin: penulis diambil dari sesi server, bukan dari klien
-      const pm = doc.getMap('pins')
-      for (const { key, author } of pf) {
-        const cur = pm.get(key)
-        if (isObj(cur) && cur.author !== author) pm.set(key, { ...cur, author })
       }
       for (const f of fx) {
         const m = doc.getMap(f.kind)
@@ -216,7 +216,6 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
           m.forEach((v, key) => { if (isObj(v) && refs(v).some((r) => set.has(String(r)))) { m.delete(key); next.push([k, key]); fx.push({ kind: k, key, old: undefined, why: 'merujuk entitas yang ditolak', who: fx[0].who, by: fx[0].by }) } })
         }
         for (const k of ['rooms', 'devices', 'doors'] as const) sweep(k, (v) => [props(v).building], bs)
-        sweep('pins', (v) => [v.building], bs)
         sweep('views', (v) => (v.bid ? [v.bid] : []), bs)
         sweep('doors', (v) => [props(v).room], rs)
         sweep('links', (v) => [v.a, v.b], ds)
@@ -246,14 +245,10 @@ export function attachValidator(doc: Doc, whoOf: (origin: unknown) => Who | null
             : checkEntity(doc, kind, key, cur, ch.oldValue)
               ?? (kind === 'buildings' && ch.action === 'update' && removedFloorInUse(doc, key, ch.oldValue, cur) ? 'lantai masih dirujuk entitas lain' : null)
         if (why) fixes.push({ kind, key, old: ch.oldValue, why, who: who.name, by: who.username ?? '' })
-        else if (kind === 'pins' && isObj(cur)) {
-          const author = expectedPinAuthor(ch.action, ch.oldValue, who.name)
-          if (cur.author !== author) pinFix.push({ key, author })
-        }
       })
       // Hapus yang meninggalkan rujukan menggantung (klien sah menghapus berantai dalam satu transaksi) dikembalikan
       if (gone.size) stillReferenced(doc, kind, new Set(gone.keys())).forEach((key) => fixes.push({ kind, key, old: gone.get(key), why: 'masih dirujuk entitas lain', who: who.name, by: who.username ?? '' }))
-      if (fixes.length || pinFix.length) queueMicrotask(flush)
+      if (fixes.length) queueMicrotask(flush)
     })
   }
   logArr.observe((ev: YArrayEvent<Entry>) => {

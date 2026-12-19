@@ -173,7 +173,7 @@
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-2);
   }
-  /* Popup MapLibre (MapView, PinsLayer): DOM pihak ketiga, tidak terjangkau kelas Tailwind */
+  /* Popup MapLibre (MapView): DOM pihak ketiga, tidak terjangkau kelas Tailwind */
   .nm-popup { font-family: var(--font-sans); font-size: var(--text-caption); line-height: var(--text-caption--line-height); color: var(--color-fg); }
   .nm-popup .maplibregl-popup-close-button { width: 1.5rem; height: 1.5rem; border-radius: var(--radius-ctl); font-size: 1rem; line-height: 1.5; color: var(--color-muted); }
   .nm-popup .maplibregl-popup-content { padding-inline: 0.75rem; padding-block: 0.625rem; }

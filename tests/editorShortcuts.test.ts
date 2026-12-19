@@ -76,10 +76,6 @@ describe('dispatcher registry = rantai pintasan lama', () => {
       })
     }
   }
-  it('pin isu: pintasan baru I', () => {
-    reset({}); press('i')
-    expect(useEditor.getState().tool).toBe('pin')
-  })
   it('tanpa mode edit, pintasan tidak berbuat apa-apa', () => {
     reset({ editing: false }); press('v'); press('b')
     expect(useEditor.getState().tool).toBe('select')

@@ -20,7 +20,6 @@ const room = (id: string, level: number, x: number) => ({ type: 'Feature', geome
 const stair = (id: string, level: number) => ({ type: 'Feature', geometry: { type: 'Polygon', coordinates: ring(rectRing(P(20, 20), P(24, 26))) }, properties: { id, building: 'b1', level, kind: 'stair', stair: 's1', name: 'Tangga' } })
 const dev = (id: string, level: number, x: number) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: P(x, 10) }, properties: { id, building: 'b1', level, type: 'ap', name: id, ip: `10.0.${level}.${x}`, status: 'up', room: '' } })
 const door = (id: string, rid: string, level: number, x: number) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: [P(x, 4), P(x, 5)] }, properties: { id, building: 'b1', level, room: rid, width: 0.9 } })
-const pin = (id: string, level: number) => ({ id, building: 'b1', level, pt: P(8, 8), title: 'Isu', note: '', status: 'open', author: 'Ed', createdAt: 1 })
 
 function seed(n: number) {
   ydoc.transact(() => {
@@ -32,7 +31,6 @@ function seed(n: number) {
       maps.rooms.set(`t${l}`, stair(`t${l}`, l))
       maps.doors.set(`o${l}`, door(`o${l}`, `r${l}`, l, 2))
       maps.devices.set(`d${l}`, dev(`d${l}`, l, 10 + l))
-      maps.pins.set(`p${l}`, pin(`p${l}`, l))
       if (l) maps.links.set(`l${l}`, { id: `l${l}`, a: `d${l - 1}`, b: `d${l}`, kind: 'utp' })
     }
   }, 'seed')

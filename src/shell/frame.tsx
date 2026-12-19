@@ -113,7 +113,7 @@ export function SideNav({ width, collapsible, className, head, foot, children }:
   )
 }
 
-export function SideNavSection({ title, separator, children }: { title: string; separator?: boolean; children: ReactNode }) {
+export function SideNavSection({ title, children }: { title: string; separator?: boolean; children: ReactNode }) {
   const { isCollapsed } = useSideNavCollapse()
   const id = useId()
   return (

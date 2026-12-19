@@ -36,10 +36,6 @@ describe('buildingStatuses: perangkat terburuk menentukan warna gedung', () => {
     const s = Object.fromEntries(buildingStatuses(B, devs, { live: {} }).map((x) => [x.id, x.state]))
     expect(s).toEqual({ a: 'unknown', b: 'unknown', c: 'unknown', d: 'empty' })
   })
-  it('perangkat di jendela pemeliharaan tidak mewarnai gedung', () => {
-    const s = buildingStatuses(B, devs, { live: { a1: down, a2: up }, maint: ['a1'] })
-    expect(s[0]).toMatchObject({ state: 'up', down: 0, issues: 0 })
-  })
   it('perangkat sim memakai status manualnya, bukan hasil ping', () => {
     const sim = { ...dev('s1', 'a'), sim: true, status: 'down' as const }
     expect(buildingStatuses(B, [sim], { live: { s1: up } })[0].state).toBe('down')
@@ -78,16 +74,12 @@ describe('attentionList: mati > anomali > latensi tinggi', () => {
     expect(l).toHaveLength(1)
     expect(l[0].level).toBe('down')
   })
-  it('tautan: alarm terbuka tertua -> /alarm/:id, selain itu /perangkat/:id; alarm tertutup/diredam/anak diabaikan', () => {
-    const al = (id: number, device: string, opened: number, over: object = {}) => ({ id, device, opened, state: 'open' as const, suppressed: 0, parent: null, ...over })
-    const l = attentionList(B, devs, {
-      ...f,
-      alarms: [al(9, 'd1', 200), al(7, 'd1', 100), al(5, 'd2', 50, { state: 'resolved' }), al(6, 'd2', 60, { suppressed: 1 }), al(8, 'd2', 70, { parent: 7 }), al(11, 'n1', 10)],
-    })
+  it('tautan selalu ke /perangkat/:id (tanpa alur alarm)', () => {
+    const l = attentionList(B, devs, f)
     const by = Object.fromEntries(l.map((x) => [x.id, x]))
-    expect(by.d1).toMatchObject({ href: '/alarm/7', action: 'Buka alarm' })
+    expect(by.d1).toMatchObject({ href: '/perangkat/d1', action: 'Buka detail' })
     expect(by.d2).toMatchObject({ href: '/perangkat/d2', action: 'Buka detail' })
-    expect(by.n1.href).toBe('/alarm/11')
+    expect(by.n1.href).toBe('/perangkat/n1')
     expect(by.l1.href).toBe('/perangkat/l1')
   })
   it('id dengan karakter khusus di-encode; nama gedung dipakai, bukan id', () => {

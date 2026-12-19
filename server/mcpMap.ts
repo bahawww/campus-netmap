@@ -750,14 +750,12 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
     case 'delete_building': {
       const b = resolveBuilding(w, op.building)
       const mine = (k: 'rooms' | 'devices' | 'doors') => w.values(k).filter((v) => props(v).building === b.id)
-      const pins = w.values('pins').filter((v) => isObj(v) && v.building === b.id) as Obj[]
       const views = w.values('views').filter((v) => isObj(v) && v.bid === b.id) as Obj[]
-      const n = { ruangan: mine('rooms').length, perangkat: mine('devices').length, pintu: mine('doors').length, pin: pins.length, tampilan: views.length }
+      const n = { ruangan: mine('rooms').length, perangkat: mine('devices').length, pintu: mine('doors').length, tampilan: views.length }
       const total = Object.values(n).reduce((a, x) => a + x, 0)
       if (total && !op.withContents) throw new RefError(`Gedung ${S(b.name).trim()} masih berisi ${Object.entries(n).filter(([, x]) => x).map(([k, x]) => `${x} ${k}`).join(', ')}. Isi withContents: true untuk ikut menghapus.`)
       for (const d of mine('devices')) dropDevice(w, S(props(d).id))
       for (const k of ['doors', 'rooms'] as const) for (const v of mine(k)) w.del(k, S(props(v).id))
-      for (const p of pins) w.del('pins', S(p.id))
       for (const v of views) w.del('views', S(v.id))
       w.del('buildings', b.id)
       return
@@ -793,7 +791,7 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
 
 // ---- Ringkasan diff untuk manusia dan agen
 const label = (kind: Kind, v: unknown) => (kind === 'links' ? `${S((v as Obj).a)} ↔ ${S((v as Obj).b)}` : kind === 'buildings' ? S((v as Obj).name) : S(props(v).name))
-const KIND_ID: Record<Kind, string> = { buildings: 'gedung', rooms: 'ruangan', devices: 'perangkat', links: 'kabel', doors: 'pintu', pins: 'pin', views: 'tampilan' }
+const KIND_ID: Record<Kind, string> = { buildings: 'gedung', rooms: 'ruangan', devices: 'perangkat', links: 'kabel', doors: 'pintu', views: 'tampilan' }
 function fieldsDiff(a: unknown, b: unknown) {
   const out: Record<string, [unknown, unknown]> = {}
   const flat = (v: unknown) => (isObj(v) && isObj(v.properties) ? { ...v.properties, ...(isObj(v.geometry) ? { coordinates: v.geometry.coordinates } : {}) } : (v as Obj))

@@ -174,7 +174,7 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
     expect(laporanHtml).toContain('Pusat ekspor')
     expect(laporanHtml).toContain('SLA per gedung')
     expect(laporanHtml).toContain('Label QR perangkat')
-    expect(laporanHtml).toContain('Kirim terjadwal')
+    expect(laporanHtml).not.toContain('Kirim terjadwal')
 
     const { default: Access } = await import('../src/screens/Access')
     const accessHtml = renderToStaticMarkup(createElement(Access))

@@ -39,10 +39,10 @@ test('ponsel: avatar akun di header 16 px dari tepi kanan', async ({ page }) => 
 
 // Regresi tepi kartu ponsel. Dulu: tombol ghost kaki "Semua alarm" ditarik 12 px (alpha 0abc98a). Redesign (mockup
 // ringkasan-light-390): tautan "Semua" pindah ke kepala kartu "Perlu tindakan", rata kanan dengan tepi isi kepala.
-test('ponsel: tautan "Semua alarm" di kepala "Perlu tindakan" segaris dengan tepi isi', async ({ page }) => {
+test('ponsel: tautan "Semua perangkat" di kepala "Perlu perhatian" segaris dengan tepi isi', async ({ page }) => {
   test.skip(!isMobile(page), 'khusus ponsel')
   await page.goto('/')
-  const link = page.getByRole('link', { name: /^Semua alarm/ }).filter({ visible: true }).first()
+  const link = page.getByRole('link', { name: /^Semua perangkat/ }).filter({ visible: true }).first()
   await expect(link).toBeVisible()
   const { lr, hr } = await link.evaluate((el) => {
     const sec = el.closest('section[aria-labelledby]')!

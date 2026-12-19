@@ -157,7 +157,7 @@ const ACTION_GROUPS = [
   { value: 'keamanan', label: 'Masuk, keluar, & kata sandi', chip: 'Masuk dan sandi' },
   { value: 'pengguna', label: 'Pengelolaan pengguna', chip: 'Pengguna' },
   { value: 'peta', label: 'Peta, denah, & versi', chip: 'Peta' },
-  { value: 'alarm', label: 'Alarm & pemeliharaan', chip: 'Alarm' },
+  { value: 'alarm', label: 'Alarm', chip: 'Alarm' },
   { value: 'backup', label: 'Backup', chip: 'Backup' },
 ] as const
 const CHIP_GROUPS: readonly string[] = ['semua', 'akses', 'alarm', 'peta', 'backup']

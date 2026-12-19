@@ -1,10 +1,10 @@
-// Laporan SLA (hi-fi 18 Des): kepala (periode, Cetak laporan, Kirim terjadwal), pita KPI, kartu SLA per gedung dengan kotak hari
-// (terburuk di atas), lalu Kirim terjadwal dan Pusat ekspor berdampingan. /laporan = seluruh kampus (juga /laporan/kampus),
+// Laporan SLA (hi-fi 18 Des): kepala (periode, Cetak laporan), pita KPI, kartu SLA per gedung dengan kotak hari
+// (terburuk di atas), lalu Pusat ekspor. /laporan = seluruh kampus (juga /laporan/kampus),
 // /laporan/:gedung = SLA perangkat satu gedung. Data dari /api/sla; ekspor: CSV, cetak, Excel, PDF denah, Label QR. Periode di URL (?hari=7|30).
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { scrollInPane } from '../scrollInPane'
 import { slaLevel, SLA_LEVEL, type SlaLevel } from '../slaLevel'
-import { ChevronLeft, ChevronRight, Download, Layers, Printer, QrCode, Send, Server, TriangleAlert } from '../icons'
+import { ChevronLeft, ChevronRight, Download, Layers, Printer, QrCode, Server, TriangleAlert } from '../icons'
 import { Table2 } from 'lucide-react' // belum ada di src/icons.ts (milik agen ui)
 import { Button, Card, EmptyState, SegmentedControl, SegmentedControlItem, Table, pixel, proportional, useTableSortable, type TableColumn } from '../ui'
 import { useDataStore } from '../dataStore'
@@ -18,7 +18,6 @@ import Shell from '../shell/Shell'
 import { PageHeader } from '../components/PageHeader'
 import { SubSwitch } from '../shell/BottomNav'
 import { DayAxis, DayGrid, DayLegend } from '../components/DayGrid'
-import { ReportSchedule } from '../components/ReportSchedule'
 import { RouterLink } from '../components/Panel'
 import { DataState } from '../components/DataState'
 import { KpiTiles, type Kpi } from './dashUi'
@@ -295,7 +294,6 @@ export default function Laporan({ building }: { building?: string }) {
   const [sortBy, setSortBy] = useState<SortKey>('uptime')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [printedAt, setPrintedAt] = useState<string>('')
-  const [scheduling, setScheduling] = useState(false)
   const data = useDataStore((s) => s.data)
   const search = useRoute((s) => s.search)
 
@@ -448,15 +446,15 @@ export default function Laporan({ building }: { building?: string }) {
     })
   }
 
-  // Riwayat alarm periode laporan (maks 500 terbaru, batas /api/alarms) dengan catatan teknisi
+  // Riwayat alarm periode laporan (maks 500 terbaru, batas /api/alarms)
   const doAlarmCsv = () => {
     void runExport('alarm-csv', `Riwayat alarm ${days} hari (CSV) diunduh`, async () => {
       const since = (rep?.to ?? Date.now()) - Number(days) * DAY_MS
       const list = (await fetchAlarms('state=open,ack,resolved&limit=500')).filter((a) => a.opened >= since)
       const iso = (t: number | null) => (t ? new Date(t).toISOString() : '')
       const STATE: Record<string, string> = { open: 'Terbuka', ack: 'Diakui', resolved: 'Pulih' }
-      const body = list.map((a) => csvLine([iso(a.opened), a.name, a.device, STATE[a.state] ?? a.state, a.ack_by ?? '', iso(a.ack_at), iso(a.resolved_at), a.note ?? '']))
-      download(csvBlob([csvLine(['Dibuka', 'Perangkat', 'ID', 'Status', 'Diakui oleh', 'Diakui', 'Pulih', 'Catatan teknisi']), ...body]), `netmap-alarm-${days}hari-${stamp()}.csv`)
+      const body = list.map((a) => csvLine([iso(a.opened), a.name, a.device, STATE[a.state] ?? a.state, a.ack_by ?? '', iso(a.ack_at), iso(a.resolved_at)]))
+      download(csvBlob([csvLine(['Dibuka', 'Perangkat', 'ID', 'Status', 'Diakui oleh', 'Diakui', 'Pulih']), ...body]), `netmap-alarm-${days}hari-${stamp()}.csv`)
     })
   }
 
@@ -591,9 +589,6 @@ export default function Laporan({ building }: { building?: string }) {
   const printBtn = (wide?: boolean) => (
     <Button variant="secondary" size={wide ? 'md' : 'sm'} label="Cetak laporan" width={wide ? '100%' : undefined} icon={<Printer aria-hidden="true" size={16} className="shrink-0" />} isDisabled={!rep || loading || busy !== null} onClick={doPrint} />
   )
-  const scheduleBtn = (wide?: boolean) => (
-    <Button variant="primary" size={wide ? 'md' : 'sm'} label="Kirim terjadwal" width={wide ? '100%' : undefined} aria-haspopup="dialog" icon={<Send aria-hidden="true" size={16} className="shrink-0" />} onClick={() => setScheduling(true)} />
-  )
 
   const notFound = !isCampus && !loading && !err && rep && !selRow
   const slaTitle = isCampus ? 'SLA per gedung' : 'SLA per perangkat'
@@ -669,11 +664,11 @@ export default function Laporan({ building }: { building?: string }) {
             jadi sub-menu Pemantauan|Laporan tidak melompat di lebar mana pun. Ponsel: segmen selebar penuh, tombol di bawah KPI. */}
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 print:hidden">
           <PageHeader title={pageTitle} subtitle={subtitle} stack className="min-w-0 grow basis-64" />
-          <div className="flex flex-wrap items-center gap-2 max-lg:hidden">{periodSeg()}{printBtn()}{scheduleBtn()}</div>
+          <div className="flex flex-wrap items-center gap-2 max-lg:hidden">{periodSeg()}{printBtn()}</div>
         </div>
         <div className="block lg:hidden print:hidden"><SubSwitch /></div>
         <div className="sm:hidden print:hidden">{periodSeg(true)}</div>
-        <div className="flex flex-wrap items-center gap-2 max-sm:hidden lg:hidden print:hidden">{periodSeg()}{printBtn()}{scheduleBtn()}</div>
+        <div className="flex flex-wrap items-center gap-2 max-sm:hidden lg:hidden print:hidden">{periodSeg()}{printBtn()}</div>
 
         {notFound ? (
           <EmptyState
@@ -685,7 +680,7 @@ export default function Laporan({ building }: { building?: string }) {
         ) : (
           <>
             {kpis && <div className={cn('print:hidden', !loading && 'fade-in')}><KpiTiles items={kpis} label={selRow ? `Ringkasan SLA ${selRow.name}` : 'Ringkasan SLA kampus'} /></div>}
-            <div className="grid grid-cols-2 gap-2 sm:hidden print:hidden">{printBtn(true)}{scheduleBtn(true)}</div>
+            <div className="sm:hidden print:hidden">{printBtn(true)}</div>
 
             <ReportCard id="sla" className="sm:mt-4" title={slaTitle} subtitle={slaSub} meta={`${days} hari`} aside={rep?.grid && !err ? <DayLegend className="basis-full sm:basis-auto" /> : undefined}>
               {slaBody}
@@ -693,8 +688,7 @@ export default function Laporan({ building }: { building?: string }) {
           </>
         )}
 
-        <div className="grid grid-cols-1 items-start gap-4 sm:-mt-2 xl:grid-cols-2 print:hidden">
-          <ReportSchedule isOpen={scheduling} onOpenChange={setScheduling} />
+        <div className="sm:-mt-2 print:hidden">
           <ReportCard id="ekspor" title="Pusat ekspor" subtitle={`Unduh sekali, memakai periode ${days} hari di atas.`} className="print:hidden">
             <ul className="m-0 flex list-none flex-col p-0">
               {exportRows.map((row) => {

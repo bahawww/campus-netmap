@@ -8,9 +8,8 @@ import { json } from './http.ts'
 import { dataDir, db, meta, tx } from './db.ts'
 import { doc } from './doc.ts'
 import { pruneAudit } from './audit.ts'
-import { isQuiet, pruneNotifications } from './notifications.ts'
-import { correlate, escalate, MAX_ESCALATIONS, onStatus } from './alarms.ts'
-import { releaseSuppressed, statusChange } from './maintenance.ts'
+import { pruneNotifications } from './notifications.ts'
+import { correlate, onStatus } from './alarms.ts'
 import { fetchLnms, matchDevices, type LnmsAlert, type LnmsDevice, type LnmsPorts } from './librenms.ts'
 import { getVendorHub } from './vendors/index.ts'
 
@@ -47,29 +46,6 @@ const ping = (ip: string) => new Promise<{ ok: boolean; rtt?: number }>((done) =
 
 const allDevs = (): (Dev & { librenms?: string })[] => [...doc.getMap('devices').values()].map((v) => (v as { properties: Dev & { librenms?: string } }).properties).filter((p) => p?.id)
 const targets = (): Dev[] => [...doc.getMap('devices').values()].map((v) => (v as { properties: Dev }).properties).filter((p) => p && IP_OK.test(p.ip ?? ''))
-
-// ---- Notifikasi Telegram (opsional): kejadian dikumpulkan 30 detik per chat lalu dikirim sebagai satu pesan
-// NETMAP_TELEGRAM_ESCALATE_CHAT (opsional): chat khusus eskalasi; kosong = chat biasa
-const TG_TOKEN = process.env.NETMAP_TELEGRAM_TOKEN, TG_CHAT = process.env.NETMAP_TELEGRAM_CHAT
-const TG_ESCALATE = process.env.NETMAP_TELEGRAM_ESCALATE_CHAT || TG_CHAT
-const ESCALATE_MIN = process.env.NETMAP_ESCALATE_MIN ? Number(process.env.NETMAP_ESCALATE_MIN) : 15 // menit; kosong = 15, 0 = mati
-const outbox = new Map<string, string[]>()
-// Jam tenang (NETMAP_QUIET_HOURS, mis. 22-06): pesan pulih tidak dikirim dan pengingat eskalasi ditunda; DOWN baru tetap dikirim
-const quiet = () => isQuiet(process.env.NETMAP_QUIET_HOURS)
-
-function notify(line: string, log: (s: string) => void, chat = TG_CHAT) {
-  if (!TG_TOKEN || !chat) return
-  const box = outbox.get(chat)
-  if (box) { box.push(line); return }
-  outbox.set(chat, [line])
-  setTimeout(() => {
-    const lines = outbox.get(chat)!
-    outbox.delete(chat)
-    const text = (lines.length > 30 ? [...lines.slice(0, 30), `… dan ${lines.length - 30} lainnya`] : lines).join('\n')
-    fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: `Campus NetMap\n${text}` }) })
-      .then((r) => { if (!r.ok) log(`netmap: Telegram ${r.status}`) }, (e) => log(`netmap: Telegram gagal: ${e}`))
-  }, 30_000)
-}
 
 const same = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y) }
 const TOO_BIG = Symbol('too big')
@@ -118,10 +94,9 @@ export function monitor(): ServerPlugin {
 
       const state = new Map<string, LiveState>()
       for (const r of db.prepare('SELECT id, data FROM device_status').all() as { id: string; data: string }[]) state.set(r.id, JSON.parse(r.data))
-      let probeSeen = Number(meta.get('probe_seen') ?? 0), probeWasStale = false
+      let probeSeen = Number(meta.get('probe_seen') ?? 0)
       const seen = () => (mode === 'librenms' ? lnms.at : mode === 'vendors' ? vendorSeen : mode === 'probe' ? probeSeen : Date.now())
       const isStale = () => mode !== 'server' && Date.now() - seen() > (mode === 'librenms' ? LNMS_STALE : mode === 'vendors' ? VENDOR_STALE : PROBE_STALE)
-      const sourceName = mode === 'librenms' ? 'LibreNMS' : mode === 'vendors' ? 'Adapter vendor' : 'Probe kampus'
 
       const putState = db.prepare('INSERT OR REPLACE INTO device_status (id, data) VALUES (?, ?)')
       const putEvent = db.prepare('INSERT INTO status_events (t, id, name, status) VALUES (?, ?, ?, ?)')
@@ -137,7 +112,6 @@ export function monitor(): ServerPlugin {
         const devs = new Map((mode === 'librenms' || mode === 'vendors' ? allDevs() : targets()).map((d) => [d.id, d]))
         const inRes = new Set(results.map((r) => r.id))
         const now = Date.now(), hour = Math.floor(now / 3_600_000)
-        const fresh: Dev[] = [] // baru DOWN dan perlu notifikasi: dikirim setelah korelasi, satu baris per akar
         tx(() => {
           // Tidak dipantau lagi (dihapus dari peta / tidak cocok di LibreNMS): alarmnya ikut ditutup, jangan menggantung selamanya
           for (const k of [...state.keys()]) if (!devs.has(k) || (exclusive && !inRes.has(k))) { state.delete(k); db.prepare('DELETE FROM device_status WHERE id = ?').run(k); onStatus(k, '', 'up', now) }
@@ -147,28 +121,18 @@ export function monitor(): ServerPlugin {
             const rtt = r.ok && typeof r.rtt === 'number' && Number.isFinite(r.rtt) ? r.rtt : undefined
             putRtt.run(r.id, hour, r.ok ? 1 : 0, rtt === undefined ? 0 : 1, rtt ?? 0, rtt ?? null, rtt ?? null)
             const cur = state.get(r.id)
-            if (!cur) { const s: LiveState = { status: r.ok ? 'up' : 'down', rtt, since: now, last: now, fails: r.ok ? 0 : 2 }; state.set(r.id, s); putState.run(r.id, JSON.stringify(s)); statusChange(r.id, d.building ?? '', d.name, s.status, now); continue }
+            if (!cur) { const s: LiveState = { status: r.ok ? 'up' : 'down', rtt, since: now, last: now, fails: r.ok ? 0 : 2 }; state.set(r.id, s); putState.run(r.id, JSON.stringify(s)); onStatus(r.id, d.name, s.status, now); continue }
             cur.last = now
             if (r.ok) { cur.rtt = rtt; cur.fails = 0 } else cur.fails++
             const next = r.ok ? 'up' : immediate || cur.fails >= 2 ? 'down' : cur.status
             if (next !== cur.status) {
               cur.status = next; cur.since = now
               putEvent.run(now, r.id, d.name, next)
-              if (statusChange(r.id, d.building ?? '', d.name, next, now)) { if (next === 'down') fresh.push(d); else if (!quiet()) notify(`🟢 UP  ${d.name} (${d.ip})`, log) }
+              onStatus(r.id, d.name, next, now)
             }
             putState.run(r.id, JSON.stringify(cur))
           }
-          // Window maintenance lewat/dihapus saat perangkat masih DOWN: alarmnya jadi biasa dan dinotifikasi sekali
-          for (const a of releaseSuppressed((id) => devs.get(id)?.building ?? '', now)) notify(`🔴 DOWN  ${a.name || a.device} (maintenance selesai)`, log)
-          // Root cause: perangkat yang terputus oleh akar tidak dinotifikasi sendiri, dihitung di baris akarnya
-          const { parent, topo } = correlate()
-          const bName = new Map(topo.buildings.map((b) => [b.id, b.name]))
-          for (const d of fresh) {
-            if (parent.has(d.id)) continue
-            const kids = [...parent].filter(([, root]) => root === d.id).map(([id]) => devs.get(id)?.building ?? '')
-            const where = [...new Set(kids.map((b) => bName.get(b) ?? b).filter(Boolean))].join(', ')
-            notify(`🔴 DOWN  ${d.name} (${d.ip})${kids.length ? ` (+${kids.length} perangkat terdampak${where ? ` di ${where}` : ''})` : ''}`, log)
-          }
+          correlate()
         })
       }
 
@@ -194,19 +158,9 @@ export function monitor(): ServerPlugin {
           lnms = { ...lnms, error: msg }
         }
       }
-      // Eskalasi alarm yang belum di-ack, ikut tick monitor (semua mode)
-      const escalateTick = () => {
-        if (quiet()) return // jam tenang: pengingat ditahan, hitungannya tidak terpakai
-        const now = Date.now()
-        for (const a of escalate(ESCALATE_MIN, now)) notify(`⏫ Belum ditangani ${Math.round((now - a.opened) / 60_000)} mnt  ${a.name || a.device} (eskalasi ${a.escalations}/${MAX_ESCALATIONS})`, log, TG_ESCALATE)
-      }
       const tick = async () => {
-        try { escalateTick() } catch (e) { log(`netmap: eskalasi gagal: ${e}`) }
         if (mode !== 'server') {
           if (mode === 'librenms' && !running) { running = true; try { await pollLnms() } finally { running = false } }
-          const stale = isStale()
-          if (stale !== probeWasStale && seen()) notify(stale ? `⚠️ ${mode === 'librenms' ? 'LibreNMS tidak bisa diakses' : mode === 'vendors' ? 'Adapter vendor tidak mendapat jawaban' : 'Probe kampus tidak melapor'}: status perangkat tidak diketahui` : `✅ ${sourceName} tersambung lagi`, log)
-          probeWasStale = stale
           return
         }
         if (running) return

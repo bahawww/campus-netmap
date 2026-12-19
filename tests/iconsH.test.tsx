@@ -16,9 +16,9 @@ describe('Ikon H', () => {
   })
 
   it('status dibedakan oleh bentuk, bukan hanya warna: centang, segitiga, oktagon, garis miring', () => {
-    expect(STATUS_TONES).toEqual({ up: 'check', warning: 'triangle', down: 'octagon', unknown: 'slash', maintenance: 'wrench' })
+    expect(STATUS_TONES).toEqual({ up: 'check', warning: 'triangle', down: 'octagon', unknown: 'slash' })
     const drawn = Object.keys(STATUS_TONES).map((t) => paths(renderToStaticMarkup(<StatusIcon tone={t as keyof typeof STATUS_TONES} />)))
-    expect(new Set(drawn).size).toBe(5)
+    expect(new Set(drawn).size).toBe(4)
   })
 
   // Aturan berubah (kritik desain maksimal): status = titik + kata di semua permukaan; ikon bentuk hanya lencana sudut node

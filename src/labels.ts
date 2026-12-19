@@ -10,7 +10,7 @@ export const CAMPUS = { short: 'Polines', name: 'Politeknik Negeri Semarang' } a
 /** Status perangkat: satu nama per status di semua layar (titik + kata). Jangan memakai online/offline/hidup/Perlu dicek. */
 /** Satu nama per jenis kabel di seluruh UI (detail perangkat, topologi, 3D, laporan, editor). */
 export const LINK_KIND_LABEL = { utp: 'UTP', fiber: 'Fiber', wireless: 'Nirkabel' } as const
-export const STATUS_LABEL = { up: 'Normal', warning: 'Peringatan', down: 'Mati', unknown: 'Tanpa data', maintenance: 'Pemeliharaan' } as const
+export const STATUS_LABEL = { up: 'Normal', warning: 'Peringatan', down: 'Mati', unknown: 'Tanpa data' } as const
 
 /** Jenis gangguan alarm (kolom kind di server/alarms.ts). */
 const ALARM_KIND: Record<string, string> = { down: STATUS_LABEL.down, up: STATUS_LABEL.up, flap: 'Naik turun', latency: 'Latensi tinggi', loss: 'Paket hilang' }
@@ -20,7 +20,7 @@ export const alarmKindLabel = (kind: string | null | undefined) => (kind ? ALARM
 export const PAGES: readonly { href: string; label: string; description: string }[] = [
   { href: '/', label: 'Ringkasan', description: 'Kondisi jaringan saat ini' },
   { href: '/digital-twin', label: 'Digital twin', description: 'Peta dan denah gedung' },
-  { href: '/alarm', label: 'Alarm', description: 'Insiden dan pemeliharaan' },
+  { href: '/alarm', label: 'Alarm', description: 'Insiden perangkat' },
   { href: '/perangkat', label: 'Perangkat', description: 'Daftar perangkat jaringan' },
   { href: '/pemantauan', label: 'Pemantauan', description: 'Ketersediaan dan latensi' },
   { href: '/laporan', label: 'Laporan', description: 'Uptime gedung dan ekspor' },
