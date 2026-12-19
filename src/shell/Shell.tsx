@@ -717,29 +717,35 @@ export function ShellFrame({ children }: { children: ReactNode }) {
     document.title = page && page !== PRODUCT_NAME ? `${page} · ${PRODUCT_NAME}` : PRODUCT_NAME
   }, [page])
 
-  const last = normalizedCrumbs.length - 1
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => { setScrolled((s) => (s ? false : s)) }, [path])
+
   const openPalette = () => setPaletteOpen(true)
   const fillTop = !!bleed && !phone
-  // Topbar kiri: peta penuh menulis judul halaman (Digital twin, Edit peta) karena tidak punya kop halaman; halaman detail menulis
-  // remah (Alarm > Alarm #12) untuk jalan kembali; halaman biasa tanpa apa pun, judulnya kop halaman di isi.
+  // Topbar kiri: peta penuh menulis judul halaman (Digital twin, Edit peta) karena tidak punya kop halaman; semua halaman lain
+  // menampilkan breadcrumb konsisten (Polines > Halaman, atau Halaman > Detail).
   const title = bleed === true ? (editing && onTwin ? 'Edit peta' : page) : undefined
+  const displayCrumbs: Crumb[] = normalizedCrumbs.length > 1
+    ? normalizedCrumbs
+    : normalizedCrumbs.length === 1
+      ? [{ label: CAMPUS.short, href: path === '/' ? undefined : '/' }, ...normalizedCrumbs]
+      : []
+  const displayLast = displayCrumbs.length - 1
   // Ponsel: judul halaman di kiri bilah atas bila halaman memilihnya (bawaan peta penuh), selain itu logo
   const phoneTitle = (phoneHeader ?? (bleed === true ? 'title' : 'logo')) === 'title' ? (title ?? page) : undefined
   // Ponsel, halaman detail: bilah kembali menggantikan logo, cari, lonceng, dan avatar (keputusan 19 Des). Editor ponsel menang.
   const phoneBackBar = phone && !phoneEditBar && back ? back : null
-  // Judul peta penuh mencadangkan lebar judul terpanjang (nm-rsv), supaya kapsul cari tidak bergeser saat masuk dan keluar Edit peta.
-  // pr-4: kapsul cari mulai 32 px setelah judul (mockup: judul x 76, cari x 192)
   const pageContext = title
     ? (
       <span className="nm-rsv min-w-0 shrink-0 pr-4 text-title font-title whitespace-nowrap text-fg" style={{ '--rsv-label': JSON.stringify(onTwin ? 'Digital twin' : title) } as CSSProperties}>
         <span className="col-start-1 row-start-1">{title}</span>
       </span>
     )
-    : normalizedCrumbs.length > 1
+    : displayCrumbs.length > 0
       ? (
         <Breadcrumbs label="Breadcrumb" separator={<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />}>
-          {normalizedCrumbs.map((c, i) => (
-            <BreadcrumbItem key={i} href={c.href && i < last ? c.href : undefined} isCurrent={i === last} onClick={c.href && i < last ? spa : undefined}>
+          {displayCrumbs.map((c, i) => (
+            <BreadcrumbItem key={i} href={c.href && i < displayLast ? c.href : undefined} isCurrent={i === displayLast} onClick={c.href && i < displayLast ? spa : undefined}>
               {c.label}
             </BreadcrumbItem>
           ))}
@@ -753,6 +759,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
         <div className="min-h-0 flex-1">
           <AppShell
             mobile={phone}
+            onScrolledChange={phone ? undefined : setScrolled}
             // Ponsel: slot toast alarm kritis di bawah header 52 (mockup notif-toast-light-390), ikut alur sehingga tidak menutupi isi
             bannerExtra={phone ? <div ref={setCriticalSlot} data-critical-slot className="empty:hidden" /> : undefined}
             // Desktop: toast melayang kanan bawah; area gulir (main dan panel terbelah bertanda nm-toast-pad) mendapat ruang di
@@ -762,6 +769,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
               <TopNav
                 label="Navigasi utama"
                 mobile={phone}
+                bordered={bleed === true || deskEditBar || scrolled}
                 // Desktop: pekat satu warna dengan latar (sidebar dan main sama), padding kiri 20 di peta penuh ber-rail, 32 di halaman lain.
                 // Ponsel: vibrancy (isi bergulir di bawah bilah); judul halaman memberi garis rambut bawah seperti mockup twin-light-390.
                 tall={phoneEditBar}

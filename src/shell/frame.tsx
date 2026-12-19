@@ -2,7 +2,7 @@
 // merek 32, jarak 20 ke menu, kaki status), lalu kolom kanan berisi topbar 56 dan main. Sidebar, topbar, dan main satu warna latar
 // (mockup terang dan gelap). Rail 56 menyisakan ikon dengan tooltip. Di bawah lg (`mobile`) sidebar tidak dirender dan bilah atas
 // jadi bilah ponsel 52: heading di kiri, endContent di kanan.
-import { createContext, useContext, useId, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useId, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Tooltip } from '../ui'
 import { cn } from '../ui/cn'
 
@@ -11,7 +11,32 @@ export const useSideNavCollapse = () => useContext(Collapse)
 
 const MAIN_ID = 'app-shell-main'
 
-export function AppShell({ topNav, sideNav, mobile, children, bannerExtra, mainClassName }: { topNav: ReactNode; sideNav: ReactNode; mobile: boolean; children: ReactNode; bannerExtra?: ReactNode; mainClassName?: string }) {
+export function AppShell({ topNav, sideNav, mobile, children, bannerExtra, mainClassName, onScrolledChange }: { topNav: ReactNode; sideNav: ReactNode; mobile: boolean; children: ReactNode; bannerExtra?: ReactNode; mainClassName?: string; onScrolledChange?: (scrolled: boolean) => void }) {
+  const mainRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = mainRef.current
+    if (!el || !onScrolledChange) return
+    const tracked = new Set<HTMLElement>()
+    const sync = () => {
+      if (el.scrollTop > 0) { onScrolledChange(true); return }
+      for (const n of tracked) {
+        if (!el.contains(n)) tracked.delete(n)
+        else if (n.scrollTop > 0) { onScrolledChange(true); return }
+      }
+      onScrolledChange(false)
+    }
+    const onScroll = (e: Event) => {
+      const t = e.target
+      if (t instanceof HTMLElement && t !== el && el.contains(t)) {
+        if (t.scrollTop > 0) tracked.add(t)
+        else tracked.delete(t)
+      }
+      sync()
+    }
+    el.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => el.removeEventListener('scroll', onScroll, { capture: true })
+  }, [onScrolledChange])
+
   return (
     <div data-app-shell className="relative flex h-full flex-col overflow-clip bg-bg text-body">
       <a
@@ -26,14 +51,14 @@ export function AppShell({ topNav, sideNav, mobile, children, bannerExtra, mainC
         {!mobile && sideNav}
         <div className="flex min-w-0 flex-1 basis-0 flex-col">
           <div role="banner" className="shrink-0 bg-bg">{topNav}{bannerExtra}</div>
-          <div role="main" id={MAIN_ID} tabIndex={mobile ? 0 : -1} className={cn('isolate min-h-0 min-w-0 flex-1 basis-0 overflow-auto bg-bg', mainClassName)}>{children}</div>
+          <div ref={mainRef} role="main" id={MAIN_ID} tabIndex={mobile ? 0 : -1} className={cn('isolate min-h-0 min-w-0 flex-1 basis-0 overflow-auto bg-bg', mainClassName)}>{children}</div>
         </div>
       </div>
     </div>
   )
 }
 
-export function TopNav({ label, mobile, className, style, heading, startContent, centerContent, endContent, fillStart, tall }: {
+export function TopNav({ label, mobile, className, style, heading, startContent, centerContent, endContent, fillStart, tall, bordered = true }: {
   label: string
   mobile: boolean
   className?: string
@@ -44,6 +69,7 @@ export function TopNav({ label, mobile, className, style, heading, startContent,
   endContent?: ReactNode
   fillStart?: boolean // startContent mengisi lebar (bilah editor di topbar)
   tall?: boolean // ponsel: bilah 60 (bilah editor, mockup edit-light-390), bukan 52
+  bordered?: boolean // desktop: garis bawah tampil saat digulir atau di peta penuh/editor
 }) {
   if (mobile) {
     return (
@@ -53,10 +79,9 @@ export function TopNav({ label, mobile, className, style, heading, startContent,
       </nav>
     )
   }
-  // Desktop: kiri judul/remah (bila ada) lalu cari; kanan aksi halaman, lonceng, tema, avatar. Garis bawah hanya selebar kolom kanan.
-  // Padding kiri 32 (halaman biasa) atau 20 (peta penuh dengan rail) diberikan Shell lewat className.
+  // Desktop: kiri judul/remah; kanan aksi halaman, cari, lonceng, tema, avatar. Garis bawah muncul saat bergulir (atau peta penuh/editor).
   return (
-    <nav aria-label={label} style={style} className={cn('box-border flex h-14 min-h-14 items-center gap-4 border-b border-hairline pr-6', className)}>
+    <nav aria-label={label} style={style} className={cn('box-border flex h-14 min-h-14 items-center gap-4 border-b pr-6 transition-colors duration-fast', bordered ? 'border-hairline' : 'border-transparent', className)}>
       {startContent && <div className={cn('flex min-w-0 items-center gap-4', fillStart ? 'flex-1' : 'shrink')}>{startContent}</div>}
       {centerContent && <div className="flex min-w-0 shrink items-center">{centerContent}</div>}
       <div className={cn('flex min-w-fit items-center justify-end gap-1', fillStart ? 'shrink-0' : 'grow basis-0')}>{endContent}</div>
