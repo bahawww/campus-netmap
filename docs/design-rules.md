@@ -4,32 +4,36 @@ Satu halaman aturan untuk tiap kontrol, menu, dan tampilan. Kalau ragu, ikuti at
 Token (warna, radius, tipe, jarak) hanya ada di `@theme` `app/globals.css` ([design-tokens.md](design-tokens.md), [tailwind-tokens.md](tailwind-tokens.md), [ui-radius.md](ui-radius.md)). Gaya ditulis dengan kelas Tailwind v4; kontrol memakai primitif `src/ui/`. Galeri semua primitif di terang dan gelap: `/dev/ui` (hanya dev, atau build produksi dengan `NETMAP_DEV_PAGES=1`).
 Aturan yang bisa dicek mesin dijaga oleh `tests/tailwind/rules.ts` (dijalankan `tests/tailwind/designSystem.test.ts`; `tests/tailwind/meta.test.ts` memastikan tiap aturan menangkap contoh pelanggarannya).
 
-## 1. Ukuran kontrol: dua tingkat, ditentukan oleh tempatnya
+## 1. Ukuran kontrol: tiga tingkat, ditentukan oleh tempatnya
 
-| Tingkat | `size` | Tinggi | Dipakai di |
-|---|---|---|---|
-| Halaman | `md` | 32 px (44 px di layar sentuh) | Aksi kepala halaman, pita/tab halaman, bilah alat di atas isi, isian formulir halaman dan dialog, kaki dialog, tombol di keadaan kosong/galat halaman |
-| Panel | `sm` | 28 px (44 px di layar sentuh) | Di dalam kartu, panel samping, kepala daftar, baris daftar/tabel, kepala panel detail (pane kanan halaman terbelah), properti editor, popover, menu |
+| Tingkat | `size` | Tinggi | Padding sisi (sisi ikon) | Teks | Dipakai di |
+|---|---|---|---|---|---|
+| Panel | `sm` | 32 px (44 px di layar sentuh) | 12 (8) | 13/20 | Di dalam kartu, panel samping, kepala daftar, baris daftar/tabel, kepala panel detail, properti editor, popover, menu |
+| Halaman | `md` | 40 px (44 px di layar sentuh) | 16 (12) | 14/20 | Topbar, aksi kepala halaman, bilah alat di atas isi, isian formulir halaman dan dialog, kaki dialog, keadaan kosong/galat halaman |
+| Utama | `lg` | 48 px (juga di layar sentuh) | 20 (16) | 14/20 | Form login, satu aksi utama penuh lebar di ponsel, aksi utama kartu detail |
 
 - Satu baris = satu tingkat. Tombol, segmen, selector, dan isian yang berdampingan memakai `size` yang sama.
 - `size` selalu ditulis eksplisit pada `Button`, `IconButton`, `ToggleButton`, `SegmentedControl`, `Selector`, `TextInput` (dijaga aturan 6). Bawaan komponen tidak dipakai, supaya ukuran tidak berubah diam-diam.
-- `lg` tidak dipakai. Tombol utama ponsel (48 px) lewat gaya halaman yang ada, bukan `lg`.
+- Tombol ikon: kotak = tinggi (32/40/48), ikon 16 di `sm`, 20 di `md`/`lg`. Penanda (`indicator`): titik 8 atau angka 16 dengan cincin 2 px warna latar.
+- Kecil tetap: checkbox dan radio 16, toggle `sm` 28x16 (kenop 12) / `md` 32x20 (kenop 16), segmen = tinggi wadah - 8 (wadah abu padding 4), badge `sm` 16 / `md` 20, titik status 8, kbd 20, tooltip 28 (lebar maks 240).
 - Kontrol peta (kapsul mengambang di atas peta, bilah alat twin termasuk segmen Peta/Topologi) adalah keluarga sendiri: 36 px, kapsul, material peta.
-- Layar sentuh (`pointer: coarse`): semua kontrol, tab, dan segmen 44 px, tanpa penyesuaian per halaman. Primitif memakai `h-ctl` / `h-ctl-sm`; kontrol lain bertinggi tetap di bawah 44 px wajib punya `coarse:h-11` (aturan 10).
+- Layar sentuh (`pointer: coarse`): kontrol `sm` dan `md`, tab, dan segmen 44 px, `lg` 48, tanpa penyesuaian per halaman. Primitif memakai `HEIGHT` di `src/ui/control.ts`; kontrol lain bertinggi tetap di bawah 44 px wajib punya `coarse:h-11` (aturan 10).
 
 ## 2. Varian tombol: satu arti per varian
 
-| Varian | Arti | Batas |
-|---|---|---|
-| `primary` | Aksi utama tampilan (Simpan, Tambah pengguna) | Paling banyak satu per tampilan atau dialog |
-| `secondary` | Semua aksi lain yang berteks | Bawaan untuk tombol berteks |
-| `ghost` | Tombol ikon di bilah alat, aksi teks tersier (Lihat semua, Batal di samping primer, tutup) | Jangan untuk aksi penting |
-| `destructive` | Konfirmasi akhir yang menghapus atau mencabut | Hanya di langkah konfirmasi, bukan tombol pemicu pertama |
+| Varian | Arti | Bentuk (token B) | Batas |
+|---|---|---|---|
+| `primary` | Aksi utama tampilan (Simpan, Tambah pengguna) | Isian tinta `bg-ink text-on-ink`, hover 90%, tekan 75% | Paling banyak satu per tampilan atau dialog |
+| `secondary` | Semua aksi lain yang berteks | Garis `border-border-emphasized` di `bg-surface`, hover muted, tekan nav-ind | Bawaan untuk tombol berteks |
+| `ghost` | Tombol ikon di bilah alat, aksi teks tersier (Lihat semua, Batal di samping primer, tutup) | Tanpa isian, hover muted, tekan nav-ind | Jangan untuk aksi penting |
+| `destructive` | Konfirmasi akhir yang menghapus atau mencabut | Isian merah `bg-error text-on-error`, cincin fokus merah | Hanya di langkah konfirmasi, bukan tombol pemicu pertama |
 
 - `variant` selalu ditulis eksplisit pada `Button` (aturan 6).
+- Nonaktif: isian muted + teks disabled (ghost tanpa isian). Checkbox, radio, toggle, segmen, chip nonaktif: pudar 40%.
+- Memuat: dengan ikon depan, pemuat menggantikan ikon; tanpa ikon, pemuat di tengah dan lebar tombol tetap.
 - Semua tombol kapsul (tema). Lebar mengikuti isi. Penuh lebar hanya untuk: aksi utama di ponsel, dan satu-satunya aksi di kaki panel.
 - Ponsel: paling banyak dua tombol sama lebar per baris; aksi ketiga pindah ke kepala sebagai `ghost`, tidak menggantung sendiri.
-- Ikon di tombol berteks: di kiri label, ukuran bawaan komponen. Tombol ikon saja (`IconButton`) wajib `label` (aksesibilitas) dan tooltip.
+- Ikon di tombol berteks: di kiri label, ukuran bawaan komponen. Tombol ikon saja (`IconButton`) wajib `label` (aksesibilitas) dan tooltip. Tombol ikon: ghost, `secondary` (garis), atau `primary` (tinta).
 
 ## 3. Pemberitahuan
 

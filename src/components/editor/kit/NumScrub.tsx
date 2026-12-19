@@ -76,10 +76,10 @@ export function NumScrub({ label, ariaLabel, value, onCommit, onPreview, step = 
   const blur = () => { const d = draftRef.current; setD(null); if (d !== null) commit(parse(d)) }
 
   return (
-    <div className={cn('flex h-7.5 coarse:h-11 min-w-0 items-center rounded-pill border border-transparent bg-surface tabular-nums transition-colors duration-fast ease-out motion-reduce:transition-none focus-within:border-accent focus-within:bg-bg focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent hover:border-border', disabled && 'opacity-50')}>
+    <div className={cn('flex h-8 coarse:h-11 min-w-0 items-center rounded-pill border border-border-emphasized bg-surface tabular-nums slashed-zero transition-colors duration-fast ease-out motion-reduce:transition-none hover:border-field-border focus-within:border-accent focus-within:shadow-field-focus', disabled && 'border-transparent bg-surface-2 text-disabled')}>
       {label ? (
-        <label htmlFor={id} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setLive(null) }} className={cn('min-w-6.5 coarse:min-w-11 shrink-0 touch-none coarse:touch-auto px-2 text-center text-muted select-none text-caption font-title', !disabled && 'cursor-ew-resize')}>{label}</label>
-      ) : <span aria-hidden className="w-2 shrink-0" />}
+        <label htmlFor={id} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setLive(null) }} className={cn('min-w-7 coarse:min-w-11 shrink-0 touch-none coarse:touch-auto pr-1 pl-3 text-center text-text-tertiary select-none text-caption', !disabled && 'cursor-ew-resize')}>{label}</label>
+      ) : <span aria-hidden className="w-3 shrink-0" />}
       <input
         id={id}
         type="text"
@@ -91,9 +91,9 @@ export function NumScrub({ label, ariaLabel, value, onCommit, onPreview, step = 
         onChange={(e) => setD(e.target.value)}
         onKeyDown={key}
         onBlur={blur}
-        className="h-full min-w-0 flex-1 bg-transparent text-fg outline-none text-body"
+        className="h-full min-w-0 flex-1 bg-transparent text-fg outline-none text-caption disabled:text-disabled"
       />
-      {unit && <span aria-hidden className="pr-2 text-muted text-caption">{unit}</span>}
+      {unit && <span aria-hidden className="pr-3 text-text-tertiary text-caption">{unit}</span>}
     </div>
   )
 }

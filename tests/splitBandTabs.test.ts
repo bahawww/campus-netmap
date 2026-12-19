@@ -12,12 +12,18 @@ describe('pita tab SplitBand', () => {
     expect(read('src/components/SplitPane.css')).toMatch(/\.nm-band-tabs:has\(\[role=tablist\]\)\s*\{\s*padding-bottom:\s*0;?\s*\}/)
   })
 
-  for (const f of ['src/screens/Alarms.tsx', 'src/screens/Access.tsx']) {
-    it(`${f}: pembungkus TabList di SplitBand tanpa margin bawah negatif`, () => {
-      const src = read(f)
-      const band = src.slice(src.indexOf('<SplitBand'), src.indexOf('</SplitBand>'))
-      expect(band).toContain('<TabList')
-      expect(band).not.toMatch(/-mb-\d/)
-    })
-  }
+  it('src/screens/Alarms.tsx: pembungkus tab di SplitBand tanpa margin bawah negatif', () => {
+    const src = read('src/screens/Alarms.tsx')
+    const band = src.slice(src.indexOf('<SplitBand'), src.indexOf('</SplitBand>'))
+    // Alarm (redesign 18 Des) memakai SegmentedControl pil sesuai mockup, bukan TabList; aturan margin tetap berlaku
+    expect(band).not.toMatch(/-mb-\d/)
+  })
+  it('src/screens/Access.tsx: baris TabList tanpa margin/padding bawah, kolom daftar mulai tepat di bawahnya', () => {
+    const src = read('src/screens/Access.tsx')
+    // Akses (redesign putaran 2) tidak lagi memakai SplitBand: kop + tab di blok sendiri, jarak ke kartu = padding atas kolom
+    const row = src.slice(src.indexOf('{!bothDenied && (\n            <div'), src.indexOf('</TabList>'))
+    expect(row).toContain('<TabList')
+    expect(row).not.toMatch(/-?mb-\d|pb-\d/)
+    expect(src).toMatch(/<section aria-label="Daftar pengguna" className=\{cn\('[^']*\bpt-4\b/)
+  })
 })

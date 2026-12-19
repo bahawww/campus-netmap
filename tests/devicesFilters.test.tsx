@@ -32,8 +32,8 @@ describe('Dropdown R: filter perangkat', () => {
     render(<Devices />)
     expect(listed()).toEqual(['ap-1', 'ap-2'])
     const seg = screen.getByRole('radiogroup', { name: 'Saring status' })
-    // Semua tanpa angka: totalnya sudah ada di 'N dari M' di kepala daftar
-    expect(within(seg).getByRole('radio', { name: 'Semua' })).toBeTruthy()
+    // Chip status membawa angkanya sendiri, Semua juga (desain ulang: "Semua 64")
+    expect(within(seg).getByRole('radio', { name: /^Semua\s*\d+$/ })).toBeTruthy()
     expect(within(seg).getByRole('radio', { name: /Mati\s*1/ })).toBeTruthy()
   })
 
@@ -75,3 +75,36 @@ describe('Dropdown R: filter perangkat', () => {
     } finally { window.matchMedia = real }
   })
 })
+
+describe('Perangkat redesign putaran 2: bilah alat dan tabel', () => {
+  it('kolom cari memuat "Cari hostname", tiap baris punya menu aksi, kepala Latensi bisa diurutkan', () => {
+    render(<Devices />)
+    expect(screen.getByPlaceholderText(/Cari hostname/)).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: /^Aksi untuk / })).toHaveLength(4)
+    // Bawaan mockup: Latensi 24 jam turun (tanpa parameter di URL)
+    expect(screen.getByRole('button', { name: 'Urutkan menurut Latensi 24 jam, turun' })).toBeTruthy()
+    act(() => { fireEvent.click(screen.getByRole('button', { name: /^Urutkan menurut Nama/ })) })
+    expect(query().get('urut')).toBe('name')
+    expect(query().get('arah')).toBe('asc')
+    act(() => { fireEvent.click(screen.getByRole('button', { name: /^Urutkan menurut Latensi/ })) })
+    expect(query().get('urut')).toBeNull()
+    expect(query().get('arah')).toBeNull()
+  })
+
+  it('"/" memfokuskan kolom cari', () => {
+    render(<Devices />)
+    act(() => { fireEvent.keyDown(window, { key: '/' }) })
+    expect(document.activeElement).toBe(screen.getByPlaceholderText(/Cari hostname/))
+  })
+
+  it('Atur kolom menyembunyikan kolom Model', async () => {
+    render(<Devices />)
+    const head = screen.getByRole('group', { name: 'Kepala tabel' })
+    expect(within(head).getByText('Model')).toBeTruthy()
+    act(() => { fireEvent.click(screen.getByRole('button', { name: /^Atur kolom/ })) })
+    act(() => { fireEvent.click(screen.getByRole('checkbox', { name: 'Model' })) })
+    expect(within(screen.getByRole('group', { name: 'Kepala tabel' })).queryByText('Model')).toBeNull()
+    localStorage.clear()
+  })
+})
+

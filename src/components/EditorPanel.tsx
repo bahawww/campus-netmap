@@ -3,7 +3,7 @@ import { useEditRail } from '../shell/editRail'
 import '../editorPalette'
 import { createPortal } from 'react-dom'
 import { IconButton } from '../ui'
-import { ChevronDown, ChevronUp, Layers, X } from '../icons'
+import { Layers, PanelLeftClose, PanelLeftOpen, X } from '../icons'
 import { useEditor } from '../editorStore'
 import { useEditorCtx, type EditorCtx } from './editor/ctx'
 import DataPanel from './editor/DataPanel'
@@ -12,13 +12,17 @@ import Lapisan from './editor/Lapisan'
 import Properti from './editor/Properti'
 import { useAddFloor } from '../addFloorActions'
 import { useApPlannerOpen } from '../apPlannerActions'
-import { TopLeft, TopRight } from './editor/TopBar'
+import { EditorBar, IssueChip, PhoneBar } from './editor/TopBar'
+import { useEditorBarHost } from './editor/editorHost'
+import { HintPill, SnapBar, SnapToggles } from './Hud'
 import { useMedia } from '../shell/phone'
 import MobileMore from './editor/MobileMore'
 import { useMobileEdit } from './editor/mobileTab'
 import { cn } from '../ui/cn'
 
 const refitMap = () => window.dispatchEvent(new Event('resize'))
+// `[` dibaca DigitalTwin di window: sembunyikan/tampilkan Lapisan dengan jalur yang sama
+const toggleLapisan = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: '[', bubbles: true }))
 
 // Ponsel: lembar di atas navbar bawah, isinya mengikuti tab (Lapisan | Properti | Lainnya). Tab Alat (null) = lembar tertutup.
 // Tegak: tinggi setengah/penuh, seret pegangan untuk mengubah, seret jauh ke bawah = tutup. Miring (tinggi <= 500): panel kanan.
@@ -41,12 +45,26 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
   const rooms = ed.mode !== 'building'
   useEffect(() => { if (!rooms && tab === 'lapisan') setTab(null) }, [rooms, tab, setTab])
   useEffect(() => { if (!tab) setFull(false); requestAnimationFrame(refitMap) }, [tab, full])
-  // Bilah atas selalu di posisi pohon yang sama: membuka/menutup lembar tidak me-remount-nya (menu ⋮ dan konfirmasi tetap)
-  const top = topHost && createPortal(<TopRight ctx={ctx} mobile />, topHost)
-  if (!tab) return <>{top}</>
+  // Bilah atas selalu di posisi pohon yang sama: membuka/menutup lembar tidak me-remount-nya (konfirmasi tetap).
+  // Slot Shell (pengganti header ponsel) bila ada; tanpa itu bilah sebaris di atas peta (order-first di kolom flex).
+  const phoneHost = useEditorBarHost((s) => s.phone)
+  const bar = <PhoneBar ctx={ctx} />
+  const top = (
+    <>
+      {phoneHost ? createPortal(bar, phoneHost) : <div className="relative z-7 order-first flex-none border-b border-border bg-surface text-fg">{bar}</div>}
+      {topHost && createPortal(
+        <div className="pointer-events-none flex items-start justify-between gap-2">
+          <IssueChip ctx={ctx} mobile />
+          <div className="pointer-events-auto rounded-pill border border-border bg-surface p-1 shadow-2"><SnapToggles compact /></div>
+        </div>,
+        topHost,
+      )}
+    </>
+  )
+  if (!tab) return top
 
   const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('button') || window.matchMedia('(max-height: 500px)').matches) return
+    if (window.matchMedia('(max-height: 500px)').matches) return
     const el = e.currentTarget, box = ref.current?.parentElement
     if (!box || !ref.current) return
     e.preventDefault()
@@ -80,16 +98,17 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
         // Nilai tanpa token (88%/48%, 20 px, calc, min()) lewat style dengan media yang sama (useMedia), bukan nilai arbitrer di kelas.
         style={short
           ? { bottom: 'calc(3.5rem + env(safe-area-inset-bottom))', width: 'min(380px, 55vw)' }
-          : { height: dragH !== null ? `${dragH}px` : full ? '88%' : '48%', maxHeight: '90dvh', borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
-        className="enter relative short:absolute short:top-0 short:right-0 z-6 flex flex-none flex-col overflow-hidden border-t short:border-t-0 short:border-l border-border bg-bg text-fg shadow-float"
+          : { height: dragH !== null ? `${dragH}px` : full ? '88%' : '48%' }}
+        className="enter relative short:absolute short:top-0 short:right-0 z-6 flex flex-none flex-col overflow-hidden rounded-t-card short:rounded-none border-t short:border-t-0 short:border-l border-border bg-surface text-fg shadow-2"
       >
-        <div onPointerDown={startDrag} className="flex h-11 flex-none items-center gap-2 pr-1 pl-4 touch-none select-none short:touch-auto">
-          <span aria-hidden="true" className="absolute top-2 left-1/2 h-1 w-8 -translate-x-1/2 rounded-pill bg-border-strong short:hidden" />
-          <h2 className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap pt-1 text-body font-title">{title}</h2>
-          <span className="short:hidden"><IconButton label={full ? 'Perkecil panel' : 'Perbesar panel'} variant="ghost" size="sm" icon={full ? <ChevronDown aria-hidden="true" size={20} className="shrink-0" /> : <ChevronUp aria-hidden="true" size={20} className="shrink-0" />} onClick={() => setFull((f) => !f)} /></span>
-          <IconButton label="Tutup panel" variant="ghost" size="sm" icon={<X aria-hidden="true" size={20} className="shrink-0" />} onClick={() => setTab(null)} />
+        {/* Pegangan saja, tanpa baris judul (desain): ketuk = perbesar/perkecil, seret = ubah tinggi, seret jauh ke bawah = tutup; tutup juga lewat tab Alat */}
+        <div onPointerDown={startDrag} className="relative flex h-6 flex-none items-start justify-center touch-none select-none short:hidden">
+          {/* native: pegangan lembar bawah (ketuk/seret lewat startDrag, Enter/Spasi lewat onClick); tombol tak terlihat seukuran pegangan supaya bisa dijangkau keyboard dan pembaca layar */}
+          <button type="button" aria-label={full ? 'Perkecil panel' : 'Perbesar panel'} aria-expanded={full} onClick={(e) => { if (e.detail === 0) setFull((f) => !f) }} className="mt-1 grid h-4 w-16 cursor-pointer place-items-center rounded-pill focus-visible:outline-2 focus-visible:outline-accent">
+            <span aria-hidden="true" className="h-1 w-9 rounded-pill bg-border-emphasized" />
+          </button>
         </div>
-        <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4', tab === 'properti' ? 'px-1' : 'px-4')}>{body}</div>
+        <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4', tab === 'properti' ? 'px-0' : 'px-4')}>{body}</div>
       </section>
     </>
   )
@@ -103,8 +122,9 @@ function RightBody({ ctx }: { ctx: EditorCtx }) {
   return <Properti ctx={ctx} />
 }
 
-// Cangkang editor. Desktop: atas kiri + Lapisan (264 px) dan atas kanan + Properti (296 px) melayang di atas peta.
-// Ponsel: `topHost` = slot bilah atas peta; isi panel (lembar bawah) = segmen Properti | Lapisan.
+// Cangkang editor. Desktop: bilah atas 56 px, Lapisan 288 px menempel kiri (sama dengan padLeft peta), pil petunjuk kiri atas,
+// kartu Properti 336 px kanan atas, bilah bantu gambar + zoom kanan bawah. Kolom tengah sempit: strip Lapisan.
+// Ponsel: bilah atas 60 px, `topHost` = baris chip di atas peta; lembar bawah mengikuti tab navbar editor.
 export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidden, narrow }: {
   mobile: boolean
   topHost?: HTMLElement | null
@@ -113,6 +133,7 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
   narrow?: boolean // kolom tengah < 700 px: Lapisan jadi strip
 }) {
   const ctx = useEditorCtx()
+  const deskHost = useEditorBarHost((s) => s.desk)
   const [lapOpen, setLapOpen] = useState(false) // strip sempit: panel Lapisan dibuka di slot yang sama
   const [floorOpen, setFloorOpen] = useState(false)
   const wantFloor = useAddFloor((s) => s.want)
@@ -128,42 +149,59 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
   if (mobile) return <MobileSheet ctx={ctx} topHost={topHost} />
 
   const showLap = rooms && !lapisanHidden
+  const docked = showLap && !narrow
+  const CARD = 'rounded-card border border-border bg-surface text-fg shadow-2'
+  const showFloor = () => { ctx.select([]); setFloorOpen(true) }
+  // Bilah atas: di slot topbar Shell bila terdaftar (judul "Edit peta" ikut), tanpa itu penuh lebar di atas area peta
+  const bar = <EditorBar ctx={ctx} title={!!deskHost} onFloor={showFloor} />
+  const top = deskHost ? 'top-0' : 'top-14'
+  const inTop = deskHost ? 'top-4' : 'top-18' // 16 px di bawah bilah
   return (
     <>
-      <div className="pointer-events-none absolute top-3 bottom-3 left-3 z-6 flex w-66 flex-col gap-3" style={narrow && lapOpen ? { bottom: 'calc(var(--ed-dock-h, 0px) + 24px)' } : undefined}>
-        <TopLeft />
-        {showLap && (narrow && !lapOpen ? (
-          // native: tab Lapisan berbentuk strip vertikal, bukan tombol aksi biasa
-          <button
-            type="button"
-            aria-label="Lapisan"
-            title="Buka Lapisan"
-            onClick={() => setLapOpen(true)}
-            className={cn('nm-map-float', 'pointer-events-auto flex w-11 cursor-pointer flex-col items-center gap-2 py-3 text-muted transition-colors duration-fast ease-out hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent text-caption font-title')}
-          >
-            <Layers aria-hidden="true" size={16} className="shrink-0" />
-            <span style={{ writingMode: 'vertical-rl' }}>Lapisan</span>
-          </button>
-        ) : (
-          <section aria-label="Lapisan" className={cn('pointer-events-auto relative min-h-0 flex-1 overflow-y-auto rounded-card border border-hairline bg-surface text-fg shadow-2', narrow ? 'px-3 pt-10 pb-3' : 'p-3')}>
-            {narrow && (
-              <span className="absolute top-2 right-2 z-1">
-                <IconButton label="Tutup Lapisan" tooltip="Tutup Lapisan" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={() => setLapOpen(false)} />
-              </span>
-            )}
-            <Lapisan ctx={ctx} noCheck />
-          </section>
-        ))}
+      {deskHost ? createPortal(bar, deskHost) : <div className="absolute inset-x-0 top-0 z-7 border-b border-border bg-surface text-fg">{bar}</div>}
+      {docked && (
+        <div className={cn('pointer-events-auto absolute bottom-0 left-0 z-6 flex w-72 flex-col border-r border-border bg-bg text-fg', top)}>
+          <div className="flex min-h-0 flex-1 flex-col px-2 pt-2">
+            <Lapisan ctx={ctx} noCheck action={<IconButton label="Sembunyikan Lapisan" tooltip="Sembunyikan Lapisan ([)" variant="ghost" size="sm" icon={<PanelLeftClose aria-hidden="true" size={16} className="shrink-0" />} onClick={toggleLapisan} />} />
+          </div>
+        </div>
+      )}
+      {showLap && narrow && (
+        <div className={cn('pointer-events-none absolute bottom-3 left-3 z-6 flex w-66 flex-col gap-3', inTop)} style={lapOpen ? { bottom: 'calc(var(--ed-dock-h, 0px) + 24px)' } : undefined}>
+          {!lapOpen ? (
+            // native: tab Lapisan berbentuk strip vertikal, bukan tombol aksi biasa
+            <button
+              type="button"
+              aria-label="Lapisan"
+              title="Buka Lapisan"
+              onClick={() => setLapOpen(true)}
+              className={cn(CARD, 'pointer-events-auto flex w-11 cursor-pointer flex-col items-center gap-2 py-3 text-muted transition-colors duration-fast ease-out hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent text-caption font-title')}
+            >
+              <Layers aria-hidden="true" size={16} className="shrink-0" />
+              <span style={{ writingMode: 'vertical-rl' }}>Lapisan</span>
+            </button>
+          ) : (
+            <div className={cn(CARD, 'pointer-events-auto flex min-h-0 flex-1 flex-col px-2 pb-1')}>
+              <Lapisan ctx={ctx} noCheck action={<IconButton label="Tutup Lapisan" tooltip="Tutup Lapisan" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={() => setLapOpen(false)} />} />
+            </div>
+          )}
+        </div>
+      )}
+      {/* Kiri atas kanvas: buka Lapisan (bila disembunyikan) + pil petunjuk */}
+      <div className={cn('pointer-events-none absolute z-6 flex max-w-120 min-w-0 items-center gap-2', inTop, docked ? 'left-76' : showLap ? 'left-18' : 'left-4')}>
+        {rooms && lapisanHidden && <span className="pointer-events-auto shrink-0 rounded-pill bg-surface shadow-2"><IconButton label="Tampilkan Lapisan" tooltip="Tampilkan Lapisan ([)" variant="secondary" size="sm" icon={<PanelLeftOpen aria-hidden="true" size={16} className="shrink-0" />} onClick={toggleLapisan} /></span>}
+        <HintPill />
       </div>
-      <div className="pointer-events-none absolute top-3 right-3 bottom-3 z-6 flex w-74 flex-col gap-3">
-        <TopRight ctx={ctx} floor={{ open: floorOpen, toggle: () => { ctx.select([]); setFloorOpen((v) => !v) }, show: () => { ctx.select([]); setFloorOpen(true) } }} />
-        {showRight && (
-          // Properti punya kepala & bagian ber-padding sendiri; tombol lepas pilihan ada di kepalanya
-          <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={cn('bg-surface border border-hairline rounded-card shadow-2 text-fg pointer-events-auto min-h-0 overflow-y-auto relative flex-1', (ctx.ed.help || ctx.showData) ? 'p-4' : 'p-1')}>
+      {showRight && (
+        // Kartu kanan 336 px setinggi isinya; berhenti di atas bilah bantu gambar (40 + jarak)
+        <div className={cn('pointer-events-none absolute right-4 bottom-18 z-6 flex w-84 flex-col', inTop)}>
+          {/* Properti punya kepala & bagian ber-padding sendiri; tombol lepas pilihan ada di kepalanya */}
+          <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={cn(CARD, 'pointer-events-auto relative min-h-0 overflow-y-auto', (ctx.ed.help || ctx.showData) && 'p-4')}>
             <RightBody ctx={ctx} />
           </section>
-        )}
-      </div>
+        </div>
+      )}
+      <SnapBar className="absolute right-4 bottom-5 z-6" />
     </>
   )
 }

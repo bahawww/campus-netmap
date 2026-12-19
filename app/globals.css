@@ -42,8 +42,8 @@
   --spacing: 4px;
   /* Talang halaman dan ritme ponsel (SPEC): px-split, gap-section, gap-card, p-card */
   --spacing-split: var(--split-x);
-  --spacing-section: 1.5rem;
-  --spacing-card: 0.75rem;
+  --spacing-section: 2.5rem;
+  --spacing-card: 1rem;
   --spacing-pad: 1rem;
   /* Sisipan samping daftar pilihan pustaka lama (4 atas/bawah, 5 samping) dan padding horizontal Tab (12 + 2) */
   --spacing-list: 5px;
@@ -66,25 +66,25 @@
   /* Halaman = background-body, kartu = background-surface, sama di kedua mode */
   --color-bg: var(--color-background-body);
   --color-surface: var(--color-background-surface);
-  --color-surface-2: color-mix(in oklab, var(--color-text-primary) 8%, var(--color-background-surface));
+  --color-surface-2: var(--color-background-muted);
   --color-fg: var(--color-text-primary);
   --color-muted: var(--color-text-secondary);
   --color-subtle: var(--color-text-secondary);
   --color-border-strong: var(--color-icon-secondary);
-  --color-surface-accent: color-mix(in oklab, var(--color-accent) 10%, var(--color-background-surface));
-  --color-surface-success: color-mix(in oklab, var(--color-success) 10%, var(--color-background-surface));
-  --color-surface-warning: color-mix(in oklab, var(--color-warning) 10%, var(--color-background-surface));
-  --color-surface-error: color-mix(in oklab, var(--color-error) 10%, var(--color-background-surface));
-  --color-accent-fill: var(--color-accent);
+  --color-surface-accent: light-dark(rgb(43 79 214 / 0.08), rgb(124 147 255 / 0.12));
+  --color-surface-success: light-dark(#E9F6EC, rgb(48 209 88 / 0.12));
+  --color-surface-warning: light-dark(#FDF4E6, rgb(255 159 10 / 0.12));
+  --color-surface-error: light-dark(#FDEEF0, rgb(255 69 58 / 0.12));
+  --color-accent-fill: var(--color-ink);
   --color-error-fill: var(--color-error);
   --color-success-fill: var(--color-success);
   --color-warning-fill: var(--color-warning);
-  --color-on-fill: var(--color-on-accent);
-  --color-cta: var(--color-accent);
-  --color-cta-hover: color-mix(in oklab, var(--color-accent) 86%, var(--color-text-primary));
-  --color-on-cta: var(--color-on-accent);
-  --color-ink: light-dark(var(--color-text-primary), var(--color-background-surface));
-  --color-on-ink: light-dark(var(--color-background-surface), var(--color-text-primary));
+  --color-on-fill: var(--color-on-ink);
+  --color-cta: var(--color-ink);
+  --color-cta-hover: color-mix(in oklab, var(--color-ink) 90%, var(--color-background-surface));
+  --color-on-cta: var(--color-on-ink);
+  --color-ink: light-dark(#0A0A0A, #FAFAFA);
+  --color-on-ink: light-dark(#FFFFFF, #0A0A0A);
   --color-hairline: var(--hairline);
   --color-chart-1: var(--color-data-categorical-blue);
   --color-chart-2: var(--color-data-categorical-orange);
@@ -120,33 +120,42 @@
   --color-seg-thumb: var(--seg-thumb);
   --color-nav-ind: var(--nav-ind);
   /* Nama yang dulu milik tema lama (blok akar): dipindah ke sini apa adanya. accent-muted = sorotan teks (::selection) */
-  --color-accent: light-dark(#0066CC, #0A84FF);
-  --color-accent-muted: light-dark(#0071E31F, #0A84FF33);
+  --color-accent: light-dark(#2B4FD6, #7C93FF);
+  --color-accent-muted: var(--color-ring);
   --color-on-accent: #FFFFFF;
-  --color-success: light-dark(#1F7A35, #30D158);
-  --color-warning: light-dark(#B25000, #FF9F0A);
-  --color-error: light-dark(#D70015, #FF453A);
-  --color-neutral: light-dark(#7676801F, #7676803D);
-  --color-border: light-dark(#00000014, #FFFFFF1A);
+  --color-success: light-dark(#1F7A35, #4CD964);
+  --color-warning: light-dark(#B25000, #FFB340);
+  --color-error: light-dark(#D70015, #FF6961);
+  --color-neutral: var(--color-background-muted);
+  --color-border: light-dark(#E5E5E5, #262626);
   --color-disabled: var(--color-text-disabled);
   /* Dari tema lama, nilai sama; dipakai Tailwind sebagai bg-background-muted / border-border-emphasized */
-  --color-background-muted: light-dark(#F5F5F7, #1C1C1E);
-  --color-border-emphasized: light-dark(#D2D2D7, #424245);
+  --color-background-muted: light-dark(#F5F5F5, #171717);
+  --color-border-emphasized: light-dark(#D4D4D4, #3A3A3A);
   /* Tepi kotak peringatan (nilai tema lama); dipakai bersama bg-surface-warning */
   --color-border-warning: light-dark(#eabba3, #df7e47);
 
+  /* ---- Token B (sistem desain 18 Des): cincin fokus, logo, teks di isian bahaya, kenop sakelar, teks ketiga, titik status ---- */
+  --color-ring: light-dark(rgb(43 79 214 / 0.18), rgb(124 147 255 / 0.28));
+  --color-logo: light-dark(#2B4FD6, #7A91E6);
+  --color-on-error: light-dark(#FFFFFF, #000000);
+  --color-knob: light-dark(#FFFFFF, #FAFAFA);
+  --color-text-tertiary: var(--color-icon-secondary);
+  --color-warning-dot: light-dark(#C77700, #FF9F0A);
+  --color-error-dot: light-dark(#D70015, #FF6961);
+
   /* ---- Warna kontrol (diukur dari tema lama; parity Button/Segmented/Badge/Skeleton/ProgressBar) ---- */
   --color-on-error-muted: light-dark(#760005, #f5b4ab);
-  --color-btn-hover: light-dark(#DCDCE1, #3A3A3C);
+  --color-btn-hover: var(--nav-ind);
   --color-wash: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05));
   --color-pressed: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
-  --color-seg-fg: light-dark(#5f5f63, #acacaf);
-  --color-bar-track: light-dark(#D2D2D7, #424245);
+  --color-seg-fg: var(--color-text-secondary);
+  --color-bar-track: var(--color-border-emphasized);
   --color-bar-neutral: light-dark(#67676C, #B9B9B9);
   --color-bar-error: light-dark(#C20010, #F7665C);
-  --color-dot-success: light-dark(#248A3D, #30D158);
+  --color-dot-success: light-dark(#22963E, #30D158);
   --color-skeleton: light-dark(#d4d4d4, #474749);
-  --color-fill-ctl: light-dark(rgba(118, 118, 128, 0.12), rgba(118, 118, 128, 0.24));
+  --color-fill-ctl: var(--color-background-muted);
   /* Badge pustaka lama = isian penuh, bukan tint: pill-* isian, on-pill teks di atasnya */
   --color-pill-neutral: light-dark(#E2E2E2, #303030);
   --color-on-pill-neutral: light-dark(#1B1B1B, #D4D4D4);
@@ -156,45 +165,45 @@
   --color-pill-error: light-dark(#D70015, #FF453A);
   --color-on-pill: light-dark(#FFFFFF, #111112);
   /* Formulir */
-  --color-field-border: light-dark(#D2D2D7, #424245);
-  --color-field-border-error: light-dark(#E9B9B3, #F7665C);
-  --color-field-disabled: light-dark(#F5F5F7, #1C1C1E);
-  --color-error-muted: light-dark(#D700151F, #FF453A29);
+  --color-field-border: light-dark(#8A8A8A, #666666);
+  --color-field-border-error: var(--color-error);
+  --color-field-disabled: var(--color-background-muted);
+  --color-error-muted: var(--color-surface-error);
   /* Data/tampilan: isian Avatar; indikator Tab terpilih = aksen 14% terang, 22% gelap (= --nav-ind) */
-  --color-avatar-fill: light-dark(rgba(118, 118, 128, 0.12), rgba(118, 118, 128, 0.24));
+  --color-avatar-fill: var(--color-background-muted);
   --color-tab-fill: var(--nav-ind);
   /* Overlay: latar toast putih / #2C2C2E (beda dari permukaan #1C1C1E); scrim dialog dan lembar bawah = hitam 50% */
-  --color-raised: light-dark(#FFFFFF, #2C2C2E);
-  --color-scrim: rgb(0 0 0 / 0.5);
+  --color-raised: var(--color-background-surface);
+  --color-scrim: light-dark(rgb(0 0 0 / 0.32), rgb(0 0 0 / 0.64));
 
   /* ---- Tipe (skala t.* di src/styles/ui.ts) ---- */
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", "Segoe UI Variable", Roboto, system-ui, sans-serif;
-  --font-mono: "SF Mono", "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
   --font-weight-body: 400;
-  --font-weight-title: 600;
-  --font-weight-figure: 700;
+  --font-weight-title: 500;
+  --font-weight-figure: 500;
   /* Kontrol pustaka lama: tombol, segmen, label tab, kolom MetadataList, inisial Avatar, opsi terpilih (medium) */
   --font-weight-ctl: 500;
   --text-micro: 11px;
-  --text-micro--line-height: 14px;
+  --text-micro--line-height: 16px;
   --text-caption: 13px;
-  --text-caption--line-height: 18px;
+  --text-caption--line-height: 20px;
   --text-body: 14px;
   --text-body--line-height: 20px;
   --text-body-lg: 15px;
   --text-body-lg--line-height: 22px;
-  --text-title: 17px;
-  --text-title--line-height: 22px;
-  --text-title--letter-spacing: -0.015em;
+  --text-title: 16px;
+  --text-title--line-height: 24px;
+  --text-title--letter-spacing: -0.011em;
   --text-detail: 20px;
-  --text-detail--line-height: 25px;
-  --text-detail--letter-spacing: -0.01em;
-  --text-page: 28px;
-  --text-page--line-height: 34px;
-  --text-page--letter-spacing: -0.02em;
-  --text-value: 28px;
-  --text-value--line-height: 32px;
-  --text-value--letter-spacing: -0.02em;
+  --text-detail--line-height: 28px;
+  --text-detail--letter-spacing: -0.02em;
+  --text-page: 32px;
+  --text-page--line-height: 40px;
+  --text-page--letter-spacing: -0.03em;
+  --text-value: 40px;
+  --text-value--line-height: 44px;
+  --text-value--letter-spacing: -0.03em;
   --text-wall: 40px;
   --text-wall--line-height: 44px;
   --text-wall--letter-spacing: -0.025em;
@@ -202,31 +211,31 @@
   --text-secondary--line-height: 20px;
   /* 12/20: petunjuk dan deskripsi field, label segmen, Badge (pustaka lama supporting) */
   --text-hint: 12px;
-  --text-hint--line-height: 20px;
+  --text-hint--line-height: 16px;
   /* 16/24: teks kontrol di layar sentuh (pustaka lama menaikkannya supaya iOS tidak memperbesar halaman); di luar skala 15/22, ikut paritas */
   --text-touch: 16px;
   --text-touch--line-height: 24px;
 
   /* ---- Radius (docs/ui-radius.md). rounded-full dan rounded-none tetap ada (bukan skala tema) ---- */
   --radius-chip: 4px;
-  --radius-inset: calc(var(--radius-ctl) - 2px);
-  --radius-ctl: 10px;
+  --radius-inset: calc(var(--radius-ctl) - 4px);
+  --radius-ctl: 12px;
   --radius-tile: 12px;
-  --radius-card: 18px;
+  --radius-card: 16px;
   --radius-frame: var(--radius-card);
   --radius-pill: 980px;
-  --radius-check: 8px;
+  --radius-check: 4px;
 
   /* ---- Bayangan ---- */
-  --shadow-1: 0 1px 2px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0)), 0 1px 1px light-dark(rgba(0, 0, 0, 0.02), rgba(0, 0, 0, 0));
-  --shadow-2: 0 4px 16px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.24));
-  --shadow-3: 0 12px 40px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.5));
+  --shadow-1: none;
+  --shadow-2: 0 8px 24px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.5)), 0 1px 2px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.3));
+  --shadow-3: 0 16px 48px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6)), 0 2px 4px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.3));
   --shadow-float: var(--shadow-2);
   --shadow-modal: var(--shadow-3);
-  --shadow-field-focus: inset 0 0 0 2px light-dark(rgba(0, 113, 227, 0.12), rgba(10, 132, 255, 0.24));
+  --shadow-field-focus: 0 0 0 3px var(--color-ring);
 
   /* ---- Gerak ---- */
-  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-out: var(--motion-ease-out);
 
   /* ---- Animasi dan tinggi baris (kunci @keyframes di bawah) ---- */
@@ -269,14 +278,14 @@
     color-scheme: light;
 
     /* Material vibrancy (hanya chrome). Tanpa dukungan backdrop-filter: padat (lihat nm-material). */
-    --material-filter: saturate(180%) blur(24px);
+    --material-filter: none;
     --bar-blur: var(--material-filter);
 
     --dur-standard: 220ms;
     --motion-dur-fast: 120ms;
     --motion-dur-pop: 140ms;
     --motion-dur-swap: 160ms;
-    --motion-dur-glide: 180ms;
+    --motion-dur-glide: 280ms;
     --motion-dur-base: 200ms;
     --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     --motion-stagger: 40ms;
@@ -294,24 +303,30 @@
     /* Talang kiri halaman: h1, kepala daftar, dan isi baris mulai di x yang sama */
     --split-x: 1rem;
 
-    /* Ritme ponsel (SPEC): jarak section 24, jarak kartu 12, padding kartu 16 */
-    --nm-gap-section: 1.5rem;
-    --nm-gap-card: 0.75rem;
-    --nm-pad-card: 1rem;
+    /* Ritme token B: jarak section 40 (24 di < lg), jarak kartu 16, padding kartu 24 (16 di < lg) */
+    --nm-gap-section: 2.5rem;
+    --nm-gap-card: 1rem;
+    --nm-pad-card: 1.5rem;
 
     /* Tinggi kontrol: md 32 (halaman), sm 28 (panel). h-ctl / h-ctl-sm membacanya; layar sentuh naik ke 44 di bawah. */
-    --size-element-sm: 28px;
-    --size-element-md: 32px;
-    --size-element-lg: 36px;
+    --size-element-sm: 32px;
+    --size-element-md: 40px;
+    --size-element-lg: 48px;
+    /* Tinggi maks dialog dan lembar bawah di HP (max-h-(--sheet-max)) */
+    --sheet-max: 85svh;
   }
   .dark { color-scheme: dark; }
+  /* Token B: tanpa gulir samping, nol bergaris di kode, kutipan menggantung */
+  html { overflow-x: clip; }
+  code, kbd, pre, samp { font-feature-settings: "zero"; }
+  blockquote { hanging-punctuation: first; }
 
   @media (min-width: 40rem) {
     :root { --split-x: 2rem; }
   }
-  /* Ponsel/tablet (< lg): judul halaman 24/32, isi 15/22 (14/20 = text-secondary); desktop tidak berubah */
+  /* Ponsel/tablet (< lg), token B: judul 28/36, angka 32/36, padding kartu 16, jarak section 24 */
   @media (width < 64rem) {
-    :root { --text-page: 24px; --text-page--line-height: 32px; --text-body: 15px; --text-body--line-height: 22px; }
+    :root { --text-page: 28px; --text-page--line-height: 36px; --text-value: 32px; --text-value--line-height: 36px; --nm-pad-card: 1rem; --spacing-section: 1.5rem; --nm-gap-section: 1.5rem; }
   }
   /* Margin halaman 12 di bawah 360 px */
   @media (width < 22.5rem) {
@@ -343,27 +358,28 @@
    sendiri. Nilai sama dengan @theme di atas dan primitif; tests/tailwind/globalsCss.test.ts menjaga keduanya tetap serupa. */
 @layer base {
   :root, .dark {
-    --color-background-surface: light-dark(#FFFFFF, #1C1C1E);
-    --color-background-body: light-dark(#F5F5F7, #000000);
-    --color-text-primary: light-dark(#1D1D1F, #F5F5F7);
-    --color-text-secondary: light-dark(#67676C, #A1A1A6);
-    --color-text-disabled: light-dark(#939398, #525255);
-    --color-icon-secondary: light-dark(#86868B, #8E8E93);
+    --color-background-surface: light-dark(#FFFFFF, #0A0A0A);
+    --color-background-body: light-dark(#FFFFFF, #000000);
+    --color-text-primary: light-dark(#0A0A0A, #FAFAFA);
+    --color-text-secondary: light-dark(#5C5C5C, #A3A3A3);
+    --color-text-disabled: light-dark(#A3A3A3, #525252);
+    --color-icon-secondary: light-dark(#737373, #808080);
     --color-data-categorical-blue: #0171e3;
     --color-data-categorical-orange: #eb6e00;
     --color-data-categorical-purple: #6b1efd;
     --color-data-categorical-green: #0b991f;
     --color-data-categorical-teal: #08a3a3;
     --color-data-categorical-red: #f5394f;
-    --hairline: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.1));
-    --material-bg: light-dark(rgba(255, 255, 255, 0.82), rgba(28, 28, 30, 0.82));
+    --hairline: light-dark(#E5E5E5, #262626);
+    --material-bg: var(--color-background-surface);
     --material-solid: var(--color-background-surface);
-    --bar-bg: var(--color-background-surface);
-    --nav-ind: light-dark(color-mix(in srgb, var(--color-accent) 14%, transparent), color-mix(in srgb, var(--color-accent) 22%, transparent));
-    --fill-tertiary: rgba(118, 118, 128, 0.12);
-    --seg-track: var(--fill-tertiary);
-    --seg-thumb: light-dark(rgba(255, 255, 255, 1), rgba(99, 99, 102, 1));
-    --fill-secondary-btn: light-dark(rgba(232, 232, 237, 1), rgba(44, 44, 46, 1));
+    /* Sidebar, topbar dan halaman satu warna latar (layout.html §App shell "Lakukan"); dipisah garis 1 px saja. Gelap = hitam */
+    --bar-bg: var(--color-background-body);
+    --nav-ind: light-dark(#F0F0F0, #1F1F1F);
+    --fill-tertiary: var(--nav-ind);
+    --seg-track: var(--color-background-muted);
+    --seg-thumb: var(--color-ink);
+    --fill-secondary-btn: var(--color-background-muted);
     --split-bg: light-dark(var(--color-surface), var(--color-bg));
     --rule-color: var(--hairline);
     --shadow-sm: var(--shadow-1);
@@ -371,25 +387,25 @@
     --elev-modal: var(--shadow-3);
     --color-bg: var(--color-background-body);
     --color-surface: var(--color-background-surface);
-    --color-surface-2: color-mix(in oklab, var(--color-text-primary) 8%, var(--color-background-surface));
+    --color-surface-2: var(--color-background-muted);
     --color-fg: var(--color-text-primary);
     --color-muted: var(--color-text-secondary);
     --color-subtle: var(--color-text-secondary);
     --color-border-strong: var(--color-icon-secondary);
-    --color-surface-accent: color-mix(in oklab, var(--color-accent) 10%, var(--color-background-surface));
-    --color-surface-success: color-mix(in oklab, var(--color-success) 10%, var(--color-background-surface));
-    --color-surface-warning: color-mix(in oklab, var(--color-warning) 10%, var(--color-background-surface));
-    --color-surface-error: color-mix(in oklab, var(--color-error) 10%, var(--color-background-surface));
-    --color-accent-fill: var(--color-accent);
+    --color-surface-accent: light-dark(rgb(43 79 214 / 0.08), rgb(124 147 255 / 0.12));
+    --color-surface-success: light-dark(#E9F6EC, rgb(48 209 88 / 0.12));
+    --color-surface-warning: light-dark(#FDF4E6, rgb(255 159 10 / 0.12));
+    --color-surface-error: light-dark(#FDEEF0, rgb(255 69 58 / 0.12));
+    --color-accent-fill: var(--color-ink);
     --color-error-fill: var(--color-error);
     --color-success-fill: var(--color-success);
     --color-warning-fill: var(--color-warning);
-    --color-on-fill: var(--color-on-accent);
-    --color-cta: var(--color-accent);
-    --color-cta-hover: color-mix(in oklab, var(--color-accent) 86%, var(--color-text-primary));
-    --color-on-cta: var(--color-on-accent);
-    --color-ink: light-dark(var(--color-text-primary), var(--color-background-surface));
-    --color-on-ink: light-dark(var(--color-background-surface), var(--color-text-primary));
+    --color-on-fill: var(--color-on-ink);
+    --color-cta: var(--color-ink);
+    --color-cta-hover: color-mix(in oklab, var(--color-ink) 90%, var(--color-background-surface));
+    --color-on-cta: var(--color-on-ink);
+    --color-ink: light-dark(#0A0A0A, #FAFAFA);
+    --color-on-ink: light-dark(#FFFFFF, #0A0A0A);
     --color-hairline: var(--hairline);
     --color-chart-1: var(--color-data-categorical-blue);
     --color-chart-2: var(--color-data-categorical-orange);
@@ -423,34 +439,34 @@
     --color-fill-secondary-btn: var(--fill-secondary-btn);
     --color-seg-thumb: var(--seg-thumb);
     --color-nav-ind: var(--nav-ind);
-    --color-accent: light-dark(#0066CC, #0A84FF);
-    --color-accent-muted: light-dark(#0071E31F, #0A84FF33);
+    --color-accent: light-dark(#2B4FD6, #7C93FF);
+    --color-accent-muted: var(--color-ring);
     --color-on-accent: #FFFFFF;
-    --color-success: light-dark(#1F7A35, #30D158);
-    --color-warning: light-dark(#B25000, #FF9F0A);
-    --color-error: light-dark(#D70015, #FF453A);
-    --color-neutral: light-dark(#7676801F, #7676803D);
-    --color-border: light-dark(#00000014, #FFFFFF1A);
+    --color-success: light-dark(#1F7A35, #4CD964);
+    --color-warning: light-dark(#B25000, #FFB340);
+    --color-error: light-dark(#D70015, #FF6961);
+    --color-neutral: var(--color-background-muted);
+    --color-border: light-dark(#E5E5E5, #262626);
     --color-disabled: var(--color-text-disabled);
-    --color-background-muted: light-dark(#F5F5F7, #1C1C1E);
-    --color-border-emphasized: light-dark(#D2D2D7, #424245);
+    --color-background-muted: light-dark(#F5F5F5, #171717);
+    --color-border-emphasized: light-dark(#D4D4D4, #3A3A3A);
     --color-border-warning: light-dark(#eabba3, #df7e47);
-    --shadow-1: 0 1px 2px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0)), 0 1px 1px light-dark(rgba(0, 0, 0, 0.02), rgba(0, 0, 0, 0));
-    --shadow-2: 0 4px 16px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.24));
-    --shadow-3: 0 12px 40px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.5));
+    --shadow-1: none;
+    --shadow-2: 0 8px 24px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.5)), 0 1px 2px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.3));
+    --shadow-3: 0 16px 48px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6)), 0 2px 4px light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.3));
     --shadow-float: var(--shadow-2);
     --shadow-modal: var(--shadow-3);
     --color-on-error-muted: light-dark(#760005, #f5b4ab);
-    --color-btn-hover: light-dark(#DCDCE1, #3A3A3C);
+    --color-btn-hover: var(--nav-ind);
     --color-wash: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05));
     --color-pressed: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
-    --color-seg-fg: light-dark(#5f5f63, #acacaf);
-    --color-bar-track: light-dark(#D2D2D7, #424245);
+    --color-seg-fg: var(--color-text-secondary);
+    --color-bar-track: var(--color-border-emphasized);
     --color-bar-neutral: light-dark(#67676C, #B9B9B9);
     --color-bar-error: light-dark(#C20010, #F7665C);
-    --color-dot-success: light-dark(#248A3D, #30D158);
+    --color-dot-success: light-dark(#22963E, #30D158);
     --color-skeleton: light-dark(#d4d4d4, #474749);
-    --color-fill-ctl: light-dark(rgba(118, 118, 128, 0.12), rgba(118, 118, 128, 0.24));
+    --color-fill-ctl: var(--color-background-muted);
     --color-pill-neutral: light-dark(#E2E2E2, #303030);
     --color-on-pill-neutral: light-dark(#1B1B1B, #D4D4D4);
     --color-pill-info: light-dark(#0074E2, #6D9CFE);
@@ -458,15 +474,22 @@
     --color-pill-warning: light-dark(#B25000, #FF9F0A);
     --color-pill-error: light-dark(#D70015, #FF453A);
     --color-on-pill: light-dark(#FFFFFF, #111112);
-    --color-field-border: light-dark(#D2D2D7, #424245);
-    --color-field-border-error: light-dark(#E9B9B3, #F7665C);
-    --color-field-disabled: light-dark(#F5F5F7, #1C1C1E);
-    --color-error-muted: light-dark(#D700151F, #FF453A29);
-    --color-avatar-fill: light-dark(rgba(118, 118, 128, 0.12), rgba(118, 118, 128, 0.24));
+    --color-field-border: light-dark(#8A8A8A, #666666);
+    --color-field-border-error: var(--color-error);
+    --color-field-disabled: var(--color-background-muted);
+    --color-error-muted: var(--color-surface-error);
+    --color-avatar-fill: var(--color-background-muted);
     --color-tab-fill: var(--nav-ind);
-    --color-raised: light-dark(#FFFFFF, #2C2C2E);
-    --color-scrim: rgb(0 0 0 / 0.5);
-    --shadow-field-focus: inset 0 0 0 2px light-dark(rgba(0, 113, 227, 0.12), rgba(10, 132, 255, 0.24));
+    --color-raised: var(--color-background-surface);
+    --color-scrim: light-dark(rgb(0 0 0 / 0.32), rgb(0 0 0 / 0.64));
+    --shadow-field-focus: 0 0 0 3px var(--color-ring);
+    --color-ring: light-dark(rgb(43 79 214 / 0.18), rgb(124 147 255 / 0.28));
+    --color-logo: light-dark(#2B4FD6, #7A91E6);
+    --color-on-error: light-dark(#FFFFFF, #000000);
+    --color-knob: light-dark(#FFFFFF, #FAFAFA);
+    --color-text-tertiary: var(--color-icon-secondary);
+    --color-warning-dot: light-dark(#C77700, #FF9F0A);
+    --color-error-dot: light-dark(#D70015, #FF6961);
   }
 }
 
@@ -667,8 +690,8 @@
    Nama `type-*` supaya lolos aturan warna tests/tailwind. */
 @utility type-body { font-size: 14px; line-height: 20px; @media (width < 1024px) and (pointer: coarse) { font-size: 16px; line-height: 24px; } }
 @utility type-supporting { font-size: 12px; line-height: 20px; @media (width < 1024px) and (pointer: coarse) { font-size: 14px; line-height: 20px; } }
-/* Judul detail pustaka lama: 20/25, tracking -0.02em (token detail memakai -0.01em; nilai lama menang di aplikasi) */
-@utility type-heading-detail { font-size: 20px; line-height: 25px; letter-spacing: -0.02em; }
+/* Judul detail token B (mockup Alarm "Switch 1 mati", Perangkat "Switch 2"): 24/32 medium, tracking -0.02em; HP 20/28 */
+@utility type-heading-detail { font-size: 24px; line-height: 32px; letter-spacing: -0.02em; @media (max-width: 699.98px) { font-size: 20px; line-height: 28px; } }
 @utility type-large { font-size: 17px; line-height: 24px; @media (width < 1024px) and (pointer: coarse) { font-size: 19px; line-height: 28px; } }
 /* Gulir tanpa batang (daftar tab) */
 @utility no-scrollbar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }

@@ -117,7 +117,7 @@ export function SplitPane({
           <div
             ref={scrollRef}
             onScroll={(e) => { if (!showDetail) saved.current = e.currentTarget.scrollTop }}
-            className="relative lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain"
+            className="relative lg:min-h-0 lg:flex-1 nm-toast-pad lg:overflow-y-auto lg:overscroll-contain"
           >
             {/* Lapisan luncur membentang setinggi daftar (wadah relatif), di bawah baris (z negatif dalam konteks z-0) */}
             <div ref={listRef} className="relative z-0">
@@ -136,7 +136,7 @@ export function SplitPane({
           ref={detailRef}
           tabIndex={-1}
           aria-label={detailLabel}
-          className={cn('relative min-w-0 flex-1 lg:overscroll-contain lg:min-h-0 lg:overflow-y-auto focus:outline-none print:overflow-y-visible print:overflow-x-visible', !showDetail && 'max-lg:hidden print:block')}
+          className={cn('relative min-w-0 flex-1 lg:overscroll-contain lg:min-h-0 nm-toast-pad lg:overflow-y-auto focus:outline-none print:overflow-y-visible print:overflow-x-visible', !showDetail && 'max-lg:hidden print:block')}
         >
           <div className="sticky top-0 z-10 bg-split p-2 rule-b lg:hidden print:hidden">
             <Button label={backLabel} variant="ghost" size="md" icon={<ArrowLeft aria-hidden="true" size={16} />} onClick={onBack} />

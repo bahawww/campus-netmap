@@ -1,21 +1,38 @@
 import type { ReactNode } from 'react'
 import { cn } from './cn'
 
-export type BadgeVariant = 'neutral' | 'info' | 'success' | 'warning' | 'error'
+// Token B: tint lembut untuk status (crit/warn/ok), netral abu, ink = tinta, solid = merah padat (hanya hitungan alarm di ikon).
+// Nama lama tetap sah: error = crit, warning = warn, success = ok, info = tint aksen.
+export type BadgeVariant = 'neutral' | 'crit' | 'warn' | 'ok' | 'ink' | 'solid' | 'info' | 'success' | 'warning' | 'error'
+export type BadgeSize = 'sm' | 'md'
 
-// Isian penuh (bukan tint): netral abu, lainnya warna status dengan teks on-pill.
 const TONE: Record<BadgeVariant, string> = {
-  neutral: 'bg-pill-neutral text-on-pill-neutral',
-  info: 'bg-pill-info text-on-pill',
-  success: 'bg-pill-success text-on-pill',
-  warning: 'bg-pill-warning text-on-pill',
-  error: 'bg-pill-error text-on-pill',
+  neutral: 'bg-background-muted text-muted',
+  crit: 'bg-surface-error text-error',
+  warn: 'bg-surface-warning text-warning',
+  ok: 'bg-surface-success text-success',
+  ink: 'bg-ink text-on-ink',
+  solid: 'bg-error text-on-error',
+  info: 'bg-surface-accent text-accent',
+  success: 'bg-surface-success text-success',
+  warning: 'bg-surface-warning text-warning',
+  error: 'bg-surface-error text-error',
 }
+// Kapsul, lebar minimal = tinggi: sm 16 (teks 11), md 20 (teks 12).
+const SIZE: Record<BadgeSize, string> = { sm: 'h-4 min-w-4 px-1 text-micro', md: 'h-5 min-w-5 px-2 text-hint' }
 
-export function Badge({ label, variant = 'neutral', icon, className }: { label: string; variant?: BadgeVariant; icon?: ReactNode; className?: string }) {
+/** Badge statis (bukan tombol). `hasRing`: cincin 2 px warna latar saat menempel di ikon. */
+export function Badge({ label, variant = 'neutral', size = 'md', icon, hasRing, className }: {
+  label: string
+  variant?: BadgeVariant
+  size?: BadgeSize
+  icon?: ReactNode
+  hasRing?: boolean
+  className?: string
+}) {
   return (
-    <span title={label} className={cn('inline-flex h-5 min-h-5 items-center justify-center gap-1 rounded-pill px-2 text-hint max-lg:coarse:text-secondary font-ctl whitespace-nowrap', TONE[variant], className)}>
-      {icon && <span className="inline-flex size-4 shrink-0 items-center justify-center">{icon}</span>}
+    <span title={label} className={cn('inline-flex items-center justify-center gap-1 rounded-pill font-ctl whitespace-nowrap tabular-nums', SIZE[size], TONE[variant], hasRing && 'ring-2 ring-bg', className)}>
+      {icon && <span className={cn('inline-flex shrink-0 items-center justify-center', size === 'sm' ? 'size-3' : 'size-4')}>{icon}</span>}
       <span className="overflow-hidden" dir="ltr">{label}</span>
     </span>
   )

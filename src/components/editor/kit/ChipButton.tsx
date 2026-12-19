@@ -1,16 +1,17 @@
 import type { MouseEvent } from 'react'
-import type { Icon } from '../../../icons'
+import { Check, type Icon } from '../../../icons'
 import { cn } from '../../../ui/cn'
 
 export interface ChipButtonProps {
   icon?: Icon
   label: string
   disabled?: boolean
-  /** tombol sakelar (alat aktif): aria-pressed + isi aksen */
+  /** tombol sakelar (chip filter, alat aktif): aria-pressed + isi aksen tipis dan centang */
   pressed?: boolean
   onClick: (e: MouseEvent<HTMLButtonElement>) => void
 }
 
+// Chip filter kapsul 28 px (44 di layar sentuh). Terpilih = surface-accent, teks aksen, centang 12 px di kiri; lepas = garis rambut, teks abu.
 export const ChipButton = ({ icon: Ic, label, disabled, pressed, onClick }: ChipButtonProps) => (
   <button
     type="button"
@@ -18,12 +19,12 @@ export const ChipButton = ({ icon: Ic, label, disabled, pressed, onClick }: Chip
     aria-pressed={pressed}
     onClick={onClick}
     className={cn(
-      'flex h-7.5 coarse:h-11 cursor-pointer items-center gap-2 rounded-pill border px-3 whitespace-nowrap text-fg text-caption font-title disabled:cursor-default disabled:opacity-40',
+      'inline-flex h-7 coarse:h-11 shrink-0 cursor-pointer items-center gap-1 rounded-pill border px-3 whitespace-nowrap text-hint font-title disabled:cursor-default disabled:opacity-40',
       'transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-      pressed ? 'border-accent bg-surface-accent enabled:hover:bg-surface' : 'border-border bg-bg enabled:hover:bg-surface',
+      pressed ? 'border-transparent bg-surface-accent text-accent' : 'border-border text-muted enabled:hover:bg-surface-2 enabled:hover:text-fg',
     )}
   >
-    {Ic && <Ic className="w-4 h-4 text-muted" aria-hidden />}
+    {pressed ? <Check className="w-3 h-3 shrink-0" aria-hidden /> : Ic && <Ic className="w-3 h-3 shrink-0" aria-hidden />}
     {label}
   </button>
 )

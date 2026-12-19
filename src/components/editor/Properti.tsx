@@ -2,16 +2,15 @@ import { useEffect } from 'react'
 import { useDataStore } from '../../dataStore'
 import { useRenameFocus } from '../../inspActions'
 import { useAddFloor } from '../../addFloorActions'
-import { Cable, DoorOpen, Router, Server, Waypoints, Wifi, Copy, Trash } from '../../icons'
+import { Cable, DoorOpen, Router, Server, Waypoints, Wifi } from '../../icons'
 import { num } from '../../format'
 import { DEVICE_FORM, DeviceInspector, DoorInspector, LinkInspector } from '../inspectors'
 import { type EditorCtx } from './ctx'
-import { PropSection } from './kit'
 import CablingSection from './CablingSection'
 import ArraySection from './ArraySection'
 import { FloorCopySection } from './FloorCopySection'
 import { Header } from './props/Header'
-import { RegRow } from './props/RegRow'
+import { ActionFoot } from './props/ActionFoot'
 import { FloorProps } from './props/FloorProps'
 import { BuildingModeProps } from './props/BuildingProps'
 import { RoomProps } from './props/RoomProps'
@@ -44,12 +43,12 @@ export default function Properti({ ctx }: { ctx: EditorCtx }) {
   else if (link) content = <>
     <Header icon={Cable} name="Kabel" meta={joinMeta(`${devName(link.a)} ↔ ${devName(link.b)}`, link.kind)} onClose={close} />
     <div className="border-b border-border px-4 py-3"><LinkInspector link={link} /></div>
-    <PropSection title="Aksi"><RegRow id="delete" danger label="Hapus kabel" icon={Trash} /></PropSection>
+    <ActionFoot deleteLabel="Hapus kabel" duplicate={false} />
   </>
   else if (door) content = <>
     <Header icon={DoorOpen} name="Pintu" meta={joinMeta(`${num(door.properties.width, 2)} m`, floorLabel(door))} onClose={close} />
     <div className="border-b border-border px-4 py-3"><DoorInspector door={door} /></div>
-    <PropSection title="Aksi"><RegRow id="delete" danger label="Hapus pintu" icon={Trash} /></PropSection>
+    <ActionFoot deleteLabel="Hapus pintu" duplicate={false} />
   </>
   else if (dev) content = <>
     <Header icon={DEV_ICON[dev.properties.type]} name={dev.properties.name} onName={(v) => useDataStore.getState().updateDevice(dev.properties.id, { name: v })} valid={(v) => v.trim() !== ''} rename nameLabel="Nama perangkat" form={DEVICE_FORM}
@@ -60,10 +59,7 @@ export default function Properti({ ctx }: { ctx: EditorCtx }) {
       <ArraySection ctx={ctx} />
       <FloorCopySection ctx={ctx} />
     </div>
-    <PropSection title="Aksi">
-      <RegRow id="duplicate" icon={Copy} />
-      <RegRow id="delete" danger label="Hapus perangkat" icon={Trash} />
-    </PropSection>
+    <ActionFoot deleteLabel="Hapus perangkat" />
   </>
   else if (room) content = <RoomProps ctx={ctx} />
   else content = <FloorProps ctx={ctx} />

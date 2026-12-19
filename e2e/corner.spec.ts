@@ -12,23 +12,31 @@ for (const path of PAGES) {
   })
 }
 
-// Mode gelap: isi halaman (daftar dan dasbor) beda warna dari chrome, jadi batas chrome-konten terbaca. Twin dikecualikan:
-// bilah alatnya sengaja berwarna chrome (menyatu dengan bilah atas).
+// Mode gelap (mockup list-dark-1440, ringkasan-dark-1440): chrome dan latar halaman sama hitam; batas konten dibaca dari kartu
+// yang berlatar surface (beda dari chrome). Twin dikecualikan: peta mengisi seluruh area.
 for (const path of ['/perangkat', '/']) {
-  test(`isi beda dari chrome di mode gelap: ${path}`, async ({ page }) => {
+  test(`mode gelap: latar halaman sama dengan chrome, kartu beda: ${path}`, async ({ page }) => {
     test.skip(test.info().project.name !== 'desktop', 'di bawah lg tidak ada sidebar')
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.goto(path)
     await page.waitForLoadState('networkidle')
-    const { corner, bar } = await page.evaluate(() => {
-      const main = document.querySelector('[role=main]')!.getBoundingClientRect()
+    const { corner, bar, card } = await page.evaluate(() => {
+      const mainEl = document.querySelector('[role=main]')!
+      const main = mainEl.getBoundingClientRect()
       const paint = (el: Element | null): string => {
         for (; el; el = el.parentElement) { const c = getComputedStyle(el).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return c }
         return ''
       }
-      return { corner: paint(document.elementFromPoint(main.left + 24, main.top + 4)), bar: getComputedStyle(document.querySelector('[data-app-shell]')!).backgroundColor }
+      const bar = getComputedStyle(document.querySelector('[data-app-shell]')!).backgroundColor
+      let card = ''
+      for (const el of Array.from(mainEl.querySelectorAll('*')).slice(0, 600)) {
+        const c = getComputedStyle(el).backgroundColor
+        const r = el.getBoundingClientRect()
+        if (r.width > 200 && r.height > 80 && c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent' && c !== bar) { card = c; break }
+      }
+      return { corner: paint(document.elementFromPoint(main.left + 4, main.top + 4)), bar, card }
     })
-    expect(corner).not.toBe('')
-    expect(corner).not.toBe(bar)
+    expect(corner).toBe(bar)
+    expect(card).not.toBe('')
   })
 }

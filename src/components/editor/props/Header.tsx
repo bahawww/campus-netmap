@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { X, type Icon } from '../../../icons'
 
-// Kepala Properti: ikon jenis + nama yang bisa langsung diketik + ringkasan kecil + lepas pilihan
+// Kepala Properti: ubin ikon 40 (tint aksen) + nama yang bisa langsung diketik (16/500) + ringkasan 12 abu + lepas pilihan
 export function Header({ icon: Ic, name, nameLabel = 'Nama', placeholder, onName, rename, meta, onClose, form, extra, valid }: {
   icon: Icon
   name: string
@@ -25,8 +25,8 @@ export function Header({ icon: Ic, name, nameLabel = 'Nama', placeholder, onName
   if (name !== seen) { setSeen(name); setTxt(name) } // nilai berubah dari luar (undo, kolaborator): ikuti
   const bad = valid ? !valid(txt) : false
   return (
-    <header className="flex items-start gap-2 border-b border-border px-4 py-3">
-      <Ic aria-hidden className="w-4 h-4 shrink-0 mt-2 text-accent" />
+    <header className="flex items-start gap-3 border-b border-border px-4 pt-4 pb-3">
+      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-inset bg-surface-accent text-accent"><Ic className="w-5 h-5 shrink-0" /></span>
       <div className="min-w-0 flex-1">
         {onName ? (
           <input
@@ -39,14 +39,14 @@ export function Header({ icon: Ic, name, nameLabel = 'Nama', placeholder, onName
             aria-invalid={bad || undefined}
             onChange={(e) => { setTxt(e.target.value); if (!valid || valid(e.target.value)) onName(e.target.value) }}
             style={{ width: 'calc(100% + 0.5rem)' }}
-            className="-mx-1 h-7.5 coarse:h-11 rounded-pill border border-transparent bg-transparent px-1 text-fg font-title text-body transition-colors duration-fast motion-reduce:transition-none hover:border-border focus:border-accent focus:bg-bg focus-visible:outline-2 focus-visible:outline-accent aria-invalid:border-error"
+            className="-mx-1 h-7 coarse:h-11 rounded-inset border border-transparent bg-transparent px-1 text-fg font-title text-title transition-colors duration-fast motion-reduce:transition-none hover:border-border-emphasized focus:border-accent focus:bg-surface focus:shadow-field-focus focus:outline-none aria-invalid:border-error"
           />
-        ) : <h2 className="truncate py-1 text-fg font-title text-body" title={name}>{name}</h2>}
-        {meta && <p className="text-caption text-pretty wrap-break-word text-muted tabular-nums">{meta}</p>}
+        ) : <h2 className="truncate text-fg font-title text-title" title={name}>{name}</h2>}
+        {meta && <p className="text-hint text-pretty wrap-break-word text-muted tabular-nums slashed-zero">{meta}</p>}
         {extra}
       </div>
       {onClose && (
-        <button type="button" aria-label="Lepas pilihan" title="Lepas pilihan (Esc)" onClick={onClose} className="grid h-7.5 w-7.5 coarse:h-11 coarse:w-11 shrink-0 cursor-pointer place-items-center rounded-pill text-muted hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent">
+        <button type="button" aria-label="Lepas pilihan" title="Lepas pilihan (Esc)" onClick={onClose} className="grid h-8 w-8 coarse:h-11 coarse:w-11 shrink-0 cursor-pointer place-items-center rounded-pill text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
           <X aria-hidden className="w-4 h-4" />
         </button>
       )}

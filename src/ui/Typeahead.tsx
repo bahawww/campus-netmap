@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { cn } from './cn'
-import { FIELD_SKIN, Field, StatusIcon, fieldBorder, type FieldStatus } from './formField'
-import { FOCUS, HEIGHT, type ControlSize } from './control'
+import { CLEAR_BTN, FIELD_INPUT, FIELD_SKIN, Field, describedBy, fieldSize, fieldState, type FieldStatus } from './formField'
+import { FOCUS, type ControlSize } from './control'
 import { Popup } from './popup'
+import { MENU_ROW } from './Popover'
 import { X } from '../icons'
 
 // Tipe sama dengan Typeahead pustaka lama (CommandPalette mengimpornya).
@@ -84,10 +85,12 @@ export function Typeahead<T extends SearchableItem>({ label, size = 'md', search
   const text = query ?? value?.label ?? ''
   const showEmpty = open && loaded && items.length === 0 && (query ?? '').length >= minQueryLength
   const errId = `${id}-err`
+  const descId = `${id}-hint`
+  const s = fieldSize(size, { icon: !!startIcon, pr: hasClear && 'pr-2' })
   return (
-    <Field size={size} label={label} htmlFor={`${id}-input`} isLabelHidden={isLabelHidden} isRequired={isRequired} description={description} status={status} errId={errId} width={width} className={className}>
-      <div ref={anchor} className={cn(FIELD_SKIN, HEIGHT[size], 'bg-surface', fieldBorder(!!status), isDisabled && 'opacity-50')}>
-        {startIcon && <span aria-hidden="true" className="flex shrink-0 text-muted">{startIcon}</span>}
+    <Field label={label} htmlFor={`${id}-input`} isLabelHidden={isLabelHidden} isRequired={isRequired} description={description} descId={descId} status={status} errId={errId} width={width} className={className}>
+      <div ref={anchor} className={cn(FIELD_SKIN, s.h, s.pad, s.text, fieldState({ error: !!status, disabled: isDisabled, within: true }))}>
+        {startIcon && <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center text-text-tertiary">{startIcon}</span>}
         <input
           id={`${id}-input`}
           role="combobox"
@@ -97,7 +100,7 @@ export function Typeahead<T extends SearchableItem>({ label, size = 'md', search
           aria-activedescendant={open && items[active] ? `${list}-${active}` : undefined}
           aria-required={isRequired || undefined}
           aria-invalid={status ? true : undefined}
-          aria-describedby={status ? errId : undefined}
+          aria-describedby={describedBy(description !== undefined && descId, !!status && errId)}
           autoComplete="off"
           autoFocus={hasAutoFocus}
           disabled={isDisabled}
@@ -111,22 +114,21 @@ export function Typeahead<T extends SearchableItem>({ label, size = 'md', search
             else if (e.key === 'Enter' && open && items[active]) { e.preventDefault(); pick(items[active]) }
             else if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpenBoth(false) }
           }}
-          className="h-5 coarse:h-full min-w-0 flex-1 bg-transparent text-secondary text-fg outline-none placeholder:text-subtle disabled:cursor-not-allowed coarse:text-touch"
+          className={FIELD_INPUT}
         />
         {hasClear && text && !isDisabled && (
-          <button type="button" aria-label={`Hapus ${label}`} onClick={() => { setQuery(null); onChange(null); onChangeQuery?.('') }} className={cn('flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-pill text-border-strong hover:bg-fill-tertiary', FOCUS)}>
+          <button type="button" aria-label={`Hapus ${label}`} onClick={() => { setQuery(null); onChange(null); onChangeQuery?.('') }} className={cn(CLEAR_BTN, FOCUS)}>
             <X aria-hidden="true" className="size-4 shrink-0" />
           </button>
         )}
-        {status && <StatusIcon />}
       </div>
       {open && (items.length > 0 || showEmpty) && (
         <Popup anchor={anchor} onDismiss={() => setOpenBoth(false)}>
-          <div id={list} role="listbox" aria-label={label} className="max-h-72 overflow-y-auto p-1">
-            {items.length === 0 && <div role="status" className="px-2 py-3 text-center text-secondary text-muted">{emptySearchText ?? 'Hasil tidak ditemukan'}</div>}
+          <div id={list} role="listbox" aria-label={label} className="max-h-72 overflow-y-auto">
+            {items.length === 0 && <div role="status" className="px-3 py-4 text-center text-caption text-muted">{emptySearchText ?? 'Hasil tidak ditemukan'}</div>}
             {items.map((it, i) => (
-              <div key={it.id} id={`${list}-${i}`} role="option" aria-selected={value?.id === it.id} onPointerMove={() => setActive(i)} onPointerDown={(e) => e.preventDefault()} onClick={() => pick(it)}
-                className={cn('flex w-full cursor-pointer items-center gap-2 rounded-ctl px-2 text-secondary select-none coarse:text-touch', size === 'md' ? 'h-9 coarse:h-10' : 'h-7 coarse:h-8', i === active && 'bg-fill-tertiary')}>
+              <div key={it.id} id={`${list}-${i}`} role="option" aria-selected={value?.id === it.id} data-highlighted={i === active ? '' : undefined} onPointerMove={() => setActive(i)} onPointerDown={(e) => e.preventDefault()} onClick={() => pick(it)}
+                className={cn(MENU_ROW, value?.id === it.id && 'font-title')}>
                 {renderItem ? renderItem(it) : it.label}
               </div>
             ))}

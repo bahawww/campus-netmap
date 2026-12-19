@@ -49,9 +49,10 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     const np = readFileSync(new URL('../src/screens/NetworkPressure.tsx', import.meta.url), 'utf8')
     expect(np).toContain("useQueryState<Range>('rentang', '24h'")
     expect(src).not.toContain("import('../report')")
-    // Ringkasan v3: peta mini + panel "Perlu perhatian" (tanpa KPI hero), kartu Card src/ui
-    expect(src).toContain('<Panel')
-    expect(src).toContain('Perlu perhatian')
+    // Ringkasan redesign 18 Des: banner gangguan, pita KPI, peta mini + kartu "Perlu tindakan" (DashCard = Card src/ui berkepala)
+    expect(src).toContain('<DashCard')
+    expect(src).toContain('<KpiTiles')
+    expect(src).toContain('Perlu tindakan')
     expect(src).not.toContain('variant="hero"')
     expect(src).not.toContain('<StatStrip')
     // L2: error per kartu lewat DataState (F4), tidak ada lagi ErrorState di level halaman
@@ -61,14 +62,15 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
   })
 
   it('Devices menyertakan filter Server dan menyinkronkan semua filter faset ke URL via useQueryState', () => {
-    const src = byName['src/screens/Devices.tsx']
+    // Label dan nilai jenis ada di model halaman (devicesModel.ts), dipakai Devices.tsx
+    const src = byName['src/screens/Devices.tsx'] + readFileSync(new URL('../src/screens/devicesModel.ts', import.meta.url), 'utf8')
     expect(src).toContain("server: 'Server'")
     expect(src).toContain("'router', 'switch', 'ap', 'server'")
     for (const key of ["'status'", "'jenis'", "'gedung'", "'port'", "'q'"]) {
       expect(src).toContain(`useQueryState`)
       expect(src).toContain(key)
     }
-    for (const sym of ['DeviceStatus', 'DeviceIcon', 'TextInput', 'FacetList', 'EmptyState', 'Notice']) {
+    for (const sym of ['DeviceStatus', 'TypeTile', 'TextInput', 'FacetList', 'EmptyState', 'Notice']) {
       expect(src).toContain(sym)
     }
     // Aturan pemilik: filter ponsel menyatu di halaman, tanpa lembar modal ber-scrim
@@ -76,8 +78,9 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
   })
 
   it('Devices dan Alarm berupa panel terbelah: /perangkat/:id dan /alarm/:id membuka halaman yang sama dengan item terpilih', () => {
+    // Perangkat: tabel listbox dengan panel detail kanan (desain ulang), tidak lagi SplitPane; navigasi keyboard tetap useSplitNav
     const src = byName['src/screens/Devices.tsx']
-    for (const sym of ['<SplitPane', '<SplitOption', 'useSplitNav', 'ListSkeleton', 'role="listbox"', "bleed=\"split\"", 'devicePath(']) {
+    for (const sym of ["role: 'option'", "'aria-selected'", 'useSplitNav', 'ListSkeleton', 'role="listbox"', "bleed=\"split\"", 'devicePath(']) {
       expect(src).toContain(sym)
     }
     // Rute App Router: satu segmen detail opsional, halaman dipasang di layout segmen (tidak remount saat id berganti)
@@ -131,7 +134,8 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
       const src = readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8')
       // Ringkasan dan Pemantauan memakai ubin KPI dasbor (KpiTiles), bukan StatStrip; tanpa sparkline (spark)
       if (f === 'Overview') expect(src, f).not.toContain('<StatStrip')
-      else expect(src, f).not.toMatch(/\bspark\s*:|<Sparkline/)
+      // Pemantauan (mockup hi-fi 18 Des): pita KPI 5 angka dengan sparkline lewat KpiBand, bukan StatStrip
+      else expect(src, f).toContain('<KpiBand')
       expect(src, f).not.toContain('variant="plain"')
     }
     const panel = readFileSync(new URL('../src/components/Panel.tsx', import.meta.url), 'utf8')
@@ -141,7 +145,7 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
   it('kartu di halaman showcase memakai Panel (Card berjudul) atau Card src/ui tanpa variant plain', () => {
     for (const f of ['MapPanel', 'Alarms', 'AlarmSplit', 'DeviceDetail', 'Laporan']) {
       const src = readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8')
-      const panels = src.match(/<Panel(?=[\s>])/g) ?? []
+      const panels = src.match(/<(?:Panel|DashCard)(?=[\s>])/g) ?? []
       const cards = src.match(/<Card(?=[\s>])[^>]*/g) ?? []
       expect(panels.length + cards.length, f).toBeGreaterThan(0)
       // Card src/ui tidak punya varian plain: transparent = kartu polos tanpa latar (Laporan, Access)
@@ -168,6 +172,9 @@ describe('M6 — perangkat dan rak memakai primitif src/ui', () => {
   it('ID dan IP tetap mono; angka tanggal/KPI tidak lagi memakai font-mono', () => {
     expect(files['RackElevation.tsx']).not.toContain('font-mono text-micro tabular-nums')
     expect(files['RackElevation.tsx']).not.toMatch(/font-mono text-micro leading-none/)
-    expect(files['Devices.tsx']).toContain('<span className="font-mono whitespace-nowrap">{d.ip')
+    // Desain ulang: IP di tabel memakai Inter dengan angka tabular dan nol bergaris, bukan mono
+    expect(files['Devices.tsx']).toContain("{d.ip || 'tanpa IP'}")
+    expect(files['Devices.tsx']).toContain("'tabular-nums slashed-zero'")
+    expect(files['Devices.tsx']).not.toContain('font-mono')
   })
 })

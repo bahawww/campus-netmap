@@ -2,14 +2,38 @@ import { createContext, useContext, useState, type KeyboardEvent, type ReactNode
 import { cn } from './cn'
 import { FOCUS } from './control'
 
-// TabList/Tab: tab kapsul, indikator aksen memudar per tab, aktivasi manual (panah/Home/End hanya menggeser fokus, Enter/Spasi memilih),
+// TabList/Tab token B, tiga rupa dari mockup:
+// - pill (bawaan, tab detail perangkat): kapsul 32 tanpa garis, padding 12, teks 14/20 sekunder; terpilih = isi nav (memudar), teks utama medium.
+// - contained (tab Akses): wadah abu kapsul p-4 tinggi 40; terpilih = isi permukaan + garis tegas 1 px (segmen tenang forms.html §seg.quiet).
+// - underline (panel notifikasi): teks 13/20, garis bawah tinta 2 px di tab terpilih, jarak antar tab 20.
+// Hitungan (`count`) 400 tersier. Aktivasi manual (panah/Home/End hanya menggeser fokus, Enter/Spasi memilih),
 // tabindex bergulir mengikuti fokus (tab terpilih saat fokus di luar daftar).
-type Ctx = { value: string; onChange: (v: string) => void; focused: string | null }
+export type TabListVariant = 'pill' | 'contained' | 'underline'
+type Ctx = { value: string; onChange: (v: string) => void; focused: string | null; variant: TabListVariant }
 const TabCtx = createContext<Ctx | null>(null)
 
-export function TabList({ value, onChange, role = 'tablist', 'aria-label': ariaLabel, className, children }: {
+const LIST: Record<TabListVariant, string> = {
+  pill: '-m-1 gap-1 p-1',
+  contained: 'h-10 gap-0 rounded-pill bg-background-muted p-1 coarse:h-13',
+  underline: 'gap-5',
+}
+const TAB: Record<TabListVariant, string> = {
+  pill: 'h-8 rounded-pill px-3 text-body coarse:h-11',
+  contained: 'h-8 rounded-pill px-4 text-body coarse:h-11',
+  underline: 'h-10 px-0 text-caption coarse:h-11',
+}
+// Isi terpilih (lapisan di belakang label, memudar): pill = nav, contained = permukaan bergaris, underline = garis bawah tinta 2 px.
+const FILL: Record<TabListVariant, string> = {
+  pill: 'inset-0 rounded-pill bg-tab-fill',
+  contained: 'inset-0 rounded-pill bg-surface ring-1 ring-inset ring-border-emphasized',
+  underline: 'inset-x-0 bottom-0 h-0.5 rounded-pill bg-ink',
+}
+
+export function TabList({ value, onChange, variant = 'pill', role = 'tablist', 'aria-label': ariaLabel, className, children }: {
   value: string
   onChange: (value: string) => void
+  /** Rupa daftar tab; bawaan pill. */
+  variant?: TabListVariant
   role?: 'tablist'
   'aria-label'?: string
   className?: string
@@ -27,12 +51,13 @@ export function TabList({ value, onChange, role = 'tablist', 'aria-label': ariaL
   }
   const [focused, setFocused] = useState<string | null>(null)
   return (
-    <TabCtx.Provider value={{ value, onChange, focused }}>
-      <div className={cn('relative flex items-stretch gap-0.5', className)}>
+    <TabCtx.Provider value={{ value, onChange, focused, variant }}>
+      <div className={cn('relative flex items-center', variant === 'contained' && 'max-w-full', className)}>
         <div role={role} aria-label={ariaLabel} onKeyDown={onKeyDown}
+          data-variant={variant}
           onFocus={(e) => setFocused((e.target as HTMLElement).closest('button')?.dataset.tabValue ?? null)}
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(null) }}
-          className="-mb-px flex items-stretch gap-0.5 overflow-x-auto pb-px no-scrollbar">
+          className={cn('flex items-center overflow-x-auto no-scrollbar', LIST[variant], variant === 'contained' && 'w-full')}>
           {children}
         </div>
       </div>
@@ -40,16 +65,22 @@ export function TabList({ value, onChange, role = 'tablist', 'aria-label': ariaL
   )
 }
 
-export function Tab({ value, label, endContent, panelId, className }: {
+export function Tab({ value, label, endContent, count, icon, panelId, className }: {
   value: string
   label: string
+  /** Isi kanan bebas (mis. Badge). Untuk angka biasa pakai `count`. */
   endContent?: ReactNode
+  /** Hitungan 400 tersier di kanan label (mockup "Pengguna 7", "Port 26"). */
+  count?: number | string
+  /** Ikon 16 di kiri label. */
+  icon?: ReactNode
   panelId?: string
   className?: string
 }) {
   const c = useContext(TabCtx)
   if (!c) throw new Error('Tab harus berada di dalam TabList')
   const selected = c.value === value
+  const v = c.variant
   return (
     <button
       type="button"
@@ -61,20 +92,23 @@ export function Tab({ value, label, endContent, panelId, className }: {
       data-selected={selected ? '' : undefined}
       onClick={() => c.onChange(value)}
       className={cn(
-        'relative isolate flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-pill bg-transparent type-body whitespace-nowrap select-none coarse:min-h-11',
-        'font-ctl text-muted transition-colors motion-reduce:transition-none data-selected:font-title data-selected:text-cta',
-        'px-tab',
+        'relative isolate flex shrink-0 cursor-pointer items-center justify-center gap-2 bg-transparent whitespace-nowrap select-none',
+        'font-body text-muted transition-colors hover:text-fg motion-reduce:transition-none data-selected:font-title data-selected:text-fg',
+        TAB[v],
+        v === 'underline' ? 'rounded-chip' : 'rounded-pill',
         FOCUS,
         className,
       )}
     >
-      <span aria-hidden="true" className={cn('pointer-events-none absolute inset-x-0 inset-y-1 -z-10 rounded-pill bg-tab-fill opacity-0 transition-opacity motion-reduce:transition-none', selected && 'opacity-100')} />
+      <span aria-hidden="true" className={cn('pointer-events-none absolute -z-10 opacity-0 transition-opacity motion-reduce:transition-none', FILL[v], selected && 'opacity-100')} />
+      {icon && <span aria-hidden="true" className="inline-flex size-4 shrink-0 items-center justify-center">{icon}</span>}
       {/* Label kembar tak terlihat bercetak tebal: lebar tab tidak berubah saat dipilih */}
       <span className="grid text-center">
         <span className="col-start-1 row-start-1">{label}</span>
         <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-title">{label}</span>
       </span>
-      {endContent && <span className="flex items-center">{endContent}</span>}
+      {count !== undefined && <span className="font-body text-text-tertiary tabular-nums slashed-zero">{count}</span>}
+      {endContent && <span className="flex items-center font-body text-text-tertiary tabular-nums slashed-zero">{endContent}</span>}
     </button>
   )
 }

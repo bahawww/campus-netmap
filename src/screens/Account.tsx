@@ -1,23 +1,25 @@
-// Akun saya (gaya Settings: kelompok kartu berbaris): profil, izin peran, ganti kata sandi (WebMCP change_password), dan keluar. Keluar juga ada di menu avatar topbar.
+// Akun saya (mockup Profil, token B). Desktop: kepala identitas (avatar 64 tinta, nama 32/40, @username + tag peran), kartu Keamanan
+// (kata sandi, token agen, sesi + Keluar), Profil (nama, username, izin peran), Tampilan (tema), catatan kaki. Ponsel: judul kecil di
+// atas kotak baris (label 13 di atas nilai, chevron di kanan), Tema selebar penuh, lalu tombol Keluar dari perangkat ini.
+// Ganti kata sandi: dialog 480 di desktop, halaman penuh dengan tombol kembali di ponsel. Saat tertutup form tetap terpasang tersembunyi
+// (tool WebMCP change_password).
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Badge, Button, FormLayout, SegmentedControl, SegmentedControlItem, Skeleton } from '../ui'
-import { Check, ChevronRight, Lock, LogOut, Minus, Monitor, Moon, Sun } from '../icons'
+import { createPortal } from 'react-dom'
+import { BottomSheet, Button, Dialog, FormLayout, Heading, IconButton, Notice, SegmentedControl, SegmentedControlItem, Skeleton, initials } from '../ui'
+import { AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Lock, LogOut, Minus, Monitor, Moon, ShieldCheck, Sun, UserRound, X } from '../icons'
 import { useMe } from '../collab'
 import { authed } from '../live'
 import Shell from '../shell/Shell'
-import { PageHeader } from '../components/PageHeader'
-import { Notice } from '../components/Notice'
 import { usePhone } from '../shell/phone'
 import { useTheme, type ThemeMode } from '../theme'
 import { toast, useToastStore } from '../toast'
 import { AgentTokens } from '../account/AgentTokens'
-import { Avatar } from '../account/Avatar'
 import { PasswordInput } from '../account/PasswordInput'
 import { PERMS, ROLE } from '../account/roles'
 import { firstInvalid, PW_MIN, pwErrors } from '../account/validate'
 import { webmcpFormProps } from '../webmcp'
-import { onLinkClick } from '../router'
 import { cn } from '../ui/cn'
+import { CAMPUS } from '../labels'
 
 type PwDraft = { old: string; pass: string; confirm: string }
 type PwErr = { old?: string; pass?: string; confirm?: string; form?: string }
@@ -27,21 +29,21 @@ const errFor = (m: string): PwErr => (m.includes('sekarang') ? { old: m } : m.in
 
 export default function Account() {
   const { name, username, role } = useMe()
-  const [open, setOpen] = useState(false) // dialog ganti sandi
-  const [draft, setDraft] = useState<PwDraft | null>(null) // isian yang dikembalikan saat gagal; dikosongkan setelah sukses
+  const [open, setOpen] = useState(false) // dialog (desktop) / halaman (ponsel) ganti sandi
+  const [draft, setDraft] = useState<PwDraft | null>(null) // isian yang dipasang lagi saat gagal; dikosongkan setelah sukses
   const [errs, setErrs] = useState<PwErr>({})
   const [pw, setPw] = useState<PwDraft>({ old: '', pass: '', confirm: '' }) // isian terkini, hanya untuk mengaktifkan tombol
   const pwValid = !firstInvalid(pwErrors(pw), ['old', 'pass', 'confirm'])
   const [failCount, setFailCount] = useState(0)
-  const [sending, setSending] = useState(false) // request sandi masih jalan: baris diberi garis putus
+  const [sending, setSending] = useState(false) // request sandi masih jalan: pemicu diberi garis putus
   const formRef = useRef<HTMLFormElement>(null)
-  const [formKey, setFormKey] = useState(0) // form selalu terpasang (tool WebMCP change_password); kunci baru = isian bersih
-  const gantiRef = useRef<HTMLSpanElement>(null)
+  const [formKey, setFormKey] = useState(0) // kunci baru = isian bersih
+  const gantiRef = useRef<HTMLDivElement>(null)
   const toggle = (next: boolean) => {
     setOpen(next)
     if (!next) { setPw({ old: '', pass: '', confirm: '' }); setErrs({}); setDraft(null); setFormKey((k) => k + 1) }
   }
-  // Form di tempat (bukan dialog): buka = fokus ke sandi lama, tutup = fokus kembali ke tombol yang membukanya
+  // Buka = fokus ke sandi lama, tutup = fokus kembali ke pemicu
   const focusOld = () => requestAnimationFrame(() => (formRef.current?.elements.namedItem('old') as HTMLInputElement | null)?.focus())
   const openForm = () => { setOpen(true); focusOld() }
   const closeForm = () => { toggle(false); requestAnimationFrame(() => gantiRef.current?.querySelector('button')?.focus()) }
@@ -87,8 +89,11 @@ export default function Account() {
     if (first) {
       const focus = () => (formRef.current?.elements.namedItem(first) as HTMLInputElement | null)?.focus()
       if (open) return focus()
+      // Tool WebMCP mengisi form tersembunyi: buka dialog dengan isian yang sama supaya galatnya terlihat
       setPw(d)
-      setOpen(true) // tool WebMCP bisa mengisi saat form tertutup: buka supaya galatnya terlihat
+      setDraft(d)
+      setFormKey((k) => k + 1)
+      setOpen(true)
       return void requestAnimationFrame(focus)
     }
     start(d)
@@ -105,115 +110,207 @@ export default function Account() {
   const phone = usePhone()
   const allowed = PERMS.filter((p) => !!role && p.roles.includes(role)).length
   const [permsOpen, setPermsOpen] = useState(false)
+  const [tokensOpen, setTokensOpen] = useState(false) // ponsel: lembar Token akses agen
   const theme = useTheme((s) => s.mode)
   const setTheme = useTheme((s) => s.setMode)
   const hint = pw.pass && pw.pass.length < PW_MIN ? `Minimal ${PW_MIN} karakter. Sekarang ${pw.pass.length} karakter.` : undefined
+  const browser = thisBrowser()
+  const other = role === 'admin' ? ' lain' : '' // admin menghubungi admin lain; peran lain menghubungi admin
+  const roleValue = role ? `${ROLE[role].label}, ${allowed} dari ${PERMS.length} izin` : '…'
+
+  // Form ganti sandi: satu isi untuk tiga wadah (tersembunyi, dialog, halaman ponsel). Kaki berbeda per wadah.
+  const pwForm = (foot: ReactNode, body = 'flex flex-col gap-5') => (
+    <form key={formKey} ref={formRef} onSubmit={changePassword} className="flex min-h-0 flex-col" {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}>
+      <div className={body}>
+        <WarnCallout>Setelah diganti, semua sesi akun ini keluar, termasuk perangkat ini. Kamu masuk lagi dengan kata sandi baru.</WarnCallout>
+        <FormLayout className="gap-5">
+          <PasswordInput size="md" label="Kata sandi sekarang" name="old" autoComplete="current-password" defaultValue={draft?.old} error={errs.old} onValue={(v) => setPw((p) => ({ ...p, old: v }))} />
+          <PasswordInput size="md" label="Kata sandi baru" name="pass" autoComplete="new-password" defaultValue={draft?.pass} error={errs.pass ?? hint} onValue={(v) => setPw((p) => ({ ...p, pass: v }))} />
+          <PasswordInput size="md" label="Ulangi kata sandi baru" name="confirm" placeholder="Ketik sekali lagi" description="Harus sama dengan kata sandi baru." autoComplete="new-password" defaultValue={draft?.confirm} error={errs.confirm} onValue={(v) => setPw((p) => ({ ...p, confirm: v }))} />
+        </FormLayout>
+        {errs.form && <Notice status="error" title={errs.form} />}
+      </div>
+      {foot}
+    </form>
+  )
+  // Aktif hanya bila ketiga isian valid (H25); ponsel: tombol besar 48 selebar penuh
+  const submit = <Button type="submit" size={phone ? 'lg' : 'md'} variant="primary" label="Ganti kata sandi" width={phone ? '100%' : undefined} isDisabled={!pwValid} />
+  const pwPanel = !open
+    ? <div hidden>{pwForm(submit)}</div>
+    : phone
+      ? createPortal(
+        // Halaman penuh di atas isi dan bilah atas (bilah bawah tetap terlihat di atasnya, z 7)
+        <div role="dialog" aria-label="Ganti kata sandi" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeForm() } }} style={{ paddingTop: 'env(safe-area-inset-top)' }} className="fixed inset-0 z-6 flex flex-col bg-bg">
+          <div className="flex h-13 shrink-0 items-center gap-1 border-b border-hairline px-2">
+            <IconButton size="md" variant="ghost" label="Kembali" icon={<ArrowLeft aria-hidden="true" size={20} className="shrink-0" />} onClick={closeForm} />
+            <h2 className="m-0 text-body font-title text-fg">Ganti kata sandi</h2>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-24">{pwForm(<div className="pt-6">{submit}</div>)}</div>
+        </div>,
+        document.body,
+      )
+      : (
+        <Dialog label="Ganti kata sandi" isOpen onOpenChange={(v) => { if (!v) closeForm() }}>
+          <div className="flex items-start gap-4 px-6 pt-6">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <h2 className="m-0 text-detail font-title text-fg">Ganti kata sandi</h2>
+              <p className="m-0 text-caption text-muted">Akun <span className="tabular-nums slashed-zero">@{username}</span></p>
+            </div>
+            <IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={closeForm} />
+          </div>
+          {pwForm(
+            <div className="flex items-center justify-end gap-2 border-t border-hairline px-6 py-4">
+              <Button size="md" variant="secondary" label="Batal" onClick={closeForm} />
+              {submit}
+            </div>,
+            'flex flex-col gap-5 p-6',
+          )}
+        </Dialog>
+      )
+
+  const logout = <Button href="/logout" size={phone ? 'lg' : 'sm'} variant="secondary" label={phone ? 'Keluar dari perangkat ini' : 'Keluar'} width={phone ? '100%' : undefined} icon={<LogOut aria-hidden="true" size={phone ? 16 : 14} className="shrink-0" />} />
+  const lock = <Lock aria-hidden="true" size={phone ? 16 : 14} className="shrink-0" />
+  const perms = permsOpen && (
+    <ul id="izin-peran" className={cn('m-0 grid list-none p-0', phone ? 'grid-cols-1 gap-2 px-4 pb-4' : 'grid-cols-2 gap-x-6 gap-y-2 pb-1')}>
+      {PERMS.map((p) => {
+        const ok = !!role && p.roles.includes(role)
+        return (
+          <li key={p.label} className={cn('flex items-start gap-2 text-caption', ok ? 'text-fg' : 'text-subtle')}>
+            {/* Kotak setinggi satu baris teks (20 px) supaya ikon sejajar baris pertama label yang membungkus */}
+            <span className="flex h-5 shrink-0 items-center">{ok ? <Check aria-hidden="true" size={16} className="shrink-0 text-status-normal" /> : <Minus aria-hidden="true" size={16} className="shrink-0" />}</span>
+            {p.label}
+            <span className="sr-only">{ok ? '(diizinkan)' : '(tidak diizinkan)'}</span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+  const permsToggle = { 'aria-expanded': permsOpen, 'aria-controls': 'izin-peran', onClick: () => setPermsOpen((v) => !v) }
+
+  const head = (
+    <div className={cn('flex items-center', phone ? 'gap-3 pt-1' : 'mb-4 gap-4')}>
+      {username ? <ProfileAvatar name={name} phone={phone} /> : <span className="inline-flex overflow-hidden rounded-pill"><Skeleton width={phone ? 56 : 64} height={phone ? 56 : 64} radius={0} /></span>}
+      <div className="flex min-w-0 flex-col gap-0.5">
+        {phone
+          ? <h1 className="m-0 text-detail font-title wrap-anywhere text-fg">{name || 'Akun saya'}</h1>
+          : <Heading level={1} size="page" className="wrap-anywhere">{name || 'Akun saya'}</Heading>}
+        <span className="flex flex-wrap items-center gap-2 text-caption text-muted">
+          <span className="min-w-0 tabular-nums slashed-zero wrap-anywhere">@{username || '…'}</span>
+          {role && <span className="inline-flex h-5 shrink-0 items-center rounded-chip bg-background-muted px-2 text-hint font-title text-fg">{ROLE[role].label}</span>}
+          {!phone && <span>{CAMPUS.short}</span>}
+        </span>
+      </div>
+    </div>
+  )
+
+  if (phone) {
+    return (
+      <Shell crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Akun saya' }]}>
+        <div className="flex flex-col gap-6 pb-6">
+          {head}
+          <Group title="Keamanan">
+            <div ref={gantiRef} data-pending={sending ? 'pending' : undefined}>
+              <PhoneRow label="Kata sandi" value="Terpasang" onClick={openForm} end={<ChevronRight aria-hidden="true" size={16} className="shrink-0" />} aria-haspopup="dialog" />
+            </div>
+            <AgentTokens viewer={role === 'viewer'} createWidth="100%">
+              {(t) => (
+                <>
+                  <PhoneRow label="Token akses agen" value={t.value} onClick={() => setTokensOpen(true)} end={<ChevronRight aria-hidden="true" size={16} className="shrink-0" />} aria-haspopup="dialog" />
+                  <BottomSheet label="Token akses agen" isOpen={tokensOpen} onOpenChange={setTokensOpen} height="auto">
+                    <div className="flex flex-col gap-4">
+                      <div className="flex flex-col">
+                        <p className="m-0 text-title font-title text-fg">Token akses agen</p>
+                        <p className="m-0 text-caption text-muted">{t.desc}</p>
+                      </div>
+                      {t.list}
+                      {t.create}
+                    </div>
+                  </BottomSheet>
+                </>
+              )}
+            </AgentTokens>
+            <PhoneRow label="Sesi" value={`Perangkat ini · ${browser}`} />
+          </Group>
+          <Group title="Profil">
+            <PhoneRow label="Nama tampil" value={<span className="wrap-anywhere">{name}</span>} />
+            <PhoneRow label="Username" value={<span className="tabular-nums slashed-zero">@{username || '…'}</span>} end={<><span className="sr-only">Tidak bisa diubah</span>{lock}</>} />
+            <div>
+              <PhoneRow label="Peran dan izin" value={roleValue} {...permsToggle} end={permsOpen ? <ChevronUp aria-hidden="true" size={16} className="shrink-0" /> : <ChevronDown aria-hidden="true" size={16} className="shrink-0" />} />
+              {perms}
+            </div>
+          </Group>
+          <section aria-labelledby="akun-tema" className="flex flex-col gap-2">
+            <h2 id="akun-tema" className="m-0 text-hint font-title text-muted">Tema</h2>
+            <SegmentedControl size="md" label="Tema" layout="fill" value={theme} onChange={(v) => setTheme(v as ThemeMode)}>
+              <SegmentedControlItem value="light" label="Terang" icon={<Sun aria-hidden="true" size={16} className="shrink-0" />} />
+              <SegmentedControlItem value="dark" label="Gelap" icon={<Moon aria-hidden="true" size={16} className="shrink-0" />} />
+              <SegmentedControlItem value="system" label="Sistem" icon={<Monitor aria-hidden="true" size={16} className="shrink-0" />} />
+            </SegmentedControl>
+          </section>
+          {logout}
+          <p className="m-0 text-center text-hint text-muted">Ganti peran atau hapus akun lewat admin{other}.</p>
+        </div>
+        {pwPanel}
+      </Shell>
+    )
+  }
 
   return (
     <Shell crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Akun saya' }]}>
-      <div className="flex flex-col gap-4 w-full sm:gap-6">
-        <PageHeader title="Akun saya" subtitle="Profil, keamanan, dan tampilan akun Anda." />
+      {/* Kolom 760 di tengah: kepala identitas, tiga kartu berjarak 16, catatan kaki 24 di bawahnya */}
+      <div className="mx-auto flex w-full max-w-190 flex-col gap-4">
+        {head}
 
-        <div className="flex flex-col gap-6 max-w-180 w-full">
-          <section aria-label="Identitas" className="flex items-center gap-4 overflow-hidden rounded-card border border-hairline bg-surface p-4">
-            {username ? <Avatar name={name} seed={username} size="lg" /> : <span className="inline-flex overflow-hidden rounded-pill"><Skeleton width={64} height={64} radius={0} /></span>}
-            <div className="flex min-w-0 flex-col gap-1">
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="text-title font-title text-fg min-w-0 wrap-anywhere">{name}</span>
-                {role && <Badge variant="neutral" label={ROLE[role].label} />}
-              </span>
-              <span className="text-caption text-muted font-mono">@{username || '…'}</span>
-            </div>
-          </section>
-
-          <Section title="Keamanan">
-            <Row label="Kata sandi" desc="Terpasang. Menggantinya mengeluarkan semua sesi.">
-              <span ref={gantiRef} data-pending={sending ? 'pending' : undefined}>
-                <Button size="sm" variant="secondary" label={open ? 'Tutup' : 'Ganti'} aria-expanded={open} aria-controls="ganti-sandi" onClick={() => (open ? closeForm() : openForm())} />
-              </span>
-            </Row>
-            {/* Selalu terpasang (tool WebMCP change_password); tersembunyi sampai dibuka */}
-            <div
-              id="ganti-sandi"
-              role="group"
-              aria-label="Ganti kata sandi"
-              hidden={!open}
-              onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeForm() } }}
-              className="border-t border-hairline py-4 pe-4"
-            >
-              <form key={formKey} ref={formRef} onSubmit={changePassword} className="flex max-w-112 flex-col gap-4" {...webmcpFormProps({ name: 'change_password', description: "Change the current user's password." })}>
-                <p className="text-caption text-muted">Setelah diganti, semua sesi akun ini keluar, termasuk {phone ? 'ponsel' : 'perangkat'} ini. Anda masuk lagi dengan kata sandi baru.</p>
-                <FormLayout>
-                  <PasswordInput size="md" label="Kata sandi sekarang" name="old" autoComplete="current-password" defaultValue={draft?.old} error={errs.old} onValue={(v) => setPw((p) => ({ ...p, old: v }))} />
-                  <PasswordInput size="md" label="Kata sandi baru" name="pass" autoComplete="new-password" defaultValue={draft?.pass} error={errs.pass ?? hint} onValue={(v) => setPw((p) => ({ ...p, pass: v }))} />
-                  <PasswordInput size="md" label="Ulangi kata sandi baru" name="confirm" description="Harus sama dengan kata sandi baru." autoComplete="new-password" defaultValue={draft?.confirm} error={errs.confirm} onValue={(v) => setPw((p) => ({ ...p, confirm: v }))} />
-                </FormLayout>
-                {errs.form && <Notice status="error" title={errs.form} />}
-                <div className="flex flex-wrap gap-2">
-                  {/* Aktif hanya bila ketiga isian valid (H25) */}
-                  <Button type="submit" size="md" variant="primary" label="Ganti kata sandi" className="phone:min-h-12" isDisabled={!pwValid} />
-                  <Button size="md" variant="ghost" label="Batal" onClick={closeForm} />
-                </div>
-              </form>
-            </div>
-            <Row block><AgentTokens viewer={role === 'viewer'} /></Row>
-            <Row label="Sesi" desc="Perangkat ini">
-              <span className="text-body text-muted">{thisBrowser()}</span>
-            </Row>
-          </Section>
-
-          <Section title="Profil">
-            <Row label="Nama tampil"><span className="text-body text-muted min-w-0 wrap-anywhere text-end">{name}</span></Row>
-            <Row label="Username" desc="Tidak bisa diubah.">
-              <span className="inline-flex items-center gap-2 text-muted text-body"><Lock aria-hidden="true" size={16} className="shrink-0" /><span className="font-mono">@{username || '…'}</span></span>
-            </Row>
-            <Row label="Peran dan izin" desc={role ? `${ROLE[role].label}, ${allowed} dari ${PERMS.length} izin. Diubah oleh admin di halaman Akses.` : 'Diubah oleh admin di halaman Akses.'}>
-              <Button size="sm" variant="secondary" label={permsOpen ? 'Sembunyikan' : 'Lihat izin'} aria-expanded={permsOpen} onClick={() => setPermsOpen((v) => !v)} />
-            </Row>
-            {permsOpen && (
-              <ul className="m-0 grid list-none grid-cols-2 gap-2 border-t border-hairline py-3 pe-4 phone:grid-cols-1">
-                {PERMS.map((p) => {
-                  const ok = !!role && p.roles.includes(role)
-                  return (
-                    <li key={p.label} className={cn('flex items-center gap-2 text-body', ok ? 'text-fg' : 'text-subtle')}>
-                      {ok ? <Check aria-hidden="true" size={16} className="shrink-0 text-status-normal" /> : <Minus aria-hidden="true" size={16} className="shrink-0" />}
-                      {p.label}
-                      <span className="sr-only">{ok ? '(diizinkan)' : '(tidak diizinkan)'}</span>
-                    </li>
-                  )
-                })}
-              </ul>
+        <Card title="Keamanan" icon={<ShieldCheck aria-hidden="true" size={18} className="shrink-0" />}>
+          <Row
+            label="Kata sandi"
+            value="Terpasang"
+            desc="Mengganti kata sandi membuat semua sesi keluar."
+            action={(
+              <div ref={gantiRef} data-pending={sending ? 'pending' : undefined}>
+                <Button size="sm" variant="secondary" label="Ganti" aria-haspopup="dialog" onClick={openForm} />
+              </div>
             )}
-            {role === 'admin' && (
-              <a href="/akses" onClick={onLinkClick} className={cn(ROW, 'items-center', LINK, 'text-fg')}>
-                <span className={LABEL_COL}>
-                  <span className="text-body text-fg">Kelola pengguna dan peran</span>
-                  <span className="text-caption text-muted">Tambah akun, ubah peran, dan lihat log aktivitas.</span>
-                </span>
-                <ChevronRight aria-hidden="true" size={20} className="shrink-0 text-muted" />
-              </a>
-            )}
-          </Section>
+          />
+          <AgentTokens viewer={role === 'viewer'}>
+            {(t) => <Row label="Token akses agen" value={t.value} desc={t.desc} action={t.create}>{t.list}</Row>}
+          </AgentTokens>
+          <Row label="Sesi" value="Perangkat ini" desc={browser} action={logout} />
+        </Card>
 
-          <Section title="Tampilan">
-            <Row label="Tema" desc={{ system: 'Mengikuti pengaturan perangkat.', light: 'Selalu terang.', dark: 'Selalu gelap.' }[theme]}>
-              <SegmentedControl size="sm" label="Tema" value={theme} onChange={(v) => setTheme(v as ThemeMode)}>
-                <SegmentedControlItem value="light" label="Terang" icon={<Sun aria-hidden="true" size={16} />} />
-                <SegmentedControlItem value="dark" label="Gelap" icon={<Moon aria-hidden="true" size={16} />} />
-                <SegmentedControlItem value="system" label="Sistem" icon={<Monitor aria-hidden="true" size={16} />} />
+        <Card title="Profil" icon={<UserRound aria-hidden="true" size={18} className="shrink-0" />}>
+          <Row label="Nama tampil" value={<span className="wrap-anywhere">{name}</span>} />
+          <Row
+            label="Username"
+            value={<span className="tabular-nums slashed-zero">@{username || '…'}</span>}
+            action={<span className="inline-flex items-center gap-2 text-caption text-muted">{lock}Tidak bisa diubah</span>}
+          />
+          <Row
+            label="Peran dan izin"
+            value={roleValue}
+            desc={`Diubah oleh admin${other} di halaman Akses.`}
+            action={<Button size="sm" variant="secondary" label={permsOpen ? 'Sembunyikan' : 'Lihat izin'} endContent={permsOpen ? <ChevronUp aria-hidden="true" size={14} className="shrink-0" /> : <ChevronDown aria-hidden="true" size={14} className="shrink-0" />} {...permsToggle} />}
+          >
+            {perms}
+          </Row>
+        </Card>
+
+        <Card title="Tampilan" icon={<Monitor aria-hidden="true" size={18} className="shrink-0" />}>
+          <Row
+            label="Tema"
+            value={(
+              <SegmentedControl size="md" label="Tema" value={theme} onChange={(v) => setTheme(v as ThemeMode)}>
+                <SegmentedControlItem value="light" label="Terang" icon={<Sun aria-hidden="true" size={16} className="shrink-0" />} />
+                <SegmentedControlItem value="dark" label="Gelap" icon={<Moon aria-hidden="true" size={16} className="shrink-0" />} />
+                <SegmentedControlItem value="system" label="Ikuti sistem" icon={<Monitor aria-hidden="true" size={16} className="shrink-0" />} />
               </SegmentedControl>
-            </Row>
-          </Section>
+            )}
+          />
+        </Card>
 
-          <section aria-label="Keluar" className="overflow-hidden rounded-card border border-hairline bg-surface ps-4">
-            <a href="/logout" className={cn(ROW, 'items-center', LINK, 'text-status-down')}>
-              <span className="text-body font-title">Keluar dari perangkat ini</span>
-              <LogOut aria-hidden="true" size={16} className="shrink-0" />
-            </a>
-          </section>
-        </div>
+        <p className="m-0 mt-2 text-center text-hint text-muted">Untuk ganti peran atau hapus akun, hubungi admin{other}.</p>
       </div>
-
+      {pwPanel}
     </Shell>
   )
 }
@@ -226,31 +323,81 @@ function thisBrowser() {
   return os ? `${b} di ${os}` : b
 }
 
-// Kelompok setelan bergaya Settings: judul kecil di luar kartu, baris dipisah garis rambut yang menjorok dari kiri
-function Section({ title, children }: { title: string; children: ReactNode }) {
+// Avatar identitas: lingkaran tinta 64 (ponsel 56) dengan inisial on-ink 20/28 (mockup Profil .av64)
+function ProfileAvatar({ name, phone }: { name: string; phone: boolean }) {
   return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h2 className="m-0 px-4 text-muted text-caption font-title">{title}</h2>
-      <div className="overflow-hidden rounded-card border border-hairline bg-surface ps-4">{children}</div>
-    </section>
-  )
-}
-// Label (dan keterangan) di kiri, nilai atau kontrol di kanan; di ponsel kontrol turun ke bawah label. block = isi selebar baris.
-function Row({ label, desc, block, children }: { label?: string; desc?: string; block?: boolean; children: ReactNode }) {
-  return (
-    <div className={cn(ROW, block ? 'items-start' : 'items-center')}>
-      {label && (
-        <span className={LABEL_COL}>
-          <span className="text-body text-fg">{label}</span>
-          {desc && <span className="text-caption text-muted">{desc}</span>}
-        </span>
-      )}
-      <div className={cn('min-w-0 max-w-full gap-3', block ? 'block grow shrink basis-full' : 'flex shrink-0 items-center justify-end')}>{children}</div>
+    <div role="img" aria-label={name} className={cn('flex shrink-0 items-center justify-center rounded-full bg-ink text-detail font-title text-on-ink', phone ? 'size-14' : 'size-16')}>
+      <span aria-hidden="true" className="select-none">{initials(name)}</span>
     </div>
   )
 }
 
-// Garis antarbaris menjorok 16px dari kiri (ps-4 di kartu); baris pertama tanpa garis atas
-const ROW = 'flex flex-nowrap phone:flex-wrap justify-between gap-x-4 gap-y-2 min-h-12 phone:min-h-14 py-3 pe-4 border-t first:border-t-0 border-hairline'
-const LABEL_COL = 'flex min-w-0 grow shrink basis-48 flex-col gap-1'
-const LINK = 'no-underline cursor-pointer hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cta'
+// Peringatan dalam form: isian warn-tint radius 12, ikon segitiga 16 warna peringatan, teks 14/20 (mockup dialog Ganti kata sandi)
+function WarnCallout({ children }: { children: ReactNode }) {
+  return (
+    <div role="status" className="flex items-start gap-3 rounded-tile bg-surface-warning px-4 py-3 text-body text-fg">
+      <span aria-hidden="true" className="flex h-5 shrink-0 items-center"><AlertTriangle className="size-4 shrink-0 text-status-warning" /></span>
+      <p className="m-0 min-w-0 flex-1">{children}</p>
+    </div>
+  )
+}
+
+// Kartu desktop: kepala ikon 18 abu + judul 14/500 (padding 16/24, garis bawah), lalu baris bergaris
+function Card({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
+  const id = `akun-${title.toLowerCase()}`
+  return (
+    <section aria-labelledby={id} className="overflow-hidden rounded-card border border-hairline bg-surface">
+      <h2 id={id} className="m-0 flex items-center gap-2 border-b border-hairline px-6 py-4 text-body font-title text-fg">
+        <span className="inline-flex text-muted">{icon}</span>
+        {title}
+      </h2>
+      <div>{children}</div>
+    </section>
+  )
+}
+
+// Baris kartu desktop: label 168 abu, nilai 14/500 + keterangan 13 abu, satu aksi di kanan, semua di tengah tegak; tinggi min 64.
+// children = isi tambahan (daftar token, izin peran) di bawah, menjorok ke kolom nilai (168 + 16).
+function Row({ label, value, desc, action, children }: { label: string; value: ReactNode; desc?: string; action?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="border-t border-hairline px-6 py-3 first:border-t-0">
+      <div className="flex min-h-10 items-center gap-4">
+        <span className="w-42 shrink-0 text-body text-muted">{label}</span>
+        <div className="flex min-w-0 grow flex-col">
+          <div className="min-w-0 text-body font-title text-fg">{value}</div>
+          {desc && <span className="text-caption text-muted">{desc}</span>}
+        </div>
+        {action && <div className="flex shrink-0 items-center">{action}</div>}
+      </div>
+      {children && <div className="mt-3 ps-46">{children}</div>}
+    </div>
+  )
+}
+
+// Kelompok ponsel: judul 12/500 abu di atas kotak radius 16 bergaris; baris dipisah garis
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  const id = `akun-${title.toLowerCase()}`
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h2 id={id} className="m-0 text-hint font-title text-muted">{title}</h2>
+      <div className="overflow-hidden rounded-card border border-hairline bg-surface divide-y divide-hairline">{children}</div>
+    </section>
+  )
+}
+
+// Baris ponsel: label 13 abu di atas nilai 14/500, ikon kanan abu; dengan onClick seluruh baris jadi tombol (tinggi min 64)
+function PhoneRow({ label, value, end, onClick, ...aria }: { label: string; value: ReactNode; end?: ReactNode; onClick?: () => void; 'aria-expanded'?: boolean; 'aria-controls'?: string; 'aria-haspopup'?: 'dialog' }) {
+  const body = (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-caption text-muted">{label}</span>
+        <span className="min-w-0 text-body font-title text-fg">{value}</span>
+      </span>
+      {end && <span className="flex shrink-0 items-center text-text-tertiary">{end}</span>}
+    </>
+  )
+  const cls = 'flex min-h-16 w-full items-center gap-3 px-4 py-3 text-start'
+  return onClick
+    ? <button type="button" onClick={onClick} {...aria} className={cn(cls, 'cursor-pointer bg-transparent hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent')}>{body}</button>
+    : <div className={cls}>{body}</div>
+}

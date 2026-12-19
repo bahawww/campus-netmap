@@ -23,12 +23,21 @@ test('muat awal tanpa alarm kritis: fokus tidak dipindah ke lonceng', async () =
   expect(document.activeElement).toBe(document.body)
 })
 
-test('alarm kritis terakhir selesai: fokus di body pindah ke lonceng', async () => {
+test('alarm kritis terakhir selesai saat fokus di toast: fokus pindah ke lonceng', async () => {
   useNotifications.setState({ items: [crit] })
   const { getByText } = render(<Page />)
   await frame()
-  ;(document.activeElement as HTMLElement | null)?.blur?.()
+  act(() => document.querySelector<HTMLElement>('[data-critical] button')!.focus())
   act(() => useNotifications.setState({ items: [{ ...crit, state: 'resolved' }] }))
   await frame(); await frame()
   expect(document.activeElement).toBe(getByText('Notifikasi'))
+})
+
+test('alarm kritis selesai di tempat lain (fokus tidak di toast): lonceng tidak mendapat fokus', async () => {
+  useNotifications.setState({ items: [crit] })
+  render(<Page />)
+  await frame()
+  act(() => useNotifications.setState({ items: [{ ...crit, state: 'resolved' }] }))
+  await frame(); await frame()
+  expect(document.activeElement).toBe(document.body)
 })

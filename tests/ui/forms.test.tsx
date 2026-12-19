@@ -23,7 +23,27 @@ describe('TextInput (form)', () => {
     const i = screen.getByLabelText('Cari') as HTMLInputElement
     expect(i.className).toContain('font-mono')
     expect(i.style.paddingInlineEnd).toBe('44px')
-    expect(i.parentElement?.className).toContain('bg-fill-tertiary')
+    expect(i.parentElement?.className).toContain('bg-background-muted')
+    expect(i.parentElement?.className).toContain('focus-within:bg-surface')
+  })
+  it('search shortcut: Kbd saat kosong, berganti Esc saat fokus, hilang saat berisi', () => {
+    const { rerender } = render(<TextInput label="Cari" isLabelHidden size="md" type="search" value="" onChange={() => {}} shortcut="mod+k" />)
+    const i = screen.getByLabelText('Cari')
+    expect(screen.getByRole('img', { name: /K$/ })).toBeTruthy()
+    fireEvent.focus(i)
+    expect(screen.getByRole('img', { name: 'Escape' })).toBeTruthy()
+    rerender(<TextInput label="Cari" isLabelHidden size="md" type="search" value="ab" onChange={() => {}} shortcut="mod+k" />)
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+  it('password hasReveal: tombol Tampilkan/Sembunyikan mengganti type dan aria-pressed', () => {
+    render(<TextInput label="Sandi" size="md" type="password" value="rahasia" onChange={() => {}} hasReveal />)
+    const i = screen.getByLabelText('Sandi') as HTMLInputElement
+    const b = screen.getByRole('button', { name: 'Tampilkan' })
+    expect(i.type).toBe('password')
+    expect(b.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(b)
+    expect(i.type).toBe('text')
+    expect(screen.getByRole('button', { name: 'Sembunyikan' }).getAttribute('aria-pressed')).toBe('true')
   })
 })
 

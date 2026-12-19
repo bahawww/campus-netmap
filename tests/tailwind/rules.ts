@@ -65,6 +65,8 @@ const REQUIRED: Record<string, string[]> = {
   TextInput: ['size'],
   Notice: ['status'],
   StatusDot: ['variant', 'label'],
+  StatusLabel: ['variant', 'label'],
+  FilterChip: ['size', 'label'],
   // Primitif baru dari src/ui yang punya prop wajib: tambahkan satu baris di sini (dan fixture di meta.test.ts)
 }
 const UI_SPEC = /^(?:@\/ui(?:\/|$)|src\/ui(?:\/|$)|(?:\.\.?\/)+(?:.*\/)?ui(?:\/|$))/

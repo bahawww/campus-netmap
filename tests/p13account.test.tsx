@@ -43,18 +43,19 @@ describe('P13: Akun', () => {
 
 describe('P12: Akses', () => {
   const src = readFileSync(resolve(process.cwd(), 'src/screens/Access.tsx'), 'utf8')
-  it('H23: badge peran netral', () => {
+  it('H23: tag peran netral (satu RoleTag tanpa nada per peran)', () => {
     expect(src).not.toContain('toneVariant(ROLE[')
-    expect(src.match(/<Badge variant="neutral" label=\{ROLE\[/g)?.length).toBe(3)
+    expect(src).toContain('function RoleTag(')
+    expect(src).toContain('<RoleTag role={u.role}')
   })
   it('H24: placeholder sama dengan label, angka filter tidak tampil saat memuat', () => {
-    expect(src).toContain('label="Cari pengguna"')
-    expect(src).toContain('placeholder="Cari pengguna…"')
-    // Segmen kata saja; jumlah per peran di aria-label setelah status ready
-    expect(src).toContain("aria-label={roleAria(r)}")
+    expect(src).toContain('label="Cari nama atau username"')
+    expect(src).toContain('placeholder="Cari nama atau username"')
+    // Jumlah per peran di pilihan filter hanya setelah daftar termuat
+    expect(src).toContain("const roleLabel = (r: Role) => (usersState.status === 'ready'")
   })
   it('M8: Tambah pengguna tetap tampil saat memuat', () => {
-    expect(src).toContain("actions={usersState.status !== 'denied' && (")
+    expect(src).toContain("const addButton = usersState.status !== 'denied' && (")
     expect(src).toContain("isDisabled={usersState.status !== 'ready'}")
   })
 })

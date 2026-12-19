@@ -11,8 +11,10 @@ import { refreshMetrics, useMetrics } from '../metrics/client'
 import type { Range } from '../metrics/types'
 import { capacity } from '../ports'
 import { devicePath, onLinkClick, useQueryState } from '../router'
-import { Meta, Ticker } from '../components/Row'
-import { Panel, RouterLink, StatusText } from '../components/Panel'
+import { Ticker } from '../components/Row'
+import { RouterLink, StatusText } from '../components/Panel'
+import { DashCard } from './dashUi'
+import type { ControlSize } from '../ui'
 import { num, pct, THIN_SP } from '../format'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { cn } from '../ui/cn'
@@ -22,10 +24,10 @@ import { Button, EmptyState, ProgressBar, SegmentedControl, SegmentedControlItem
 const LINK_WARN_PCT = 85
 
 const RANGE_VALUES = ['1h', '24h', '7d'] as const
-const RANGE_OPTS: { value: Range; label: string }[] = [
-  { value: '1h', label: '1 jam' },
-  { value: '24h', label: '24 jam' },
-  { value: '7d', label: '7 hari' },
+const RANGE_OPTS: { value: Range; label: string; short: string }[] = [
+  { value: '1h', label: '1 jam', short: '1 j' },
+  { value: '24h', label: '24 jam', short: '24 j' },
+  { value: '7d', label: '7 hari', short: '7 h' },
 ]
 const RANGE_SUB: Record<Range, string> = {
   '1h': 'Gbps per 5 menit, 1 jam terakhir',
@@ -33,7 +35,8 @@ const RANGE_SUB: Record<Range, string> = {
   '7d': 'Gbps puncak harian, 7 hari terakhir',
 }
 
-export function RangeControl({ block = false }: { block?: boolean }) {
+// Rentang waktu di bilah filter atas halaman (mockup); `short` = label ringkas ponsel (1 j, 24 j, 7 h)
+export function RangeControl({ block = false, size = 'sm', short = false }: { block?: boolean; size?: ControlSize; short?: boolean }) {
   const [urlRange, setUrlRange] = useQueryState<Range>('rentang', '24h', RANGE_VALUES)
   const storeRange = useMetrics((s) => s.range)
   const setStoreRange = useMetrics((s) => s.setRange)
@@ -48,14 +51,19 @@ export function RangeControl({ block = false }: { block?: boolean }) {
   }
 
   return (
-    <SegmentedControl value={urlRange} onChange={(v) => onChange(v as Range)} label="Rentang waktu" size="sm" layout={block ? 'fill' : 'hug'}>
-      {RANGE_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}
+    <SegmentedControl value={urlRange} onChange={(v) => onChange(v as Range)} label="Rentang waktu" size={size} layout={block ? 'fill' : 'hug'}>
+      {RANGE_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={short ? o.short : o.label} aria-label={short ? o.label : undefined} />)}
     </SegmentedControl>
   )
 }
 
 const arrow = <ArrowRight aria-hidden="true" size={16} className="shrink-0" />
 
+// Mbps bila di bawah 1 Gbps (sama dengan KPI trafik di pita atas)
+const rate = (gbps: number) => (gbps < 1 ? `${num(Math.round(gbps * 1000))}${THIN_SP}Mbps` : `${num(gbps, gbps < 10 ? 2 : 1)}${THIN_SP}Gbps`)
+
+// Kartu trafik (mockup "Trafik uplink"): kepala [judul + subjudul | angka terakhir 20/28 + puncak], arah trafik, grafik, kaki label | nilai.
+// Rentang waktu ada di bilah filter atas halaman (RangeControl), bukan di kartu.
 export function ThroughputCard({ className }: { className?: string }) {
   const range = useMetrics((s) => s.range)
   const t = useMetrics((s) => s.throughput[range])
@@ -70,18 +78,32 @@ export function ThroughputCard({ className }: { className?: string }) {
         ...(dir === 'in' ? [] : [{ name: 'Unggah', values: t.outbound, tone: 'chart-2' as const }]),
       ]
     : []
+  const lastIn = t?.inbound.length ? t.inbound[t.inbound.length - 1] : undefined
+  const peakAt = t ? (range === '7d' ? `hari ${t.peak.at}` : t.peak.at.replace(':', '.')) : ''
 
   return (
-    <Panel
+    <DashCard
+      flat
       className={className}
-      title="Throughput router core"
+      title="Trafik router core"
       subtitle={RANGE_SUB[range]}
-      // Rentang waktu milik kartu ini (dulu judul bagian terpisah di luar kartu); arah trafik di atas grafik
-      meta={<span className="flex shrink-0"><RangeControl /></span>}
+      action={
+        lastIn !== undefined && t ? (
+          <div className="flex flex-col items-end text-right">
+            <span className="text-detail font-title text-fg tabular-nums slashed-zero">{rate(lastIn)}</span>
+            <span className="text-caption text-muted tabular-nums slashed-zero">puncak {num(t.peak.value, 1)}{THIN_SP}Gbps · {peakAt}</span>
+          </div>
+        ) : undefined
+      }
+      bodyClassName="gap-3 px-6 pb-5 max-sm:px-0"
       footer={
         // Selagi memuat, strip footer sudah ada setinggi satu baris caption: kartu tidak memanjang saat data tiba (CLS)
-        t ? <Meta className="tabular-nums" items={[`Puncak ${num(t.peak.value, 1)}${THIN_SP}Gbps ${range === '7d' ? `hari ${t.peak.at}` : `pukul ${t.peak.at.replace(':', '.')}`}`, 'Sumbu Y mulai dari 0']} />
-          : <Skeleton width={224} height={16} radius={2} />
+        t ? (
+          <>
+            <span className="text-caption text-muted">Unduh terakhir</span>
+            <span className="text-caption text-fg font-title tabular-nums slashed-zero">{lastIn === undefined ? '' : rate(lastIn)}</span>
+          </>
+        ) : <Skeleton width={224} height={16} radius={2} />
       }
     >
       <span className="flex shrink-0">
@@ -95,12 +117,12 @@ export function ThroughputCard({ className }: { className?: string }) {
         <div className="fade-in flex flex-col grow">
           <AreaChart
             fill
-            title="Throughput router core"
+            title="Trafik router core"
             // Jam dari server berupa "00", "02": tulis sebagai jam penuh agar formatnya sama dengan grafik ketersediaan
             labels={t.labels.map((l) => (/^\d{2}$/.test(l) ? `${l}.00` : l))}
             series={series}
             unit={`${THIN_SP}Gbps`}
-            height={220}
+            height={192}
             fmt={(v) => num(v, 1)}
           />
         </div>
@@ -112,13 +134,13 @@ export function ThroughputCard({ className }: { className?: string }) {
           onRetry={() => void refreshMetrics()}
           skeleton={
             <div role="status" aria-label="Memuat grafik throughput">
-              <Skeleton width="100%" height={220} radius={3} />
+              <Skeleton width="100%" height={192} radius={3} />
               <span className="sr-only">Memuat grafik throughput…</span>
             </div>
           }
         />
       )}
-    </Panel>
+    </DashCard>
   )
 }
 
@@ -152,10 +174,12 @@ export function InfraPressureCard({ className }: { className?: string }) {
   const spofDevs = risks?.filter((x) => x.kind === 'device').length ?? 0
 
   return (
-    <Panel
+    <DashCard
+      flat
       className={className}
       title="Tekanan infrastruktur"
       subtitle="Utilisasi backbone, kapasitas port, dan titik tunggal"
+      bodyClassName="gap-3 px-6 pb-5 max-sm:px-0"
       footer={
         <>
           <Button label="Buka peta" className="-ms-3" variant="ghost" size="sm" href="/digital-twin" as={RouterLink} endContent={arrow} />
@@ -319,16 +343,16 @@ export function InfraPressureCard({ className }: { className?: string }) {
           </>
         )}
       </TabPanel>
-    </Panel>
+    </DashCard>
   )
 }
 
-// Bagian di Pemantauan: dua kartu berdampingan mulai xl (7/5, rasio sama dengan baris lain di halaman). Rentang waktu ada di kartu throughput.
+// Bagian di Pemantauan: dua kartu sama lebar mulai xl, celah 16 (mockup: Trafik + kartu kanan). Rentang waktu di bilah filter atas.
 export function TrafficSection() {
   return (
-    <section aria-label="Trafik dan kapasitas" className="grid items-stretch grid-cols-1 gap-3 xl:grid-cols-12 sm:gap-6">
-      <ThroughputCard className="rounded-card shadow-1 xl:col-span-7" />
-      <InfraPressureCard className="rounded-card shadow-1 xl:col-span-5" />
+    <section aria-label="Trafik dan kapasitas" className="grid items-stretch grid-cols-1 gap-6 sm:gap-4 xl:grid-cols-2">
+      <ThroughputCard />
+      <InfraPressureCard />
     </section>
   )
 }

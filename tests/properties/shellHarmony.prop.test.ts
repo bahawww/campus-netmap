@@ -9,10 +9,13 @@ describe('shell menyatu', () => {
   it('pita SplitPane memakai permukaan panel, bukan latar halaman (pita dua warna)', () => {
     expect(read('src/components/SplitPane.tsx')).toMatch(/nm-band-tabs[^'"]*\bbg-split\b/)
   })
-  it('bilah alat halaman penuh tidak berwarna latar halaman (pita hitam di twin)', () => {
-    const row = /data-toprow className=\{cn\([^\n]*\)\}/.exec(read('src/shell/Shell.tsx'))?.[0] ?? ''
-    expect(row).toContain('bg-bar')
-    expect(row).not.toMatch(/\bbg-bg\b/)
+  it('aksi halaman (Shell actions) di dalam topbar 56, bukan baris sendiri di atas isi (mockup twin-light-1440)', () => {
+    const s = read('src/shell/Shell.tsx')
+    expect(s).not.toMatch(/data-toprow/)
+    const top = s.slice(s.indexOf('<TopNav'), s.indexOf('sideNav={('))
+    expect(top).toMatch(/ref=\{setActionsEl\} data-actions/)
+    // urutan kanan topbar: aksi, garis pemisah, lonceng
+    expect(top.indexOf('data-actions')).toBeLessThan(top.indexOf('<NotificationBell />'))
   })
   it('avatar tanpa cincin aksen', () => {
     expect(read('src/shell/Shell.tsx')).not.toMatch(/0 0 0 2px var\(--color-accent\)/)
@@ -23,9 +26,9 @@ describe('shell menyatu', () => {
     const nav = s.slice(s.indexOf('function NavSections'), s.indexOf('function BrandToggle'))
     expect(nav).not.toMatch(/onClick=\{spa\}/)
   })
-  it('twin tanpa bilah alat di atas peta: alat melayang di peta, bukan actions Shell', () => {
+  it('twin varian bilah atas: Peta/Topologi, Edit peta, dan aksi peta lewat actions Shell (desktop), alat ponsel tetap melayang', () => {
     const tw = read('src/screens/DigitalTwin.tsx')
-    expect(tw.slice(tw.indexOf('export default function DigitalTwin'), tw.indexOf('function TwinBody'))).not.toMatch(/\bactions=/)
+    expect(tw.slice(tw.indexOf('export default function DigitalTwin'), tw.indexOf('function TwinBody'))).toMatch(/\bactions=\{phone \|\| narrow \? undefined : <TwinTopActions \/>\}/)
     expect(tw).toMatch(/cn\('nm-map-tools'/)
   })
   it('buka/tutup panel twin tidak menggeser peta; tombol Panel sebaris dengan pil judul', () => {

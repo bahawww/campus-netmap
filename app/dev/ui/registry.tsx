@@ -7,8 +7,8 @@ import { useEffect, useState } from 'react'
 import { Plus, Search, Wifi, Server, Router, Building2, Trash } from '../../../src/icons'
 import {
   Avatar, Badge, BottomSheet, BreadcrumbItem, Breadcrumbs, Button, Card, CheckboxInput, CommandPalette, CommandPaletteFooter, CommandPaletteInput,
-  DateTimeInput, Dialog, DropdownMenu, EmptyState, FormLayout, Heading, Icon, IconButton, Kbd, LayerProvider, List, ListItem, MetadataList, MetadataListItem,
-  Notice, Popover, ProgressBar, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem, Selector, Skeleton, StatusDot, Switch, Tab, TabList,
+  DateTimeInput, Dialog, DropdownMenu, EmptyState, FilterChip, FormLayout, Heading, Icon, IconButton, Kbd, LayerProvider, List, ListItem, MetadataList, MetadataListItem,
+  Notice, Popover, ProgressBar, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem, Selector, Skeleton, StatusDot, StatusLabel, Switch, Tab, TabList,
   Table, Text, TextInput, Timestamp, ToggleButton, Tooltip, Typeahead, formatRelative, initials, overlayStrings, pixel, proportional, useCommandPaletteContext,
   useTableSortable, useToast,
 } from '../../../src/ui'
@@ -193,6 +193,22 @@ export const REGISTRY: Entry[] = [
     name: 'StatusDot',
     covers: ['StatusDot'],
     cells: (['success', 'warning', 'error', 'neutral', 'info'] as StatusDotVariant[]).map((variant) => ({ label: variant, node: <StatusDot variant={variant} label={variant} /> })),
+  },
+  {
+    name: 'StatusLabel',
+    covers: ['StatusLabel'],
+    cells: [
+      { label: 'teks', node: <StatusLabel variant="success" label="Normal" meta="8 ms" /> },
+      { label: 'pil + halo', node: <StatusLabel variant="error" label="Mati" isPill hasHalo /> },
+    ],
+  },
+  {
+    name: 'FilterChip',
+    covers: ['FilterChip'],
+    cells: [
+      { label: 'sm', node: <FilterChip size="sm" label="Kritis" count={3} isSelected={false} onChange={() => {}} /> },
+      { label: 'md terpilih', node: <FilterChip size="md" label="Semua" count={64} isSelected onChange={() => {}} /> },
+    ],
   },
   {
     name: 'Notice',

@@ -19,6 +19,7 @@ export function PasswordInput({
   autoComplete,
   error,
   size,
+  placeholder,
   onValue,
 }: {
   label: string
@@ -29,6 +30,8 @@ export function PasswordInput({
   autoComplete?: string
   error?: string
   size: 'sm' | 'md'
+  /** Petunjuk di kotak kosong (mockup: "Ketik sekali lagi" di ulangan sandi). */
+  placeholder?: string
   onValue?: (v: string) => void
 }) {
   const [value, setValue] = useState(defaultValue)
@@ -70,6 +73,7 @@ export function PasswordInput({
           value={value}
           onChange={(v) => { setValue(v); onValue?.(v) }}
           autoComplete={autoComplete}
+          placeholder={placeholder}
           hasSpellCheck={false}
           status={error ? { type: 'error', message: error } : undefined}
           controlStyle={{ paddingInlineEnd: narrow ? 44 : 32 }}
@@ -80,12 +84,12 @@ export function PasswordInput({
             size="sm"
             isIconOnly
             label={shown ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-            icon={shown ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+            icon={shown ? <EyeOff aria-hidden="true" size={16} className="shrink-0" /> : <Eye aria-hidden="true" size={16} className="shrink-0" />}
             onClick={() => setShown((v) => !v)}
           />
         </span>
       </div>
-      {generate && <span className="shrink-0" style={{ marginTop: top }}><Button size={size} variant="secondary" label="Buat acak" icon={<Sparkles aria-hidden="true" />} onClick={fill} /></span>}
+      {generate && <span className="shrink-0" style={{ marginTop: top }}><Button size={size} variant="secondary" label="Buat acak" icon={<Sparkles aria-hidden="true" size={16} className="shrink-0" />} onClick={fill} /></span>}
     </div>
   )
 }

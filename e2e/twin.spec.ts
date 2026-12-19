@@ -62,15 +62,15 @@ test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page
   await expect(tree).toBeVisible()
   await expect(page.getByRole('button', { name: /grafik|kembali ke pohon/i })).toHaveCount(0)
 
-  if (isMobile(page)) {
-    await visibleButton(page, /^Aksi peta lainnya/).click()
-    await page.getByRole('menuitemcheckbox', { name: /^Simulasi/ }).click()
-  } else await visibleButton(page, 'Simulasi').click()
+  // Simulasi ada di menu aksi peta (bilah atas desktop, tumpukan kontrol ponsel)
+  await visibleButton(page, /^Aksi peta lainnya/).click()
+  await page.getByRole('menuitemcheckbox', { name: /^Simulasi/ }).click()
   const panel = page.getByRole('status').filter({ hasText: 'Mode simulasi' })
   await expect(panel).toContainText('Klik perangkat atau kabel')
 
-  // lewat DOM, bukan koordinat: pohon lebih lebar dari layar dan posisinya ikut data seed
-  await tree.locator('.react-flow__edge path[data-link]').first().dispatchEvent('click')
+  // lewat DOM, bukan koordinat: pohon lebih lebar dari layar dan posisinya ikut data seed.
+  // Desktop: ruas kabel di kanvas; ponsel (pohon berindentasi): tombol gunting di baris perangkat
+  await tree.locator('[data-link]').first().dispatchEvent('click')
   await expect(panel).toContainText('1 kabel putus')
   await tree.getByRole('button', { name: /, Switch, / }).first().dispatchEvent('click')
   await expect(panel).toContainText('1 mati, 1 kabel putus')
@@ -78,12 +78,12 @@ test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page
 
   await panel.getByRole('button', { name: 'Keluar' }).click()
   await expect(panel).toHaveCount(0)
-  await expect(tree.locator('path[data-link]')).toHaveCount(0)
+  await expect(tree.locator('[data-link]')).toHaveCount(0)
 })
 
-// Regresi port gaya: .nm-map-float (layer utilities) pernah mengalahkan ':hover' kontrol, jadi pil kaca tidak berubah saat
-// disorot. Hover lewat .nm-float-hover di tokens.css (menang atas material kaca); tes ini memastikan latar berubah ke --color-surface.
-test('pil kaca "Kontrol 3D" berubah latar saat disorot', async ({ page }) => {
+// Regresi port gaya: .nm-map-float (layer utilities) pernah mengalahkan ':hover' kontrol, jadi pil tidak berubah saat disorot.
+// Token B (redesign): pil padat berlatar permukaan; hover kontrol netral = latar muted (aturan desain "netral hover muted").
+test('pil "Kontrol 3D" berubah latar saat disorot', async ({ page }) => {
   test.skip(isMobile(page), 'hover hanya untuk penunjuk halus')
   await page.goto(`/digital-twin?b=${LTT.id}&floor=0&3d=1`)
   await waitMap(page)
@@ -94,8 +94,12 @@ test('pil kaca "Kontrol 3D" berubah latar saat disorot', async ({ page }) => {
   await page.mouse.move(0, 0)
   const bg = () => pill.evaluate((e) => getComputedStyle(e).backgroundColor)
   const idle = await bg()
-  const surface = await pill.evaluate((e) => { const p = document.createElement('i'); p.style.backgroundColor = 'var(--color-surface)'; e.parentElement!.append(p); const v = getComputedStyle(p).backgroundColor; p.remove(); return v })
+  // Mockup putaran 2: pil diam berlatar surface, saat disorot berlatar background-muted
+  const token = (v: string) => pill.evaluate((e, v) => { const p = document.createElement('i'); p.style.backgroundColor = `var(${v})`; e.parentElement!.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c }, v)
+  const surface = await token('--color-background-surface')
+  const muted = await token('--color-background-muted')
+  expect(idle).toBe(surface)
   // Pil bisa bergeser setelah peta dimuat (posisi kontrol dari padding): sorot ulang di tiap poll supaya penunjuk tetap di atasnya
-  await expect.poll(async () => { await pill.hover(); return bg() }).toBe(surface)
-  expect(surface).not.toBe(idle)
+  await expect.poll(async () => { await pill.hover(); return bg() }).toBe(muted)
+  expect(muted).not.toBe(idle)
 })
