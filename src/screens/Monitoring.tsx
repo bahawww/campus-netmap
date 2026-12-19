@@ -315,11 +315,13 @@ function Monitoring({ data }: { data: Data }) {
     {
       id: 'avail',
       label: 'Ketersediaan 24 jam',
+      short: 'Ketersediaan',
       value: stats ? pctNum(avail24) : NONE,
       unit: stats && avail24 !== null ? '%' : undefined,
       spark: availSeries.filter((v): v is number => v !== null),
       sparkLabel: 'Tren ketersediaan per jam',
       note: worst && worst.up < worst.n ? `Terendah ${pctOf(worst.up / worst.n)} pukul ${hhmm(worst.t)}` : stats ? 'Tanpa jam bermasalah' : undefined,
+      shortNote: worst && worst.up < worst.n ? `Terendah ${pctOf(worst.up / worst.n)}` : undefined,
       tone: worst && worst.up < worst.n ? 'warning' : stats ? 'success' : undefined,
     },
     {
@@ -330,6 +332,7 @@ function Monitoring({ data }: { data: Data }) {
       spark: rttSeries.filter((v): v is number => v !== null),
       sparkLabel: 'Tren latensi per jam',
       note: peakRtt ? `Puncak ${ms(peakRtt.avg)} pukul ${hhmm(peakRtt.t)}` : stats ? 'Belum ada sampel RTT' : undefined,
+      shortNote: peakRtt ? `Puncak ${ms(peakRtt.avg)}` : undefined,
     },
     {
       id: 'loss',
@@ -339,16 +342,19 @@ function Monitoring({ data }: { data: Data }) {
       spark: lossSeries.filter((v): v is number => v !== null),
       sparkLabel: 'Tren ping gagal per jam',
       note: loss ? (loss.top.lossPct! > 0 ? `Tertinggi ${pct(loss.top.lossPct!, 1)} di ${loss.top.name}` : `Rata-rata ${num(loss.n)} perangkat`) : 'Belum ada data metrik',
+      shortNote: loss && loss.top.lossPct! > 0 ? `Tertinggi ${pct(loss.top.lossPct!, 1)}` : undefined,
       tone: loss && loss.top.lossPct! > 0 ? 'warning' : undefined,
     },
     {
       id: 'uplink',
       label: 'Trafik router core',
+      short: 'Trafik core',
       value: up?.value ?? NONE,
       unit: up?.unit,
       spark: tput?.inbound,
       sparkLabel: 'Tren trafik unduh router core',
       note: tput ? `Puncak ${num(tput.peak.value, 1)}${THIN_SP}Gbps ${range === '7d' ? `hari ${tput.peak.at}` : `pukul ${tput.peak.at.replace(':', '.')}`}` : undefined,
+      shortNote: tput ? `Puncak ${num(tput.peak.value, 1)}${THIN_SP}Gbps` : undefined,
     },
     {
       id: 'online',

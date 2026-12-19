@@ -65,7 +65,7 @@ export function ReportSchedule({ isOpen, onOpenChange }: { isOpen: boolean; onOp
 
   return (
     <section id="kirim-terjadwal" aria-labelledby="kirim-terjadwal-judul" className="flex min-w-0 flex-col print:hidden">
-      <Card padding={0} className="flex flex-col max-sm:rounded-none max-sm:bg-transparent max-sm:inset-ring-0">
+      <Card padding={0} className="flex flex-col max-sm:rounded-none max-sm:bg-transparent max-sm:border-0">
         <header className="flex items-start justify-between gap-3 pt-2 pb-4 sm:px-6 sm:pt-6">
           <div className="flex min-w-0 flex-col">
             <h2 id="kirim-terjadwal-judul" className="text-title font-title text-fg">Kirim terjadwal</h2>

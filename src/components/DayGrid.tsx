@@ -9,6 +9,8 @@ const KEYS = ['u', 'p', 'd', '-'] as const
 type Mark = (typeof KEYS)[number]
 
 const DAY_WORD: Record<Mark, string> = { u: 'Tanpa gangguan', p: 'Gangguan sebagian', d: 'Gedung mati', '-': 'Tanpa data, tidak dihitung' }
+// Legenda ponsel (mockup 390): kata pendek supaya legenda muat dua baris
+const DAY_SHORT: Partial<Record<Mark, string>> = { '-': 'Tanpa data' }
 const CELL: Record<Mark, string> = {
   u: 'bg-dot-success/40',
   p: 'bg-warning-dot',
@@ -30,7 +32,7 @@ export function DayGrid({ days, end, tz, fill }: { days: string; end: number; tz
   const count = (k: Mark) => marks.filter((x) => x === k).length
   const label = `${marks.length} hari: ${KEYS.map((k) => `${count(k)} ${DAY_WORD[k].toLowerCase()}`).join(', ')}`
   return (
-    <span role="img" aria-label={label} className={cn('items-center gap-0.5', fill ? 'flex w-full' : 'inline-flex')}>
+    <span role="img" aria-label={label} className={cn('items-center', fill ? 'flex w-full gap-1' : 'inline-flex gap-0.5')}>
       {marks.map((k, i) => {
         const today = i === marks.length - 1
         return (
@@ -63,7 +65,8 @@ export function DayLegend({ className }: { className?: string }) {
       {KEYS.map((k) => (
         <li key={k} className="inline-flex items-center gap-2">
           <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-chip', CELL[k])} />
-          {DAY_WORD[k]}
+          {/* Kata lengkap tetap terbaca pembaca layar di ponsel; versi pendek hanya visual */}
+          {DAY_SHORT[k] ? <><span className="max-sm:sr-only">{DAY_WORD[k]}</span><span aria-hidden="true" className="sm:hidden">{DAY_SHORT[k]}</span></> : DAY_WORD[k]}
         </li>
       ))}
     </ul>

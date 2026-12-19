@@ -32,7 +32,7 @@ const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
 const DOT: Record<BState, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', unknown: 'neutral', empty: 'neutral' }
 // Chip gedung: mati = latar tint galat + garis galat; peringatan = nama berwarna; lainnya netral dengan hover muted
 const CHIP: Record<BState, string> = {
-  down: 'border-error bg-surface-error',
+  down: 'border-error/45 bg-surface-error',
   warn: 'border-hairline bg-surface hover:bg-surface-2',
   up: 'border-hairline bg-surface hover:bg-surface-2',
   unknown: 'border-hairline bg-surface hover:bg-surface-2',
@@ -258,7 +258,10 @@ export default function MapPanel({ className }: { className?: string }) {
             <ul aria-label="Legenda status gedung" className="hidden items-center gap-4 text-caption text-muted tabular-nums @xl:flex">
               {legend.map(({ st, n }) => (
                 <li key={st} className="flex items-center gap-2">
-                  <StatusDot variant={LEGEND_DOT[st]} label={`${LEGEND_LABEL[st]}: ${num(n)} gedung`} />
+                  {/* Normal = abu muda seperti garis gedung normal di peta (mockup: border-emphasized), bukan abu status netral */}
+                  {st === 'up'
+                    ? <span role="img" aria-label={`${LEGEND_LABEL[st]}: ${num(n)} gedung`} className="inline-block size-2 shrink-0 rounded-full bg-border-emphasized" />
+                    : <StatusDot variant={LEGEND_DOT[st]} label={`${LEGEND_LABEL[st]}: ${num(n)} gedung`} />}
                   <span aria-hidden="true">{LEGEND_LABEL[st]} {num(n)}</span>
                 </li>
               ))}
@@ -429,7 +432,7 @@ export default function MapPanel({ className }: { className?: string }) {
                     onFocus={() => setListHot(b.id)}
                     onBlur={() => setListHot(null)}
                     className={cn(
-                      'flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-inset border px-3 text-body no-underline coarse:h-11',
+                      'flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-inset border px-3 text-caption no-underline coarse:h-11',
                       'transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
                       CHIP[b.state],
                     )}

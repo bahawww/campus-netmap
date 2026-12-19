@@ -58,7 +58,9 @@ describe('DayGrid', () => {
   })
   it('legenda menyebut keempat arti', () => {
     render(<DayLegend />)
-    const items = within(screen.getByRole('list', { name: 'Arti kotak hari' })).getAllByRole('listitem').map((li) => li.textContent)
+    // Versi pendek ponsel (aria-hidden) tidak dihitung: kata lengkap tetap nama yang terbaca
+    const items = within(screen.getByRole('list', { name: 'Arti kotak hari' })).getAllByRole('listitem').map((li) =>
+      [...li.childNodes].filter((n) => !(n instanceof Element && n.getAttribute('aria-hidden') === 'true')).map((n) => n.textContent).join(''))
     expect(items).toEqual(['Tanpa gangguan', 'Gangguan sebagian', 'Gedung mati', 'Tanpa data, tidak dihitung'])
   })
 })
