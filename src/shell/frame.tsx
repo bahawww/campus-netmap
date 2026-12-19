@@ -101,11 +101,11 @@ export function SideNav({ width, collapsible, className, head, foot, children }:
   const { isCollapsed } = collapsible
   return (
     <Collapse.Provider value={{ isCollapsed }}>
-      {/* .side: padding atas 12 + merek 32 = pusat y 28 (segaris persis dengan topbar h-14 pusat y 28); jarak 24 ke grup pertama */}
-      <div data-sidebar className={cn('box-border flex h-full shrink-0 flex-col gap-6 bg-bg pt-3 pb-2', className)} style={{ width }}>
+      {/* .side: padding atas 12 + merek 32 = pusat y 28 (segaris persis dengan topbar h-14 pusat y 28); jarak 16 ke grup pertama */}
+      <div data-sidebar className={cn('box-border flex h-full shrink-0 flex-col gap-4 bg-bg pt-3 pb-2', className)} style={{ width }}>
         {head}
         <nav aria-label="Navigasi samping" style={{ width }} className="box-border flex min-h-0 max-w-full flex-1 basis-0 flex-col overflow-hidden">
-          <div className="flex min-h-0 flex-1 basis-0 flex-col gap-5 overflow-x-hidden overflow-y-auto px-2">{children}</div>
+          <div className="flex min-h-0 flex-1 basis-0 flex-col gap-3 overflow-x-hidden overflow-y-auto px-2">{children}</div>
         </nav>
         {foot}
       </div>
@@ -118,8 +118,8 @@ export function SideNavSection({ title, children }: { title: string; separator?:
   const id = useId()
   return (
     <div role="group" aria-labelledby={id} className="flex flex-col">
-      {/* Tinggi kepala grup tetap (h-6) di mode terbuka maupun rail agar posisi Y semua ikon tidak bergeser */}
-      <div className={cn('flex h-6 items-center select-none', isCollapsed ? 'justify-center' : 'px-2.5')}>
+      {/* Tinggi kepala grup tetap (h-5) di mode terbuka maupun rail agar posisi Y semua ikon tidak bergeser */}
+      <div className={cn('flex h-5 items-center select-none', isCollapsed ? 'justify-center' : 'px-2.5')}>
         <span id={id} className={isCollapsed ? 'sr-only' : 'min-w-0 truncate text-hint font-title text-text-tertiary'}>{title}</span>
       </div>
       {/* .nav: baris 36 rapat tanpa celah, sama persis saat terbuka maupun rail */}
