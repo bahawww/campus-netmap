@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { Crosshair, Keyboard, Lock, Maximize2, Minus, MousePointer2, Plus } from '../icons'
+import { Crosshair, Keyboard, Lock, Magnet, Maximize2, Minus, MousePointer2, Move, Plus } from '../icons'
+import { BrickWall, Grid3x3 } from 'lucide-react' // belum ada di icons.ts
 import { IconButton } from '../ui'
 import { StatusToggle } from './editor/kit'
 import { useEditorMap } from './editor/editorHost'
@@ -247,14 +248,16 @@ function ZoomCtl() {
 }
 
 // Sakelar Snap, Grid (klik bergilir), Ortho, Magnet. `compact` (ponsel) = Snap dan Grid saja.
+// Ikon 16 di depan label (mockup edit-light-1440: magnet, kisi, panah empat arah); Magnet tembok memakai ikon tembok.
+const TI = 'size-4 shrink-0'
 export function SnapToggles({ compact }: { compact?: boolean }) {
   const ed = useEditor()
   return (
     <div role="group" aria-label="Bantu gambar" className="flex flex-none items-center">
-      <StatusToggle label="Snap" on={ed.snapOn} onChange={ed.toggleSnap} title="Snap ke titik, tengah, dan garis sejajar (F3 · tahan Alt = mati sementara)" />
-      <StatusToggle label="Grid" detail={ed.grid ? fmtGrid(ed.grid) : undefined} on={ed.grid > 0} onChange={() => ed.setGrid(nextGrid(ed.grid))} title="Grid snap: klik bergilir mati, 0,5, 1, 2, 5 m" />
-      {!compact && <StatusToggle label="Ortho" on={ed.ortho} onChange={ed.toggleOrtho} title="Ortho 45° (F8 · tahan Shift)" />}
-      {!compact && <StatusToggle label="Magnet" on={ed.wallMagnet} onChange={ed.toggleWallMagnet} title="Magnet tembok untuk perangkat dan belokan kabel" />}
+      <StatusToggle iconOnly={compact} label="Snap" icon={<Magnet aria-hidden="true" className={TI} />} on={ed.snapOn} onChange={ed.toggleSnap} title="Snap ke titik, tengah, dan garis sejajar (F3 · tahan Alt = mati sementara)" />
+      <StatusToggle iconOnly={compact} label="Grid" icon={<Grid3x3 aria-hidden="true" className={TI} />} detail={ed.grid ? fmtGrid(ed.grid) : undefined} on={ed.grid > 0} onChange={() => ed.setGrid(nextGrid(ed.grid))} title="Grid snap: klik bergilir mati, 0,5, 1, 2, 5 m" />
+      {!compact && <StatusToggle label="Ortho" icon={<Move aria-hidden="true" className={TI} />} on={ed.ortho} onChange={ed.toggleOrtho} title="Ortho 45° (F8 · tahan Shift)" />}
+      {!compact && <StatusToggle label="Magnet" icon={<BrickWall aria-hidden="true" className={TI} />} on={ed.wallMagnet} onChange={ed.toggleWallMagnet} title="Magnet tembok untuk perangkat dan belokan kabel" />}
     </div>
   )
 }

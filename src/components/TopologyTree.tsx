@@ -731,20 +731,20 @@ export default function TopologyTree({ data, overlay }: { data: Data; overlay?: 
   const summary = (
     <p className={cn('m-0 flex flex-wrap items-center gap-x-2 text-hint text-muted', NUM)} role="status">
       <span>{normal}/{devices.length} normal</span>
-      {downIds.length > 0 && <span className="inline-flex items-center gap-2">· <StatusDot variant="error" label={STATUS_LABEL.down} />{downIds.length} mati</span>}
-      {cut.size > 0 && <span className="inline-flex items-center gap-2">· <CutRing />{cut.size} terputus</span>}
-      {warnIds.length > 0 && <span className="inline-flex items-center gap-2">· <StatusDot variant="warning" label={STATUS_LABEL.warning} />{warnIds.length} peringatan</span>}
+      {downIds.length > 0 && <span className="inline-flex items-center gap-1">· <StatusDot variant="error" label={STATUS_LABEL.down} />{downIds.length} mati</span>}
+      {cut.size > 0 && <span className="inline-flex items-center gap-1">· <CutRing />{cut.size} terputus</span>}
+      {warnIds.length > 0 && <span className="inline-flex items-center gap-1">· <StatusDot variant="warning" label={STATUS_LABEL.warning} />{warnIds.length} peringatan</span>}
     </p>
   )
   const buildings = data.buildings.filter((b) => devices.some((p) => p.building === b.id))
-  const ROW_BTN = 'flex w-full h-8 coarse:h-11 items-center gap-2 px-2 rounded-inset border-0 bg-transparent text-start text-caption text-fg cursor-pointer outline-none hover:bg-btn-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent'
+  const ROW_BTN = 'flex w-full h-8 coarse:h-11 items-center gap-2 px-2 rounded-inset border-0 text-start text-caption text-fg cursor-pointer outline-none hover:bg-btn-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent'
   const sectionTitle = (t: string) => <h2 className="m-0 px-2 pt-4 pb-1 text-hint font-title text-text-tertiary">{t}</h2>
   const spotList = (
     <nav aria-label="Sorot gedung" className="flex flex-col">
       {sectionTitle('Sorot gedung')}
       {/* native: baris daftar panel (pilihan tunggal), bukan tombol aksi */}
       <button type="button" className={cn(ROW_BTN, !spot && 'bg-nav-ind font-title')} aria-current={!spot || undefined} onClick={() => setSpot(null)}>
-        <MapIcon aria-hidden="true" size={16} className="shrink-0 text-border-strong" />
+        <MapIcon aria-hidden="true" size={16} className="size-4 shrink-0 text-text-tertiary" />
         <span className="flex-1 truncate">Semua gedung</span>
         <span className={cn('text-hint text-text-tertiary', NUM)}>{devices.length}</span>
       </button>

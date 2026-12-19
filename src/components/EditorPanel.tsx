@@ -160,7 +160,7 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
     <>
       {deskHost ? createPortal(bar, deskHost) : <div className="absolute inset-x-0 top-0 z-7 border-b border-border bg-surface text-fg">{bar}</div>}
       {docked && (
-        <div className={cn('pointer-events-auto absolute bottom-0 left-0 z-6 flex w-72 flex-col border-r border-border bg-surface text-fg', top)}>
+        <div className={cn('pointer-events-auto absolute bottom-0 left-0 z-6 flex w-72 flex-col border-r border-border bg-bg text-fg', top)}>
           <div className="flex min-h-0 flex-1 flex-col px-2 pt-2">
             <Lapisan ctx={ctx} noCheck action={<IconButton label="Sembunyikan Lapisan" tooltip="Sembunyikan Lapisan ([)" variant="ghost" size="sm" icon={<PanelLeftClose aria-hidden="true" size={16} className="shrink-0" />} onClick={toggleLapisan} />} />
           </div>

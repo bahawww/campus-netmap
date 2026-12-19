@@ -17,7 +17,7 @@ export default function MobileNav() {
   const rooms = useEditor((s) => s.mode !== 'building')
   const nSel = useEditor((s) => s.selectedIds.length)
   return (
-    <nav aria-label="Navigasi editor" className="relative z-7 flex-none border-t border-border bg-surface" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <nav aria-label="Navigasi editor" className="relative z-7 flex-none border-t border-border bg-bg" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <ul className="grid h-16 grid-cols-4 px-2">
         {ITEMS.map(({ tab: t, label, icon: Ic }) => {
           const on = tab === t
@@ -37,7 +37,7 @@ export default function MobileNav() {
                 </span>
                 <span>{label}</span>
                 {t === 'properti' && nSel > 0 && (
-                  <span className="absolute top-1 h-4 min-w-4 rounded-pill bg-ink px-1 text-center text-on-ink tabular-nums slashed-zero text-hint leading-4 ring-2 ring-surface" style={{ left: 'calc(50% + 12px)' }} aria-label={`${nSel} terpilih`}>{nSel}</span>
+                  <span className="absolute top-1 h-4 min-w-4 rounded-pill bg-ink px-1 text-center text-on-ink tabular-nums slashed-zero text-hint leading-4 ring-2 ring-bg" style={{ left: 'calc(50% + 12px)' }} aria-label={`${nSel} terpilih`}>{nSel}</span>
                 )}
               </button>
             </li>

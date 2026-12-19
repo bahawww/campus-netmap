@@ -832,7 +832,7 @@ function TwinBody() {
       <div
         className={cn(
           'z-6 flex flex-none flex-col',
-          mobile ? cn('relative w-full max-w-full min-w-0 overflow-hidden border-t border-hairline bg-surface', side.sheet !== 'peek' && 'pb-5') : 'relative h-full border-r border-hairline bg-surface text-fg',
+          mobile ? cn('relative w-full max-w-full min-w-0 overflow-hidden border-t border-hairline bg-surface', side.sheet !== 'peek' && 'pb-5') : 'relative h-full border-r border-hairline bg-bg text-fg',
           side.hidden && 'wide:hidden',
         )}
         style={{

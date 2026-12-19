@@ -7,7 +7,7 @@ import { useIssues } from '../../checks'
 import { editorActions } from '../../editorActions'
 import { time } from '../../format'
 import CheckTab from './CheckTab'
-import { ArrowLeft, Building2, Cable, Check, CheckCircle2, ChevronDown, CircleAlert, Eye, History, ListChecks, Redo2, RefreshCw, SlidersHorizontal, Undo2, Wifi, WifiOff, type Icon } from '../../icons'
+import { ArrowLeft, Building2, Cable, Check, CheckCircle2, ChevronDown, CircleAlert, Eye, History, ListChecks, Redo2, RefreshCw, SlidersHorizontal, Undo2, Wifi, WifiOff, Zap, type Icon } from '../../icons'
 import { textOn } from '../../textOn'
 import { ConfirmAction } from '../ConfirmAction'
 import type { EditorCtx } from './ctx'
@@ -25,7 +25,7 @@ function BuildingFloor({ compact }: { compact?: boolean }) {
   const b = buildings.find((x) => x.id === buildingId)
   const floorName = b?.floors.find((f) => f.level === level)?.name.trim() || `Lantai ${level + 1}`
   return (
-    <div className={cn('flex min-w-0', compact ? 'flex-1' : 'shrink')}>
+    <div className={cn('flex min-w-0', compact ? '-ml-3 flex-1' : 'shrink')}>
       <Selector
         label="Gedung dan lantai"
         isLabelHidden
@@ -69,12 +69,15 @@ function useSyncState(ctx: EditorCtx) {
 }
 
 // Baris status simpan: ikon berwarna status, teks abu 13 px (merah bila offline)
-function SyncLine({ ctx, className }: { ctx: EditorCtx; className?: string }) {
+// `compact` (subjudul ponsel, mockup edit-light-390): tanpa ikon saat tersimpan, huruf kecil sesudah "Draf ·"
+function SyncLine({ ctx, className, compact, lower }: { ctx: EditorCtx; className?: string; compact?: boolean; lower?: boolean }) {
   const st = useSyncState(ctx)
+  const plain = compact && st.label === 'Tersimpan'
+  const text = lower ? st.text.charAt(0).toLowerCase() + st.text.slice(1) : st.text
   return (
     <span role="status" aria-label={st.label} title={st.title} className={cn('flex min-w-0 items-center gap-2 whitespace-nowrap tabular-nums slashed-zero', st.label === 'Offline' ? 'text-error' : 'text-muted', className)}>
-      <st.Icon aria-hidden="true" size={16} className={cn('shrink-0', st.tone, st.spin && 'animate-spin motion-reduce:animate-none')} />
-      <span className="truncate">{st.text}</span>
+      {!plain && <st.Icon aria-hidden="true" size={compact ? 14 : 16} className={cn('shrink-0', st.tone, st.spin && 'animate-spin motion-reduce:animate-none')} />}
+      <span className="truncate">{text}</span>
     </span>
   )
 }
@@ -186,7 +189,7 @@ function AutoMenu({ ctx, onFloor }: { ctx: EditorCtx; onFloor: () => void }) {
         </div>
       )}
     >
-      <Button size="sm" variant="secondary" label="Otomatis" aria-haspopup="menu" endContent={<ChevronDown aria-hidden="true" size={16} className="shrink-0" />} className="shrink-0" />
+      <Button size="sm" variant="secondary" label="Otomatis" aria-haspopup="menu" icon={<Zap aria-hidden="true" size={16} className="shrink-0" />} endContent={<ChevronDown aria-hidden="true" size={16} className="shrink-0" />} className="shrink-0" />
     </Popover>
   )
 }
@@ -216,8 +219,8 @@ function useExit(ctx: EditorCtx) {
 
 // Tag "Draf": sesi ini punya perubahan yang belum ditutup dengan Selesai edit
 const Draft = () => <span className="inline-flex h-6 shrink-0 items-center rounded-inset bg-surface-warning px-2 text-hint font-title text-warning">Draf</span>
-const BAR_DESK = 'pointer-events-auto relative flex h-14 min-w-0 items-center gap-2 pr-6 pl-5' // 56 px, gap 8, padding 20/24 (topbar desain)
-const BAR_PHONE = 'pointer-events-auto relative flex h-15 min-w-0 items-center gap-1 pr-3 pl-1' // 60 px, target 40 px
+const BAR_DESK = 'pointer-events-auto relative flex h-14 min-w-0 flex-1 items-center gap-2 pl-5' // 56 px, gap 8, kiri 20; isi selebar slot sehingga Batal/Selesai rata kanan
+const BAR_PHONE = 'pointer-events-auto relative flex h-full min-h-13 min-w-0 flex-1 items-center gap-1 pr-3 pl-1' // setinggi header (mockup 60), target 40 px
 const VSep = () => <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-border" />
 
 // Bilah atas editor desktop (56 px): judul, gedung·lantai, Draf, status simpan | urungkan/ulangi, Riwayat, kolaborator
@@ -228,7 +231,7 @@ export function EditorBar({ ctx, title, onFloor }: { ctx: EditorCtx; title?: boo
   const { past, setEditing, ed, showData, setShowData } = ctx
   const { cancel, dialog } = useExit(ctx)
   return (
-    <div className={BAR_DESK}>
+    <div className={cn(BAR_DESK, title ? 'pr-0' : 'pr-6')}>
       {title && <h2 className="m-0 shrink-0 text-title font-title text-fg">Edit peta</h2>}
       <BuildingFloor />
       {past && <Draft />}
@@ -244,6 +247,8 @@ export function EditorBar({ ctx, title, onFloor }: { ctx: EditorCtx; title?: boo
       <VSep />
       <Button variant="ghost" size="sm" label="Batal" tooltip={past ? 'Urungkan semua perubahanmu lalu keluar' : 'Keluar dari mode edit'} className="shrink-0" onClick={cancel} />
       <span data-editor-done className="contents"><Button variant="primary" size="sm" label="Selesai edit" icon={<Check aria-hidden="true" size={16} className="shrink-0" />} className="shrink-0 whitespace-nowrap" onClick={() => setEditing(false)} /></span>
+      {/* Di topbar Shell: garis pemisah sebelum tema dan avatar (mockup edit-light-1440) */}
+      {title && <span aria-hidden="true" className="ml-1 h-5 w-px shrink-0 bg-border" />}
       {dialog('right-6')}
     </div>
   )
@@ -260,9 +265,9 @@ export function PhoneBar({ ctx }: { ctx: EditorCtx }) {
       <IconButton label="Batal" variant="ghost" size="md" icon={<ArrowLeft aria-hidden="true" size={20} className="shrink-0" />} onClick={cancel} />
       <div className="flex min-w-0 flex-1 flex-col">
         <BuildingFloor compact />
-        <span className="-mt-1 flex min-w-0 items-center gap-1 pl-3 text-hint text-muted">
+        <span className="-mt-1 flex min-w-0 items-center gap-1 text-hint text-muted">
           {past && <><span className="shrink-0 font-title text-warning">Draf</span><span aria-hidden="true">·</span></>}
-          <SyncLine ctx={ctx} />
+          <SyncLine ctx={ctx} compact lower={past} />
         </span>
       </div>
       <IconButton label="Urungkan" variant="ghost" size="md" isDisabled={!canUndo} icon={<Undo2 aria-hidden="true" size={20} className="shrink-0" />} onClick={() => undo()} />
