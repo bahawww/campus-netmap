@@ -99,7 +99,7 @@ export function AgentTokens({ viewer, children = stacked, createWidth }: { viewe
   // Dialog 480 token B: kepala judul 20/28 + keterangan 13, isi jarak 20, kaki bergaris dengan Batal lalu aksi utama
   const create_ = (
     <>
-      <Button size="sm" variant="secondary" label="Buat token" icon={<Plus aria-hidden="true" className="shrink-0" />} width={createWidth} onClick={() => setOpen(true)} />
+      <Button size="sm" variant="secondary" label="Buat token" icon={<Plus aria-hidden="true" size={createWidth ? 16 : 14} className="shrink-0" />} width={createWidth} onClick={() => setOpen(true)} />
       <Dialog label="Buat token" isOpen={open} onOpenChange={setOpen}>
         <form onSubmit={(e) => { e.preventDefault(); void create() }} className="flex min-h-0 flex-col">
           <div className="flex items-start gap-4 px-6 pt-6">
@@ -107,7 +107,7 @@ export function AgentTokens({ viewer, children = stacked, createWidth }: { viewe
               <h2 className="m-0 text-detail font-title text-fg">Buat token</h2>
               <p className="m-0 text-caption text-muted">Token tampil sekali setelah dibuat. Simpan di agen atau skrip yang memakainya.</p>
             </div>
-            <IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" className="shrink-0" />} onClick={() => setOpen(false)} />
+            <IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={() => setOpen(false)} />
           </div>
           <FormLayout className="gap-5 p-6">
             <TextInput size="md" label="Nama token" placeholder="mis. Asisten di laptop" value={name} onChange={setName} width="100%" status={nameErr ? { type: 'error', message: nameErr } : undefined} />
@@ -133,7 +133,7 @@ export function AgentTokens({ viewer, children = stacked, createWidth }: { viewe
           status="success"
           title={`Token ${fresh.name} dibuat. Salin sekarang: token ini tidak akan ditampilkan lagi.`}
           description={<code className="min-w-0 break-all rounded-chip border border-hairline bg-surface px-2 py-1 text-caption text-fg tabular-nums slashed-zero">{fresh.token}</code>}
-          action={<Button size="sm" variant="secondary" label="Salin" icon={<Copy aria-hidden="true" className="shrink-0" />} onClick={() => void copy(fresh.token)} />}
+          action={<Button size="sm" variant="secondary" label="Salin" icon={<Copy aria-hidden="true" size={16} className="shrink-0" />} onClick={() => void copy(fresh.token)} />}
         />
       )}
       {list && list.length > 0 && (
@@ -158,7 +158,8 @@ export function AgentTokens({ viewer, children = stacked, createWidth }: { viewe
               ) : (
                 <DropdownMenu
                   alignment="end"
-                  button={{ size: 'sm', variant: 'ghost', label: `Aksi token ${tk.name}`, icon: <MoreHorizontal aria-hidden="true" size={16} className="shrink-0" />, children: <span className="sr-only">Aksi token {tk.name}</span> }}
+                  button={{ size: 'sm', variant: 'ghost', label: `Aksi token ${tk.name}` }}
+                  trigger={<IconButton size="sm" variant="ghost" label={`Aksi token ${tk.name}`} icon={<MoreHorizontal aria-hidden="true" size={16} className="shrink-0" />} />}
                   items={[{ id: 'cabut', label: 'Cabut token', icon: <Trash aria-hidden="true" size={16} className="shrink-0" />, isDanger: true, onClick: () => setConfirm(tk.id) }]}
                 />
               )}

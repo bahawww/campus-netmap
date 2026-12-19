@@ -84,12 +84,12 @@ export function PasswordInput({
             size="sm"
             isIconOnly
             label={shown ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-            icon={shown ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+            icon={shown ? <EyeOff aria-hidden="true" size={16} className="shrink-0" /> : <Eye aria-hidden="true" size={16} className="shrink-0" />}
             onClick={() => setShown((v) => !v)}
           />
         </span>
       </div>
-      {generate && <span className="shrink-0" style={{ marginTop: top }}><Button size={size} variant="secondary" label="Buat acak" icon={<Sparkles aria-hidden="true" />} onClick={fill} /></span>}
+      {generate && <span className="shrink-0" style={{ marginTop: top }}><Button size={size} variant="secondary" label="Buat acak" icon={<Sparkles aria-hidden="true" size={16} className="shrink-0" />} onClick={fill} /></span>}
     </div>
   )
 }
