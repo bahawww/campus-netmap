@@ -81,7 +81,7 @@ export function TopNav({ label, mobile, className, style, heading, startContent,
   }
   // Desktop: kiri judul/remah; kanan aksi halaman, cari, lonceng, tema, avatar. Garis bawah muncul saat bergulir (atau peta penuh/editor).
   return (
-    <nav aria-label={label} style={style} className={cn('box-border flex h-14 min-h-14 items-center gap-4 border-b pr-6 transition-colors duration-fast', bordered ? 'border-hairline' : 'border-transparent', className)}>
+    <nav aria-label={label} style={style} className={cn('box-border flex h-14 min-h-14 items-center gap-4 border-b pr-6 transition-colors duration-fast lg:pr-10', bordered ? 'border-hairline' : 'border-transparent', className)}>
       {startContent && <div className={cn('flex min-w-0 items-center gap-4', fillStart ? 'flex-1' : 'shrink')}>{startContent}</div>}
       {centerContent && <div className="flex min-w-0 shrink items-center">{centerContent}</div>}
       <div className={cn('flex min-w-fit items-center justify-end gap-1', fillStart ? 'shrink-0' : 'grow basis-0')}>{endContent}</div>
@@ -101,8 +101,8 @@ export function SideNav({ width, collapsible, className, head, foot, children }:
   const { isCollapsed } = collapsible
   return (
     <Collapse.Provider value={{ isCollapsed }}>
-      {/* .side: padding atas 16, merek 32 (pusat y 32), jarak 20 ke grup pertama; kaki menempel di bawah */}
-      <div data-sidebar className={cn('box-border flex h-full shrink-0 flex-col gap-5 bg-bg pt-4 pb-2', className)} style={{ width }}>
+      {/* .side: padding atas 12 + merek 32 = pusat y 28 (segaris persis dengan topbar h-14 pusat y 28); jarak 24 ke grup pertama */}
+      <div data-sidebar className={cn('box-border flex h-full shrink-0 flex-col gap-6 bg-bg pt-3 pb-2', className)} style={{ width }}>
         {head}
         <nav aria-label="Navigasi samping" style={{ width }} className="box-border flex min-h-0 max-w-full flex-1 basis-0 flex-col overflow-hidden">
           <div className="flex min-h-0 flex-1 basis-0 flex-col gap-5 overflow-x-hidden overflow-y-auto px-2">{children}</div>

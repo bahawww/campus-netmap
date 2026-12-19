@@ -262,7 +262,7 @@ function TopSearch({ onOpen }: { onOpen: () => void }) {
       aria-label={`Cari halaman, perangkat, atau alarm (${SHORTCUT})`}
       aria-keyshortcuts={IS_APPLE ? 'Meta+K' : 'Control+K'}
       onClick={onOpen}
-      className={cn('mr-1 flex h-9 w-52 max-w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-pill border-0 bg-background-muted pr-2 pl-3.5 text-caption text-text-tertiary hover:text-fg coarse:h-11', COLORS, RING)}
+      className={cn('mr-2 flex h-9 w-52 max-w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-pill border-0 bg-background-muted pr-2 pl-3.5 text-caption text-text-tertiary hover:text-fg coarse:h-11', COLORS, RING)}
     >
       <Search aria-hidden="true" className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate text-left">Cari…</span>
@@ -779,7 +779,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 // Desktop: pekat satu warna dengan latar (sidebar dan main sama), padding kiri 20 di peta penuh ber-rail, 32 di halaman lain.
                 // Ponsel: vibrancy (isi bergulir di bawah bilah); judul halaman memberi garis rambut bawah seperti mockup twin-light-390.
                 tall={phoneEditBar}
-                className={phone ? cn(phoneEditBar ? 'bg-bg border-b border-border' : cn('nm-material', tiny ? 'pr-2 pl-3' : 'px-4', (phoneTitle || phoneBackBar) && 'border-b border-hairline')) : cn('bg-bg', deskEditBar ? 'pl-0' : 'pl-8')}
+                className={phone ? cn(phoneEditBar ? 'bg-bg border-b border-border' : cn('nm-material', tiny ? 'pr-2 pl-3' : 'px-4', (phoneTitle || phoneBackBar) && 'border-b border-hairline')) : cn('bg-bg', deskEditBar ? 'pl-0' : 'pl-8 lg:pl-10')}
                 style={phone ? (phoneEditBar ? { height: 'calc(60px + env(safe-area-inset-top))', minHeight: 'calc(60px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' } : { height: 'calc(52px + env(safe-area-inset-top))', minHeight: 'calc(52px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' }) : undefined}
                 heading={phone ? (phoneEditBar ? <div ref={setPhoneHost} data-editor-bar="phone" className="flex min-w-0 flex-1 items-center" /> : phoneBackBar ? <PhoneBackLink label={phoneBackBar.label} href={phoneBackBar.href} fn={backFn} /> : phoneTitle ? <PhoneTitle text={phoneTitle} /> : <PhoneBrand />) : undefined}
                 fillStart={deskEditBar}
