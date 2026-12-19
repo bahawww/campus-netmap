@@ -46,3 +46,30 @@ test('ponsel: ketuk merek menuju Ringkasan', async ({ page }) => {
   await page.getByRole('link', { name: 'Campus NetMap, ke Ringkasan' }).click()
   await expect(page).toHaveURL(/\/$/)
 })
+
+// Keputusan pemilik 19 Des (mockup perangkat/detail-light-390, terminal/konsol-ro-light-390): di detail ponsel bilah kembali
+// menggantikan header aplikasi. Tanpa logo, cari, lonceng, avatar; kanan menu aksi. Header tetap 52, navbar bawah tetap.
+test('ponsel: detail perangkat memakai bilah kembali di header', async ({ page }) => {
+  test.skip(test.info().project.name !== 'mobile', 'khusus ponsel')
+  await page.goto('/perangkat/SW-1')
+  const bar = page.locator('nav[aria-label="Navigasi utama"]')
+  const back = bar.getByRole('link', { name: 'Kembali ke Perangkat' })
+  await expect(back).toBeVisible({ timeout: 20_000 })
+  await expect(back).toHaveText('Perangkat')
+  expect(Math.round((await back.boundingBox())!.height)).toBeGreaterThanOrEqual(44)
+  await expect(bar.getByRole('button', { name: /^Aksi untuk/ })).toBeVisible()
+  await expect(bar.getByRole('link', { name: 'Campus NetMap, ke Ringkasan' })).toHaveCount(0)
+  await expect(bar.getByRole('button', { name: /^Notifikasi/ })).toHaveCount(0)
+  await expect(bar.getByRole('button', { name: /^Menu akun/ })).toHaveCount(0)
+  expect(Math.round((await bar.boundingBox())!.height)).toBe(52)
+  await expect(page.getByRole('navigation', { name: 'Navigasi utama ponsel' })).toBeVisible()
+  // Tab Konsol: kembali ke perangkat (label = nama perangkat), lalu kembali ke daftar
+  await page.getByRole('radio', { name: 'Konsol' }).click()
+  const toDevice = bar.getByRole('link', { name: /^Kembali ke / })
+  await expect(toDevice).not.toHaveText('Perangkat')
+  await toDevice.click()
+  await expect(page).not.toHaveURL(/tab=konsol/)
+  await back.click()
+  await expect(page).toHaveURL(/\/perangkat(\?|$)/)
+  await expect(bar.getByRole('link', { name: 'Campus NetMap, ke Ringkasan' })).toBeVisible()
+})
