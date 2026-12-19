@@ -615,8 +615,8 @@ export default function Alarms({ id }: { id?: string }) {
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: selectedId !== null ? `/alarm${search}` : undefined }, ...(selectedId !== null ? [{ label: `Alarm #${selectedId}` }] : [])]} bleed="split">
-      {/* Talang halaman desktop 40 (mockup alarm-d: .page padding 24 40) */}
-      <div className="flex min-h-0 flex-col px-split pt-4 pb-6 sm:pt-6 lg:h-full lg:px-10">
+      {/* Talang dan lebar seragam dengan halaman lain: luar maks 1520 (isi 1440 + padding 40/sisi) */}
+      <div className="mx-auto flex w-full max-w-380 min-h-0 flex-col px-split pt-1 pb-12 sm:pt-4 lg:h-full lg:px-10 lg:pt-8 lg:pb-6">
         {/* Kepala dan bilah alat; layar sempit dengan detail terbuka: seluruh tinggi untuk detail */}
         <div className={cn('flex shrink-0 flex-col', selectedId !== null && 'max-lg:hidden')}>
           <PageHeader
@@ -744,7 +744,7 @@ export default function Alarms({ id }: { id?: string }) {
 
           {tab === 'maintenance' && (
             <div className="lg:h-full nm-toast-pad lg:overflow-y-auto">
-              <div className="max-w-300"><MaintenanceTab edit={edit} now={now} /></div>
+              <div className="w-full max-w-360"><MaintenanceTab edit={edit} now={now} /></div>
             </div>
           )}
         </section>
