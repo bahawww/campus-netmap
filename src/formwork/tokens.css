@@ -335,7 +335,9 @@
 /* Toast alarm kritis desktop melayang di kanan bawah (400 lebar). Area gulir bertanda nm-toast-pad mendapat ruang kosong di
    ujungnya setinggi toast + 48 (variabel diisi Shell; 0 di ponsel dan saat toast tidak tampil), jadi isi dan tombol terbawah
    bisa digulir keluar dari bawah toast. Spacer ::after, bukan padding, supaya pb-* elemen tidak tertimpa. */
-.nm-toast-pad::after { content: ''; display: block; height: var(--nm-toast-pad, 0px); }
+.nm-toast-pad::after { content: ''; display: block; flex-shrink: 0; height: var(--nm-toast-pad, 0px); }
+/* flex-shrink 0: di panel flex-col yang bergulir (detail Akses, detail Alarm) spacer tanpa isi punya ukuran minimum 0 dan
+   menyusut habis (QA f952c09: Nonaktifkan akun dan Kirim tetap di bawah toast) */
 /* Halaman terbelah (Alarm, Akses, Perangkat): panel yang bergulir sendiri memegang spacer; main tidak ikut, jadi tidak ada gulir ganda */
 .nm-toast-pad:has(.nm-toast-pad)::after { display: none; }
 @media print { .nm-toast-pad::after { display: none; } }
