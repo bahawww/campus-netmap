@@ -250,6 +250,9 @@ export function NotificationBell() {
   const unread = items.filter((n) => !n.read).length
   const bell = useRef<HTMLSpanElement>(null)
   useEffect(() => startNotifications(), [])
+  // Desktop: selama panel notifikasi terbuka toast alarm kritis disembunyikan (QA c3cc21c: toast menutupi kaki panel
+  // "Lihat semua alarm"); panel memuat alarm yang sama dengan Akui. Ponsel memakai PhonePage.
+  useEffect(() => { if (phone || !open) return; useNotifPage.setState({ open: true }); return () => useNotifPage.setState({ open: false }) }, [open, phone])
   const label = unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'
   // Kembali/Esc: fokus pulang ke lonceng tanpa membuka tooltipnya
   const closePage = useCallback(() => { setOpen(false); requestAnimationFrame(focusBell) }, [])

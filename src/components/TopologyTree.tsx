@@ -3,6 +3,7 @@
 // Status Terputus: perangkat di hilir perangkat mati (jalur ke atas lewat perangkat mati) tampil abu putus-putus, tidak dihitung mati.
 // Mode simulasi: klik perangkat atau kabel untuk menganggapnya mati. Jumlah klien tidak digambar: belum ada sumber datanya.
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useCriticalFloat } from '../shell/CriticalAlarm'
 import type { ReactNode } from 'react'
 import { Background, BackgroundVariant, BaseEdge, EdgeLabelRenderer, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
@@ -227,8 +228,10 @@ function Camera({ at, focus, shape, box, inset }: { at: Map<string, Placed>; foc
 function ZoomButtons({ className, onFull }: { className?: string; onFull: () => void }) {
   const rf = useReactFlow()
   const sep = <span aria-hidden="true" className="h-px bg-border" />
+  // Toast alarm kritis desktop melayang kanan bawah: grup zoom naik di atasnya (sama dengan kontrol kamera twin)
+  const toastH = useCriticalFloat((s) => (s.on ? s.h : 0))
   return (
-    <div className={cn('absolute bottom-4 z-5 flex flex-col overflow-hidden rounded-tile border border-border bg-surface', className)} role="group" aria-label="Perbesar peta topologi">
+    <div style={toastH ? { bottom: toastH + 36 } : undefined} className={cn('absolute bottom-4 z-5 flex flex-col overflow-hidden rounded-tile border border-border bg-surface', className)} role="group" aria-label="Perbesar peta topologi">
       <IconButton size="md" variant="ghost" label="Perbesar" tooltip="Perbesar" icon={<Plus aria-hidden="true" size={16} />} onClick={() => void rf.zoomIn({ duration: 150 })} />
       {sep}
       <IconButton size="md" variant="ghost" label="Perkecil" tooltip="Perkecil" icon={<Minus aria-hidden="true" size={16} />} onClick={() => void rf.zoomOut({ duration: 150 })} />

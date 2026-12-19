@@ -242,6 +242,16 @@ describe('toast alarm kritis', () => {
     expect(useCriticalFloat.getState().on).toBe(true)
     expect(within(toast()!).getByRole('button', { name: 'Tunda 1 jam' }).textContent).toContain('Tunda')
   })
+  it('desktop: toast disembunyikan selama panel notifikasi terbuka (useNotifPage), muncul lagi setelah ditutup', async () => {
+    phoneMQ(false)
+    const { useNotifPage } = require('../src/shell/notifUtil')
+    render(<CriticalAlarm />)
+    await waitFor(() => expect(toast()).not.toBeNull())
+    act(() => useNotifPage.setState({ open: true }))
+    expect(toast()).toBeNull()
+    act(() => useNotifPage.setState({ open: false }))
+    await waitFor(() => expect(toast()).not.toBeNull())
+  })
   it('Tutup menyembunyikan toast untuk alarm itu; Tunda menghilangkannya', async () => {
     phoneMQ(false)
     const { unmount } = render(<CriticalAlarm />)

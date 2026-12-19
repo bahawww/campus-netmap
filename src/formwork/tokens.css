@@ -336,3 +336,6 @@
    ujungnya setinggi toast + 48 (variabel diisi Shell; 0 di ponsel dan saat toast tidak tampil), jadi isi dan tombol terbawah
    bisa digulir keluar dari bawah toast. Spacer ::after, bukan padding, supaya pb-* elemen tidak tertimpa. */
 .nm-toast-pad::after { content: ''; display: block; height: var(--nm-toast-pad, 0px); }
+/* Halaman terbelah (Alarm, Akses, Perangkat): panel yang bergulir sendiri memegang spacer; main tidak ikut, jadi tidak ada gulir ganda */
+.nm-toast-pad:has(.nm-toast-pad)::after { display: none; }
+@media print { .nm-toast-pad::after { display: none; } }

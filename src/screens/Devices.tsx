@@ -747,14 +747,14 @@ export default function Devices({ id }: { id?: string }) {
           ) : <div className="pt-2">{listView}</div>}
         </div>
       ) : wide ? (
-        <section ref={detailRef} tabIndex={-1} aria-label="Halaman perangkat" className="h-full min-h-0 overflow-y-auto overscroll-contain outline-none">
+        <section ref={detailRef} tabIndex={-1} aria-label="Halaman perangkat" className="h-full min-h-0 nm-toast-pad overflow-y-auto overscroll-contain outline-none">
           <div className="mx-auto w-full max-w-360">{detail}</div>
         </section>
       ) : (
         <div className="flex h-full min-h-0">
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">{listView}</div>
+          <div className="min-h-0 min-w-0 flex-1 nm-toast-pad overflow-y-auto overscroll-contain">{listView}</div>
           {id && (
-            <aside ref={detailRef} tabIndex={-1} aria-label="Detail perangkat" className="flex min-h-0 w-100 shrink-0 flex-col overflow-y-auto overscroll-contain bg-surface outline-none rule-l">
+            <aside ref={detailRef} tabIndex={-1} aria-label="Detail perangkat" className="flex min-h-0 w-100 shrink-0 flex-col nm-toast-pad overflow-y-auto overscroll-contain bg-surface outline-none rule-l">
               {detail}
             </aside>
           )}

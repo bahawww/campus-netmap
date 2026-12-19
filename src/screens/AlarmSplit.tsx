@@ -489,7 +489,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
         <section aria-label="Daftar alarm" className="flex min-h-0 flex-1 flex-col">
           {/* HP (mockup 390): tanpa kepala dan kaki kartu; daftar mulai dengan garis rambut di bawah baris chip */}
           <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline pr-2 pl-5 text-caption text-muted max-lg:hidden">{listHeader}</div>
-          <div ref={scrollRef} className="relative border-hairline max-lg:border-t lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">{list}</div>
+          <div ref={scrollRef} className="relative border-hairline max-lg:border-t lg:min-h-0 lg:flex-1 nm-toast-pad lg:overflow-y-auto lg:overscroll-contain">{list}</div>
           {listFooter && <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-hairline px-5 text-caption text-muted tabular-nums max-lg:hidden">{listFooter}</div>}
         </section>
       </Card>
@@ -498,7 +498,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
           ref={detailRef}
           tabIndex={-1}
           aria-label="Detail alarm"
-          className="relative flex min-h-0 flex-1 flex-col focus:outline-none lg:overflow-y-auto lg:overscroll-contain"
+          className="relative flex min-h-0 flex-1 flex-col focus:outline-none nm-toast-pad lg:overflow-y-auto lg:overscroll-contain"
         >
           {selected ? (
             <AlarmDetail key={selected.id} alarm={selected} all={all} edit={edit} now={now} search={search} placeOf={placeOf} onDone={onDone} onManageMaint={onManageMaint} onBack={onClose} />

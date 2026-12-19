@@ -382,7 +382,7 @@ function CalmView({ done, now, deviceCount, onHistory }: { done: readonly Alarm[
             <span>Selesai hari ini <span className="font-title text-fg">{today.length}</span></span>
             <span>Rata-rata pulih <span className="font-title text-fg">{avgText}</span></span>
           </div>
-          <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          <div className="lg:min-h-0 lg:flex-1 nm-toast-pad lg:overflow-y-auto">
             {today.length === 0 ? (
               <p className="px-5 py-6 text-secondary text-muted max-lg:px-0">Belum ada alarm yang selesai hari ini.</p>
             ) : (
@@ -743,7 +743,7 @@ export default function Alarms({ id }: { id?: string }) {
           )}
 
           {tab === 'maintenance' && (
-            <div className="lg:h-full lg:overflow-y-auto">
+            <div className="lg:h-full nm-toast-pad lg:overflow-y-auto">
               <div className="max-w-300"><MaintenanceTab edit={edit} now={now} /></div>
             </div>
           )}

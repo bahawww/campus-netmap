@@ -51,7 +51,7 @@ export function CriticalAlarm() {
   const top = list[0]
   // IP perangkat dari peta (mockup "10.0.1.10 · Lantai 1"); kosong bila perangkat tidak ada di data peta
   const ip = useDataStore((s) => (top?.device ? s.data?.devices.features.find((f) => f.properties.id === top.device)?.properties.ip : undefined))
-  const shown = !!top && !editing && !(phone && notifPage) && mounted && top.id !== dismissed
+  const shown = !!top && !editing && !notifPage && mounted && top.id !== dismissed
   const floating = shown && !phone
   useEffect(() => { useCriticalFloat.setState({ on: floating }); return () => useCriticalFloat.setState({ on: false, h: 0 }) }, [floating])
   // Tinggi toast melayang: Shell memberi ruang gulir di bawah isi halaman dan peta menaikkan kontrol kamera setinggi ini,

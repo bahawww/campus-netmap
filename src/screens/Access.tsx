@@ -1597,7 +1597,7 @@ export default function Access({ user }: { user?: string }) {
               <section aria-label="Daftar pengguna" className={cn('flex min-h-0 flex-col pt-4 lg:w-100 lg:shrink-0 lg:pt-6', showDetail && 'max-lg:hidden')}>
                 <div className={cn('flex min-h-0 flex-1 flex-col lg:overflow-hidden', PANEL)}>
                   {usersHeader}
-                  <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">{usersList}</div>
+                  <div className="lg:min-h-0 lg:flex-1 nm-toast-pad lg:overflow-y-auto lg:overscroll-contain">{usersList}</div>
                   {usersFoot}
                 </div>
               </section>
@@ -1609,7 +1609,7 @@ export default function Access({ user }: { user?: string }) {
               >
                 {/* HP: bilah kembali menggantikan header aplikasi (mockup pengguna-detail-m-light-390) */}
                 {showDetail && <PhoneBack label="Pengguna" href={`/akses${search}`} onBack={closeDetail} />}
-                <div className={cn('flex min-h-0 flex-1 flex-col lg:overflow-y-auto lg:overscroll-contain', PANEL)}>{usersDetail}</div>
+                <div className={cn('flex min-h-0 flex-1 flex-col nm-toast-pad lg:overflow-y-auto lg:overscroll-contain', PANEL)}>{usersDetail}</div>
               </section>
             </div>
             {tab !== 'pengguna' && (
@@ -1617,7 +1617,7 @@ export default function Access({ user }: { user?: string }) {
                 role="region"
                 aria-label={tab === 'peran' ? 'Peran dan izin' : 'Log aktivitas'}
                 tabIndex={0}
-                className="min-h-0 flex-1 pt-4 lg:overflow-y-auto lg:pt-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                className="min-h-0 flex-1 pt-4 nm-toast-pad lg:overflow-y-auto lg:pt-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
               >
                 <div className="@container">
                   {tab === 'peran' && <RolesView users={users} ready={ready} phone={phone} />}
