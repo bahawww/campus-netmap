@@ -242,10 +242,10 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
             </div>
           ) : (
             <EmptyState
-              size="sm"
+              isCompact
               title="Tidak ditemukan"
               description={`Tidak ada bantuan atau pintasan yang cocok dengan "${query.trim()}".`}
-              action={{ label: 'Hapus pencarian', onClick: () => setQuery('') }}
+              actions={<Button label="Hapus pencarian" variant="secondary" size="sm" onClick={() => setQuery('')} />}
             />
           )
         ) : (
