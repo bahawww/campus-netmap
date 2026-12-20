@@ -6,9 +6,9 @@ import { db } from './db.ts'
 import { readTopo } from './metrics/index.ts'
 import type { Topo } from './metrics/provider.ts'
 
-// Notifikasi lonceng di topbar. Barisnya satu untuk semua orang (user NULL) atau untuk satu pengguna (sebutan);
+// Notifikasi lonceng di topbar. Barisnya satu untuk semua orang (user NULL);
 // status dibaca dan tunda disimpan per pengguna di notification_reads. Disimpan 90 hari.
-export type NotifKind = 'alarm' | 'mention' | 'system'
+export type NotifKind = 'alarm' | 'system'
 export interface Notif {
   id: number; t: number; kind: NotifKind; title: string; body: string | null; device: string | null; alarm_id: number | null
   read: boolean; snoozed: number | null; state: AlarmState | null; critical: boolean; affected: number; where: string | null
@@ -21,21 +21,9 @@ export function addNotification(n: { kind: NotifKind; title: string; body?: stri
     .run(now, n.kind, n.title.slice(0, 200), n.body?.slice(0, 500) ?? null, n.device ?? null, n.alarmId ?? null, n.user ?? null)
 }
 
-/** "@username" di catatan alarm: satu notifikasi per pengguna yang benar-benar ada (selain penulisnya sendiri). */
-export function mentions(note: string, author: { username: string; name: string }, alarm: { id: number; name: string; device: string }, previous = '', now = Date.now()) {
-  const tags = (s: string) => new Set([...s.matchAll(/@([\w.-]{2,32})/g)].map((m) => m[1].replace(/[.-]+$/, '').toLowerCase()))
-  const old = tags(previous)
-  const names = [...tags(note)].filter((n) => !old.has(n)) // simpan ulang catatan tidak memberi tahu lagi
-  const find = db.prepare('SELECT username, name FROM users WHERE username = ? AND disabled = 0')
-  for (const x of names) {
-    const u = find.get(x) as { username: string; name: string } | undefined
-    if (u && u.username !== author.username) addNotification({ kind: 'mention', title: `${author.name} menyebut Anda di alarm ${alarm.name}`, body: note, device: alarm.device, alarmId: alarm.id, user: u.username }, now)
-  }
-}
+const VISIBLE = "(n.kind != 'mention' AND (n.kind != 'alarm' OR (a.state != 'resolved' AND a.parent IS NULL)))"
 
-const VISIBLE = "(n.kind != 'alarm' OR (a.state != 'resolved' AND a.parent IS NULL AND a.suppressed = 0))"
-
-// Alarm yang diredam maintenance, alarm anak (ikut akarnya), dan alarm yang sudah pulih (diganti baris "pulih") tidak ditampilkan
+// Alarm anak (ikut akarnya) dan alarm yang sudah pulih (diganti baris "pulih") tidak ditampilkan
 export function listNotifications(user: { id: number; username: string }, topo: Topo, now = Date.now()): Notif[] {
   const rows = db.prepare(`SELECT n.id, n.t, n.kind, n.title, n.body, n.device, n.alarm_id, r.read_at, r.snooze_until, a.state,
       (SELECT COUNT(*) FROM alarms c WHERE c.parent = a.id AND c.state != 'resolved') AS affected
@@ -87,8 +75,6 @@ export function isQuiet(range: string | undefined, at = new Date(), timeZone = p
 }
 
 export const channels = () => ({
-  telegram: !!(process.env.NETMAP_TELEGRAM_TOKEN && process.env.NETMAP_TELEGRAM_CHAT),
-  email: false, // belum ada pengirim email di server
   quiet: /^\d{1,2}-\d{1,2}$/.test(process.env.NETMAP_QUIET_HOURS ?? '') ? process.env.NETMAP_QUIET_HOURS! : null,
 })
 

@@ -26,7 +26,7 @@ describe('P11: Laporan', () => {
     expect(src).not.toContain('· ${below} gedung')
     expect(src).toMatch(/label[=:] ?['"]Di bawah target['"]/) // KPI lewat KpiTiles bersama (objek item, bukan prop JSX)
   })
-  it('H22: unduhan hanya di Pusat ekspor; kepala hanya Cetak laporan dan Kirim terjadwal', () => {
+  it('H22: unduhan hanya di Pusat ekspor; kepala hanya Cetak laporan', () => {
     expect(src.match(/label="Ekspor CSV"/g)).toBeNull()
     // Mockup 1440: SLA per gedung di Pusat ekspor = CSV + Excel; cetak hanya lewat tombol kepala
     expect(src).toContain("key: 'sla-csv'")
@@ -35,6 +35,6 @@ describe('P11: Laporan', () => {
     expect(src).toContain("runExport('print'")
     expect(src).toContain('label="Cetak laporan"')
     expect(src).toContain('onClick={doPrint}')
-    expect(src).toContain('label="Kirim terjadwal"')
+    expect(src).not.toContain('label="Kirim terjadwal"')
   })
 })

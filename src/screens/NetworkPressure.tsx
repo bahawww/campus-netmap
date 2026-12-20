@@ -90,8 +90,8 @@ export function ThroughputCard({ className }: { className?: string }) {
       action={
         lastIn !== undefined && t ? (
           <div className="flex flex-col items-end text-right">
-            <span className="text-detail font-title text-fg tabular-nums slashed-zero">{rate(lastIn)}</span>
-            <span className="text-caption text-muted tabular-nums slashed-zero">puncak {num(t.peak.value, 1)}{THIN_SP}Gbps · {peakAt}</span>
+            <span className="text-heading font-emphasis text-fg tabular-nums slashed-zero">{rate(lastIn)}</span>
+            <span className="text-caption text-fg-muted tabular-nums slashed-zero">puncak {num(t.peak.value, 1)}{THIN_SP}Gbps, {peakAt}</span>
           </div>
         ) : undefined
       }
@@ -100,8 +100,8 @@ export function ThroughputCard({ className }: { className?: string }) {
         // Selagi memuat, strip footer sudah ada setinggi satu baris caption: kartu tidak memanjang saat data tiba (CLS)
         t ? (
           <>
-            <span className="text-caption text-muted">Unduh terakhir</span>
-            <span className="text-caption text-fg font-title tabular-nums slashed-zero">{lastIn === undefined ? '' : rate(lastIn)}</span>
+            <span className="text-caption text-fg-muted">Unduh terakhir</span>
+            <span className="text-caption text-fg font-emphasis tabular-nums slashed-zero">{lastIn === undefined ? '' : rate(lastIn)}</span>
           </>
         ) : <Skeleton width={224} height={16} radius={2} />
       }
@@ -215,12 +215,12 @@ export function InfraPressureCard({ className }: { className?: string }) {
         ) : (
           <ul className="fade-in flex flex-col gap-4 py-1">
             {/* H3: ambang ditulis sekali di sini dan digambar sebagai garis tipis di setiap bar, bukan diulang di tiap baris */}
-            <li className="text-caption text-muted">Garis tegak pada bar = ambang peringatan {pct(LINK_WARN_PCT, 0)}</li>
+            <li className="text-caption text-fg-muted">Garis tegak pada bar = ambang peringatan {pct(LINK_WARN_PCT, 0)}</li>
             {topLinks.map((l) => (
               <li key={l.id} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-3">
                   <span className="min-w-0 wrap-anywhere text-body text-fg">{l.name}</span>
-                  <span className={cn('shrink-0 whitespace-nowrap text-body tabular-nums text-fg', l.utilPct > LINK_WARN_PCT && 'font-title')}><Ticker value={pct(l.utilPct, 0)} /></span>
+                  <span className={cn('shrink-0 whitespace-nowrap text-body tabular-nums text-fg', l.utilPct > LINK_WARN_PCT && 'font-emphasis')}><Ticker value={pct(l.utilPct, 0)} /></span>
                 </div>
                 <div className="relative">
                   <ProgressBar value={l.utilPct} variant={l.utilPct > LINK_WARN_PCT ? 'warning' : 'neutral'} label={`Utilisasi ${l.name}${l.utilPct > LINK_WARN_PCT ? ', di atas ambang' : ''}`} isLabelHidden />
@@ -256,10 +256,10 @@ export function InfraPressureCard({ className }: { className?: string }) {
                     <a
                       href={devicePath(dev.id)}
                       onClick={(e) => onLinkClick(e)}
-                      className="flex items-center justify-between gap-3 rounded-ctl transition-colors duration-fast ease-out hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" style={{ paddingBlock: '0.125rem' }}
+                      className="flex items-center justify-between gap-3 rounded-control transition-colors duration-fast ease-out hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive" style={{ paddingBlock: '0.125rem' }}
                     >
                       <span className="min-w-0 flex-1 truncate text-body text-fg" title={dev.name}>{dev.name}</span>
-                      <span className="shrink-0 whitespace-nowrap text-caption tabular-nums text-muted">
+                      <span className="shrink-0 whitespace-nowrap text-caption tabular-nums text-fg-muted">
                         {use.over ? `${use.used}/${use.total} lebih` : `sisa ${use.free}/${use.total}`}
                       </span>
                       <StatusText tone={use.over ? 'down' : 'warning'} label={use.over ? 'Penuh' : 'Sempit'} />
@@ -278,7 +278,7 @@ export function InfraPressureCard({ className }: { className?: string }) {
                   {cap.buildings.slice(0, 4).map((b) => (
                     <div key={b.id} className="flex items-center justify-between gap-3 py-1">
                       <dt className="min-w-0 truncate text-body text-fg" title={b.name}>{b.name}</dt>
-                      <dd className="shrink-0 whitespace-nowrap text-body tabular-nums text-muted">{b.free}/{b.total}</dd>
+                      <dd className="shrink-0 whitespace-nowrap text-body tabular-nums text-fg-muted">{b.free}/{b.total}</dd>
                     </div>
                   ))}
                 </dl>
@@ -336,7 +336,7 @@ export function InfraPressureCard({ className }: { className?: string }) {
                   ) : (
                     <span className="min-w-0 truncate text-body text-fg" title={r.label}>{r.label}</span>
                   )}
-                  <span className="shrink-0 whitespace-nowrap text-caption tabular-nums text-muted">{r.isolated} terisolasi</span>
+                  <span className="shrink-0 whitespace-nowrap text-caption tabular-nums text-fg-muted">{r.isolated} terisolasi</span>
                 </li>
               ))}
             </ul>

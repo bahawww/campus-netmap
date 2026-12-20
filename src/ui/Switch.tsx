@@ -35,8 +35,8 @@ export function Switch({ label, value, onChange, size = 'md', isLabelHidden, isD
           onChange={(e) => onChange(e.target.checked)}
           className="peer absolute inset-0 coarse:-inset-y-3 m-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
         />
-        <div aria-hidden="true" className={cn('flex items-center rounded-pill p-0.5 peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-bg', TRACK[size], value ? 'bg-ink' : 'bg-border-emphasized')}>
-          <div className={cn('rounded-full transition-transform duration-fast ease-standard motion-reduce:transition-none', KNOB[size], value ? 'translate-x-3 bg-on-ink' : 'bg-knob')} />
+        <div aria-hidden="true" className={cn('flex items-center rounded-pill p-0.5 ctl-motion peer-focus-visible:ring-2 peer-focus-visible:ring-interactive peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-canvas', TRACK[size], value ? 'bg-action peer-hover:peer-enabled:bg-action-hover' : 'bg-line-strong peer-hover:peer-enabled:bg-fg-subtle')}>
+          <div className={cn('rounded-full transition-transform duration-fast ease-standard motion-reduce:transition-none peer-active:peer-enabled:scale-95', KNOB[size], value ? 'translate-x-3 bg-on-action' : 'bg-control-knob')} />
         </div>
       </div>
       <label htmlFor={id} className={cn('flex cursor-pointer items-center gap-1 font-body text-fg', LABEL[size], isLabelHidden && 'sr-only', isDisabled && 'cursor-not-allowed')}>{label}</label>

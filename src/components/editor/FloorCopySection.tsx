@@ -16,17 +16,17 @@ export function FloorCopySection({ ctx }: { ctx: EditorCtx }) {
   const picked = want.filter((l) => others.some((f) => f.level === l))
   const run = () => {
     const r = copyToFloors(picked)
-    setMsg(`${r.made.length} item disalin ke ${picked.length} lantai${r.skipped ? ` · ${r.skipped} dari ${r.total} dilewati (tangga / di luar bentuk lantai)` : ''}`)
+    setMsg(`${r.made.length} item disalin ke ${picked.length} lantai${r.skipped ? `, ${r.skipped} dari ${r.total} dilewati (tangga / di luar bentuk lantai)` : ''}`)
     setWant([])
   }
   return (
     <Fold icon={Copy} label="Salin ke lantai…">
-      <p className="text-caption leading-relaxed text-muted">Posisi sama; tangga tidak ikut; kabel antar perangkat tersalin ikut dibuat</p>
+      <p className="text-caption leading-relaxed text-fg-muted">Posisi sama; tangga tidak ikut; kabel antar perangkat tersalin ikut dibuat</p>
       {others.map((f) => (
         <SwitchRow key={f.level} label={f.name} value={picked.includes(f.level)} onChange={(v) => { setMsg(''); setWant(v ? [...picked, f.level] : picked.filter((l) => l !== f.level)) }} />
       ))}
       <Button className="coarse:min-h-11" label={`Salin ke ${picked.length} lantai`} variant="secondary" size="sm" width="100%" isDisabled={!picked.length} onClick={run} />
-      {msg && <p role="status" className="text-caption leading-relaxed text-muted">{msg}</p>}
+      {msg && <p role="status" className="text-caption leading-relaxed text-fg-muted">{msg}</p>}
     </Fold>
   )
 }

@@ -24,7 +24,7 @@ describe('gaya inline setara kelas Tailwind (gate S5)', () => {
   it('navbar bawah: warna garis atas di semua sisi (borderColor), bukan hanya borderTopColor', () => {
     const src = readFileSync(join(SRC, 'shell/BottomNav.tsx'), 'utf8')
     const nav = /<nav\b[^>]*className=\{?['"`]([^'"`]*)['"`]/.exec(src)?.[1] ?? ''
-    expect(nav).toContain('border-hairline')
+    expect(nav).toContain('border-line')
     expect(nav).not.toMatch(/border-t-/)
   })
 })

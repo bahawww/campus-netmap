@@ -170,11 +170,11 @@ export function ConfirmAction({
       aria-label={question}
       onClick={stopPropagation ? (e) => e.stopPropagation() : undefined}
       onKeyDown={onBoxKeyDown}
-      className={cn('enter flex w-full flex-col gap-2 rounded-card border p-3 text-left', danger ? 'border-error/30 bg-surface-error' : 'border-border bg-surface', className)}
+      className={cn('enter flex w-full flex-col gap-2 rounded-card border p-3 text-left', danger ? 'border-status-danger/30 bg-status-danger-surface' : 'border-line bg-surface', className)}
     >
       <div aria-live="polite" className="min-w-0">
-        <p className="text-caption font-title text-fg">{question}</p>
-        {body && <p className="mt-1 whitespace-pre-line text-muted text-caption">{body}</p>}
+        <p className="text-caption font-emphasis text-fg">{question}</p>
+        {body && <p className="mt-1 whitespace-pre-line text-fg-muted text-caption">{body}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button label={confirmText} variant={danger ? 'destructive' : 'primary'} size={actionSize} isDisabled={disabled || loading} onClick={confirm} />

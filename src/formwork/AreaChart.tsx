@@ -16,22 +16,22 @@ export interface Series {
 }
 
 const TONE_VAR: Record<SeriesTone, string> = {
-  accent: 'var(--color-chart-1)',
-  'chart-1': 'var(--color-chart-1)',
-  'chart-2': 'var(--color-chart-2)',
-  'chart-3': 'var(--color-chart-3)',
-  'chart-4': 'var(--color-chart-4)',
-  'chart-5': 'var(--color-chart-5)',
-  neutral: 'var(--color-neutral)',
-  error: 'var(--color-error)',
+  accent: 'var(--color-series-primary)',
+  'chart-1': 'var(--color-series-primary)',
+  'chart-2': 'var(--color-series-warn)',
+  'chart-3': 'var(--color-series-secondary)',
+  'chart-4': 'var(--color-series-ok)',
+  'chart-5': 'var(--color-series-tertiary)',
+  neutral: 'var(--color-surface-subtle)',
+  error: 'var(--color-status-danger)',
 }
 
 const SERIES_VAR = [
-  'var(--color-chart-1)',
-  'var(--color-chart-2)',
-  'var(--color-chart-3)',
-  'var(--color-chart-4)',
-  'var(--color-chart-5)',
+  'var(--color-series-primary)',
+  'var(--color-series-warn)',
+  'var(--color-series-secondary)',
+  'var(--color-series-ok)',
+  'var(--color-series-tertiary)',
 ] as const
 
 // Pola garis wajib untuk seri >= 2 agar tetap terbaca pada deuteranopia (PLAN.md §3.3)
@@ -48,8 +48,8 @@ const seriesColor = (tone: SeriesTone | undefined, index: number) => (tone ? TON
 const seriesDash = (index: number) => (index === 0 ? undefined : EXTRA_DASH[(index - 1) % EXTRA_DASH.length])
 const isNum = (v: number | null | undefined): v is number => v !== null && v !== undefined && !Number.isNaN(v)
 const lastNum = (values: readonly (number | null)[]) => [...values].reverse().find(isNum)
-const tick = { fill: 'var(--color-muted)', fontSize: 'var(--text-micro)' }
-const activeDot = { r: 3, strokeWidth: 1.5, stroke: 'var(--color-bg)' }
+const tick = { fill: 'var(--color-fg-muted)', fontSize: 'var(--text-caption)' }
+const activeDot = { r: 3, strokeWidth: 1.5, stroke: 'var(--color-canvas)' }
 
 export function AreaChart({
   title,
@@ -87,18 +87,18 @@ export function AreaChart({
   const Tip = ({ active, label, payload }: TooltipContentProps<ValueType, NameType>) => {
     if (!active || !payload?.length) return null
     return (
-      <div className="rounded-card border border-hairline bg-bg px-3 py-2 text-fg shadow-float text-caption">
-        <div className="mb-1 tabular-nums font-title">{label}</div>
+      <div className="rounded-card border border-line bg-canvas px-3 py-2 text-fg shadow-popover text-caption">
+        <div className="mb-1 tabular-nums font-emphasis">{label}</div>
         {series.map((s, si) => {
           const v = payload.find((p) => p.dataKey === `s${si}`)?.value
           return (
-            <div key={s.name} className="flex items-center justify-between gap-4 text-muted">
+            <div key={s.name} className="flex items-center justify-between gap-4 text-fg-muted">
               <span className="inline-flex items-center gap-1">
                 {/* Tinggi 2 px di luar kisi kelas: gaya sebaris (kebutuhan token: h-0.5) */}
                 <span aria-hidden="true" className="w-3 rounded-pill" style={{ height: 2, background: seriesColor(s.tone, si) }} />
                 {s.name}
               </span>
-              <b className="font-title tabular-nums text-fg">{typeof v === 'number' ? `${fmt(v)}${unit}` : 'tanpa data'}</b>
+              <b className="font-emphasis tabular-nums text-fg">{typeof v === 'number' ? `${fmt(v)}${unit}` : 'tanpa data'}</b>
             </div>
           )
         })}
@@ -110,7 +110,7 @@ export function AreaChart({
     <figure className={cn('m-0 flex flex-col gap-1', fill && 'grow')} aria-label={title}>
       {/* Label ujung lama diganti legenda bernilai: identitas tidak hanya dari warna, nilai terakhir tetap terbaca. */}
       {hasData && (
-        <div className="text-caption flex flex-wrap justify-end gap-x-4 gap-y-1 text-muted">
+        <div className="text-caption flex flex-wrap justify-end gap-x-4 gap-y-1 text-fg-muted">
           {series.map((s, si) => {
             const v = lastNum(s.values)
             return (
@@ -134,12 +134,12 @@ export function AreaChart({
                 <stop offset="1" stopColor={seriesColor(series[0]?.tone, 0)} stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid vertical={false} stroke="var(--color-border)" strokeOpacity={0.45} />
+            <CartesianGrid vertical={false} stroke="var(--color-line)" strokeOpacity={0.45} />
             <XAxis dataKey="label" tickLine={false} axisLine={false} tick={tick} tickMargin={6} minTickGap={32} />
             <YAxis tickLine={false} axisLine={false} tick={tick} tickMargin={4} domain={yDomain} ticks={ticks} tickFormatter={(v: number) => (wholeTicks ? v.toLocaleString('id-ID', { maximumFractionDigits: 0 }) : fmt(v))} width={44} allowDataOverflow />
-            {hasData && <Tooltip content={Tip} cursor={{ stroke: 'var(--color-border-strong)', strokeWidth: 1, strokeOpacity: 0.6 }} />}
+            {hasData && <Tooltip content={Tip} cursor={{ stroke: 'var(--color-line-strong)', strokeWidth: 1, strokeOpacity: 0.6 }} />}
             {marker && marker.index >= 0 && marker.index < labels.length && (
-              <ReferenceLine x={labels[marker.index]} stroke="var(--color-error)" strokeDasharray="2 2" label={{ value: marker.label, position: 'insideTopRight', fill: 'var(--color-error)', fontSize: 'var(--text-micro)' }} />
+              <ReferenceLine x={labels[marker.index]} stroke="var(--color-status-danger)" strokeDasharray="2 2" label={{ value: marker.label, position: 'insideTopRight', fill: 'var(--color-status-danger)', fontSize: 'var(--text-caption)' }} />
             )}
             {series.map((s, si) =>
               si === 0 ? (
@@ -152,7 +152,7 @@ export function AreaChart({
         </ResponsiveContainer>
         </div>
         {!hasData && (
-          <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-muted text-caption">{emptyText}</p>
+          <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-fg-muted text-caption">{emptyText}</p>
         )}
       </div>
       <figcaption className="sr-only">{hasData ? readout(labels.length - 1) : emptyText}</figcaption>

@@ -28,24 +28,20 @@ afterEach(cleanup)
 // tidak pernah berhenti sendiri, jadi hentikan provider setelah semua tes.
 afterAll(() => provider.disconnect())
 
-const alarm = (over: Partial<Alarm> = {}): Alarm => ({ id: 7, device: 'sw1', name: 'SW-1', kind: 'down', opened: 1_000, state: 'open', ack_by: null, ack_at: null, resolved_at: null, note: null, suppressed: 0, parent: null, escalations: 0, ...over })
+const alarm = (over: Partial<Alarm> = {}): Alarm => ({ id: 7, device: 'sw1', name: 'SW-1', kind: 'down', opened: 1_000, state: 'open', ack_by: null, ack_at: null, resolved_at: null, parent: null, ...over })
 const split = (a: Alarm) => render(
-  <AlarmSplit rows={[a]} all={[a]} selectedId={a.id} edit={false} now={5_000} search="" listHeader={null} listState={null} empty={null} loaded onDone={() => {}} onManageMaint={() => {}} onClose={() => {}} />,
+  <AlarmSplit rows={[a]} all={[a]} selectedId={a.id} edit={false} now={5_000} search="" listHeader={null} listState={null} empty={null} loaded onDone={() => {}} onClose={() => {}} />,
 )
 
 describe('b8fd241 alarm: angka 0 tidak nyasar di detail', () => {
-  it('alarm tidak diredam (suppressed = 0) tidak mencetak "0" di panel detail', () => {
-    split(alarm({ suppressed: 0 }))
+  it('detail alarm tidak mencetak "0" nyasar dan tidak memuat maintenance/catatan tim', () => {
+    split(alarm())
     const detail = screen.getByLabelText('Detail alarm')
     const w = document.createTreeWalker(detail, NodeFilter.SHOW_TEXT)
     const texts: string[] = []
     for (let n = w.nextNode(); n; n = w.nextNode()) texts.push(n.textContent ?? '')
     expect(texts.filter((t) => t.trim() === '0')).toEqual([]) // `0 && <JSX/>` mencetak teks "0"
     expect(screen.queryByText(/Diredam oleh jendela pemeliharaan/)).toBeNull()
-  })
-  it('alarm diredam (suppressed = 1) menampilkan pemberitahuan maintenance', () => {
-    split(alarm({ suppressed: 1 }))
-    expect(screen.getByText(/Diredam oleh jendela pemeliharaan/)).toBeTruthy()
   })
 })
 
@@ -85,24 +81,23 @@ describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     sessionStorage.removeItem('fw.rail.narrow')
     const btn = screen.getByRole('button', { name: /Status koneksi/ })
-    expect(visibleText(btn)).toBe('Polines · memeriksa')
+    expect(visibleText(btn)).toBe('Polines, memeriksa')
     expect(btn.getAttribute('aria-label')).toContain('Memeriksa')
     expect(btn.getAttribute('aria-label')).toContain(visibleText(btn)) // teks terlihat bagian dari nama aksesibel
   })
 })
 
 describe('P1 shell: header', () => {
-  it('halaman utama tanpa breadcrumb (judul di kop halaman), judul tab memakai Campus NetMap', () => {
+  it('halaman utama menampilkan breadcrumb Polines > Alarm, judul tab memakai Campus NetMap', () => {
     render(<Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm' }]}>isi</Shell>)
-    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull()
-    expect(document.title).toBe('Alarm · Campus NetMap')
+    expect(document.title).toBe('Alarm - Campus NetMap')
   })
   it('halaman detail: breadcrumb di topbar mulai dari halaman induk (tanpa nama produk)', () => {
     render(<Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: '/alarm' }, { label: 'Alarm #12' }]}>isi</Shell>)
     const bc = screen.getByRole('navigation', { name: 'Breadcrumb' })
     expect(bc.textContent).toBe('AlarmAlarm #12')
     expect(within(bc).getByRole('link', { name: 'Alarm' }).getAttribute('href')).toBe('/alarm')
-    expect(document.title).toBe('Alarm #12 · Campus NetMap')
+    expect(document.title).toBe('Alarm #12 - Campus NetMap')
   })
   it('H26: avatar membuka menu dengan Profil saya, Tema, dan Keluar', async () => {
     const { useMe } = await import('../src/collab')

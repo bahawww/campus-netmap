@@ -25,6 +25,6 @@ describe('logika Properti', () => {
     expect(FLOOR_SWATCHES(def)[0]).toBe(def)
     expect(swatchValue('#ffffff', def)).toBeUndefined()
     expect(swatchValue('#123456', def)).toBe('#123456')
-    expect(joinMeta('Ruang', false, '', 'L1')).toBe('Ruang · L1')
+    expect(joinMeta('Ruang', false, '', 'L1')).toBe('Ruang, L1')
   })
 })

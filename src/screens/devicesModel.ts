@@ -11,8 +11,8 @@ import type { PortUse } from '../ports'
 
 // Terputus (cut) = perangkat yang tidak menjawab karena jalur ke atasnya melewati perangkat yang mati.
 // Tidak dihitung Mati (keputusan desain 1): hanya akarnya yang Mati.
-export type RowTone = 'down' | 'warning' | 'cut' | 'maintenance' | 'unknown' | 'up'
-export type GroupKey = 'attention' | 'cut' | 'maintenance' | 'unknown' | 'normal'
+export type RowTone = 'down' | 'warning' | 'cut' | 'unknown' | 'up'
+export type GroupKey = 'attention' | 'cut' | 'unknown' | 'normal'
 export type StatusFilter = 'all' | 'down' | 'warn' | 'cut' | 'up' | 'none'
 export type SortKey = 'name' | 'status' | 'latency' | 'loss' | 'score' | 'port'
 export type SortOrder = 'asc' | 'desc'
@@ -27,7 +27,7 @@ export const TYPE_LABEL: Record<string, string> = { router: 'Router', switch: 'S
 const TYPE_SHORT: Record<string, string> = { router: 'router', switch: 'switch', ap: 'AP', server: 'server' }
 
 export const TONE_LABEL: Record<RowTone, string> = {
-  down: 'Mati', warning: 'Peringatan', cut: 'Terputus', maintenance: 'Pemeliharaan', unknown: 'Tanpa data', up: 'Normal',
+  down: 'Mati', warning: 'Peringatan', cut: 'Terputus', unknown: 'Tanpa data', up: 'Normal',
 }
 export const FILTER_LABEL: Record<StatusFilter, string> = {
   all: 'Semua', down: 'Mati', warn: 'Peringatan', cut: 'Terputus', up: 'Normal', none: 'Tanpa data',
@@ -36,10 +36,10 @@ export const SORT_LABEL: Record<SortKey, string> = {
   name: 'Nama', status: 'Status', latency: 'Latensi', loss: 'Paket hilang', score: 'Skor anomali', port: 'Port',
 }
 export const GROUP_LABEL: Record<GroupKey, string> = {
-  attention: 'Perlu perhatian', cut: 'Terputus', maintenance: 'Pemeliharaan', unknown: 'Tanpa data', normal: 'Normal',
+  attention: 'Perlu perhatian', cut: 'Terputus', unknown: 'Tanpa data', normal: 'Normal',
 }
-const GROUP_ORDER: GroupKey[] = ['attention', 'cut', 'maintenance', 'unknown', 'normal']
-const TONE_RANK: Record<RowTone, number> = { down: 0, warning: 1, cut: 2, maintenance: 3, unknown: 4, up: 5 }
+const GROUP_ORDER: GroupKey[] = ['attention', 'cut', 'unknown', 'normal']
+const TONE_RANK: Record<RowTone, number> = { down: 0, warning: 1, cut: 2, unknown: 3, up: 4 }
 
 export interface DeviceRow {
   id: string
@@ -69,20 +69,19 @@ export interface RowInput {
   live: Record<string, { status: 'up' | 'down'; since: number }>
   st: (p: DeviceProps) => St
   metrics: Map<string, { latencyMs: number | null; lossPct: number | null; score: number | null }>
-  maint: Set<string>
   isWarn: (score: number | null) => boolean
   ports: Map<string, PortUse>
 }
 
 /** Baris tabel dari data peta, status live, dan metrik. Perangkat Mati yang terdampak perangkat Mati lain jadi Terputus. */
-export function buildRows({ data, live, st, metrics, maint, isWarn, ports }: RowInput): DeviceRow[] {
+export function buildRows({ data, live, st, metrics, isWarn, ports }: RowInput): DeviceRow[] {
   const devs = data.devices.features.map((f) => f.properties)
   const where = new Map<string, { b: string; f: string }>()
   for (const b of data.buildings) for (const f of b.floors) where.set(`${b.id}:${f.level}`, { b: b.name.trim(), f: f.name.trim() })
   const rooms = new Map((data.rooms?.features ?? []).map((r) => [r.properties.id, (r.properties.code || r.properties.name || '').trim()]))
   const byId = new Map(devs.map((p) => [p.id, p]))
   const sts = new Map(devs.map((p) => [p.id, st(p)]))
-  const down = devs.filter((p) => sts.get(p.id) === 'down' && !maint.has(p.id)).map((p) => p.id)
+  const down = devs.filter((p) => sts.get(p.id) === 'down').map((p) => p.id)
   let parent = new Map<string, string>()
   const cutBy = new Map<string, string[]>()
   if (down.length > 1 || (down.length === 1 && data.links.length)) {
@@ -99,10 +98,9 @@ export function buildRows({ data, live, st, metrics, maint, isWarn, ports }: Row
     const score = m?.score ?? null
     const at = where.get(`${p.building}:${p.level}`)
     const par = parent.get(p.id)
-    const tone: RowTone = maint.has(p.id) ? 'maintenance'
-      : s === 'down' ? (par ? 'cut' : 'down')
-        : isWarn(score) ? 'warning'
-          : s === 'up' ? 'up' : 'unknown'
+    const tone: RowTone = s === 'down' ? (par ? 'cut' : 'down')
+      : isWarn(score) ? 'warning'
+        : s === 'up' ? 'up' : 'unknown'
     const kids = cutBy.get(p.id) ?? []
     return {
       id: p.id,
@@ -130,7 +128,7 @@ export function buildRows({ data, live, st, metrics, maint, isWarn, ports }: Row
 }
 
 export const groupOf = (r: Pick<DeviceRow, 'tone'>): GroupKey =>
-  r.tone === 'down' || r.tone === 'warning' ? 'attention' : r.tone === 'cut' ? 'cut' : r.tone === 'maintenance' ? 'maintenance' : r.tone === 'unknown' ? 'unknown' : 'normal'
+  r.tone === 'down' || r.tone === 'warning' ? 'attention' : r.tone === 'cut' ? 'cut' : r.tone === 'unknown' ? 'unknown' : 'normal'
 
 export function matchStatus(r: Pick<DeviceRow, 'tone'>, f: StatusFilter): boolean {
   switch (f) {
@@ -139,7 +137,7 @@ export function matchStatus(r: Pick<DeviceRow, 'tone'>, f: StatusFilter): boolea
     case 'warn': return r.tone === 'warning'
     case 'cut': return r.tone === 'cut'
     case 'up': return r.tone === 'up'
-    case 'none': return r.tone === 'unknown' || r.tone === 'maintenance'
+    case 'none': return r.tone === 'unknown'
   }
 }
 
@@ -149,7 +147,7 @@ export function countByStatus(rows: readonly Pick<DeviceRow, 'tone'>[]): Record<
   return c
 }
 
-/** Urut di dalam grup; grup selalu: Perlu perhatian, Terputus, Pemeliharaan, Tanpa data, Normal. */
+/** Urut di dalam grup; grup selalu: Perlu perhatian, Terputus, Tanpa data, Normal. */
 export function sortRows(rows: DeviceRow[], by: SortKey, dir: SortOrder): DeviceRow[] {
   const mult = dir === 'asc' ? 1 : -1
   const name = (a: DeviceRow, b: DeviceRow) => a.name.localeCompare(b.name, 'id', { numeric: true })
@@ -210,12 +208,11 @@ export function reason(r: DeviceRow, fmtMs: (ms: number) => string): string {
     if (r.lossPct !== null && r.lossPct > 0) return `Paket hilang ${Math.round(r.lossPct)}%`
     return 'Pola tidak biasa'
   }
-  if (r.tone === 'maintenance') return 'Sedang pemeliharaan'
   return TYPE_LABEL[r.type] ?? 'Perangkat'
 }
 
 /** Lokasi ringkas: "LTB · Lantai 1"; dengan ruang di baris kedua. */
-export const place = (r: Pick<DeviceRow, 'buildingName' | 'floorName'>) => [r.buildingName, r.floorName].filter(Boolean).join(' · ')
+export const place = (r: Pick<DeviceRow, 'buildingName' | 'floorName'>) => [r.buildingName, r.floorName].filter(Boolean).join(', ')
 
 /** CSV baris yang sedang tampil (setelah saringan). Sel berawalan = + - @ dinetralkan (csvCell). */
 export function devicesCsv(rows: readonly DeviceRow[]): string {

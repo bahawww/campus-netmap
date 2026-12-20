@@ -17,12 +17,12 @@ type ItemProps = {
 
 export function BreadcrumbItem({ href, isCurrent, onClick, children, separator, isFirst }: ItemProps) {
   return (
-    <li className={cn('flex min-w-0 items-center gap-1.5 text-muted', isCurrent ? 'shrink' : 'shrink-0')}>
-      {!isFirst && <span aria-hidden="true" className="flex shrink-0 items-center text-text-tertiary">{separator}</span>}
+    <li className={cn('flex min-w-0 items-center gap-1 text-fg-muted', isCurrent ? 'shrink' : 'shrink-0')}>
+      {!isFirst && <span aria-hidden="true" className="flex shrink-0 items-center text-fg-subtle">{separator}</span>}
       {!href ? (
-        <span aria-current={isCurrent ? 'page' : undefined} className={cn('min-w-0 truncate', isCurrent ? 'font-title text-fg phone:max-w-24' : 'text-muted')}>{children}</span>
+        <span aria-current={isCurrent ? 'page' : undefined} className={cn('min-w-0 truncate', isCurrent ? 'font-emphasis text-fg phone:max-w-24' : 'text-fg-muted')}>{children}</span>
       ) : (
-        <a href={href} onClick={onClick} aria-current={isCurrent ? 'page' : undefined} className={cn('flex min-w-0 items-center gap-1 rounded-chip no-underline hover:text-fg', isCurrent ? 'truncate font-title text-fg phone:max-w-24' : 'text-muted', FOCUS)}>{children}</a>
+        <a href={href} onClick={onClick} aria-current={isCurrent ? 'page' : undefined} className={cn('flex min-w-0 items-center gap-1 rounded-badge px-1 ctl-motion no-underline hover:bg-surface-hover hover:text-fg active:bg-surface-active', isCurrent ? 'truncate font-emphasis text-fg phone:max-w-24' : 'text-fg-muted', FOCUS)}>{children}</a>
       )}
     </li>
   )
@@ -39,7 +39,7 @@ export function Breadcrumbs({ label, separator = CHEVRON, className, children }:
   const items = Children.toArray(children).filter(isValidElement) as ReactElement<ItemProps>[]
   return (
     <nav aria-label={label} className={cn('min-w-0', className)}>
-      <ol className="m-0 inline-flex max-w-full list-none items-center gap-1.5 p-0 text-body-lg">
+      <ol className="m-0 inline-flex max-w-full list-none items-center gap-1 p-0 text-body">
         {items.map((el, i) => cloneElement(el, { separator, isFirst: i === 0 }))}
       </ol>
     </nav>

@@ -2,12 +2,12 @@
 // Desktop popover 440, ponsel halaman penuh di atas navbar bawah. Alarm kritis baru tampil sebagai toast (CriticalAlarm.tsx).
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Settings } from 'lucide-react' // belum ada di src/icons.ts
+import { Settings } from '../icons'
 import { Button, IconButton, Popover } from '../ui'
 import { cn } from '../ui/cn'
 import { FOCUS } from '../ui/control'
 import { alarmAction, isOpen, useAlarms } from '../alarms'
-import { ArrowLeft, ArrowRight, AtSign, Bell, Check, CheckCircle2, MapPin, TriangleAlert, Wrench } from '../icons'
+import { ArrowLeft, ArrowRight, Bell, Check, CheckCircle2, MapPin, TriangleAlert, Wrench } from '../icons'
 import { markRead, needsAction, notifTitle, snooze, startNotifications, useNotifications, type Notif } from '../notifications'
 import { onLinkClick } from '../router'
 import { affectedText, bellFocus, canAck, channelSummary, focusBell, isToday, openMap, shortTime, useNotifPage, useNow } from './notifUtil'
@@ -16,36 +16,36 @@ import { usePhone } from './phone'
 
 const FULL = new Intl.DateTimeFormat('id-ID', { dateStyle: 'long', timeStyle: 'short' })
 const When = ({ t, now }: { t: number; now: number }) => (
-  <time dateTime={new Date(t).toISOString()} title={FULL.format(t)} className="shrink-0 text-hint whitespace-nowrap text-text-tertiary tabular-nums slashed-zero">{shortTime(t, now)}</time>
+  <time dateTime={new Date(t).toISOString()} title={FULL.format(t)} className="shrink-0 text-caption whitespace-nowrap text-fg-subtle tabular-nums slashed-zero">{shortTime(t, now)}</time>
 )
 
-type TabKey = 'semua' | 'alarm' | 'mention' | 'system'
-const TABS: { value: TabKey; label: string }[] = [{ value: 'semua', label: 'Semua' }, { value: 'alarm', label: 'Alarm' }, { value: 'mention', label: 'Disebut' }, { value: 'system', label: 'Sistem' }]
+type TabKey = 'semua' | 'alarm' | 'system'
+const TABS: { value: TabKey; label: string }[] = [{ value: 'semua', label: 'Semua' }, { value: 'alarm', label: 'Alarm' }, { value: 'system', label: 'Sistem' }]
 const inTab = (n: Notif, t: TabKey) => t === 'semua' || n.kind === t
 
-// Ikon jenis dalam lingkaran 32: alarm kritis merah, alarm lain kuning, pulih hijau, sebutan dan sistem netral
+// Ikon jenis dalam lingkaran 32: alarm kritis merah, alarm lain kuning, pulih hijau, sistem netral
 function KindIcon({ n }: { n: Notif }) {
   const recovered = n.kind === 'system' && n.title.endsWith(' pulih')
-  const I = n.kind === 'alarm' ? TriangleAlert : n.kind === 'mention' ? AtSign : recovered ? CheckCircle2 : Wrench
+  const I = n.kind === 'alarm' ? TriangleAlert : recovered ? CheckCircle2 : Wrench
   const tone = n.kind === 'alarm'
-    ? (n.critical ? 'bg-surface-error text-error' : 'bg-surface-warning text-warning')
-    : recovered ? 'bg-surface-success text-success' : 'bg-background-muted text-muted'
+    ? (n.critical ? 'bg-status-danger-surface text-status-danger' : 'bg-status-warn-surface text-status-warn')
+    : recovered ? 'bg-status-ok-surface text-status-ok' : 'bg-surface-subtle text-fg-muted'
   return <span aria-hidden="true" className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', tone)}><I className="size-4" /></span>
 }
 
 // Baris lokasi (mockup): "[IP · ]Lantai 1 · LB.03 · ◌ 4 perangkat ikut terputus". Lingkar putus-putus = status Terputus
 // (StatusDot disconnected), dekoratif karena teksnya sudah menyebut terputus. Tanpa dampak: isi notifikasi.
 export function NotifMeta({ n, lead, extra, className }: { n: Notif; lead?: string | null; extra?: string; className?: string }) {
-  const head = [lead, n.where].filter(Boolean).join(' · ')
+  const head = [lead, n.where].filter(Boolean).join(', ')
   const tail = n.affected ? affectedText(n.affected) : n.body
   if (!head && !tail && !extra) return null
   return (
-    <span className={cn('text-caption wrap-anywhere text-muted tabular-nums slashed-zero', className)}>
+    <span className={cn('text-caption wrap-anywhere text-fg-muted tabular-nums slashed-zero', className)}>
       {head}
-      {head && tail && ' · '}
-      {n.affected > 0 && <span aria-hidden="true" className="mr-1 inline-block size-2 rounded-full border border-dashed border-border-strong align-middle" />}
+      {head && tail && ', '}
+      {n.affected > 0 && <span aria-hidden="true" className="mr-1 inline-block size-2 rounded-full border border-dashed border-line-strong align-middle" />}
       {tail}
-      {extra && (head || tail) && ' · '}
+      {extra && (head || tail) && ', '}
       {extra}
     </span>
   )
@@ -55,11 +55,11 @@ export function NotifMeta({ n, lead, extra, className }: { n: Notif; lead?: stri
 function RowBody({ n, now, children }: { n: Notif; now: number; children?: ReactNode }) {
   return (
     <>
-      {!n.read && <span aria-hidden="true" className="absolute top-6 left-2 size-2 rounded-full bg-accent" />}
+      {!n.read && <span aria-hidden="true" className="absolute top-6 left-2 size-2 rounded-full bg-interactive" />}
       <KindIcon n={n} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-baseline gap-3">
-          <span className="min-w-0 flex-1 text-body font-title wrap-anywhere text-fg">{notifTitle(n)}{!n.read && <span className="sr-only"> (belum dibaca)</span>}</span>
+          <span className="min-w-0 flex-1 text-body font-emphasis wrap-anywhere text-fg">{notifTitle(n)}{!n.read && <span className="sr-only"> (belum dibaca)</span>}</span>
           <When t={n.t} now={now} />
         </span>
         <NotifMeta n={n} extra={n.snoozed ? 'ditunda' : undefined} />
@@ -91,17 +91,16 @@ function PastRow({ n, now, phone, onNavigate }: { n: Notif; now: number; phone: 
   return (
     <li>
       {/* native: seluruh baris daftar bisa diketuk (tandai dibaca, buka peta bila ada perangkat), bukan tombol aksi */}
-      <button type="button" style={{ font: 'inherit' }} className={cn('relative flex w-full cursor-pointer gap-3 border-0 bg-transparent py-3 text-left hover:bg-background-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent', phone ? 'px-4' : 'px-5')} onClick={() => { markRead([n.id]); if (n.device) { onNavigate(); openMap(n) } }}>
+      <button type="button" style={{ font: 'inherit' }} className={cn('relative flex w-full cursor-pointer gap-3 border-0 bg-transparent py-3 text-left hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive', phone ? 'px-4' : 'px-5')} onClick={() => { markRead([n.id]); if (n.device) { onNavigate(); openMap(n) } }}>
         <RowBody n={n} now={now} />
       </button>
     </li>
   )
 }
 
-const Group = ({ title, phone, children }: { title: string; phone: boolean; children: ReactNode }) => (
-  <section className="border-b border-hairline last:border-b-0">
-    <h3 className={cn('m-0 pt-4 pb-1 text-hint font-body text-text-tertiary', phone ? 'px-4' : 'px-5')}>{title}</h3>
-    <ul className="m-0 list-none divide-y divide-hairline p-0">{children}</ul>
+const Group = ({ title, children }: { title: string; phone?: boolean; children: ReactNode }) => (
+  <section aria-label={title} className="border-b border-line last:border-b-0">
+    <ul className="m-0 list-none divide-y divide-line p-0">{children}</ul>
   </section>
 )
 
@@ -123,14 +122,14 @@ function UnderTabs({ value, onChange, tabs }: { value: TabKey; onChange: (v: Tab
         const on = t.value === value
         return (
           <button key={t.value} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => onChange(t.value)}
-            className={cn('relative flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-chip border-0 bg-transparent p-0 text-body whitespace-nowrap select-none coarse:h-11', on ? 'font-title text-fg' : 'font-body text-muted hover:text-fg', FOCUS)}>
+            className={cn('relative flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-badge border-0 bg-transparent p-0 text-body whitespace-nowrap select-none coarse:h-11', on ? 'font-emphasis text-fg' : 'font-body text-fg-muted hover:text-fg', FOCUS)}>
             {/* Label kembar tak terlihat bercetak medium: lebar tab tidak berubah saat dipilih */}
             <span className="grid">
               <span className="col-start-1 row-start-1">{t.label}</span>
-              <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-title">{t.label}</span>
+              <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-emphasis">{t.label}</span>
             </span>
             {t.count > 0 && <Count n={t.count} on={on} />}
-            {on && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-ink" />}
+            {on && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 bg-action" />}
           </button>
         )
       })}
@@ -140,11 +139,11 @@ function UnderTabs({ value, onChange, tabs }: { value: TabKey; onChange: (v: Tab
 
 // Jumlah belum dibaca per tab: kapsul 20, tab terpilih ink
 const Count = ({ n, on }: { n: number; on: boolean }) => (
-  <span aria-hidden="true" className={cn('inline-flex h-5 min-w-5 items-center justify-center rounded-pill px-1 text-hint font-title tabular-nums', on ? 'bg-ink text-on-ink' : 'bg-background-muted text-muted')}>{n > 99 ? '99+' : n}</span>
+  <span aria-hidden="true" className={cn('inline-flex h-5 min-w-5 items-center justify-center rounded-pill px-1 text-caption font-emphasis tabular-nums', on ? 'bg-action text-on-action' : 'bg-surface-subtle text-fg-muted')}>{n > 99 ? '99+' : n}</span>
 )
 
 // Tautan teks aksen (Tandai semua dibaca, Lihat semua alarm): garis bawah saat hover, cincin fokus aksen
-const LINK = 'inline-flex cursor-pointer items-center gap-1 rounded-chip border-0 bg-transparent p-0 text-accent no-underline underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default disabled:text-text-disabled disabled:no-underline'
+const LINK = 'inline-flex cursor-pointer items-center gap-1 rounded-badge border-0 bg-transparent p-0 text-interactive no-underline underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive disabled:cursor-default disabled:text-fg-disabled disabled:no-underline'
 const LINK_H = 'h-8 coarse:h-11'
 
 function Panel({ phone, onNavigate, onClose }: { phone: boolean; onNavigate: () => void; onClose: () => void }) {
@@ -169,7 +168,7 @@ function Panel({ phone, onNavigate, onClose }: { phone: boolean; onNavigate: () 
   useEffect(() => { heading.current?.focus() }, [])
 
   const markAll = <button type="button" className={cn(LINK, LINK_H, phone ? 'text-body' : 'text-caption')} disabled={!anyUnread} onClick={() => markRead('all')}>Tandai semua dibaca</button>
-  const title = <h2 id={headingId} ref={heading} tabIndex={-1} className={cn('m-0 min-w-0 text-title font-title text-fg outline-none', phone ? 'text-center' : 'flex-1')}>Notifikasi</h2>
+  const title = <h2 id={headingId} ref={heading} tabIndex={-1} className={cn('m-0 min-w-0 text-body font-emphasis text-fg outline-none', phone ? 'text-center' : 'flex-1')}>Notifikasi</h2>
   // Gerigi (mockup): membuka keterangan kanal dan jam tenang di kaki (diatur admin server, belum ada halaman pengaturan)
   const gear = channels
     ? <IconButton size="md" variant="ghost" label="Pengaturan notifikasi" aria-expanded={help} aria-controls={helpId} icon={<Settings aria-hidden="true" className="size-5" />} onClick={() => setHelp((v) => !v)} />
@@ -188,13 +187,13 @@ function Panel({ phone, onNavigate, onClose }: { phone: boolean; onNavigate: () 
         <div className="flex items-center gap-2 pt-4 pr-3 pl-5">{title}{markAll}{channels && gear}</div>
       )}
 
-      <div className={cn('shrink-0 border-b border-hairline', phone ? 'px-4' : 'mt-1 px-5')}>
+      <div className={cn('shrink-0 border-b border-line', phone ? 'px-4' : 'mt-1 px-5')}>
         <UnderTabs value={tab} onChange={setTab} tabs={TABS.map((t) => ({ ...t, count: unread(t.value) }))} />
       </div>
 
       {/* Desktop: daftar setinggi mockup (popover 700 di layar 900, daftar 560), dibatasi 62% tinggi layar */}
       <div className={cn('overflow-y-auto overscroll-contain', phone ? 'min-h-0 flex-1' : 'max-h-140')} style={phone ? undefined : { maxHeight: 'min(560px, 62dvh)' }}>
-        {!rows.length && <p className="m-0 px-5 py-12 text-center text-body text-muted">Belum ada notifikasi di sini.</p>}
+        {!rows.length && <p className="m-0 px-5 py-12 text-center text-body text-fg-muted">Belum ada notifikasi di sini.</p>}
         {todo.length > 0 && <Group title="Perlu tindakan" phone={phone}>{todo.map((n, i) => <ActionRow key={n.id} n={n} now={now} full={i === 0} phone={phone} onNavigate={onNavigate} />)}</Group>}
         {today.length > 0 && <Group title="Hari ini" phone={phone}>{today.map((n) => <PastRow key={n.id} n={n} now={now} phone={phone} onNavigate={onNavigate} />)}</Group>}
         {older.length > 0 && <Group title="Sebelumnya" phone={phone}>{older.map((n) => <PastRow key={n.id} n={n} now={now} phone={phone} onNavigate={onNavigate} />)}</Group>}
@@ -202,21 +201,21 @@ function Panel({ phone, onNavigate, onClose }: { phone: boolean; onNavigate: () 
       </div>
 
       {/* Kaki: jalan pintas ke halaman Alarm (selalu ada) dan ringkasan kanal; ringkasan membuka keterangan pengaturan di tempat */}
-      <div className={cn('shrink-0 border-t border-hairline py-1', phone ? 'px-4' : 'px-5')}>
+      <div className={cn('shrink-0 border-t border-line py-1', phone ? 'px-4' : 'px-5')}>
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <a href="/alarm" onClick={(e) => { onLinkClick(e); onNavigate() }} className={cn(LINK, phone ? 'h-12 text-body' : cn(LINK_H, 'text-caption'))}>
             <span>Lihat semua alarm{openAlarms > 0 ? ` (${openAlarms} terbuka)` : ''}</span>
             <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
           </a>
           {channels && (
-            <button type="button" aria-expanded={help} aria-controls={helpId} onClick={() => setHelp((v) => !v)} className={cn(LINK, LINK_H, 'text-hint text-text-tertiary tabular-nums')}>
+            <button type="button" aria-expanded={help} aria-controls={helpId} onClick={() => setHelp((v) => !v)} className={cn(LINK, LINK_H, 'text-caption text-fg-subtle tabular-nums')}>
               {channelSummary(channels)}
             </button>
           )}
         </div>
         {channels && help && (
-          <p id={helpId} className="m-0 pb-2 text-hint wrap-anywhere text-muted">
-            Kanal diatur admin server: NETMAP_TELEGRAM_TOKEN dan NETMAP_TELEGRAM_CHAT, jam tenang NETMAP_QUIET_HOURS (mis. 22-06). Email belum tersedia.
+          <p id={helpId} className="m-0 pb-2 text-caption wrap-anywhere text-fg-muted">
+            Notifikasi hanya tampil di aplikasi. Jam tenang diatur admin server lewat NETMAP_QUIET_HOURS (mis. 22-06).
           </p>
         )}
       </div>
@@ -236,7 +235,7 @@ function PhonePage({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   return createPortal(
-    <div data-notif-page className={cn('fixed inset-x-0 top-0 z-modal flex flex-col bg-bg enter', navHidden ? 'bottom-0' : 'bottom-16 border-b border-hairline short:bottom-14')} style={{ paddingTop: 'env(safe-area-inset-top)', marginBottom: navHidden ? undefined : 'env(safe-area-inset-bottom)' }}>
+    <div data-notif-page className={cn('fixed inset-x-0 top-0 z-modal flex flex-col bg-canvas enter', navHidden ? 'bottom-0' : 'bottom-16 border-b border-line short:bottom-14')} style={{ paddingTop: 'env(safe-area-inset-top)', marginBottom: navHidden ? undefined : 'env(safe-area-inset-bottom)' }}>
       <Panel phone onNavigate={onClose} onClose={onClose} />
     </div>,
     document.body,
@@ -260,7 +259,7 @@ export function NotificationBell() {
     // Titik merah 8 dengan cincin 2 warna bilah (mockup); jumlahnya ada di nama aksesibel. Terbuka: isian tersier
     <span ref={bell} data-bell className="relative inline-flex rounded-pill ui-trigger-open">
       <IconButton label={label} variant="ghost" size="md" icon={<Bell aria-hidden="true" className="size-5" />} onFocus={bellFocus} onClick={phone ? () => setOpen(true) : undefined} />
-      {unread > 0 && <span aria-hidden="true" className="pointer-events-none absolute top-2 right-2 size-2 rounded-full bg-error-dot ring-2 ring-bar coarse:top-3 coarse:right-3" />}
+      {unread > 0 && <span aria-hidden="true" className="pointer-events-none absolute top-2 right-2 size-2 rounded-full bg-status-danger-dot ring-2 ring-canvas coarse:top-3 coarse:right-3" />}
     </span>
   )
   if (phone) return <>{trigger}{open && <PhonePage onClose={closePage} />}</>

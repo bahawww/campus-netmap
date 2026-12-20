@@ -1,10 +1,10 @@
-// Ringkasan kampus (/): kepala halaman, banner gangguan (satu kalimat "ada masalah apa" + Lihat di twin / Buka alarm), pita KPI
-// 5 kolom (2x2 di ponsel), lalu peta kampus dengan grid chip gedung dan kartu "Perlu tindakan" yang sejajar tinggi, dan
-// "Berikutnya" (pemeliharaan terjadwal) selebar halaman. Semua angka dari store yang sama dengan halaman lain; tanpa data cerita.
-// Grafik trafik dan tekanan infrastruktur (gaya NOC) ada di Pemantauan (screens/NetworkPressure.tsx).
+// Ringkasan kampus (/): kepala halaman, banner gangguan (satu kalimat "ada masalah apa" + Lihat di twin), pita KPI
+// 5 kolom (2x2 di ponsel), lalu peta kampus dengan grid chip gedung dan kartu "Perlu perhatian" berbasis status live/probe.
+// Semua angka dari store yang sama dengan halaman lain; tanpa data cerita.
+// Grafik trafik dan tekanan infrastruktur ada di Pemantauan (screens/NetworkPressure.tsx).
 import { Suspense, lazy, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import { ArrowRight, CheckCircle2, MapPin, TriangleAlert, Wrench } from '../icons'
-import { fetchAlarms, useAlarms, type Alarm } from '../alarms'
+import { ArrowRight, CheckCircle2, MapPin, TriangleAlert } from '../icons'
+import { buildGraph, impactOf } from '../analysis'
 import { DataState } from '../components/DataState'
 import { retryData, useDataStore } from '../dataStore'
 import { floorName } from '../dataUtil'
@@ -16,13 +16,12 @@ import type { Attention, Level } from '../overview'
 import { useOverview } from '../overviewHooks'
 import Shell from '../shell/Shell'
 import { PageHeader } from '../components/PageHeader'
-import { RouterLink } from '../components/Panel'
-import { formatDuration, num, pct, time, unit, NONE } from '../format'
+import { num, pct, time, unit, NONE } from '../format'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { onLinkClick } from '../router'
 import type { DeviceProps } from '../types'
 import { DashCard, KpiTiles, MAP_H, type Kpi } from './dashUi'
-import { ago, nounOf, useRootAlarms } from './attentionUtil'
+import { ago, nounOf } from './attentionUtil'
 import { cn } from '../ui/cn'
 import { Badge, Button, EmptyState, Skeleton, StatusDot } from '../ui'
 
@@ -49,8 +48,7 @@ const LEVEL_DOT: Record<Level, { variant: 'error' | 'warning'; label: string }> 
 const MAX_ATTENTION = 5
 const arrow = <ArrowRight aria-hidden="true" size={16} className="shrink-0" />
 const pin = <MapPin aria-hidden="true" size={16} className="shrink-0" />
-// Tautan teks (Semua alarm): aksen, garis bawah saat hover dengan offset 4, cincin fokus aksen
-const LINK = 'inline-flex items-center gap-1 rounded-chip text-secondary text-accent no-underline hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+const LINK = 'inline-flex items-center gap-1 rounded-badge text-body text-interactive no-underline hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
 const twinNode = (id: string) => `/digital-twin?node=${encodeURIComponent(id)}`
 const hm = (t: number) => time(t).replace(':', '.')
 // "LTB dan SB", "A, B, dan C"; lebih dari tiga diringkas
@@ -143,7 +141,7 @@ function OverviewKpis() {
         wideOnly: true,
         value: busy ? num(Math.round((busy.utilPct / 100) * busy.capacityGbps * 1000)) : NONE,
         unit: busy ? 'Mbps' : undefined,
-        note: !links ? loading : busy ? `${pct(busy.utilPct, 0)} dari ${num(busy.capacityGbps)} Gbps · ${busy.name}` : 'Belum ada link backbone',
+        note: !links ? loading : busy ? `${pct(busy.utilPct, 0)} dari ${num(busy.capacityGbps)} Gbps, ${busy.name}` : 'Belum ada link backbone',
         bar: busy ? { value: busy.utilPct, label: `Utilisasi ${busy.name}`, tone: busy.utilPct > 85 ? 'warning' : 'neutral' } : undefined,
       },
     ]
@@ -151,116 +149,77 @@ function OverviewKpis() {
   return <KpiTiles items={items} label="Ringkasan jaringan kampus" />
 }
 
-// Banner gangguan: menjawab "ada masalah apa" dalam satu kalimat. Ada yang mati = galat, hanya peringatan = waspada, lainnya normal.
-// Aksi (Lihat di twin, Buka alarm) hanya di layar lebar; di ponsel aksi yang sama ada di baris teratas Perlu tindakan.
+// Banner gangguan: menjawab "ada masalah apa" dalam satu kalimat dari status live dan topologi.
 function IncidentBanner() {
   const ov = useOverview()
   const data = useDataStore((s) => s.data)
-  const alarmsOk = useAlarms((s) => s.ok)
-  const { root, kids } = useRootAlarms()
-  if (!ov || !data) return <Skeleton width="100%" height={88} radius={4} />
+  const graph = useMemo(() => (data ? buildGraph(data.devices, data.links) : null), [data])
+  if (!ov || !data) return <Skeleton width="100%" height={72} radius={16} />
 
   const dev = new Map<string, DeviceProps>(data.devices.features.map((f) => [f.properties.id, f.properties]))
   const downs = ov.attention.filter((a) => a.level === 'down')
   const warns = ov.attention.length - downs.length
   const total = ov.counts.monitored
   let tone: 'down' | 'warn' | 'up'
-  let eyebrow: string, title: string, sub: string, short: string | undefined
+  let title: string, sub: string, short: string | undefined
   let focus: Attention | undefined
   if (downs.length) {
     tone = 'down'
     focus = downs[0]
-    const affected = downs.flatMap((d) => kids.get(root.get(d.id)?.id ?? -1) ?? [])
-    eyebrow = ov.counts.up === 0 ? 'Terganggu' : 'Terganggu sebagian'
+    const affected = graph ? impactOf(graph, data.devices, downs.map((d) => d.id)).affected : []
     title = `${num(downs.length)} ${nounOf(downs.map((d) => dev.get(d.id)?.type))} mati di ${joinNames([...new Set(downs.map((d) => d.building))])}`
     sub = [
-      affected.length ? `${num(affected.length)} ${nounOf(affected.map((a) => dev.get(a.device)?.type))} ikut terputus` : null,
+      affected.length ? `${num(affected.length)} ${nounOf(affected.map((id) => dev.get(id)?.type))} ikut terputus` : null,
       warns ? `${num(warns)} peringatan lain` : null,
-    ].filter(Boolean).join(' · ') || 'Tidak ada perangkat lain yang terdampak'
-    // Ponsel (mockup 390): "3 peringatan", tanpa "lain"
+    ].filter(Boolean).join(', ') || 'Tidak ada perangkat lain yang terdampak'
     short = sub.replace(/ peringatan lain$/, ' peringatan')
   } else if (warns) {
     tone = 'warn'
     focus = ov.attention[0]
-    eyebrow = 'Perlu perhatian'
     title = `${num(warns)} peringatan di ${joinNames([...new Set(ov.attention.map((a) => a.building))])}`
     sub = 'Anomali atau latensi di atas target, tidak ada perangkat mati'
   } else {
     tone = 'up'
-    eyebrow = 'Normal'
     title = total ? 'Semua perangkat merespons' : 'Belum ada perangkat dipantau'
     sub = total ? `${num(total)} perangkat terpantau tanpa peringatan` : 'Tambahkan perangkat di editor peta Digital twin'
   }
-  const rootAlarm = focus ? root.get(focus.id) : undefined
   const Icon = tone === 'up' ? CheckCircle2 : TriangleAlert
   return (
     <section
       aria-label="Status jaringan"
       className={cn(
-        'flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card px-5 py-4 max-sm:px-4',
-        tone === 'down' ? 'bg-surface-error' : tone === 'warn' ? 'bg-surface-warning' : 'bg-surface-success',
+        'flex min-h-18 flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-line px-4 py-4 sm:px-6',
+        tone === 'down' ? 'bg-status-danger-surface' : tone === 'warn' ? 'bg-status-warn-surface' : 'bg-status-ok-surface',
       )}
     >
-      <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center rounded-full text-on-error', tone === 'down' ? 'bg-error-dot' : tone === 'warn' ? 'bg-warning-dot' : 'bg-dot-success')}>
+      <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center rounded-full text-on-danger', tone === 'down' ? 'bg-status-danger-dot' : tone === 'warn' ? 'bg-status-warn-dot' : 'bg-status-ok-dot')}>
         <Icon size={18} />
       </span>
-      <div className="flex min-w-0 flex-1 basis-60 flex-col">
-        <span className={cn('text-hint font-title', tone === 'down' ? 'text-error' : tone === 'warn' ? 'text-warning' : 'text-success')}>{eyebrow}</span>
-        <span className="text-title font-title text-fg wrap-break-word tabular-nums">{title}</span>
+      <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
+        <span className="text-body font-emphasis text-fg wrap-break-word tabular-nums">{title}</span>
         {short && short !== sub ? (
-          <span className="text-caption text-muted wrap-break-word tabular-nums">
+          <span className="text-caption text-fg-muted wrap-break-word tabular-nums">
             <span className="max-sm:hidden">{sub}</span>
             <span className="sm:hidden">{short}</span>
           </span>
-        ) : <span className="text-caption text-muted wrap-break-word tabular-nums">{sub}</span>}
+        ) : <span className="text-caption text-fg-muted wrap-break-word tabular-nums">{sub}</span>}
       </div>
       {focus && (
         <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:hidden">
           <Button label="Lihat di twin" variant="secondary" size="sm" icon={pin} href={twinNode(focus.id)} onClick={(e) => onLinkClick(e, { transition: true })} />
-          {alarmsOk !== false && <Button label="Buka alarm" variant="primary" size="sm" href={rootAlarm ? `/alarm/${rootAlarm.id}` : '/alarm'} as={RouterLink} />}
         </div>
       )}
     </section>
   )
 }
 
-// Kaki Perlu tindakan: alarm penyebab yang selesai hari ini dan rata-rata waktu pulih 7 hari, dari /api/alarms?state=resolved
-// (API yang sama dengan halaman Alarm). Dimuat ulang saat jumlah alarm aktif berubah (ada yang pulih) dan tiap 5 menit.
-const DAY = 86_400_000
-function useResolvedStats(now: number) {
-  const activeN = useAlarms((s) => s.active.length)
-  const [rows, setRows] = useState<Alarm[] | null>(null)
-  useEffect(() => {
-    let live = true
-    const load = () => fetchAlarms('state=resolved&limit=500').then((r) => { if (live) setRows(r) }, () => {})
-    void load()
-    const id = setInterval(() => { if (!document.hidden) void load() }, 300_000)
-    return () => { live = false; clearInterval(id) }
-  }, [activeN])
-  return useMemo(() => {
-    if (!rows || !now) return null
-    const n = new Date(now)
-    const dayStart = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime()
-    const roots = rows.filter((a): a is Alarm & { resolved_at: number } => !a.parent && typeof a.resolved_at === 'number')
-    const week = roots.filter((a) => a.resolved_at >= now - 7 * DAY)
-    return {
-      today: roots.filter((a) => a.resolved_at >= dayStart).length,
-      mean: week.length ? week.reduce((sum, a) => sum + Math.max(0, a.resolved_at - a.opened), 0) / week.length : null,
-    }
-  }, [rows, now])
-}
-
-// Perlu tindakan: antrean perangkat (mati > anomali > latensi tinggi) dengan alarm penyebabnya. Baris = tautan ke alarm terbuka
-// atau detail perangkat; nama aksesibel memuat aksi + nama. Baris teratas membawa aksi lengkap (Buka alarm, Lihat di twin).
+// Perlu perhatian: daftar perangkat bermasalah (mati > anomali > latensi tinggi) murni dari status live & metrik.
 export function AttentionPanel({ className }: { className?: string }) {
   const ov = useOverview()
-  const alarmsOk = useAlarms((st) => st.ok)
-  const now = useAlarms((st) => st.at)
+  const now = useLive((s) => s.at ?? 0)
   const dataErr = useDataStore((st) => st.error)
   const data = useDataStore((st) => st.data)
   const live = useLiveDevices()
-  const { root, kids, counts } = useRootAlarms()
-  const resolved = useResolvedStats(now)
 
   const attention = ov?.attention ?? []
   const [expanded, setExpanded] = useState(false)
@@ -268,36 +227,27 @@ export function AttentionPanel({ className }: { className?: string }) {
   const more = attention.length - MAX_ATTENTION
   const dev = useMemo(() => new Map((data?.devices.features ?? []).map((f) => [f.properties.id, f.properties])), [data])
   const bld = useMemo(() => new Map((data?.buildings ?? []).map((b) => [b.id, b])), [data])
+  const graph = useMemo(() => (data ? buildGraph(data.devices, data.links) : null), [data])
+  const impactById = useMemo(() => {
+    if (!data || !graph) return new Map<string, string[]>()
+    return new Map(attention.filter((a) => a.level === 'down').map((a) => [a.id, impactOf(graph, data.devices, [a.id]).affected]))
+  }, [attention, data, graph])
 
   // Lokasi baris: gedung · lantai · ruang (tanpa data peta: nama gedung dari model saja)
   const place = (id: string, fallback: string) => {
     const d = dev.get(id)
     if (!d) return fallback
     const b = bld.get(d.building)
-    return [b?.name.trim() ?? fallback, floorName(b, d.level), d.room?.trim()].filter(Boolean).join(' · ')
+    return [b?.name.trim() ?? fallback, floorName(b, d.level), d.room?.trim()].filter(Boolean).join(', ')
   }
-
-  // Kaki (mockup): "Selesai hari ini 9" kiri, "Rata-rata pulih 7 hari 23 menit" kanan; tanpa data riwayat = hitungan alarm aktif
-  const footer = ov && resolved ? (
-    <>
-      <span className="text-caption text-muted tabular-nums">Selesai hari ini <span className="font-title text-fg">{num(resolved.today)}</span></span>
-      <span className="text-caption text-muted tabular-nums">Rata-rata pulih 7 hari <span className="font-title text-fg">{resolved.mean === null ? NONE : formatDuration(resolved.mean)}</span></span>
-    </>
-  ) : ov && (counts.ditangani > 0 || counts.terdampak > 0) ? (
-    <>
-      <span className="text-caption text-muted tabular-nums">Ditangani <span className="font-title text-fg">{num(counts.ditangani)}</span></span>
-      <span className="text-caption text-muted tabular-nums">Ikut terdampak <span className="font-title text-fg">{num(counts.terdampak)}</span></span>
-    </>
-  ) : undefined
 
   return (
     <DashCard
       className={className}
       flat
-      title="Perlu tindakan"
+      title="Perlu perhatian"
       count={attention.length > 0 ? <Badge label={num(attention.length)} variant={attention.some((a) => a.level === 'down') ? 'error' : 'warning'} /> : undefined}
-      action={alarmsOk !== false ? <a href="/alarm" aria-label="Semua alarm" onClick={(e) => onLinkClick(e)} className={LINK}><span>Semua<span className="max-sm:hidden"> alarm</span></span>{arrow}</a> : undefined}
-      footer={footer}
+      action={<a href="/perangkat" aria-label="Semua perangkat" onClick={(e) => onLinkClick(e)} className={LINK}><span>Semua<span className="max-sm:hidden"> perangkat</span></span>{arrow}</a>}
     >
       {!ov ? (
         <div className="px-6 pb-6 max-sm:px-0">
@@ -320,49 +270,41 @@ export function AttentionPanel({ className }: { className?: string }) {
         </div>
       ) : (
         <div className="fade-in flex flex-col">
-          <ul id="perlu-tindakan-list" aria-label="Perlu tindakan" className="flex flex-col">
+          <ul id="perlu-perhatian-list" aria-label="Perlu perhatian" className="flex flex-col">
             {shown.map((a, i) => {
-              const al = root.get(a.id)
-              const affected = al ? kids.get(al.id) ?? [] : []
-              const since = al?.opened ?? (a.level === 'down' ? live[a.id]?.since : undefined)
+              const affected = impactById.get(a.id) ?? []
+              const since = a.level === 'down' ? live[a.id]?.since : undefined
               return (
-                <AlarmRow
+                <IssueRow
                   key={a.id}
                   className={i >= MAX_ATTENTION ? 'enter' : undefined}
                   style={i >= MAX_ATTENTION ? enterDelay(i - MAX_ATTENTION) : undefined}
                   dot={<StatusDot variant={LEVEL_DOT[a.level].variant} label={LEVEL_DOT[a.level].label} />}
-                  // detail sudah memuat tingkatnya ("Mati", "Anomali 0,92", "Latensi 120 ms"): "Switch 1 mati"
                   title={`${a.name} ${a.detail.toLowerCase()}`}
                   meta={
                     <>
                       {place(a.id, a.building)}
-                      {affected.length > 0 && <span className="text-error">{` · ${num(affected.length)} ${nounOf(affected.map((x) => dev.get(x.device)?.type))} terdampak`}</span>}
-                      {/* Ponsel (mockup 390): akui ringkas di baris meta, catatan lengkap hanya di layar lebar */}
-                      {al?.state === 'ack' && al.ack_by && <span className="sm:hidden">{` · diakui ${al.ack_by}`}</span>}
+                      {affected.length > 0 && <span className="text-status-danger">{`, ${num(affected.length)} ${nounOf(affected.map((id) => dev.get(id)?.type))} terdampak`}</span>}
                     </>
                   }
-                  ack={al?.state === 'ack' && al.ack_by ? <><span className="font-title text-fg">{al.ack_by}</span> mengakui{al.note ? `: "${al.note}"` : ''}</> : undefined}
                   when={since && now ? ago(since, now) : undefined}
                   href={a.href}
                   label={`${a.action} ${a.name}`}
                   actions={i === 0 ? (
-                    <>
-                      {a.action === 'Buka alarm' && <Button label="Buka alarm" variant="primary" size="sm" href={a.href} as={RouterLink} />}
-                      <Button label="Lihat di twin" variant="secondary" size="sm" icon={pin} href={twinNode(a.id)} onClick={(e) => onLinkClick(e, { transition: true })} />
-                    </>
+                    <Button label="Lihat di twin" variant="secondary" size="sm" icon={pin} href={twinNode(a.id)} onClick={(e) => onLinkClick(e, { transition: true })} />
                   ) : undefined}
                 />
               )
             })}
           </ul>
           {more > 0 && (
-            <div className="flex border-t border-hairline px-3 py-2 max-sm:px-0">
+            <div className="flex border-t border-line px-3 py-2 max-sm:px-0">
               <Button
                 label={expanded ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${num(attention.length)})`}
                 variant="ghost"
                 size="sm"
                 aria-expanded={expanded}
-                aria-controls="perlu-tindakan-list"
+                aria-controls="perlu-perhatian-list"
                 onClick={() => setExpanded((x) => !x)}
               />
             </div>
@@ -373,13 +315,11 @@ export function AttentionPanel({ className }: { className?: string }) {
   )
 }
 
-// Baris alarm: [titik] [judul + waktu / meta] lalu catatan akui dan aksi. Judul sampai meta = satu tautan; aksi baris teratas
-// di luar tautan (tanpa elemen interaktif bersarang). Garis rambut penuh di atas tiap baris.
-function AlarmRow({ dot, title, meta, ack, when, href, label, actions, className, style }: {
+// Baris perangkat bermasalah: [titik] [judul + waktu / meta] lalu aksi Lihat di twin pada baris teratas.
+function IssueRow({ dot, title, meta, when, href, label, actions, className, style }: {
   dot: ReactNode
   title: string
   meta: ReactNode
-  ack?: ReactNode
   when?: string
   href: string
   label: string
@@ -388,66 +328,24 @@ function AlarmRow({ dot, title, meta, ack, when, href, label, actions, className
   style?: CSSProperties
 }) {
   return (
-    <li className={cn('flex flex-col gap-3 border-t border-hairline px-6 py-4 max-sm:px-0', className)} style={style}>
+    <li className={cn('flex flex-col gap-3 border-t border-line px-6 py-4 max-sm:px-0', className)} style={style}>
       <a
         href={href}
         aria-label={label}
         onClick={(e) => onLinkClick(e)}
-        className="-mx-2 -my-1 flex min-w-0 cursor-pointer items-start gap-3 rounded-inset px-2 py-1 text-fg no-underline transition-colors duration-fast ease-out hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+        className="-mx-2 -my-1 flex min-w-0 cursor-pointer items-start gap-3 rounded-inset px-2 py-1 text-fg no-underline transition-colors duration-fast ease-out hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-interactive focus-visible:-outline-offset-2"
       >
         <span className="flex h-5 w-2 shrink-0 items-center">{dot}</span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-baseline justify-between gap-3">
-            <span className="min-w-0 text-body font-title wrap-anywhere tabular-nums">{title}</span>
-            {when && <span className="shrink-0 text-hint text-text-tertiary tabular-nums">{when}</span>}
+            <span className="min-w-0 text-body font-emphasis wrap-anywhere tabular-nums">{title}</span>
+            {when && <span className="shrink-0 text-caption text-fg-subtle tabular-nums">{when}</span>}
           </span>
-          <span className="text-caption text-muted wrap-anywhere tabular-nums">{meta}</span>
+          <span className="text-caption text-fg-muted wrap-anywhere tabular-nums">{meta}</span>
         </span>
       </a>
-      {ack && <p className="ms-5 rounded-inset max-sm:hidden bg-surface-2 px-3 py-2 text-caption text-muted wrap-break-word">{ack}</p>}
       {actions && <div className="ms-5 flex flex-wrap gap-2">{actions}</div>}
     </li>
-  )
-}
-
-// Berikutnya: pemeliharaan yang sedang berjalan atau terjadwal (window di Alarm > Pemeliharaan). Tanpa window, kartu tidak tampil.
-function UpNext() {
-  const windows = useAlarms((s) => s.windows)
-  const now = useAlarms((s) => s.at)
-  const data = useDataStore((s) => s.data)
-  const rows = useMemo(() => [...windows].filter((w) => w.end > now).sort((a, b) => a.start - b.start).slice(0, 2), [windows, now])
-  if (!rows.length || !now) return null
-  const day = (t: number) => {
-    const d = new Date(t), n = new Date(now)
-    const diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime()) / 86_400_000)
-    return diff === 0 ? 'Hari ini' : diff === 1 ? 'Besok' : d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short' })
-  }
-  const scope = (w: (typeof rows)[number]) =>
-    w.scope === 'all' ? 'Seluruh kampus'
-      : w.scope === 'building' ? data?.buildings.find((b) => b.id === w.target)?.name.trim() ?? w.target
-        : data?.devices.features.find((f) => f.properties.id === w.target)?.properties.name ?? w.target
-  return (
-    <DashCard title="Berikutnya" flat>
-      <ul className="grid grid-cols-1 @2xl:grid-cols-2">
-        {rows.map((w, i) => (
-          <li key={w.id} className={cn('min-w-0 border-t border-hairline', i > 0 && '@2xl:border-l')}>
-            <a
-              href="/alarm?tab=maintenance"
-              onClick={(e) => onLinkClick(e)}
-              className="flex min-w-0 items-center gap-4 px-6 py-4 text-fg no-underline transition-colors duration-fast ease-out hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2 max-sm:px-0"
-            >
-              <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-inset bg-surface-2 text-muted"><Wrench size={16} /></span>
-              <span className="flex min-w-0 flex-col">
-                <span className="text-body font-title wrap-anywhere">{w.title}</span>
-                <span className="text-caption text-muted tabular-nums wrap-anywhere">
-                  {[w.start <= now ? `Berjalan sampai ${hm(w.end)}` : `${day(w.start)} ${hm(w.start)}-${hm(w.end)}`, scope(w), w.created_by ? `oleh ${w.created_by}` : null].filter(Boolean).join(' · ')}
-                </span>
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </DashCard>
   )
 }
 
@@ -459,8 +357,8 @@ function HeaderMeta() {
   return (
     <span className="tabular-nums">
       {CAMPUS.short}
-      {data && <span className="max-sm:hidden">{` · ${num(data.buildings.length)} gedung · ${num(data.devices.features.length)} perangkat`}</span>}
-      {seen ? ` · diperbarui ${hm(seen)}` : ''}
+      {data && <span className="max-sm:hidden">{`, ${num(data.buildings.length)} gedung, ${num(data.devices.features.length)} perangkat`}</span>}
+      {seen ? `, diperbarui ${hm(seen)}` : ''}
     </span>
   )
 }
@@ -485,8 +383,6 @@ export default function Overview() {
             </Suspense>
             <AttentionPanel className="lg:w-100 lg:shrink-0" />
           </div>
-
-          <UpNext />
         </div>
       </div>
     </Shell>

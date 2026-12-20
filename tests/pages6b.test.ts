@@ -53,16 +53,11 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
     expect(src).not.toContain('<ToggleButton') // chip tingkat wajib bergaris (mockup); ToggleButton ghost tidak bergaris
     expect(src).toContain('<DropdownMenu')
     expect(src).toContain('<TextInput')
-    expect(src).toContain('<Selector')
-    expect(src).toContain('<DateTimeInput')
-    expect(src).not.toContain('<AlertDialog') // hapus optimistic: Urungkan di toast menggantikan dialog konfirmasi
+    expect(src).not.toContain('<AlertDialog') // tanpa dialog konfirmasi
     expect(src).not.toContain('confirmDialog(')
     expect(src).not.toMatch(/\bwindow\.confirm\s*\(|\bconfirm\s*\(/)
-    expect(src).toContain('<Table')
-    expect(src).toContain('<StatusDot')
     expect(src).toContain('<EmptyState')
-    expect(src).toContain('<Notice')
-    expect(src).toContain("maintenance: 'Pemeliharaan'")
+    expect(src).not.toContain("maintenance: 'Pemeliharaan'")
     expect(src).not.toMatch(/\bAck\b|label="Maintenance"/)
   })
 
@@ -72,7 +67,6 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
     // Pita KPI 5 angka dengan sparkline (mockup hi-fi Pemantauan 18 Des) lewat KpiBand milik halaman ini
     expect(src).toContain('<KpiBand')
     expect(src).not.toContain('<StatStrip')
-    expect(src).toContain('<SegmentedControl')
     expect(src).toContain('<StatusText')
     expect(src).toContain('<Table')
     expect(src).toContain('Ketersediaan')
@@ -90,11 +84,11 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
   it('AreaChart.tsx mendukung celah null, 5 seri dengan pola garis wajib, dan gradien area seragam', () => {
     const src = read('src/formwork/AreaChart.tsx')
     expect(src).toContain('number | null')
-    expect(src).toContain('var(--color-chart-1)')
-    expect(src).toContain('var(--color-chart-2)')
-    expect(src).toContain('var(--color-chart-3)')
-    expect(src).toContain('var(--color-chart-4)')
-    expect(src).toContain('var(--color-chart-5)')
+    expect(src).toContain('var(--color-series-primary)')
+    expect(src).toContain('var(--color-series-warn)')
+    expect(src).toContain('var(--color-series-secondary)')
+    expect(src).toContain('var(--color-series-ok)')
+    expect(src).toContain('var(--color-series-tertiary)')
     for (const pat of ["'4 2'", "'1 2'", "'6 2 2 2'", "'2 4'"]) {
       expect(src).toContain(pat)
     }

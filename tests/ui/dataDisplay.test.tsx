@@ -24,7 +24,7 @@ describe('Table', () => {
     const th = screen.getByRole('columnheader', { name: 'Jumlah' })
     expect(th.className).toContain('text-end')
     expect(th.className).toContain('px-2')
-    expect(th.className).toContain('border-hairline')
+    expect(th.className).toContain('border-line')
     const cells = container.querySelectorAll('tbody tr:last-child td')
     cells.forEach((c) => expect(c.className).not.toContain('border-b'))
     container.querySelectorAll('tbody tr:first-child td').forEach((c) => expect(c.className).toContain('border-b'))
@@ -32,7 +32,7 @@ describe('Table', () => {
   it('density bawaan = kepala 40, baris 52, padding 16 (kolom pertama 24), angka tabular; idKey fungsi', () => {
     const { container } = render(<Table data={ROWS} idKey={(r) => `k${r.id}`} columns={COLS} />)
     const th = screen.getByRole('columnheader', { name: 'Nama' }).className
-    for (const k of ['h-10', 'px-4', 'first:pl-6', 'text-hint', 'text-text-tertiary']) expect(th).toContain(k)
+    for (const k of ['h-10', 'px-4', 'first:pl-6', 'text-caption', 'text-fg-subtle']) expect(th).toContain(k)
     expect(container.querySelector('td')!.className).toContain('h-13')
     expect(container.querySelector('table')!.className).toContain('tabular-nums slashed-zero')
   })
@@ -62,8 +62,8 @@ describe('Table', () => {
       run([{ sortKey: 'n', direction: 'descending' }])
       expect(screen.getByRole('columnheader', { name: /Jumlah/ }).getAttribute('aria-sort')).toBe('descending')
       expect(screen.getByRole('columnheader', { name: /Nama/ }).getAttribute('aria-sort')).toBeNull()
-      expect(screen.getByRole('columnheader', { name: /Jumlah/ }).querySelector('svg')!.getAttribute('class')).toContain('lucide-arrow-down')
-      expect(screen.getByRole('columnheader', { name: /Nama/ }).querySelector('svg')!.getAttribute('class')).toContain('lucide-arrow-up-down')
+      expect(screen.getByRole('columnheader', { name: /Jumlah/ }).querySelector('svg')!.getAttribute('class')).toContain('tabler-icon-arrow-down')
+      expect(screen.getByRole('columnheader', { name: /Nama/ }).querySelector('svg')!.getAttribute('class')).toContain('tabler-icon-arrows-up-down')
     })
     it('klik: kolom baru naik, lalu turun, lalu naik lagi', () => {
       const f = run([{ sortKey: 'n', direction: 'descending' }])
@@ -91,12 +91,12 @@ describe('Table', () => {
       expect(b.tagName).toBe('BUTTON')
       expect(b.getAttribute('type')).toBe('button')
     })
-    it('kolom tidak aktif: petunjuk urut hanya saat disorot/fokus', () => {
+    it('kolom tidak aktif: petunjuk urut hanya saat disorot/fokus tanpa geser tata letak', () => {
       run([{ sortKey: 'n', direction: 'descending' }])
       const icon = (name: RegExp) => screen.getByRole('button', { name }).querySelector('svg')!.parentElement!.className
-      expect(icon(/Nama/)).toContain('hidden')
-      expect(icon(/Nama/)).toContain('group-hover:flex')
-      expect(icon(/Jumlah/)).not.toContain('hidden')
+      expect(icon(/Nama/)).toContain('opacity-0')
+      expect(icon(/Nama/)).toContain('group-hover:opacity-100')
+      expect(icon(/Jumlah/)).toContain('opacity-100')
     })
     it('tanpa plugin atau tanpa sortable: header polos', () => {
       render(<Table data={ROWS} idKey="id" columns={COLS} />)
@@ -174,17 +174,17 @@ describe('TabList', () => {
     const ind = (el: HTMLElement) => el.querySelector('span[aria-hidden="true"]')!.className
     expect(ind(tab)).toContain('opacity-100')
     expect(ind(screen.getByRole('tab', { name: 'Riwayat' }))).not.toContain('opacity-100')
-    expect(ind(tab)).toContain('bg-tab-fill')
+    expect(ind(tab)).toContain('bg-surface-active')
   })
   it('rupa contained dan underline; count dan ikon', () => {
     const { rerender } = render(<TabList value="a" onChange={() => {}} variant="contained" aria-label="Akses"><Tab value="a" label="Pengguna" count={7} icon={<svg data-testid="ti" />} /><Tab value="b" label="Peran" /></TabList>)
-    expect(screen.getByRole('tablist').className).toContain('bg-background-muted')
+    expect(screen.getByRole('tablist').className).toContain('bg-surface-subtle')
     const ind = (el: HTMLElement) => el.querySelector('span[aria-hidden="true"]')!.className
     expect(ind(screen.getByRole('tab', { name: /Pengguna/ }))).toContain('bg-surface')
-    expect(screen.getByText('7').className).toContain('text-text-tertiary')
+    expect(screen.getByText('7').className).toContain('text-fg-subtle')
     expect(screen.getByTestId('ti')).toBeTruthy()
     rerender(<TabList value="a" onChange={() => {}} variant="underline" aria-label="Notif"><Tab value="a" label="Semua" /><Tab value="b" label="Alarm" /></TabList>)
-    expect(ind(screen.getByRole('tab', { name: 'Semua' }))).toContain('bg-ink')
+    expect(ind(screen.getByRole('tab', { name: 'Semua' }))).toContain('bg-action')
   })
   it('tab pill tanpa garis (mockup tab detail perangkat)', () => {
     render(<Tabs />)
@@ -265,23 +265,23 @@ describe('Text, Heading, Card', () => {
   it('Text: tipe, warna, bobot, angka tabular', () => {
     const { container } = render(<Text type="supporting" color="secondary" weight="semibold" hasTabularNumbers>x</Text>)
     const c = (container.firstElementChild as HTMLElement).className
-    for (const k of ['type-supporting', 'text-muted', 'font-title', 'tabular-nums']) expect(c).toContain(k)
+    for (const k of ['text-caption', 'text-fg-muted', 'font-emphasis', 'tabular-nums']) expect(c).toContain(k)
     expect((container.firstElementChild as HTMLElement).tagName).toBe('SPAN')
   })
   it('Heading: level jadi h1/h2, ukuran eksplisit', () => {
     render(<><Heading level={1} size="page">Satu</Heading><Heading level={2} size="detail">Dua</Heading></>)
-    expect(screen.getByRole('heading', { level: 1 }).className).toContain('text-page')
-    expect(screen.getByRole('heading', { level: 2 }).className).toContain('type-heading-detail')
+    expect(screen.getByRole('heading', { level: 1 }).className).toContain('text-heading')
+    expect(screen.getByRole('heading', { level: 2 }).className).toContain('text-heading')
   })
   it('Card: padding 4 = p-4, garis hairline, sudut 16, tanpa bayangan', () => {
     const { container } = render(<Card padding={4}>isi</Card>)
     const c = (container.firstElementChild as HTMLElement).className
-    for (const k of ['p-4', 'rounded-card', 'bg-surface', 'border-hairline']) expect(c).toContain(k)
+    for (const k of ['p-4', 'rounded-card', 'bg-surface', 'border-line']) expect(c).toContain(k)
     expect(c).not.toContain('shadow')
   })
   it('Card: kepala judul + sub + aksi, kaki 44 bergaris atas', () => {
     const { container } = render(<Card padding={0} title="Perangkat" description="12 aktif" action={<button>Lihat</button>} footer="Diperbarui">isi</Card>)
-    expect(screen.getByText('Perangkat').className).toContain('text-title')
+    expect(screen.getByText('Perangkat').className).toContain('text-body')
     expect(screen.getByText('12 aktif').className).toContain('text-caption')
     expect(screen.getByRole('button', { name: 'Lihat' })).toBeTruthy()
     const foot = screen.getByText('Diperbarui')
@@ -329,12 +329,12 @@ describe('EmptyState: ukuran normal dan ringkas', () => {
     const { container, rerender } = render(<EmptyState icon={<svg />} title="T" description="D" actions={<i />} />)
     const root = () => container.firstElementChild as HTMLElement
     for (const k of ['min-h-70', 'px-8', 'py-12']) expect(root().className).toContain(k)
-    for (const k of ['size-12', 'rounded-full', 'bg-background-muted']) expect(container.querySelector('svg')!.parentElement!.className).toContain(k)
-    expect(screen.getByText('T').className).toContain('text-title')
+    for (const k of ['size-12', 'rounded-full', 'bg-surface-subtle']) expect(container.querySelector('svg')!.parentElement!.className).toContain(k)
+    expect(screen.getByText('T').className).toContain('text-body')
     expect(screen.getByText('D').className).toContain('text-caption')
     rerender(<EmptyState title="T" description="D" isCompact />)
     for (const k of ['gap-2', 'p-4']) expect(root().className).toContain(k)
     expect(screen.getByText('T').className).toContain('text-body')
-    expect(screen.getByText('D').className).toContain('text-hint')
+    expect(screen.getByText('D').className).toContain('text-caption')
   })
 })

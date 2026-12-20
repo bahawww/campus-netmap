@@ -38,23 +38,23 @@ export default function PlanPanel({ building, level }: { building: Building; lev
   return (
     <div className="flex flex-col gap-2" data-pending={uploading ? 'pending' : undefined}>
       {!plan ? <>
-        <p className="text-caption leading-relaxed text-muted">Impor gambar denah (PNG, JPG, WebP) lalu jiplak ruangan di atasnya. Gambar hanya tampil di mode edit. PDF: ekspor dulu halamannya ke PNG.</p>
+        <p className="text-caption leading-relaxed text-fg-muted">Impor gambar denah (PNG, JPG, WebP) lalu jiplak ruangan di atasnya. Gambar hanya tampil di mode edit. PDF: ekspor dulu halamannya ke PNG.</p>
         <div className="my-2 flex flex-wrap gap-2">{fileBtn('Impor denah…', true)}</div>
       </> : <>
         <SwitchRow label="Tampilkan" kbd="U" value={!plan.hidden} onChange={(v) => set({ hidden: !v })} />
         <SwitchRow label="Kunci sudut" value={!!plan.locked} onChange={(v) => set({ locked: v })} />
         {/* native: slider isian editor yang berubah tiap geser */}
-        <label className="text-caption mt-2 block text-muted">Transparansi: {Math.round(plan.opacity * 100)}% <input type="range" className="w-full cursor-pointer accent-accent mt-1" min={10} max={100} value={Math.round(plan.opacity * 100)} onChange={(e) => set({ opacity: Number(e.target.value) / 100 })} /></label>
+        <label className="text-caption mt-2 block text-fg-muted">Transparansi: {Math.round(plan.opacity * 100)}% <input type="range" className="w-full cursor-pointer accent-accent mt-1" min={10} max={100} value={Math.round(plan.opacity * 100)} onChange={(e) => set({ opacity: Number(e.target.value) / 100 })} /></label>
         <div className="my-2 flex flex-wrap gap-2">
           <ToggleButton className="flex-1" label={adjust ? 'Selesai geser' : 'Geser denah'} isPressed={adjust} size="sm" isDisabled={plan.hidden || plan.locked} icon={adjust ? <Check aria-hidden="true" className="w-4 h-4 shrink-0" /> : <Move aria-hidden="true" size={16} />} onPressedChange={() => setAdjust(!adjust)} />
           <Button className="flex-1" label="Pas ke gedung" variant="secondary" size="sm" isDisabled={plan.locked} onClick={() => setRect(fitPlan(building.outline as Pt[], plan.ratio))} />
         </div>
         {plan.corners && <div className="my-2 flex flex-wrap gap-2"><Button className="flex-1" label="Lepas pin sudut" variant="secondary" size="sm" isDisabled={plan.locked} onClick={() => setRect({})} /></div>}
-        <p className="text-caption leading-relaxed text-muted">Seret empat titik sudut di peta untuk menyelaraskan gambar (pin sudut). Atau seret berkas gambar ke peta.</p>
-        {adjust && <p className="text-caption leading-relaxed text-muted">Seret di peta untuk menggeser gambar. Objek lain tidak bisa dipilih selama mode ini.</p>}
+        <p className="text-caption leading-relaxed text-fg-muted">Seret empat titik sudut di peta untuk menyelaraskan gambar (pin sudut). Atau seret berkas gambar ke peta.</p>
+        {adjust && <p className="text-caption leading-relaxed text-fg-muted">Seret di peta untuk menggeser gambar. Objek lain tidak bisa dipilih selama mode ini.</p>}
         <PropRow label="Lebar"><NumScrub label="" ariaLabel="Lebar denah (m)" value={plan.width} digits={2} step={0.1} unit="m" disabled={plan.locked} onCommit={(v) => { if (v > 0.5 && v < 5000) setRect({ width: v }) }} /></PropRow>
         <PropRow label="Putar"><NumScrub label="" ariaLabel="Putar denah (°)" value={plan.rot} digits={1} step={0.5} unit="°" disabled={plan.locked} onCommit={(v) => setRect({ rot: ((v % 360) + 540) % 360 - 180 })} /></PropRow>
-        <p className="text-caption leading-relaxed text-muted">Kalibrasi skala: ukur satu dinding di gambar dengan penggaris, lalu isi panjang sebenarnya.</p>
+        <p className="text-caption leading-relaxed text-fg-muted">Kalibrasi skala: ukur satu dinding di gambar dengan penggaris, lalu isi panjang sebenarnya.</p>
         <PropRow label="Terukur"><NumScrub label="" ariaLabel="Panjang terukur (m)" value={m} digits={2} step={0.01} min={0} unit="m" disabled={plan.locked} onCommit={setMeasured} /></PropRow>
         <PropRow label="Sebenarnya"><NumScrub label="" ariaLabel="Panjang sebenarnya (m)" value={r} digits={2} step={0.01} min={0} unit="m" disabled={plan.locked} onCommit={setReal} /></PropRow>
         <div className="my-2 flex flex-wrap gap-2">
@@ -76,7 +76,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
       </>}
       {/* native: input berkas tersembunyi, dipicu tombol aplikasi */}
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
-      {err && <p className="text-caption font-title text-error">{err}</p>}
+      {err && <p className="text-caption font-emphasis text-status-danger">{err}</p>}
     </div>
   )
 }

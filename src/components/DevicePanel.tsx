@@ -1,21 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { List } from 'lucide-react' // daftar bertitik untuk sakelar Label perangkat (mockup twin-light-1440); belum ada di icons.ts
-import { Building2, Cable, Check, ChevronDown, ChevronRight, Map as MapIcon, MapPin, PencilRuler, Search, SlidersHorizontal, Wifi, X } from '../icons'
+import { List } from '../icons'
+import { Building2, Cable, Check, ChevronDown, ChevronRight, Map as MapIcon, PanelLeftClose, PencilRuler, Search, SlidersHorizontal, Wifi, X } from '../icons'
 import type { Data } from '../dataStore'
 import { canEdit, useMe } from '../collab'
 import { countStatus, effStatus, fmtAgo, useLive, useLiveDevices } from '../live'
-import { usePinUi } from '../pins'
 import { time } from '../format'
 import { useAnalysis } from '../analysis'
 import { useMapStore } from '../store'
 import DeviceDetail from './DeviceDetail'
 import { MapDisplay } from './Insights'
-import PinsSection from './PinsSection'
 import DeviceIcon from './DeviceIcon'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
-import { Button, EmptyState, IconButton, Kbd, Popover, Switch } from '../ui'
+import { Button, EmptyState, IconButton, Popover, Switch, TextInput } from '../ui'
 import { EmptyFigure } from './EmptyFigure'
 import { DeviceStatus } from './DeviceStatus'
 import { floorLabel, floorName as floorNameOf } from '../dataUtil'
@@ -24,15 +22,10 @@ import { cn } from '../ui/cn'
 import { useWarnIds } from './twinWarn'
 
 // Chip saring = pil (sama dengan chip '14 mati' dan Spotlight); cincin fokus dari checkbox tersembunyi
-const CHIP = 'text-caption inline-flex h-7 cursor-pointer items-center gap-2 rounded-pill border border-hairline bg-surface px-3 font-title text-fg tabular-nums transition-colors duration-fast ease-out has-checked:border-transparent has-checked:bg-surface-accent has-checked:text-accent hover:bg-background-muted has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent coarse:h-11'
-// kit.field + kit.input + kit.search + isi 2rem untuk ikon dan tombol hapus
-// Cari (token B): kapsul 36 isi muted tanpa garis, ikon 16, kbd 20, hapus 24; fokus = permukaan + garis aksen + cincin 3 px
-const SEARCH = 'min-w-0 w-full rounded-pill border border-transparent bg-background-muted text-fg transition-colors duration-fast ease-out outline-none focus-visible:border-accent focus-visible:bg-surface focus-visible:ring-3 focus-visible:ring-ring placeholder:text-text-tertiary motion-reduce:transition-none coarse:min-h-11 text-caption h-9 pl-9 pr-8'
-// Judul bagian panel (12/500, abu) dan baris pohon (32, radius 8, teks 13; hitungan 12)
-const SEC_TITLE = 'px-2 pb-1 text-hint font-title text-text-tertiary'
-const TREE_ROW = 'flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-inset px-2 text-left text-caption text-fg transition-colors duration-fast ease-out hover:bg-background-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent coarse:min-h-11'
+const CHIP = 'text-caption inline-flex h-7 cursor-pointer items-center gap-2 rounded-pill border border-line bg-surface px-3 font-emphasis text-fg tabular-nums transition-colors duration-fast ease-out has-checked:border-transparent has-checked:bg-surface-selected has-checked:text-interactive hover:bg-surface-subtle has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-interactive coarse:h-11'
+const TREE_ROW = 'flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-inset px-2 text-left text-caption text-fg transition-colors duration-fast ease-out hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive coarse:min-h-11'
 // Chip lantai: kapsul 28, teks 12/500, terpilih tinta
-const FLOOR_CHIP = 'inline-flex h-7 min-w-9 cursor-pointer items-center justify-center gap-1 rounded-pill border px-3 text-hint font-title tabular-nums transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent coarse:h-11'
+const FLOOR_CHIP = 'inline-flex h-7 min-w-9 cursor-pointer items-center justify-center gap-1 rounded-pill border px-3 text-caption font-emphasis tabular-nums transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive coarse:h-11'
 // Baris sakelar lapisan dan baris Perlu perhatian: 32, teks 13
 const ROW_32 = 'flex min-h-8 items-center gap-3 px-2 text-caption coarse:min-h-11'
 
@@ -48,7 +41,7 @@ function highlightText(text: string, q: string): ReactNode {
   return (
     <>
       {text.slice(0, idx)}
-      <mark className="rounded-chip bg-surface-warning text-fg" style={{ paddingInline: '0.125rem' }}>{text.slice(idx, idx + q.length)}</mark>
+      <mark className="rounded-badge bg-status-warn-surface px-1 text-fg">{text.slice(idx, idx + q.length)}</mark>
       {text.slice(idx + q.length)}
     </>
   )
@@ -72,25 +65,25 @@ interface DevicePanelProps {
   onEditDevice?: (id: string) => void
   onPreloadEditor?: () => void
   externalDetail?: boolean // detail perangkat tampil di kartu inspektor kanan (desktop), bukan di panel ini
+  onClosePanel?: () => void // tombol tutup panel di samping kolom cari (desktop)
 }
 
 // Hitungan baris pohon gedung: merah "N mati", jingga "N peringatan", selain itu jumlah perangkat abu (12)
 function CountTag({ down, warn, total, className }: { down: number; warn: number; total: number; className?: string }) {
-  if (down > 0) return <span role="img" aria-label={`${down} mati dari ${total} perangkat`} className={cn('text-hint text-error tabular-nums', className)}>{down} mati</span>
-  if (warn > 0) return <span role="img" aria-label={`${warn} peringatan dari ${total} perangkat`} className={cn('text-hint text-warning tabular-nums', className)}>{warn} peringatan</span>
-  return <span className={cn('text-hint text-text-tertiary tabular-nums', className)}>{total}</span>
+  if (down > 0) return <span role="img" aria-label={`${down} mati dari ${total} perangkat`} className={cn('text-caption text-status-danger tabular-nums', className)}>{down} mati</span>
+  if (warn > 0) return <span role="img" aria-label={`${warn} peringatan dari ${total} perangkat`} className={cn('text-caption text-status-warn tabular-nums', className)}>{warn} peringatan</span>
+  return <span className={cn('text-caption text-fg-subtle tabular-nums', className)}>{total}</span>
 }
 
-// Sakelar lapisan peta (Kabel, Label perangkat, Pin isu, Heatmap Wi-Fi): baris 32 teks 13, sakelar sm 28x16.
+// Sakelar lapisan peta (Kabel, Label perangkat, Heatmap Wi-Fi): baris 32 teks 13, sakelar sm 28x16.
 // Dipakai panel kiri desktop dan popover tombol Lapisan di ponsel.
 export function LayerToggles() {
-  const showPins = usePinUi((s) => s.showPins), toggleShowPins = usePinUi((s) => s.toggleShowPins)
   const { showLinks, showLabels, toggleView, showCoverage, setCoverage } = useMapStore(useShallow((s) => ({ showLinks: s.showLinks, showLabels: s.showLabels, toggleView: s.toggleView, showCoverage: s.showCoverage, setCoverage: s.setCoverage })))
   return (
     <div className="flex flex-col">
-      {([['Kabel', Cable, showLinks, () => toggleView('showLinks')], ['Label perangkat', List, showLabels, () => toggleView('showLabels')], ['Pin isu', MapPin, showPins, toggleShowPins], ['Heatmap Wi-Fi', Wifi, showCoverage, () => setCoverage(!showCoverage)]] as const).map(([text, Icon, on, flip]) => (
+      {([['Kabel', Cable, showLinks, () => toggleView('showLinks')], ['Label perangkat', List, showLabels, () => toggleView('showLabels')], ['Heatmap Wi-Fi', Wifi, showCoverage, () => setCoverage(!showCoverage)]] as const).map(([text, Icon, on, flip]) => (
         <div key={text} className={ROW_32}>
-          <Icon aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
+          <Icon aria-hidden="true" className="size-4 shrink-0 text-fg-subtle" />
           <span className="min-w-0 flex-1 truncate">{text}</span>
           <Switch label={text} value={on} onChange={() => flip()} size="sm" isLabelHidden />
         </div>
@@ -102,19 +95,19 @@ export function LayerToggles() {
 // Baris perangkat di daftar pencarian, daftar lantai, dan ringkasan "down". id/kbdActive hanya dipakai hasil pencarian (navigasi keyboard).
 function DeviceRow({ d, id, selected, kbdActive, down, name, line2, extra, onSelect }: { d: DeviceProps; id?: string; selected: boolean; kbdActive?: boolean; down: boolean; name: ReactNode; line2: ReactNode; extra?: ReactNode; onSelect: () => void }) {
   return (
-    <button id={id} type="button" data-dev-row={d.id} /* native: baris daftar */ className={cn('block w-full cursor-pointer rounded-ctl px-3 py-2 text-left text-body transition-colors duration-fast ease-out', kbdActive ? (selected ? 'bg-surface-accent text-accent ring-2 ring-accent' : 'bg-surface-accent text-fg ring-2 ring-accent hover:bg-surface') : selected ? 'bg-surface-accent text-accent ring-1 ring-accent/30' : 'text-fg hover:bg-surface')} onClick={() => { onSelect(); refocus(TWIN_FOCUS.row(d.id), '[data-insp-title]') }}>
-      <span className="flex items-center gap-2 font-title">
+    <button id={id} type="button" data-dev-row={d.id} /* native: baris daftar */ className={cn('block w-full cursor-pointer rounded-control px-3 py-2 text-left text-body transition-colors duration-fast ease-out', kbdActive ? (selected ? 'bg-surface-selected text-interactive ring-2 ring-interactive' : 'bg-surface-selected text-fg ring-2 ring-interactive hover:bg-surface') : selected ? 'bg-surface-selected text-interactive ring-1 ring-interactive/30' : 'text-fg hover:bg-surface')} onClick={() => { onSelect(); refocus(TWIN_FOCUS.row(d.id), '[data-insp-title]') }}>
+      <span className="flex items-center gap-2 font-emphasis">
         <DeviceIcon type={d.type} />
         <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">{name}</span>
         {down && <DeviceStatus tone="down" />}
       </span>
-      <small className="ml-6 block text-caption text-muted wrap-anywhere" style={{ marginTop: '0.125rem' }}>{line2}</small>
+      <small className="mt-1 ml-6 block text-caption text-fg-muted wrap-anywhere">{line2}</small>
       {extra}
     </button>
   )
 }
 
-export default function DevicePanel({ buildings, devices, data, onEnterEdit, onEditDevice, onPreloadEditor, externalDetail }: DevicePanelProps) {
+export default function DevicePanel({ buildings, devices, data, onEnterEdit, onEditDevice, onPreloadEditor, externalDetail, onClosePanel }: DevicePanelProps) {
   const live = useLiveDevices()
   const ok = useLive((s) => s.ok)
   const enabled = useLive((s) => s.enabled)
@@ -239,9 +232,9 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
     ) : null
   ) : (
     // Desktop: kaki panel = keadaan sumber data dan waktu sinkron terakhir
-    <div className="flex flex-none items-center gap-2 px-4 py-3 rule-t text-hint text-muted">
-      <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', liveOk ? 'bg-dot-success' : enabled ? 'bg-warning-dot' : 'bg-border-strong')} />
-      <span className="min-w-0 truncate tabular-nums">{!enabled ? 'Status ping dimatikan' : liveOk ? 'Data langsung' : 'Data tertunda'}{syncAt ? ` · tersinkron ${time(syncAt)}` : ''}</span>
+    <div className="flex flex-none items-center gap-2 px-4 py-3 rule-t text-caption text-fg-muted">
+      <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', liveOk ? 'bg-status-ok-dot' : enabled ? 'bg-status-warn-dot' : 'bg-line-strong')} />
+      <span className="min-w-0 truncate tabular-nums">{!enabled ? 'Status ping dimatikan' : liveOk ? 'Data langsung' : 'Data tertunda'}{syncAt ? `, tersinkron ${time(syncAt)}` : ''}</span>
     </div>
   )
 
@@ -266,20 +259,21 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
               autoSubmit: true,
             })}
           >
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-tertiary" aria-hidden="true" />
-            <input
-              // native: pencarian dengan petunjuk /, navigasi panah, dan parameter WebMCP
+            <TextInput
               ref={searchRef}
-              name="query"
-              aria-label="Cari perangkat, IP, MAC, atau ruangan"
-              {...webmcpParamProps('Search query matching device name, IP, MAC address, or room name.')}
-              className={SEARCH}
+              htmlName="query"
               type="search"
+              size={sheet ? 'md' : 'sm'}
+              label="Cari perangkat, IP, MAC, atau ruangan"
+              isLabelHidden
               placeholder="Cari perangkat, IP, ruang"
+              startIcon={<Search aria-hidden="true" size={16} />}
+              shortcut={sheet ? undefined : '/'}
+              hasClear
+              {...webmcpParamProps('Search query matching device name, IP, MAC address, or room name.')}
               aria-activedescendant={q && !inspecting && clampedIdx >= 0 ? `search-hit-${clampedIdx}` : undefined}
               value={query}
-              onChange={(e) => {
-                const v = e.target.value
+              onChange={(v) => {
                 setQuery(v)
                 setActiveIdx(0)
                 if (inspecting) closeInspector()
@@ -313,21 +307,19 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                 }
               }}
             />
-            {query ? (
-              <button
-                type="button"
-                // native: tombol hapus di dalam kolom pencarian
-                className="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-pill text-muted transition-colors duration-fast ease-out hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-accent coarse:right-0 coarse:h-11 coarse:w-11"
-                title="Bersihkan pencarian"
-                aria-label="Bersihkan pencarian"
-                onClick={() => { setQuery(''); setActiveIdx(0); if (inspecting) closeInspector() }}
-              >
-                <X aria-hidden="true" className="w-4 h-4 shrink-0" />
-              </button>
-            ) : (
-              <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 coarse:hidden"><Kbd keys="/" /></span>
-            )}
           </form>
+          {!sheet && onClosePanel && (
+            <span data-twin="panel-close" className="shrink-0">
+              <IconButton
+                label="Sembunyikan panel"
+                tooltip="Sembunyikan panel (Ctrl+\)"
+                variant="ghost"
+                size="sm"
+                icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />}
+                onClick={onClosePanel}
+              />
+            </span>
+          )}
         </div>
 
         {/* Declarative WebMCP forms for status filter & device detail lookup (sr-only, synced with UI state).
@@ -395,30 +387,34 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
           <button type="submit" tabIndex={-1}>Buka detail perangkat</button>
         </form>
 
-        {/* Ringkasan status satu baris (12, abu): normal · titik mati · titik peringatan. "mati" menyaring daftar dan peta ke perangkat mati */}
-        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-hint text-muted tabular-nums">
-          <span>{enabled ? `${counts.up}/${counts.total} normal` : `${counts.total} perangkat · ping dimatikan`}</span>
-          <span aria-hidden="true">·</span>
+        {/* Ringkasan status maksimal satu baris (12, abu): normal, titik mati, titik peringatan. "mati" menyaring daftar dan peta ke perangkat mati */}
+        <div
+          className="mt-3 flex flex-nowrap items-center gap-2 overflow-hidden whitespace-nowrap text-caption text-fg-muted tabular-nums"
+          title={[enabled ? `${counts.up}/${counts.total} normal` : `${counts.total} perangkat, ping dimatikan`, `${downCount} mati`, warnCount > 0 ? `${warnCount} peringatan` : null].filter(Boolean).join(', ')}
+        >
+          <span className="shrink-0">{enabled ? `${counts.up}/${counts.total} normal` : `${counts.total} perangkat, ping dimatikan`}</span>
           <button
             type="button"
             // native: saring "mati saja" bergaya teks ringkasan (toggle), bukan tombol aksi
             aria-pressed={statusFilter === 'down'}
             title={statusFilter === 'down' ? 'Tampilkan semua perangkat' : 'Tampilkan hanya perangkat mati'}
             onClick={() => { if (inspecting) closeInspector(); toggleDownOnly() }}
-            className={cn('inline-flex cursor-pointer items-center gap-1 rounded-chip transition-colors duration-fast ease-out hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent coarse:min-h-11', statusFilter === 'down' ? 'font-title text-accent hover:text-accent' : 'text-muted')}
+            className={cn('inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-badge transition-colors duration-fast ease-out hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive coarse:min-h-11', statusFilter === 'down' ? 'font-emphasis text-interactive hover:text-interactive' : 'text-fg-muted')}
           >
-            {statusFilter === 'down' ? <Check aria-hidden="true" className="size-3 shrink-0" /> : <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', downCount > 0 ? 'bg-error-dot' : 'bg-border-strong')} />}
+            {statusFilter === 'down' ? <Check aria-hidden="true" className="size-3 shrink-0" /> : <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', downCount > 0 ? 'bg-status-danger-dot' : 'bg-line-strong')} />}
             {downCount} mati
           </button>
-          {warnCount > 0 && <>
-            <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warning-dot" />{warnCount} peringatan</span>
-          </>}
+          {warnCount > 0 && (
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-status-warn-dot" />
+              <span className="truncate">{warnCount} peringatan</span>
+            </span>
+          )}
         </div>
         {!ok ? (
-          <p className="mt-2 rounded-tile border border-field-border-error bg-surface-error px-3 py-2 text-caption text-error">Server pemantau tidak merespons.</p>
+          <p className="mt-2 rounded-panel border border-status-danger bg-status-danger-surface px-3 py-2 text-caption text-status-danger">Server pemantau tidak merespons.</p>
         ) : enabled && stale && (
-          <p className="mt-2 rounded-tile border border-border-warning bg-surface-warning px-3 py-2 text-caption text-warning">
+          <p className="mt-2 rounded-panel border border-line-warning bg-status-warn-surface px-3 py-2 text-caption text-status-warn">
             {source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}{seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status yang tampil adalah status terakhir yang diterima.
           </p>
         )}
@@ -427,17 +423,17 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
       {toolsActive && (
         <div className="flex flex-none flex-wrap items-center gap-2 bg-surface px-4 py-2 rule-b text-caption">
           {view === 'peta' && showCoverage && (
-            <span className="inline-flex items-center gap-1 rounded-pill border border-border bg-bg px-2 font-title text-fg tabular-nums" style={{ paddingBlock: '0.125rem' }}>
-              <span>Coverage WiFi · {wallDb} dB</span>
-              <button type="button" /* native: bagian chip */ className="cursor-pointer rounded-pill p-0.5 text-accent hover:bg-surface-accent" title="Tutup coverage WiFi" aria-label="Tutup coverage WiFi" onClick={() => setCoverage(false)}>
+            <span className="inline-flex items-center gap-1 rounded-pill border border-line bg-canvas px-2 py-1 font-emphasis text-fg tabular-nums">
+              <span>Coverage WiFi, {wallDb} dB</span>
+              <button type="button" /* native: bagian chip */ className="cursor-pointer rounded-pill p-1 text-interactive hover:bg-surface-selected" title="Tutup coverage WiFi" aria-label="Tutup coverage WiFi" onClick={() => setCoverage(false)}>
                 <X aria-hidden="true" className="w-4 h-4 shrink-0" />
               </button>
             </span>
           )}
           {hl && (
-            <span className="inline-flex items-center gap-1 rounded-pill border border-border bg-bg px-2 font-title text-fg tabular-nums" style={{ paddingBlock: '0.125rem' }}>
+            <span className="inline-flex items-center gap-1 rounded-pill border border-line bg-canvas px-2 py-1 font-emphasis text-fg tabular-nums">
               <span>{hl.kind === 'path' ? 'Jalur' : 'Dampak'} ({hl.devices.length})</span>
-              <button type="button" className="cursor-pointer rounded-pill p-0.5 text-accent hover:bg-surface-accent" title="Hapus sorotan" aria-label="Hapus sorotan" onClick={() => setHl(null)}>
+              <button type="button" className="cursor-pointer rounded-pill p-1 text-interactive hover:bg-surface-selected" title="Hapus sorotan" aria-label="Hapus sorotan" onClick={() => setHl(null)}>
                 <X aria-hidden="true" className="w-4 h-4 shrink-0" />
               </button>
             </span>
@@ -465,7 +461,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                     {TYPES.filter((t) => searchTypeCounts[t] > 0 || !types[t]).map((t) => (
                       <label key={t} className={CHIP}>
                         <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
-                        <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-muted">{searchTypeCounts[t]}</span>
+                        <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-fg-muted">{searchTypeCounts[t]}</span>
                       </label>
                     ))}
                   </div>}
@@ -491,7 +487,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                     <>
                       {list.length > 0 && (
                         <>
-                          <p className="mb-2 text-caption leading-relaxed text-muted tabular-nums">Perangkat ({list.length})</p>
+                          <p className="mb-2 text-caption leading-relaxed text-fg-muted tabular-nums">Perangkat ({list.length})</p>
                           <div className="flex flex-col gap-1">
                             {(showAll ? list : list.slice(0, 100)).map((d, i) => {
                               const extra = extraMatch(d, q)
@@ -505,9 +501,9 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                                   kbdActive={kbdActive}
                                   down={isDown(d)}
                                   name={highlightText(d.name, q)}
-                                  line2={<><span className="tabular-nums slashed-zero">{d.ip ? highlightText(d.ip, q) : '—'}</span> · {floorName(d)}</>}
+                                  line2={<><span className="tabular-nums slashed-zero">{d.ip ? highlightText(d.ip, q) : '—'}</span>, {floorName(d)}</>}
                                   extra={extra && (
-                                    <small className="ml-6 block text-caption text-muted wrap-anywhere" style={{ marginTop: '0.125rem' }}>
+                                    <small className="ml-6 block text-caption text-fg-muted wrap-anywhere" style={{ marginTop: '0.125rem' }}>
                                       {extra.field}: {highlightText(extra.value, q)}
                                     </small>
                                   )}
@@ -523,7 +519,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                       )}
                       {rooms.length > 0 && (
                         <>
-                          <p className="mt-4 mb-2 text-caption leading-relaxed text-muted tabular-nums">Ruangan ({rooms.length})</p>
+                          <p className="mt-4 mb-2 text-caption leading-relaxed text-fg-muted tabular-nums">Ruangan ({rooms.length})</p>
                           <div>
                             {rooms.map((r, j) => {
                               const hitIdx = list.length + j
@@ -533,14 +529,14 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                                   key={r.id}
                                   id={`search-hit-${hitIdx}`}
                                   type="button"
-                                  className={cn('text-body cursor-pointer rounded-ctl px-3 py-2 transition-colors duration-fast ease-out text-fg block w-full text-left mb-1 last:mb-0', !kbdActive && 'hover:bg-surface', kbdActive && 'bg-surface-accent ring-2 ring-accent hover:bg-surface')}
+                                  className={cn('text-body cursor-pointer rounded-control px-3 py-2 transition-colors duration-fast ease-out text-fg block w-full text-left mb-1 last:mb-0', !kbdActive && 'hover:bg-surface', kbdActive && 'bg-surface-selected ring-2 ring-interactive hover:bg-surface')}
                                   onClick={() => { setBuilding(r.building); setLevel(r.level); if (view !== 'peta') setView('peta') }}
                                 >
-                                  <span className="block overflow-hidden text-ellipsis whitespace-nowrap font-title">
-                                    {r.code ? <>{highlightText(r.code, q)} · </> : null}
+                                  <span className="block overflow-hidden text-ellipsis whitespace-nowrap font-emphasis">
+                                    {r.code ? <>{highlightText(r.code, q)}, </> : null}
                                     {r.name ? highlightText(r.name, q) : '(tanpa nama)'}
                                   </span>
-                                  <small className="block truncate text-caption text-muted" style={{ marginTop: '0.125rem' }}>{floorName(r)}{r.use ? <> · {highlightText(r.use, q)}</> : null}</small>
+                                  <small className="mt-1 block truncate text-caption text-fg-muted">{floorName(r)}{r.use ? <>, {highlightText(r.use, q)}</> : null}</small>
                                 </button>
                               )
                             })}
@@ -595,9 +591,9 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                           actions={<Button size="sm" variant="secondary" label="Tampilkan semua" onClick={() => setStatusFilter('all')} />}
                         />
                       ) : (
-                        <div className="flex flex-col gap-0.5">
+                        <div className="flex flex-col gap-1">
                           {overviewDownList.map((d) => (
-                            <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down name={d.name} line2={<><span className="tabular-nums slashed-zero">{d.ip || '—'}</span> · {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
+                            <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down name={d.name} line2={<><span className="tabular-nums slashed-zero">{d.ip || '—'}</span>, {floorName(d)}</>} onSelect={() => select(d.id, d.level, d.building)} />
                           ))}
                         </div>
                       )}
@@ -610,15 +606,14 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                         <div className="mb-4">
                           <EmptyState
                             isCompact
-                            icon={<EmptyFigure name="Elevator" label="Elevator: lantai ini kosong" surface="var(--color-bg)" wideOnly />}
+                            icon={<EmptyFigure name="Elevator" label="Elevator: lantai ini kosong" surface="var(--color-canvas)" wideOnly />}
                             title="Tidak ada perangkat di lantai ini"
                             description="Tambahkan perangkat lewat Edit peta."
                           />
                         </div>
                       )}
                       {/* Gedung dan lantai: pohon satu tingkat; gedung aktif terbuka dengan chip lantai */}
-                      <section aria-labelledby="twin-sec-bld" className="-mx-2">
-                        <h2 id="twin-sec-bld" className={SEC_TITLE}>Gedung dan lantai</h2>
+                      <section aria-label="Gedung dan lantai" className="-mx-2">
                         <ul className="flex flex-col">
                           <li>
                             <button
@@ -626,10 +621,10 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                               // native: baris pohon gedung (ikon + nama + hitungan), bukan tombol aksi
                               aria-current={overview ? 'true' : undefined}
                               title={overview ? undefined : 'Kembali ke semua gedung'}
-                              className={cn(TREE_ROW, overview && 'bg-nav-ind font-title')}
+                              className={cn(TREE_ROW, overview && 'bg-surface-active font-emphasis')}
                               onClick={() => setBuilding('')}
                             >
-                              <MapIcon aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
+                              <MapIcon aria-hidden="true" className="size-4 shrink-0 text-fg-subtle" />
                               <span className="min-w-0 flex-1 truncate">Semua gedung</span>
                               <CountTag down={downCount} warn={warnCount} total={allProps.length} />
                             </button>
@@ -648,12 +643,12 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                                   aria-current={on ? 'true' : undefined}
                                   aria-expanded={on}
                                   title={`${b.floors.length} lantai, ${total} perangkat${none > 0 ? `, ${none} tidak dipantau` : ''}`}
-                                  className={cn(TREE_ROW, on && 'bg-nav-ind font-title')}
+                                  className={cn(TREE_ROW, on && 'bg-surface-active font-emphasis')}
                                   onClick={() => setBuilding(b.id)}
                                 >
                                   <span className="min-w-0 flex-1 truncate order-3">{b.name}</span>
-                                  {on ? <ChevronDown aria-hidden="true" className="order-1 size-4 shrink-0 text-text-tertiary" /> : <ChevronRight aria-hidden="true" className="order-1 size-4 shrink-0 text-text-tertiary" />}
-                                  <Building2 aria-hidden="true" className="order-2 size-4 shrink-0 text-text-tertiary" />
+                                  {on ? <ChevronDown aria-hidden="true" className="order-1 size-4 shrink-0 text-fg-subtle" /> : <ChevronRight aria-hidden="true" className="order-1 size-4 shrink-0 text-fg-subtle" />}
+                                  <Building2 aria-hidden="true" className="order-2 size-4 shrink-0 text-fg-subtle" />
                                   <CountTag down={down} warn={warn} total={total} className="order-4" />
                                 </button>
                                 {on && floors.length > 0 && (
@@ -669,11 +664,11 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                                           aria-label={`Lantai ${f.level + 1}: ${f.name}`}
                                           aria-pressed={f.level === level}
                                           title={f.name}
-                                          className={cn(FLOOR_CHIP, f.level === level ? 'border-ink bg-ink text-on-ink' : 'border-hairline text-muted hover:bg-background-muted hover:text-fg')}
+                                          className={cn(FLOOR_CHIP, f.level === level ? 'border-action bg-action text-on-action' : 'border-line text-fg-muted hover:bg-surface-subtle hover:text-fg')}
                                           onClick={() => setLevel(f.level)}
                                         >
                                           Lt {f.level + 1}
-                                          {(fDown || fWarn) && <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', fDown ? 'bg-error-dot' : 'bg-warning-dot')} />}
+                                          {(fDown || fWarn) && <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', fDown ? 'bg-status-danger-dot' : 'bg-status-warn-dot')} />}
                                         </button>
                                       )
                                     })}
@@ -685,27 +680,25 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                         </ul>
                       </section>
 
-                      {/* Lapisan peta: sakelar langsung; pengaturan rinci (redaman, telemetri, sumber status) di popover ikon judul */}
-                      <section aria-labelledby="twin-sec-layer" className="mt-4 -mx-2">
-                        <div className="flex items-center justify-between gap-2 pr-1">
-                          <h2 id="twin-sec-layer" className={SEC_TITLE}>Lapisan</h2>
-                          {view === 'peta' && (
+                      {/* Lapisan peta: sakelar langsung; pengaturan rinci di popover */}
+                      <section aria-label="Lapisan" className="mt-3 -mx-2 border-t border-line pt-3">
+                        {view === 'peta' && (
+                          <div className="mb-1 flex items-center justify-end px-1">
                             <Popover label="Pengaturan lapisan" placement="below" alignment="end" width={320} content={<div className="flex flex-col gap-2 p-3"><MapDisplay data={data} /></div>}>
                               <span className="inline-flex"><IconButton label="Pengaturan lapisan" tooltip="Pengaturan lapisan" variant="ghost" size="sm" icon={<SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />} /></span>
                             </Popover>
-                          )}
-                        </div>
+                          </div>
+                        )}
                         {view !== 'peta' ? (
-                          <p className="px-2 text-caption text-muted">Lapisan peta aktif di tampilan Peta.</p>
+                          <p className="px-2 text-caption text-fg-muted">Lapisan peta aktif di tampilan Peta.</p>
                         ) : <LayerToggles />}
                         {overview && (
-                          <div role="group" aria-labelledby="jenis-peta" className="mt-2 px-2">
-                            <p id="jenis-peta" className="mb-2 text-hint text-muted">Jenis perangkat di peta</p>
+                          <div role="group" aria-label="Jenis perangkat di peta" className="mt-3 border-t border-line px-2 pt-3">
                             <div className="flex flex-wrap gap-2">
                               {TYPES.map((t) => (
                                 <label key={t} className={CHIP}>
                                   <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
-                                  <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-muted">{allProps.filter((d) => d.type === t).length}</span>
+                                  <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-fg-muted">{allProps.filter((d) => d.type === t).length}</span>
                                 </label>
                               ))}
                             </div>
@@ -713,10 +706,9 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                         )}
                       </section>
 
-                      {/* Perlu perhatian: perangkat mati lalu peringatan di seluruh kampus, titik + nama + lokasi */}
+                      {/* Perlu perhatian: perangkat mati lalu peringatan di seluruh kampus */}
                       {attention.length > 0 && (
-                        <section aria-labelledby="twin-sec-att" className="mt-4 -mx-2">
-                          <h2 id="twin-sec-att" className={SEC_TITLE}>Perlu perhatian</h2>
+                        <section aria-label="Perlu perhatian" className="mt-3 -mx-2 border-t border-line pt-3">
                           <ul className="flex flex-col">
                             {attention.slice(0, 8).map(({ d, tone }) => (
                               <li key={d.id}>
@@ -724,12 +716,12 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                                   type="button"
                                   data-dev-row={d.id}
                                   // native: baris daftar perhatian (titik status + nama + lokasi)
-                                  className={cn(TREE_ROW, 'gap-3', d.id === selectedId && 'bg-nav-ind')}
+                                  className={cn(TREE_ROW, 'gap-3', d.id === selectedId && 'bg-surface-active')}
                                   onClick={() => { select(d.id, d.level, d.building); refocus(TWIN_FOCUS.row(d.id), '[data-insp-title]') }}
                                 >
-                                  <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', tone === 'down' ? 'bg-error-dot' : 'bg-warning-dot')} />
+                                  <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', tone === 'down' ? 'bg-status-danger-dot' : 'bg-status-warn-dot')} />
                                   <span className="min-w-0 flex-1 truncate">{d.name}<span className="sr-only">, {tone === 'down' ? 'mati' : 'peringatan'}</span></span>
-                                  <span className="shrink-0 text-hint text-text-tertiary">{floorName(d)}</span>
+                                  <span className="shrink-0 text-caption text-fg-subtle">{floorName(d)}</span>
                                 </button>
                               </li>
                             ))}
@@ -739,20 +731,19 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
 
                       {/* Gedung aktif: perangkat di lantai ini (peta menampilkan yang sama) */}
                       {!overview && !floorEmpty && (
-                        <section aria-labelledby="twin-sec-dev" className="mt-4">
-                          <h2 id="twin-sec-dev" className={cn(SEC_TITLE, 'px-0 tabular-nums')}>Perangkat di {activeFloorLabel} ({list.length})</h2>
+                        <section aria-label={`Perangkat di ${activeFloorLabel}`} className="mt-3 border-t border-line pt-3">
                           {TYPES.some((t) => floorCounts[t] > 0) && <div className="flex flex-wrap gap-2 mb-3">
                             {TYPES.filter((t) => floorCounts[t] > 0 || !types[t]).map((t) => (
                               <label key={t} className={CHIP}>
                                 <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
-                                <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-muted">{floorCounts[t]}</span>
+                                <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-fg-muted">{floorCounts[t]}</span>
                               </label>
                             ))}
                           </div>}
                           {list.length === 0 ? (
                             <EmptyState
                               isCompact
-                              icon={<EmptyFigure name="Elevator" label="Elevator: lantai ini kosong" surface="var(--color-bg)" wideOnly />}
+                              icon={<EmptyFigure name="Elevator" label="Elevator: lantai ini kosong" surface="var(--color-canvas)" wideOnly />}
                               title="Tidak ada perangkat di lantai ini"
                               description="Tidak ada perangkat yang cocok dengan filter di lantai ini."
                               actions={<Button label="Tampilkan semua" variant="secondary" size="sm" onClick={() => { setStatusFilter('all'); TYPES.forEach((t) => { if (!types[t]) toggleType(t) }) }} />}
@@ -760,7 +751,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                           ) : (
                             <div className="-mx-2">
                               {(showAll ? list : list.slice(0, 100)).map((d) => (
-                                <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down={isDown(d)} name={d.name} line2={<><span className="tabular-nums slashed-zero">{d.ip || '—'}</span>{d.room ? ` · ${d.room}` : ''}</>} onSelect={() => select(d.id, d.level, d.building)} />
+                                <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down={isDown(d)} name={d.name} line2={<><span className="tabular-nums slashed-zero">{d.ip || '—'}</span>{d.room ? `, ${d.room}` : ''}</>} onSelect={() => select(d.id, d.level, d.building)} />
                               ))}
                               {!showAll && list.length > 100 && (
                                 <span className="inline-flex mt-2 w-full px-2"><Button label={`Tampilkan semua (${list.length})`} variant="secondary" size="sm" onClick={() => setShowAll(true)} width="100%" /></span>
@@ -772,7 +763,6 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
 
                     </>
                   )}
-                  <PinsSection data={data} />
                 </>
               )}
           </>

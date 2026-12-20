@@ -29,8 +29,8 @@ const stacked = (p: TokenParts) => (
   <div className="flex min-w-0 flex-col gap-3">
     <div className="flex items-center gap-3">
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-body font-title text-fg">{p.value}</span>
-        <span className="text-caption text-muted">{p.desc}</span>
+        <span className="text-body font-emphasis text-fg">{p.value}</span>
+        <span className="text-caption text-fg-muted">{p.desc}</span>
       </span>
       {p.create}
     </div>
@@ -104,8 +104,8 @@ export function AgentTokens({ viewer, children = stacked, createWidth }: { viewe
         <form onSubmit={(e) => { e.preventDefault(); void create() }} className="flex min-h-0 flex-col">
           <div className="flex items-start gap-4 px-6 pt-6">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <h2 className="m-0 text-detail font-title text-fg">Buat token</h2>
-              <p className="m-0 text-caption text-muted">Token tampil sekali setelah dibuat. Simpan di agen atau skrip yang memakainya.</p>
+              <h2 className="m-0 text-heading font-emphasis text-fg">Buat token</h2>
+              <p className="m-0 text-caption text-fg-muted">Token tampil sekali setelah dibuat. Simpan di agen atau skrip yang memakainya.</p>
             </div>
             <IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={() => setOpen(false)} />
           </div>
@@ -113,10 +113,10 @@ export function AgentTokens({ viewer, children = stacked, createWidth }: { viewe
             <TextInput size="md" label="Nama token" placeholder="mis. Asisten di laptop" value={name} onChange={setName} width="100%" status={nameErr ? { type: 'error', message: nameErr } : undefined} />
             <Selector size="md" label="Masa berlaku" variant="input" width="100%" value={days} onChange={(v) => setDays(String(v))} options={DAYS} />
             {viewer
-              ? <p className="m-0 text-caption text-muted">Peran viewer: token hanya bisa membaca peta.</p>
+              ? <p className="m-0 text-caption text-fg-muted">Peran viewer: token hanya bisa membaca peta.</p>
               : <CheckboxInput label="Baca saja (agen tidak bisa menyunting peta)" value={readOnly} onChange={setReadOnly} />}
           </FormLayout>
-          <div className="flex items-center justify-end gap-2 border-t border-hairline px-6 py-4">
+          <div className="flex items-center justify-end gap-2 border-t border-line px-6 py-4">
             <Button size="md" variant="secondary" label="Batal" onClick={() => setOpen(false)} />
             <Button type="submit" size="md" variant="primary" label="Buat" isLoading={busy} isDisabled={!name.trim() || !!nameErr} />
           </div>
@@ -132,22 +132,22 @@ export function AgentTokens({ viewer, children = stacked, createWidth }: { viewe
         <Notice
           status="success"
           title={`Token ${fresh.name} dibuat. Salin sekarang: token ini tidak akan ditampilkan lagi.`}
-          description={<code className="min-w-0 break-all rounded-chip border border-hairline bg-surface px-2 py-1 text-caption text-fg tabular-nums slashed-zero">{fresh.token}</code>}
+          description={<code className="min-w-0 break-all rounded-badge border border-line bg-surface px-2 py-1 text-caption text-fg tabular-nums slashed-zero">{fresh.token}</code>}
           action={<Button size="sm" variant="secondary" label="Salin" icon={<Copy aria-hidden="true" size={16} className="shrink-0" />} onClick={() => void copy(fresh.token)} />}
         />
       )}
       {list && list.length > 0 && (
-        <ul className="m-0 flex list-none flex-col rounded-tile border border-hairline p-0">
+        <ul className="m-0 flex list-none flex-col rounded-panel border border-line p-0">
           {list.map((tk) => (
-            <li key={tk.id} className="flex min-h-14 items-center gap-3 border-t border-hairline py-2 ps-4 pe-3 first:border-t-0">
-              <KeyRound aria-hidden="true" size={16} className="shrink-0 text-muted" />
+            <li key={tk.id} className="flex min-h-14 items-center gap-3 border-t border-line py-2 ps-4 pe-3 first:border-t-0">
+              <KeyRound aria-hidden="true" size={16} className="shrink-0 text-fg-muted" />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="min-w-0 text-body font-title wrap-anywhere text-fg">{tk.name}</span>
-                <span className="min-w-0 text-hint wrap-anywhere text-muted">
+                <span className="min-w-0 text-body font-emphasis wrap-anywhere text-fg">{tk.name}</span>
+                <span className="min-w-0 text-caption wrap-anywhere text-fg-muted">
                   <span className="tabular-nums slashed-zero">{tk.prefix}…</span>
-                  {' · '}{tk.scope === 'write' ? 'baca dan tulis' : 'baca saja'}
-                  {' · '}{tk.last_used ? `dipakai ${usedAt(tk.last_used)}` : 'belum dipakai'}
-                  {tk.expires ? ` · berlaku sampai ${date(tk.expires)}` : ''}
+                  {", "}{tk.scope === 'write' ? 'baca dan tulis' : 'baca saja'}
+                  {", "}{tk.last_used ? `dipakai ${usedAt(tk.last_used)}` : 'belum dipakai'}
+                  {tk.expires ? `, berlaku sampai ${date(tk.expires)}` : ''}
                 </span>
               </span>
               {confirm === tk.id ? (

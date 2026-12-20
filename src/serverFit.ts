@@ -1,4 +1,4 @@
-// Batas teks dan angka validator server (server/validate.ts, server/pins.ts) diterapkan di titik tulis editor.
+// Batas teks dan angka validator server (server/validate.ts) diterapkan di titik tulis editor.
 // Tanpa ini, nilai yang lewat batas (kode ruangan 41 huruf, kapasitas 200.000, nama 250 huruf) ditolak server dan
 // perubahan pengguna dibatalkan diam-diam di semua klien. Batas ini dicek sama dengan validator di tests/serverFit.test.ts.
 type O = Record<string, unknown>

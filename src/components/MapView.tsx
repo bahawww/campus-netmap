@@ -1,9 +1,9 @@
 import '../maplibreWorker' // harus sebelum peta dibuat; sengaja di sini agar maplibre tidak ikut entry
-import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useCriticalFloat } from '../shell/CriticalAlarm'
 import Map, { Layer, Marker, Popup, Source, type MapLayerMouseEvent, type MapLayerTouchEvent, type MapRef } from 'react-map-gl/maplibre'
-import { ArrowLeft, ArrowRight, ChevronRight, Crosshair, House, Minus, Pause, Plus, Play, Wrench, X } from '../icons'
+import { ArrowLeft, ArrowRight, ChevronRight, Crosshair, House, Minus, Pause, Plus, Play, X } from '../icons'
 import { MercatorCoordinate, type ExpressionSpecification, type FilterSpecification } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import './mapPhone.css'
@@ -33,7 +33,6 @@ import { buildGraph, impactWaves, useAnalysis } from '../analysis'
 import { splitPreview } from '../split'
 import { effStatus, useLiveDevices } from '../live'
 import { deviceColor, deviceTelemetryStatus, floorHealthOf, linkTelemetry, useColorMode, useTelemetry } from '../telemetry'
-import { useAlarms } from '../alarms'
 import { basemapLayerHidden, useBaseStyle } from '../basemap'
 import { useTheme } from '../theme'
 import { EXPLODE_DEFAULT, cableHiddenByFloor, deviceCube, elevation, explodeFactor, floorH, linkMeta, riseBetween } from '../links'
@@ -62,9 +61,7 @@ import { MAP, resolveStoredColor } from '../mapPalette'
 import { ensureMapImages } from '../deviceIcons'
 import DeviceIcon from './DeviceIcon'
 import { num, unit } from '../format'
-import PinsLayer from './PinsLayer'
 import { PERF_ON, attachPerfStats } from '../perfStats'
-import { pinZParts, usePinUi, type PinView, type SpatialPin } from '../pins'
 import { dblRename } from './editorShortcuts'
 import { cn } from '../ui/cn'
 
@@ -104,9 +101,9 @@ function foldAttribution(root: HTMLElement) {
 }
 
 export default function MapView({
-  buildings, rooms, devices, links, doors, pins = [], detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, ctlInset, ctlTop, mobileEdit = false, chromeHidden = false, ctlHost = null,
+  buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, ctlInset, ctlTop, mobileEdit = false, chromeHidden = false, ctlHost = null, floorRail,
 }: {
-  buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors; pins?: SpatialPin[]
+  buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
   noPopup?: boolean // detail sudah ada di kartu kanan: peta tidak perlu gelembung kedua
   initialCamera?: { center: [number, number]; zoom?: number; pitch?: number; bearing?: number } // kamera awal dari URL (/digital-twin?lat=&lng=&z=&p=&br=)
@@ -114,9 +111,10 @@ export default function MapView({
   onDeviceDetail?: (id: string) => void // tautan "Buka halaman perangkat" di popup
   padLeft?: number // lebar panel melayang di kiri (px): pusat kamera digeser ke area peta yang terlihat
   padRight?: number // lebar kartu inspektur di kanan (px), 0 bila tersembunyi
-  ctlInset?: number // editor desktop: jarak kanan kontrol kamera (px), default padRight
+  ctlInset?: number // editor desktop: jarak kanan panel Kontrol 3D (px) agar tidak menimpa Properti
   ctlTop?: number // editor desktop tanpa panel kanan: kontrol kamera turun ke bawah bilah atas (px)
   ctlHost?: HTMLElement | null // ponsel: kolom kanan bawah milik halaman; kontrol kamera dipasang di sini sebagai tombol terpisah 44 px berjarak 8
+  floorRail?: ReactNode // desktop: rail lantai vertikal dalam kolom kanan yang sama dengan kontrol kamera (anti tabrakan)
   mobileEdit?: boolean // editor ponsel (tegak/miring): kontrol kamera sebaris di kiri, di bawah bilah atas
   chromeHidden?: boolean // ponsel, lembar penuh: strip peta terlalu pendek untuk kontrol kamera/3D, jadi disembunyikan
   preview?: boolean // panel peta di dashboard: kontrol kamera disediakan kartu pembungkus (useMap id "netmap")
@@ -135,13 +133,7 @@ export default function MapView({
   const showLabelsMap = useMapStore((s) => s.showLabels)
   const showCoverage = useMapStore((s) => s.showCoverage)
   const wallDb = useMapStore((s) => s.wallDb)
-  const pinPlacing = usePinUi((s) => s.placing)
-  const showPins = usePinUi((s) => s.showPins)
-  const selectedPinId = usePinUi((s) => s.selectedPinId)
-  const pinFlyReq = usePinUi((s) => s.flyReq)
-  const rawLive = useLiveDevices(), maint = useAlarms((s) => s.maint)
-  // Perangkat dalam window maintenance: status live-nya disembunyikan (tidak merah: halo, kabel, warna gedung), diberi penanda obeng
-  const live = useMemo(() => (maint.length ? Object.fromEntries(Object.entries(rawLive).filter(([k]) => !maint.includes(k))) : rawLive), [rawLive, maint])
+  const live = useLiveDevices()
   const colorMode = useColorMode((s) => s.mode)
   const telemetry = useTelemetry()
   const hl = useAnalysis((s) => s.hl)
@@ -264,10 +256,10 @@ export default function MapView({
     () => ({
       ...devices,
       features: devices.features
-        .map((f) => ({ ...f, properties: { ...f.properties, status: deviceTelemetryStatus(f.properties, live, telemetry) as 'up' | 'down', color: deviceColor(colorMode, f.properties, live, telemetry, pal, { maint: maint.includes(f.properties.id) }) } }))
+        .map((f) => ({ ...f, properties: { ...f.properties, status: deviceTelemetryStatus(f.properties, live, telemetry) as 'up' | 'down', color: deviceColor(colorMode, f.properties, live, telemetry, pal) } }))
         .filter((f) => onFloor(f.properties) && (editing || (types[f.properties.type] && (statusFilter === 'all' || f.properties.status === 'down')))),
     }),
-    [devices, building.id, level, types, statusFilter, editing, overview, live, telemetry, colorMode, maint, pal, showOthers, levels], // eslint-disable-line react-hooks/exhaustive-deps
+    [devices, building.id, level, types, statusFilter, editing, overview, live, telemetry, colorMode, pal, showOthers, levels], // eslint-disable-line react-hooks/exhaustive-deps
   )
   const shownDevices = useMemo<Devices>(() => (hid('device') ? { ...visibleDevices, features: [] } : visibleDevices), [visibleDevices, editing, lay]) // eslint-disable-line react-hooks/exhaustive-deps
   // Kabel: garis antar dua perangkat yang tampil. Kabel antar gedung (backbone) tetap digambar sampai ke gedung lain walau ujung satunya tak tampil;
@@ -282,17 +274,17 @@ export default function MapView({
       if (!a || !b || (!vis.has(l.a) && !vis.has(l.b))) continue
       const m = linkMeta(l, a, b)
       const tm = linkTelemetry(colorMode, l, a.properties, b.properties, m.scope === 'backbone', live, telemetry, pal)
-      const utilSuffix = tm.utilPct !== null ? ` · ${Math.round(tm.utilPct)}%` : ''
+      const utilSuffix = tm.utilPct !== null ? `, ${Math.round(tm.utilPct)}%` : ''
       if (m.scope === 'cross-floor') {
         for (const [me, other] of [[a, b], [b, a]] as const) {
           if (!vis.has(me.properties.id)) continue
           const up = other.properties.level > me.properties.level
-          risers.push({ type: 'Feature', properties: { id: l.id, down: tm.down, color: tm.color, other: other.properties.id, otherLevel: other.properties.level, otherBuilding: other.properties.building, text: `${up ? '↑' : '↓'} ${other.properties.name} · ${floorName(other)} · ${unit(m.meters, 'm', 1)}${utilSuffix}` }, geometry: { type: 'Point', coordinates: me.geometry.coordinates } })
+          risers.push({ type: 'Feature', properties: { id: l.id, down: tm.down, color: tm.color, other: other.properties.id, otherLevel: other.properties.level, otherBuilding: other.properties.building, text: `${up ? 'Naik' : 'Turun'} ${other.properties.name}, ${floorName(other)}, ${unit(m.meters, 'm', 1)}${utilSuffix}` }, geometry: { type: 'Point', coordinates: me.geometry.coordinates } })
         }
         continue
       }
       const path = linkPath(l, a.geometry.coordinates as Pt, b.geometry.coordinates as Pt)
-      const text = `${l.label ? `${l.label} · ` : ''}${m.scope === 'backbone' ? 'Backbone · ' : ''}${unit(m.meters, 'm', 1)}${utilSuffix}`
+      const text = `${l.label ? `${l.label}, ` : ''}${m.scope === 'backbone' ? 'Backbone, ' : ''}${unit(m.meters, 'm', 1)}${utilSuffix}`
       lines.push({ type: 'Feature', properties: { id: l.id, kind: l.kind, text, bb: m.scope === 'backbone', down: tm.down, color: tm.color, widthScale: tm.widthScale }, geometry: { type: 'LineString', coordinates: path } })
     }
     return { linksData: { type: 'FeatureCollection', features: lines } as GeoJSON.FeatureCollection, risersData: { type: 'FeatureCollection', features: risers } as GeoJSON.FeatureCollection }
@@ -471,9 +463,9 @@ export default function MapView({
     const isSrc = impact3d?.sources.has(id) ?? false
     const isAff = impact3d?.affected.has(id) ?? false
     const devDim = dim || (!!impact3d && !isAff)
-    const led = diffCol ?? (isSrc ? pal.sig.warn : isAff ? pal.sig.down : deviceColor(colorMode, props, live, telemetry, pal, { maint: maint.includes(id), dim: devDim }))
+    const led = diffCol ?? (isSrc ? pal.sig.warn : isAff ? pal.sig.down : deviceColor(colorMode, props, live, telemetry, pal, { dim: devDim }))
     return { id, type, level: lv, pt, z0: cube.z0, ceil: Math.min(cube.offTop, Math.max(SLAB_H + 0.5, floorH(props.building, lv) * 0.92)), body: diffCol ?? (isSrc ? pal.sig.warn : isAff ? pal.sig.down : devDim ? pal.b3d.dim : sel ? pal.sig.select : pal.b3d.body), led }
-  }), [dev3dItems, selectedId, editing, selectedIds, linkFrom, twin.traceDevices, impact3d, maint, pal, diffLookupMap, colorMode, live, telemetry])
+  }), [dev3dItems, selectedId, editing, selectedIds, linkFrom, twin.traceDevices, impact3d, pal, diffLookupMap, colorMode, live, telemetry])
   // Label 3D disaring: hanya perangkat di lantai aktif, perangkat bermasalah (mati/degradasi), terpilih, atau masuk jejak/dampak
   const labelDev3dItems = useMemo(() => dev3dItems.flatMap((d) => {
     const warn = d.status !== 'down' && deviceTelemetryStatus(d.props, live, telemetry) === 'warn'
@@ -492,21 +484,6 @@ export default function MapView({
     }
     was3d.current = show3d
   }, [show3d]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!pinFlyReq) return
-    const p = pinFlyReq.pin
-    const ms = useMapStore.getState()
-    if (ms.buildingId !== p.building) { skipFly.current = true; ms.setBuilding(p.building) }
-    if (useMapStore.getState().level !== p.level) useMapStore.getState().setLevel(p.level)
-    const b = buildings.find((x) => x.id === p.building)
-    if (p.view) {
-      if (p.view.pitch > 5 && !editing) { skip3dCam.current = true; set3d(true) }
-      twin.setExplode(p.view.explode, true)
-      mapRef.current?.easeTo({ center: p.view.center, zoom: p.view.zoom, pitch: p.view.pitch, bearing: p.view.bearing, duration: 800, essential: true })
-    } else {
-      mapRef.current?.flyTo({ center: p.pt, zoom: Math.max(19, b?.zoom ?? 19), duration: 800 })
-    }
-  }, [pinFlyReq]) // eslint-disable-line react-hooks/exhaustive-deps
   const { reapplyTrace } = twin
   const tintCables = <T extends { id: string; color: string }>(list: T[], lk: typeof diffLookupMap, p: typeof pal): T[] =>
     !lk ? list : list.map((c) => { const st = lk.links.get(c.id); return st === 'added' ? { ...c, color: p.diff.added } : st === 'modified' ? { ...c, color: p.diff.modified } : c })
@@ -733,15 +710,9 @@ export default function MapView({
     const above = p.kind === 'stair' ? stairMeta.get(p.id)?.above : undefined
     // Tangga naik diangkat di atas anak tangga tengah agar label tidak tenggelam di dalam blok tangga 3D
     const lift = above !== undefined ? riseBetween(p.building, above, p.level) * (shapeOf(p, open(f.geometry.coordinates[0]), stairMeta.get(p.id)) === 'u' ? 0.75 : 0.55) : 0
-    return [{ text: p.code ? `${p.code} · ${p.name}` : p.name, ring: open(f.geometry.coordinates[0]), building: p.building, level: p.level, active: p.level === level, ...(lift ? { lift } : {}) }]
+    return [{ text: p.code ? `${p.code}, ${p.name}` : p.name, ring: open(f.geometry.coordinates[0]), building: p.building, level: p.level, active: p.level === level, ...(lift ? { lift } : {}) }]
   }) : []), [show3d, overview, rooms, stairMeta, twin.mode, level, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const pin3dItems = useMemo(() => (show3d && showPins && !overview ? pins.flatMap((p) => {
-    if (p.building !== building.id || hiddenFloor(p.building, p.level)) return []
-    const zp = pinZParts(p.building, p.level)
-    if (!zp) return []
-    return [{ id: p.id, pt: p.pt, z0: zp.z0, off: zp.off, title: p.title, resolved: p.status === 'resolved', selected: p.id === selectedPinId, color: p.status === 'resolved' ? pal.sig.unknown : pal.sig.warn, bg: pal.surface.bg, onClick: (id: string) => usePinUi.getState().selectPin(id) }]
-  }) : []), [show3d, showPins, overview, pins, building.id, twin.mode, level, selectedPinId, pal]) // eslint-disable-line react-hooks/exhaustive-deps
-  const labelsDataRef = useRef({ showLabels, dev3dItems: labelDev3dItems, room3dItems, pin3dItems, pal })
+  const labelsDataRef = useRef({ showLabels, dev3dItems: labelDev3dItems, room3dItems, pal })
   // Label nama perangkat 3D memakai CSS2DRenderer; dimuat lazy hanya saat mode 3D aktif
   useEffect(() => {
     const m = mapRef.current?.getMap()
@@ -757,7 +728,6 @@ export default function MapView({
         m.addLayer(layer)
         const d = labelsDataRef.current
         layer.update(d.showLabels ? mod.buildLabels3d(d.dev3dItems, d.pal, d.room3dItems) : [])
-        layer.setPins(d.pin3dItems)
         layer.setExplode(explodeRef.current)
       }
       if (m.isStyleLoaded()) add()
@@ -771,13 +741,12 @@ export default function MapView({
     }
   }, [show3d, baseStyle, ctxEpoch])
   useEffect(() => {
-    labelsDataRef.current = { showLabels, dev3dItems: labelDev3dItems, room3dItems, pin3dItems, pal }
+    labelsDataRef.current = { showLabels, dev3dItems: labelDev3dItems, room3dItems, pal }
     const l = labels3dRef.current
     if (show3d && l) {
       l.layer.update(showLabels ? l.build(labelDev3dItems, pal, room3dItems) : [])
-      l.layer.setPins(pin3dItems)
     }
-  }, [show3d, showLabels, labelDev3dItems, room3dItems, pin3dItems, pal])
+  }, [show3d, showLabels, labelDev3dItems, room3dItems, pal])
   // Void = bukaan di pelat lantai: yang tampak di bawahnya adalah isi lantai di bawahnya (dimmed), bukan peta dasar. Dasar abu-abu kalau tak ada lantai di bawah.
   const belowData = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
@@ -804,7 +773,7 @@ export default function MapView({
     // label: kode + nama; dim: ukuran & luas (tampil saat mode edit dan zoom dekat)
     const withDir = (f: Rooms['features'][number]) => {
       const p = f.properties, r = open(f.geometry.coordinates[0]), z = boxSizeM(r)
-      const extra = { color: editing ? resolveStoredColor(p.color) : null, label: p.code ? `${p.code} · ${p.name}` : p.name, dim: p.kind === 'room' || p.kind === 'corridor' ? `${num(z.w, 1)} × ${unit(z.h, 'm', 1)} · ${unit(areaM2(r), 'm', 0)}²` : '' }
+      const extra = { color: editing ? resolveStoredColor(p.color) : null, label: p.code ? `${p.code}, ${p.name}` : p.name, dim: p.kind === 'room' || p.kind === 'corridor' ? `${num(z.w, 1)} × ${unit(z.h, 'm', 1)}, ${unit(areaM2(r), 'm', 0)}²` : '' }
       return { ...f, properties: { ...p, ...extra, ...(p.kind === 'stair' ? { dir: stairDir(info.get(p.id)) } : {}) } }
     }
     const shown = (f: Rooms['features'][number]) => !hid(categoryOf(f))
@@ -927,23 +896,6 @@ export default function MapView({
       return
     }
     if (cablePopup) setCablePopup(null)
-    if ((!editing && pinPlacing) || (editing && tool === 'pin')) {
-      const bf = feats.find((x) => x.layer.id === 'bld-fill' || x.layer.id === 'bld-fill-near')
-      const targetBid = !overview ? building.id : (bf?.properties?.id as string | undefined)
-      if (!targetBid) return
-      const targetLevel = show3d && t3 && t3.kind !== 'device' ? t3.level : (!overview ? level : 0)
-      const m = mapRef.current?.getMap()
-      const c = m?.getCenter()
-      const pv: PinView | undefined = m && c ? { center: [c.lng, c.lat], zoom: m.getZoom(), pitch: m.getPitch(), bearing: m.getBearing(), explode: explodeRef.current } : undefined
-      usePinUi.getState().setDraftPin({ building: targetBid, level: targetLevel, pt: [e.lngLat.lng, e.lngLat.lat], view: pv })
-      if (editing) useEditor.getState().setTool('select')
-      else usePinUi.getState().setPlacing(false)
-      return
-    }
-    if (pick.kind === 'pin') {
-      usePinUi.getState().selectPin(pick.id)
-      return
-    }
     if (pick.kind === 'issue') {
       const iss = useIssues.getState().issues.find((x) => x.key === pick.id)
       if (iss) selectRooms(iss.ids)
@@ -1128,7 +1080,7 @@ export default function MapView({
       const s = devicePt([lead[0] + raw[0] - g.start[0], lead[1] + raw[1] - g.start[1]], zoom, g.ids)
       const sp = s.label === 'Tembok' ? null : spaceSnap(s.p, g.ids, zoom, s.guides) // magnet tembok menang atas jarak sama
       const dx = s.p[0] + (sp?.dx ?? 0) - lead[0], dy = s.p[1] + (sp?.dy ?? 0) - lead[1]
-      setGuides(sp ? [...s.guides, ...sp.guides] : s.guides); setSnap(`${s.label ? `${s.label} · ` : ''}${deltaLabel(dx, dy, lead[1])}`, null)
+      setGuides(sp ? [...s.guides, ...sp.guides] : s.guides); setSnap(`${s.label ? `${s.label}, ` : ''}${deltaLabel(dx, dy, lead[1])}`, null)
       if (!ds.moveDevices(g.ids.map((id) => [id, [g.orig[id][0] + dx, g.orig[id][1] + dy]] as [string, Pt]))) useEditor.setState({ notice: 'Perangkat tidak bisa keluar dari denah gedung' }) // semua atau tidak sama sekali
     })
     else if (g.kind === 'room') onFrame(() => {
@@ -1364,10 +1316,11 @@ export default function MapView({
   const goHome = () => { if (!editing && buildingId) { skipFly.current = true; setBuilding('') } mapRef.current?.flyTo({ ...HOME, duration: 1200 }) }
   const goNorth = () => mapRef.current?.easeTo({ bearing: 0, pitch: show3d ? PITCH_3D : 0, duration: 500 })
   const toggle3d = () => { set3d((v) => !v); setCablePopup(null); setHover(null); setHoverPtr(false); setHover3d(false); setHover3dDev(null); hoverDev.current = null; twin.setTraceSel(null) }
-  const solo = { className: cn('nm-material nm-float-hover', FLOAT_PILL, CTL_BTN, 'text-body font-title') }
+  const solo = { className: cn('nm-material nm-float-hover', FLOAT_PILL, CTL_BTN, 'text-body font-emphasis') }
   // Mode lihat desktop: kontrol kamera di kanan bawah (kompas, 2D/3D, tumpukan zoom) dan legenda di kiri bawah.
-  // Mode edit tetap memakai tata letak lama (kanan atas, mengikuti panel Properti).
+  // Mode edit desktop: rail tepi kanan (Home, Kompas, 3D, pemilih lantai vertikal) di kanan kartu Properti.
   const viewDesk = !editing && !hosted && !mobileEdit
+  const edDeskRail = editing && !hosted && !mobileEdit
   const zoomBy = (d: 1 | -1) => { const m = mapRef.current; if (!m) return; if (d > 0) m.zoomIn({ duration: 250 }); else m.zoomOut({ duration: 250 }) }
   return (
     <>
@@ -1375,7 +1328,7 @@ export default function MapView({
       <div role="group" aria-label="Kontrol kamera" className="flex flex-col items-end gap-2">
         {/* native: tombol bulat kontrol peta, masing-masing 44 px dan terpisah (jarak 8) */}
         <button type="button" aria-label="Kembali ke kampus Polines" title="Kembali ke kampus" {...solo} onClick={goHome}>
-          <House aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />
+          <House aria-hidden="true" size={20} className="shrink-0" />
         </button>
         <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" {...solo} onClick={goNorth}>
           <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
@@ -1384,7 +1337,7 @@ export default function MapView({
           </svg>
         </button>
         {can3d && (
-          <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} className={cn(CTL_BTN, 'text-body font-title', is3d ? 'rounded-pill border border-hairline shadow-2 bg-surface hover:bg-surface-2 text-accent' : cn('nm-material nm-float-hover', FLOAT_PILL))} onClick={toggle3d}>
+          <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} className={cn(CTL_BTN, 'text-body font-emphasis', is3d ? 'rounded-pill border border-line shadow-popover bg-surface hover:bg-surface-subtle text-interactive' : cn('nm-material nm-float-hover', FLOAT_PILL))} onClick={toggle3d}>
             {is3d ? '2D' : '3D'}
           </button>
         )}
@@ -1393,74 +1346,109 @@ export default function MapView({
     )}
     {!preview && !chromeHidden && <>
     {viewDesk && (
-      <div className="absolute right-4 bottom-4 z-2 flex items-end gap-2" style={toastH && !preview ? { bottom: toastH + 36 } : undefined}>
-        {/* Kompas hanya muncul bila peta diputar (hi-fi tanpa kompas saat utara di atas) */}
+      <div className="pointer-events-none absolute top-4 right-4 bottom-12 z-6 flex flex-col items-center justify-end gap-2" style={toastH && !preview ? { bottom: Math.max(48, toastH + 36) } : undefined}>
+        {floorRail}
+        {/* Kompas hanya muncul bila peta diputar */}
         {Math.round(bearing) % 360 !== 0 && (
-          // native: tombol kontrol peta (ukuran 36/44 dan permukaan sendiri), bukan tombol aksi form
-          <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className={cn(STACK_BTN, 'size-9 rounded-tile border border-hairline bg-surface')} onClick={goNorth}>
+          // native: tombol kontrol peta (ukuran 40 dan permukaan sendiri), bukan tombol aksi form
+          <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className={cn(STACK_BTN_BASE, 'pointer-events-auto shrink-0 size-10 coarse:size-11 rounded-panel border border-line bg-surface text-fg shadow-popover hover:bg-surface-subtle active:bg-surface-active')} onClick={goNorth}>
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
               <path d="M12 3 15 12H9Z" fill={pal.sig.down} />
               <path d="M12 21 9 12h6Z" fill="currentColor" opacity="0.35" />
             </svg>
           </button>
         )}
-        {/* Tumpukan kamera (hi-fi): perbesar, perkecil, pusatkan; sel 44x36, garis rambut antar sel */}
-        <div role="group" aria-label="Kontrol kamera" className="flex flex-col overflow-hidden rounded-tile border border-hairline bg-surface text-muted">
-          <button type="button" aria-label="Perbesar" title="Perbesar" className={cn(STACK_BTN, 'h-9 w-11')} onClick={() => zoomBy(1)}>
+        {/* Mode 2D/3D: tumpukan vertikal rata kanan sejajar dengan kontrol zoom dan rail lantai (lebar sama w-10) */}
+        {can3d && (
+          <div role="group" aria-label="Mode tampilan peta" className="pointer-events-auto flex w-10 shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-popover">
+            <button type="button" aria-pressed={!is3d} aria-label="Tampilan 2D" title="Tampilan 2D" className={cn(STACK_BTN_BASE, 'h-9 w-full coarse:h-11 text-caption font-emphasis', !is3d ? 'bg-action text-on-action hover:bg-action-hover' : 'bg-transparent text-fg-muted hover:bg-surface-subtle hover:text-fg active:bg-surface-active')} onClick={() => { if (is3d) toggle3d() }}>2D</button>
+            <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title="Tampilan gedung 3D" className={cn(STACK_BTN_BASE, 'h-9 w-full coarse:h-11 border-t border-line text-caption font-emphasis', is3d ? 'bg-action text-on-action hover:bg-action-hover' : 'bg-transparent text-fg-muted hover:bg-surface-subtle hover:text-fg active:bg-surface-active')} onClick={() => { if (!is3d) toggle3d() }}>3D</button>
+          </div>
+        )}
+        {/* Tumpukan kamera: perbesar, perkecil, pusatkan; lebar w-10, sel tinggi 36, garis rambut antar sel */}
+        <div role="group" aria-label="Kontrol kamera" className="pointer-events-auto flex w-10 shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-popover">
+          <button type="button" aria-label="Perbesar" title="Perbesar" className={cn(STACK_BTN, 'h-9 w-full coarse:h-11')} onClick={() => zoomBy(1)}>
             <Plus aria-hidden="true" size={16} className="shrink-0" />
           </button>
-          <button type="button" aria-label="Perkecil" title="Perkecil" className={cn(STACK_BTN, 'h-9 w-11 border-t border-hairline')} onClick={() => zoomBy(-1)}>
+          <button type="button" aria-label="Perkecil" title="Perkecil" className={cn(STACK_BTN, 'h-9 w-full coarse:h-11 border-t border-line')} onClick={() => zoomBy(-1)}>
             <Minus aria-hidden="true" size={16} className="shrink-0" />
           </button>
-          <button type="button" aria-label="Kembali ke kampus Polines" title="Pusatkan ke kampus" className={cn(STACK_BTN, 'h-9 w-11 border-t border-hairline')} onClick={goHome}>
+          <button type="button" aria-label="Kembali ke kampus Polines" title="Pusatkan ke kampus" className={cn(STACK_BTN, 'h-9 w-full coarse:h-11 border-t border-line')} onClick={goHome}>
             <Crosshair aria-hidden="true" size={16} className="shrink-0" />
           </button>
         </div>
-        {/* Mode 2D/3D: tumpukan tegak terpisah, mode aktif bertinta (hi-fi) */}
-        {can3d && (
-          <div role="group" aria-label="Mode tampilan peta" className="flex flex-col overflow-hidden rounded-tile border border-hairline bg-surface">
-            <button type="button" aria-pressed={!is3d} aria-label="Tampilan 2D" title="Tampilan 2D" className={cn(STACK_BTN, 'h-9 w-11 text-caption font-title', !is3d && 'bg-ink text-on-ink hover:bg-ink')} onClick={() => { if (is3d) toggle3d() }}>2D</button>
-            <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title="Tampilan gedung 3D" className={cn(STACK_BTN, 'h-9 w-11 border-t border-hairline text-caption font-title', is3d && 'bg-ink text-on-ink hover:bg-ink')} onClick={() => { if (!is3d) toggle3d() }}>3D</button>
-          </div>
-        )}
       </div>
     )}
     {viewDesk && (
-      <div className="pointer-events-none absolute bottom-4 left-4 z-2 flex items-center gap-2">
+      <div className="pointer-events-none absolute bottom-4 z-2 flex items-center gap-2" style={{ left: padLeft + 16 }}>
         <MapLegend pal={pal} links={showLinks} />
         {mapLoaded && <MapScale mapRef={mapRef} />}
       </div>
     )}
-    {/* Kontrol kamera mode edit: satu grup padat (rumah + kompas) dan tombol 3D terpisah di bawahnya, gaya Apple Maps */}
-    {!hosted && !viewDesk && <div role="group" aria-label="Kontrol kamera" style={ctlAt(0)} className={cn('nm-material', FLOAT, 'absolute z-2 flex items-center overflow-hidden p-0', mobileEdit ? 'top-19 right-auto left-3 flex-row' : cn('flex-col right-3 phone:right-4', focusOn ? 'top-9 phone:top-auto' : 'top-3 phone:top-auto', can3d ? 'phone:bottom-17' : 'phone:bottom-4'))}>
+    {/* Mode edit desktop: satu kolom tepi kanan (Home + Kompas, 3D, rail lantai vertikal) di kanan popup Properti */}
+    {edDeskRail && (
+      <div className={cn('pointer-events-none absolute right-4 bottom-12 z-6 flex flex-col items-center gap-2', focusOn ? 'top-9' : 'top-4')}>
+        <div role="group" aria-label="Kontrol kamera" className="pointer-events-auto flex w-10 shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-popover">
+          {/* native: tombol kontrol peta (ukuran 40 dan permukaan sendiri), bukan tombol aksi form */}
+          <button type="button" aria-label="Kembali ke kampus Polines" title="Kembali ke kampus" className={cn(STACK_BTN, 'h-9 w-full coarse:h-11')} onClick={goHome}>
+            <House aria-hidden="true" size={18} className="shrink-0" />
+          </button>
+          <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className={cn(STACK_BTN, 'h-9 w-full coarse:h-11 border-t border-line')} onClick={goNorth}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
+              <path d="M12 3 15 12H9Z" fill={pal.sig.down} />
+              <path d="M12 21 9 12h6Z" fill="currentColor" opacity="0.35" />
+            </svg>
+          </button>
+        </div>
+        {can3d && (
+          <button
+            type="button"
+            aria-pressed={is3d}
+            aria-label="Tampilan gedung 3D"
+            title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'}
+            className={cn(
+              STACK_BTN_BASE,
+              'pointer-events-auto shrink-0 size-10 coarse:size-11 rounded-panel border border-line shadow-popover text-caption font-emphasis',
+              is3d ? 'bg-action text-on-action hover:bg-action-hover' : 'bg-surface text-fg hover:bg-surface-subtle active:bg-surface-active',
+            )}
+            onClick={toggle3d}
+          >
+            {is3d ? '2D' : '3D'}
+          </button>
+        )}
+        {floorRail}
+      </div>
+    )}
+    {/* Kontrol kamera mode edit ponsel: satu grup padat (rumah + kompas) dan tombol 3D terpisah */}
+    {!hosted && !viewDesk && !edDeskRail && <div role="group" aria-label="Kontrol kamera" style={ctlAt(0)} className={cn('nm-material', FLOAT, 'absolute z-2 flex items-center overflow-hidden p-0', mobileEdit ? 'top-19 right-auto left-3 flex-row' : cn('flex-col right-3 phone:right-4', focusOn ? 'top-9 phone:top-auto' : 'top-3 phone:top-auto', can3d ? 'phone:bottom-17' : 'phone:bottom-4'))}>
       {/* native: tombol bulat kontrol peta (ukuran dan permukaan sendiri), bukan tombol aksi form */}
-      <button type="button" aria-label="Kembali ke kampus Polines" title="Kembali ke kampus" className="grid place-items-center p-0 border-0 cursor-pointer w-10 h-10 text-fg bg-transparent transition-colors duration-fast ease-out coarse:w-11 coarse:h-11 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-3" onClick={goHome}>
-        <House aria-hidden="true" size={20} strokeWidth={1.75} className="shrink-0" />
+      <button type="button" aria-label="Kembali ke kampus Polines" title="Kembali ke kampus" className="grid place-items-center p-0 border-0 cursor-pointer w-10 h-10 text-fg bg-transparent transition-colors duration-fast ease-out coarse:w-11 coarse:h-11 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-interactive focus-visible:-outline-offset-3" onClick={goHome}>
+        <House aria-hidden="true" size={20} className="shrink-0" />
       </button>
-      <span aria-hidden="true" className={cn('self-stretch bg-border', !mobileEdit && 'h-px mx-2', mobileEdit && 'h-auto w-px mx-0 my-2')} />
-      <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className="grid place-items-center p-0 border-0 cursor-pointer w-10 h-10 text-fg bg-transparent transition-colors duration-fast ease-out coarse:w-11 coarse:h-11 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-3" onClick={goNorth}>
+      <span aria-hidden="true" className={cn('self-stretch bg-line', !mobileEdit && 'h-px mx-2', mobileEdit && 'h-auto w-px mx-0 my-2')} />
+      <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className="grid place-items-center p-0 border-0 cursor-pointer w-10 h-10 text-fg bg-transparent transition-colors duration-fast ease-out coarse:w-11 coarse:h-11 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-interactive focus-visible:-outline-offset-3" onClick={goNorth}>
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
           <path d="M12 3 15 12H9Z" fill={pal.sig.down} />
           <path d="M12 21 9 12h6Z" fill="currentColor" opacity="0.35" />
         </svg>
       </button>
     </div>}
-    {can3d && !hosted && !viewDesk && (
+    {can3d && !hosted && !viewDesk && !edDeskRail && (
       <span style={ctlAt(92)} className={cn('absolute z-2', mobileEdit ? 'top-19 right-auto left-27' : cn('right-3 phone:right-4 phone:bottom-4', focusOn ? 'top-32 phone:top-auto' : 'top-26 phone:top-auto'))}>
         {/* native: sakelar bulat 2D/3D, satu keluarga dengan grup kontrol kamera */}
-        <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} className={cn(CTL_BTN, 'text-body font-title', is3d ? 'rounded-pill border border-hairline shadow-2 bg-surface hover:bg-surface-2 text-accent' : cn('nm-material nm-float-hover', FLOAT_PILL))} onClick={toggle3d}>
+        <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} className={cn(CTL_BTN, 'text-body font-emphasis', is3d ? 'rounded-pill border border-line shadow-popover bg-surface hover:bg-surface-subtle text-interactive' : cn('nm-material nm-float-hover', FLOAT_PILL))} onClick={toggle3d}>
           {is3d ? '2D' : '3D'}
         </button>
       </span>
     )}
-    {show3d && <Twin3dControls className={viewDesk ? 'bottom-16 left-4' : 'top-26 right-16'} style={ctlRight && { right: ctlRight.right + 52, ...(ctlTop !== undefined && { top: ctlTop + 92 }) }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
+    {show3d && <Twin3dControls className={viewDesk ? 'bottom-16' : 'top-26 right-16'} style={viewDesk ? { left: padLeft + 16 } : edDeskRail ? { right: ctlInset ?? 68, top: focusOn ? 124 : 104 } : ctlRight && { right: ctlRight.right + 52, ...(ctlTop !== undefined && { top: ctlTop + 92 }) }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
     {!preview && show3d && twin.hasPrevCam && !twin.tour.active && (
       // native: pil padat melayang di atas peta, bukan tombol aksi form
       <button
         type="button"
         onClick={twin.returnCamera}
         style={{ left: padLeft + 12 }}
-        className={cn('nm-material nm-float-hover', FLOAT_PILL, 'absolute z-6 inline-flex h-9 cursor-pointer items-center gap-2 px-3 coarse:min-h-11 wide:bottom-3 text-caption font-title focus-visible:outline-2 focus-visible:outline-accent', editing ? 'phone:top-28' : 'phone:top-16')}
+        className={cn('nm-material nm-float-hover', FLOAT_PILL, 'absolute z-6 inline-flex h-9 cursor-pointer items-center gap-2 px-3 coarse:min-h-11 wide:bottom-3 text-caption font-emphasis focus-visible:outline-2 focus-visible:outline-interactive', editing ? 'phone:top-28' : 'phone:top-16')}
         title="Kembali ke sudut kamera sebelumnya"
       >
         <ArrowLeft aria-hidden="true" size={16} className="shrink-0" />
@@ -1477,10 +1465,10 @@ export default function MapView({
           className={cn('nm-material', FLOAT_PILL, 'absolute z-8 flex items-center gap-2 px-3 py-2 text-caption bottom-3 phone:bottom-4 left-1/2 phone:left-4 phone:right-17 -translate-x-1/2 phone:translate-x-0')}
           style={{ maxWidth: 'calc(100% - 1.5rem)' }}
         >
-          <span aria-hidden="true" className={cn('h-2.5 w-2.5 shrink-0 rounded-pill', stop.status === 'down' ? 'bg-error' : 'bg-warning')} />
-          <span className="shrink-0 text-muted tabular-nums text-micro">{twin.tour.index + 1}/{twin.tour.stops.length}</span>
-          <span className="min-w-0 flex-1 truncate font-title">{stop.name} <span className="font-body text-muted">· {stop.buildingName} · {stop.floorName}</span></span>
-          <div className="flex shrink-0 items-center gap-0.5">
+          <span aria-hidden="true" className={cn('h-2.5 w-2.5 shrink-0 rounded-pill', stop.status === 'down' ? 'bg-status-danger' : 'bg-status-warn')} />
+          <span className="shrink-0 text-fg-muted tabular-nums text-caption">{twin.tour.index + 1}/{twin.tour.stops.length}</span>
+          <span className="min-w-0 flex-1 truncate font-emphasis">{stop.name} <span className="font-body text-fg-muted">{stop.buildingName}, {stop.floorName}</span></span>
+          <div className="flex shrink-0 items-center gap-1">
             <IconButton label="Insiden sebelumnya" variant="ghost" size="sm" onClick={twin.tourPrev} icon={<ArrowLeft aria-hidden="true" size={16} />} />
             <IconButton label={twin.tour.paused ? 'Lanjutkan tur' : 'Jeda tur'} variant="ghost" size="sm" onClick={twin.tourTogglePause} icon={twin.tour.paused ? <Play aria-hidden="true" size={16} /> : <Pause aria-hidden="true" size={16} />} />
             <IconButton label="Insiden berikutnya" variant="ghost" size="sm" onClick={twin.tourNext} icon={<ArrowRight aria-hidden="true" size={16} />} />
@@ -1493,7 +1481,7 @@ export default function MapView({
       const fl = building.floors.find((f) => f.level === level)
       return (
         <div className={cn(EDIT_CHIP, 'pointer-events-none absolute z-2')} style={{ left: padLeft + 12, top: padLeft > 0 ? 12 : 56 }}>
-          Mengedit: {building.name}{fl ? ` · ${fl.name.trim()}` : ''}
+          Mengedit: {building.name}{fl ? `, ${fl.name.trim()}` : ''}
         </div>
       )
     })()}
@@ -1509,7 +1497,7 @@ export default function MapView({
       maxBounds={MAX_BOUNDS}
       maxZoom={22}
       maxPitch={75}
-      interactiveLayerIds={(editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : [...(show3d || overview ? [] : ['issues-hit']), 'pins-hit', 'devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices-hit', 'devices', 'links-hit'] : ['pins-hit', 'devices-hit', 'devices', 'riser-dot', 'bld-fill', 'bld-fill-near', ...(show3d ? ['bld-3d-mass', 'bld-3d-mass-sel'] : [])])).filter((id) => !editing || id === 'pins-hit' || pickableLayer(id, lay))}
+      interactiveLayerIds={(editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : [...(show3d || overview ? [] : ['issues-hit']), 'devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices-hit', 'devices', 'links-hit'] : ['devices-hit', 'devices', 'riser-dot', 'bld-fill', 'bld-fill-near', ...(show3d ? ['bld-3d-mass', 'bld-3d-mass-sel'] : [])])).filter((id) => !editing || pickableLayer(id, lay))}
       boxZoom={false}
       // Panah menggeser pilihan di editor (editorShortcuts); tanpa ini peta ikut menggeser kamera tiap tekan dan render ulang seluruh basemap
       keyboard={!(editing && selectedIds.length > 0)}
@@ -1540,7 +1528,7 @@ export default function MapView({
       }}
       onDblClick={onDblClick}
       doubleClickZoom={!(drawing && (poly || tool === 'stair'))}
-      cursor={planMove ? 'move' : drawing || placing || linking || (!editing && pinPlacing) || (editing && (tool === 'door' || tool === 'pin')) || (show3d && twin.rulerActive) ? 'crosshair' : (!show3d && editing && tool === 'select' && hover) || (show3d && editing && tool === 'select' && hover3dDev) ? 'grab' : (!show3d && editing && tool === 'select' && hoverPtr) || (show3d && hover3d) ? 'pointer' : undefined}
+      cursor={planMove ? 'move' : drawing || placing || linking || (editing && tool === 'door') || (show3d && twin.rulerActive) ? 'crosshair' : (!show3d && editing && tool === 'select' && hover) || (show3d && editing && tool === 'select' && hover3dDev) ? 'grab' : (!show3d && editing && tool === 'select' && hoverPtr) || (show3d && hover3d) ? 'pointer' : undefined}
       style={{ width: '100%', height: '100%' }}
     >
       {focusData && (
@@ -1664,7 +1652,6 @@ export default function MapView({
       {!show3d && <OnionLayer />}
       <ApPlannerLayer buildingId={building.id} level={level} visible={!overview && !show3d} />
       {!show3d && <LinkLayer />}
-      <PinsLayer pins={pins} buildings={buildings} show3d={show3d} showLabels={showLabels} pal={pal} onFloor={onFloor} />
       {(editing || followId !== null) && <Collaborators />}
       <Marquee />
 
@@ -1694,14 +1681,14 @@ export default function MapView({
         <Layer id="devices-sel" type="circle" layout={{ visibility: show3d ? 'none' : 'visible' }} filter={ids(editing ? selectedIds : selectedId ? [selectedId] : [])} paint={{ 'circle-radius': ['case', ['==', ['get', 'status'], 'down'], 14, ['==', ['get', 'status'], 'warn'], 13, 12], 'circle-opacity': 0, 'circle-stroke-width': 3, 'circle-stroke-color': pal.sig.select }} />
         <Layer id="devices" type="symbol" minzoom={FLOOR_ZOOM}
           layout={{
-            'icon-image': ['concat', 'dev-', ['match', ['get', 'type'], ['router', 'switch', 'ap', 'server'], ['get', 'type'], 'other'], ['case', ['in', ['get', 'id'], ['literal', maint]], '', ['match', ['get', 'status'], 'none', '-hollow', 'warn', '-notch', '']]],
+            'icon-image': ['concat', 'dev-', ['match', ['get', 'type'], ['router', 'switch', 'ap', 'server'], ['get', 'type'], 'other'], ['match', ['get', 'status'], 'none', '-hollow', 'warn', '-notch', '']],
             'icon-size': ['*', ['case', ['==', ['get', 'status'], 'down'], 0.804, ['==', ['get', 'status'], 'warn'], 0.714, 0.625], ['case', ['==', ['get', 'type'], 'ap'], 1.15, 1]],
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
             visibility: show3d ? 'none' : 'visible',
           }}
           paint={{
-            'icon-color': ['coalesce', ['get', 'color'], ['case', ['in', ['get', 'id'], ['literal', maint]], pal.sig.maint, ['match', ['get', 'status'], 'down', pal.sig.down, 'warn', pal.sig.warn, 'none', pal.sig.unknown, pal.sig.normal]]],
+            'icon-color': ['coalesce', ['get', 'color'], ['match', ['get', 'status'], 'down', pal.sig.down, 'warn', pal.sig.warn, 'none', pal.sig.unknown, pal.sig.normal]],
             'icon-halo-color': pal.room.halo,
             'icon-halo-width': 1.5,
           }} />
@@ -1723,12 +1710,6 @@ export default function MapView({
         />
       )}
 
-      {!show3d && nearZoom && shownDevices.features.filter((f) => maint.includes(f.properties.id)).map((f) => (
-        <Marker key={`maint-${f.properties.id}`} longitude={f.geometry.coordinates[0]} latitude={f.geometry.coordinates[1]} anchor="bottom-left" offset={[4, -4]} style={{ pointerEvents: 'none' }}>
-          <span title={`${f.properties.name}: pemeliharaan`} className="flex h-5 w-5 items-center justify-center rounded-pill bg-ink text-on-ink ring-2 ring-bg shadow-float"><Wrench aria-hidden="true" size={12} className="shrink-0" /><span className="sr-only">{f.properties.name} dalam pemeliharaan</span></span>
-        </Marker>
-      ))}
-
       {editing && !overview && (
         // Gedung yang sedang diedit: gedung lain diredupkan, gedung aktif diberi bingkai tebal + label nama & lantai
         <Source id="edit-focus" type="geojson" data={buildingsData}>
@@ -1742,7 +1723,7 @@ export default function MapView({
         return (
           <Marker longitude={(ob.minX + ob.maxX) / 2} latitude={ob.maxY} anchor="bottom" offset={[0, -8]} style={{ pointerEvents: 'none' }}>
             <div className={EDIT_CHIP}>
-              Mengedit: {building.name}{fl ? ` · ${fl.name.trim()}` : ''}
+              Mengedit: {building.name}{fl ? `, ${fl.name.trim()}` : ''}
             </div>
           </Marker>
         )
@@ -1757,21 +1738,21 @@ export default function MapView({
             <button type="button" aria-label="Tutup" title="Tutup" className={POP_CLOSE} onClick={() => select(null)}><X aria-hidden="true" size={16} className="shrink-0" /></button>
             <div className="mb-1 pr-6 coarse:pr-8 flex items-center gap-2">
               <DeviceIcon type={selected.properties.type} />
-              <b className="truncate min-w-0 text-caption font-title text-fg">{selected.properties.name}</b>
+              <b className="truncate min-w-0 text-caption font-emphasis text-fg">{selected.properties.name}</b>
             </div>
-            <div className="flex flex-wrap items-center gap-x-2 text-micro" style={{ rowGap: 2 }}>
-              <span className={cn(st === 'up' && 'font-title text-success', !(st === 'up') && st === 'warn' && 'font-title text-warning', !(st === 'up') && !(st === 'warn') && st === 'down' && 'font-title text-error', !(st === 'up') && !(st === 'warn') && !(st === 'down') && 'text-muted')}>{st === 'up' ? STATUS_LABEL.up : st === 'warn' ? STATUS_LABEL.warning : st === 'down' ? STATUS_LABEL.down : STATUS_LABEL.unknown}</span>
-              {selected.properties.sim ? <span className="text-muted">(sim)</span> : null}
-              {selected.properties.ip && <span className="text-muted tabular-nums slashed-zero">{selected.properties.ip}</span>}
+            <div className="flex flex-wrap items-center gap-x-2 text-caption" style={{ rowGap: 2 }}>
+              <span className={cn(st === 'up' && 'font-emphasis text-status-ok', !(st === 'up') && st === 'warn' && 'font-emphasis text-status-warn', !(st === 'up') && !(st === 'warn') && st === 'down' && 'font-emphasis text-status-danger', !(st === 'up') && !(st === 'warn') && !(st === 'down') && 'text-fg-muted')}>{st === 'up' ? STATUS_LABEL.up : st === 'warn' ? STATUS_LABEL.warning : st === 'down' ? STATUS_LABEL.down : STATUS_LABEL.unknown}</span>
+              {selected.properties.sim ? <span className="text-fg-muted">(sim)</span> : null}
+              {selected.properties.ip && <span className="text-fg-muted tabular-nums slashed-zero">{selected.properties.ip}</span>}
             </div>
             {onOpenDetail && detailCta !== 'none' && (
               // native: tautan-tombol kecil di dalam popup peta (MapLibre), responsif lewat gaya tampilan
-              <button type="button" className={cn('mt-1 cursor-pointer items-center gap-1 text-accent p-0 border-0 bg-transparent text-start coarse:min-h-11 hover:underline text-micro font-title', ctaDisplay)} onClick={onOpenDetail}>
+              <button type="button" className={cn('mt-1 cursor-pointer items-center gap-1 text-interactive p-0 border-0 bg-transparent text-start coarse:min-h-11 hover:underline text-caption font-emphasis', ctaDisplay)} onClick={onOpenDetail}>
                 Lihat detail <ChevronRight aria-hidden size={16} className="shrink-0" />
               </button>
             )}
             {onDeviceDetail && (
-              <a href={`/perangkat/${encodeURIComponent(selected.properties.id)}`} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onDeviceDetail(selected.properties.id) }} className="mt-1 cursor-pointer items-center gap-1 text-accent p-0 border-0 bg-transparent text-start coarse:min-h-11 hover:underline text-micro font-title flex">
+              <a href={`/perangkat/${encodeURIComponent(selected.properties.id)}`} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onDeviceDetail(selected.properties.id) }} className="mt-1 cursor-pointer items-center gap-1 text-interactive p-0 border-0 bg-transparent text-start coarse:min-h-11 hover:underline text-caption font-emphasis flex">
                 Buka halaman perangkat <ChevronRight aria-hidden size={16} className="shrink-0" />
               </a>
             )}
@@ -1782,10 +1763,10 @@ export default function MapView({
         <Popup longitude={cablePopup.lng} latitude={cablePopup.lat} onClose={() => setCablePopup(null)} closeOnClick={false} closeButton={false} focusAfterOpen={false} maxWidth="230px" className="nm-popup">
           <button type="button" aria-label="Tutup" title="Tutup" className={POP_CLOSE} onClick={() => setCablePopup(null)}><X aria-hidden="true" size={16} className="shrink-0" /></button>
           <div className="mb-1 pr-6 coarse:pr-8">
-            <b className="truncate block text-caption font-title text-fg">{cablePopup.label}</b>
+            <b className="truncate block text-caption font-emphasis text-fg">{cablePopup.label}</b>
           </div>
-          <div className="text-micro">
-            <span className={cn(cablePopup.down && 'font-title text-error', !cablePopup.down && cablePopup.warn && 'font-title text-warning', !cablePopup.down && !cablePopup.warn && 'font-title text-success')}>{cablePopup.down ? STATUS_LABEL.down : cablePopup.warn ? STATUS_LABEL.warning : STATUS_LABEL.up}</span>
+          <div className="text-caption">
+            <span className={cn(cablePopup.down && 'font-emphasis text-status-danger', !cablePopup.down && cablePopup.warn && 'font-emphasis text-status-warn', !cablePopup.down && !cablePopup.warn && 'font-emphasis text-status-ok')}>{cablePopup.down ? STATUS_LABEL.down : cablePopup.warn ? STATUS_LABEL.warning : STATUS_LABEL.up}</span>
           </div>
         </Popup>
       )}
@@ -1808,17 +1789,18 @@ export default function MapView({
 
 // Tombol bulat kontrol peta (kamera, 3D): 40 px, 44 px di layar sentuh; permukaan dari FLOAT/FLOAT_PILL
 // Sel tumpukan kontrol peta mode lihat (44x36, garis rambut antar sel)
-const STACK_BTN = 'grid place-items-center p-0 border-0 cursor-pointer text-fg bg-transparent transition-colors duration-fast ease-out hover:bg-background-muted focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-3'
+const STACK_BTN_BASE = 'grid place-items-center p-0 border-0 cursor-pointer transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-interactive focus-visible:-outline-offset-3'
+const STACK_BTN = cn(STACK_BTN_BASE, 'text-fg bg-transparent hover:bg-surface-subtle active:bg-surface-active')
 
 // Legenda peta (kiri bawah, hi-fi): status Normal/Peringatan/Mati, pemisah, jenis kabel. Warna dari palet peta yang sama dengan lapisan.
 function MapLegend({ pal, links }: { pal: typeof MAP.light; links: boolean }) {
   return (
-    <div role="group" aria-label="Legenda peta" className="flex h-8 items-center gap-3 rounded-pill border border-hairline bg-surface px-3 text-caption text-fg">
+    <div role="group" aria-label="Legenda peta" className="flex h-8 items-center gap-3 rounded-pill border border-line bg-surface px-3 text-caption text-fg">
       <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-full" style={{ background: pal.sig.normal }} />Normal</span>
       <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-full" style={{ background: pal.sig.warn }} />Peringatan</span>
       <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-full" style={{ background: pal.sig.down }} />Mati</span>
       {links && <>
-        <span aria-hidden="true" className="h-4 w-px bg-border" />
+        <span aria-hidden="true" className="h-4 w-px bg-line" />
         <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-0.5 w-4 rounded-full" style={{ background: pal.link.fiber }} />Fiber</span>
         <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-px w-4" style={{ background: pal.link.utp }} />UTP</span>
       </>}
@@ -1840,7 +1822,7 @@ function MapScale({ mapRef }: { mapRef: RefObject<MapRef | null> }) {
     if (!m) return
     const upd = () => {
       const { ratio, meters } = mapScale(m.getZoom(), m.getCenter().lat)
-      const t = `Skala 1 : ${ratio.toLocaleString('id-ID')} · ${meters >= 1000 ? `${(meters / 1000).toLocaleString('id-ID')} km` : `${meters.toLocaleString('id-ID')} m`}`
+      const t = `Skala 1 : ${ratio.toLocaleString('id-ID')}, ${meters >= 1000 ? `${(meters / 1000).toLocaleString('id-ID')} km` : `${meters.toLocaleString('id-ID')} m`}`
       setTxt((p) => (p === t ? p : t))
     }
     upd()
@@ -1848,9 +1830,9 @@ function MapScale({ mapRef }: { mapRef: RefObject<MapRef | null> }) {
     return () => { m.off('move', upd) }
   }, [mapRef])
   if (!txt) return null
-  return <div className="flex h-8 items-center rounded-pill border border-hairline bg-surface px-3 text-caption text-muted tabular-nums slashed-zero">{txt}</div>
+  return <div className="flex h-8 items-center rounded-pill border border-line bg-surface px-3 text-caption text-fg-muted tabular-nums slashed-zero">{txt}</div>
 }
 
-const CTL_BTN = 'grid place-items-center p-0 cursor-pointer w-10 h-10 coarse:w-11 coarse:h-11 transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-3'
-const EDIT_CHIP = 'rounded-pill bg-accent-fill px-3 py-1 whitespace-nowrap text-on-fill text-caption font-title ring-2 ring-bg shadow-float'
-const POP_CLOSE = 'absolute top-0 right-0 grid place-items-center p-0 border-0 cursor-pointer w-7 h-7 coarse:w-11 coarse:h-11 rounded-pill text-muted hover:text-fg bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent'
+const CTL_BTN = 'grid place-items-center p-0 cursor-pointer w-10 h-10 coarse:w-11 coarse:h-11 transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-interactive focus-visible:-outline-offset-3'
+const EDIT_CHIP = 'rounded-pill bg-action px-3 py-1 whitespace-nowrap text-on-action text-caption font-emphasis ring-2 ring-canvas shadow-popover'
+const POP_CLOSE = 'absolute top-0 right-0 grid place-items-center p-0 border-0 cursor-pointer w-7 h-7 coarse:w-11 coarse:h-11 rounded-pill text-fg-muted hover:text-fg bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive'

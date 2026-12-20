@@ -35,8 +35,8 @@ export function SideLengths({ id, pts, locked }: { id: string; pts: Pt[]; locked
           <NumScrub label="" ariaLabel={`Sisi ${i + 1} (m)`} value={distM(p, pts[(i + 1) % pts.length])} digits={2} step={0.1} min={0.1} unit="m" disabled={locked} onCommit={(v) => commit(i, v)} />
         </PropRow>
       ))}
-      {msg && <p className="text-caption font-title text-error" role="alert">{msg}</p>}
-      <p className="text-caption leading-relaxed text-muted">Titik ujung sisi digeser searah sisinya; titik lain tetap.</p>
+      {msg && <p className="text-caption font-emphasis text-status-danger" role="alert">{msg}</p>}
+      <p className="text-caption leading-relaxed text-fg-muted">Titik ujung sisi digeser searah sisinya; titik lain tetap.</p>
     </Fold>
   )
 }

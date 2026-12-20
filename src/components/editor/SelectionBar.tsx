@@ -34,26 +34,26 @@ export default function SelectionBar() {
 
   return (
     <div className="pointer-events-auto w-full">
-      <div role="region" aria-label="Pilihan" className="enter flex flex-col gap-1 rounded-card border border-border bg-surface p-2 text-caption text-fg shadow-2">
+      <div role="region" aria-label="Pilihan" className="enter flex flex-col gap-1 rounded-card border border-line bg-surface p-2 text-caption text-fg shadow-popover">
         <div className="flex flex-wrap items-center gap-1">
-          <span className="min-w-0 flex-1 px-1"><span className="inline-flex h-6 min-w-6 items-center justify-center rounded-pill bg-ink px-2 text-on-ink tabular-nums slashed-zero font-title text-caption" title={`${ids.length} terpilih`}>{ids.length}<span className="sr-only"> terpilih</span></span></span>
+          <span className="min-w-0 flex-1 px-1"><span className="inline-flex h-6 min-w-6 items-center justify-center rounded-pill bg-action px-2 text-on-action tabular-nums slashed-zero font-emphasis text-caption" title={`${ids.length} terpilih`}>{ids.length}<span className="sr-only"> terpilih</span></span></span>
           {quick.map(({ id, label, icon: Ic, danger, act }) => (
-            <button key={id} type="button" aria-label={label} title={label} disabled={!act?.enabled()} onClick={() => act?.run()} className={cn('grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 enabled:hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', danger ? 'text-error' : 'text-fg')}>
+            <button key={id} type="button" aria-label={label} title={label} disabled={!act?.enabled()} onClick={() => act?.run()} className={cn('grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 enabled:hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive', danger ? 'text-status-danger' : 'text-fg')}>
               <Ic aria-hidden="true" className="w-5 h-5" />
             </button>
           ))}
-          <button type="button" aria-label="Pilih banyak" aria-pressed={multiTap} title="Ketuk objek untuk menambah atau mengurangi pilihan" onClick={() => useEditor.getState().setMultiTap(!multiTap)} className={cn('grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', multiTap ? 'bg-nav-ind text-fg' : 'enabled:hover:bg-surface-2 text-fg')}>
+          <button type="button" aria-label="Pilih banyak" aria-pressed={multiTap} title="Ketuk objek untuk menambah atau mengurangi pilihan" onClick={() => useEditor.getState().setMultiTap(!multiTap)} className={cn('grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive', multiTap ? 'bg-surface-active text-fg' : 'enabled:hover:bg-surface-subtle text-fg')}>
             <ListChecks aria-hidden="true" className="w-5 h-5" />
           </button>
-          <button type="button" aria-label="Aksi lain" aria-expanded={more} title="Aksi lain" onClick={() => setMore((m) => !m)} className={cn('grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', more ? 'bg-nav-ind text-fg' : 'enabled:hover:bg-surface-2 text-fg')}>
+          <button type="button" aria-label="Aksi lain" aria-expanded={more} title="Aksi lain" onClick={() => setMore((m) => !m)} className={cn('grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive', more ? 'bg-surface-active text-fg' : 'enabled:hover:bg-surface-subtle text-fg')}>
             <MoreHorizontal aria-hidden="true" className="w-5 h-5" />
           </button>
-          <button type="button" aria-label="Lepas pilihan" title="Lepas pilihan" onClick={() => useEditor.getState().select([])} className="grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 enabled:hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent text-fg">
+          <button type="button" aria-label="Lepas pilihan" title="Lepas pilihan" onClick={() => useEditor.getState().select([])} className="grid w-11 h-11 flex-none place-items-center rounded-pill cursor-pointer transition-colors duration-fast ease-out disabled:cursor-default disabled:opacity-40 enabled:hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive text-fg">
             <X aria-hidden="true" className="w-5 h-5" />
           </button>
         </div>
         {more && (
-          <div className="overflow-y-auto overscroll-contain border-t border-border pt-1" style={{ maxHeight: 'min(36dvh, 18rem)' }}>
+          <div className="overflow-y-auto overscroll-contain border-t border-line pt-1" style={{ maxHeight: 'min(36dvh, 18rem)' }}>
             {rest.map((a) => (
               <ActionRow key={a.id} icon={a.icon} label={a.label} danger={a.danger} onClick={() => { setMore(false); a.run() }} />
             ))}

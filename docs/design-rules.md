@@ -1,78 +1,55 @@
 # Aturan desain Campus NetMap
 
-Satu halaman aturan untuk tiap kontrol, menu, dan tampilan. Kalau ragu, ikuti aturan ini, bukan kebiasaan file di sebelahnya.
-Token (warna, radius, tipe, jarak) hanya ada di `@theme` `app/globals.css` ([design-tokens.md](design-tokens.md), [tailwind-tokens.md](tailwind-tokens.md), [ui-radius.md](ui-radius.md)). Gaya ditulis dengan kelas Tailwind v4; kontrol memakai primitif `src/ui/`. Galeri semua primitif di terang dan gelap: `/dev/ui` (hanya dev, atau build produksi dengan `NETMAP_DEV_PAGES=1`).
-Aturan yang bisa dicek mesin dijaga oleh `tests/tailwind/rules.ts` (dijalankan `tests/tailwind/designSystem.test.ts`; `tests/tailwind/meta.test.ts` memastikan tiap aturan menangkap contoh pelanggarannya).
+Satu halaman aturan untuk tiap kontrol, menu, dan tampilan. Token (warna, radius, tipe, elevasi, jarak) hanya ada di `@theme static` `app/globals.css` ([design-tokens.md](design-tokens.md)). Gaya ditulis dengan kelas Tailwind v4; kontrol memakai primitif `src/ui/`.
+Aturan yang bisa dicek mesin dijaga oleh `tests/tailwind/rules.ts` (`tests/tailwind/designSystem.test.ts` dan `tests/tailwind/meta.test.ts`).
 
 ## 1. Ukuran kontrol: tiga tingkat, ditentukan oleh tempatnya
 
 | Tingkat | `size` | Tinggi | Padding sisi (sisi ikon) | Teks | Dipakai di |
 |---|---|---|---|---|---|
-| Panel | `sm` | 32 px (44 px di layar sentuh) | 12 (8) | 13/20 | Di dalam kartu, panel samping, kepala daftar, baris daftar/tabel, kepala panel detail, properti editor, popover, menu |
-| Halaman | `md` | 40 px (44 px di layar sentuh) | 16 (12) | 14/20 | Topbar, aksi kepala halaman, bilah alat di atas isi, isian formulir halaman dan dialog, kaki dialog, keadaan kosong/galat halaman |
-| Utama | `lg` | 48 px (juga di layar sentuh) | 20 (16) | 14/20 | Form login, satu aksi utama penuh lebar di ponsel, aksi utama kartu detail |
+| Panel | `sm` | 32 px (44 px di layar sentuh) | 12 (8) | `text-caption` (12/16) | Di dalam kartu, panel samping, kepala daftar, baris daftar/tabel, properti editor, popover, menu |
+| Halaman | `md` | 40 px (44 px di layar sentuh) | 16 (12) | `text-body` (14/20) | Topbar, aksi kepala halaman, bilah alat, isian formulir halaman dan dialog, kaki dialog, keadaan kosong/galat |
+| Utama | `lg` | 48 px (juga di layar sentuh) | 20 (16) | `text-body` (14/20) | Form login, satu aksi utama penuh lebar di ponsel, aksi utama kartu detail |
 
-- Satu baris = satu tingkat. Tombol, segmen, selector, dan isian yang berdampingan memakai `size` yang sama.
-- `size` selalu ditulis eksplisit pada `Button`, `IconButton`, `ToggleButton`, `SegmentedControl`, `Selector`, `TextInput` (dijaga aturan 6). Bawaan komponen tidak dipakai, supaya ukuran tidak berubah diam-diam.
-- Tombol ikon: kotak = tinggi (32/40/48), ikon 16 di `sm`, 20 di `md`/`lg`. Penanda (`indicator`): titik 8 atau angka 16 dengan cincin 2 px warna latar.
-- Kecil tetap: checkbox dan radio 16, toggle `sm` 28x16 (kenop 12) / `md` 32x20 (kenop 16), segmen = tinggi wadah - 8 (wadah abu padding 4), badge `sm` 16 / `md` 20, titik status 8, kbd 20, tooltip 28 (lebar maks 240).
-- Kontrol peta (kapsul mengambang di atas peta, bilah alat twin termasuk segmen Peta/Topologi) adalah keluarga sendiri: 36 px, kapsul, material peta.
-- Layar sentuh (`pointer: coarse`): kontrol `sm` dan `md`, tab, dan segmen 44 px, `lg` 48, tanpa penyesuaian per halaman. Primitif memakai `HEIGHT` di `src/ui/control.ts`; kontrol lain bertinggi tetap di bawah 44 px wajib punya `coarse:h-11` (aturan 10).
+- `size` selalu ditulis eksplisit pada `Button`, `IconButton`, `ToggleButton`, `SegmentedControl`, `Selector`, `TextInput` (aturan 6).
+- Layar sentuh (`pointer: coarse`): kontrol `sm` dan `md`, tab, dan segmen 44 px, `lg` 48 px (aturan 10).
 
-## 2. Varian tombol: satu arti per varian
+## 2. Varian tombol dan keadaan interaksi
 
-| Varian | Arti | Bentuk (token B) | Batas |
+| Varian | Arti | Bentuk | Batas |
 |---|---|---|---|
-| `primary` | Aksi utama tampilan (Simpan, Tambah pengguna) | Isian tinta `bg-ink text-on-ink`, hover 90%, tekan 75% | Paling banyak satu per tampilan atau dialog |
-| `secondary` | Semua aksi lain yang berteks | Garis `border-border-emphasized` di `bg-surface`, hover muted, tekan nav-ind | Bawaan untuk tombol berteks |
-| `ghost` | Tombol ikon di bilah alat, aksi teks tersier (Lihat semua, Batal di samping primer, tutup) | Tanpa isian, hover muted, tekan nav-ind | Jangan untuk aksi penting |
-| `destructive` | Konfirmasi akhir yang menghapus atau mencabut | Isian merah `bg-error text-on-error`, cincin fokus merah | Hanya di langkah konfirmasi, bukan tombol pemicu pertama |
+| `primary` | Aksi utama tampilan | `bg-action text-on-action`, hover `bg-action-hover`, tekan `bg-action/75` | Paling banyak satu per tampilan atau dialog |
+| `secondary` | Semua aksi lain yang berteks | `border-line-strong bg-surface text-fg`, hover `bg-surface-subtle`, tekan `bg-surface-active` | Bawaan untuk tombol berteks |
+| `ghost` | Tombol ikon di bilah alat, aksi teks tersier | Transparan, hover `bg-surface-subtle`, tekan `bg-surface-active` | Jangan untuk aksi penting |
+| `destructive` | Konfirmasi akhir yang menghapus atau mencabut | `bg-status-danger text-on-danger`, fokus merah | Hanya di langkah konfirmasi |
 
-- `variant` selalu ditulis eksplisit pada `Button` (aturan 6).
-- Nonaktif: isian muted + teks disabled (ghost tanpa isian). Checkbox, radio, toggle, segmen, chip nonaktif: pudar 40%.
-- Memuat: dengan ikon depan, pemuat menggantikan ikon; tanpa ikon, pemuat di tengah dan lebar tombol tetap.
-- Semua tombol kapsul (tema). Lebar mengikuti isi. Penuh lebar hanya untuk: aksi utama di ponsel, dan satu-satunya aksi di kaki panel.
-- Ponsel: paling banyak dua tombol sama lebar per baris; aksi ketiga pindah ke kepala sebagai `ghost`, tidak menggantung sendiri.
-- Ikon di tombol berteks: di kiri label, ukuran bawaan komponen. Tombol ikon saja (`IconButton`) wajib `label` (aksesibilitas) dan tooltip. Tombol ikon: ghost, `secondary` (garis), atau `primary` (tinta).
+- Setiap kontrol interaktif wajib merancang seluruh keadaannya: default, hover, active/tekan, focus-visible, selected/checked, disabled, loading, empty, dan error.
 
-## 3. Pemberitahuan
+## 3. Warna: netral lebih dulu, tanpa ungu, dinamai sesuai fungsi
 
-- Semua pesan inline (peringatan, galat, info, sukses) memakai `Notice` dari `src/ui/` dengan `status` eksplisit.
-- Bentuk: isi netral (`bg-fill-tertiary`) + garis rambut, radius ubin 12. Hanya ikon yang berwarna status. Judul tebal, deskripsi abu.
-- Aksi: tombol `secondary size="sm"` di kanan. Saat sempit turun di bawah teks, sejajar tepi teks.
-- Toast (`useToast` dari `src/ui/`) untuk hasil aksi sesaat, Notice untuk keadaan yang bertahan.
+- Semua token dinamai menurut perannya (`canvas`, `surface`, `surface-subtle`, `surface-hover`, `surface-active`, `fg`, `fg-muted`, `fg-subtle`, `line`, `line-strong`, `action`, `interactive`, `focus-ring`, `status-ok/warn/danger`, `series-primary/secondary/...`).
+- Palet UI netral murni (tanpa ungu/indigo/periwinkle, dijaga aturan 19). Warna status (hijau/kuning/merah) hanya untuk titik status, ikon status, angka hitungan, dan garis data.
+- Tanpa skala warna bawaan Tailwind dan tanpa literal hex/rgb/hsl/oklch di komponen (aturan 2 & 3).
 
-## 4. Warna
+## 4. Tipografi: satu typeface, tiga ukuran, tanpa serif, tanpa bold
 
-- Aksen biru hanya untuk: tombol primer, keadaan terpilih (tab, item nav, baris), tautan, cincin fokus.
-- Warna status (merah/kuning/hijau) hanya untuk titik status, ikon status, angka hitungan, dan garis data. Tidak untuk latar pita atau kartu.
-- Permukaan: chrome (bilah atas, sidebar) = `bg-bar`; halaman = `bg-bg`; kartu = `bg-surface`; halaman terbelah = `bg-split` (terang: putih seperti Mail; gelap: hitam halaman, sama dengan dasbor). Pemisah = garis rambut, bukan beda warna.
-- Garis: satu warna (`border-hairline`, sama dengan `--rule-color` pada utilitas `rule-t/b/l/r`) dan satu tebal (1 px) untuk bilah, sidebar, daftar, dan kartu.
-- Utilitas warna hanya memakai warna tema; skala bawaan Tailwind (`bg-red-500`, `text-white`) dilarang (aturan 3).
-- Tanpa hex/rgb/hsl/oklch di komponen (aturan 2). Hex hanya di `app/globals.css`, `src/mapPalette.ts` (warna peta untuk MapLibre dan PDF), `themeColor` di `app/layout.tsx`, dan halaman login server `server/auth.ts` (berdiri sendiri, tanpa bundel).
+- Satu typeface di seluruh produk: **Inter Variable** (`--font-sans`). Tanpa monospace sekunder dan tanpa font serif (aturan 4 & 18). Angka sejajar memakai `tabular-nums slashed-zero`.
+- Tepat tiga ukuran teks: `text-caption` (12/16), `text-body` (14/20), `text-heading` (24/32) (aturan 4 & 14).
+- Tanpa bobot bold (`>= 600`): hanya `font-body` (400) dan `font-emphasis` (500) (aturan 4, 14 & 18).
+- Tanpa teks eyebrow di atas judul dan tanpa label seksi dekoratif di sidebar atau panel.
+- Titik tengah (`·`, `•`, `meta-sep`) dan simbol panah teks (`→`, `←`, `↑`, `↓`, `↔`, `▶`, `summary-arrow`) dilarang (aturan 16 & 17). Gunakan koma/jarak untuk pemisah dan ikon dari `src/icons.ts` untuk penunjuk arah.
 
-## 5. Tipe
+## 5. Ikon: satu set tunggal
 
-- Ukuran hanya dari skala tema (`text-micro`, `text-caption`, `text-body`, `text-secondary`, `text-body-lg`, `text-title`, `text-detail`, `text-page`, `text-value`) atau `var(--text-*)`, tanpa angka lepas (aturan 4 dan 13; kecuali dokumen PDF di `report.ts`). `text-xs/sm/lg` tidak ada.
-- Ketebalan hanya `font-body`, `font-title`, `font-figure` (atau `var(--font-weight-*)`). Angka yang berbaris memakai `tabular-nums`.
-- Judul halaman = `PageHeader`. Satu h1 per halaman (aturan 9). Subjudul tidak pernah dipotong elipsis.
-- Status di bilah atas (alarm kritis) dan chip hitungan: isi netral, hanya titik dan angka berwarna status.
+- Seluruh ikon UI berasal dari satu set tunggal (**Tabler Icons**, `@tabler/icons-react`) lewat `src/icons.ts`. `lucide-react` dilarang (aturan 18).
 
-## 6. Jarak dan tata letak
+## 6. Jarak, kesejajaran, dan tanpa pergeseran tata letak (CLS)
 
-- Kelipatan 4 px (`--spacing: 4px`, aturan 5). Jarak umum: `1`, `2`, `3`, `4`, `6`, `8` (4, 8, 12, 16, 24, 32 px). Nilai arbitrer (`p-[13px]`) dilarang (aturan 1). 1-2 px hanya koreksi optik, dan hanya kelas yang terdaftar di `OPTICAL_ALLOW` (`tests/tailwind/rules.ts`).
-- Talang isi = `--split-x` (`px-split`; 16 ponsel, 32 desktop). Judul bilah atas, h1, kepala daftar, dan isi baris mulai di talang yang sama.
-- Kepala halaman: judul dan deskripsi kiri, aksi kanan, sejajar baris judul. Di ponsel aksi utama turun di bawah, penuh lebar.
-- Ritme vertikal: judul ke subjudul 0; kepala halaman ke isi 24 px desktop, 16 px ponsel; di pita halaman terbelah 16 px.
-- Isi pane detail rata kiri di talang (`--split-x`), lebar maksimal 960, tidak di tengah.
-- Ubin KPI di semua halaman lewat `KpiTiles` (kartu putih/abu gelap + garis rambut), tidak ada gaya ubin kedua.
-- Pemisah baris daftar mulai di tepi teks judul baris (`SplitOption lead` = lebar ikon/titik/avatar + jarak); baris terakhir tanpa garis.
+- Kelipatan 4 px (`--spacing: 4px`, aturan 5). Nilai arbitrer dilarang (aturan 1).
+- Tanpa pergeseran tata letak: `scrollbar-gutter: stable` (`scroll-stable`), tinggi skeleton menyamai konten final, lebar tab/tombol dinamis ditahan dengan lapisan kembar tak terlihat, dan ikon urut tabel tetap mempertahankan slotnya.
 
-## 7. Bentuk
+## 7. Bentuk dan mode gelap
 
-- Kontrol interaktif = kapsul (`rounded-pill`). Kartu 18 (`rounded-card`), ubin/popover/menu 12 (`rounded-tile`), baris/isian 10 (`rounded-ctl`) ([ui-radius.md](ui-radius.md)). Radius bawaan Tailwind (`rounded-md/lg/xl`) dilarang (aturan 8).
-- Fokus: cincin aksen 2 px hanya untuk papan ketik (`:focus-visible`); klik pointer tidak meninggalkan cincin.
-
-## 8. Efek dan mode gelap
-
-- Tanpa kelas "slop": `backdrop-*`, `blur`, `transition-all`, bayangan bawaan, gradien (aturan 12). Mode gelap hanya lewat `light-dark()` dan varian `dark:` dari `app/globals.css` (aturan 11).
+- Radius semantik: `rounded-badge` (4), `rounded-inset` (8), `rounded-control` (12), `rounded-panel` (12), `rounded-card` (16), `rounded-pill` (980) (aturan 8).
+- Elevasi semantik: `shadow-none`, `shadow-popover`, `shadow-modal`, `shadow-focus`.
+- Tanpa kelas slop (`backdrop-*`, `blur`, `transition-all`, gradien, bayangan bernomor/bawaan; aturan 12). Mode gelap hanya lewat `light-dark()` dan varian `dark:` dari `app/globals.css` (aturan 11).

@@ -75,8 +75,8 @@ describe('CheckTab dan store useIssues', () => {
 
     render(<CheckTab ctx={ctx} />)
     expect(screen.getByRole('heading', { name: 'Periksa denah' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Semua lantai · 2' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Lantai ini · 1' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Semua lantai, 2' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Lantai ini, 1' })).toBeTruthy()
     // Satu grup per jenis, err lebih dulu; isi grup tersembunyi sampai dibuka
     const heads = screen.getAllByRole('button', { expanded: false })
     expect(heads.map((b) => b.textContent)).toEqual([

@@ -36,7 +36,6 @@ export type PickTarget =
   | { kind: 'cable'; id: string; level: number | null; building: string | null }
   | { kind: 'door'; id: string; level: number | null; building: string | null }
   | { kind: 'room'; id: string; level: number | null; building: string | null }
-  | { kind: 'pin'; id: string; level: number | null; building: string | null }
   | { kind: 'riser'; id: string | null; level: number | null; building: string | null }
   | { kind: 'floor'; id: null; level: number; building: string; floorKind: 'slab' | 'stair' | 'ghost'; at: Pt }
   | { kind: 'mass'; id: string; level: number | null; building: string }
@@ -145,19 +144,6 @@ function resolveClick(input: PickInput): PickTarget {
   if (show3d && !hasDev && !editing) {
     const cid = cable(twinFloorLevel(twin))
     if (cid) return { kind: 'cable', id: cid, level: null, building: null }
-  }
-
-  const pinHit = feats.find((x) => x.layer.id === 'pins-hit')
-  if (pinHit && !sim && (!editing || tool === 'select')) {
-    const pid = str(pinHit.properties, 'id')
-    if (pid) {
-      return {
-        kind: 'pin',
-        id: pid,
-        level: num(pinHit.properties, 'level') ?? null,
-        building: str(pinHit.properties, 'building') ?? null,
-      }
-    }
   }
 
   const f = feats.find((x) => x.layer.id === 'doors-hit')

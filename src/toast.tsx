@@ -73,7 +73,7 @@ function toLayer(t: ToastItem, hide: (id: number) => void, phone: boolean): Laye
   const buttons = actions?.map((a) => <Button key={a.label} label={a.label} variant="ghost" size={phone ? 'md' : 'sm'} onClick={() => { a.onClick(); hide(t.id) }} />)
   return {
     // Dua tombol atau lebih diletakkan di bawah teks; teks membungkus, tidak dipotong
-    body: buttons && buttons.length > 1 ? <span className="flex max-w-full min-w-0 flex-col items-start gap-0.5"><span className="wrap-anywhere">{t.message}</span><span className="flex flex-wrap gap-1">{buttons}</span></span> : t.message,
+    body: buttons && buttons.length > 1 ? <span className="flex max-w-full min-w-0 flex-col items-start gap-1"><span className="wrap-anywhere">{t.message}</span><span className="flex flex-wrap gap-1">{buttons}</span></span> : t.message,
     type: t.tone,
     // Aksi tidak auto-hide: lapisan toast tidak menjeda timer saat hover/fokus, jadi tombol Urungkan/Coba lagi dibiarkan sampai dipilih atau ditutup
     isAutoHide: t.durationMs > 0 && !actions,

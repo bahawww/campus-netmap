@@ -31,7 +31,7 @@ const settle = async () => { for (let i = 0; i < 4; i++) await new Promise((r) =
 
 function seed() {
   ydoc.transact(() => {
-    for (const k of ['buildings', 'rooms', 'devices', 'links', 'doors', 'pins', 'views'] as const) (maps[k] as never as Map<string, unknown>).clear()
+    for (const k of ['buildings', 'rooms', 'devices', 'links', 'doors', 'views'] as const) (maps[k] as never as Map<string, unknown>).clear()
     maps.buildings.set('b1', { id: 'b1', name: 'Gedung A', center: at(20, 10), outline: box(0, 0, 40, 20), zoom: 19, floors: [{ level: 0, name: 'Lantai 1' }, { level: 1, name: 'Lantai 2' }, { level: 2, name: 'Lantai 3' }] } as never)
     maps.buildings.set('b2', { id: 'b2', name: 'Gedung B', center: at(80, 10), outline: box(60, 0, 100, 20), zoom: 19, floors: [{ level: 0, name: 'Lantai 1' }, { level: 1, name: 'Lantai 2' }] } as never)
   }, 'seed-uji')
@@ -80,7 +80,6 @@ function actions(r: ReturnType<typeof rng>): Act[] {
     ['setPts', () => { const f = r.pick(rooms().filter((x) => x.properties.kind !== 'stair')); if (!f) return; const [x0, y0, x1, y1] = cell(f.properties.building); S().setPts([[f.properties.id, box(x0, y0, x1, y1)]]) }],
     ['updateBuilding', () => { const b = bld(); if (!b) return; S().updateBuilding(b.id, r.pick([{ name: r.pick(names) }, { color: '#123456' }]) as never) }],
     ['updateFloor', () => { const b = bld(); if (!b) return; S().updateFloor(b.id, lvl(b.id), r.pick([{ height: r.pick([3, 4.5, 0, 150]) }, { name: 'L' }]) as never) }],
-    ['addPin', () => { const b = bld(); if (!b) return; return S().addPin({ building: b.id, level: lvl(b.id), pt: at(origin(b.id) + 10, 10), title: r.pick(names)! } as never) }],
     ['routeLinks', () => { const l = r.pick(d().links); if (!l) return; S().routeLinks([l.id], r.pick(['straight', 'orth'] as const)!) }],
     ['autoRouteLinks', () => { const ls = d().links.slice(0, 3).map((l) => l.id); if (!ls.length) return; return S().autoRouteLinks(ls) }],
     ['undo', () => undo()],
@@ -108,7 +107,7 @@ describe('editor peta: semua aksi diterima validator server', () => {
       }
       expect(rejects, `aksi terakhir: ${trail.slice(-5).join(' → ')}`).toEqual([])
       // klien dan server sama persis (tidak ada yang dikembalikan diam-diam)
-      for (const k of ['buildings', 'rooms', 'devices', 'links', 'doors', 'pins', 'views']) expect(JSON.stringify(srv.getMap(k).toJSON())).toBe(JSON.stringify(ydoc.getMap(k).toJSON()))
+      for (const k of ['buildings', 'rooms', 'devices', 'links', 'doors', 'views']) expect(JSON.stringify(srv.getMap(k).toJSON())).toBe(JSON.stringify(ydoc.getMap(k).toJSON()))
     }, 120_000)
   }
 })

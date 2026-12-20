@@ -174,7 +174,7 @@ export function formatRackSummary(d: Pick<DeviceProps, 'rack' | 'uPos' | 'uHeigh
   if (!range) return r
   const face = rackFaceOf(d) === 'rear' ? ', belakang' : ''
   const uText = range.height > 1 ? `${range.start}U–${range.end}U (${range.height}U${face})` : `${range.start}U${face ? ` (${face.slice(2)})` : ''}`
-  return `${r} · ${uText}`
+  return `${r}, ${uText}`
 }
 
 export function rackIssues(devices: DeviceProps[], maxU = DEFAULT_RACK_U): RackIssue[] {
@@ -196,7 +196,7 @@ export function rackIssues(devices: DeviceProps[], maxU = DEFAULT_RACK_U): RackI
       out.push({
         key: `rack-hi-${hi.dev.id}`,
         sev: 'err',
-        text: `Rak "${g.rack}": ${hi.dev.name} (${hi.uPos}U, tinggi ${hi.uHeight}U → ${hi.uTop}U) melebihi tinggi rak ${hi.maxU}U`,
+        text: `Rak "${g.rack}": ${hi.dev.name} (${hi.uPos}U, tinggi ${hi.uHeight}U sampai ${hi.uTop}U) melebihi tinggi rak ${hi.maxU}U`,
         bid: g.building,
         level: hi.dev.level,
         ids: [hi.dev.id],

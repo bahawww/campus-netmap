@@ -61,8 +61,8 @@ export function CommandPalette<I extends SearchableItem>({ isOpen, onOpenChange,
       <Ids.Provider value={{ list: listId, option: optionId }}>
         <Dialog label={label} isOpen={isOpen} onOpenChange={onOpenChange} width={width} maxHeight={maxHeight} position="top">
           <div data-command-palette="" className="flex min-h-0 flex-1 flex-col">
-            <div className="shrink-0 border-b border-hairline">{input ?? <CommandPaletteInput />}</div>
-            <div id={listId} role="listbox" aria-label={strings.paletteList} className="min-h-0 flex-1 flex flex-col gap-0.5 overflow-y-auto p-2 text-body touch-type">
+            <div className="shrink-0 border-b border-line">{input ?? <CommandPaletteInput />}</div>
+            <div id={listId} role="listbox" aria-label={strings.paletteList} className="min-h-0 flex-1 flex flex-col gap-1 overflow-y-auto p-2 text-body">
               {results.length === 0
                 ? (search ? emptySearchText ?? strings.paletteEmptySearch : emptyBootstrapText ?? strings.paletteEmptyBootstrap)
                 : results.map((it, i) => (
@@ -74,7 +74,7 @@ export function CommandPalette<I extends SearchableItem>({ isOpen, onOpenChange,
                     data-highlighted={i === hi ? '' : undefined}
                     onPointerMove={() => i !== hi && setHi(i)}
                     onClick={() => pick(i)}
-                    className="flex cursor-pointer items-center rounded-ctl px-3 py-2 data-highlighted:bg-background-muted"
+                    className="flex cursor-pointer items-center rounded-control px-3 py-2 data-highlighted:bg-surface-subtle"
                   >
                     {renderItem(it, i === hi)}
                   </div>
@@ -84,7 +84,7 @@ export function CommandPalette<I extends SearchableItem>({ isOpen, onOpenChange,
               ? (
                 <CommandPaletteFooter>
                   <span className="flex flex-wrap items-center gap-4">
-                    <span className="flex items-center gap-1"><Kbd keys="↑" /><Kbd keys="↓" /> pindah</span>
+                    <span className="flex items-center gap-1"><Kbd keys="Atas" /><Kbd keys="Bawah" /> pindah</span>
                     <span className="flex items-center gap-1"><Kbd keys="enter" /> buka</span>
                     <span className="flex items-center gap-1"><Kbd keys="esc" /> tutup</span>
                   </span>
@@ -99,7 +99,7 @@ export function CommandPalette<I extends SearchableItem>({ isOpen, onOpenChange,
 }
 
 export function CommandPaletteFooter({ children }: { children?: ReactNode }) {
-  return <div className="shrink-0 border-t border-hairline px-4 py-3 text-hint text-muted coarse:hidden">{children}</div>
+  return <div className="shrink-0 border-t border-line px-4 py-3 text-caption text-fg-muted coarse:hidden">{children}</div>
 }
 
 export interface CommandPaletteInputProps {
@@ -124,7 +124,7 @@ export function CommandPaletteInput({ label = strings.paletteInput, placeholder 
   }
   return (
     <div className="flex h-14 items-center gap-3 px-5">
-      <Search aria-hidden="true" size={ICON} className="shrink-0 text-text-tertiary" />
+      <Search aria-hidden="true" size={ICON} className="shrink-0 text-fg-subtle" />
       <input
         type="text"
         role="combobox"
@@ -140,7 +140,7 @@ export function CommandPaletteInput({ label = strings.paletteInput, placeholder 
         enterKeyHint="search"
         onChange={(e) => { ctx?.setSearch(e.target.value); onValueChange?.(e.target.value) }}
         onKeyDown={key}
-        className={cn('h-full min-w-0 flex-1 bg-transparent text-title text-fg outline-none placeholder:text-text-tertiary')}
+        className={cn('h-full min-w-0 flex-1 bg-transparent text-body text-fg outline-none placeholder:text-fg-subtle')}
       />
       <Kbd keys="esc" className="shrink-0 coarse:hidden" />
     </div>

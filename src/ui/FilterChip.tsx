@@ -42,19 +42,19 @@ export function FilterChip({ label, size, isSelected, onChange, count, icon, isD
         onClick={() => onChange(radio ? true : !isSelected)}
         data-selected={isSelected ? '' : undefined}
         className={cn(
-          'inline-flex cursor-pointer items-center gap-2 rounded-pill border text-caption font-ctl whitespace-nowrap select-none ctl-motion disabled:cursor-not-allowed',
+          'inline-flex cursor-pointer items-center gap-2 rounded-pill border text-caption font-emphasis whitespace-nowrap select-none ctl-motion disabled:cursor-not-allowed',
           SIZE[size],
           lead ? 'ps-2' : 'ps-3',
           onRemove ? 'pe-7' : 'pe-3',
           isSelected
-            ? 'border-accent/40 bg-surface-accent text-accent'
-            : 'border-border-emphasized bg-surface text-fg hover:not-disabled:bg-background-muted',
+            ? 'border-interactive/40 bg-surface-selected text-interactive hover:not-disabled:bg-surface-hover active:not-disabled:bg-surface-active'
+            : 'border-line-strong bg-surface text-fg hover:not-disabled:bg-surface-hover active:not-disabled:bg-surface-active',
           FOCUS,
         )}
       >
-        {lead && <span aria-hidden="true" className={cn('inline-flex size-4 shrink-0 items-center justify-center', isSelected ? 'text-accent' : 'text-text-tertiary')}>{lead}</span>}
+        {lead && <span aria-hidden="true" className={cn('inline-flex size-4 shrink-0 items-center justify-center', isSelected ? 'text-interactive' : 'text-fg-subtle')}>{lead}</span>}
         <span>{label}</span>
-        {count !== undefined && <span className={cn('font-body tabular-nums slashed-zero', isSelected ? 'text-accent' : 'text-text-tertiary')}>{count}</span>}
+        {count !== undefined && <span className={cn('font-body tabular-nums slashed-zero', isSelected ? 'text-interactive' : 'text-fg-subtle')}>{count}</span>}
       </button>
       {onRemove && (
         <button
@@ -62,7 +62,7 @@ export function FilterChip({ label, size, isSelected, onChange, count, icon, isD
           aria-label={`Hapus filter ${label}`}
           disabled={isDisabled}
           onClick={onRemove}
-          className={cn('-ms-6 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full', isSelected ? 'text-accent' : 'text-text-tertiary hover:text-fg', FOCUS)}
+          className={cn('-ms-6 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full', isSelected ? 'text-interactive' : 'text-fg-subtle hover:text-fg', FOCUS)}
         >
           <X aria-hidden="true" className="size-3 shrink-0" />
         </button>

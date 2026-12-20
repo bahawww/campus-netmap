@@ -21,7 +21,7 @@ export function ActionFoot({ deleteLabel, duplicate = true }: { deleteLabel: str
           aria-keyshortcuts={delKbd}
           disabled={!del.enabled()}
           onClick={() => del.run()}
-          className="inline-flex h-7 coarse:h-11 shrink-0 cursor-pointer items-center gap-2 rounded-pill px-3 text-secondary font-ctl text-error transition-colors duration-fast ease-out enabled:hover:bg-surface-error disabled:cursor-default disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="inline-flex h-7 coarse:h-11 shrink-0 cursor-pointer items-center gap-2 rounded-pill px-3 text-body font-emphasis text-status-danger transition-colors duration-fast ease-out enabled:hover:bg-status-danger-surface disabled:cursor-default disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive"
         >
           <Trash aria-hidden="true" className="w-4 h-4 shrink-0" />Hapus
         </button>

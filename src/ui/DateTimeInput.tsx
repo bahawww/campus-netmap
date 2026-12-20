@@ -69,14 +69,14 @@ export function DateTimeInput({ label, size = 'md', value, onChange, isLabelHidd
     <Field label={label} htmlFor={`${id}-date`} isLabelHidden={isLabelHidden} isRequired={isRequired} description={description} descId={descId} status={status} errId={errId} width={width} className={className}>
       <div className="flex gap-2" data-size={size}>
         <div className={seg}>
-          <button type="button" disabled={isDisabled} aria-label="Buka kalender" onClick={() => { try { native.current?.showPicker() } catch { native.current?.focus() } }} className={cn('flex shrink-0 cursor-pointer items-center justify-center rounded-ctl text-text-tertiary hover:text-fg disabled:cursor-not-allowed', FOCUS)}>
+          <button type="button" disabled={isDisabled} aria-label="Buka kalender" onClick={() => { try { native.current?.showPicker() } catch { native.current?.focus() } }} className={cn('flex shrink-0 cursor-pointer items-center justify-center rounded-control text-fg-subtle hover:text-fg disabled:cursor-not-allowed', FOCUS)}>
             <Calendar aria-hidden="true" className="size-4" />
           </button>
           <input id={`${id}-date`} role="combobox" aria-haspopup="dialog" aria-expanded="false" aria-autocomplete="none" aria-required={isRequired || undefined} aria-invalid={status ? true : undefined} aria-describedby={ariaDesc} autoComplete="off" type="text" disabled={isDisabled} placeholder="Pilih tanggal" value={dText} onChange={(e) => setDText(e.target.value)} onBlur={commitDate} onKeyDown={enter(commitDate)} className={input} />
           <input ref={native} type="date" tabIndex={-1} aria-hidden="true" value={d} onChange={(e) => emit(e.target.value, t)} className="pointer-events-none absolute inset-0 opacity-0" />
         </div>
         <div className={seg}>
-          <span aria-hidden="true" className="flex shrink-0 items-center justify-center text-text-tertiary"><Clock className="size-4" /></span>
+          <span aria-hidden="true" className="flex shrink-0 items-center justify-center text-fg-subtle"><Clock className="size-4" /></span>
           <input type="text" disabled={isDisabled} aria-label={`Waktu ${label}`} aria-required={isRequired || undefined} aria-invalid={status ? true : undefined} aria-describedby={ariaDesc} placeholder="Pilih waktu" value={tText} onChange={(e) => setTText(e.target.value)} onBlur={commitTime} onKeyDown={enter(commitTime)} className={input} />
         </div>
       </div>

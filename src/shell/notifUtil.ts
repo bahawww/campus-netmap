@@ -11,7 +11,7 @@ export const useNotifPage = create<{ open: boolean }>(() => ({ open: false }))
 export const canAck = () => { const r = useMe.getState().role; return r === 'editor' || r === 'admin' }
 export const openMap = (n: Notif) => navigate(n.device ? `/digital-twin?node=${encodeURIComponent(n.device)}` : '/alarm')
 /** Teks baris lokasi untuk nama aksesibel dan tes: tempat dulu, lalu dampak ("LTB · Lantai 1 · 4 perangkat ikut terputus"). */
-export const meta = (n: Notif) => [n.where, n.affected ? affectedText(n.affected) : n.body].filter(Boolean).join(' · ')
+export const meta = (n: Notif) => [n.where, n.affected ? affectedText(n.affected) : n.body].filter(Boolean).join(', ')
 export const affectedText = (k: number) => `${k} perangkat ikut terputus`
 
 // ---- Fokus lonceng tanpa tooltip ----
@@ -51,16 +51,15 @@ export function useNow(ms = 60_000) {
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(id) }, [ms])
   return now
 }
-/** Kanal aktif dan jam tenang untuk kaki panel: "Telegram · Tenang 22.00–06.00". */
+/** Jam tenang untuk kaki panel: "Tenang 22.00–06.00" atau "Hanya di aplikasi". */
 export function channelSummary(ch: Channels): string {
   const quiet = ch.quiet ? `Tenang ${ch.quiet.split('-').map((h) => `${h.padStart(2, '0')}.00`).join('–')}` : null
-  const parts = [ch.telegram && 'Telegram', ch.email && 'Email', quiet].filter(Boolean)
-  return parts.length ? parts.join(' · ') : 'Hanya di aplikasi'
+  return quiet || 'Hanya di aplikasi'
 }
 
 /** "14.51 · 14 mnt lalu" hari ini; hari lain cukup "Kemarin" atau tanggal. */
 export function toastTime(t: number, now: number): string {
   if (!isToday(t, now)) return shortTime(t, now)
   const ago = shortTime(t, now)
-  return ago.endsWith(' mnt') ? `${clock(t)} · ${ago} lalu` : ago === 'baru saja' ? `${clock(t)} · baru saja` : clock(t)
+  return ago.endsWith(' mnt') ? `${clock(t)}, ${ago} lalu` : ago === 'baru saja' ? `${clock(t)}, baru saja` : clock(t)
 }

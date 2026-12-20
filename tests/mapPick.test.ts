@@ -167,7 +167,6 @@ const { useMapStore } = require('../src/store')
 const { useEditor } = require('../src/editorStore')
 const { useDataStore } = require('../src/dataStore')
 const { useAnalysis } = require('../src/analysis')
-const { usePinUi } = require('../src/pins')
 const { useEditorLayers } = require('../src/editorLayers')
 const { usePlan } = require('../src/plan')
 const { maps, provider, undoManager, ydoc } = require('../src/collab')
@@ -301,7 +300,6 @@ function seedStores() {
   useMapStore.setState({ buildingId: 'b1', level: 0, levels: {}, selectedId: null, showLinks: true, showLabels: true, showCoverage: false, statusFilter: 'all', types: { router: true, switch: true, ap: true, server: true } })
   useEditor.setState({ editing: false, mode: 'rooms', shape: 'building', tool: 'select', selectedIds: [], draft: [], cursor: null, guides: [], linkFrom: null, focus: false, notice: '' })
   useAnalysis.setState({ sim: false, simDevices: [], simLinks: [], hl: null })
-  usePinUi.setState({ placing: false, showPins: true, selectedPinId: null, draftPin: null, flyReq: null })
   useEditorLayers.getState().reset()
   usePlan.setState({ adjust: false })
 }
@@ -629,7 +627,6 @@ describe('MapView pick karakterisasi (harness tanpa WebGL)', () => {
       { layer: { id: 'devices-hit' }, properties: { id: 'sw-0', building: 'b1', level: 0 } },
     ])))
     expect(useAnalysis.getState().simDevices).toEqual(['sw-0'])
-    expect(usePinUi.getState().selectedPinId).toBeNull()
 
     act(() => mapMock.captured.onClick!(makeEvt([
       { layer: { id: 'rooms-fill' }, properties: { id: 'r1', building: 'b1', level: 0 } },
@@ -747,24 +744,6 @@ describe('MapView pick karakterisasi (harness tanpa WebGL)', () => {
     expect(useEditor.getState().selectedIds).toHaveLength(1)
   })
 
-  it('jalur langka: pin hit mengalahkan perangkat dan penempatan pin memakai lantai 3D bila ada', async () => {
-    await mountMap(false)
-    act(() => mapMock.captured.onClick!(makeEvt([
-      { layer: { id: 'devices-hit' }, properties: { id: 'sw-0', building: 'b1', level: 0 } },
-      { layer: { id: 'pins-hit' }, properties: { id: 'pin-1', building: 'b1', level: 0 } },
-    ])))
-    expect(usePinUi.getState().selectedPinId).toBe('pin-1')
-    expect(useMapStore.getState().selectedId).toBeNull()
-
-    cleanup()
-    await mountMap(true)
-    act(() => { usePinUi.setState({ placing: true }) })
-    mapMock.twinPick.mockReturnValue({ kind: 'slab', level: 2, at: [1, 2] })
-    act(() => mapMock.captured.onClick!(makeEvt([], { lng: 110.4341, lat: -7.0531 })))
-    expect(usePinUi.getState().draftPin).toMatchObject({ building: 'b1', level: 2 })
-    expect(usePinUi.getState().placing).toBe(false)
-  })
-
   it('pra-pick: penggaris 3D (rulerActive) dan planMove 2D ditangani sebelum pick', async () => {
     await mountMap(true)
     mapMock.twinPickAt.mockReturnValue({ hit: { kind: 'slab', level: 1, at: [0, 0] }, x: 0, y: 0, z0: 0, off: 0.3, fh: 0 })
@@ -794,8 +773,8 @@ describe('MapView pick karakterisasi (harness tanpa WebGL)', () => {
   })
 })
 
-const ALL_TOOLS: Tool[] = ['select', 'rect', 'poly', 'void', 'stair', 'door', 'device', 'link', 'split', 'ruler', 'brect', 'bpoly', 'pin']
-const VALID_KINDS = new Set(['device', 'cable', 'door', 'room', 'pin', 'riser', 'floor', 'mass', 'building', 'none'])
+const ALL_TOOLS: Tool[] = ['select', 'rect', 'poly', 'void', 'stair', 'door', 'device', 'link', 'split', 'ruler', 'brect', 'bpoly']
+const VALID_KINDS = new Set(['device', 'cable', 'door', 'room', 'riser', 'floor', 'mass', 'building', 'none'])
 
 function mkInput(over: Partial<PickInput> = {}): PickInput {
   return {
@@ -865,14 +844,6 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
       { layer: { id: 'issues-hit' }, properties: { id: 'fo-b1-0', bid: 'b1', level: 0, ids: '[]' } },
     ]
     expect(resolvePick(mkInput({ editing: true, feats }))).toEqual({ kind: 'device', id: 'd1', level: 0, building: 'b1' })
-  })
-
-  it('PERILAKU BARU: pin menang atas penanda isu di koordinat yang sama', () => {
-    const feats = [
-      { layer: { id: 'pins-hit' }, properties: { id: 'p1', building: 'b1', level: 0 } },
-      { layer: { id: 'issues-hit' }, properties: { id: 'noip-d1', bid: 'b1', level: 0, ids: '["d1","d2"]' } },
-    ]
-    expect(resolvePick(mkInput({ editing: true, feats }))).toEqual({ kind: 'pin', id: 'p1', level: 0, building: 'b1' })
   })
 
   it.each([
@@ -1080,7 +1051,7 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
     expect(hit).toEqual({ kind: 'none', id: null, level: null, building: null })
   })
 
-  it('memetakan semua jenis target (pin, riser, door, room, floor, mass, building, none) & thunk cable malas', () => {
+  it('memetakan semua jenis target (riser, door, room, floor, mass, building, none) & thunk cable malas', () => {
     const cableLazy = jest.fn(() => 'c-1')
     expect(resolvePick(mkInput({
       show3d: true,
@@ -1088,10 +1059,6 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
       cable: cableLazy,
     }))).toEqual({ kind: 'device', id: 'sw-0', level: 0, building: 'b1' })
     expect(cableLazy).not.toHaveBeenCalled()
-
-    expect(resolvePick(mkInput({
-      feats: [{ layer: { id: 'pins-hit' }, properties: { id: 'p1', level: 1, building: 'b1' } }],
-    }))).toEqual({ kind: 'pin', id: 'p1', level: 1, building: 'b1' })
 
     expect(resolvePick(mkInput({
       feats: [{ layer: { id: 'riser-dot' }, properties: { id: 'c1', other: 'sw-2', otherLevel: 2, otherBuilding: 'b1' } }],
@@ -1125,7 +1092,6 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
       fc.constant({ layer: { id: 'links-hit' }, properties: { id: 'c-1' } }),
       fc.constant({ layer: { id: 'doors-hit' }, properties: { id: 'd-1', building: 'b1', level: 0 } }),
       fc.constant({ layer: { id: 'rooms-fill' }, properties: { id: 'r-1', building: 'b1', level: 0 } }),
-      fc.constant({ layer: { id: 'pins-hit' }, properties: { id: 'p-1', building: 'b1', level: 0 } }),
       fc.constant({ layer: { id: 'riser-dot' }, properties: { id: 'c-low', other: 'sw-1', otherLevel: 1, otherBuilding: 'b1' } }),
       fc.constant({ layer: { id: 'bld-fill' }, properties: { id: 'b2' } }),
       fc.constant({ layer: { id: 'bld-3d-mass' }, properties: { id: 'b2', level: 0 } }),

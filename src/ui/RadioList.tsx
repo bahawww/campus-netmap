@@ -53,15 +53,15 @@ export function RadioListItem({ value, label, description, isDisabled }: { value
         />
         <span aria-hidden="true" className={cn(
           'flex size-4 items-center justify-center rounded-full border ctl-motion',
-          'peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-bg',
-          on ? 'border-ink bg-ink' : 'border-field-border bg-surface peer-hover:peer-enabled:border-text-tertiary',
+          'peer-focus-visible:ring-2 peer-focus-visible:ring-interactive peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-canvas',
+          on ? 'border-action bg-action' : 'border-line-input bg-surface peer-hover:peer-enabled:border-fg-subtle',
         )}>
-          {on && <span className="size-1.5 rounded-full bg-on-ink" />}
+          {on && <span className="size-1.5 rounded-full bg-on-action" />}
         </span>
       </div>
       <div className="flex min-w-0 flex-col">
         <label htmlFor={id} className={cn('text-body font-body text-fg', dis ? 'cursor-not-allowed' : 'cursor-pointer')}><span id={`${id}-l`}>{label}</span></label>
-        {description && <span className="text-hint text-muted"><span id={`${id}-d`}>{description}</span></span>}
+        {description && <span className="text-caption text-fg-muted"><span id={`${id}-d`}>{description}</span></span>}
       </div>
     </div>
   )

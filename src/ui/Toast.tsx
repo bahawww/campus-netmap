@@ -23,10 +23,10 @@ export interface ToastEntry { key: number; opts: ToastOptions }
 
 // Token B (layout.html §toast): lebar 360, radius 12, padding 12 12 12 16, teks 13/20, ikon status 16 di kiri.
 const TONE: Record<NonNullable<ToastOptions['type']>, { icon: typeof Info; color: string }> = {
-  info: { icon: Info, color: 'text-accent' },
-  success: { icon: CheckCircle2, color: 'text-success' },
-  warning: { icon: TriangleAlert, color: 'text-warning' },
-  error: { icon: CircleAlert, color: 'text-error' },
+  info: { icon: Info, color: 'text-interactive' },
+  success: { icon: CheckCircle2, color: 'text-status-ok' },
+  warning: { icon: TriangleAlert, color: 'text-status-warn' },
+  error: { icon: CircleAlert, color: 'text-status-danger' },
 }
 
 /** Tampilkan toast; mengembalikan penutupnya. Harus di dalam LayerProvider. */
@@ -48,12 +48,12 @@ function Item({ entry, onHide }: { entry: ToastEntry; onHide: (key: number) => v
   const ToneIcon = tone.icon
   return (
     <div data-toast-id={`toast-${key}`} className="pointer-events-auto enter">
-      <div data-type={type} role={type === 'error' ? 'alert' : 'status'} className="flex items-start gap-3 rounded-tile border border-hairline bg-surface py-3 pr-3 pl-4 text-caption text-fg shadow-2">
+      <div data-type={type} role={type === 'error' ? 'alert' : 'status'} className="flex items-start gap-3 rounded-panel border border-line bg-surface py-3 pr-3 pl-4 text-caption text-fg shadow-popover">
         <span aria-hidden="true" className={cn('flex h-5 shrink-0 items-center', tone.color)}><ToneIcon width={ICON} height={ICON} className="shrink-0" /></span>
         <div className="min-w-0 flex-1 wrap-anywhere">{opts.body}</div>
         <div className="-my-1 flex h-7 coarse:h-11 shrink-0 items-center gap-2 coarse:-my-3">
           {opts.endContent}
-          <button type="button" aria-label={strings.toastDismiss} onClick={() => onHide(key)} className="inline-flex size-7 coarse:size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-tertiary outline-none hover:bg-background-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-accent">
+          <button type="button" aria-label={strings.toastDismiss} onClick={() => onHide(key)} className="inline-flex size-7 coarse:size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-fg-subtle outline-none hover:bg-surface-subtle hover:text-fg focus-visible:ring-2 focus-visible:ring-interactive">
             <X aria-hidden="true" size={ICON} className="shrink-0" />
           </button>
         </div>

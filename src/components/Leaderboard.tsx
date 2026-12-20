@@ -1,4 +1,4 @@
-import { Trophy } from '../icons'
+import { ChevronRight, Trophy } from '../icons'
 import { logArr, useLog, useMe } from '../collab'
 import { ListRow } from './Row'
 import { cn } from '../ui/cn'
@@ -21,13 +21,13 @@ export default function Leaderboard() {
   })()
   const top = rows[0]?.score || 1
   return (
-    <details className="group mt-4 border-t border-border pt-3">
-      <summary className="flex cursor-pointer list-none items-center gap-2 text-body font-title text-muted select-none transition-colors duration-fast ease-out hover:text-fg">
-        <span aria-hidden="true" className="inline-block text-micro text-subtle transition-transform duration-fast motion-reduce:transition-none group-open:rotate-90">▶</span>
-        <Trophy aria-hidden="true" className="w-4 h-4 shrink-0 text-muted" />
+    <details className="group mt-4 border-t border-line pt-3">
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-body font-emphasis text-fg-muted select-none transition-colors duration-fast ease-out hover:text-fg">
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-fg-subtle transition-transform duration-fast motion-reduce:transition-none group-open:rotate-90" />
+        <Trophy aria-hidden="true" className="w-4 h-4 shrink-0 text-fg-muted" />
         <span>Leaderboard kontributor</span>
       </summary>
-      {rows.length === 0 && <p className="my-2 text-caption leading-relaxed text-muted">Belum ada perubahan tercatat.</p>}
+      {rows.length === 0 && <p className="my-2 text-caption leading-relaxed text-fg-muted">Belum ada perubahan tercatat.</p>}
       <ol className={cn('nm-divide-rule', 'my-2 list-none p-0')}>
         {rows.map((r, i) => (
           <ListRow
@@ -35,20 +35,20 @@ export default function Leaderboard() {
             as="li"
             className="py-2"
             leadWidth="1.5rem"
-            lead={<span className="w-full text-right text-muted tabular-nums text-caption">{i + 1}</span>}
+            lead={<span className="w-full text-right text-fg-muted tabular-nums text-caption">{i + 1}</span>}
             title={r.name === me ? `${r.name} (kamu)` : r.name}
             emphasis={r.name === me}
             meta={(
-              <span className="mt-2 block h-1.5 rounded-pill bg-surface-2">
-                <i className={cn('block h-full rounded-pill', r.name === me ? 'bg-accent-fill' : 'bg-chart-2')} style={{ width: `${(r.score / top) * 100}%` }} />
+              <span className="mt-2 block h-1.5 rounded-pill bg-surface-subtle">
+                <i className={cn('block h-full rounded-pill', r.name === me ? 'bg-action' : 'bg-series-warn')} style={{ width: `${(r.score / top) * 100}%` }} />
               </span>
             )}
-            trail={<><span className="font-title">{r.score}</span> item</>}
+            trail={<><span className="font-emphasis">{r.score}</span> item</>}
             trailSub={`${r.edits} edit`}
           />
         ))}
       </ol>
-      <p className="my-2 text-caption leading-relaxed text-muted">Fitur sementara. Dihitung dari log perubahan terbaru saja.</p>
+      <p className="my-2 text-caption leading-relaxed text-fg-muted">Fitur sementara. Dihitung dari log perubahan terbaru saja.</p>
     </details>
   )
 }

@@ -88,7 +88,7 @@ export default function Lapisan({ ctx, noCheck, action }: { ctx: EditorCtx; noCh
         <>
           <header className="flex h-10 shrink-0 items-center gap-1">
             {/* native: baris tombol kembali rapat 28 px; Button aplikasi lebih lebar dan bergeser */}
-            <button type="button" onClick={() => setView('tree')} className="flex h-8 coarse:min-h-11 cursor-pointer items-center gap-2 rounded-pill px-3 text-fg text-caption font-title hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent">
+            <button type="button" onClick={() => setView('tree')} className="flex h-8 coarse:min-h-11 cursor-pointer items-center gap-2 rounded-pill px-3 text-fg text-caption font-emphasis hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-interactive">
               <ArrowLeft aria-hidden size={16} /> Lapisan
             </button>
           </header>
@@ -97,13 +97,13 @@ export default function Lapisan({ ctx, noCheck, action }: { ctx: EditorCtx; noCh
       ) : (
         <>
           <header className="flex h-10 shrink-0 items-baseline gap-2 px-2 pt-3">
-            <h2 className="m-0 shrink-0 text-fg font-title text-body" title={bmode ? 'Gedung' : `Lapisan · ${building.name}, ${floorName}`}>{bmode ? 'Gedung' : 'Lapisan'}</h2>
-            <span className="min-w-0 flex-1 truncate tabular-nums slashed-zero text-text-tertiary text-hint" title={bmode ? 'jumlah gedung' : `objek di ${floorName}`}>{bmode ? `${data.buildings.length} gedung` : `${objCount} objek`}</span>
+            <h2 className="m-0 shrink-0 text-fg font-emphasis text-body" title={bmode ? 'Gedung' : `Lapisan, ${building.name}, ${floorName}`}>{bmode ? 'Gedung' : 'Lapisan'}</h2>
+            <span className="min-w-0 flex-1 truncate tabular-nums slashed-zero text-fg-subtle text-caption" title={bmode ? 'jumlah gedung' : `objek di ${floorName}`}>{bmode ? `${data.buildings.length} gedung` : `${objCount} objek`}</span>
             {action && <span className="shrink-0 self-center">{action}</span>}
           </header>
           {!bmode && (
-            <label className="mx-2 mb-3 flex h-9 shrink-0 items-center gap-2 rounded-pill border border-transparent bg-surface-2 pr-2 pl-3 coarse:h-11 transition-colors duration-fast ease-out motion-reduce:transition-none focus-within:border-accent focus-within:bg-surface focus-within:shadow-field-focus">
-              <Search aria-hidden className="w-4 h-4 shrink-0 text-text-tertiary" />
+            <label className="mx-2 mb-3 flex h-9 shrink-0 items-center gap-2 rounded-pill border border-transparent bg-surface-subtle pr-2 pl-3 coarse:h-11 transition-colors duration-fast ease-out motion-reduce:transition-none focus-within:border-interactive focus-within:bg-surface focus-within:shadow-focus">
+              <Search aria-hidden className="w-4 h-4 shrink-0 text-fg-subtle" />
               <input
                 ref={searchRef}
                 type="search"
@@ -113,20 +113,20 @@ export default function Lapisan({ ctx, noCheck, action }: { ctx: EditorCtx; noCh
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery('') } }}
-                className="min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-text-tertiary text-caption"
+                className="min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-fg-subtle text-caption"
               />
               {!query && <Kbd keys="/" />}
             </label>
           )}
           <div className="min-h-0 flex-1 overflow-y-auto pb-2">
             {q && !bmode && !nodes.length
-              ? <p className="px-2 py-3 text-muted text-caption">Tidak ada yang cocok di semua gedung.</p>
+              ? <p className="px-2 py-3 text-fg-muted text-caption">Tidak ada yang cocok di semua gedung.</p>
               : <Tree label={bmode ? 'Daftar gedung' : q ? 'Hasil cari' : `Objek ${floorName}`} nodes={nodes} selected={selected} onActivate={activate} onToggle={(n) => toggle(n.key)} onEye={bmode || q ? undefined : onEye} onLock={bmode || q ? undefined : onLock} />}
           </div>
           {/* Tampilkan di peta: sakelar tampilan cepat (hanya tampilanmu); daftar lengkap ada di grup Tampilan */}
           {!bmode && !q && (
-            <div className="shrink-0 border-t border-border px-2 pt-3 pb-1">
-              <p className="mb-2 text-hint font-title text-text-tertiary">Tampilkan di peta</p>
+            <div className="shrink-0 border-t border-line px-2 pt-3 pb-1">
+              <p className="mb-2 text-caption font-emphasis text-fg-subtle">Tampilkan di peta</p>
               <div role="group" aria-label="Tampilkan di peta" className="flex flex-wrap gap-2">
                 <ChipButton label="Label" pressed={layers.label.visible} onClick={() => setLayer('label', { visible: !layers.label.visible })} />
                 <ChipButton label="Kabel" pressed={layers.link.visible} onClick={() => setLayer('link', { visible: !layers.link.visible })} />
@@ -141,10 +141,10 @@ export default function Lapisan({ ctx, noCheck, action }: { ctx: EditorCtx; noCh
           <button
               type="button"
               onClick={() => setView('issues')}
-              className={cn('flex h-10 coarse:h-11 shrink-0 cursor-pointer items-center gap-2 border-t border-border px-3 text-left text-caption hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent', issues.length ? (errs ? 'text-error' : 'text-warning') : 'text-muted')}
+              className={cn('flex h-10 coarse:h-11 shrink-0 cursor-pointer items-center gap-2 border-t border-line px-3 text-left text-caption hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive', issues.length ? (errs ? 'text-status-danger' : 'text-status-warn') : 'text-fg-muted')}
             >
-              {issues.length ? <CircleAlert aria-hidden size={16} className="shrink-0" /> : <CheckCircle2 aria-hidden size={16} className="shrink-0 text-success" />}
-              <span className="min-w-0 flex-1 truncate">{issues.length ? <>Periksa denah · <span className="tabular-nums slashed-zero">{issues.length}</span> masalah</> : 'Denah bersih'}</span>
+              {issues.length ? <CircleAlert aria-hidden size={16} className="shrink-0" /> : <CheckCircle2 aria-hidden size={16} className="shrink-0 text-status-ok" />}
+              <span className="min-w-0 flex-1 truncate">{issues.length ? <>Periksa denah, <span className="tabular-nums slashed-zero">{issues.length}</span> masalah</> : 'Denah bersih'}</span>
             </button>
           )}
         </>

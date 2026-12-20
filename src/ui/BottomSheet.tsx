@@ -30,7 +30,7 @@ export function BottomSheet({ label, isOpen, onOpenChange, height, children, cla
           aria-label={label}
           aria-describedby={undefined}
           style={{ height, maxHeight: 'var(--sheet-max)', transform: dy ? `translateY(${dy}px)` : undefined, transition: dragging ? 'none' : undefined }}
-          className={cn('fixed inset-x-0 bottom-0 z-modal flex flex-col overflow-hidden rounded-t-card border border-b-0 border-hairline bg-surface text-fg shadow-3 outline-none ui-sheet-motion', className)}
+          className={cn('fixed inset-x-0 bottom-0 z-modal flex flex-col overflow-hidden rounded-t-card border border-b-0 border-line bg-surface text-fg shadow-modal outline-none ui-sheet-motion', className)}
         >
           <RD.Title className="sr-only">{label}</RD.Title>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-6 pb-4">{children}</div>
@@ -42,7 +42,7 @@ export function BottomSheet({ label, isOpen, onOpenChange, height, children, cla
             onPointerUp={() => { const d = dy; y0.current = null; setDragging(false); setDy(0); if (d > DISMISS_PX) onOpenChange(false) }}
             onPointerCancel={() => { y0.current = null; setDragging(false); setDy(0) }}
           >
-            <div className="h-1 w-9 rounded-full bg-border-emphasized" />
+            <div className="h-1 w-9 rounded-full bg-line-strong" />
           </div>
         </RD.Content>
       </RD.Portal>

@@ -19,19 +19,19 @@ export function Card({ padding, title, description, action, footer, className, c
 }) {
   const framed = title !== undefined || footer !== undefined
   return (
-    <div className={cn('overflow-clip rounded-card border border-hairline bg-surface', framed && 'flex flex-col', !framed && PAD[padding], className)}>
+    <div className={cn('overflow-clip rounded-card border border-line bg-surface', framed && 'flex flex-col', !framed && PAD[padding], className)}>
       {title !== undefined && (
         <div className="flex items-start justify-between gap-4 px-6 pt-5 phone:px-4 phone:pt-4">
           <div className="flex min-w-0 flex-col">
-            <p className="text-title font-title text-fg">{title}</p>
-            {description && <p className="text-caption text-muted">{description}</p>}
+            <p className="text-body font-emphasis text-fg">{title}</p>
+            {description && <p className="text-caption text-fg-muted">{description}</p>}
           </div>
           {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
         </div>
       )}
       {framed ? <div className={cn('min-h-0 flex-1', PAD[padding] || 'px-6 py-4 phone:px-4')}>{children}</div> : children}
       {footer !== undefined && (
-        <div className="flex min-h-11 items-center justify-between gap-4 border-t border-hairline px-6 text-caption text-muted phone:px-4">{footer}</div>
+        <div className="flex min-h-11 items-center justify-between gap-4 border-t border-line px-6 text-caption text-fg-muted phone:px-4">{footer}</div>
       )}
     </div>
   )

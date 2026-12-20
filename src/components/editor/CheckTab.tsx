@@ -47,7 +47,7 @@ function groupsOf(issues: readonly Issue[]): Group[] {
     .sort((a, b) => (a.err === b.err ? b.list.length - a.list.length : a.err ? -1 : 1))
 }
 
-const ROW = 'flex cursor-pointer text-left rounded-ctl transition-colors duration-fast ease-out hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent'
+const ROW = 'flex cursor-pointer text-left rounded-control transition-colors duration-fast ease-out hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive'
 
 // Periksa denah: masalah dikelompokkan per jenis (judul, lokasi, jumlah) dengan filter semua lantai / lantai ini.
 // Grup dibuka untuk melihat tiap masalah; klik masalah = pindah ke objeknya. `onClose` = tombol tutup di kepala (popover desktop).
@@ -81,38 +81,38 @@ export default function CheckTab({ ctx, onClose }: { ctx: EditorCtx; onClose?: (
   return (
     <section aria-labelledby={`${uid}-h`} className="flex min-h-0 flex-1 flex-col text-fg">
       <header className="flex shrink-0 items-center gap-2 pt-3 pr-3 pb-2 pl-4">
-        <h2 id={`${uid}-h`} className="m-0 min-w-0 flex-1 text-body font-title">Periksa denah</h2>
+        <h2 id={`${uid}-h`} className="m-0 min-w-0 flex-1 text-body font-emphasis">Periksa denah</h2>
         {onClose && <IconButton label="Tutup" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={onClose} />}
       </header>
       {!issues.length ? (
-        <p className="flex items-center gap-2 px-4 pt-1 pb-4 text-caption text-muted">
-          <CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0 text-success" />
+        <p className="flex items-center gap-2 px-4 pt-1 pb-4 text-caption text-fg-muted">
+          <CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0 text-status-ok" />
           <span>Tidak ada masalah ditemukan.</span>
         </p>
       ) : (
         <>
           <div role="group" aria-label="Cakupan" className="flex shrink-0 flex-wrap gap-2 px-4 pb-3">
-            <ChipButton label={`Semua lantai · ${issues.length}`} pressed={scope === 'all'} onClick={() => setScope('all')} />
-            <ChipButton label={`Lantai ini · ${here.length}`} pressed={scope === 'here'} onClick={() => setScope('here')} />
+            <ChipButton label={`Semua lantai, ${issues.length}`} pressed={scope === 'all'} onClick={() => setScope('all')} />
+            <ChipButton label={`Lantai ini, ${here.length}`} pressed={scope === 'here'} onClick={() => setScope('here')} />
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto border-t border-border p-1">
-            {!groups.length && <p className="px-3 py-3 text-caption text-muted">Lantai ini bersih. Masalah lain ada di lantai lain.</p>}
-            <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+          <div className="min-h-0 flex-1 overflow-y-auto border-t border-line p-1">
+            {!groups.length && <p className="px-3 py-3 text-caption text-fg-muted">Lantai ini bersih. Masalah lain ada di lantai lain.</p>}
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {groups.map((g) => {
                 const isOpen = one || open.has(g.kind)
                 const id = `${uid}-${g.kind}`
                 return (
                   <li key={g.kind}>
-                    <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => toggle(g.kind)} className={cn(ROW, 'w-full items-center gap-3 px-3 py-2 coarse:min-h-11', isOpen && 'bg-surface-2')}>
-                      <g.icon aria-hidden="true" className="w-4 h-4 shrink-0 text-muted" />
+                    <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => toggle(g.kind)} className={cn(ROW, 'w-full items-center gap-3 px-3 py-2 coarse:min-h-11', isOpen && 'bg-surface-subtle')}>
+                      <g.icon aria-hidden="true" className="w-4 h-4 shrink-0 text-fg-muted" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-caption font-title">{g.title}</span>
-                        <span className="block truncate text-hint text-muted">{where(g.list)}</span>
+                        <span className="block truncate text-caption font-emphasis">{g.title}</span>
+                        <span className="block truncate text-caption text-fg-muted">{where(g.list)}</span>
                       </span>
-                      <span className={cn('inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-pill px-1 text-hint font-title tabular-nums slashed-zero', g.err ? 'bg-surface-error text-error' : 'bg-surface-warning text-warning')}>
+                      <span className={cn('inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-pill px-1 text-caption font-emphasis tabular-nums slashed-zero', g.err ? 'bg-status-danger-surface text-status-danger' : 'bg-status-warn-surface text-status-warn')}>
                         {g.list.length}<span className="sr-only"> {g.err ? 'perlu diperbaiki' : 'saran'}</span>
                       </span>
-                      <ChevronRight aria-hidden="true" className={cn('w-4 h-4 shrink-0 text-text-tertiary transition-transform duration-fast motion-reduce:transition-none', isOpen && 'rotate-90')} />
+                      <ChevronRight aria-hidden="true" className={cn('w-4 h-4 shrink-0 text-fg-subtle transition-transform duration-fast motion-reduce:transition-none', isOpen && 'rotate-90')} />
                     </button>
                     {isOpen && (
                       <ul id={id} className="m-0 mb-1 flex list-none flex-col p-0 pl-7">
@@ -122,11 +122,11 @@ export default function CheckTab({ ctx, onClose }: { ctx: EditorCtx; onClose?: (
                             <li key={x.key} className="flex items-center gap-1">
                               <button type="button" className={cn(ROW, 'min-w-0 flex-1 items-start gap-2 p-2')} onClick={() => goTo(x.bid, x.level, x.ids)}>
                                 {x.sev === 'err'
-                                  ? <CircleAlert className="w-4 h-4 shrink-0 translate-y-0.5 text-error" aria-label="Perlu diperbaiki" />
-                                  : <TriangleAlert className="w-4 h-4 shrink-0 translate-y-0.5 text-warning" aria-label="Saran" />}
+                                  ? <CircleAlert className="w-4 h-4 shrink-0 translate-y-0.5 text-status-danger" aria-label="Perlu diperbaiki" />
+                                  : <TriangleAlert className="w-4 h-4 shrink-0 translate-y-0.5 text-status-warn" aria-label="Saran" />}
                                 <span className="min-w-0">
                                   <span className="block text-caption text-fg tabular-nums slashed-zero">{x.text}</span>
-                                  <span className="block text-hint text-muted">{place(x)}</span>
+                                  <span className="block text-caption text-fg-muted">{place(x)}</span>
                                 </span>
                               </button>
                               {fk && (
@@ -145,7 +145,7 @@ export default function CheckTab({ ctx, onClose }: { ctx: EditorCtx; onClose?: (
               })}
             </ul>
           </div>
-          <p className="shrink-0 border-t border-border px-4 py-3 text-hint text-muted">Klik masalah untuk memperbesar ke objeknya. Masalah tidak menghalangi Selesai edit.</p>
+          <p className="shrink-0 border-t border-line px-4 py-3 text-caption text-fg-muted">Klik masalah untuk memperbesar ke objeknya. Masalah tidak menghalangi Selesai edit.</p>
         </>
       )}
     </section>

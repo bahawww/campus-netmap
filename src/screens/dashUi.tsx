@@ -9,9 +9,9 @@ import { Ticker } from '../components/Row'
 import { Card, ProgressBar, StatusDot } from '../ui'
 
 // Pembungkus Panel lama (Pemantauan): radius kartu, tanpa bayangan diam (shadow-1 = none di token B)
-export const DASH_CARD = 'rounded-card shadow-1'
+export const DASH_CARD = 'rounded-card shadow-none'
 // Kotak dalam kartu (peta): 12px
-export const DASH_TILE = 'rounded-tile'
+export const DASH_TILE = 'rounded-panel'
 // Tinggi kotak peta Ringkasan: ponsel 192, tablet 288, desktop 352 (mockup); di sini agar kerangka Overview tidak mengimpor maplibre
 export const MAP_H = 'h-48 sm:h-72 lg:h-88'
 
@@ -19,7 +19,7 @@ export type Tone = 'down' | 'warn' | 'up' | 'neutral'
 const DOT: Record<Tone, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', neutral: 'neutral' }
 // Teks catatan berwarna hanya bila pemanggil memintanya (noteTone); titik status tetap di depan catatan.
 // Pita 2x2 (ponsel, mockup 390): tanpa titik/ikon, warna pindah ke teks, jadi 'up' = teks hijau.
-const NOTE_TEXT: Record<Tone, string> = { down: 'text-error', warn: 'text-warning', up: 'text-muted @max-3xl:text-success', neutral: 'text-muted' }
+const NOTE_TEXT: Record<Tone, string> = { down: 'text-status-danger', warn: 'text-status-warn', up: 'text-fg-muted @max-3xl:text-status-ok', neutral: 'text-fg-muted' }
 
 export interface Kpi {
   id: string
@@ -58,32 +58,32 @@ export function KpiTiles({ items, label }: { items: readonly Kpi[]; label: strin
   const wideSpan = items.length > 5 && items.length % 5 ? items[items.length - 1].id : null
   return (
     <div className="@container">
-      <section aria-label={label} className={cn('grid grid-cols-2 gap-px border-y border-hairline bg-hairline', WIDE_COLS[wide])}>
+      <section aria-label={label} className={cn('grid grid-cols-2 gap-px border-y border-line bg-line', WIDE_COLS[wide])}>
         {items.map((it) => (
           <div
             key={it.id}
             className={cn(
-              'flex min-w-0 flex-col gap-1 bg-bg py-3 pr-4 pl-4 @3xl:gap-2 @3xl:py-5 @3xl:pr-6 @3xl:pl-6 @3xl:first:pl-0 @max-3xl:odd:pl-0',
+              'flex min-w-0 flex-col gap-1 bg-canvas py-3 pr-4 pl-4 @3xl:gap-2 @3xl:py-5 @3xl:pr-6 @3xl:pl-6 @3xl:first:pl-0 @max-3xl:odd:pl-0',
               it.wideOnly && '@max-3xl:hidden',
               it.id === lastNarrow && '@max-3xl:col-span-2',
               it.id === wideSpan && '@3xl:col-span-full',
             )}
           >
-            <div className="text-caption min-w-0 text-muted"><Narrow wide={it.label} narrow={it.short} /></div>
+            <div className="text-caption min-w-0 text-fg-muted"><Narrow wide={it.label} narrow={it.short} /></div>
             {/* Angka 40/44 dengan satuan 16 abu yang menempel (mockup: "62/64", "4,8ms"). Ponsel (mockup 390, pband): angka 28,
                 satuan 13, catatan 12/16 */}
-            <div className="flex min-w-0 items-baseline gap-0.5 text-fg">
-              <span className="text-value font-title tabular-nums slashed-zero wrap-anywhere phone:text-page"><Ticker value={it.value} /></span>
-              {it.unit && <span className="text-title text-muted tabular-nums slashed-zero phone:text-caption"><Narrow wide={it.unit} narrow={it.shortUnit} /></span>}
+            <div className="flex min-w-0 items-baseline gap-1 text-fg">
+              <span className="text-heading font-emphasis tabular-nums slashed-zero wrap-anywhere phone:text-heading"><Ticker value={it.value} /></span>
+              {it.unit && <span className="text-body text-fg-muted tabular-nums slashed-zero phone:text-caption"><Narrow wide={it.unit} narrow={it.shortUnit} /></span>}
             </div>
             {it.note && (
-              <div className={cn('text-caption flex min-w-0 items-start gap-2 wrap-break-word tabular-nums slashed-zero phone:text-hint', NOTE_TEXT[it.noteTone ?? 'neutral'])}>
+              <div className={cn('text-caption flex min-w-0 items-start gap-2 wrap-break-word tabular-nums slashed-zero phone:text-caption', NOTE_TEXT[it.noteTone ?? 'neutral'])}>
                 {/* Titik/ikon setinggi baris pertama catatan (catatan 2 baris tetap rata atas). Di pita 2x2 hilang bila warnanya
                     sudah pindah ke teks (noteTone); tanpa noteTone titik tetap tampil supaya status tidak hilang */}
                 {(it.noteTone === 'up' || (it.tone && it.tone !== 'neutral')) && (
                   <span className={cn('flex h-5 shrink-0 items-center phone:h-4', it.noteTone && it.noteTone !== 'neutral' && '@max-3xl:hidden')}>
                     {it.noteTone === 'up'
-                      ? <CheckCircle2 aria-hidden="true" size={16} className="shrink-0 text-success" />
+                      ? <CheckCircle2 aria-hidden="true" size={16} className="shrink-0 text-status-ok" />
                       : <StatusDot variant={DOT[it.tone ?? 'neutral']} label={it.label} />}
                   </span>
                 )}
@@ -144,15 +144,15 @@ export function DashCard({
         <div className={cn('flex items-start justify-between gap-3 px-6 pt-5', flat && 'max-sm:px-0 max-sm:pt-0')}>
           <div className="flex min-w-0 flex-col">
             <div className="flex min-w-0 items-center gap-2">
-              <h2 id={id} className="text-title font-title text-fg">{title}</h2>
+              <h2 id={id} className="text-body font-emphasis text-fg">{title}</h2>
               {count}
             </div>
-            {subtitle && <p className="text-secondary text-muted">{subtitle}</p>}
+            {subtitle && <p className="text-body text-fg-muted">{subtitle}</p>}
           </div>
           {action && <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">{action}</div>}
         </div>
         <div className={cn('flex grow flex-col pt-4', bodyClassName)}>{children}</div>
-        {footer && <div className={cn('flex min-h-11 flex-wrap items-center justify-between gap-x-4 border-t border-hairline px-6 py-2', flat && 'max-sm:px-0')}>{footer}</div>}
+        {footer && <div className={cn('flex min-h-11 flex-wrap items-center justify-between gap-x-4 border-t border-line px-6 py-2', flat && 'max-sm:px-0')}>{footer}</div>}
       </Card>
     </section>
   )
@@ -196,11 +196,11 @@ export function GroupRow({
     <>
       {lead !== undefined && <span className="flex w-2 shrink-0 items-center justify-center self-start" style={{ height: 'var(--text-body--line-height)' }}>{lead}</span>}
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="text-body font-title text-fg wrap-anywhere">{title}</span>
-        {meta && <span className="text-caption text-muted wrap-anywhere tabular-nums">{meta}</span>}
+        <span className="text-body font-emphasis text-fg wrap-anywhere">{title}</span>
+        {meta && <span className="text-caption text-fg-muted wrap-anywhere tabular-nums">{meta}</span>}
       </span>
-      {trail !== undefined && <span className="text-caption shrink-0 text-right text-muted tabular-nums">{trail}</span>}
-      {href && <ChevronRight aria-hidden="true" size={16} className="shrink-0 text-subtle max-lg:w-5 max-lg:h-5" />}
+      {trail !== undefined && <span className="text-caption shrink-0 text-right text-fg-muted tabular-nums">{trail}</span>}
+      {href && <ChevronRight aria-hidden="true" size={16} className="shrink-0 text-fg-muted max-lg:w-5 max-lg:h-5" />}
     </>
   )
   return (
@@ -215,10 +215,10 @@ export function GroupRow({
           onMouseLeave={onHover && (() => onHover(false))}
           onFocus={onHover && (() => onHover(true))}
           onBlur={onHover && (() => onHover(false))}
-          className="flex min-w-0 flex-1 min-h-11 items-center gap-3 rounded-ctl px-2 py-3 text-fg no-underline max-lg:min-h-14 cursor-pointer transition-colors duration-fast ease-out hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+          className="flex min-w-0 flex-1 min-h-11 items-center gap-3 rounded-control px-2 py-3 text-fg no-underline max-lg:min-h-14 cursor-pointer transition-colors duration-fast ease-out hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-interactive focus-visible:-outline-offset-2"
         >{body}</a>
       ) : (
-        <div className="flex min-w-0 flex-1 min-h-11 items-center gap-3 rounded-ctl px-2 py-3 text-fg no-underline max-lg:min-h-14">{body}</div>
+        <div className="flex min-w-0 flex-1 min-h-11 items-center gap-3 rounded-control px-2 py-3 text-fg no-underline max-lg:min-h-14">{body}</div>
       )}
       {after}
     </li>

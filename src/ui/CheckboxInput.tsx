@@ -37,16 +37,16 @@ export function CheckboxInput({ label, value, onChange, size = 'md', isLabelHidd
           className="peer absolute inset-0 coarse:-inset-y-3 m-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
         />
         <span aria-hidden="true" className={cn(
-          'flex size-4 items-center justify-center rounded-check border text-on-ink ctl-motion',
-          'peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-bg',
-          value ? 'border-ink bg-ink' : 'border-field-border bg-surface peer-hover:peer-enabled:border-text-tertiary',
+          'flex size-4 items-center justify-center rounded-badge border text-on-action ctl-motion',
+          'peer-focus-visible:ring-2 peer-focus-visible:ring-interactive peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-canvas',
+          value ? 'border-action bg-action' : 'border-line-input bg-surface peer-hover:peer-enabled:border-fg-subtle',
         )}>
-          {value && <Check className="size-3" strokeWidth={2.5} />}
+          {value && <Check className="size-3" stroke={2.25} />}
         </span>
       </div>
       <div className={cn('flex min-w-0 flex-col', isLabelHidden && 'sr-only')}>
         <label htmlFor={id} className={cn('flex cursor-pointer items-center gap-1 font-body text-fg', LABEL[size], isDisabled && 'cursor-not-allowed')}>{label}</label>
-        {description && <span id={descId} className="text-hint text-muted">{description}</span>}
+        {description && <span id={descId} className="text-caption text-fg-muted">{description}</span>}
       </div>
     </div>
   )

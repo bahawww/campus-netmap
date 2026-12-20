@@ -51,11 +51,11 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
   const bar = <PhoneBar ctx={ctx} />
   const top = (
     <>
-      {phoneHost ? createPortal(bar, phoneHost) : <div className="relative z-7 order-first flex-none border-b border-border bg-surface text-fg">{bar}</div>}
+      {phoneHost ? createPortal(bar, phoneHost) : <div className="relative z-7 order-first flex-none border-b border-line bg-surface text-fg">{bar}</div>}
       {topHost && createPortal(
         <div className="pointer-events-none flex items-start justify-between gap-2">
           <IssueChip ctx={ctx} mobile />
-          <div className="pointer-events-auto rounded-pill border border-border bg-surface p-1 shadow-2"><SnapToggles compact /></div>
+          <div className="pointer-events-auto rounded-pill border border-line bg-surface p-1 shadow-popover"><SnapToggles compact /></div>
         </div>,
         topHost,
       )}
@@ -99,13 +99,13 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
         style={short
           ? { bottom: 'calc(3.5rem + env(safe-area-inset-bottom))', width: 'min(380px, 55vw)' }
           : { height: dragH !== null ? `${dragH}px` : full ? '88%' : '48%' }}
-        className="enter relative short:absolute short:top-0 short:right-0 z-6 flex flex-none flex-col overflow-hidden rounded-t-card short:rounded-none border-t short:border-t-0 short:border-l border-border bg-surface text-fg shadow-2"
+        className="enter relative short:absolute short:top-0 short:right-0 z-6 flex flex-none flex-col overflow-hidden rounded-t-card short:rounded-none border-t short:border-t-0 short:border-l border-line bg-surface text-fg shadow-popover"
       >
         {/* Pegangan saja, tanpa baris judul (desain): ketuk = perbesar/perkecil, seret = ubah tinggi, seret jauh ke bawah = tutup; tutup juga lewat tab Alat */}
         <div onPointerDown={startDrag} className="relative flex h-6 flex-none items-start justify-center touch-none select-none short:hidden">
           {/* native: pegangan lembar bawah (ketuk/seret lewat startDrag, Enter/Spasi lewat onClick); tombol tak terlihat seukuran pegangan supaya bisa dijangkau keyboard dan pembaca layar */}
-          <button type="button" aria-label={full ? 'Perkecil panel' : 'Perbesar panel'} aria-expanded={full} onClick={(e) => { if (e.detail === 0) setFull((f) => !f) }} className="mt-1 grid h-4 w-16 cursor-pointer place-items-center rounded-pill focus-visible:outline-2 focus-visible:outline-accent">
-            <span aria-hidden="true" className="h-1 w-9 rounded-pill bg-border-emphasized" />
+          <button type="button" aria-label={full ? 'Perkecil panel' : 'Perbesar panel'} aria-expanded={full} onClick={(e) => { if (e.detail === 0) setFull((f) => !f) }} className="mt-1 grid h-4 w-16 cursor-pointer place-items-center rounded-pill focus-visible:outline-2 focus-visible:outline-interactive">
+            <span aria-hidden="true" className="h-1 w-9 rounded-pill bg-line-strong" />
           </button>
         </div>
         <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4', tab === 'properti' ? 'px-0' : 'px-4')}>{body}</div>
@@ -150,17 +150,17 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
 
   const showLap = rooms && !lapisanHidden
   const docked = showLap && !narrow
-  const CARD = 'rounded-card border border-border bg-surface text-fg shadow-2'
+  const CARD = 'rounded-card border border-line bg-surface text-fg shadow-popover'
   const showFloor = () => { ctx.select([]); setFloorOpen(true) }
   // Bilah atas: di slot topbar Shell bila terdaftar (judul "Edit peta" ikut), tanpa itu penuh lebar di atas area peta
   const bar = <EditorBar ctx={ctx} title={!!deskHost} onFloor={showFloor} />
   const top = deskHost ? 'top-0' : 'top-14'
-  const inTop = deskHost ? 'top-4' : 'top-18' // 16 px di bawah bilah
+  const inTop = deskHost ? (ctx.ed.focus ? 'top-9' : 'top-4') : (ctx.ed.focus ? 'top-23' : 'top-18') // 16 px di bawah bilah (atau 14 px di bawah penggaris 22 px saat fokus)
   return (
     <>
-      {deskHost ? createPortal(bar, deskHost) : <div className="absolute inset-x-0 top-0 z-7 border-b border-border bg-surface text-fg">{bar}</div>}
+      {deskHost ? createPortal(bar, deskHost) : <div className="absolute inset-x-0 top-0 z-7 border-b border-line bg-surface text-fg">{bar}</div>}
       {docked && (
-        <div className={cn('pointer-events-auto absolute bottom-0 left-0 z-6 flex w-72 flex-col border-r border-border bg-bg text-fg', top)}>
+        <div className={cn('pointer-events-auto absolute bottom-0 left-0 z-6 flex w-72 flex-col border-r border-line bg-canvas text-fg', top)}>
           <div className="flex min-h-0 flex-1 flex-col px-2 pt-2">
             <Lapisan ctx={ctx} noCheck action={<IconButton label="Sembunyikan Lapisan" tooltip="Sembunyikan Lapisan ([)" variant="ghost" size="sm" icon={<PanelLeftClose aria-hidden="true" size={16} className="shrink-0" />} onClick={toggleLapisan} />} />
           </div>
@@ -175,7 +175,7 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
               aria-label="Lapisan"
               title="Buka Lapisan"
               onClick={() => setLapOpen(true)}
-              className={cn(CARD, 'pointer-events-auto flex w-11 cursor-pointer flex-col items-center gap-2 py-3 text-muted transition-colors duration-fast ease-out hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent text-caption font-title')}
+              className={cn(CARD, 'pointer-events-auto flex w-11 cursor-pointer flex-col items-center gap-2 py-3 text-fg-muted transition-colors duration-fast ease-out hover:bg-surface-subtle hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive text-caption font-emphasis')}
             >
               <Layers aria-hidden="true" size={16} className="shrink-0" />
               <span style={{ writingMode: 'vertical-rl' }}>Lapisan</span>
@@ -188,20 +188,20 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
         </div>
       )}
       {/* Kiri atas kanvas: buka Lapisan (bila disembunyikan) + pil petunjuk */}
-      <div className={cn('pointer-events-none absolute z-6 flex max-w-120 min-w-0 items-center gap-2', inTop, docked ? 'left-76' : showLap ? 'left-18' : 'left-4')}>
-        {rooms && lapisanHidden && <span className="pointer-events-auto shrink-0 rounded-pill bg-surface shadow-2"><IconButton label="Tampilkan Lapisan" tooltip="Tampilkan Lapisan ([)" variant="secondary" size="sm" icon={<PanelLeftOpen aria-hidden="true" size={16} className="shrink-0" />} onClick={toggleLapisan} /></span>}
+      <div className={cn('pointer-events-none absolute z-6 flex max-w-120 min-w-0 items-center gap-2', inTop, docked ? 'left-76' : showLap ? 'left-18' : ctx.ed.focus ? 'left-10' : 'left-4')}>
+        {rooms && lapisanHidden && <span className="pointer-events-auto shrink-0 rounded-pill bg-surface shadow-popover"><IconButton label="Tampilkan Lapisan" tooltip="Tampilkan Lapisan ([)" variant="secondary" size="sm" icon={<PanelLeftOpen aria-hidden="true" size={16} className="shrink-0" />} onClick={toggleLapisan} /></span>}
         <HintPill />
       </div>
       {showRight && (
-        // Kartu kanan 336 px setinggi isinya; berhenti di atas bilah bantu gambar (40 + jarak)
-        <div className={cn('pointer-events-none absolute right-4 bottom-18 z-6 flex w-84 flex-col', inTop)}>
+        // Kartu kanan 336 px di kiri rail kamera/lantai (16 tepi + 40 rail + 12 jarak = 68 px); berhenti di atas bilah bantu gambar
+        <div className={cn('pointer-events-none absolute right-17 bottom-18 z-6 flex w-84 flex-col', inTop)}>
           {/* Properti punya kepala & bagian ber-padding sendiri; tombol lepas pilihan ada di kepalanya */}
           <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={cn(CARD, 'pointer-events-auto relative min-h-0 overflow-y-auto', (ctx.ed.help || ctx.showData) && 'p-4')}>
             <RightBody ctx={ctx} />
           </section>
         </div>
       )}
-      <SnapBar className="absolute right-4 bottom-5 z-6" />
+      <SnapBar className="absolute right-17 bottom-4 z-6" />
     </>
   )
 }

@@ -17,7 +17,7 @@ export default function MobileNav() {
   const rooms = useEditor((s) => s.mode !== 'building')
   const nSel = useEditor((s) => s.selectedIds.length)
   return (
-    <nav aria-label="Navigasi editor" className="relative z-7 flex-none border-t border-border bg-bg" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <nav aria-label="Navigasi editor" className="relative z-7 flex-none border-t border-line bg-canvas" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <ul className="grid h-16 grid-cols-4 px-2">
         {ITEMS.map(({ tab: t, label, icon: Ic }) => {
           const on = tab === t
@@ -30,14 +30,14 @@ export default function MobileNav() {
                 disabled={off}
                 onClick={() => setTab(on && t !== null ? null : t)}
                 style={{ WebkitTapHighlightColor: 'transparent' }}
-                className={cn('relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 select-none text-hint font-title disabled:cursor-default disabled:opacity-40 transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent', on ? 'text-fg' : 'text-text-tertiary active:text-fg')}
+                className={cn('relative flex flex-1 cursor-pointer flex-col items-center justify-center gap-1 select-none text-caption font-emphasis disabled:cursor-default disabled:opacity-40 transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-interactive', on ? 'text-fg' : 'text-fg-subtle active:text-fg')}
               >
-                <span className={cn('grid h-8 w-14 place-items-center rounded-pill transition-colors duration-fast ease-out', on && 'bg-nav-ind')}>
+                <span className={cn('grid h-8 w-14 place-items-center rounded-pill transition-colors duration-fast ease-out', on && 'bg-surface-active')}>
                   <Ic aria-hidden="true" className="w-5 h-5 shrink-0" />
                 </span>
                 <span>{label}</span>
                 {t === 'properti' && nSel > 0 && (
-                  <span className="absolute top-1 h-4 min-w-4 rounded-pill bg-ink px-1 text-center text-on-ink tabular-nums slashed-zero text-hint leading-4 ring-2 ring-bg" style={{ left: 'calc(50% + 12px)' }} aria-label={`${nSel} terpilih`}>{nSel}</span>
+                  <span className="absolute top-1 h-4 min-w-4 rounded-pill bg-action px-1 text-center text-on-action tabular-nums slashed-zero text-caption leading-4 ring-2 ring-canvas" style={{ left: 'calc(50% + 12px)' }} aria-label={`${nSel} terpilih`}>{nSel}</span>
                 )}
               </button>
             </li>

@@ -38,16 +38,16 @@ export default function CablingSection({ ctx }: { ctx: EditorCtx }) {
             {plan.items.length > 0 && (
               <ul className="text-caption" aria-label="Rencana kabel">
                 {plan.items.slice(0, PREVIEW).map((i) => (
-                  <li key={i.a} className="text-fg" style={{ paddingBlock: 2 }}>
-                    {name.get(i.a)} → <span className="font-title">{name.get(i.b)}</span>{i.portB && ` port ${portNo(i.portB)}`}
-                    <small className="ml-1 text-muted">≈{Math.round(i.meters)} m{!i.portB && ' · port belum diketahui'}</small>
+                  <li key={i.a} className="py-1 text-fg">
+                    {name.get(i.a)} ke <span className="font-emphasis">{name.get(i.b)}</span>{i.portB && ` port ${portNo(i.portB)}`}
+                    <small className="ml-1 text-fg-muted">≈{Math.round(i.meters)} m{!i.portB && ', port belum diketahui'}</small>
                   </li>
                 ))}
-                {plan.items.length > PREVIEW && <li className="text-muted" style={{ paddingBlock: 2 }}>+{plan.items.length - PREVIEW} lagi</li>}
+                {plan.items.length > PREVIEW && <li className="text-fg-muted" style={{ paddingBlock: 2 }}>+{plan.items.length - PREVIEW} lagi</li>}
               </ul>
             )}
-            {why.length > 0 && <p className="text-caption leading-relaxed text-muted">Dilewati: {why.map(([r, n]) => `${n} ${WHY[r]}`).join(' · ')}</p>}
-            {plan.noPortData > 0 && <p className="text-caption leading-relaxed text-muted">{plan.noPortData} switch/router belum punya jumlah port: kabel dibuat tanpa nomor port. Isi jumlah port di Properti-nya untuk penomoran otomatis.</p>}
+            {why.length > 0 && <p className="text-caption leading-relaxed text-fg-muted">Dilewati: {why.map(([r, n]) => `${n} ${WHY[r]}`).join(', ')}</p>}
+            {plan.noPortData > 0 && <p className="text-caption leading-relaxed text-fg-muted">{plan.noPortData} switch/router belum punya jumlah port: kabel dibuat tanpa nomor port. Isi jumlah port di Properti-nya untuk penomoran otomatis.</p>}
             <SwitchRow label="Rutekan lewat koridor" value={route} onChange={setRoute} />
             <Button className="coarse:min-h-11" label={`Sambungkan (${plan.items.length})`} variant="primary" size="sm" isDisabled={!plan.items.length} onClick={() => runAutoConnect(plan.items, route)} />
         </Fold>

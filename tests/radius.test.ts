@@ -42,14 +42,11 @@ function violations(kind: 'scale' | 'full', skipPending = true): string[] {
 }
 
 describe('aturan sudut (docs/ui-radius.md)', () => {
-  // Satu sistem radius: token app sekali di tokens.css; nama lama container/element/inner dipetakan ke skala yang sama
-  it('radius: skala token B di tokens.css (chip 4, tile 12, ctl 12, card 16, pill 980); container/element/inner dipetakan ke token app', () => {
-    const css = readFileSync('src/formwork/tokens.css', 'utf8')
-    const defs = Object.fromEntries([...css.matchAll(/--radius-([a-z0-9]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]))
-    expect(defs).toEqual({ chip: '4px', frame: 'var(--radius-card)', card: '16px', tile: '12px', ctl: '12px', pill: '980px', container: 'var(--radius-card)', element: 'var(--radius-ctl)', inner: 'calc(var(--radius-ctl) - 4px)' })
-    // Nilai @theme app/globals.css (utilitas rounded-*) sama dengan skala tokens.css
+  // Satu sistem radius semantik di @theme app/globals.css
+  it('radius: skala semantik di app/globals.css (badge 4, inset 8, control 12, panel 12, card 16, pill 980)', () => {
     const globals = readFileSync('app/globals.css', 'utf8')
-    for (const [name, px] of [['ctl', '12px'], ['tile', '12px'], ['card', '16px']]) expect(globals).toMatch(new RegExp(`--radius-${name}: ${px};`))
+    const defs = Object.fromEntries([...globals.matchAll(/^\s*--radius-([a-z0-9-]+):\s*([^;]+);/gm)].map((m) => [m[1], m[2]]))
+    expect(defs).toEqual({ badge: '4px', inset: '8px', control: '12px', panel: '12px', card: '16px', pill: '980px' })
   })
 
   it('objek gaya: radius angka hanya 0/1/2 (garis dan titik kecil) atau 999 (kapsul); selebihnya pakai token', () => {

@@ -15,11 +15,11 @@ export default function MobileMore({ ctx }: { ctx: EditorCtx }) {
         <SwitchRow label="Ortho 45°" value={ed.ortho} onChange={ed.toggleOrtho} />
         <SwitchRow label="Magnet" value={ed.wallMagnet} onChange={ed.toggleWallMagnet} />
         <div className="flex flex-col gap-2 py-1">
-          <span className="text-caption text-muted">Grid snap</span>
+          <span className="text-caption text-fg-muted">Grid snap</span>
           <OptionSegment label="Grid snap" mobile value={String(ed.grid)} onChange={(v) => ed.setGrid(Number(v))} options={GRIDS.map((g) => ({ value: g, label: g === '0' ? 'Mati' : `${g.replace('.', ',')} m` }))} />
         </div>
       </PropSection>
-      <div className="flex flex-col gap-0.5">
+      <div className="flex flex-col gap-1">
         <ActionRow icon={Frame} label={ed.focus ? 'Keluar mode fokus' : 'Mode fokus (kanvas grid)'} onClick={ed.toggleFocus} />
         <ActionRow icon={Database} label="Data & riwayat" onClick={() => { ed.setHelp(false); ctx.setShowData(true) }} />
         <ActionRow icon={CircleHelp} label="Bantuan & gerakan sentuh" onClick={() => { ctx.setShowData(false); ed.setHelp(true) }} />

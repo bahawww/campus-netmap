@@ -7,7 +7,7 @@ import { checkEntity } from '../../server/validate'
 // Audit 2026-12 (docs/audit-2026-12.md): properti tambahan untuk validator server (server/validate.ts, server/pins.ts).
 // Data nyata public/data dipakai sebagai dokumen acuan supaya relasi (gedung, perangkat, ruangan) bisa dicek.
 const j = (f: string) => JSON.parse(readFileSync(`public/data/${f}`, 'utf8'))
-const data: Record<Kind, Record<string, unknown>[]> = { buildings: j('building.json'), rooms: j('rooms.geojson').features, devices: j('devices.geojson').features, links: j('links.json'), doors: j('doors.geojson').features, pins: [], views: [] }
+const data: Record<Kind, Record<string, unknown>[]> = { buildings: j('building.json'), rooms: j('rooms.geojson').features, devices: j('devices.geojson').features, links: j('links.json'), doors: j('doors.geojson').features, views: [] }
 const doc = new Y.Doc()
 for (const k of KINDS) for (const v of data[k]) doc.getMap(k).set(idOf(k, v), v)
 
@@ -23,7 +23,6 @@ const third = fc.oneof(fc.double(), fc.string({ maxLength: 20 }), fc.object({ ma
 const anyPt = fc.oneof(fc.tuple(lng, lat), fc.tuple(lng, lat, third))
 const deviceWith = (coords: unknown, props: Obj = {}) => ({ ...dev0, geometry: { type: 'Point', coordinates: coords }, properties: { ...dev0.properties, ...props } })
 const isNum = (x: unknown) => typeof x === 'number' && Number.isFinite(x)
-const pinWith = (pt: unknown) => ({ id: 'p1', building: b0.id, level: 0, pt, title: 'Isu', note: '', status: 'open', author: 'Ed', createdAt: 1 })
 
 describe('properti audit 2026-12: validator server', () => {
   it('checkEntity total: nilai JSON sembarang tidak pernah melempar galat, untuk semua jenis', () => {
@@ -40,10 +39,9 @@ describe('properti audit 2026-12: validator server', () => {
     }), { numRuns: 300 })
   })
 
-  it('titik perangkat dan pin yang diterima: semua komponen koordinat adalah angka hingga', () => {
+  it('titik perangkat yang diterima: semua komponen koordinat adalah angka hingga', () => {
     fc.assert(fc.property(anyPt, (p) => {
       if (checkEntity(doc as never, 'devices', devId, deviceWith(p)) === null) expect((p as unknown[]).every(isNum)).toBe(true)
-      if (checkEntity(doc as never, 'pins', 'p1', pinWith(p)) === null) expect((p as unknown[]).every(isNum)).toBe(true)
     }), { numRuns: 300 })
   })
 
@@ -51,7 +49,6 @@ describe('properti audit 2026-12: validator server', () => {
     fc.assert(fc.property(lng, lat, fc.option(fc.double({ min: -1000, max: 1000, noNaN: true }), { nil: undefined }), (x, y, z) => {
       const p = z === undefined ? [x, y] : [x, y, z]
       expect(checkEntity(doc as never, 'devices', devId, deviceWith(p))).toBeNull()
-      expect(checkEntity(doc as never, 'pins', 'p1', pinWith(p))).toBeNull()
     }), { numRuns: 200 })
   })
 

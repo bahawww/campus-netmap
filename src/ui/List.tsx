@@ -10,7 +10,7 @@ export function List({ hasDividers, edge, className, children }: {
   className?: string
   children?: ReactNode
 }) {
-  return <ul role="list" data-edge={edge} data-dividers={hasDividers ? '' : undefined} className={cn('m-0 flex list-none flex-col p-0', hasDividers && 'divide-y divide-hairline', className)}>{children}</ul>
+  return <ul role="list" data-edge={edge} data-dividers={hasDividers ? '' : undefined} className={cn('m-0 flex list-none flex-col p-0', hasDividers && 'divide-y divide-line', className)}>{children}</ul>
 }
 
 export function ListItem({ label, description, endContent, onClick }: {
@@ -22,7 +22,7 @@ export function ListItem({ label, description, endContent, onClick }: {
   const body = (
     <>
       <span className="block truncate text-body text-fg">{label}</span>
-      {description && <span className="block text-caption text-muted">{description}</span>}
+      {description && <span className="block text-caption text-fg-muted">{description}</span>}
     </>
   )
   return (

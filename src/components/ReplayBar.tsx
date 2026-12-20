@@ -65,10 +65,10 @@ export default function ReplayBar() {
   const shown = useReplay((s) => s.t)
 
   return (
-    <div role="region" aria-label="Putar ulang status" className="nm-material pointer-events-auto flex w-full max-w-180 flex-col gap-2 rounded-card border border-hairline px-4 py-3 text-caption text-fg shadow-2">
+    <div role="region" aria-label="Putar ulang status" className="nm-material pointer-events-auto flex w-full max-w-180 flex-col gap-2 rounded-card border border-line px-4 py-3 text-caption text-fg shadow-popover">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="font-title text-accent">Putar ulang</span>
-        <span aria-live="polite" className="tabular-nums">{shown !== null ? <>Menampilkan <strong className="font-title">{fmt(shown)}</strong></> : range && !range.oldest ? 'Belum ada riwayat status.' : 'Memuat riwayat…'}</span>
+        <span className="font-emphasis text-interactive">Putar ulang</span>
+        <span aria-live="polite" className="tabular-nums">{shown !== null ? <>Menampilkan <strong className="font-emphasis">{fmt(shown)}</strong></> : range && !range.oldest ? 'Belum ada riwayat status.' : 'Memuat riwayat…'}</span>
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <IconButton variant="secondary" size="sm" isDisabled={!range?.oldest} label={active ? 'Jeda' : 'Putar'} icon={active ? <Pause aria-hidden="true" className="w-4 h-4 shrink-0" /> : <Play aria-hidden="true" size={16} />} onClick={() => { if (t >= max) { setT(min); setPlaying(true) } else setPlaying(!active) }} />
           <SegmentedControl label="Kecepatan" size="sm" value={speed} onChange={(v) => setSpeed(v as Speed)}>
@@ -83,12 +83,12 @@ export default function ReplayBar() {
         <div className="relative pb-2">
           <input type="range" aria-label="Waktu" aria-valuetext={fmt(t)} className="w-full cursor-pointer accent-accent" min={min} max={max} step={1000} value={t} onChange={(e) => { setPlaying(false); setT(Number(e.target.value)) }} />
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5">
-            {range.marks.map((m, i) => <span key={i} className={cn('absolute h-full w-px', m.status === 'down' ? 'bg-error-fill' : 'bg-success-fill')} style={{ left: `${((m.t - min) / span) * 100}%` }} />)}
+            {range.marks.map((m, i) => <span key={i} className={cn('absolute h-full w-px', m.status === 'down' ? 'bg-status-danger' : 'bg-status-ok')} style={{ left: `${((m.t - min) / span) * 100}%` }} />)}
           </div>
-          <div className="flex justify-between text-muted tabular-nums text-micro"><span>{fmt(min)}</span><span>{fmt(max)}</span></div>
+          <div className="flex justify-between text-fg-muted tabular-nums text-caption"><span>{fmt(min)}</span><span>{fmt(max)}</span></div>
         </div>
       ) : null}
-      {error && <span role="alert" className="text-error">{error}</span>}
+      {error && <span role="alert" className="text-status-danger">{error}</span>}
     </div>
   )
 }

@@ -65,7 +65,7 @@ describe('twin3dEdit: konversi & pemetaan klik/seret 3D', () => {
     )
   })
 
-  it('properti: canEditIn3d hanya mengizinkan select/device/link/pin/ruler di mode ruangan', () => {
+  it('properti: canEditIn3d hanya mengizinkan select/device/link/ruler di mode ruangan', () => {
     fc.assert(
       fc.property(
         fc.boolean(),
@@ -81,10 +81,6 @@ describe('twin3dEdit: konversi & pemetaan klik/seret 3D', () => {
       ),
       { numRuns: 150 },
     )
-  })
-
-  it('alat pin di mode edit ruangan tetap boleh 3D, tidak dipaksa ke 2D', () => {
-    expect(canEditIn3d(true, 'pin', 'rooms', false, false)).toBe(true)
   })
 
   it('alat ruler di mode edit ruangan boleh 3D (penggaris twin), tidak dipaksa ke 2D', () => {
@@ -202,7 +198,7 @@ describe('twin3dEdit S2: snap, pindah lantai, batal', () => {
     expect(Math.abs(distM(p, n.pt) - 0.25)).toBeLessThan(0.001)
     expect(r.guides.length).toBeGreaterThan(0)
     expect(l.setEditGuides).toHaveBeenLastCalledWith(r.guides, 0, null)
-    expect(labels.at(-1)).toMatch(/^Tembok · Δ \d+,\d\d m$/)
+    expect(labels.at(-1)).toMatch(/^Tembok, Δ \d+,\d\d m$/)
   })
 
   it('properti: hasil seret yang di-snap lalu dilepas selalu di dalam floorShape', async () => {
@@ -239,7 +235,7 @@ describe('twin3dEdit S2: snap, pindah lantai, batal', () => {
     expect(eg.slice(0, 2)).toEqual([[], 1])
     expect(eg[2].from).toBe(0)
     near(eg[2].pt, P1)
-    expect(labels.at(-1)).toMatch(/^Ke Lantai 2 · Δ \d+,\d\d m$/)
+    expect(labels.at(-1)).toMatch(/^Ke Lantai 2, Δ \d+,\d\d m$/)
     undoManager.stopCapturing()
     const before = undoManager.undoStack.length, setLevel = jest.fn()
     expect(drag3dCommit(g, { layer: l, ds: useDataStore.getState(), setNotice: () => {}, setLevel })).toBe(true)

@@ -15,13 +15,13 @@ const GROUPS: ActionGroup[] = ['Alat', 'Pilih', 'Ubah', 'Susun', 'Ruangan', 'Jar
 
 const FEATURES: [string, string][] = [
   ['Seret presisi', 'Satu seretan = satu langkah undo; Esc saat menyeret = batal. Ketik jarak sambil menyeret (3, 3x-2, 3a45) lalu lepas/Enter. Panduan jarak sama muncul di antara objek. Seret titik tengah sisi ruangan = dorong dinding.'],
-  ['Tahan alat & papan klip', 'Q menahan alat gambar supaya tetap aktif sesudah tiap bentuk. Ctrl+X potong, Ctrl+Shift+V tempel di tempat (koordinat sama, kabel antar perangkat ikut). Kotak pilih kanan→kiri ikut memilih yang tersentuh.'],
+  ['Tahan alat & papan klip', 'Q menahan alat gambar supaya tetap aktif sesudah tiap bentuk. Ctrl+X potong, Ctrl+Shift+V tempel di tempat (koordinat sama, kabel antar perangkat ikut). Kotak pilih kanan ke kiri ikut memilih yang tersentuh.'],
   ['Stamp & larik', 'Tab Alat > Stamp: pilih templat (atau simpan pilihan sebagai stamp), lalu G menaruhnya di kursor. Panel pilihan > "Ulangi (larik)": N salinan berjarak tetap; koridor tunggal: AP tiap X m.'],
   ['Kabel cepat', 'Pilih perangkat tanpa uplink > "Sambung ke switch terdekat": pratinjau lalu satu kali undo. Pilih ≥2 kabel > "Ubah N kabel": jenis, rute, isi port kosong.'],
   ['Ubah massal & validasi', 'Pilih ≥2 perangkat > "Ubah semua perangkat terpilih". Ruangan: "Panjang sisi" untuk ketik panjang tiap sisi. F2 = ganti nama. Tab Periksa: tombol Perbaiki untuk masalah yang bisa dibetulkan otomatis.'],
   ['Alur lantai', 'PageUp/PageDown ganti lantai; Alt+PageUp/PageDown memindahkan pilihan ke lantai atas/bawah. "Salin ke lantai…" menyalin pilihan ke beberapa lantai. Tab Alat > "Bayangan lantai bawah" menampilkan denah lantai bawah sebagai patokan.'],
   ['Edit 3D', 'Seret perangkat di 3D: snap seperti 2D, lepas di pelat lantai lain = pindah lantai, Esc = batal tanpa perubahan. Klik pelat = pilih ruangan; klik kanan = menu aksi.'],
-  ['Penomoran otomatis', 'Pilih minimal dua ruangan atau perangkat, lalu buka Penomoran otomatis di panel: pola {n} {nn} {l} {gedung}, pratinjau lama → baru, peringatan bentrok, satu kali undo.'],
+  ['Penomoran otomatis', 'Pilih minimal dua ruangan atau perangkat, lalu buka Penomoran otomatis di panel: pola {n} {nn} {l} {gedung}, pratinjau lama ke baru, peringatan bentrok, satu kali undo.'],
   ['Gedung > lantai > ruangan', 'Tiga level dengan warna berbeda. Ruangan, perangkat, dan pintu tidak bisa keluar dari denah gedung; gedung tidak boleh saling menimpa.'],
   ['Overview', 'Awal: semua gedung tersorot. Zoom dekat = langsung terlihat isi lantai dasar semua gedung. Klik gedung (di peta atau daftar) untuk masuk; zoom out manual = kembali ke overview.'],
   ['Mode fokus', 'Peta dasar diganti kanvas netral berisi grid per meter dan penggaris (titik nol di pojok kiri-bawah gedung). Di luar denah gedung diredam. Garis bidik mengikuti kursor.'],
@@ -72,51 +72,50 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
   const touch = mobile ?? coarse
   const shown = editorActions().filter((a) => a.shortcut)
   const keys = (
-    <>
+    <div className="flex flex-col divide-y divide-line">
       {GROUPS.map((g) => {
         const rows = shown.filter((a) => a.group === g).map((a): [string, string] => [a.shortcut!, a.label])
-        return rows.length > 0 && <div key={g}><h4 className="text-micro mt-3 text-muted" style={{ marginBottom: 2 }}>{g}</h4><KeyTable rows={rows} /></div>
+        return rows.length > 0 && <div key={g} className="py-2 first:pt-0"><KeyTable rows={rows} /></div>
       })}
-      <h4 className="text-micro mt-3 text-muted" style={{ marginBottom: 2 }}>Tombol dan gestur lain</h4>
-      <KeyTable rows={SPECIAL} />
-    </>
+      <div className="py-2"><KeyTable rows={SPECIAL} /></div>
+    </div>
   )
   return (
     <section aria-label="Bantuan & pintasan editor">
-      <div className="mb-3 flex items-center justify-between gap-2 border-b border-border pb-2">
+      <div className="mb-3 flex items-center justify-between gap-2 border-b border-line pb-2">
         <Button label="Kembali" variant="ghost" size="sm" className={cn('-ml-2', touch && 'min-h-11')} icon={<ArrowLeft aria-hidden="true" size={16} className="shrink-0" />} onClick={onClose} />
-        <h2 className="text-caption font-title text-fg">Bantuan &amp; pintasan editor</h2>
+        <h2 className="text-caption font-emphasis text-fg">Bantuan &amp; pintasan editor</h2>
       </div>
       {touch && (
         <>
-          <h3 className="text-micro mb-1 text-muted font-title">Gerakan sentuh</h3>
+          <h3 className="text-caption mb-1 text-fg-muted font-emphasis">Gerakan sentuh</h3>
           <dl className="mb-5">
             {TOUCH.map(([t, d]) => (
               <div key={t} className="not-last:mb-2">
-                <dt className="text-body font-title text-fg">{t}</dt>
-                <dd className="text-caption leading-relaxed text-muted">{d}</dd>
+                <dt className="text-body font-emphasis text-fg">{t}</dt>
+                <dd className="text-caption leading-relaxed text-fg-muted">{d}</dd>
               </div>
             ))}
           </dl>
         </>
       )}
-      <h3 className="text-micro mb-1 text-muted font-title">Fitur penting</h3>
+      <h3 className="text-caption mb-1 text-fg-muted font-emphasis">Fitur penting</h3>
       <dl className="m-0">
         {FEATURES.map(([t, d]) => (
           <div key={t} className="not-last:mb-2">
-            <dt className="text-body font-title text-fg">{t}</dt>
-            <dd className="text-caption leading-relaxed text-muted">{d}</dd>
+            <dt className="text-body font-emphasis text-fg">{t}</dt>
+            <dd className="text-caption leading-relaxed text-fg-muted">{d}</dd>
           </div>
         ))}
       </dl>
       {touch ? (
         <details className="mt-5">
-          <summary className="text-micro font-title flex min-h-11 cursor-pointer items-center text-muted">Pintasan keyboard (keyboard fisik)</summary>
+          <summary className="text-caption font-emphasis flex min-h-11 cursor-pointer items-center text-fg-muted">Pintasan keyboard (keyboard fisik)</summary>
           {keys}
         </details>
       ) : (
         <>
-          <h3 className="text-micro mb-1 text-muted font-title mt-5">Pintasan keyboard</h3>
+          <h3 className="text-caption mb-1 text-fg-muted font-emphasis mt-5">Pintasan keyboard</h3>
           {keys}
         </>
       )}
@@ -129,11 +128,11 @@ function KeyTable({ rows }: { rows: [string, string][] }) {
     <table className="text-caption w-full">
       <tbody>
         {rows.map(([k, d]) => (
-          <tr key={`${k}|${d}`} className="border-b border-border/50 last:border-b-0">
+          <tr key={`${k}|${d}`} className="border-b border-line/50 last:border-b-0">
             <td className="py-2 pr-3 align-top">
-              <kbd className="text-micro rounded-chip border border-border bg-surface px-2 py-px whitespace-nowrap text-fg inline-block">{k}</kbd>
+              <kbd className="text-caption rounded-badge border border-line bg-surface px-2 py-px whitespace-nowrap text-fg inline-block">{k}</kbd>
             </td>
-            <td className="py-2 text-muted">{d}</td>
+            <td className="py-2 text-fg-muted">{d}</td>
           </tr>
         ))}
       </tbody>

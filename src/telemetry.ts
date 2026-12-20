@@ -20,8 +20,8 @@ export interface ColorModeOption {
 
 export const COLOR_MODES: readonly ColorModeOption[] = [
   { value: 'status', label: 'Status', title: 'Warna berdasarkan status perangkat & kabel (termasuk degradasi)' },
-  { value: 'util', label: 'Utilisasi', title: 'Gradien hijau → kuning → merah dan lebar kabel menurut utilisasi' },
-  { value: 'latency', label: 'Latensi', title: 'Gradien hijau → kuning → merah menurut latensi & packet loss' },
+  { value: 'util', label: 'Utilisasi', title: 'Gradien hijau, kuning, merah dan lebar kabel menurut utilisasi' },
+  { value: 'latency', label: 'Latensi', title: 'Gradien hijau, kuning, merah menurut latensi & packet loss' },
   { value: 'kind', label: 'Jenis', title: 'Warna berdasarkan jenis kabel (Backbone/Fiber/UTP/Nirkabel) & perangkat' },
 ]
 
@@ -232,10 +232,9 @@ export function deviceColor(
   live: Record<string, LiveState>,
   telemetry: TelemetrySnapshot,
   pal: MapPalette,
-  opts: { maint?: boolean; dim?: boolean } = {},
+  opts: { dim?: boolean } = {},
 ): string {
   if (opts.dim) return pal.b3d.dim
-  if (opts.maint) return pal.sig.maint
   const st = deviceTelemetryStatus(d, live, telemetry)
   if (mode === 'status') {
     return st === 'down' ? pal.sig.down : st === 'warn' ? pal.sig.warn : st === 'none' ? pal.sig.unknown : pal.sig.normal

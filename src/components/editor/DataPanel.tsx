@@ -21,11 +21,11 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
   const [pendingImport, setPendingImport] = useState<Data | null>(null)
   return (
     <div>
-      <div className="mb-3 flex items-center justify-between gap-2 border-b border-border pb-2">
+      <div className="mb-3 flex items-center justify-between gap-2 border-b border-line pb-2">
         <Button label="Kembali" variant="ghost" size="sm" className="-ml-2" icon={<ArrowLeft aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={() => setShowData(false)} />
-        <span className="text-caption font-title text-fg">Data &amp; riwayat</span>
+        <span className="text-caption font-emphasis text-fg">Data &amp; riwayat</span>
       </div>
-      <h2 className="text-caption mt-5 mb-2 font-title text-fg">Ekspor &amp; impor</h2>
+      <h2 className="text-caption mt-5 mb-2 font-emphasis text-fg">Ekspor &amp; impor</h2>
       <div className="my-2 flex flex-wrap gap-2">
         <Button className="min-w-0 flex-1 coarse:min-h-11" label="Ekspor JSON" variant="secondary" size="sm" onClick={() => {
           const a = document.createElement('a')
@@ -41,7 +41,7 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
           download('netmap-kabel.csv', csv([['id', 'dari', 'port_dari', 'ke', 'port_ke', 'jenis', 'label', 'panjang_m'],
             ...data.links.map((l) => [l.id, devName(l.a), l.portA ?? '', devName(l.b), l.portB ?? '', l.kind, l.label ?? '', lenOf(l).toFixed(1)])]), 'text/csv')
         }} />
-        <label className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-pill border border-border-emphasized bg-surface px-3 whitespace-nowrap text-fg coarse:h-11 hover:bg-surface-2 text-body font-title">Impor JSON
+        <label className="inline-flex h-8 flex-1 cursor-pointer items-center justify-center rounded-pill border border-line-strong bg-surface px-3 whitespace-nowrap text-fg coarse:h-11 hover:bg-surface-subtle text-body font-emphasis">Impor JSON
           <input type="file" accept="application/json" hidden onChange={async (e) => {
             const f = e.target.files?.[0]
             e.target.value = ''

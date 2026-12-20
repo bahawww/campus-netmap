@@ -86,7 +86,7 @@ export function findIssues(d: Data): Issue[] {
     const a = devById.get(l.a), b = devById.get(l.b)
     if (!a || !b) continue
     const m = linkMeta(l, a, b).meters
-    const label = l.label || `${a.properties.name} ↔ ${b.properties.name}`
+    const label = l.label || `${a.properties.name} - ${b.properties.name}`
     if (m > 100) out.push({ key: `utp-${l.id}`, sev: 'err', text: `Kabel UTP ${label}: ${num(m, 1)} m (> 100 m)`, bid: a.properties.building, level: a.properties.level, ids: [l.id] })
     else if (m > 90) out.push({ key: `utp-${l.id}`, sev: 'warn', text: `Kabel UTP ${label}: ${num(m, 1)} m (> 90 m)`, bid: a.properties.building, level: a.properties.level, ids: [l.id] })
   }
