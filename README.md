@@ -40,7 +40,7 @@ Produksi (Docker):
 
 ```bash
 docker build -t campus-netmap .
-docker run -d -p 5173:5173 --env-file .env.local -v /path/data:/data campus-netmap
+docker run -d -p 3073:3073 --env-file .env.local -v /path/data:/data campus-netmap
 ```
 
 Data monitoring dari LibreNMS: isi `NETMAP_LIBRENMS_URL` dan `NETMAP_LIBRENMS_TOKEN` (token user read-only) di env server. Tanpa itu, status perangkat dari dalam LAN kampus: jalankan `scripts/probe.mjs` di mesin kampus (lihat komentar di file itu) dan isi `NETMAP_PROBE_TOKEN` di server.

@@ -18,7 +18,7 @@ on:
         default: campus-netmap-alpha
         required: true
       host_port:
-        description: Port host yang dipetakan ke 5173 di container
+        description: Port host yang dipetakan ke 3073 di container
         default: '3075'
         required: true
       app_dir:

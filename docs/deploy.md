@@ -76,7 +76,7 @@ Actions > **Deploy (manual)** > **Run workflow**. Input:
 | `ref` | `alpha` | Branch, tag, atau commit. Workflow mengubahnya jadi SHA tetap. |
 | `image_source` | `build-on-vps` | Lihat tabel di atas |
 | `container` | `campus-netmap-alpha` | Nama container |
-| `host_port` | `3075` | Port host ke port 5173 di container |
+| `host_port` | `3075` | Port host ke port 3073 di container |
 | `app_dir` | `/opt/campus-netmap` | Clone repo di VPS |
 | `data_dir` | `/opt/campus-netmap-formwork-data` | Volume `/data` |
 | `env_file` | kosong | File env di VPS untuk `docker run --env-file`, mis. bila perlu `NETMAP_SLA_TARGET` |
@@ -92,7 +92,7 @@ Skrip: `scripts/deploy-remote.sh` (dikirim lewat SSH, tidak disimpan di VPS).
 3. Stop container lama.
 4. Salin `netmap.db` (dan `-wal`, `-shm` bila ada) ke `<data_dir>/backup/predeploy-<waktu UTC>/`. Disimpan 5 salinan terakhir.
 5. Ganti nama container lama jadi `<container>-prev-<tag lama>`. Container ini tidak dihapus.
-6. Jalankan container baru dengan pengaturan yang sama seperti deploy manual: `-p <port>:5173`, `-v <data_dir>:/data`, `--restart unless-stopped`, network `bridge`, log `json-file` 10 MB x 3, env bawaan image.
+6. Jalankan container baru dengan pengaturan yang sama seperti deploy manual: `-p <port>:3073`, `-v <data_dir>:/data`, `--restart unless-stopped`, network `bridge`, log `json-file` 10 MB x 3, env bawaan image.
 7. Cek `http://127.0.0.1:<port>/healthz` sampai 90 detik.
 8. Health gagal: log 80 baris terakhir dicetak, container baru di-stop dan diberi nama `<container>-failed-<sha>-<waktu>`, container lama dikembalikan ke nama aslinya lalu dinyalakan dan dicek lagi. Workflow tetap ditandai gagal.
 

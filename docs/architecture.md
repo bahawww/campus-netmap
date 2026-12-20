@@ -74,7 +74,7 @@ Variabel lingkungan:
 
 | Nama | Isi |
 |---|---|
-| `PORT`, `HOST` | Alamat dengar (bawaan `5173`, `0.0.0.0`) |
+| `PORT`, `HOST` | Alamat dengar (bawaan `3073`, `0.0.0.0`) |
 | `NETMAP_DATA` | Folder data (di image: `/data`) |
 | `NETMAP_USER`, `NETMAP_PASS` | Admin pertama, hanya dipakai saat tabel pengguna kosong |
 | `NETMAP_PROBE_TOKEN` | Token probe (≥ 16 karakter). Diisi = mode probe |

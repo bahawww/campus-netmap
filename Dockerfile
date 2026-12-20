@@ -1,6 +1,6 @@
 # Image produksi campus-netmap: build sekali, start tanpa internet.
 #   docker build -t campus-netmap .
-#   docker run -d -p 5173:5173 -v /path/data:/data --env-file .env.local campus-netmap
+#   docker run -d -p 3073:3073 -v /path/data:/data --env-file .env.local campus-netmap
 # Server kustom (server/index.ts) menyajikan klien lewat next() dari .next/ hasil `next build`.
 # Output standalone tidak bisa dipakai (server kustom), jadi runtime membawa node_modules sendiri, dirampingkan di bawah.
 FROM node:22-alpine AS build
@@ -16,7 +16,7 @@ FROM node:22-alpine
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 RUN apk add --no-cache iputils-tracepath
-ENV NODE_ENV=production NETMAP_DATA=/data PORT=5173 NODE_OPTIONS="--disable-warning=ExperimentalWarning"
+ENV NODE_ENV=production NETMAP_DATA=/data PORT=3073 NODE_OPTIONS="--disable-warning=ExperimentalWarning"
 COPY package.json package-lock.json ./
 # Perampingan node_modules runtime (semua terukur, lihat laporan F1-B):
 # - klien sudah dibundel Turbopack ke .next/static; pustaka sisi-klien tidak pernah di-import server/ maupun next() produksi
@@ -35,6 +35,6 @@ COPY public ./public
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data
-EXPOSE 5173
+EXPOSE 3073
 HEALTHCHECK --interval=30s --timeout=3s --start-period=20s CMD wget -qO- http://127.0.0.1:${PORT}/healthz || exit 1
 CMD ["node", "server/index.ts"]

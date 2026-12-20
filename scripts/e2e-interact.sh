@@ -140,7 +140,7 @@ else
 
   step "mulai container sekali pakai $CONTAINER_NAME di 127.0.0.1:$E2E_PORT"
   CONTAINER_ID="$(docker run -d --name "$CONTAINER_NAME" --label "netmap.e2e.run=$$" --user "$(id -u):$(id -g)" -e HOME=/tmp \
-    -e NETMAP_DATA=/data -p "127.0.0.1:${E2E_PORT}:5173" -v "$DATA_DIR:/data" \
+    -e NETMAP_DATA=/data -p "127.0.0.1:${E2E_PORT}:3073" -v "$DATA_DIR:/data" \
     "$IMAGE_TAG")" || {
     # Container yang sudah terbentuk tapi gagal start hanya ditandai label run ini, jadi milik run lain aman.
     ids="$(docker ps -aq --filter "label=netmap.e2e.run=$$")"
@@ -153,7 +153,7 @@ else
   BASE_URL="http://127.0.0.1:${E2E_PORT}"
   ready=0
   for _ in $(seq 1 40); do
-    if docker exec "$CONTAINER_NAME" wget -qO- http://127.0.0.1:5173/healthz >/dev/null 2>&1; then
+    if docker exec "$CONTAINER_NAME" wget -qO- http://127.0.0.1:3073/healthz >/dev/null 2>&1; then
       ready=1
       break
     fi
