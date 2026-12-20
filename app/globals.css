@@ -83,7 +83,7 @@
   --color-action-hover: light-dark(#2E2E2E, #E5E5E5);
   --color-on-action: light-dark(#FFFFFF, #0A0A0A);
   --color-interactive: light-dark(#171717, #E5E5E5);
-  --color-brand: light-dark(#171717, #FAFAFA);
+  --color-brand: light-dark(#0070F3, #3291FF);
   --color-focus-ring: light-dark(rgb(23 23 23 / 0.18), rgb(250 250 250 / 0.28));
 
   /* ---- Warna status fungsional ---- */
@@ -278,7 +278,7 @@
     --color-action-hover: light-dark(#2E2E2E, #E5E5E5);
     --color-on-action: light-dark(#FFFFFF, #0A0A0A);
     --color-interactive: light-dark(#171717, #E5E5E5);
-    --color-brand: light-dark(#171717, #FAFAFA);
+    --color-brand: light-dark(#0070F3, #3291FF);
     --color-focus-ring: light-dark(rgb(23 23 23 / 0.18), rgb(250 250 250 / 0.28));
 
     --color-status-ok: light-dark(#1F7A35, #4CD964);

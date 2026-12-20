@@ -66,7 +66,7 @@ export function Button({ label, variant, size, icon, endContent, isDisabled, isL
       {isLoading && !spinIcon && <Spinner />}
       {spinIcon && <Spinner inline />}
       {hasIcon && !spinIcon && <span className={cn('inline-flex shrink-0 items-center justify-center', isIconOnly ? ICON_ONLY_BOX[size] : ICON_BOX[size], hide)}>{icon}</span>}
-      {!isIconOnly && <span className={cn('min-w-0 truncate', hide)}>{label}</span>}
+      {!isIconOnly && <span className={cn('min-w-0 truncate py-1', hide)}>{label}</span>}
       {hasEnd && <span className={cn('inline-flex shrink-0 items-center', ICON_BOX[size], hide)}>{endContent}</span>}
       {isIconOnly && indicator && <Indicator indicator={indicator} size={size} />}
     </>

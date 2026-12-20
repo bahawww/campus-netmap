@@ -35,11 +35,11 @@ function BuildingFloor({ compact }: { compact?: boolean }) {
         onChange={(v) => { const [bid, l] = v.split('|'); if (bid !== buildingId) setBuilding(bid); setLevel(Number(l)) }}
         options={buildings.flatMap((x) => x.floors.map((f) => ({ value: `${x.id}|${f.level}`, label: `${x.name}, ${f.name.trim()}` })))}
         renderValue={() => compact
-          ? <span className="truncate text-body font-emphasis">{b?.name}, {floorName}</span>
+          ? <span className="min-w-0 flex-1 truncate py-1 text-body font-emphasis">{b?.name}, {floorName}</span>
           : (
-            <span className="flex min-w-0 items-center gap-2">
+            <span className="flex w-full min-w-0 items-center gap-2">
               <Building2 aria-hidden="true" size={14} className="shrink-0 text-fg-subtle" />
-              <span className="truncate font-emphasis">{b?.name}, {floorName}</span>
+              <span className="min-w-0 flex-1 truncate py-1 font-emphasis">{b?.name}, {floorName}</span>
             </span>
           )}
         hasSearch

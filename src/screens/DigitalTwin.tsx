@@ -448,7 +448,7 @@ function PhoneChips({ data, total, down, warn, onStatus }: { data: Data; total: 
   return (
     <div role="group" aria-label="Lokasi dan lapisan peta" className="pointer-events-none absolute inset-x-4 top-3 z-6 flex min-w-0 items-center gap-2">
       <span className="pointer-events-auto inline-flex min-w-0">
-        <DropdownMenu hasChevron button={{ size: 'md', variant: 'secondary', label: `Gedung dan lantai: ${here}`, icon: <Building2 aria-hidden="true" className="size-4 shrink-0 text-fg-subtle" />, children: <span className="block truncate">{here}</span> }} items={items} />
+        <DropdownMenu hasChevron button={{ size: 'md', variant: 'secondary', label: `Gedung dan lantai: ${here}`, icon: <Building2 aria-hidden="true" className="size-4 shrink-0 text-fg-subtle" />, children: here }} items={items} />
       </span>
       <span className="pointer-events-auto inline-flex shrink-0">
         <Button

@@ -7,10 +7,10 @@ import type { ReactNode } from 'react'
 export const metadata: Metadata = {
   icons: {
     icon: [
-      { url: '/favicon.svg?v=2', type: 'image/svg+xml' },
-      { url: '/favicon.ico?v=2', sizes: '48x48' },
+      { url: '/favicon.svg?v=3', type: 'image/svg+xml' },
+      { url: '/favicon.ico?v=3', sizes: '48x48' },
     ],
-    apple: '/apple-touch-icon.png?v=2',
+    apple: '/apple-touch-icon.png?v=3',
   },
 }
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#FFFFFF', colorScheme: 'light dark' }

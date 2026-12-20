@@ -72,7 +72,7 @@ export function Selector(p: SelectorProps) {
   const known = value !== undefined && flat.some((o) => o.value === value)
   const item = (o: SelectorOption) => (
     <RS.Item key={o.value} value={enc(o.value)} disabled={o.isDisabled} className={cn(OPTION, known && o.value === value && 'font-emphasis')}>
-      <RS.ItemText>{o.label}</RS.ItemText>
+      <span className="min-w-0 flex-1 truncate py-1"><RS.ItemText>{o.label}</RS.ItemText></span>
       <RS.ItemIndicator><Check aria-hidden="true" className="size-4 shrink-0 text-fg" /></RS.ItemIndicator>
     </RS.Item>
   )
@@ -83,7 +83,9 @@ export function Selector(p: SelectorProps) {
         : (
           <RS.Root value={known ? enc(value) : ''} onValueChange={(v) => onChange(dec(v))} required={isRequired} disabled={isDisabled}>
             <RS.Trigger id={`${id}-trigger`} aria-labelledby={`${id}-label`} aria-invalid={status ? true : undefined} aria-describedby={status ? errId : undefined} className={triggerClasses(size, variant, !!status, isDisabled)}>
-              <span className="min-w-0 flex-1 truncate text-left"><RS.Value placeholder={placeholder ?? 'Pilih…'}>{renderValue?.()}</RS.Value></span>
+              {renderValue
+                ? <span className="flex min-w-0 flex-1 items-center text-left"><RS.Value placeholder={placeholder ?? 'Pilih…'}>{renderValue()}</RS.Value></span>
+                : <span className="min-w-0 flex-1 truncate py-1 text-left"><RS.Value placeholder={placeholder ?? 'Pilih…'} /></span>}
               <RS.Icon><ChevronDown aria-hidden="true" className={cn(CHEVRON, 'group-aria-expanded:rotate-180')} /></RS.Icon>
             </RS.Trigger>
             <RS.Portal>
@@ -151,9 +153,11 @@ function SearchSelect({ id, errId, label, size, variant = 'input', value, onChan
         data-placeholder={selected || renderValue ? undefined : ''}
         onClick={() => (open ? close(false) : setOpen(true))}
         onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setOpen(true) } }}
-        className="flex h-full min-w-0 flex-1 cursor-pointer items-center truncate text-left outline-none disabled:cursor-not-allowed"
+        className="flex h-full min-w-0 flex-1 cursor-pointer items-center text-left outline-none disabled:cursor-not-allowed"
       >
-        <span className="min-w-0 flex-1 truncate">{renderValue ? renderValue() : (selected?.label ?? <span className="text-fg-subtle">{placeholder ?? 'Pilih…'}</span>)}</span>
+        {renderValue
+          ? <span className="flex min-w-0 flex-1 items-center">{renderValue()}</span>
+          : <span className="min-w-0 flex-1 truncate py-1">{selected?.label ?? <span className="text-fg-subtle">{placeholder ?? 'Pilih…'}</span>}</span>}
       </button>
       <ChevronDown aria-hidden="true" className={cn(CHEVRON, open && 'rotate-180')} />
       {open && (
@@ -211,7 +215,7 @@ function SearchSelect({ id, errId, label, size, variant = 'input', value, onChan
                       onClick={() => pick(o)}
                       className={cn(OPTION, o.value === value && 'font-emphasis')}
                     >
-                      <span className="min-w-0 truncate">{o.label}</span>
+                      <span className="min-w-0 flex-1 truncate py-1">{o.label}</span>
                       {o.value === value && <Check aria-hidden="true" className="size-4 shrink-0 text-fg" />}
                     </div>
                   )

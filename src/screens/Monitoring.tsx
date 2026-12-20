@@ -368,10 +368,10 @@ function Monitoring({ data }: { data: Data }) {
       onChange={(v) => setBld(v)}
       hasSearch={bOptions.length > 8}
       renderValue={() => (
-        <span className="inline-flex min-w-0 items-center gap-2">
+        <span className="flex w-full min-w-0 items-center gap-2">
           <Building2 aria-hidden="true" size={16} className="shrink-0 text-fg-muted" />
-          <span className="text-fg-muted max-sm:hidden">Gedung</span>
-          <span className="truncate">{bLabel}</span>
+          <span className="shrink-0 text-fg-muted max-sm:hidden">Gedung</span>
+          <span className="min-w-0 flex-1 truncate py-1">{bLabel}</span>
         </span>
       )}
     />

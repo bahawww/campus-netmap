@@ -69,7 +69,7 @@ export function SegmentedControlItem({ value, label, icon, count, isLabelHidden,
       )}
     >
       {icon && <span className="inline-flex size-4 shrink-0 items-center justify-center">{icon}</span>}
-      {!isLabelHidden && <span className="truncate">{label}</span>}
+      {!isLabelHidden && <span className="truncate py-1">{label}</span>}
       {count !== undefined && !isLabelHidden && <span className="shrink-0 font-body text-fg-subtle tabular-nums slashed-zero group-aria-checked:text-on-action/60">{count}</span>}
     </TG.Item>
   )

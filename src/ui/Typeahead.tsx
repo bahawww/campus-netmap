@@ -129,7 +129,7 @@ export function Typeahead<T extends SearchableItem>({ label, size = 'md', search
             {items.map((it, i) => (
               <div key={it.id} id={`${list}-${i}`} role="option" aria-selected={value?.id === it.id} data-highlighted={i === active ? '' : undefined} onPointerMove={() => setActive(i)} onPointerDown={(e) => e.preventDefault()} onClick={() => pick(it)}
                 className={cn(MENU_ROW, value?.id === it.id && 'font-emphasis')}>
-                {renderItem ? renderItem(it) : it.label}
+                {renderItem ? renderItem(it) : <span className="min-w-0 flex-1 truncate py-1">{it.label}</span>}
               </div>
             ))}
           </div>
