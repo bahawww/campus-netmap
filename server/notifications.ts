@@ -44,7 +44,7 @@ export function listNotifications(user: { id: number; username: string }, topo: 
       snoozed: snooze_until !== null && snooze_until > now ? snooze_until : null,
       // Kritis (muncul sebagai toast yang menetap): perangkat inti mati, atau ada perangkat lain ikut terputus
       critical: r.kind === 'alarm' && ((!!d && d.type !== 'ap') || r.affected > 0),
-      where: b ? [b.name, b.floors.find((f) => f.level === d!.level)?.name.trim()].filter(Boolean).join(' · ') : null,
+      where: b ? [b.name, b.floors.find((f) => f.level === d!.level)?.name.trim()].filter(Boolean).join(', ') : null,
     }
   })
 }

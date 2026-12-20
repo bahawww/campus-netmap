@@ -8,12 +8,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 import { createPortal } from 'react-dom'
-import { Button, IconButton } from '../ui'
+import { Button, IconButton, StatusLabel } from '../ui'
 import { cn } from '../ui/cn'
 import { alarmAction, useAlarms } from '../alarms'
 import { useMe } from '../collab'
 import { useDataStore } from '../dataStore'
-import { Check, MapPin, TriangleAlert, X } from '../icons'
+import { Check, MapPin, X } from '../icons'
 import { markRead, needsAction, notifTitle, snooze, useNotifications } from '../notifications'
 import { useEditRail } from './editRail'
 import { NotifMeta } from './NotificationBell'
@@ -89,7 +89,7 @@ export function CriticalAlarm() {
   if (!shown) return status
   const n = list.length
   const others = list.slice(1, 3).map(notifTitle).join(', ') + (n > 3 ? `, dan ${n - 3} lainnya` : '')
-  const tunda = <Button size="sm" variant="ghost" label="Tunda" aria-label="Tunda 1 jam" tooltip="Tunda 1 jam" onClick={() => snooze(top.id)} />
+  const tunda = <Button size="sm" variant="ghost" label="Tunda" aria-label="Tunda 1 jam" tooltip="Tunda 1 jam" className="ml-auto" onClick={() => snooze(top.id)} />
 
   return (
     <>
@@ -101,36 +101,49 @@ export function CriticalAlarm() {
           aria-label={`Alarm kritis: ${notifTitle(top)}`}
           onFocus={() => { focusIn.current = true }}
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) focusIn.current = false }}
-          className={cn('overflow-hidden rounded-panel border border-status-danger/40 bg-surface text-fg shadow-popover enter',
-            inFlow ? 'relative mx-3 mt-1 mb-1' : phone ? 'fixed z-toast inset-x-3 top-14' : 'fixed z-toast right-6 bottom-6 w-100')}
+          className={cn(
+            'overflow-hidden rounded-card border border-line bg-surface text-fg shadow-popover enter',
+            inFlow ? 'relative mx-3 my-2' : phone ? 'fixed z-toast inset-x-3 top-14' : 'fixed z-toast right-6 bottom-6 w-96',
+          )}
           style={phone && !inFlow ? { marginTop: 'env(safe-area-inset-top)' } : undefined}
         >
-          <div className="flex gap-3 py-4 pr-3 pl-4">
-            <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-status-danger text-on-danger"><TriangleAlert className="size-4" /></span>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <div className="flex items-baseline gap-2 text-caption">
-                <span className="font-emphasis text-status-danger">Kritis</span>
-                <span className="text-fg-subtle tabular-nums slashed-zero">{toastTime(top.t, now)}</span>
-                {/* Ponsel: alarm kritis lain cukup sebagai hitungan di kicker (mockup 390 tanpa baris "Juga"; toast lebih pendek) */}
-                {phone && n > 1 && <span className="text-fg-subtle tabular-nums" title={`Juga: ${others}`}>+{n - 1} lainnya</span>}
+          <div className="flex flex-col gap-3 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <StatusLabel variant="error" label="Kritis" isPill hasHalo />
+                <span className="truncate text-caption text-fg-subtle tabular-nums slashed-zero">{toastTime(top.t, now)}</span>
+                {phone && n > 1 && <span className="shrink-0 text-caption text-fg-subtle tabular-nums" title={`Juga: ${others}`}>+{n - 1} lainnya</span>}
               </div>
-              <div className="mt-1 text-body font-emphasis wrap-anywhere">{notifTitle(top)}</div>
-              <NotifMeta n={top} lead={ip} />
-              {!phone && n > 1 && <div className="text-caption wrap-anywhere text-fg-muted tabular-nums">Juga: {others}</div>}
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                {canAck() && top.alarm_id !== null && <Button size="sm" variant="primary" label="Akui" icon={<Check aria-hidden="true" className="size-4" />} onClick={() => { alarmAction(top.alarm_id!, 'ack'); markRead([top.id]) }} />}
-                <Button size="sm" variant="secondary" label="Buka di peta" icon={<MapPin aria-hidden="true" className="size-4" />} onClick={() => { markRead([top.id]); setDismissed(top.id); openMap(top) }} />
-                {!phone && tunda}
-              </div>
+              <IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" className="size-4" />} className="-mr-2 shrink-0" onClick={() => setDismissed(top.id)} />
             </div>
-            {/* Tutup: pusat 24 dari tepi atas dan kanan (mockup); layar sentuh 44 digeser lebih jauh ke sudut */}
-            <span className="-mt-2 -mr-1 shrink-0 coarse:-mt-3 coarse:-mr-3"><IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" className="size-4" />} onClick={() => setDismissed(top.id)} /></span>
+
+            <div className="flex flex-col gap-1">
+              <p className="m-0 text-body font-emphasis wrap-anywhere text-fg">{notifTitle(top)}</p>
+              <NotifMeta n={top} lead={ip} />
+              {!phone && n > 1 && <p className="m-0 text-caption wrap-anywhere text-fg-muted tabular-nums">Juga: {others}</p>}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {canAck() && top.alarm_id !== null && (
+                <Button size="sm" variant="primary" label="Akui" icon={<Check aria-hidden="true" className="size-4" />} onClick={() => { alarmAction(top.alarm_id!, 'ack'); markRead([top.id]) }} />
+              )}
+              <Button size="sm" variant="secondary" label="Buka di peta" icon={<MapPin aria-hidden="true" className="size-4" />} onClick={() => { markRead([top.id]); setDismissed(top.id); openMap(top) }} />
+              {!phone && tunda}
+            </div>
           </div>
-          <div className={cn('flex min-h-8 items-center justify-end gap-4 border-t border-line pl-4 text-caption text-fg-subtle', phone ? 'pr-2' : 'pr-4')}>
-            {/* Ponsel: Tunda sebagai teks kaki (target sentuh 44 lewat nm-hit), jadi kaki tetap 32 seperti mockup */}
-            {phone
-              ? <button type="button" aria-label="Tunda 1 jam" className="nm-hit cursor-pointer rounded-badge px-2 py-1 text-caption font-emphasis text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive" onClick={() => snooze(top.id)}>Tunda 1 jam</button>
-              : <span>tampil sampai diakui</span>}
+
+          <div className={cn('flex items-center justify-between gap-3 border-t border-line bg-surface-subtle px-4 text-caption text-fg-subtle', phone ? 'min-h-10 py-1' : 'min-h-9 py-2')}>
+            {phone ? (
+              <>
+                <span className="tabular-nums">{n > 1 ? `${n} alarm kritis aktif` : 'Perlu tindakan'}</span>
+                <Button size="sm" variant="ghost" label="Tunda 1 jam" className="-mr-3" onClick={() => snooze(top.id)} />
+              </>
+            ) : (
+              <>
+                <span>tampil sampai diakui</span>
+                {n > 1 && <span className="tabular-nums">{n} alarm kritis</span>}
+              </>
+            )}
           </div>
         </section>,
         inFlow ? slot! : document.body,
