@@ -210,7 +210,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
         { href: '/alarm', label: 'Alarm', keywords: 'insiden gangguan alert', icon: TriangleAlert },
         { href: '/perangkat', label: 'Perangkat', keywords: 'inventaris device router switch ap server', icon: Server },
         { href: '/pemantauan', label: 'Pemantauan', keywords: 'monitoring rtt ping librenms telemetri', icon: Gauge },
-        { href: '/laporan', label: 'Laporan', keywords: 'sla uptime ekspor csv pdf excel qr', icon: FileText },
+        { href: '/laporan', label: 'Laporan', keywords: 'sla uptime ekspor csv pdf excel', icon: FileText },
         { href: '/akses', label: 'Akses', keywords: 'admin pengguna audit peran', icon: Users, adminOnly: true },
       ]
       for (const p of pages) {
@@ -247,8 +247,8 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
         {
           id: 'act:export',
           label: 'Buka Laporan & ekspor',
-          meta: 'CSV, Excel, PDF denah, Label QR',
-          keywords: 'ekspor export laporan pdf excel xlsx csv qr label cetak',
+          meta: 'CSV, Excel, PDF denah',
+          keywords: 'ekspor export laporan pdf excel xlsx csv cetak',
           icon: icon(Download),
           run: () => {
             close()

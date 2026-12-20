@@ -26,8 +26,8 @@ const open = () => sessionStorage.setItem('fw.rail.narrow', '0')
 afterEach(() => {
   cleanup()
   sessionStorage.removeItem('fw.rail.narrow')
-  localStorage.removeItem('fw.rail.twin')
-  useRoute.setState({ path: '/' })
+  localStorage.removeItem('fw.rail')
+  useRoute.setState({ path: '/', search: '' })
   jest.restoreAllMocks()
 })
 // Hentikan sambung ulang WebSocket Yjs (port mati), kalau tidak teardown happy-dom menunggu timer reconnect selamanya.
@@ -92,13 +92,13 @@ describe('opsi A: sidebar berkelompok di desktop', () => {
     expect(btns[theme + 1].getAttribute('aria-label')).toMatch(/^Menu akun: Bahar/)
     expect(theme).toBe(btns.length - 2)
   })
-  it('Digital twin mulai sebagai rail 56px dengan pilihan sendiri (fw.rail.twin)', () => {
+  it('Digital twin dan Topologi mengikuti keadaan sidebar yang sama dengan halaman lain', () => {
     open()
-    useRoute.setState({ path: '/digital-twin' })
+    useRoute.setState({ path: '/digital-twin', search: '' })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
-    expect(document.querySelector('nav[style*="width: 56px"]')).not.toBeNull()
+    expect(document.querySelector('nav[style*="width: 240px"]')).not.toBeNull()
     cleanup()
-    localStorage.setItem('fw.rail.twin', '0')
+    useRoute.setState({ path: '/digital-twin', search: '?view=topologi' })
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     expect(document.querySelector('nav[style*="width: 240px"]')).not.toBeNull()
   })

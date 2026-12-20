@@ -82,7 +82,7 @@ describe('Laporan: halaman kampus', () => {
     expect(within(kpi).getAllByText('Gedung A')).toHaveLength(2)
     expect(within(kpi).getByText('Naik 1 dari 30 hari sebelumnya')).toBeTruthy()
     const ekspor = screen.getByRole('region', { name: 'Pusat ekspor' })
-    for (const [group, buttons] of [['SLA per gedung', ['CSV', 'Excel']], ['Daftar perangkat', ['CSV', 'Excel']], ['Denah lantai', ['PDF']], ['Label QR perangkat', ['PDF']], ['Riwayat alarm', ['CSV']]] as const) {
+    for (const [group, buttons] of [['SLA per gedung', ['CSV', 'Excel']], ['Daftar perangkat', ['CSV', 'Excel']], ['Denah lantai', ['PDF']], ['Riwayat alarm', ['CSV']]] as const) {
       expect(within(within(ekspor).getByRole('group', { name: group })).getAllByRole('button').map((b) => b.textContent)).toEqual(buttons)
     }
     expect(screen.queryByRole('region', { name: 'Kirim terjadwal' })).toBeNull()

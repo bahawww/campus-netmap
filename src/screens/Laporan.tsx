@@ -1,10 +1,10 @@
 // Laporan SLA (hi-fi 18 Des): kepala (periode, Cetak laporan), pita KPI, kartu SLA per gedung dengan kotak hari
 // (terburuk di atas), lalu Pusat ekspor. /laporan = seluruh kampus (juga /laporan/kampus),
-// /laporan/:gedung = SLA perangkat satu gedung. Data dari /api/sla; ekspor: CSV, cetak, Excel, PDF denah, Label QR. Periode di URL (?hari=7|30).
+// /laporan/:gedung = SLA perangkat satu gedung. Data dari /api/sla; ekspor: CSV, cetak, Excel, PDF denah. Periode di URL (?hari=7|30).
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { scrollInPane } from '../scrollInPane'
 import { slaLevel, SLA_LEVEL, type SlaLevel } from '../slaLevel'
-import { ChevronLeft, ChevronRight, Download, Layers, Printer, QrCode, Server, TriangleAlert } from '../icons'
+import { ChevronLeft, ChevronRight, Download, Layers, Printer, Server, TriangleAlert } from '../icons'
 import { Table2 } from '../icons'
 import { Button, Card, EmptyState, SegmentedControl, SegmentedControlItem, Table, pixel, proportional, useTableSortable, type TableColumn } from '../ui'
 import { useDataStore } from '../dataStore'
@@ -56,7 +56,7 @@ interface Report {
   prevIncidents?: number | null
 }
 type Days = '7' | '30'
-type ExportKey = 'sla-csv' | 'sla-xlsx' | 'print' | 'dev-csv' | 'xlsx' | 'pdf' | 'labels' | 'alarm-csv'
+type ExportKey = 'sla-csv' | 'sla-xlsx' | 'print' | 'dev-csv' | 'xlsx' | 'pdf' | 'alarm-csv'
 type SortKey = 'name' | 'uptime' | 'rtt' | 'incidents' | 'longestDown' | 'coverage'
 
 const DAY_OPTS = ['7', '30'] as const
@@ -409,15 +409,6 @@ export default function Laporan({ building }: { building?: string }) {
     })
   }
 
-  const doLabels = () => {
-    if (!data) return
-    const only = scopeId ? { building: scopeId } : undefined
-    void runExport('labels', `Label QR perangkat (${scopeName}) diunduh`, async () => {
-      const { exportLabels } = await import('../report')
-      await exportLabels(data, location.origin, only)
-    })
-  }
-
   // SLA per gedung ke Excel: kolom sama dengan CSV (satu baris gedung lalu baris perangkatnya)
   const doSlaXlsx = () => {
     if (!rep) return
@@ -458,7 +449,6 @@ export default function Laporan({ building }: { building?: string }) {
     })
   }
 
-  const deviceCount = data ? (selRow ? data.devices.features.filter((f) => f.properties.building === selRow.id).length : data.devices.features.length) : null
   const exportRows: {
     id: string
     title: string
@@ -492,13 +482,6 @@ export default function Laporan({ building }: { building?: string }) {
       desc: `PDF per lantai dari digital twin, ${scopeName}`,
       icon: Layers,
       actions: [{ key: 'pdf', label: 'PDF', disabled: !data, onRun: doPdf }],
-    },
-    {
-      id: 'label',
-      title: 'Label QR perangkat',
-      desc: `Kertas A4, 24 label per halaman${deviceCount === null ? '' : `, ${num(deviceCount)} perangkat`}`,
-      icon: QrCode,
-      actions: [{ key: 'labels', label: 'PDF', disabled: !data, onRun: doLabels }],
     },
     {
       id: 'alarm',

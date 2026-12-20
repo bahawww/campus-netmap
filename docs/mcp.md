@@ -3,7 +3,7 @@
 Campus NetMap punya server MCP (Model Context Protocol) di `/mcp`. Agen AI, misalnya Claude, bisa membaca peta dan menyuntingnya dengan aman. Setiap suntingan melewati dua tahap: rencana (dry run), lalu terapkan.
 
 - Transport: Streamable HTTP, mode stateless. Server menjawab dengan JSON, tanpa sesi dan tanpa stream SSE. Hanya `POST /mcp`.
-- SDK: `@modelcontextprotocol/sdk` 1.32.x (paket v1). Kode: `server/mcp.ts` (plugin dan tool), `server/mcpMap.ts` (logika peta), `server/tokens.ts` (token).
+- SDK: `@modelcontextprotocol/sdk` 1.32.x (paket v1). Kode: `server/mcp.ts` (plugin, tool, resource, prompt), `server/mcpMap.ts` (logika peta & edit), `server/mcpTopo.ts` (topologi, live status, impact, saran perbaikan), `server/mcpGuide.ts` (panduan, cookbook, prompt), `server/tokens.ts` (token).
 - Auth: token akses pribadi di header `Authorization: Bearer <TOKEN>`. Cookie sesi tidak dipakai di `/mcp`.
 
 ## Token akses
@@ -70,15 +70,37 @@ Saat dev (`npm run dev`), alamatnya `http://localhost:5173/mcp`.
 - Lantai: `level` bilangan bulat 0..n-1 dari bawah. Nama lantai ada di `floorName` dan `floors[].name`. Tool menerima level atau nama lantai.
 - `get_floor` selalu mengembalikan blok `coords` yang menjelaskan semua ini, jadi agen tidak perlu menebak satuan.
 
+## Resources & Prompts (untuk onboarding instan & model AI ringan)
+
+Server MCP mendaftarkan resource dan prompt bawaan agar agen (termasuk model ringan/non-frontier) langsung paham sistem tanpa trial-and-error:
+
+- **Resources**:
+  - `netmap://guide`: manual arsitektur, koordinat `localM`, peta tool, dan aturan keselamatan.
+  - `netmap://cookbook`: resep JSON siap pakai (`add_room` dengan `rectM`, `add_door`, `add_stair`, `add_device`, `add_link`, diagnosis gangguan, perbaikan otomatis).
+  - `netmap://campus/summary`: snapshot JSON live seluruh kampus.
+- **Prompts**:
+  - `design_floor_layout` (`building`, `level`, `goal`): alur terpandu menggambar tata letak lantai.
+  - `troubleshoot_outage` (`building?`, `device?`): alur diagnosis akar masalah & dampak gangguan.
+  - `audit_and_fix_map` (`building?`): alur pemeriksaan & perbaikan otomatis peta.
+  - `plan_network_deployment` (`building`, `requirement`, `level?`): alur pemasangan switch/AP, cek kapasitas port & batas UTP 100 m.
+
 ## Tool baca
 
 | Tool | Input | Isi jawaban |
 |---|---|---|
+| `get_campus_overview` | (tidak ada) | Ringkasan satu panggilan seluruh kampus: jumlah gedung/lantai/ruangan/perangkat/kabel, status live online/mati, alarm akar masalah, kesehatan peta, daftar gedung, dan hak akses token. |
 | `list_buildings` | (tidak ada) | Semua gedung: id, nama, titik tengah, kotak batas, ukuran (m), titik asal `localM`, daftar lantai dengan jumlah ruangan, perangkat, dan pintu. |
-| `get_floor` | `buildingId` (ID atau nama), `level` (angka atau nama lantai) | `coords`, denah lantai, bbox, ruangan (poligon `[bujur, lintang]` dan meter, luas, `insidePoint`, dan `shape` untuk tangga), perangkat (titik, `roomId`), pintu, dan kabel yang menyentuh lantai. |
+| `get_floor` | `buildingId` (ID atau nama), `level` (angka atau nama lantai), opsional `asciiMap: true` | `coords`, `floorSizeM`, `summary`, denah lantai, bbox, ruangan (`boundsM {x,y,widthM,depthM}`, poligon `[bujur, lintang]` dan meter, luas, `insidePoint`, dan `shape` untuk tangga), perangkat (titik, `roomId`), pintu, kabel yang menyentuh lantai, dan opsional `asciiMap` (sketsa 2D 36×14). |
 | `find_devices` | `query`, opsional `building`, `type`, `limit` | Perangkat yang cocok dengan ID, nama, IP, MAC, model, atau nama ruangan. Cocok persis diurutkan dulu. |
+| `get_device_details` | `device` (ID, nama, atau IP) | Inspeksi satu panggilan lengkap satu perangkat: lokasi fisik, status live & RTT & alarm aktif, port terpakai/kapasitas, PoE, RF WiFi, semua kabel, jalur uplink terdekat ke router inti, blast radius jika mati, dan `appUrls` ke Digital Twin/Topologi. |
 | `get_links` | `deviceId` (ID, nama, atau IP) | Kabel perangkat: lawan sambungan, port kedua sisi, jenis, `lengthM` (jalur mendatar di peta, m) dan `cableM` (panjang kabel seperti editor: ditambah naik/turun lantai; antar gedung turun ke lantai dasar di kedua ujung). |
-| `validate_map` | opsional `building` (ID atau nama gedung) | Error validator server untuk seluruh peta, ditambah peringatan: perangkat di luar ruangan, nama ruangan perangkat tidak cocok, IP ganda, nama ganda, IP bukan IPv4, MAC salah, port terpakai lebih dari jumlah port, kabel UTP lebih dari 90 m atau 100 m (pakai `cableM`), dan ukuran anak tangga (rumus sama dengan tab Cek di editor: optrede ≤ 18 cm, antrede ≥ 25 cm, 2R+G ≤ 66 cm, landai ≤ 8%). Tiap peringatan punya `type` (`outside_room`, `room_mismatch`, `duplicate_ip`, `duplicate_name`, `invalid_ip`, `invalid_mac`, `ports_over`, `utp_length`, `stair_size`). `warningCount` dan `summary` (jumlah per `type`) dihitung sebelum daftar dipotong 200; isi `building` untuk melihat satu gedung secara utuh. |
+| `get_topology` | opsional `building`, `includeEdges` | Graf topologi kampus atau satu gedung: router inti (`roots`), backbone antar gedung/fiber, perangkat terisolasi tanpa kabel (`isolated`), daftar simpul dengan derajat, port terpakai, tetangga, dan status live. |
+| `trace_path` | `from`, `to` (ID, nama, atau IP) | Jalur kabel terpendek (terboboti `cableM`) antar dua perangkat: daftar hop, jenis kabel, port, status live tiap hop, peringatan bila ada simpul mati di tengah jalur, atau saran switch terdekat bila terputus. |
+| `analyze_impact` | `devices[]` dan/atau `links[]` | Simulasi blast radius (graf `server/graph.ts`): apakah single point of failure, jumlah dan daftar perangkat/AP/switch/gedung yang kehilangan koneksi ke router inti. |
+| `get_live_status` | opsional `building`, `status` (`all`/`down`/`up`), `includeAlarms` | Status live perangkat, RTT, alarm aktif, dan `rootCauseGroups` (memisahkan penyebab utama dari perangkat anak yang ikut mati). |
+| `validate_map` | opsional `building` (ID atau nama gedung) | Error validator server untuk seluruh peta, ditambah peringatan: perangkat di luar ruangan, nama ruangan perangkat tidak cocok, IP ganda, nama ganda, IP bukan IPv4, MAC salah, port terpakai lebih dari jumlah port, kabel UTP lebih dari 90 m atau 100 m (pakai `cableM`), dan ukuran anak tangga. |
+| `suggest_fixes` | opsional `building` | Mengubah peringatan `validate_map` menjadi daftar `suggestedOps` siap pakai untuk `plan_changes` (`room_mismatch`, `duplicate_ip`, `invalid_ip`, UTP > 100 m -> fiber) ditambah panduan item manual. |
+| `list_versions` | opsional `limit` (default 20) | Daftar snapshot versi peta tersimpan, termasuk backup otomatis `Sebelum edit AI: …`. |
 
 ## Tool tulis: plan, lalu apply
 
@@ -104,18 +126,23 @@ Jenis op:
 
 | op | Field | Catatan |
 |---|---|---|
-| `add_device` | `name`, `type` (router/switch/ap/server), `building`, `level`, `at`, opsional `ip`, `model`, `mac`, `status`, `notes`, `ports`, `txPower`, `band`, `channel` | ID dibuat server dengan pola editor (`AP-<n>-…`). |
+| `add_device` | `name`, `type` (router/switch/ap/server), `building`, `level`, `at`, opsional `ip`, `model`, `mac`, `status`, `notes`, `ports`, `poeBudgetW`, `poeDrawW`, `txPower`, `band`, `channel` | ID dibuat server dengan pola editor (`AP-<n>-…`). |
 | `move_device` | `device`, `at`, opsional `building`, `level` | Nama ruangan perangkat ikut diperbarui. |
 | `update_device` | `device`, `set` (field yang sama dengan add, plus `type`) | |
 | `delete_device` | `device`, opsional `withLinks: true` | Perangkat berkabel ditolak tanpa `withLinks`. |
-| `add_link` | `a`, `b`, `kind` (utp/fiber/wireless), opsional `portA`, `portB`, `label` | Kabel ganda antar pasangan yang sama = peringatan. |
+| `add_link` | `a`, `b`, `kind` (utp/fiber/wireless), opsional `portA`, `portB`, `label`, `route` (`straight`/`orth`) | Kabel ganda antar pasangan yang sama = peringatan. |
+| `update_link` | `link` (ID) atau `a` + `b`, `set` (`kind`, `portA`, `portB`, `label`, `route`) | Ubah jenis kabel (mis. UTP ke fiber), port, label, atau gaya rute. |
 | `delete_link` | `link` (ID), atau `a` + `b` | |
-| `add_room` | `building`, `level`, `name`, `polygon` (`[bujur, lintang]`) atau `polygonM` (meter lokal), opsional `kind` (room/corridor/void), `code`, `use` | Ring terbuka dan sederhana (sisi tidak bersilang, tanpa titik ganda). Seluruh poligon, termasuk sisinya, harus di dalam denah lantai/gedung, juga untuk denah cekung. Titik yang menempel tepi denah (< 2 cm) dirapatkan ke tepi. Luas minimal 0,5 m². Tumpang tindih dengan ruangan lain = peringatan. Tangga pakai `add_stair`. |
-| `update_room` | `room`, `set` (`code`, `use`, `capacity`, `kind` room/corridor), opsional `building`, `level` | Jenis tangga dan void tidak bisa diubah lewat op ini. |
+| `add_room` | `building`, `level`, `name`, salah satu: `rectM` (`{x,y,widthM,depthM}`, paling mudah), `polygonM` (meter lokal), atau `polygon` (`[bujur, lintang]`); opsional `kind` (room/corridor/void), `code`, `use`, `wallMat`, `walls3d` | Ring terbuka dan sederhana. Seluruh poligon harus di dalam denah lantai/gedung. Titik menempel tepi (< 2 cm) dirapatkan ke tepi. Luas minimal 0,5 m². Tangga pakai `add_stair`. |
+| `update_room` | `room`, `set` (`name`, `code`, `use`, `capacity`, `kind` room/corridor, `wallMat`, `walls3d`, `rectM`/`polygonM`/`polygon`), opsional `building`, `level` | Dapat mengubah metadata, nama (ikut memperbarui perangkat di dalamnya), bahan dinding 3D, maupun ukuran/bentuk ruangan. |
 | `delete_room` | `room`, opsional `building`, `level`, `withDevices: true` | Ruangan berisi perangkat ditolak tanpa `withDevices` (perangkat dan kabelnya ikut dihapus). Pintu ruangan ikut dihapus. Tangga: semua salinannya dihapus. |
-| `add_stair` | `building`, `fromLevel`, `toLevel`, dan salah satu: `polygon`/`polygonM` (jejak), atau `atM` (`[x, y]` meter lokal, tengah ujung bawah tangga) dengan opsional `dir` (`n`/`s`/`e`/`w`, arah naik); opsional `name`, `shape` (auto/straight/landing/u, bawaan auto) | Satu salinan per lantai dari `fromLevel` sampai `toLevel`, berbagi satu ID tangga (`s-…`), seperti editor. Tangga pintar (rumus `server/stairCalc.ts`, sama dengan editor): jumlah anak tangga, tanjakan, injakan, dan bordes dihitung sendiri; `auto` memilih bentuk dari jejak (tidak disimpan), bentuk lain disimpan tetap. `atM` membuat jejak ukuran ideal untuk lantai tertinggi yang dilalui; tanpa `dir` dicoba arah yang menuju tengah denah dulu, lalu bentuk yang lebih ramping. Jejak `polygon` yang terlalu kecil diperbesar sendiri (sisi ujung bawah tetap) bila muat di semua lantai; kalau tidak muat, jejak dipakai apa adanya dengan satu peringatan. Tangga tidak boleh menimpa tangga lain. `validate_map` memberi `stair_size` hanya untuk jejak yang benar-benar terlalu kecil, satu per pasangan lantai. |
+| `add_door` | `building`, `level`, `room`, opsional `wall` (`n`/`s`/`e`/`w`), `offsetFrac` (0,1..0,9, bawaan 0,5), `widthM` (0,4..4, bawaan 0,9), `open` | Memasang pintu menempel rapi pada tembok ruangan. Tanpa `wall`, otomatis memilih sisi yang menghadap koridor terdekat atau tengah gedung. |
+| `delete_door` | `door` (ID pintu) | Hapus pintu berdasarkan ID dari `get_floor.doors`. |
+| `add_stair` | `building`, `fromLevel`, `toLevel`, dan salah satu: `rectM`, `polygonM`, `polygon`, atau `atM` (`[x, y]` meter lokal) dengan opsional `dir` (`n`/`s`/`e`/`w`); opsional `name`, `shape` (`auto`/`straight`/`landing`/`u`) | Satu salinan per lantai dari `fromLevel` sampai `toLevel`, berbagi satu ID tangga (`s-…`). |
+| `move_stair` | `stair` (ID ruangan tangga), `rectM`/`polygonM`/`polygon`, opsional `building`, `level` | Menggeser jejak tangga di semua lantainya sekaligus. |
 | `add_building` | `name`, `outline` (`[bujur, lintang]`, ring terbuka) atau `rect` (`center`, `widthM`, `depthM`, opsional `rotationDeg`), `floors` (jumlah atau daftar nama), opsional `floorHeightM`, `color` | Nama gedung unik. Denah tidak boleh menimpa gedung lain. Op berikutnya dalam rencana yang sama boleh langsung memakai nama gedung baru. |
 | `add_floor` | `building`, opsional `name`, `heightM` | Lantai baru di atas lantai teratas. |
+| `delete_floor` | `building`, `level`, opsional `withContents: true` | Hapus satu lantai (minimal tersisa 1 lantai); lantai di atasnya otomatis turun level agar tetap `0..n-1`. |
 | `delete_building` | `building`, opsional `withContents: true` | Gedung berisi ditolak tanpa `withContents` (ruangan, perangkat, kabel, pintu, pin, dan tampilan tersimpan ikut dihapus). |
 | `rename` | `kind` (device/room/building), `ref`, `name`, opsional `building`, `level` | Rename ruangan juga memperbarui nama ruangan di perangkat yang ada di dalamnya. |
 

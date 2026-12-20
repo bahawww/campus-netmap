@@ -1346,34 +1346,34 @@ export default function MapView({
     )}
     {!preview && !chromeHidden && <>
     {viewDesk && (
-      <div className="pointer-events-none absolute top-4 right-4 bottom-12 z-6 flex flex-col items-end justify-end gap-2" style={toastH && !preview ? { bottom: Math.max(48, toastH + 36) } : undefined}>
+      <div className="pointer-events-none absolute top-4 right-4 bottom-12 z-6 flex flex-col items-center justify-end gap-2" style={toastH && !preview ? { bottom: Math.max(48, toastH + 36) } : undefined}>
         {floorRail}
         {/* Kompas hanya muncul bila peta diputar */}
         {Math.round(bearing) % 360 !== 0 && (
           // native: tombol kontrol peta (ukuran 40 dan permukaan sendiri), bukan tombol aksi form
-          <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className={cn(STACK_BTN_BASE, 'pointer-events-auto shrink-0 size-10 rounded-panel border border-line bg-surface text-fg shadow-popover hover:bg-surface-subtle active:bg-surface-active')} onClick={goNorth}>
+          <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className={cn(STACK_BTN_BASE, 'pointer-events-auto shrink-0 size-10 coarse:size-11 rounded-panel border border-line bg-surface text-fg shadow-popover hover:bg-surface-subtle active:bg-surface-active')} onClick={goNorth}>
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
               <path d="M12 3 15 12H9Z" fill={pal.sig.down} />
               <path d="M12 21 9 12h6Z" fill="currentColor" opacity="0.35" />
             </svg>
           </button>
         )}
-        {/* Mode 2D/3D: tumpukan vertikal rata kanan sejajar dengan kontrol zoom */}
+        {/* Mode 2D/3D: tumpukan vertikal rata kanan sejajar dengan kontrol zoom dan rail lantai (lebar sama w-10) */}
         {can3d && (
-          <div role="group" aria-label="Mode tampilan peta" className="pointer-events-auto flex shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-popover">
-            <button type="button" aria-pressed={!is3d} aria-label="Tampilan 2D" title="Tampilan 2D" className={cn(STACK_BTN_BASE, 'h-9 w-10 coarse:h-11 text-caption font-emphasis', !is3d ? 'bg-action text-on-action hover:bg-action-hover' : 'bg-transparent text-fg-muted hover:bg-surface-subtle hover:text-fg active:bg-surface-active')} onClick={() => { if (is3d) toggle3d() }}>2D</button>
-            <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title="Tampilan gedung 3D" className={cn(STACK_BTN_BASE, 'h-9 w-10 coarse:h-11 border-t border-line text-caption font-emphasis', is3d ? 'bg-action text-on-action hover:bg-action-hover' : 'bg-transparent text-fg-muted hover:bg-surface-subtle hover:text-fg active:bg-surface-active')} onClick={() => { if (!is3d) toggle3d() }}>3D</button>
+          <div role="group" aria-label="Mode tampilan peta" className="pointer-events-auto flex w-10 shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-popover">
+            <button type="button" aria-pressed={!is3d} aria-label="Tampilan 2D" title="Tampilan 2D" className={cn(STACK_BTN_BASE, 'h-9 w-full coarse:h-11 text-caption font-emphasis', !is3d ? 'bg-action text-on-action hover:bg-action-hover' : 'bg-transparent text-fg-muted hover:bg-surface-subtle hover:text-fg active:bg-surface-active')} onClick={() => { if (is3d) toggle3d() }}>2D</button>
+            <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title="Tampilan gedung 3D" className={cn(STACK_BTN_BASE, 'h-9 w-full coarse:h-11 border-t border-line text-caption font-emphasis', is3d ? 'bg-action text-on-action hover:bg-action-hover' : 'bg-transparent text-fg-muted hover:bg-surface-subtle hover:text-fg active:bg-surface-active')} onClick={() => { if (!is3d) toggle3d() }}>3D</button>
           </div>
         )}
-        {/* Tumpukan kamera: perbesar, perkecil, pusatkan; sel 40x36, garis rambut antar sel */}
-        <div role="group" aria-label="Kontrol kamera" className="pointer-events-auto flex shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-popover">
-          <button type="button" aria-label="Perbesar" title="Perbesar" className={cn(STACK_BTN, 'h-9 w-10 coarse:h-11')} onClick={() => zoomBy(1)}>
+        {/* Tumpukan kamera: perbesar, perkecil, pusatkan; lebar w-10, sel tinggi 36, garis rambut antar sel */}
+        <div role="group" aria-label="Kontrol kamera" className="pointer-events-auto flex w-10 shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-popover">
+          <button type="button" aria-label="Perbesar" title="Perbesar" className={cn(STACK_BTN, 'h-9 w-full coarse:h-11')} onClick={() => zoomBy(1)}>
             <Plus aria-hidden="true" size={16} className="shrink-0" />
           </button>
-          <button type="button" aria-label="Perkecil" title="Perkecil" className={cn(STACK_BTN, 'h-9 w-10 coarse:h-11 border-t border-line')} onClick={() => zoomBy(-1)}>
+          <button type="button" aria-label="Perkecil" title="Perkecil" className={cn(STACK_BTN, 'h-9 w-full coarse:h-11 border-t border-line')} onClick={() => zoomBy(-1)}>
             <Minus aria-hidden="true" size={16} className="shrink-0" />
           </button>
-          <button type="button" aria-label="Kembali ke kampus Polines" title="Pusatkan ke kampus" className={cn(STACK_BTN, 'h-9 w-10 coarse:h-11 border-t border-line')} onClick={goHome}>
+          <button type="button" aria-label="Kembali ke kampus Polines" title="Pusatkan ke kampus" className={cn(STACK_BTN, 'h-9 w-full coarse:h-11 border-t border-line')} onClick={goHome}>
             <Crosshair aria-hidden="true" size={16} className="shrink-0" />
           </button>
         </div>
@@ -1390,10 +1390,10 @@ export default function MapView({
       <div className={cn('pointer-events-none absolute right-4 bottom-12 z-6 flex flex-col items-center gap-2', focusOn ? 'top-9' : 'top-4')}>
         <div role="group" aria-label="Kontrol kamera" className="pointer-events-auto flex w-10 shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-popover">
           {/* native: tombol kontrol peta (ukuran 40 dan permukaan sendiri), bukan tombol aksi form */}
-          <button type="button" aria-label="Kembali ke kampus Polines" title="Kembali ke kampus" className={cn(STACK_BTN, 'h-10 w-10 coarse:h-11')} onClick={goHome}>
+          <button type="button" aria-label="Kembali ke kampus Polines" title="Kembali ke kampus" className={cn(STACK_BTN, 'h-9 w-full coarse:h-11')} onClick={goHome}>
             <House aria-hidden="true" size={18} className="shrink-0" />
           </button>
-          <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className={cn(STACK_BTN, 'h-10 w-10 coarse:h-11 border-t border-line')} onClick={goNorth}>
+          <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className={cn(STACK_BTN, 'h-9 w-full coarse:h-11 border-t border-line')} onClick={goNorth}>
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
               <path d="M12 3 15 12H9Z" fill={pal.sig.down} />
               <path d="M12 21 9 12h6Z" fill="currentColor" opacity="0.35" />
@@ -1408,7 +1408,7 @@ export default function MapView({
             title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'}
             className={cn(
               STACK_BTN_BASE,
-              'pointer-events-auto shrink-0 h-10 w-10 coarse:h-11 rounded-panel border border-line shadow-popover text-caption font-emphasis',
+              'pointer-events-auto shrink-0 size-10 coarse:size-11 rounded-panel border border-line shadow-popover text-caption font-emphasis',
               is3d ? 'bg-action text-on-action hover:bg-action-hover' : 'bg-surface text-fg hover:bg-surface-subtle active:bg-surface-active',
             )}
             onClick={toggle3d}

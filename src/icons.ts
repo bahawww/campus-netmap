@@ -103,7 +103,6 @@ export {
   IconPlus as Plus,
   IconPointer as MousePointer2,
   IconPrinter as Printer,
-  IconQrcode as QrCode,
   IconRefresh as RefreshCw,
   IconRotate as UndoLeftRound,
   IconRotate2 as RotateCcw,

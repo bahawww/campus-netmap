@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Cable, Check, CircleAlert, Copy, Focus, MoreHorizontal, PencilRuler, QrCode, Route, X } from '../icons'
+import { Cable, Check, CircleAlert, Copy, Focus, PencilRuler, Route, X } from '../icons'
 import type { Data } from '../dataStore'
 import { buildGraph, impactOf, shortestPath, useAnalysis } from '../analysis'
 import { canEdit, useMe } from '../collab'
@@ -15,7 +15,7 @@ import { formatRackSummary, rackName } from '../rack'
 import { refocus } from './refocus'
 import { Fold } from './editor/kit/Fold'
 import DeviceIcon from './DeviceIcon'
-import { Button, IconButton, Popover, Selector, ToggleButton } from '../ui'
+import { Button, IconButton, Selector, ToggleButton } from '../ui'
 import { DeviceStatus } from './DeviceStatus'
 import { toast } from '../toast'
 import { floorLabel as floorLabelOf, floorName } from '../dataUtil'
@@ -49,7 +49,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   const setPathTo = useAnalysis((s) => s.setPathTo)
   const setImpactId = useAnalysis((s) => s.setImpactId)
 
-  const [copied, setCopied] = useState<'ip' | 'mac' | 'qr' | null>(null)
+  const [copied, setCopied] = useState<'ip' | 'mac' | null>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(copyTimer.current), [])
 
@@ -62,7 +62,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
     document.body.appendChild(ta); ta.select()
     try { return document.execCommand('copy') } catch { return false } finally { ta.remove(); prev?.focus() }
   }
-  const copyText = async (kind: 'ip' | 'mac' | 'qr', text: string) => {
+  const copyText = async (kind: 'ip' | 'mac', text: string) => {
     if (!(await writeClip(text))) { toast.error('Gagal menyalin ke clipboard.'); return }
     setCopied(kind)
     toast.success(`${kind.toUpperCase()} disalin ke clipboard.`)
@@ -117,11 +117,9 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   }
   const nameOf = (id: string) => data.devices.features.find((f) => f.properties.id === id)?.properties.name ?? id
 
-  const qrUrl = `${location.origin}/d/${encodeURIComponent(device.id)}`
   // Uplink = tetangga pertama berupa switch/router (jalur ke inti); port di sisi tetangga
   const uplink = neighbors.find((n) => n.peer.type === 'switch' || n.peer.type === 'router')
   const editable = canEdit(role) && !!onEdit
-  const [menuOpen, setMenuOpen] = useState(false)
 
   const syncAt = useLive((s) => s.at)
   const statusNote = device.sim
@@ -131,8 +129,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
       : 'belum ada hasil ping'
   const vitals = useVitals(device.id, enabled)
   const focus3d = () => { requestFocus3d(device.id); refocus('[aria-label="Tampilan gedung 3D"]', '[aria-label="Kontrol 3D"]') }
-  const copyQr = () => { void copyText('qr', qrUrl); setMenuOpen(false) }
-  const editHere = () => { setMenuOpen(false); onEdit!(device.id) }
+  const editHere = () => { onEdit!(device.id) }
   const pathBtn = <ToggleButton className="w-full aria-pressed:bg-surface-selected aria-pressed:text-interactive" label="Jalur" tooltip="Jalur kabel dari perangkat ini" isPressed={pathOpen} size={compact ? 'md' : 'sm'} icon={<Route aria-hidden="true" size={16} className="shrink-0" />} onPressedChange={togglePath} />
   const impactBtn = <Button label="Dampak" tooltip="Cek dampak bila perangkat ini mati" variant="secondary" size={compact ? 'md' : 'sm'} className="w-full" icon={<CircleAlert aria-hidden="true" size={16} className="shrink-0" />} onClick={runImpact} />
 
@@ -152,27 +149,8 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
             <p className="truncate text-caption text-fg-muted" title={locationText}>{locationText}</p>
           </div>
           <div className="-mt-1 -mr-2 flex shrink-0 items-center">
-            {!compact && (
-              <Popover
-                label="Aksi perangkat lainnya"
-                placement="below"
-                alignment="end"
-                width={240}
-                isOpen={menuOpen}
-                onOpenChange={setMenuOpen}
-                content={(
-                  <div className="flex flex-col gap-1">
-                    <Button label={copied === 'qr' ? 'Tautan QR tersalin' : 'Salin tautan QR'} variant="ghost" size="sm" className="justify-start" icon={copied === 'qr' ? <Check aria-hidden="true" size={16} className="shrink-0 text-status-ok" /> : <QrCode aria-hidden="true" size={16} className="shrink-0" />} onClick={copyQr} />
-                    {editable && (
-                      <Button label="Edit di peta" variant="ghost" size="sm" className="justify-start" icon={<PencilRuler aria-hidden="true" size={16} className="shrink-0" />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={editHere} />
-                    )}
-                  </div>
-                )}
-              >
-                <span className="inline-flex">
-                  <IconButton label="Aksi perangkat lainnya" variant="ghost" size="sm" icon={<MoreHorizontal aria-hidden="true" size={16} className="shrink-0" />} />
-                </span>
-              </Popover>
+            {!compact && editable && (
+              <IconButton label="Edit di peta" tooltip="Edit di peta" variant="ghost" size="sm" icon={<PencilRuler aria-hidden="true" size={16} className="shrink-0" />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={editHere} />
             )}
             <IconButton label="Tutup detail" tooltip="Tutup (Esc)" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={onBack} />
           </div>
@@ -262,7 +240,6 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         {compact ? (
           <div className="flex flex-wrap gap-2">
             <Button label="Fokus" tooltip="Fokus di tampilan 3D" variant="secondary" size="sm" icon={<Focus aria-hidden="true" size={16} className="shrink-0" />} onClick={focus3d} />
-            <Button label={copied === 'qr' ? 'Tautan QR tersalin' : 'Salin tautan QR'} variant="secondary" size="sm" icon={copied === 'qr' ? <Check aria-hidden="true" size={16} className="shrink-0 text-status-ok" /> : <QrCode aria-hidden="true" size={16} className="shrink-0" />} onClick={copyQr} />
             {editable && <Button label="Edit di peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" size={16} className="shrink-0" />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={editHere} />}
           </div>
         ) : (

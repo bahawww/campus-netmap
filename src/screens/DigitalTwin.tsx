@@ -564,10 +564,22 @@ function TwinBody() {
     const id = idle(() => { void loadTopology() })
     return () => { (window.cancelIdleCallback ?? window.clearTimeout)(id) }
   }, [ready])
+  // Keluar dari halaman Digital twin: matikan mode edit supaya tidak menyangkut saat kembali (mis. ke Topologi)
+  useEffect(() => () => { if (useEditor.getState().editing) useEditor.getState().setEditing(false) }, [])
   // tautan langsung ?view=topologi: anggap baru berubah dari 'peta' supaya store mengikuti URL, bukan URL ditimpa store
   const prevViewParamRef = useRef<'peta' | 'topologi'>(viewParam === 'topologi' ? 'peta' : viewParam)
+  const prevEditingRef = useRef(editing)
   useEffect(() => {
+    const justEnteredEdit = editing && !prevEditingRef.current
+    prevEditingRef.current = editing
     if (editing) {
+      // Pengguna pindah ke menu Topologi (/digital-twin?view=topologi) saat sedang mengedit: keluar mode edit lalu tampilkan Topologi
+      if (!justEnteredEdit && prevViewParamRef.current !== viewParam && viewParam === 'topologi') {
+        prevViewParamRef.current = 'topologi'
+        setEditing(false)
+        if (view !== 'topologi') setView('topologi')
+        return
+      }
       prevViewParamRef.current = 'peta'
       if (view !== 'peta') setView('peta')
       if (viewParam !== 'peta') setViewParam('peta')
@@ -580,7 +592,7 @@ function TwinBody() {
       prevViewParamRef.current = view
       setViewParam(view)
     }
-  }, [editing, setView, setViewParam, view, viewParam])
+  }, [editing, setEditing, setView, setViewParam, view, viewParam])
   const sim = useAnalysis((s) => s.sim)
   useEffect(() => { if (editing && useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [editing])
   useEffect(() => () => { if (useAnalysis.getState().sim) useAnalysis.getState().setSim(false) }, [])

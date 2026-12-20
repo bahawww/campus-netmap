@@ -285,7 +285,7 @@ export function SnapToggles({ compact }: { compact?: boolean }) {
   return (
     <div role="group" aria-label="Bantu gambar" className="flex flex-none items-center gap-1">
       <StatusToggle iconOnly={compact} label="Snap" icon={<Magnet aria-hidden="true" className={TI} />} on={ed.snapOn} onChange={ed.toggleSnap} title="Snap ke titik, tengah, dan garis sejajar (F3, tahan Alt = mati sementara)" />
-      <StatusToggle iconOnly={compact} label="Grid" icon={<Grid3x3 aria-hidden="true" className={TI} />} detail={ed.grid ? fmtGrid(ed.grid) : undefined} on={ed.grid > 0} onChange={() => ed.setGrid(nextGrid(ed.grid))} title="Grid snap: klik bergilir mati, 0,5, 1, 2, 5 m" />
+      <StatusToggle iconOnly={compact} label="Grid" icon={<Grid3x3 aria-hidden="true" className={TI} />} detail={ed.grid ? fmtGrid(ed.grid) : undefined} reserveDetail={fmtGrid(0.5)} on={ed.grid > 0} onChange={() => ed.setGrid(nextGrid(ed.grid))} title="Grid snap: klik bergilir mati, 0,5, 1, 2, 5 m" />
       {!compact && <StatusToggle label="Ortho" icon={<Move aria-hidden="true" className={TI} />} on={ed.ortho} onChange={ed.toggleOrtho} title="Ortho 45° (F8, tahan Shift)" />}
       {!compact && <StatusToggle label="Magnet" icon={<BrickWall aria-hidden="true" className={TI} />} on={ed.wallMagnet} onChange={ed.toggleWallMagnet} title="Magnet tembok untuk perangkat dan belokan kabel" />}
     </div>

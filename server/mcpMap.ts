@@ -11,7 +11,7 @@ import { assembleStairs } from './stairMerge.ts'
 // koordinat GeoJSON [bujur, lintang] WGS84, meter lokal = pendekatan equirectangular (110574 m per derajat lintang).
 
 export type Pt = [number, number]
-type Obj = Record<string, unknown>
+export type Obj = Record<string, unknown>
 
 // ---- Geometri (sama dengan src/geo.ts)
 const M_PER_DEG_LAT = 110574
@@ -38,7 +38,7 @@ function distToRing(p: Pt, ring: Pt[]) {
 // Di dalam ring atau menempel di tepinya (toleransi ~2 cm), sama dengan inRing di src/geo.ts
 export const inRing = (p: Pt, ring: Pt[]) => pointInRing(p, ring) || distToRing(p, ring) < 2e-7
 // Ring GeoJSON ditutup (titik akhir = titik awal); di sini ring terbuka
-const openRing = (ring: Pt[]) => (ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? ring.slice(0, -1) : ring)
+export const openRing = (ring: Pt[]) => (ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? ring.slice(0, -1) : ring)
 const closeRing = (pts: Pt[]): Pt[] => [...pts, pts[0]]
 function bbox(pts: Pt[]) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
@@ -133,24 +133,24 @@ export function simpleRing(r: Pt[]): boolean {
 }
 
 const r8 = (n: number) => Math.round(n * 1e8) / 1e8 // ~1 mm
-const r2 = (n: number) => Math.round(n * 100) / 100
-const ll = (p: Pt): Pt => [r8(p[0]), r8(p[1])]
+export const r2 = (n: number) => Math.round(n * 100) / 100
+export const ll = (p: Pt): Pt => [r8(p[0]), r8(p[1])]
 
 // ---- Bentuk data (lihat src/types.ts)
-const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
-const props = (v: unknown) => (isObj(v) && isObj(v.properties) ? v.properties : {}) as Obj
-const geom = (v: unknown) => (isObj(v) && isObj(v.geometry) ? v.geometry : {}) as Obj
-const S = (v: unknown) => (v === undefined || v === null ? '' : String(v))
-const norm = (s: unknown) => S(s).trim().toLowerCase()
-type Floor = { level: number; name: string; outline?: Pt[]; height?: number }
-type Building = { id: string; name: string; center: Pt; outline: Pt[]; holes?: Pt[][]; floors: Floor[] }
-const roomRing = (r: unknown) => openRing(((geom(r).coordinates as Pt[][] | undefined)?.[0] ?? []) as Pt[])
+export const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
+export const props = (v: unknown) => (isObj(v) && isObj(v.properties) ? v.properties : {}) as Obj
+export const geom = (v: unknown) => (isObj(v) && isObj(v.geometry) ? v.geometry : {}) as Obj
+export const S = (v: unknown) => (v === undefined || v === null ? '' : String(v))
+export const norm = (s: unknown) => S(s).trim().toLowerCase()
+export type Floor = { level: number; name: string; outline?: Pt[]; height?: number }
+export type Building = { id: string; name: string; center: Pt; outline: Pt[]; holes?: Pt[][]; floors: Floor[] }
+export const roomRing = (r: unknown) => openRing(((geom(r).coordinates as Pt[][] | undefined)?.[0] ?? []) as Pt[])
 
 // ---- Tangga pintar: rumus satu sumber di server/stairCalc.ts (sama dengan editor, src/stairs.ts stairSpec)
 const FLOOR_H = 3.5
 const floorHOf = (b: Building, level: number) => { const h = Number(b.floors.find((f) => f.level === level)?.height); return h > 0 ? h : FLOOR_H }
 // Sama dengan levelZ() di src/links.ts: lantai ≥ 0 = jumlah tinggi lantai 0..level-1; basement (level < 0) = minus jumlah tinggi level..-1
-const elevationOf = (b: Building, level: number) => {
+export const elevationOf = (b: Building, level: number) => {
   let z = 0
   if (level >= 0) for (let l = 0; l < level; l++) z += floorHOf(b, l)
   else for (let l = level; l < 0; l++) z -= floorHOf(b, l)
@@ -189,7 +189,7 @@ export function stairWarning(b: Building, ring: Pt[], p: { shape?: unknown; ramp
 }
 const roomHoles = (r: unknown) => (((geom(r).coordinates as Pt[][] | undefined) ?? []).slice(1) as Pt[][]).map(openRing)
 const inRoom = (p: Pt, r: unknown) => inRing(p, roomRing(r)) && !roomHoles(r).some((h) => pointInRing(p, h))
-const pointOf = (d: unknown) => (geom(d).coordinates as Pt | undefined) ?? [0, 0]
+export const pointOf = (d: unknown) => (geom(d).coordinates as Pt | undefined) ?? [0, 0]
 
 // ---- Sistem koordinat: dikembalikan di setiap jawaban supaya agen tidak menebak satuan
 export function frameOf(b: Building) {
@@ -242,12 +242,13 @@ export class Work {
 export interface Candidate { id: string; name: string; building?: string; level?: number; detail?: string }
 export class RefError extends Error {
   candidates: Candidate[]
-  constructor(message: string, candidates: Candidate[] = []) { super(message); this.candidates = candidates }
+  hint?: string
+  constructor(message: string, candidates: Candidate[] = [], hint?: string) { super(message); this.candidates = candidates; this.hint = hint }
 }
 const pick = <T>(what: string, ref: string, hits: T[], cand: (x: T) => Candidate, near: () => T[]): T => {
   if (hits.length === 1) return hits[0]
-  if (hits.length > 1) throw new RefError(`${what} "${ref}" ambigu (${hits.length} cocok). Pakai ID.`, hits.slice(0, 20).map(cand))
-  throw new RefError(`${what} "${ref}" tidak ditemukan`, near().slice(0, 5).map(cand))
+  if (hits.length > 1) throw new RefError(`${what} "${ref}" ambigu (${hits.length} cocok). Pakai ID.`, hits.slice(0, 20).map(cand), 'Pilih salah satu ID dari candidates dan ulangi op memakai ID tersebut.')
+  throw new RefError(`${what} "${ref}" tidak ditemukan`, near().slice(0, 5).map(cand), 'Periksa daftar candidates atau panggil list_buildings / get_floor / find_devices untuk melihat ID yang valid.')
 }
 
 export function resolveBuilding(w: Work, ref: string): Building {
@@ -302,6 +303,12 @@ const at = z.object({
   localM: localM.optional(),
 }).describe('Posisi perangkat. Isi room, lngLat, atau localM (boleh room + titik). Titik wajib di dalam poligon ruangan.')
 const devType = z.enum(['router', 'switch', 'ap', 'server'])
+const rectM = z.object({
+  x: z.number().describe('jarak tepi kiri dari origin localM gedung (m, ke timur)'),
+  y: z.number().describe('jarak tepi bawah dari origin localM gedung (m, ke utara)'),
+  widthM: z.number().min(0.5).max(1000).describe('lebar arah timur-barat (m)'),
+  depthM: z.number().min(0.5).max(1000).describe('panjang arah utara-selatan (m)'),
+}).describe('persegi panjang dalam meter lokal gedung (paling mudah untuk ruangan/koridor/tangga, tanpa hitung 4 titik sudut)')
 const devFields = {
   ip: z.string().max(100).optional(),
   model: z.string().max(200).optional(),
@@ -309,6 +316,8 @@ const devFields = {
   status: z.enum(['up', 'down']).optional(),
   notes: z.string().max(5000).optional(),
   ports: z.number().int().min(0).max(1000).optional(),
+  poeBudgetW: z.number().min(0).max(2000).optional().describe('anggaran daya PoE switch (W)'),
+  poeDrawW: z.number().min(0).max(100).optional().describe('konsumsi daya PoE perangkat (W)'),
   txPower: z.number().optional(),
   band: z.enum(['2.4', '5', '6']).optional(),
   channel: z.number().int().min(1).max(233).optional(),
@@ -318,14 +327,30 @@ export const OpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('move_device'), device: ref, at, building: ref.optional(), level: levelRef.optional() }),
   z.object({ op: z.literal('update_device'), device: ref, set: z.object({ type: devType.optional(), ...devFields }).strict() }),
   z.object({ op: z.literal('delete_device'), device: ref, withLinks: z.boolean().optional().describe('true = ikut hapus kabelnya. Tanpa ini perangkat berkabel ditolak') }),
-  z.object({ op: z.literal('add_link'), a: ref, b: ref, kind: z.enum(['utp', 'fiber', 'wireless']), portA: z.string().max(40).optional(), portB: z.string().max(40).optional(), label: z.string().max(200).optional() }),
+  z.object({ op: z.literal('add_link'), a: ref, b: ref, kind: z.enum(['utp', 'fiber', 'wireless']), portA: z.string().max(40).optional(), portB: z.string().max(40).optional(), label: z.string().max(200).optional(), route: z.enum(['straight', 'orth']).optional().describe('lurus (straight) atau siku otomatis (orth)') }),
+  z.object({
+    op: z.literal('update_link'),
+    link: ref.optional().describe('ID kabel'),
+    a: ref.optional().describe('perangkat ujung A (bila tanpa ID kabel)'),
+    b: ref.optional().describe('perangkat ujung B (bila tanpa ID kabel)'),
+    set: z.object({
+      kind: z.enum(['utp', 'fiber', 'wireless']).optional(),
+      portA: z.string().max(40).optional(),
+      portB: z.string().max(40).optional(),
+      label: z.string().max(200).optional(),
+      route: z.enum(['straight', 'orth']).optional(),
+    }).strict(),
+  }).describe('ubah jenis kabel, port, label, atau rute (straight/orth) pada kabel yang ada'),
   z.object({ op: z.literal('delete_link'), link: ref.optional().describe('ID kabel'), a: ref.optional(), b: ref.optional() }),
   z.object({
     op: z.literal('add_room'), building: ref, level: levelRef, name: z.string().min(1).max(200),
     kind: z.enum(['room', 'corridor', 'stair', 'void']).optional(), code: z.string().max(40).optional(), use: z.string().max(100).optional(),
+    wallMat: z.enum(['drywall', 'brick', 'concrete', 'glass']).optional().describe('bahan dinding untuk simulasi redaman WiFi'),
+    walls3d: z.boolean().optional().describe('tampilkan dinding ruangan di 3D (bawaan true untuk room/corridor)'),
     polygon: z.array(lngLat).min(3).max(500).optional().describe('ring terbuka [bujur, lintang]'),
     polygonM: z.array(localM).min(3).max(500).optional().describe('ring terbuka dalam meter lokal gedung'),
-  }),
+    rectM: rectM.optional(),
+  }).describe('tambah ruangan/koridor/void. Isi salah satu: rectM (paling mudah), polygonM, atau polygon'),
   z.object({ op: z.literal('rename'), kind: z.enum(['device', 'room', 'building']), ref, name: z.string().min(1).max(200), building: ref.optional(), level: levelRef.optional() }),
   z.object({
     op: z.literal('add_building'), name: z.string().min(1).max(200),
@@ -342,21 +367,46 @@ export const OpSchema = z.discriminatedUnion('op', [
   }),
   z.object({ op: z.literal('add_floor'), building: ref, name: z.string().min(1).max(100).optional().describe('bawaan "Lantai <n>"'), heightM: z.number().min(2).max(20).optional() }).describe('tambah satu lantai di atas lantai teratas'),
   z.object({
+    op: z.literal('delete_floor'), building: ref, level: levelRef,
+    withContents: z.boolean().optional().describe('true = ikut hapus ruangan, pintu, perangkat, dan kabel di lantai ini. Tanpa ini lantai berisi ditolak'),
+  }).describe('hapus satu lantai dari gedung (minimal tersisa 1 lantai); lantai di atasnya otomatis turun level agar tetap kontigu 0..n-1'),
+  z.object({
+    op: z.literal('add_door'), building: ref, level: levelRef, room: ref.describe('ID, kode, atau nama ruangan tempat pintu dipasang'),
+    wall: z.enum(['n', 's', 'e', 'w']).optional().describe('sisi tembok ruangan (utara/selatan/timur/barat). Kosong = pilih sisi terdekat ke koridor atau tengah gedung'),
+    offsetFrac: z.number().min(0.1).max(0.9).optional().describe('posisi sepanjang sisi tembok (0,1..0,9), bawaan 0,5 (tengah tembok)'),
+    widthM: z.number().min(0.4).max(4).optional().describe('lebar pintu dalam meter, bawaan 0,9'),
+    open: z.boolean().optional().describe('tampilkan simbol ayunan pintu terbuka'),
+  }).describe('pasang pintu otomatis menempel rapi di sisi tembok ruangan'),
+  z.object({ op: z.literal('delete_door'), door: ref.describe('ID pintu (lihat get_floor.doors)') }),
+  z.object({
     op: z.literal('add_stair'), building: ref, fromLevel: levelRef, toLevel: levelRef, name: z.string().min(1).max(200).optional(),
     shape: z.enum(['auto', 'straight', 'landing', 'u']).optional().describe('bawaan auto: bentuk, jumlah anak tangga, tanjakan, injakan, dan bordes dihitung sendiri dari jejak dan tinggi lantai. Bentuk lain disimpan tetap'),
     polygon: z.array(lngLat).min(3).max(100).optional().describe('jejak tangga, ring terbuka [bujur, lintang]; jejak yang terlalu kecil diperbesar sendiri bila muat'),
     polygonM: z.array(localM).min(3).max(100).optional().describe('jejak tangga dalam meter lokal gedung'),
+    rectM: rectM.optional(),
     atM: localM.optional().describe('alternatif polygon: titik [x, y] meter lokal di tengah ujung bawah tangga; jejak ukuran ideal dibuat sendiri'),
     dir: z.enum(['n', 's', 'e', 'w']).optional().describe('dengan atM: arah naik (utara/selatan/timur/barat); bawaan = arah pertama yang muat, menuju tengah denah dulu'),
-  }).describe('tangga: satu salinan ruangan "stair" per lantai dari fromLevel sampai toLevel, jejak sama. Isi polygon, polygonM, ATAU atM'),
+  }).describe('tangga: satu salinan ruangan "stair" per lantai dari fromLevel sampai toLevel, jejak sama. Isi rectM, polygonM, polygon, ATAU atM'),
   z.object({
     op: z.literal('move_stair'), stair: ref.describe('ID ruangan salah satu salinan tangga'), building: ref.optional(), level: levelRef.optional(),
     polygon: z.array(lngLat).min(3).max(100).optional().describe('jejak baru, ring terbuka [bujur, lintang]'),
     polygonM: z.array(localM).min(3).max(100).optional().describe('jejak baru dalam meter lokal gedung'),
-  }).describe('ganti jejak satu tangga di semua lantainya (semua salinan dengan id tangga sama). Nama, bentuk, landai, dan arah tetap. Isi polygon ATAU polygonM'),
+    rectM: rectM.optional(),
+  }).describe('ganti jejak satu tangga di semua lantainya (semua salinan dengan id tangga sama). Nama, bentuk, landai, dan arah tetap. Isi rectM, polygonM, ATAU polygon'),
   z.object({
     op: z.literal('update_room'), room: ref, building: ref.optional(), level: levelRef.optional(),
-    set: z.object({ code: z.string().max(40).optional(), use: z.string().max(100).optional(), capacity: z.number().int().min(0).max(100_000).optional(), kind: z.enum(['room', 'corridor']).optional() }).strict(),
+    set: z.object({
+      name: z.string().min(1).max(200).optional(),
+      code: z.string().max(40).optional(),
+      use: z.string().max(100).optional(),
+      capacity: z.number().int().min(0).max(100_000).optional(),
+      kind: z.enum(['room', 'corridor']).optional(),
+      wallMat: z.enum(['drywall', 'brick', 'concrete', 'glass']).optional(),
+      walls3d: z.boolean().optional(),
+      polygon: z.array(lngLat).min(3).max(500).optional(),
+      polygonM: z.array(localM).min(3).max(500).optional(),
+      rectM: rectM.optional(),
+    }).strict(),
   }),
   z.object({
     op: z.literal('delete_room'), room: ref, building: ref.optional(), level: levelRef.optional(),
@@ -381,7 +431,7 @@ function deviceId(w: Work, type: string) {
   return uid(`${pre}-${n}`)
 }
 // IP otomatis seperti freeIp di src/dataUtil.ts: host bebas pertama 10.0.<lantai+1>.10..
-function freeIp(w: Work, level: number) {
+export function freeIp(w: Work, level: number) {
   const used = new Set(w.values('devices').map((d) => S(props(d).ip)))
   if (level + 1 > 255) throw new RefError(`IP otomatis tidak bisa untuk lantai level ${level}. Isi ip sendiri.`)
   for (let h = 10; h <= 254; h++) if (!used.has(`10.0.${level + 1}.${h}`)) return `10.0.${level + 1}.${h}`
@@ -414,15 +464,15 @@ function place(w: Work, b: Building, level: number, a: z.infer<typeof at>): { p:
     const rp = props(r)
     if (rp.kind === 'stair' || rp.kind === 'void') throw new RefError(`Ruangan ${S(rp.name)} berjenis ${S(rp.kind)}: perangkat tidak boleh di sana`)
     p ??= freeSpot(w, r)
-    if (!inRoom(p, r)) throw new RefError(`Titik ${JSON.stringify(ll(p))} (localM ${JSON.stringify(f.toM(p))}) di luar poligon ruangan ${S(rp.name).trim()}`)
+    if (!inRoom(p, r)) throw new RefError(`Titik ${JSON.stringify(ll(p))} (localM ${JSON.stringify(f.toM(p))}) di luar poligon ruangan ${S(rp.name).trim()}`, [], `Hapus localM/lngLat dan cukup pakai at: { room: "${S(rp.id)}" } agar server menaruh otomatis di titik kosong dalam ruangan.`)
     return { p, room: S(rp.name) }
   }
-  if (!p) throw new RefError('Posisi kosong: isi at.room, at.lngLat, atau at.localM')
+  if (!p) throw new RefError('Posisi kosong: isi at.room, at.lngLat, atau at.localM', [], 'Cara termudah: isi at: { room: "<nama atau ID ruangan>" }.')
   const hit = roomsAt(w, b.id, level, p).filter((r) => props(r).kind === 'room' || props(r).kind === 'corridor')
   if (!hit.length) {
     const near = w.values('rooms').filter((r) => props(r).building === b.id && props(r).level === level && (props(r).kind === 'room' || props(r).kind === 'corridor'))
       .map((r) => ({ r, d: distM(p, interiorPoint(roomRing(r))) })).sort((x, y) => x.d - y.d).slice(0, 3)
-    throw new RefError(`Titik ${JSON.stringify(ll(p))} (localM ${JSON.stringify(f.toM(p))}) tidak berada di dalam ruangan mana pun di lantai ini`, near.map(({ r, d }) => ({ ...roomCand(w)(r), detail: `${Math.round(d * 10) / 10} m dari titik` })))
+    throw new RefError(`Titik ${JSON.stringify(ll(p))} (localM ${JSON.stringify(f.toM(p))}) tidak berada di dalam ruangan mana pun di lantai ini`, near.map(({ r, d }) => ({ ...roomCand(w)(r), detail: `${Math.round(d * 10) / 10} m dari titik` })), 'Gunakan at: { room: "<ID atau nama ruangan terdekat dari candidates>" } tanpa koordinat untuk penempatan otomatis.')
   }
   return { p, room: S(props(hit[0]).name) }
 }
@@ -432,7 +482,7 @@ export const isIPv4 = (x: string) => /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0
 const isMac = (x: string) => /^[0-9a-f]{2}([:-][0-9a-f]{2}){5}$/i.test(x.trim())
 const portKey = (x: unknown) => S(x).trim().toLowerCase().replace(/\s+/g, ' ')
 /** Port terpakai kabel (wireless tidak memakan port; label port sama = satu port; kabel tanpa label = satu port per kabel) */
-function portUse(w: Work, d: unknown) {
+export function portUse(w: Work, d: unknown) {
   const p = props(d), id = S(p.id), keys = new Set<string>()
   let loose = 0
   for (const l of w.values('links') as Obj[]) {
@@ -444,7 +494,7 @@ function portUse(w: Work, d: unknown) {
   return { used: keys.size + loose, total, over: total !== null && keys.size + loose > total }
 }
 /** Panjang kabel seperti editor: jalur mendatar + naik/turun (antar lantai: selisih ketinggian; antar gedung: turun ke dasar di kedua ujung) */
-function cableM(w: Work, l: Obj): { flat: number; total: number } | null {
+export function cableM(w: Work, l: Obj): { flat: number; total: number } | null {
   const a = w.get('devices', S(l.a)), b = w.get('devices', S(l.b))
   if (!a || !b) return null
   const via = (Array.isArray(l.via) ? l.via : []) as Pt[], pa = pointOf(a), pb = pointOf(b)
@@ -473,15 +523,25 @@ function deviceLinkWarnings(w: Work, devIds: Set<string>, linkIds: Set<string>) 
   return out
 }
 const ipTaken = (w: Work, ip: string, exceptId?: string) => (ip ? w.values('devices').find((d) => S(props(d).ip) === ip && props(d).id !== exceptId) : undefined)
-const clean = (o: Obj) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
+export const clean = (o: Obj) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
 
-// Poligon dari op (bujur/lintang atau meter lokal), dibersihkan dan dicek bentuknya
-function shapeRing(b: Building, polygon?: [number, number][], polygonM?: [number, number][]): Pt[] {
-  if (!!polygon === !!polygonM) throw new RefError('Isi tepat satu: polygon (bujur/lintang) atau polygonM (meter lokal)')
+type RectM = { x: number; y: number; widthM: number; depthM: number }
+const rectToPolyM = (rc: RectM): [number, number][] => [
+  [rc.x, rc.y],
+  [rc.x + rc.widthM, rc.y],
+  [rc.x + rc.widthM, rc.y + rc.depthM],
+  [rc.x, rc.y + rc.depthM],
+]
+
+// Poligon dari op (bujur/lintang, meter lokal, atau rectM), dibersihkan dan dicek bentuknya
+function shapeRing(b: Building, polygon?: [number, number][], polygonM?: [number, number][], rc?: RectM): Pt[] {
+  const count = (polygon ? 1 : 0) + (polygonM ? 1 : 0) + (rc ? 1 : 0)
+  if (count !== 1) throw new RefError('Isi tepat satu: rectM (paling mudah), polygonM (meter lokal), atau polygon (bujur/lintang)', [], 'Contoh: rectM: { x: 0, y: 0, widthM: 8, depthM: 6 }.')
   const fr = frameOf(b)
-  const ring = openRing(polygon ? polygon.map((q) => [q[0], q[1]] as Pt) : polygonM!.map((q) => fr.fromM(q))).map(ll)
+  const polyM = rc ? rectToPolyM(rc) : polygonM
+  const ring = openRing(polygon ? polygon.map((q) => [q[0], q[1]] as Pt) : polyM!.map((q) => fr.fromM(q))).map(ll)
   if (ring.length < 3) throw new RefError('Poligon butuh minimal 3 titik berbeda')
-  if (!simpleRing(ring)) throw new RefError('Poligon tidak valid: sisi saling silang, titik ganda, atau lipat balik')
+  if (!simpleRing(ring)) throw new RefError('Poligon tidak valid: sisi saling silang, titik ganda, atau lipat balik', [], 'Pastikan urutan titik berurutan searah/berlawanan jarum jam, atau pakai rectM.')
   const area = areaM2(ring)
   if (area < 0.5) throw new RefError(`Luas poligon ${r2(area)} m² terlalu kecil (min 0,5 m²)`)
   return ring
@@ -504,9 +564,45 @@ function fitFloor(b: Building, f: Floor, ring: Pt[]) {
   for (let i = 0; i < ring.length; i++) ring[i] = snapTo(ring[i], outline)
   if (!ringInRing(ring, outline)) {
     const out = ring.filter((q) => !inRing(q, outline))
-    throw new RefError(out.length ? `${out.length} titik poligon di luar ${where}: ${JSON.stringify(out.slice(0, 3).map((q) => fr.toM(q)))} (localM)` : `Sisi poligon keluar dari ${where}`)
+    const ob = bbox(outline)
+    const [bx0, by0] = fr.toM([ob.minX, ob.minY]), [bx1, by1] = fr.toM([ob.maxX, ob.maxY])
+    throw new RefError(
+      out.length ? `${out.length} titik poligon di luar ${where}: ${JSON.stringify(out.slice(0, 3).map((q) => fr.toM(q)))} (localM)` : `Sisi poligon keluar dari ${where}`,
+      [],
+      `Batas localM denah: x ${bx0}..${bx1} m, y ${by0}..${by1} m. Panggil get_floor untuk melihat outline.localM.`,
+    )
   }
   if (holes.some((h) => polysOverlap(ring, h))) throw new RefError(`Poligon menimpa halaman dalam gedung ${S(b.name).trim()}`)
+}
+// Pasang pintu pada sisi tembok ruangan (auto pilih sisi menghadap koridor atau tengah gedung bila wall kosong)
+function doorOnWall(b: Building, w: Work, r: Obj, wall: 'n' | 's' | 'e' | 'w' | undefined, offsetFrac: number, widthM: number): { coords: [Pt, Pt]; width: number } {
+  const fr = frameOf(b), ring = roomRing(r), rp = props(r)
+  const edges = ring.map((a, i) => {
+    const c = ring[(i + 1) % ring.length], am = fr.toM(a), cm = fr.toM(c)
+    const len = Math.hypot(cm[0] - am[0], cm[1] - am[1])
+    return { a, c, am, cm, mid: [(am[0] + cm[0]) / 2, (am[1] + cm[1]) / 2] as Pt, midLL: [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2] as Pt, len }
+  }).filter((e) => e.len >= 0.45)
+  if (!edges.length) throw new RefError(`Ruangan ${S(rp.name).trim()} tidak punya sisi tembok cukup panjang (min 0,45 m) untuk pintu`)
+  let best = edges[0]
+  if (wall) {
+    const score = (e: typeof best) => wall === 'n' ? e.mid[1] : wall === 's' ? -e.mid[1] : wall === 'e' ? e.mid[0] : -e.mid[0]
+    best = [...edges].sort((x, y) => score(y) - score(x) || y.len - x.len)[0]
+  } else {
+    const corridors = w.values('rooms').filter((x) => props(x).building === b.id && props(x).level === rp.level && props(x).kind === 'corridor' && props(x).id !== rp.id)
+    if (corridors.length) {
+      const dToCorr = (p: Pt) => Math.min(...corridors.map((c) => distToRing(p, roomRing(c))))
+      best = [...edges].sort((x, y) => dToCorr(x.midLL) - dToCorr(y.midLL) || y.len - x.len)[0]
+    } else {
+      const bc = centerOf(openRing(b.outline))
+      best = [...edges].sort((x, y) => distM(x.midLL, bc) - distM(y.midLL, bc) || y.len - x.len)[0]
+    }
+  }
+  const actualW = r2(Math.min(widthM, Math.max(0.4, best.len - 0.1)))
+  const halfFrac = actualW / (2 * best.len)
+  const t = Math.max(halfFrac, Math.min(1 - halfFrac, offsetFrac))
+  const t1 = Math.max(0, t - halfFrac), t2 = Math.min(1, t + halfFrac)
+  const at = (u: number): Pt => ll([best.a[0] + (best.c[0] - best.a[0]) * u, best.a[1] + (best.c[1] - best.a[1]) * u])
+  return { coords: [at(t1), at(t2)], width: actualW }
 }
 // ---- Jejak tangga pintar untuk add_stair (sama dengan src/dataStairs.ts: stairBox, idealStairAt, comfortSize, growStair)
 const STAIR_DIRS: Record<'n' | 's' | 'e' | 'w', Pt> = { n: [0, 1], s: [0, -1], e: [1, 0], w: [-1, 0] }
@@ -614,7 +710,22 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
       if (a.id === b.id) throw new RefError('Kabel ke perangkat itu sendiri')
       if (w.values('links').some((l) => isObj(l) && ((l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id)))) warn(`Sudah ada kabel antara ${S(a.name)} dan ${S(b.name)}; kabel kedua tetap ditambahkan`)
       const id = uid('l')
-      w.set('links', id, clean({ id, a: a.id, b: b.id, kind: op.kind, route: 'straight', portA: op.portA, portB: op.portB, label: op.label }))
+      w.set('links', id, clean({ id, a: a.id, b: b.id, kind: op.kind, route: op.route ?? 'straight', portA: op.portA, portB: op.portB, label: op.label }))
+      return
+    }
+    case 'update_link': {
+      if (!Object.keys(clean(op.set)).length) throw new RefError('set kosong')
+      let l: Obj | undefined
+      if (op.link) {
+        l = w.get('links', op.link) as Obj | undefined
+        if (!l) throw new RefError(`Kabel ${op.link} tidak ada`)
+      } else {
+        if (!op.a || !op.b) throw new RefError('Isi link (ID kabel), atau a dan b')
+        const a = S(props(resolveDevice(w, op.a)).id), b = S(props(resolveDevice(w, op.b)).id)
+        const hits = w.values('links').filter((x) => isObj(x) && ((x.a === a && x.b === b) || (x.a === b && x.b === a))) as Obj[]
+        l = pick('Kabel', `${op.a} ↔ ${op.b}`, hits, (x) => ({ id: S(x.id), name: `${S(x.a)} ↔ ${S(x.b)}`, detail: `${S(x.kind)} ${S(x.portA)}/${S(x.portB)}` }), () => [])
+      }
+      w.set('links', S(l.id), clean({ ...l, ...clean(op.set) }))
       return
     }
     case 'delete_link': {
@@ -632,7 +743,7 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
     }
     case 'add_room': {
       const b = resolveBuilding(w, op.building), f = resolveLevel(b, op.level)
-      const ring = shapeRing(b, op.polygon, op.polygonM)
+      const ring = shapeRing(b, op.polygon, op.polygonM, op.rectM)
       fitFloor(b, f, ring)
       const kind = op.kind ?? 'room'
       if (kind === 'stair') throw new RefError('Tangga dibuat dengan op add_stair (satu salinan per lantai), bukan add_room')
@@ -642,7 +753,7 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
       }
       if (w.values('rooms').some((r) => props(r).building === b.id && props(r).level === f.level && norm(props(r).name) === norm(op.name))) warn(`Nama ruangan ${op.name} sudah ada di lantai ini`)
       const id = uid('r')
-      w.set('rooms', id, { type: 'Feature', properties: clean({ id, building: b.id, level: f.level, kind, name: op.name, code: op.code, use: op.use }), geometry: { type: 'Polygon', coordinates: [closeRing(ring.map(ll))] } })
+      w.set('rooms', id, { type: 'Feature', properties: clean({ id, building: b.id, level: f.level, kind, name: op.name, code: op.code, use: op.use, wallMat: op.wallMat, walls3d: op.walls3d }), geometry: { type: 'Polygon', coordinates: [closeRing(ring.map(ll))] } })
       return
     }
     case 'add_building': {
@@ -679,6 +790,46 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
       w.set('buildings', b.id, { ...b, floors: [...b.floors, clean({ level, name, height: op.heightM })] })
       return
     }
+    case 'delete_floor': {
+      const b = resolveBuilding(w, op.building), f = resolveLevel(b, op.level)
+      if (b.floors.length <= 1) throw new RefError(`Gedung ${S(b.name).trim()} hanya punya 1 lantai; hapus gedung dengan delete_building bila ingin menghapus semuanya`)
+      const onFloor = (k: 'rooms' | 'devices' | 'doors') => w.values(k).filter((v) => props(v).building === b.id && props(v).level === f.level)
+      const rooms = onFloor('rooms'), devs = onFloor('devices'), doors = onFloor('doors')
+      const views = w.values('views').filter((v) => isObj(v) && v.bid === b.id && v.level === f.level) as Obj[]
+      if ((rooms.length || devs.length || doors.length || views.length) && !op.withContents) {
+        throw new RefError(`Lantai ${S(f.name).trim()} masih berisi ${rooms.length} ruangan, ${devs.length} perangkat, ${doors.length} pintu. Isi withContents: true untuk ikut menghapus.`, [], 'Tambahkan withContents: true pada op delete_floor.')
+      }
+      for (const d of devs) dropDevice(w, S(props(d).id))
+      for (const x of doors) w.del('doors', S(props(x).id))
+      for (const r of rooms) w.del('rooms', S(props(r).id))
+      for (const v of views) w.del('views', S(v.id))
+      // Turunkan level lantai di atasnya agar tetap kontigu 0..n-1
+      const nextFloors = [...b.floors].filter((x) => x.level !== f.level).sort((x, y) => x.level - y.level).map((x, i) => ({ ...x, level: i }))
+      w.set('buildings', b.id, { ...b, floors: nextFloors })
+      for (const k of ['rooms', 'devices', 'doors'] as const) {
+        for (const v of w.values(k)) {
+          const p = props(v)
+          if (p.building === b.id && Number(p.level) > f.level) w.set(k, S(p.id), { ...(v as Obj), properties: { ...p, level: Number(p.level) - 1 } })
+        }
+      }
+      for (const v of w.values('views') as Obj[]) {
+        if (isObj(v) && v.bid === b.id && Number(v.level) > f.level) w.set('views', S(v.id), { ...v, level: Number(v.level) - 1 })
+      }
+      return
+    }
+    case 'add_door': {
+      const b = resolveBuilding(w, op.building), f = resolveLevel(b, op.level)
+      const r = resolveRoom(w, op.room, b.id, f.level), rp = props(r)
+      const { coords, width } = doorOnWall(b, w, r, op.wall, op.offsetFrac ?? 0.5, op.widthM ?? 0.9)
+      const id = uid('dr')
+      w.set('doors', id, { type: 'Feature', properties: clean({ id, building: b.id, level: f.level, room: S(rp.id), width, open: op.open ? true : undefined }), geometry: { type: 'LineString', coordinates: coords } })
+      return
+    }
+    case 'delete_door': {
+      if (!w.get('doors', op.door)) throw new RefError(`Pintu ${op.door} tidak ditemukan`, [], 'Panggil get_floor untuk melihat daftar ID pintu di doors[].')
+      w.del('doors', op.door)
+      return
+    }
     case 'add_stair': {
       const b = resolveBuilding(w, op.building), lo = resolveLevel(b, op.fromLevel), hi = resolveLevel(b, op.toLevel)
       if (lo.level >= hi.level) throw new RefError('fromLevel harus di bawah toLevel (tangga minimal 2 lantai)')
@@ -688,13 +839,13 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
       const fits = (q: Pt[]) => { try { for (const f of floors) fitFloor(b, f, q); return true } catch { return false } }
       let ring: Pt[], axis: true | undefined
       if (op.atM) {
-        if (op.polygon || op.polygonM) throw new RefError('Isi polygon/polygonM ATAU atM, bukan keduanya')
+        if (op.polygon || op.polygonM || op.rectM) throw new RefError('Isi polygon/polygonM/rectM ATAU atM, bukan keduanya')
         const found = stairAt(b, op.atM, op.dir, rise, pref, fits)
         if (!found) throw new RefError(`Tangga ukuran ideal di ${JSON.stringify(op.atM)} (localM) tidak muat ke arah ${op.dir ?? 'mana pun'} di semua lantai ${S(lo.name).trim()}–${S(hi.name).trim()}; pilih titik lain atau isi polygonM`)
         ring = found.ring; axis = found.axis
       } else {
         if (op.dir) throw new RefError('dir hanya dipakai bersama atM')
-        ring = shapeRing(b, op.polygon, op.polygonM)
+        ring = shapeRing(b, op.polygon, op.polygonM, op.rectM)
         for (const f of floors) fitFloor(b, f, ring)
         const d = stairDimsOf(ring), l = stairLayout(d.lenM, d.widthM, rise, pref)
         if (l.fit === 'tight') {
@@ -717,7 +868,7 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
     case 'move_stair': {
       const r = roomByRef(w, op.stair, op.building, op.level), rp = props(r)
       if (rp.kind !== 'stair') throw new RefError(`${S(rp.name).trim()} bukan tangga`)
-      const b = resolveBuilding(w, S(rp.building)), ring = shapeRing(b, op.polygon, op.polygonM)
+      const b = resolveBuilding(w, S(rp.building)), ring = shapeRing(b, op.polygon, op.polygonM, op.rectM)
       const copies = rp.stair ? w.values('rooms').filter((x) => props(x).kind === 'stair' && props(x).stair === rp.stair) : [r]
       for (const c of copies) fitFloor(b, resolveLevel(b, Number(props(c).level)), ring)
       for (const c of copies) w.set('rooms', S(props(c).id), { ...(c as Obj), geometry: { type: 'Polygon', coordinates: [closeRing(ring.map(ll))] } })
@@ -727,9 +878,27 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
     }
     case 'update_room': {
       const r = roomByRef(w, op.room, op.building, op.level), rp = props(r)
-      if (!Object.keys(clean(op.set)).length) throw new RefError('set kosong')
-      if (op.set.kind && (rp.kind === 'stair' || rp.kind === 'void')) throw new RefError(`Jenis ruangan ${S(rp.name).trim()} (${S(rp.kind)}) tidak bisa diubah lewat MCP`)
-      w.set('rooms', S(rp.id), { ...r, properties: { ...rp, ...clean(op.set) } })
+      const { polygon, polygonM, rectM: rc, ...propSet } = op.set
+      const hasGeom = !!(polygon || polygonM || rc)
+      if (!Object.keys(clean(propSet)).length && !hasGeom) throw new RefError('set kosong')
+      if (propSet.kind && (rp.kind === 'stair' || rp.kind === 'void')) throw new RefError(`Jenis ruangan ${S(rp.name).trim()} (${S(rp.kind)}) tidak bisa diubah lewat MCP`)
+      let nextGeom = r.geometry
+      if (hasGeom) {
+        if (rp.kind === 'stair') throw new RefError('Gunakan op move_stair untuk mengubah bentuk tangga agar semua lantainya ikut bergeser')
+        const b = resolveBuilding(w, S(rp.building)), f = resolveLevel(b, Number(rp.level))
+        const ring = shapeRing(b, polygon, polygonM, rc)
+        fitFloor(b, f, ring)
+        nextGeom = { type: 'Polygon', coordinates: [closeRing(ring.map(ll))] }
+      }
+      w.set('rooms', S(rp.id), { ...r, properties: { ...rp, ...clean(propSet) }, geometry: nextGeom })
+      if (propSet.name && propSet.name !== rp.name) {
+        for (const d of w.values('devices')) {
+          const dp = props(d)
+          if (dp.building === rp.building && dp.level === rp.level && dp.room === rp.name && inRoom(pointOf(d), r)) {
+            w.set('devices', S(dp.id), { ...(d as Obj), properties: { ...dp, room: propSet.name } })
+          }
+        }
+      }
       return
     }
     case 'delete_room': {
@@ -848,7 +1017,7 @@ export function checkChanges(w: Work, changes: Change[]) {
 
 export interface PlanResult {
   ok: boolean
-  errors: { index?: number; op?: string; error: string; candidates?: Candidate[]; kind?: Kind; id?: string; name?: string }[]
+  errors: { index?: number; op?: string; error: string; hint?: string; candidates?: Candidate[]; kind?: Kind; id?: string; name?: string }[]
   warnings: string[]
   changes: Change[]
 }
@@ -857,7 +1026,7 @@ export function plan(doc: Doc, ops: Op[]): PlanResult {
   const w = new Work(doc), errors: PlanResult['errors'] = [], warnings: string[] = []
   ops.forEach((op, index) => {
     try { applyOp(w, op, (s) => warnings.push(`op ${index}: ${s}`)) } catch (e) {
-      if (e instanceof RefError) errors.push({ index, op: op.op, error: e.message, ...(e.candidates.length ? { candidates: e.candidates } : {}) })
+      if (e instanceof RefError) errors.push({ index, op: op.op, error: e.message, ...(e.hint ? { hint: e.hint } : {}), ...(e.candidates.length ? { candidates: e.candidates } : {}) })
       else throw e
     }
   })
@@ -886,8 +1055,50 @@ export function recheck(doc: Doc, changes: Change[]) {
 }
 
 // ---- Tool baca
-const floorName = (b: Building, level: number) => S(b.floors.find((f) => f.level === level)?.name).trim() || String(level + 1)
-const bname = (w: Work, id: unknown) => S((w.get('buildings', S(id)) as Building | undefined)?.name).trim()
+export const floorName = (b: Building, level: number) => S(b.floors.find((f) => f.level === level)?.name).trim() || String(level + 1)
+export const bname = (w: Work, id: unknown) => S((w.get('buildings', S(id)) as Building | undefined)?.name).trim()
+
+// Peta ASCII ringkas untuk model ringan agar bisa melihat langsung tata letak ruangan & area kosong di lantai
+function renderFloorAscii(outline: Pt[], rooms: unknown[], devices: unknown[], fr: ReturnType<typeof frameOf>) {
+  const ob = bbox(outline), W = 36, H = 14
+  const [minX, minY] = fr.toM([ob.minX, ob.minY]), [maxX, maxY] = fr.toM([ob.maxX, ob.maxY])
+  const dx = Math.max(0.1, maxX - minX), dy = Math.max(0.1, maxY - minY)
+  const roomTags = new Map<unknown, string>()
+  const legend: Record<string, string> = { '.': 'koridor', S: 'tangga', X: 'void', '*': 'perangkat', ' ': 'ruang kosong dalam denah', '#': 'luar denah' }
+  let code = 0
+  const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+  for (const r of rooms) {
+    const k = S(props(r).kind)
+    if (k === 'corridor') roomTags.set(r, '.')
+    else if (k === 'stair') roomTags.set(r, 'S')
+    else if (k === 'void') roomTags.set(r, 'X')
+    else {
+      const ch = alpha[code++ % alpha.length]
+      roomTags.set(r, ch)
+      legend[ch] = S(props(r).name).trim()
+    }
+  }
+  const devCells = new Set<string>()
+  for (const d of devices) {
+    const [mx, my] = fr.toM(pointOf(d))
+    const cx = Math.min(W - 1, Math.max(0, Math.floor(((mx - minX) / dx) * W)))
+    const cy = Math.min(H - 1, Math.max(0, Math.floor(((maxY - my) / dy) * H)))
+    devCells.add(`${cx},${cy}`)
+  }
+  const grid: string[] = []
+  for (let row = 0; row < H; row++) {
+    let line = ''
+    for (let col = 0; col < W; col++) {
+      if (devCells.has(`${col},${row}`)) { line += '*'; continue }
+      const p = fr.fromM([minX + ((col + 0.5) / W) * dx, maxY - ((row + 0.5) / H) * dy])
+      if (!inRing(p, outline)) { line += '#'; continue }
+      const hit = rooms.find((r) => inRoom(p, r))
+      line += hit ? (roomTags.get(hit) ?? 'R') : ' '
+    }
+    grid.push(line)
+  }
+  return { scaleM: { x: [r2(minX), r2(maxX)], y: [r2(minY), r2(maxY)], north: 'atas' }, grid, legend }
+}
 
 export function listBuildings(doc: Doc) {
   const w = new Work(doc)
@@ -905,35 +1116,53 @@ export function listBuildings(doc: Doc) {
   }
 }
 
-export function getFloor(doc: Doc, building: string, level: number | string) {
+export function getFloor(doc: Doc, building: string, level: number | string, opts: { asciiMap?: boolean } = {}) {
   const w = new Work(doc), b = resolveBuilding(w, building), f = resolveLevel(b, level), fr = frameOf(b)
   const on = (v: unknown) => props(v).building === b.id && props(v).level === f.level
   const rooms = w.values('rooms').filter(on)
   const devices = w.values('devices').filter(on)
+  const doors = w.values('doors').filter(on)
   const devIds = new Set(devices.map((d) => S(props(d).id)))
+  const links = (w.values('links') as Obj[]).filter((l) => devIds.has(S(l.a)) || devIds.has(S(l.b)))
   const outline = openRing(f.outline ?? b.outline), bb = bbox(outline)
-  return {
+  const bMin = fr.toM([bb.minX, bb.minY]), bMax = fr.toM([bb.maxX, bb.maxY])
+  return clean({
     building: { id: b.id, name: S(b.name).trim() }, level: f.level, floorName: S(f.name).trim(),
+    floorSizeM: [r2(bMax[0] - bMin[0]), r2(bMax[1] - bMin[1])],
+    summary: {
+      rooms: rooms.filter((r) => props(r).kind === 'room').length,
+      corridors: rooms.filter((r) => props(r).kind === 'corridor').length,
+      stairs: rooms.filter((r) => props(r).kind === 'stair').length,
+      devices: devices.length, doors: doors.length, links: links.length,
+    },
     coords: fr.info,
     outline: { lngLat: outline.map(ll), localM: outline.map(fr.toM), source: f.outline ? 'lantai' : 'gedung' },
-    bbox: { lngLat: [r8(bb.minX), r8(bb.minY), r8(bb.maxX), r8(bb.maxY)], localM: [...fr.toM([bb.minX, bb.minY]), ...fr.toM([bb.maxX, bb.maxY])] },
+    bbox: { lngLat: [r8(bb.minX), r8(bb.minY), r8(bb.maxX), r8(bb.maxY)], localM: [...bMin, ...bMax] },
+    ...(opts.asciiMap ? { asciiMap: renderFloorAscii(outline, rooms, devices, fr) } : {}),
     rooms: rooms.map((r) => {
-      const p = props(r), ring = roomRing(r)
-      return clean({ id: S(p.id), name: S(p.name).trim(), code: p.code, kind: p.kind, ...(p.kind === 'stair' ? { shape: p.shape ?? 'auto', stair: p.stair, ramp: p.ramp ? true : undefined } : {}), use: p.use, areaM2: r2(areaM2(ring)), polygon: ring.map(ll), polygonM: ring.map(fr.toM), insidePoint: ll(interiorPoint(ring)) })
+      const p = props(r), ring = roomRing(r), rb = bbox(ring)
+      const rMin = fr.toM([rb.minX, rb.minY]), rMax = fr.toM([rb.maxX, rb.maxY])
+      return clean({
+        id: S(p.id), name: S(p.name).trim(), code: p.code, kind: p.kind,
+        ...(p.kind === 'stair' ? { shape: p.shape ?? 'auto', stair: p.stair, ramp: p.ramp ? true : undefined } : {}),
+        use: p.use, areaM2: r2(areaM2(ring)),
+        boundsM: { x: rMin[0], y: rMin[1], widthM: r2(rMax[0] - rMin[0]), depthM: r2(rMax[1] - rMin[1]) },
+        polygon: ring.map(ll), polygonM: ring.map(fr.toM), insidePoint: ll(interiorPoint(ring)),
+      })
     }),
     devices: devices.map((d) => {
       const p = props(d), pt = pointOf(d), inside = roomsAt(w, b.id, f.level, pt)[0]
       return clean({ id: S(p.id), name: S(p.name), type: p.type, ip: p.ip, status: p.status, model: p.model, room: p.room, roomId: inside ? S(props(inside).id) : null, lngLat: ll(pt), localM: fr.toM(pt) })
     }),
-    doors: w.values('doors').filter(on).map((x) => {
+    doors: doors.map((x) => {
       const p = props(x), line = ((geom(x).coordinates as Pt[] | undefined) ?? [])
       return { id: S(p.id), roomId: S(p.room), roomName: S(props(w.get('rooms', S(p.room))).name).trim(), widthM: p.width, line: line.map(ll), lineM: line.map(fr.toM) }
     }),
-    links: (w.values('links') as Obj[]).filter((l) => devIds.has(S(l.a)) || devIds.has(S(l.b))).map((l) => linkInfo(w, l)),
-  }
+    links: links.map((l) => linkInfo(w, l)),
+  })
 }
 
-function linkInfo(w: Work, l: Obj, from?: string) {
+export function linkInfo(w: Work, l: Obj, from?: string) {
   const end = (id: unknown) => {
     const d = w.get('devices', S(id)), p = props(d)
     return d ? { id: S(p.id), name: S(p.name), type: p.type, building: bname(w, p.building), level: p.level, room: p.room } : { id: S(id), missing: true }

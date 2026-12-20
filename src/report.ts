@@ -229,32 +229,3 @@ export async function exportPdf(d: Data, only?: { building: string }, live: Reco
 
   download(doc.output('blob'), `netmap-denah-${stamp()}.pdf`)
 }
-
-// Label QR perangkat (A4, 3 × 8 label 70 × 37 mm): QR berisi <origin>/d/<id> yang membuka peta di perangkat itu.
-// Ditempel di perangkat/rak; teknisi memindai di lapangan untuk melihat posisi, port, dan status.
-export async function exportLabels(d: Data, origin: string, only?: { building: string }) {
-  const [{ jsPDF }, { encode }] = await Promise.all([import('jspdf'), import('uqr')])
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
-  const font = await embedFont(doc)
-  const COLS = 3, ROWS = 8, LW = 70, LH = 37.125, Q = 28
-  const bName = (id: string) => d.buildings.find((b) => b.id === id)?.name ?? id
-  const fName = (id: string, lv: number) => floorName(d.buildings.find((b) => b.id === id), lv)
-  const devs = d.devices.features.map((f) => f.properties).filter((p) => !only || p.building === only.building)
-    .sort((a, b) => bName(a.building).localeCompare(bName(b.building)) || a.level - b.level || a.name.localeCompare(b.name))
-  devs.forEach((p, i) => {
-    const k = i % (COLS * ROWS)
-    if (i && !k) doc.addPage()
-    const x = (k % COLS) * LW, y = Math.floor(k / COLS) * LH
-    const qr = encode(`${origin}/d/${encodeURIComponent(p.id)}`, { ecc: 'M', border: 0 })
-    const s = Q / qr.size, qx = x + 4, qy = y + (LH - Q) / 2
-    doc.setFillColor(0, 0, 0)
-    qr.data.forEach((row, r) => row.forEach((on, c) => { if (on) doc.rect(qx + c * s, qy + r * s, s + 0.01, s + 0.01, 'F') }))
-    const tx = qx + Q + 3, tw = LW - (tx - x) - 3
-    doc.setTextColor(20); doc.setFontSize(10); doc.setFont(font, 'bold')
-    doc.text(doc.splitTextToSize(p.name, tw).slice(0, 2), tx, qy + 4)
-    doc.setFont(font, 'normal'); doc.setFontSize(7.5); doc.setTextColor(70)
-    doc.text([TYPE[p.type] ?? p.type, p.ip || '–', ...doc.splitTextToSize(`${bName(p.building)}, ${fName(p.building, p.level)}${p.room ? `, ${p.room}` : ''}`, tw).slice(0, 2)], tx, qy + 13)
-  })
-  if (!devs.length) doc.text('Belum ada perangkat.', 10, 10)
-  doc.save(`label-perangkat${only ? `-${bName(only.building)}` : ''}.pdf`)
-}

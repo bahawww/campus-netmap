@@ -70,7 +70,7 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit, side, 
           </option>
         ))}
       </select>
-      <div className="flex min-h-0 flex-col gap-1 overflow-y-auto p-1">
+      <div className={cn('flex min-h-0 flex-col overflow-y-auto', deskRail ? 'divide-y divide-line' : 'gap-1 p-1')}>
       {/* native: ubin lantai (segmen bergaya, aria-pressed) */}
       {[...floors].reverse().map((f) => (
         <button
@@ -79,8 +79,8 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit, side, 
           aria-label={`Lantai ${f.level + 1}: ${f.name}`}
           aria-pressed={f.level === level}
           className={cn(
-            deskRail ? 'w-full h-8 rounded-inset coarse:h-11' : 'w-9 h-9 rounded-pill coarse:w-11 coarse:h-11',
-            'shrink-0 cursor-pointer tabular-nums transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-interactive focus-visible:outline-offset-2 text-caption font-emphasis',
+            deskRail ? 'w-full h-9 coarse:h-11 focus-visible:-outline-offset-2' : 'w-9 h-9 rounded-pill coarse:w-11 coarse:h-11 focus-visible:outline-offset-2',
+            'shrink-0 cursor-pointer tabular-nums transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-interactive text-caption font-emphasis',
             f.level === level ? 'bg-action text-on-action hover:bg-action-hover' : 'bg-transparent text-fg-muted hover:text-fg hover:bg-surface-subtle active:bg-surface-active',
           )}
           onClick={() => setLevel(f.level)}

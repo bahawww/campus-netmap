@@ -11,6 +11,8 @@ import { agentOrigin } from './collab.ts'
 import { doc } from './doc.ts'
 import { idemRun } from './idem.ts'
 import { describe, findDevices, getFloor, getLinks, listBuildings, MAX_OPS, OpSchema, plan, recheck, RefError, summarize, validateMap, type Change } from './mcpMap.ts'
+import { analyzeImpact, getCampusOverview, getDeviceDetails, getLiveStatus, getTopology, listVersions, suggestFixes, tracePath } from './mcpTopo.ts'
+import { MCP_COOKBOOK_MD, MCP_GUIDE_MD, MCP_INSTRUCTIONS, promptAuditAndFix, promptDesignFloor, promptNetworkDeployment, promptTroubleshootOutage } from './mcpGuide.ts'
 import { bearerOf, canWrite, tokens, type TokenUser } from './tokens.ts'
 import { saveVersion } from './versions.ts'
 
@@ -31,10 +33,10 @@ const fails = new Map<string, { n: number; t: number }>()
 
 const ok = (v: unknown): CallToolResult => ({ content: [{ type: 'text', text: JSON.stringify(v) }] })
 const fail = (message: string, extra: Record<string, unknown> = {}): CallToolResult => ({ isError: true, content: [{ type: 'text', text: JSON.stringify({ error: message, ...extra }) }] })
-// Galat rujukan (nama ambigu / tidak ditemukan) dijawab sebagai hasil tool dengan daftar kandidat, bukan galat protokol
+// Galat rujukan (nama ambigu / tidak ditemukan) dijawab sebagai hasil tool dengan kandidat dan hint pemulihan, bukan galat protokol
 const guard = (fn: () => unknown): CallToolResult => {
   try { return ok(fn()) } catch (e) {
-    if (e instanceof RefError) return fail(e.message, e.candidates.length ? { candidates: e.candidates } : {})
+    if (e instanceof RefError) return fail(e.message, { ...(e.hint ? { hint: e.hint } : {}), ...(e.candidates.length ? { candidates: e.candidates } : {}) })
     throw e
   }
 }
@@ -43,19 +45,89 @@ const levelRef = z.union([z.number().int(), z.string().min(1).max(100)])
 const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
 
 function server(user: TokenUser) {
-  const s = new McpServer({ name: 'campus-netmap', version: '1.0.0' }, {
-    instructions: 'Peta jaringan kampus (gedung → lantai → ruangan, perangkat, kabel). Koordinat GeoJSON [bujur, lintang] WGS84; get_floor juga memberi meter lokal (localM). ' +
-      'Untuk menyunting: panggil plan_changes dulu, periksa diff dan error, lalu apply_changes dengan planToken. Rujuk entitas dengan ID bila nama ambigu.',
+  const writable = canWrite(user)
+  const s = new McpServer({ name: 'campus-netmap', version: '2.0.0' }, {
+    instructions: MCP_INSTRUCTIONS,
   })
+
+  // ---- Resources: panduan sistem, cookbook JSON, dan snapshot kampus live
+  s.registerResource('campus-netmap-guide', 'netmap://guide', {
+    title: 'Panduan Sistem Campus NetMap',
+    description: 'Penjelasan model data (gedung, lantai, ruangan, pintu, tangga, perangkat, kabel), sistem koordinat localM, peta tool, dan aturan keselamatan edit.',
+    mimeType: 'text/markdown',
+  }, async (uri) => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: MCP_GUIDE_MD }] }))
+
+  s.registerResource('campus-netmap-cookbook', 'netmap://cookbook', {
+    title: 'Cookbook Resep JSON MCP',
+    description: 'Contoh JSON siap pakai untuk memasang perangkat & kabel, menggambar lantai lengkap dengan rectM + add_door + add_stair, diagnosis gangguan, dan perbaikan otomatis.',
+    mimeType: 'text/markdown',
+  }, async (uri) => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: MCP_COOKBOOK_MD }] }))
+
+  s.registerResource('campus-summary', 'netmap://campus/summary', {
+    title: 'Ringkasan Kampus Live',
+    description: 'Snapshot JSON langsung kondisi seluruh kampus: gedung, perangkat, kabel, status live, alarm akar, dan kesehatan peta.',
+    mimeType: 'application/json',
+  }, async (uri) => ({ contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(getCampusOverview(doc, { role: user.role, canWrite: writable }), null, 2) }] }))
+
+  // ---- Prompts: playbook terpandu agar model ringan tetap akurat di Digital Twin, Topologi, dan Edit Peta
+  s.registerPrompt('design_floor_layout', {
+    title: 'Rancang tata letak lantai',
+    description: 'Alur terpandu menggambar ruangan, koridor, pintu, tangga, dan perangkat jaringan di satu lantai memakai rectM dan at.room.',
+    argsSchema: {
+      building: z.string().min(1).describe('ID atau nama gedung'),
+      level: z.string().min(1).describe('level (0, 1, ...) atau nama lantai'),
+      goal: z.string().min(1).describe('kebutuhan tata letak ruangan & jaringan'),
+    },
+  }, ({ building, level, goal }) => ({ messages: [{ role: 'user', content: { type: 'text', text: promptDesignFloor(building, level, goal) } }] }))
+
+  s.registerPrompt('troubleshoot_outage', {
+    title: 'Diagnosis gangguan jaringan',
+    description: 'Alur terpandu mencari akar masalah (root cause), dampak (blast radius), jalur kabel putus, dan lokasi fisik perangkat.',
+    argsSchema: {
+      building: z.string().optional().describe('ID atau nama gedung (opsional, kosong = seluruh kampus)'),
+      device: z.string().optional().describe('ID, nama, atau IP perangkat yang dikeluhkan (opsional)'),
+    },
+  }, ({ building, device }) => ({ messages: [{ role: 'user', content: { type: 'text', text: promptTroubleshootOutage(building, device) } }] }))
+
+  s.registerPrompt('audit_and_fix_map', {
+    title: 'Audit dan perbaiki peta',
+    description: 'Alur terpandu memeriksa kualitas peta (suggest_fixes) dan menerapkan perbaikan aman lewat plan_changes -> apply_changes.',
+    argsSchema: {
+      building: z.string().optional().describe('ID atau nama gedung (opsional, kosong = seluruh peta)'),
+    },
+  }, ({ building }) => ({ messages: [{ role: 'user', content: { type: 'text', text: promptAuditAndFix(building) } }] }))
+
+  s.registerPrompt('plan_network_deployment', {
+    title: 'Rencanakan pemasangan perangkat & kabel',
+    description: 'Alur terpandu menempatkan switch/AP, cek sisa port & batas UTP 100 m, alokasi IP bebas, dan menyambung kabel.',
+    argsSchema: {
+      building: z.string().min(1).describe('ID atau nama gedung'),
+      requirement: z.string().min(1).describe('kebutuhan perangkat/jaringan yang ingin dipasang'),
+      level: z.string().optional().describe('level atau nama lantai (opsional)'),
+    },
+  }, ({ building, requirement, level }) => ({ messages: [{ role: 'user', content: { type: 'text', text: promptNetworkDeployment(building, requirement, level) } }] }))
+
+  // ---- Tool Baca: Orientasi & Digital Twin
+  s.registerTool('get_campus_overview', {
+    title: 'Ringkasan kampus', annotations: READ,
+    description: 'Panggil pertama kali untuk memahami seluruh kampus dalam 1 langkah: jumlah gedung/lantai/ruangan/perangkat/kabel, status live online/mati, alarm akar masalah, ringkasan kesehatan peta, daftar gedung, dan hak akses token.',
+  }, () => guard(() => getCampusOverview(doc, { role: user.role, canWrite: writable })))
+
   s.registerTool('list_buildings', {
     title: 'Daftar gedung', annotations: READ,
     description: 'Semua gedung dengan lantainya (level 0..n-1, nama lantai, jumlah ruangan/perangkat/pintu), titik tengah, kotak batas, dan ukuran dalam meter.',
   }, () => guard(() => listBuildings(doc)))
+
   s.registerTool('get_floor', {
     title: 'Isi satu lantai', annotations: READ,
-    description: 'Ruangan (poligon dalam [bujur, lintang] dan meter lokal, luas m²), perangkat (titik + ruangan), pintu (lebar meter), kabel yang menyentuh lantai, denah, bbox, dan blok coords yang menjelaskan sistem koordinat dan satuan.',
-    inputSchema: { buildingId: z.string().min(1).max(200).describe('ID atau nama gedung'), level: levelRef.describe('level (0 = lantai paling bawah) atau nama lantai') },
-  }, ({ buildingId, level }) => guard(() => getFloor(doc, buildingId, level)))
+    description: 'Isi lengkap satu lantai Digital Twin: ruangan (boundsM {x,y,widthM,depthM}, poligon [bujur, lintang] & meter lokal, luas m²), perangkat (titik + ruangan), pintu (lebar meter), kabel, denah, bbox, dan opsional asciiMap: true untuk melihat sketsa 2D ruangan & area kosong.',
+    inputSchema: {
+      buildingId: z.string().min(1).max(200).describe('ID atau nama gedung'),
+      level: levelRef.describe('level (0 = lantai paling bawah) atau nama lantai'),
+      asciiMap: z.boolean().optional().describe('true = sertakan peta ASCII 2D (36x14) untuk melihat letak ruangan dan ruang kosong secara visual'),
+    },
+  }, ({ buildingId, level, asciiMap }) => guard(() => getFloor(doc, buildingId, level, { asciiMap })))
+
   s.registerTool('find_devices', {
     title: 'Cari perangkat', annotations: READ,
     description: 'Cari perangkat menurut ID, nama, IP, MAC, model, atau nama ruangan (cocok persis diurutkan dulu). Kosongkan query untuk menampilkan semua.',
@@ -64,27 +136,88 @@ function server(user: TokenUser) {
       type: z.enum(['router', 'switch', 'ap', 'server']).optional(), limit: z.number().int().min(1).max(100).optional().describe('default 20'),
     },
   }, ({ query, building, type, limit }) => guard(() => findDevices(doc, query, { building, type, limit })))
+
+  s.registerTool('get_device_details', {
+    title: 'Detail lengkap perangkat', annotations: READ,
+    description: 'Inspeksi 1 panggilan lengkap satu perangkat: lokasi (gedung, lantai, ruangan, localM), status live & RTT & alarm aktif, port terpakai/kapasitas, PoE, RF WiFi, semua kabel, jalur uplink terdekat ke router inti, blast radius jika mati, dan tautan Digital Twin/Topologi.',
+    inputSchema: { device: z.string().min(1).max(200).describe('ID, nama, atau IP perangkat') },
+  }, ({ device }) => guard(() => getDeviceDetails(doc, device)))
+
   s.registerTool('get_links', {
     title: 'Kabel perangkat', annotations: READ,
     description: 'Semua kabel satu perangkat: lawan sambungan, port, jenis kabel, lengthM (jalur mendatar di peta) dan cableM (panjang kabel ditambah naik/turun lantai, seperti editor), dalam meter.',
     inputSchema: { deviceId: z.string().min(1).max(200).describe('ID, nama, atau IP perangkat') },
   }, ({ deviceId }) => guard(() => getLinks(doc, deviceId)))
+
+  // ---- Tool Baca: Topologi, Pemantauan Live & Analisis Dampak
+  s.registerTool('get_topology', {
+    title: 'Graf topologi jaringan', annotations: READ,
+    description: 'Ringkasan dan struktur topologi jaringan seluruh kampus atau satu gedung: router inti (roots), backbone antar gedung/fiber, perangkat terisolasi tanpa kabel (isolated), daftar simpul dengan derajat, port terpakai, tetangga, dan status live.',
+    inputSchema: {
+      building: z.string().min(1).max(200).optional().describe('ID atau nama gedung; kosong = seluruh kampus'),
+      includeEdges: z.boolean().optional().describe('true = sertakan daftar lengkap kabel (maks 200)'),
+    },
+  }, ({ building, includeEdges }) => guard(() => getTopology(doc, { building, includeEdges })))
+
+  s.registerTool('trace_path', {
+    title: 'Lacak jalur terpendek', annotations: READ,
+    description: 'Cari jalur kabel terpendek (terboboti panjang kabel fisik cableM) antara dua perangkat, lengkap dengan hop, jenis kabel, port, status live tiap hop, dan peringatan bila ada perangkat mati di tengah jalur.',
+    inputSchema: {
+      from: z.string().min(1).max(200).describe('ID, nama, atau IP perangkat asal'),
+      to: z.string().min(1).max(200).describe('ID, nama, atau IP perangkat tujuan'),
+    },
+  }, ({ from, to }) => guard(() => tracePath(doc, from, to)))
+
+  s.registerTool('analyze_impact', {
+    title: 'Analisis dampak gangguan', annotations: READ,
+    description: 'Simulasi blast radius: hitung perangkat, AP, switch, dan gedung mana saja yang kehilangan koneksi ke router inti jika perangkat atau kabel tertentu mati (single point of failure).',
+    inputSchema: {
+      devices: z.array(z.string().min(1).max(200)).max(50).optional().describe('daftar ID, nama, atau IP perangkat yang disimulasikan mati'),
+      links: z.array(z.string().min(1).max(200)).max(50).optional().describe('daftar ID kabel yang disimulasikan putus'),
+    },
+  }, ({ devices, links }) => guard(() => analyzeImpact(doc, { devices, links })))
+
+  s.registerTool('get_live_status', {
+    title: 'Status live & akar masalah', annotations: READ,
+    description: 'Status live UP/DOWN perangkat, RTT, alarm aktif, dan korelasi akar masalah (rootCauseGroups memisahkan penyebab utama dari perangkat anak yang ikut terdampak).',
+    inputSchema: {
+      building: z.string().min(1).max(200).optional().describe('ID atau nama gedung; kosong = seluruh kampus'),
+      status: z.enum(['all', 'down', 'up']).optional().describe('saring status perangkat (default all)'),
+      includeAlarms: z.boolean().optional().describe('sertakan daftar alarm aktif (default true)'),
+    },
+  }, ({ building, status, includeAlarms }) => guard(() => getLiveStatus(doc, { building, status, includeAlarms })))
+
+  // ---- Tool Baca: Validasi, Saran Perbaikan & Riwayat Versi
   s.registerTool('validate_map', {
     title: 'Periksa peta', annotations: READ,
     description: 'Periksa peta dengan aturan validator server, ditambah aturan tab Cek editor: perangkat di luar ruangan, nama ruangan perangkat tidak cocok, IP atau nama ganda, IP bukan IPv4, MAC salah, port penuh, kabel UTP > 90/100 m, dan ukuran anak tangga. Isi building untuk memeriksa satu gedung saja. summary = jumlah peringatan per jenis (dihitung sebelum daftar dipotong 200).',
     inputSchema: { building: z.string().min(1).max(200).optional().describe('ID atau nama gedung; kosong = seluruh peta') },
   }, ({ building }) => guard(() => validateMap(doc, { building })))
 
+  s.registerTool('suggest_fixes', {
+    title: 'Saran perbaikan peta', annotations: READ,
+    description: 'Analisis peringatan validate_map dan hasilkan daftar op plan_changes siap pakai (suggestedOps) untuk perbaikan otomatis yang aman (room_mismatch, duplicate_ip, invalid_ip, kabel UTP > 100 m -> fiber) plus saran langkah manual.',
+    inputSchema: { building: z.string().min(1).max(200).optional().describe('ID atau nama gedung; kosong = seluruh peta') },
+  }, ({ building }) => guard(() => suggestFixes(doc, { building })))
+
+  s.registerTool('list_versions', {
+    title: 'Riwayat versi peta', annotations: READ,
+    description: 'Daftar snapshot versi peta tersimpan (termasuk backup otomatis "Sebelum edit AI: …" yang dibuat setiap apply_changes).',
+    inputSchema: { limit: z.number().int().min(1).max(100).optional().describe('jumlah versi terbaru (default 20)') },
+  }, ({ limit }) => guard(() => listVersions(limit)))
+
+  // ---- Tool Tulis: Plan -> Apply (2 tahap aman)
   s.registerTool('plan_changes', {
     title: 'Rencanakan suntingan (dry run)',
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     description: `Uji daftar op tanpa mengubah peta. Op dijalankan berurutan pada salinan (op berikutnya melihat hasil op sebelumnya). Maksimal ${MAX_OPS} op. ` +
-      'Hasil: diff, error per op (dengan kandidat bila nama ambigu), peringatan, dan planToken (berlaku 10 menit) bila tanpa error. ' +
-      'Perangkat wajib berada di dalam poligon ruangan (room/corridor). Kabel hanya antar perangkat yang ada. Jenis op: add_building (denah outline atau rect dalam meter, jumlah/nama lantai), add_floor, delete_building, add_room, update_room, delete_room, add_stair (satu salinan per lantai), move_stair (geser jejak tangga di semua lantai), add_device, move_device, update_device, delete_device, add_link, delete_link, rename. ' +
-      'Op berikutnya boleh memakai nama gedung/ruangan/perangkat yang baru dibuat di rencana yang sama. Untuk ruangan, polygonM (meter lokal dari sudut barat daya denah) paling mudah.',
+      'Hasil: diff, error per op (dengan hint perbaikan & kandidat bila nama ambigu), peringatan, dan planToken (berlaku 10 menit) bila tanpa error. ' +
+      'Perangkat wajib di dalam poligon room/corridor (pakai at: { room: "..." } agar otomatis). ' +
+      'Jenis op: add_building (outline atau rect), add_floor, delete_floor, delete_building, add_room (rectM paling mudah, atau polygonM/polygon), update_room (metadata, nama, dinding 3D, atau bentuk rectM/polygonM), delete_room, add_door (otomatis menempel ke tembok/koridor), delete_door, add_stair (atM/rectM/polygonM), move_stair, add_device, move_device, update_device, delete_device, add_link, update_link, delete_link, rename. ' +
+      'Op berikutnya boleh langsung memakai nama gedung/ruangan/perangkat yang baru dibuat di rencana yang sama.',
     inputSchema: { ops: z.array(OpSchema).min(1).max(MAX_OPS) },
   }, ({ ops }) => {
-    if (!canWrite(user)) return fail(user.role === 'viewer' ? 'Peran viewer hanya boleh membaca peta' : 'Token ini baca saja')
+    if (!writable) return fail(user.role === 'viewer' ? 'Peran viewer hanya boleh membaca peta' : 'Token ini baca saja')
     const r = plan(doc, ops)
     const diff = describe(r.changes)
     if (!r.ok) return { ...fail(`Rencana ditolak: ${r.errors.length} error`, { errors: r.errors, warnings: r.warnings, diff }) }
@@ -104,7 +237,7 @@ function server(user: TokenUser) {
       'Ditolak bila entitas yang disentuh sudah berubah sejak rencana dibuat (buat rencana baru). Memanggil ulang dengan token yang sama dalam 10 menit mengembalikan hasil yang sama tanpa menulis lagi.',
     inputSchema: { planToken: z.string().min(1).max(100) },
   }, async ({ planToken }) => {
-    if (!canWrite(user)) return fail(user.role === 'viewer' ? 'Peran viewer hanya boleh membaca peta' : 'Token ini baca saja')
+    if (!writable) return fail(user.role === 'viewer' ? 'Peran viewer hanya boleh membaca peta' : 'Token ini baca saja')
     const [status, out, replayed] = idemRun('mcp.apply', `${user.id} ${planToken}`, () => {
       prune()
       const p = plans.get(planToken)

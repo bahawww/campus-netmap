@@ -638,14 +638,11 @@ export function ShellFrame({ children }: { children: ReactNode }) {
     prevPath.current = path
     for (let el = slot.current?.parentElement; el && el !== document.body; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0
   }, [path])
-  // Satu pilihan rail untuk semua halaman: buka/ciut tetap sama saat pindah menu
+  // Satu pilihan rail untuk semua halaman (termasuk Digital twin dan Topologi): buka/ciut tetap sama saat pindah menu
   const [narrow, setNarrow] = useState(isNarrow)
   const [collapsed, setCollapsedState] = useState(() => railCollapsed(isNarrow()))
-  // Digital twin: sidebar mulai sebagai rail supaya peta dan panel gedung tetap lebar; pilihan sendiri (fw.rail.twin), tidak mengubah halaman lain
   const onTwin = isActive(path, '/digital-twin')
-  const [twinCollapsed, setTwinCollapsed] = useState(() => lsGet('fw.rail.twin') !== '0')
   const setCollapsed = (v: boolean) => {
-    if (onTwin) { setTwinCollapsed(v); lsSet('fw.rail.twin', v ? '1' : '0'); return }
     setCollapsedState(v)
     if (narrow) ssSet('fw.rail.narrow', v ? '1' : '0')
     else lsSet('fw.rail', v ? '1' : '0')
@@ -660,7 +657,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   // Saat mengedit rail ikon dipaksa tanpa menyentuh pilihan tersimpan pengguna
   const editing = useEditRail((s) => s.on)
   const phoneEditing = useEditRail((s) => s.phone) // editor ponsel punya navbar sendiri
-  const railed = (onTwin ? twinCollapsed : collapsed) || editing
+  const railed = collapsed || editing
   const [paletteOpen, setPaletteOpen] = useState(false)
 
   // Lebar konten berubah seketika (lebar rail tidak di-tween): MapLibre cukup diberi tahu sekali
