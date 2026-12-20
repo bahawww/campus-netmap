@@ -62,7 +62,7 @@ export async function exportXlsx(d: Data, live: Record<string, LiveState> = {}) 
   const { default: writeXlsxFile } = await import('write-excel-file/browser')
   const { devices: dv, cables: cb } = rows(d, live)
   const devices = dv.map((x) => x.row), cables = cb.map((x) => x.row)
-  const head = (h: string[]) => h.map((value) => ({ value, fontWeight: 'bold' as const, backgroundColor: MAP.light.surface.surface2 }))
+  const head = (h: string[]) => h.map((value) => ({ value, backgroundColor: MAP.light.surface.surface2 }))
   const cell = (r: (string | number)[]) => r.map((v) => (v === '' ? null : { value: v }))
   const blob = await writeXlsxFile([
     { sheet: 'Perangkat', data: [head(DEVICE_HEAD), ...devices.map(cell)], stickyRowsCount: 1, columns: DEVICE_HEAD.map(() => ({ width: 18 })) },
@@ -106,17 +106,15 @@ function drawPdfShape(doc: { circle: (x: number, y: number, r: number, s: string
 type Pdf = InstanceType<typeof import('jspdf').jsPDF>
 async function embedFont(doc: Pdf): Promise<string> {
   try {
-    for (const [style, file] of [['normal', 'Regular'], ['bold', 'Bold']] as const) {
-      const res = await fetch(`/fonts/PlusJakartaSans-${file}.ttf`)
-      if (!res.ok) throw new Error(`font ${res.status}`)
-      const buf = new Uint8Array(await res.arrayBuffer())
-      let bin = ''
-      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000))
-      doc.addFileToVFS(`PlusJakartaSans-${file}.ttf`, btoa(bin))
-      doc.addFont(`PlusJakartaSans-${file}.ttf`, 'PlusJakartaSans', style)
-    }
-    doc.setFont('PlusJakartaSans', 'normal')
-    return 'PlusJakartaSans'
+    const res = await fetch('/fonts/Inter-Regular.ttf')
+    if (!res.ok) throw new Error(`font ${res.status}`)
+    const buf = new Uint8Array(await res.arrayBuffer())
+    let bin = ''
+    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000))
+    doc.addFileToVFS('Inter-Regular.ttf', btoa(bin))
+    doc.addFont('Inter-Regular.ttf', 'Inter', 'normal')
+    doc.setFont('Inter', 'normal')
+    return 'Inter'
   } catch {
     return 'helvetica'
   }

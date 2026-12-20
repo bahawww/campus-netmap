@@ -746,7 +746,7 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
   )
   const buildings = data.buildings.filter((b) => devices.some((p) => p.building === b.id))
   const ROW_BTN = 'flex w-full min-h-8 coarse:min-h-11 items-center gap-2 px-2 rounded-inset border-0 text-start text-caption text-fg cursor-pointer outline-none transition-colors duration-fast ease-out hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive'
-  const sectionTitle = (t: string, first = false) => <h2 className={cn('m-0 px-2 pb-1 text-caption font-emphasis text-fg-subtle', !first && 'pt-4')}>{t}</h2>
+  const sectionTitle = (t: string, _first = false) => <h2 className="sr-only">{t}</h2>
   const spotList = (
     <nav aria-label="Sorot gedung" className="-mx-2 flex flex-col">
       {sectionTitle('Sorot gedung', true)}
@@ -773,7 +773,7 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
   )
   const toggleRow = (icon: ReactNode, sw: ReactNode) => <div className="flex min-h-8 coarse:min-h-11 items-center gap-2 px-2">{icon}{sw}</div>
   const toggles = (
-    <section aria-label="Tampilan" className="-mx-2 flex flex-col">
+    <section aria-label="Tampilan" className="-mx-2 flex flex-col pt-3">
       {sectionTitle('Tampilan')}
       <div className="flex flex-col">
         {toggleRow(<Gauge aria-hidden="true" size={16} className="size-4 shrink-0 text-fg-subtle" />, <Switch size="sm" label="Kecepatan tautan" value={speedOn} onChange={setSpeedOn} className="flex-1 flex-row-reverse justify-between" />)}
@@ -795,7 +795,7 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
     }),
   ]
   const attentionList = attention.length > 0 && (
-    <section aria-label="Perlu perhatian" className="-mx-2 flex flex-col">
+    <section aria-label="Perlu perhatian" className="-mx-2 flex flex-col pt-3">
       {sectionTitle('Perlu perhatian')}
       {attention.map(({ p, tone, meta }) => (
         // native: baris daftar panel (memilih perangkat), bukan tombol aksi

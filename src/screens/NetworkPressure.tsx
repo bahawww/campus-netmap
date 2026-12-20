@@ -224,7 +224,7 @@ export function InfraPressureCard({ className }: { className?: string }) {
                 </div>
                 <div className="relative">
                   <ProgressBar value={l.utilPct} variant={l.utilPct > LINK_WARN_PCT ? 'warning' : 'neutral'} label={`Utilisasi ${l.name}${l.utilPct > LINK_WARN_PCT ? ', di atas ambang' : ''}`} isLabelHidden />
-                  <span aria-hidden="true" className="pointer-events-none absolute -top-0.5 -bottom-0.5 w-px bg-fg" style={{ left: `${LINK_WARN_PCT}%` }} />
+                  <span aria-hidden="true" className="pointer-events-none absolute -top-1 -bottom-1 w-px bg-fg" style={{ left: `${LINK_WARN_PCT}%` }} />
                 </div>
                 <Text type="supporting" color="secondary">{l.note}</Text>
               </li>
@@ -321,7 +321,7 @@ export function InfraPressureCard({ className }: { className?: string }) {
         ) : (
           <>
             <div className="fade-in flex items-baseline gap-3">
-              <Text type="large" weight="semibold" hasTabularNumbers><Ticker value={risks.length} /></Text>
+              <Text type="large" weight="emphasis" hasTabularNumbers><Ticker value={risks.length} /></Text>
               <Text type="body" color="secondary">
                 {spofDevs} perangkat, {risks.length - spofDevs} kabel tanpa jalur cadangan
               </Text>

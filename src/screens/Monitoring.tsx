@@ -625,7 +625,7 @@ function Monitoring({ data }: { data: Data }) {
                   idKey={({ p }) => p.id}
                   density="compact"
                   columns={[
-                    { key: 'pola', header: 'Pola', renderCell: ({ p }) => <Text type="body" weight="semibold">{KIND_NAME[p.kind]}</Text> },
+                    { key: 'pola', header: 'Pola', renderCell: ({ p }) => <Text type="body" weight="emphasis">{KIND_NAME[p.kind]}</Text> },
                     { key: 'anggota', header: 'Anggota', renderCell: ({ p }) => <span className="block overflow-hidden text-ellipsis whitespace-nowrap text-caption text-fg-muted" title={describe(p)}>{describe(p)}</span> },
                     {
                       key: 'kesehatan',

@@ -126,7 +126,6 @@ export default function Lapisan({ ctx, noCheck, action }: { ctx: EditorCtx; noCh
           {/* Tampilkan di peta: sakelar tampilan cepat (hanya tampilanmu); daftar lengkap ada di grup Tampilan */}
           {!bmode && !q && (
             <div className="shrink-0 border-t border-line px-2 pt-3 pb-1">
-              <p className="mb-2 text-caption font-emphasis text-fg-subtle">Tampilkan di peta</p>
               <div role="group" aria-label="Tampilkan di peta" className="flex flex-wrap gap-2">
                 <ChipButton label="Label" pressed={layers.label.visible} onClick={() => setLayer('label', { visible: !layers.label.visible })} />
                 <ChipButton label="Kabel" pressed={layers.link.visible} onClick={() => setLayer('link', { visible: !layers.link.visible })} />

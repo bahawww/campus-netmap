@@ -129,8 +129,8 @@ const MIRROR = `<svg class="mirror" viewBox="0 0 64 64" aria-hidden="true" focus
 // Naikkan angka ini setiap kali ikon di public/ diganti, agar browser mengambil berkas baru.
 export const ICON_V = '3'
 // Token semantik (sinkron dengan app/globals.css, light-dark kiri = terang, kanan = gelap). tests/auth.test.ts membandingkan setiap nilai.
-const LIGHT = '--bg:#FFFFFF;--fill:#F5F5F5;--nav:#F0F0F0;--fg:#0A0A0A;--muted:#5C5C5C;--ph:#6E6E6E;--off:#A3A3A3;--line:#E5E5E5;--fieldline:#737373;--acc:#171717;--ring:rgb(23 23 23 / 0.18);--cta:#171717;--oncta:#FFFFFF;--logo:#0070F3;--warn:#B25000;--warnbg:#FDF4E6;--err:#C81E2B;color-scheme:light'
-const DARK = '--bg:#000000;--fill:#171717;--nav:#1F1F1F;--fg:#FAFAFA;--muted:#A3A3A3;--ph:#8A8A8A;--off:#525252;--line:#262626;--fieldline:#737373;--acc:#E5E5E5;--ring:rgb(250 250 250 / 0.28);--cta:#FAFAFA;--oncta:#0A0A0A;--logo:#3291FF;--warn:#FFB340;--warnbg:rgb(255 159 10 / 0.12);--err:#FF6961;color-scheme:dark'
+const LIGHT = '--color-canvas:#FFFFFF;--color-surface-subtle:#F5F5F5;--color-surface-hover:#F0F0F0;--color-fg:#0A0A0A;--color-fg-muted:#5C5C5C;--color-fg-subtle:#6E6E6E;--color-fg-disabled:#A3A3A3;--color-line:#E5E5E5;--color-line-input:#737373;--color-interactive:#171717;--color-focus-ring:rgb(23 23 23 / 0.18);--color-action:#171717;--color-on-action:#FFFFFF;--color-brand:#0070F3;--color-status-warn:#B25000;--color-status-warn-surface:#FDF4E6;--color-status-danger:#C81E2B;color-scheme:light'
+const DARK = '--color-canvas:#000000;--color-surface-subtle:#171717;--color-surface-hover:#1F1F1F;--color-fg:#FAFAFA;--color-fg-muted:#A3A3A3;--color-fg-subtle:#8A8A8A;--color-fg-disabled:#525252;--color-line:#262626;--color-line-input:#737373;--color-interactive:#E5E5E5;--color-focus-ring:rgb(250 250 250 / 0.28);--color-action:#FAFAFA;--color-on-action:#0A0A0A;--color-brand:#3291FF;--color-status-warn:#FFB340;--color-status-warn-surface:rgb(255 159 10 / 0.12);--color-status-danger:#FF6961;color-scheme:dark'
 const page = (title: string, body: string) =>
   `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="light dark"><meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)"><title>${esc(title)} - Campus NetMap</title><link rel="icon" type="image/svg+xml" href="/favicon.svg?v=${ICON_V}"><link rel="icon" href="/favicon.ico?v=${ICON_V}" sizes="48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=${ICON_V}">
 <script>try{localStorage.removeItem('fw.me.role')}catch(e){}try{var t=localStorage.getItem('netmap-theme');if(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');else if(t==='light')document.documentElement.classList.add('light')}catch(e){}</script>
@@ -140,31 +140,31 @@ const page = (title: string, body: string) =>
 .dark{${DARK}}
 @media(prefers-color-scheme:dark){:root:not(.light){${DARK}}}
 *{box-sizing:border-box}html,body{overflow-x:clip}
-body{display:flex;flex-direction:column;min-height:100svh;margin:0;background:var(--bg);color:var(--fg);font:400 14px/20px 'Inter Variable',-apple-system,BlinkMacSystemFont,'Segoe UI Variable',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{display:flex;flex-direction:column;min-height:100svh;margin:0;background:var(--color-canvas);color:var(--color-fg);font:400 14px/20px 'Inter Variable',-apple-system,BlinkMacSystemFont,'Segoe UI Variable',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 h1{margin:0;font-size:24px;line-height:32px;font-weight:500;letter-spacing:-.02em}p{margin:0}
 input,button{font:inherit;color:inherit}button{margin:0;cursor:pointer}
-button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:focus-visible{outline:2px solid var(--color-interactive);outline-offset:2px}
 main.login{position:relative;isolation:isolate;flex:1 0 auto;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:24px}
-main.login .mirror{position:absolute;left:50%;top:50%;z-index:-1;display:block;width:auto;height:132%;aspect-ratio:1;transform:translate(-50%,-50%);fill:none;stroke:var(--line);stroke-width:.18;pointer-events:none}
-form.box{width:min(420px,100%);margin:0;padding:40px;background:var(--bg);border:1px solid var(--line);border-radius:16px}
-form.box .brand{display:flex;align-items:center;gap:12px}form.box .brand-logo{width:28px;height:28px;display:block;flex:none;fill:var(--logo)}
+main.login .mirror{position:absolute;left:50%;top:50%;z-index:-1;display:block;width:auto;height:132%;aspect-ratio:1;transform:translate(-50%,-50%);fill:none;stroke:var(--color-line);stroke-width:.18;pointer-events:none}
+form.box{width:min(420px,100%);margin:0;padding:40px;background:var(--color-canvas);border:1px solid var(--color-line);border-radius:16px}
+form.box .brand{display:flex;align-items:center;gap:12px}form.box .brand-logo{width:28px;height:28px;display:block;flex:none;fill:var(--color-brand)}
 form.box .brand-name{font-size:14px;line-height:20px;font-weight:500}
-form.box .stage{display:inline-flex;align-items:center;height:20px;margin-left:auto;padding:0 8px;border-radius:980px;font-size:12px;line-height:16px;font-weight:500;background:var(--warnbg);color:var(--warn)}form.box .stage[hidden]{display:none}
-form.box h1{margin-top:32px}form.box .sub{margin-top:8px;color:var(--muted)}
+form.box .stage{display:inline-flex;align-items:center;height:20px;margin-left:auto;padding:0 8px;border-radius:980px;font-size:12px;line-height:16px;font-weight:500;background:var(--color-status-warn-surface);color:var(--color-status-warn)}form.box .stage[hidden]{display:none}
+form.box h1{margin-top:32px}form.box .sub{margin-top:8px;color:var(--color-fg-muted)}
 form.box .fields{display:flex;flex-direction:column;gap:20px;margin-top:32px}form.box .f{display:flex;flex-direction:column;gap:8px}
 form.box label{font-size:12px;line-height:16px;font-weight:500}
 form.box .pw-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-form.box .forgot{padding:0;border:0;border-radius:4px;background:none;color:var(--acc);font-size:12px;line-height:16px;font-weight:400}form.box .forgot:hover{text-decoration:underline;text-underline-offset:4px}
-form.box input{width:100%;height:48px;margin:0;padding:0 16px;border:1px solid var(--fieldline);border-radius:980px;background:var(--bg)}
-form.box input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--ring)}form.box input::placeholder{color:var(--ph)}form.box input[aria-invalid=true]:not(:focus){border-color:var(--err)}
+form.box .forgot{padding:0;border:0;border-radius:4px;background:none;color:var(--color-interactive);font-size:12px;line-height:16px;font-weight:400}form.box .forgot:hover{text-decoration:underline;text-underline-offset:4px}
+form.box input{width:100%;height:48px;margin:0;padding:0 16px;border:1px solid var(--color-line-input);border-radius:980px;background:var(--color-canvas)}
+form.box input:focus{outline:none;border-color:var(--color-interactive);box-shadow:0 0 0 3px var(--color-focus-ring)}form.box input::placeholder{color:var(--color-fg-subtle)}form.box input[aria-invalid=true]:not(:focus){border-color:var(--color-status-danger)}
 form.box .pw{position:relative;display:block}form.box .pw input{padding-right:120px}
-form.box .pw input[type=password]{letter-spacing:2px}form.box .pw .reveal{position:absolute;top:8px;right:4px;height:32px;padding:0 12px;border:0;border-radius:980px;background:transparent;color:var(--muted);font-size:12px;line-height:16px;font-weight:500}form.box .pw .reveal:hover{background:var(--nav)}
-form.box .hint{padding:8px 12px;border-radius:12px;background:var(--fill);color:var(--muted);font-size:12px;line-height:16px}form.box .hint[hidden]{display:none}
-form.box .field-err{color:var(--err);font-size:12px;line-height:16px;font-weight:500}
-form.box button[type=submit]{height:48px;padding:0 20px;border:0;border-radius:980px;background:var(--cta);color:var(--oncta);font-weight:500;transition:transform .15s}
-form.box button[type=submit]:hover:not(:disabled){background:color-mix(in oklab,var(--cta) 90%,var(--bg))}form.box button[type=submit]:active:not(:disabled){background:color-mix(in oklab,var(--cta) 75%,var(--bg));transform:scale(.98)}
-form.box button[type=submit]:disabled{background:var(--fill);color:var(--off);cursor:progress}
-footer.lfoot{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;padding:24px 32px;color:var(--muted);font-size:12px;line-height:16px;text-align:center}
+form.box .pw input[type=password]{letter-spacing:2px}form.box .pw .reveal{position:absolute;top:8px;right:4px;height:32px;padding:0 12px;border:0;border-radius:980px;background:transparent;color:var(--color-fg-muted);font-size:12px;line-height:16px;font-weight:500}form.box .pw .reveal:hover{background:var(--color-surface-hover)}
+form.box .hint{padding:8px 12px;border-radius:12px;background:var(--color-surface-subtle);color:var(--color-fg-muted);font-size:12px;line-height:16px}form.box .hint[hidden]{display:none}
+form.box .field-err{color:var(--color-status-danger);font-size:12px;line-height:16px;font-weight:500}
+form.box button[type=submit]{height:48px;padding:0 20px;border:0;border-radius:980px;background:var(--color-action);color:var(--color-on-action);font-weight:500;transition:transform .15s}
+form.box button[type=submit]:hover:not(:disabled){background:color-mix(in oklab,var(--color-action) 90%,var(--color-canvas))}form.box button[type=submit]:active:not(:disabled){background:color-mix(in oklab,var(--color-action) 75%,var(--color-canvas));transform:scale(.98)}
+form.box button[type=submit]:disabled{background:var(--color-surface-subtle);color:var(--color-fg-disabled);cursor:progress}
+footer.lfoot{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;padding:24px 32px;color:var(--color-fg-muted);font-size:12px;line-height:16px;text-align:center}
 @media(max-width:767.98px){main.login{align-items:flex-start;padding:64px 24px 24px}form.box{padding:0;border:0;background:none}form.box h1{margin-top:24px}main.login .mirror{top:auto;bottom:10%;height:30%;transform:translateX(-50%)}footer.lfoot{flex-direction:column;align-items:center;gap:4px;padding:16px 24px 28px}}
 @media(pointer:coarse){form.box .forgot{margin:-12px 0;padding:12px 0}form.box .pw .reveal{top:4px;right:4px;height:40px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}</style></head><body>${body}</body></html>`

@@ -518,7 +518,7 @@ function deviceLinkWarnings(w: Work, devIds: Set<string>, linkIds: Set<string>) 
     const l = w.get('links', id) as Obj | undefined
     if (!l || l.kind !== 'utp') continue
     const m = cableM(w, l), why = m ? utpWarning(m.total) : ''
-    if (why) out.push({ kind: 'links', id, name: S(l.label) || `${S(props(w.get('devices', S(l.a))).name)} ↔ ${S(props(w.get('devices', S(l.b))).name)}`, warning: `kabel UTP ${why}`, type: 'utp_length' })
+    if (why) out.push({ kind: 'links', id, name: S(l.label) || `${S(props(w.get('devices', S(l.a))).name)} - ${S(props(w.get('devices', S(l.b))).name)}`, warning: `kabel UTP ${why}`, type: 'utp_length' })
   }
   return out
 }
@@ -700,7 +700,7 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
     case 'delete_device': {
       const d = resolveDevice(w, op.device), id = S(props(d).id)
       const links = w.values('links').filter((l) => isObj(l) && (l.a === id || l.b === id)) as Obj[]
-      if (links.length && !op.withLinks) throw new RefError(`Perangkat ${S(props(d).name)} masih punya ${links.length} kabel. Hapus kabelnya dulu atau isi withLinks: true.`, links.map((l) => ({ id: S(l.id), name: `${S(l.a)} ↔ ${S(l.b)}`, detail: S(l.kind) })))
+      if (links.length && !op.withLinks) throw new RefError(`Perangkat ${S(props(d).name)} masih punya ${links.length} kabel. Hapus kabelnya dulu atau isi withLinks: true.`, links.map((l) => ({ id: S(l.id), name: `${S(l.a)} - ${S(l.b)}`, detail: S(l.kind) })))
       for (const l of links) w.del('links', S(l.id))
       w.del('devices', id)
       return
@@ -723,7 +723,7 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
         if (!op.a || !op.b) throw new RefError('Isi link (ID kabel), atau a dan b')
         const a = S(props(resolveDevice(w, op.a)).id), b = S(props(resolveDevice(w, op.b)).id)
         const hits = w.values('links').filter((x) => isObj(x) && ((x.a === a && x.b === b) || (x.a === b && x.b === a))) as Obj[]
-        l = pick('Kabel', `${op.a} ↔ ${op.b}`, hits, (x) => ({ id: S(x.id), name: `${S(x.a)} ↔ ${S(x.b)}`, detail: `${S(x.kind)} ${S(x.portA)}/${S(x.portB)}` }), () => [])
+        l = pick('Kabel', `${op.a} - ${op.b}`, hits, (x) => ({ id: S(x.id), name: `${S(x.a)} - ${S(x.b)}`, detail: `${S(x.kind)} ${S(x.portA)}/${S(x.portB)}` }), () => [])
       }
       w.set('links', S(l.id), clean({ ...l, ...clean(op.set) }))
       return
@@ -737,7 +737,7 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
       if (!op.a || !op.b) throw new RefError('Isi link (ID kabel), atau a dan b')
       const a = S(props(resolveDevice(w, op.a)).id), b = S(props(resolveDevice(w, op.b)).id)
       const hits = w.values('links').filter((l) => isObj(l) && ((l.a === a && l.b === b) || (l.a === b && l.b === a))) as Obj[]
-      const l = pick('Kabel', `${op.a} ↔ ${op.b}`, hits, (x) => ({ id: S(x.id), name: `${S(x.a)} ↔ ${S(x.b)}`, detail: `${S(x.kind)} ${S(x.portA)}/${S(x.portB)}` }), () => [])
+      const l = pick('Kabel', `${op.a} - ${op.b}`, hits, (x) => ({ id: S(x.id), name: `${S(x.a)} - ${S(x.b)}`, detail: `${S(x.kind)} ${S(x.portA)}/${S(x.portB)}` }), () => [])
       w.del('links', S(l.id))
       return
     }
@@ -959,7 +959,7 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
 }
 
 // ---- Ringkasan diff untuk manusia dan agen
-const label = (kind: Kind, v: unknown) => (kind === 'links' ? `${S((v as Obj).a)} ↔ ${S((v as Obj).b)}` : kind === 'buildings' ? S((v as Obj).name) : S(props(v).name))
+const label = (kind: Kind, v: unknown) => (kind === 'links' ? `${S((v as Obj).a)} - ${S((v as Obj).b)}` : kind === 'buildings' ? S((v as Obj).name) : S(props(v).name))
 const KIND_ID: Record<Kind, string> = { buildings: 'gedung', rooms: 'ruangan', devices: 'perangkat', links: 'kabel', doors: 'pintu', views: 'tampilan' }
 function fieldsDiff(a: unknown, b: unknown) {
   const out: Record<string, [unknown, unknown]> = {}

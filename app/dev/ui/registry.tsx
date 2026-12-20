@@ -257,7 +257,7 @@ export const REGISTRY: Entry[] = [
       { label: `${type} utama`, node: <Text type={type}>Gedung Rektorat</Text> },
       { label: `${type} sekunder`, node: <Text type={type} color="secondary">Gedung Rektorat</Text> },
     ]).concat([
-      { label: 'tebal', node: <Text weight="semibold">Terhubung</Text> },
+      { label: 'tebal', node: <Text weight="emphasis">Terhubung</Text> },
       { label: 'angka tabular', node: <Text hasTabularNumbers>1.234.567</Text> },
     ]),
   },

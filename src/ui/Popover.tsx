@@ -16,8 +16,8 @@ export const MOTION = 'ui-motion'
 export const OFFSET = 8
 /** Baris menu/opsi: tinggi 36 (sentuh 44), radius 12, padding 12, teks 14, sorotan nav-ind, nonaktif teks nonaktif. */
 export const MENU_ROW = 'flex h-9 w-full cursor-pointer items-center gap-2 rounded-control px-3 text-body text-fg outline-none select-none data-highlighted:bg-surface-active data-disabled:cursor-not-allowed data-disabled:text-fg-disabled coarse:h-11 coarse:text-body'
-/** Judul grup di panel: 12/16 medium, warna ketiga. */
-export const MENU_CAPTION = 'block px-3 pt-2 pb-1 text-caption font-emphasis text-fg-subtle select-none'
+/** Judul grup di panel: disembunyikan secara visual, tetap ada untuk aksesibilitas. */
+export const MENU_CAPTION = 'sr-only'
 /** Pemisah antar grup di panel. */
 export const MENU_SEPARATOR = 'mx-2 my-1 h-px bg-line'
 

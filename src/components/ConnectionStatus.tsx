@@ -20,7 +20,7 @@ export function ConnectionStatus() {
   const bad = sync === 'offline'
   return (
     // role=status tetap ada di DOM supaya pembaca layar mengumumkan perubahannya
-    <div role="status" className="pointer-events-none absolute top-3 right-16 z-8">
+    <div role="status" className="pointer-events-none absolute top-3 right-16 z-map-overlay">
       {msg && (
         <Badge
           variant={bad ? 'error' : 'warning'}

@@ -418,7 +418,7 @@ export default function Laporan({ building }: { building?: string }) {
       const line = (r: Row, dev: boolean) => [r.building || r.name, dev ? r.name : '', r.uptime === null ? '' : Number(r.uptime.toFixed(3)), r.rtt === null ? '' : Number(r.rtt.toFixed(1)), r.incidents, Math.round(r.longestDown / 60_000), Number(r.coverage.toFixed(1)), r.uptime !== null && r.uptime < rep.target ? 'Di bawah target' : '']
       const body = rep.rows.flatMap((b) => [line(b, false), ...(b.devices ?? []).map((d) => line(d, true))])
       const blob = await writeXlsxFile([
-        { sheet: `SLA ${rep.days} hari`, data: [head.map((value) => ({ value, fontWeight: 'bold' as const, backgroundColor: MAP.light.surface.surface2 })), ...body.map((r) => r.map((v) => (v === '' ? null : { value: v })))], stickyRowsCount: 1, columns: head.map(() => ({ width: 18 })) },
+        { sheet: `SLA ${rep.days} hari`, data: [head.map((value) => ({ value, backgroundColor: MAP.light.surface.surface2 })), ...body.map((r) => r.map((v) => (v === '' ? null : { value: v })))], stickyRowsCount: 1, columns: head.map(() => ({ width: 18 })) },
       ] as never).toBlob()
       download(blob, `netmap-sla-${rep.days}hari-${stamp()}.xlsx`)
     })

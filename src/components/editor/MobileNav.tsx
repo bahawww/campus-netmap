@@ -17,7 +17,7 @@ export default function MobileNav() {
   const rooms = useEditor((s) => s.mode !== 'building')
   const nSel = useEditor((s) => s.selectedIds.length)
   return (
-    <nav aria-label="Navigasi editor" className="relative z-7 flex-none border-t border-line bg-canvas" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <nav aria-label="Navigasi editor" className="relative z-dock flex-none border-t border-line bg-canvas" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <ul className="grid h-16 grid-cols-4 px-2">
         {ITEMS.map(({ tab: t, label, icon: Ic }) => {
           const on = tab === t
