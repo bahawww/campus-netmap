@@ -90,14 +90,14 @@ describe('caafcfb shell: badge Live mengikuti status sinkron', () => {
 describe('P1 shell: header', () => {
   it('halaman utama menampilkan breadcrumb Polines > Alarm, judul tab memakai Campus NetMap', () => {
     render(<Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm' }]}>isi</Shell>)
-    expect(document.title).toBe('Alarm, Campus NetMap')
+    expect(document.title).toBe('Alarm - Campus NetMap')
   })
   it('halaman detail: breadcrumb di topbar mulai dari halaman induk (tanpa nama produk)', () => {
     render(<Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: '/alarm' }, { label: 'Alarm #12' }]}>isi</Shell>)
     const bc = screen.getByRole('navigation', { name: 'Breadcrumb' })
     expect(bc.textContent).toBe('AlarmAlarm #12')
     expect(within(bc).getByRole('link', { name: 'Alarm' }).getAttribute('href')).toBe('/alarm')
-    expect(document.title).toBe('Alarm #12, Campus NetMap')
+    expect(document.title).toBe('Alarm #12 - Campus NetMap')
   })
   it('H26: avatar membuka menu dengan Profil saya, Tema, dan Keluar', async () => {
     const { useMe } = await import('../src/collab')

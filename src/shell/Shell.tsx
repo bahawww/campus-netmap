@@ -721,18 +721,19 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   const isRoot = (c: Crumb) => c.label === 'Jaringan kampus' || c.label === PRODUCT_NAME
   const normalizedCrumbs = crumbs.length > 1 && isRoot(crumbs[0]) ? crumbs.slice(1) : crumbs.map((c) => (isRoot(c) ? { ...c, label: PRODUCT_NAME } : c))
   const page = normalizedCrumbs[normalizedCrumbs.length - 1]?.label
-  // L4: judul tab memakai satu nama produk
+  const search = useRoute((s) => s.search)
+  const onTopo = onTwin && new URLSearchParams(search).get('view') === 'topologi'
+  const tabPage = onTopo ? 'Topologi' : page
+  // L4: judul tab memakai pola "<Halaman> - Campus NetMap" (beranda cukup nama produk)
   useEffect(() => {
-    document.title = page && page !== PRODUCT_NAME ? `${page}, ${PRODUCT_NAME}` : PRODUCT_NAME
-  }, [page])
+    document.title = tabPage && tabPage !== PRODUCT_NAME && tabPage !== 'Ringkasan' ? `${tabPage} - ${PRODUCT_NAME}` : PRODUCT_NAME
+  }, [tabPage])
 
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => { setScrolled((s) => (s ? false : s)) }, [path])
 
   const openPalette = () => setPaletteOpen(true)
   const fillTop = !!bleed && !phone
-  const search = useRoute((s) => s.search)
-  const onTopo = onTwin && new URLSearchParams(search).get('view') === 'topologi'
   // Topbar kiri: semua halaman desktop (termasuk Digital twin) menampilkan breadcrumb datar konsisten (Polines > Halaman, atau Halaman > Detail).
   const title = bleed === true ? (editing && onTwin ? 'Edit peta' : onTopo ? 'Topologi' : page) : undefined
   const baseCrumbs: Crumb[] = title
