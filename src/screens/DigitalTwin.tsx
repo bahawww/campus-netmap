@@ -857,11 +857,13 @@ function TwinBody() {
   const narrow = mainW - 288 - 320 < 700
   const padLeft = edDesk ? (edRooms && !side.hidden ? (narrow ? 68 : 288) : 0) : 0 // mode lihat: panel di luar area peta, jadi tanpa bantalan kiri
   const inspVisible = !mobile && !inspHidden && !editing && viewInspector
-  // Editor desktop: rail lantai (44) di kiri kolom Properti (atau di tepi bila Properti disembunyikan) + jarak 12
-  // Rail dan kontrol mengikuti kolom kanan yang benar-benar tampil; padding peta tetap supaya peta tidak bergeser saat memilih
-  const edRailRight = edPanel ? 320 : 12
-  const edPad = inspHidden && !edPanel ? 12 : 320
-  const padRight = edDesk ? (buildingId ? edPad + 56 : edPad - 12) : inspVisible ? 368 : 0 // kartu detail 336 + jarak 16 di kedua sisi
+  // Editor desktop: rail kanan 40 px di right-4 (16..56 px), kartu Properti 336 px di right-17 (68..404 px)
+  // Padding peta tetap ketika memilih supaya kanvas tidak bergeser; Kontrol 3D melayang di kiri Properti / rail
+  const edPad = inspHidden && !edPanel ? 68 : 416
+  const padRight = edDesk ? edPad : inspVisible ? 368 : 0 // kartu detail 336 + jarak 16 di kedua sisi
+  const editFloorRail = edDesk && buildingId && !sheetFull
+    ? <FloorSwitcher inline floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />
+    : undefined
   const showFollow = followId !== null && !!followed
   const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
 
@@ -870,7 +872,7 @@ function TwinBody() {
       {!editing && <ConnectionStatus />}
       {/* Topologi menutupi peta: subtree peta inert supaya Tab tidak masuk ke kontrol yang tak terlihat */}
       <div inert={topo || undefined} className="contents">
-      <MapView {...data} ctlHost={phoneCtl && !topo ? ctlHost : null} noPopup={inspVisible || (mobile && side.sheet !== 'peek')} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk && buildingId ? edRailRight + 5 : undefined} ctlTop={edDesk && buildingId && !edPanel ? 132 : undefined} chromeHidden={sheetFull} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
+      <MapView {...data} ctlHost={phoneCtl && !topo ? ctlHost : null} noPopup={inspVisible || (mobile && side.sheet !== 'peek')} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk ? (edPanel ? 416 : 68) : undefined} editFloorRail={editFloorRail} chromeHidden={sheetFull} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
       </div>
       {mobile && !editing && !topo && !sheetFull && <PhoneChips data={data} total={inView.total} down={inView.down} warn={inView.warn} onStatus={() => { side.setHidden(false); setSheet((s) => (s === 'peek' ? 'half' : s)) }} />}
       {phoneCtl && !sheetFull && (
@@ -947,9 +949,8 @@ function TwinBody() {
           </div>
         </>
       )}
-      {/* Gedung satu lantai: tanpa pemilih lantai (lingkaran '1' yatim), kecuali saat menyunting (menambah lantai) */}
-      {/* Mode edit: lantai dipilih di bilah editor (mockup edit-light-1440/390 tanpa rel lantai) */}
-      {buildingId && !editing && !sheetFull && (!mobile || !editing || edTab === null) && (editing || mobile || (side.hidden && !topo)) && (editing || (data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors.length > 1) && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={edDesk ? edRailRight : (!editing && !mobile && inspVisible ? 368 : undefined)} below={edDesk && !edPanel ? 280 : undefined} mobileEdit={mobile && editing} />}
+      {/* Mode lihat: rail lantai melayang untuk gedung multi-lantai saat panel disembunyikan atau di ponsel (mode edit desktop pakai editFloorRail) */}
+      {buildingId && !editing && !sheetFull && (mobile || (side.hidden && !topo)) && (data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors.length > 1 && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={!mobile && inspVisible ? 368 : undefined} />}
     </div>
   )
 

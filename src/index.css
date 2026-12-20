@@ -60,10 +60,12 @@
 .maplibregl-map .maplibregl-popup-close-button { color: var(--color-fg-muted); }
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
 .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact,
-.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact-show { background-color: var(--color-surface); color: var(--color-fg-muted); }
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact-show { background-color: var(--color-surface); color: var(--color-fg-muted); border: 1px solid var(--color-line); box-shadow: none; }
+.maplibregl-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { margin: 0 16px 12px 0; }
 .maplibregl-map .maplibregl-ctrl-attrib a { color: var(--color-fg); }
 .maplibregl-map .maplibregl-ctrl-attrib a:hover { color: var(--color-interactive); }
-.maplibregl-map .maplibregl-ctrl-attrib-button { background-color: transparent; }
+.maplibregl-map .maplibregl-ctrl-attrib-button { background-color: transparent; opacity: 0.6; }
+.maplibregl-map .maplibregl-ctrl-attrib-button:hover { opacity: 1; }
 .maplibregl-map .maplibregl-ctrl-attrib:not(.nm-attrib-ready) .maplibregl-ctrl-attrib-inner { display: none; }
 .dark .maplibregl-map .maplibregl-ctrl-attrib-button { filter: invert(1); }
 .react-flow__attribution { background: var(--color-surface-subtle) !important; color: var(--color-fg-muted); }

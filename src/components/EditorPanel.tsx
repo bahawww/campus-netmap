@@ -193,15 +193,15 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
         <HintPill />
       </div>
       {showRight && (
-        // Kartu kanan 336 px setinggi isinya; berhenti di atas bilah bantu gambar (40 + jarak)
-        <div className={cn('pointer-events-none absolute right-4 bottom-18 z-6 flex w-84 flex-col', inTop)}>
+        // Kartu kanan 336 px di kiri rail kamera/lantai (16 tepi + 40 rail + 12 jarak = 68 px); berhenti di atas bilah bantu gambar
+        <div className={cn('pointer-events-none absolute right-17 bottom-18 z-6 flex w-84 flex-col', inTop)}>
           {/* Properti punya kepala & bagian ber-padding sendiri; tombol lepas pilihan ada di kepalanya */}
           <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={cn(CARD, 'pointer-events-auto relative min-h-0 overflow-y-auto', (ctx.ed.help || ctx.showData) && 'p-4')}>
             <RightBody ctx={ctx} />
           </section>
         </div>
       )}
-      <SnapBar className="absolute right-4 bottom-5 z-6" />
+      <SnapBar className="absolute right-17 bottom-4 z-6" />
     </>
   )
 }

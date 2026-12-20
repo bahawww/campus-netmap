@@ -5,11 +5,11 @@ import { cn } from '../ui/cn'
 import { usePhone } from '../shell/phone'
 
 // Tombol ganti lantai, lantai tertinggi di atas (pola umum peta indoor).
-// `right` (px): editor desktop menggeser rail ke kiri kolom Properti, satu kolom dengan kontrol kamera; 156 px atas/bawah bebas untuk kontrol & dok.
-// `below` (px): tanpa panel Properti kontrol kamera turun di bawah bilah atas, rail mulai di bawahnya.
+// `inline`: dirender di dalam rail vertikal kanan peta (mode edit desktop, tepat di bawah tombol Home/Kompas/3D).
+// `right` (px): menggeser rail ke kiri kartu detail; `below` (px): mulai di bawah kontrol atas.
 // `mobileEdit`: editor ponsel, di bawah bilah atas (52 + 12 + jarak) dan menyisakan ruang untuk dok alat di bawah.
 // `side="left"`: mode lihat desktop dengan panel tersembunyi (chip lantai ada di panel saat panel tampil); kanan dipakai kartu detail.
-export default function FloorSwitcher({ floors, right, below, mobileEdit, side }: { floors: Floor[]; right?: number; below?: number; mobileEdit?: boolean; side?: 'left' }) {
+export default function FloorSwitcher({ floors, right, below, mobileEdit, side, inline }: { floors: Floor[]; right?: number; below?: number; mobileEdit?: boolean; side?: 'left'; inline?: boolean }) {
   const level = useMapStore((s) => s.level)
   const setLevel = useMapStore((s) => s.setLevel)
   const phone = usePhone()
@@ -26,9 +26,11 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit, side }
         description: 'Switch the active building floor level on the indoor campus map.',
         autoSubmit: true,
       })}
-      // ponsel: rail lantai pindah ke kiri supaya kolom kanan bebas untuk tumpukan kontrol peta; di bawah sisakan atribusi 44
-      className={cn('absolute top-1/2 phone:top-39 z-6 flex max-h-7/10 -translate-y-1/2 phone:translate-y-0 flex-col overflow-hidden rounded-pill border border-line bg-surface text-fg', mobileEdit ? 'right-3' : side === 'left' ? 'left-4' : 'right-3 phone:right-auto phone:left-4')}
-      style={mobileEdit ? { top: 76, translate: 'none', maxHeight: 'max(calc(100% - 76px - 13rem), 5.75rem)' } : right === undefined ? (phone ? { maxHeight: 'calc(100% - 13.75rem)' } : undefined) : below ? { right, top: below, translate: 'none', maxHeight: `max(calc(100% - ${below + 156}px), 5.75rem)` } : { right, maxHeight: 'calc(100% - 312px)' }}
+      // inline: di dalam rail kanan mode edit desktop; selain itu melayang seperti biasa
+      className={inline
+        ? 'pointer-events-auto flex min-h-0 w-10 flex-initial flex-col overflow-hidden rounded-panel border border-line bg-surface text-fg shadow-popover'
+        : cn('absolute top-1/2 phone:top-39 z-6 flex max-h-7/10 -translate-y-1/2 phone:translate-y-0 flex-col overflow-hidden rounded-pill border border-line bg-surface text-fg', mobileEdit ? 'right-3' : side === 'left' ? 'left-4' : 'right-3 phone:right-auto phone:left-4')}
+      style={inline ? undefined : mobileEdit ? { top: 76, translate: 'none', maxHeight: 'max(calc(100% - 76px - 13rem), 5.75rem)' } : right === undefined ? (phone ? { maxHeight: 'calc(100% - 13.75rem)' } : undefined) : below ? { right, top: below, translate: 'none', maxHeight: `max(calc(100% - ${below + 156}px), 5.75rem)` } : { right, maxHeight: 'calc(100% - 312px)' }}
     >
       <select
         name="level"
@@ -52,7 +54,11 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit, side }
           type="button"
           aria-label={`Lantai ${f.level + 1}: ${f.name}`}
           aria-pressed={f.level === level}
-          className={cn('w-9 h-9 shrink-0 cursor-pointer rounded-pill tabular-nums transition-colors duration-fast ease-out coarse:w-11 coarse:h-11 focus-visible:outline-2 focus-visible:outline-interactive focus-visible:outline-offset-2 text-caption font-emphasis', f.level === level ? 'bg-action text-on-action' : 'text-fg-muted hover:text-fg hover:bg-surface-subtle')}
+          className={cn(
+            inline ? 'w-full h-8 rounded-inset coarse:h-11' : 'w-9 h-9 rounded-pill coarse:w-11 coarse:h-11',
+            'shrink-0 cursor-pointer tabular-nums transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-interactive focus-visible:outline-offset-2 text-caption font-emphasis',
+            f.level === level ? 'bg-action text-on-action hover:bg-action-hover' : 'bg-transparent text-fg-muted hover:text-fg hover:bg-surface-subtle active:bg-surface-active',
+          )}
           onClick={() => setLevel(f.level)}
           title={f.name}
         >
