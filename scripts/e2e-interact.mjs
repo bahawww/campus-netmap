@@ -4,13 +4,13 @@
 //
 // Cara menjalankan langsung lewat wrapper:
 //   scripts/e2e-interact.sh
-// Atau terhadap server sekali pakai yang sudah berjalan di port selain 5173..5176:
+// Atau terhadap server sekali pakai yang sudah berjalan di port selain 5173..5176 dan 3073-3075:
 //   GATE_CRED_FILE=/path/kredensial BASE_URL=http://127.0.0.1:5177 scripts/e2e-interact.sh
 import { chromium } from 'playwright'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const FORBIDDEN_PORTS = new Set(['5173', '5174', '5175', '5176'])
+const FORBIDDEN_PORTS = new Set(['5173', '5174', '5175', '5176', '3073', '3074', '3075'])
 const { BASE_URL, GATE_USER, GATE_PASS, OUT } = process.env
 if (!BASE_URL || !GATE_USER || !GATE_PASS) {
   throw new Error('BASE_URL, GATE_USER, GATE_PASS wajib diisi')
@@ -18,7 +18,7 @@ if (!BASE_URL || !GATE_USER || !GATE_PASS) {
 const parsedUrl = new URL(BASE_URL)
 const activePort = parsedUrl.port || (parsedUrl.protocol === 'https:' ? '443' : '80')
 if (FORBIDDEN_PORTS.has(activePort)) {
-  throw new Error(`Menolak berjalan pada port ${activePort}: port 5173-5176 dipakai prod/beta/alpha/f0`)
+  throw new Error(`Menolak berjalan pada port ${activePort}: port 5173-5176 dan 3073-3075 dipakai prod/beta/alpha/f0`)
 }
 if (OUT) mkdirSync(OUT, { recursive: true })
 

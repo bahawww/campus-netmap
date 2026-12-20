@@ -10,7 +10,7 @@
 # Menguji checkout/cabang lain (mis. worktree terpisah):
 #   TARGET_DIR=/path/ke/checkout scripts/e2e-interact.sh
 #
-# Memakai server sekali pakai yang sudah berjalan (WAJIB selain port 5173, 5174, 5175, 5176):
+# Memakai server sekali pakai yang sudah berjalan (WAJIB selain port 5173-5176 dan 3073-3075):
 #   GATE_CRED_FILE=/path/di/luar/repo BASE_URL=http://127.0.0.1:5177 scripts/e2e-interact.sh
 set -euo pipefail
 
@@ -44,8 +44,8 @@ url_port() {
 check_port() {
   local p="$1" label="$2"
   case "$p" in
-    5173|5174|5175|5176)
-      echo "GAGAL: $label memakai port $p (5173=prod, 5174=beta, 5175=alpha, 5176=f0 dilarang disentuh)" >&2
+    5173|5174|5175|5176|3073|3074|3075)
+      echo "GAGAL: $label memakai port $p (3073=prod, 3074=beta, 3075=alpha, 5173-5175=port lama, 5176=f0 dilarang disentuh)" >&2
       exit 1
       ;;
   esac
