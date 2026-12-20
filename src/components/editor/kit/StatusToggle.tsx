@@ -30,13 +30,13 @@ export function StatusToggle({ label, on, onChange, detail, reserveDetail, title
       {iconOnly && icon ? (
         <span className="sr-only">{label}{detail && ` ${detail}`}</span>
       ) : reserveDetail ? (
-        <span className="inline-grid items-center text-left">
-          <span className="col-start-1 row-start-1 inline-flex items-center gap-2">
-            {label}
-            {detail && <span className="font-body tabular-nums slashed-zero">{detail}</span>}
+        <span className="inline-grid items-center justify-items-center">
+          <span className="col-start-1 row-start-1 inline-flex items-center gap-1">
+            <span>{label}</span>
+            {detail && <span className={cn('font-body tabular-nums slashed-zero', !on && 'text-fg-subtle')}>{detail}</span>}
           </span>
-          <span aria-hidden="true" className="invisible col-start-1 row-start-1 inline-flex items-center gap-2">
-            {label}
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1 inline-flex items-center gap-1">
+            <span>{label}</span>
             <span className="font-body tabular-nums slashed-zero">{reserveDetail}</span>
           </span>
         </span>
