@@ -28,6 +28,6 @@ describe('FloorCopySection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salin ke 2 lantai' }))
     expect(copyToFloors).toHaveBeenCalledWith([1, 2])
     // Bisa ada lebih dari satu live region status: cari yang memuat laporan
-    expect(screen.getAllByRole('status').map((el) => el.textContent)).toContain('3 item disalin ke 2 lantai · 1 dari 4 dilewati (tangga / di luar bentuk lantai)')
+    expect(screen.getAllByRole('status').map((el) => el.textContent)).toContain('3 item disalin ke 2 lantai, 1 dari 4 dilewati (tangga / di luar bentuk lantai)')
   })
 })

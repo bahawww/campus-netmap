@@ -24,6 +24,10 @@ const VIOLATIONS: Record<number, string[]> = {
   13: ['r13-inline.tsx'],
   14: ['r14-theme.css'],
   15: ['r15-var.tsx'],
+  16: ['r16-dots.tsx'],
+  17: ['r17-arrows.tsx'],
+  18: ['r18-font.tsx'],
+  19: ['r19-purple.tsx'],
 }
 const CLEAN = 'clean.tsx'
 // Fixture pendamping: contoh bersih khusus (globals.css standar) dan definisi token untuk aturan 15

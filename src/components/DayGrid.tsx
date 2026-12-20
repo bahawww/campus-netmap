@@ -12,10 +12,10 @@ const DAY_WORD: Record<Mark, string> = { u: 'Tanpa gangguan', p: 'Gangguan sebag
 // Legenda ponsel (mockup 390): kata pendek supaya legenda muat dua baris
 const DAY_SHORT: Partial<Record<Mark, string>> = { '-': 'Tanpa data' }
 const CELL: Record<Mark, string> = {
-  u: 'bg-dot-success/40',
-  p: 'bg-warning-dot',
-  d: 'bg-error-dot',
-  '-': 'border border-dashed border-field-border',
+  u: 'bg-status-ok-dot/40',
+  p: 'bg-status-warn-dot',
+  d: 'bg-status-danger-dot',
+  '-': 'border border-dashed border-line-input',
 }
 const markOf = (c: string): Mark => (c === 'u' || c === 'p' || c === 'd' ? c : '-')
 
@@ -32,14 +32,14 @@ export function DayGrid({ days, end, tz, fill }: { days: string; end: number; tz
   const count = (k: Mark) => marks.filter((x) => x === k).length
   const label = `${marks.length} hari: ${KEYS.map((k) => `${count(k)} ${DAY_WORD[k].toLowerCase()}`).join(', ')}`
   return (
-    <span role="img" aria-label={label} className={cn('items-center', fill ? 'flex w-full gap-1' : 'inline-flex gap-0.5')}>
+    <span role="img" aria-label={label} className={cn('items-center', fill ? 'flex w-full gap-1' : 'inline-flex gap-1')}>
       {marks.map((k, i) => {
         const today = i === marks.length - 1
         return (
           <span
             key={i}
             title={`${today ? 'Hari ini' : dayLabel(i, marks.length, end, tz)}: ${DAY_WORD[k]}`}
-            className={cn('h-6 shrink-0 rounded-chip', fill ? 'min-w-1 flex-1' : 'w-2', CELL[k], today && 'outline-solid outline-1 outline-offset-1 outline-fg')}
+            className={cn('h-6 shrink-0 rounded-badge', fill ? 'min-w-1 flex-1' : 'w-2', CELL[k], today && 'outline-solid outline-1 outline-offset-1 outline-fg')}
           />
         )
       })}
@@ -61,10 +61,10 @@ export function DayAxis({ len, end, tz }: { len: number; end: number; tz?: strin
 // Legenda: kotak warna 10 px (bentuk sama dengan kotak hari, mockup) + arti, satu baris yang membungkus
 export function DayLegend({ className }: { className?: string }) {
   return (
-    <ul aria-label="Arti kotak hari" className={cn('m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 text-caption text-muted', className)}>
+    <ul aria-label="Arti kotak hari" className={cn('m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1 p-0 text-caption text-fg-muted', className)}>
       {KEYS.map((k) => (
         <li key={k} className="inline-flex items-center gap-2">
-          <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-chip', CELL[k])} />
+          <span aria-hidden="true" className={cn('size-2.5 shrink-0 rounded-badge', CELL[k])} />
           {/* Kata lengkap tetap terbaca pembaca layar di ponsel; versi pendek hanya visual */}
           {DAY_SHORT[k] ? <><span className="max-sm:sr-only">{DAY_WORD[k]}</span><span aria-hidden="true" className="sm:hidden">{DAY_SHORT[k]}</span></> : DAY_WORD[k]}
         </li>

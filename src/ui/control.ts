@@ -15,35 +15,35 @@ const PAD_END: Record<ControlSize, readonly [plain: string, icon: string]> = { s
 // Isian tinta dan bahaya: hover 90%, tekan 75%. Netral: hover muted, tekan nav-ind.
 // not-aria-disabled: tombol memuat (aria-disabled) tidak berubah warna. not-aria-pressed: ToggleButton tertekan tetap nav-ind saat hover.
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: 'border-transparent bg-ink text-on-ink hover:not-aria-disabled:bg-cta-hover active:not-aria-disabled:bg-ink/75',
-  secondary: 'border-border-emphasized bg-surface text-fg hover:not-aria-disabled:bg-background-muted active:not-aria-disabled:bg-nav-ind',
-  ghost: 'border-transparent bg-transparent text-fg hover:not-aria-pressed:not-aria-disabled:bg-background-muted active:not-aria-disabled:bg-nav-ind',
-  destructive: 'border-transparent bg-error text-on-error hover:not-aria-disabled:bg-error/90 active:not-aria-disabled:bg-error/75',
+  primary: 'border-transparent bg-action text-on-action hover:not-aria-disabled:bg-action-hover active:not-aria-disabled:bg-action/75',
+  secondary: 'border-line-strong bg-surface text-fg hover:not-aria-disabled:bg-surface-subtle active:not-aria-disabled:bg-surface-active',
+  ghost: 'border-transparent bg-transparent text-fg hover:not-aria-pressed:not-aria-disabled:bg-surface-subtle active:not-aria-disabled:bg-surface-active',
+  destructive: 'border-transparent bg-status-danger text-on-danger hover:not-aria-disabled:bg-status-danger/90 active:not-aria-disabled:bg-status-danger/75',
 }
 // Tombol ikon: ikon abu, hover jadi teks utama. primary = tinta, secondary = garis, ghost = tanpa isian.
 const ICON_VARIANT: Record<ButtonVariant, string> = {
   primary: VARIANT.primary,
-  secondary: 'border-border-emphasized bg-surface text-muted hover:not-aria-disabled:bg-background-muted hover:not-aria-disabled:text-fg active:not-aria-disabled:bg-nav-ind',
-  ghost: 'border-transparent bg-transparent text-muted hover:not-aria-pressed:not-aria-disabled:bg-background-muted hover:not-aria-disabled:text-fg active:not-aria-disabled:bg-nav-ind',
+  secondary: 'border-line-strong bg-surface text-fg-muted hover:not-aria-disabled:bg-surface-subtle hover:not-aria-disabled:text-fg active:not-aria-disabled:bg-surface-active',
+  ghost: 'border-transparent bg-transparent text-fg-muted hover:not-aria-pressed:not-aria-disabled:bg-surface-subtle hover:not-aria-disabled:text-fg active:not-aria-disabled:bg-surface-active',
   destructive: VARIANT.destructive,
 }
 // Nonaktif: isian muted + teks disabled; ghost tetap transparan. Tautan tidak punya :disabled, jadi lewat aria-disabled.
 const DISABLED: Record<ButtonVariant, string> = {
-  primary: 'disabled:bg-background-muted disabled:text-disabled',
-  secondary: 'disabled:border-transparent disabled:bg-background-muted disabled:text-disabled',
-  ghost: 'disabled:text-disabled',
-  destructive: 'disabled:bg-background-muted disabled:text-disabled',
+  primary: 'disabled:bg-surface-subtle disabled:text-fg-disabled',
+  secondary: 'disabled:border-transparent disabled:bg-surface-subtle disabled:text-fg-disabled',
+  ghost: 'disabled:text-fg-disabled',
+  destructive: 'disabled:bg-surface-subtle disabled:text-fg-disabled',
 }
 const DISABLED_LINK: Record<ButtonVariant, string> = {
-  primary: 'aria-disabled:bg-background-muted aria-disabled:text-disabled',
-  secondary: 'aria-disabled:border-transparent aria-disabled:bg-background-muted aria-disabled:text-disabled',
-  ghost: 'aria-disabled:text-disabled',
-  destructive: 'aria-disabled:bg-background-muted aria-disabled:text-disabled',
+  primary: 'aria-disabled:bg-surface-subtle aria-disabled:text-fg-disabled',
+  secondary: 'aria-disabled:border-transparent aria-disabled:bg-surface-subtle aria-disabled:text-fg-disabled',
+  ghost: 'aria-disabled:text-fg-disabled',
+  destructive: 'aria-disabled:bg-surface-subtle aria-disabled:text-fg-disabled',
 }
 
 // Cincin fokus hanya untuk papan ketik (design-rules §7): cincin aksen 2 px dengan jarak 2 px warna latar.
-export const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg'
-const FOCUS_ERR = 'focus-visible:ring-error'
+export const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-interactive focus-visible:ring-offset-2 focus-visible:ring-offset-canvas'
+const FOCUS_ERR = 'focus-visible:ring-status-danger'
 
 export function buttonClasses(o: {
   size: ControlSize
@@ -58,7 +58,7 @@ export function buttonClasses(o: {
   className?: string
 }): string {
   return cn(
-    'relative inline-flex max-w-full cursor-pointer items-center justify-center gap-2 rounded-pill border font-ctl whitespace-nowrap select-none',
+    'relative inline-flex max-w-full cursor-pointer items-center justify-center gap-2 rounded-pill border font-emphasis whitespace-nowrap select-none',
     'ctl-motion disabled:cursor-not-allowed aria-disabled:cursor-default',
     FOCUS,
     o.variant === 'destructive' && FOCUS_ERR,

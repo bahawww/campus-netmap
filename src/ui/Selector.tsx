@@ -49,18 +49,18 @@ export type SelectorProps = {
 // selebar pemicu atau lebih; baris 36 radius 12, terpilih medium + centang di kanan.
 function triggerClasses(size: ControlSize, variant: 'input' | 'ghost' | 'filter', error: boolean, disabled: boolean | undefined, within = false) {
   const s = fieldSize(size)
-  const focus = within ? 'focus-within:border-accent focus-within:shadow-field-focus' : 'focus-visible:border-accent focus-visible:shadow-field-focus'
+  const focus = within ? 'focus-within:border-interactive focus-within:shadow-focus' : 'focus-visible:border-interactive focus-visible:shadow-focus'
   return cn(
     FIELD_SKIN, 'group w-full cursor-pointer justify-between outline-none', s.h, s.pad, s.text,
-    'data-placeholder:text-text-tertiary',
+    'data-placeholder:text-fg-subtle',
     variant === 'input'
       ? fieldState({ error, disabled, within })
       : variant === 'filter'
-      ? (error ? fieldState({ error, disabled, within }) : cn('aria-expanded:border-accent aria-expanded:shadow-field-focus', disabled ? 'cursor-not-allowed border-hairline bg-background-muted text-disabled' : cn('border-border-emphasized bg-surface hover:bg-background-muted', focus)))
-      : cn('border-transparent font-ctl', disabled ? 'cursor-not-allowed text-disabled' : 'hover:bg-background-muted', focus),
+      ? (error ? fieldState({ error, disabled, within }) : cn('aria-expanded:border-interactive aria-expanded:shadow-focus', disabled ? 'cursor-not-allowed border-line bg-surface-subtle text-fg-disabled' : cn('border-line-strong bg-surface hover:bg-surface-subtle', focus)))
+      : cn('border-transparent font-emphasis', disabled ? 'cursor-not-allowed text-fg-disabled' : 'hover:bg-surface-subtle', focus),
   )
 }
-const CHEVRON = 'size-4 shrink-0 text-text-tertiary transition-transform motion-reduce:transition-none'
+const CHEVRON = 'size-4 shrink-0 text-fg-subtle transition-transform motion-reduce:transition-none'
 const OPTION = cn(MENU_ROW, 'justify-between')
 
 export function Selector(p: SelectorProps) {
@@ -71,7 +71,7 @@ export function Selector(p: SelectorProps) {
   // Nilai yang tidak ada di opsi (mis. value="" sebagai "belum memilih") = tanpa pilihan, supaya placeholder tampil
   const known = value !== undefined && flat.some((o) => o.value === value)
   const item = (o: SelectorOption) => (
-    <RS.Item key={o.value} value={enc(o.value)} disabled={o.isDisabled} className={cn(OPTION, known && o.value === value && 'font-title')}>
+    <RS.Item key={o.value} value={enc(o.value)} disabled={o.isDisabled} className={cn(OPTION, known && o.value === value && 'font-emphasis')}>
       <RS.ItemText>{o.label}</RS.ItemText>
       <RS.ItemIndicator><Check aria-hidden="true" className="size-4 shrink-0 text-fg" /></RS.ItemIndicator>
     </RS.Item>
@@ -153,14 +153,14 @@ function SearchSelect({ id, errId, label, size, variant = 'input', value, onChan
         onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setOpen(true) } }}
         className="flex h-full min-w-0 flex-1 cursor-pointer items-center truncate text-left outline-none disabled:cursor-not-allowed"
       >
-        <span className="min-w-0 flex-1 truncate">{renderValue ? renderValue() : (selected?.label ?? <span className="text-text-tertiary">{placeholder ?? 'Pilih…'}</span>)}</span>
+        <span className="min-w-0 flex-1 truncate">{renderValue ? renderValue() : (selected?.label ?? <span className="text-fg-subtle">{placeholder ?? 'Pilih…'}</span>)}</span>
       </button>
       <ChevronDown aria-hidden="true" className={cn(CHEVRON, open && 'rotate-180')} />
       {open && (
         <Popup anchor={anchor} onDismiss={() => close(false)}>
           <div className="flex flex-col">
             <div className={cn(FIELD_SKIN, SEARCH_STATE, s.h, s.pad, s.text)}>
-              <Search aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
+              <Search aria-hidden="true" className="size-4 shrink-0 text-fg-subtle" />
               <input
                 autoFocus
                 type="text"
@@ -193,7 +193,7 @@ function SearchSelect({ id, errId, label, size, variant = 'input', value, onChan
               )}
             </div>
             <div id={list} role="listbox" aria-label={label} className="mt-1 max-h-75 overflow-y-auto">
-              {shown.length === 0 && <div role="status" className="px-3 py-4 text-center text-caption text-muted">{emptySearchText ?? 'Hasil tidak ditemukan'}</div>}
+              {shown.length === 0 && <div role="status" className="px-3 py-4 text-center text-caption text-fg-muted">{emptySearchText ?? 'Hasil tidak ditemukan'}</div>}
               {groups.map((g, gi) => {
                 const start = groups.slice(0, gi).reduce((n, x) => n + x.options.length, 0)
                 const rows = g.options.map((o, k) => {
@@ -209,7 +209,7 @@ function SearchSelect({ id, errId, label, size, variant = 'input', value, onChan
                       data-highlighted={nav && i === active ? '' : undefined}
                       onPointerMove={() => { if (!o.isDisabled) { setNav(true); setActive(i) } }}
                       onClick={() => pick(o)}
-                      className={cn(OPTION, o.value === value && 'font-title')}
+                      className={cn(OPTION, o.value === value && 'font-emphasis')}
                     >
                       <span className="min-w-0 truncate">{o.label}</span>
                       {o.value === value && <Check aria-hidden="true" className="size-4 shrink-0 text-fg" />}

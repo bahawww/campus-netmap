@@ -27,7 +27,7 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit, side }
         autoSubmit: true,
       })}
       // ponsel: rail lantai pindah ke kiri supaya kolom kanan bebas untuk tumpukan kontrol peta; di bawah sisakan atribusi 44
-      className={cn('absolute top-1/2 phone:top-39 z-6 flex max-h-7/10 -translate-y-1/2 phone:translate-y-0 flex-col overflow-hidden rounded-pill border border-hairline bg-surface text-fg', mobileEdit ? 'right-3' : side === 'left' ? 'left-4' : 'right-3 phone:right-auto phone:left-4')}
+      className={cn('absolute top-1/2 phone:top-39 z-6 flex max-h-7/10 -translate-y-1/2 phone:translate-y-0 flex-col overflow-hidden rounded-pill border border-line bg-surface text-fg', mobileEdit ? 'right-3' : side === 'left' ? 'left-4' : 'right-3 phone:right-auto phone:left-4')}
       style={mobileEdit ? { top: 76, translate: 'none', maxHeight: 'max(calc(100% - 76px - 13rem), 5.75rem)' } : right === undefined ? (phone ? { maxHeight: 'calc(100% - 13.75rem)' } : undefined) : below ? { right, top: below, translate: 'none', maxHeight: `max(calc(100% - ${below + 156}px), 5.75rem)` } : { right, maxHeight: 'calc(100% - 312px)' }}
     >
       <select
@@ -44,7 +44,7 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit, side }
           </option>
         ))}
       </select>
-      <div className="flex min-h-0 flex-col gap-0.5 overflow-y-auto p-1">
+      <div className="flex min-h-0 flex-col gap-1 overflow-y-auto p-1">
       {/* native: ubin lantai (segmen bergaya, aria-pressed) */}
       {[...floors].reverse().map((f) => (
         <button
@@ -52,7 +52,7 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit, side }
           type="button"
           aria-label={`Lantai ${f.level + 1}: ${f.name}`}
           aria-pressed={f.level === level}
-          className={cn('w-9 h-9 shrink-0 cursor-pointer rounded-pill tabular-nums transition-colors duration-fast ease-out coarse:w-11 coarse:h-11 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 text-caption font-title', f.level === level ? 'bg-ink text-on-ink' : 'text-muted hover:text-fg hover:bg-background-muted')}
+          className={cn('w-9 h-9 shrink-0 cursor-pointer rounded-pill tabular-nums transition-colors duration-fast ease-out coarse:w-11 coarse:h-11 focus-visible:outline-2 focus-visible:outline-interactive focus-visible:outline-offset-2 text-caption font-emphasis', f.level === level ? 'bg-action text-on-action' : 'text-fg-muted hover:text-fg hover:bg-surface-subtle')}
           onClick={() => setLevel(f.level)}
           title={f.name}
         >

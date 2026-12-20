@@ -20,8 +20,8 @@ export interface ColorModeOption {
 
 export const COLOR_MODES: readonly ColorModeOption[] = [
   { value: 'status', label: 'Status', title: 'Warna berdasarkan status perangkat & kabel (termasuk degradasi)' },
-  { value: 'util', label: 'Utilisasi', title: 'Gradien hijau → kuning → merah dan lebar kabel menurut utilisasi' },
-  { value: 'latency', label: 'Latensi', title: 'Gradien hijau → kuning → merah menurut latensi & packet loss' },
+  { value: 'util', label: 'Utilisasi', title: 'Gradien hijau, kuning, merah dan lebar kabel menurut utilisasi' },
+  { value: 'latency', label: 'Latensi', title: 'Gradien hijau, kuning, merah menurut latensi & packet loss' },
   { value: 'kind', label: 'Jenis', title: 'Warna berdasarkan jenis kabel (Backbone/Fiber/UTP/Nirkabel) & perangkat' },
 ]
 

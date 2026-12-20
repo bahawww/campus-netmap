@@ -49,7 +49,7 @@ export function DropdownMenu({ button, items, hasChevron, alignment = 'start', t
         {trigger ?? <button type="button" aria-label={button.label} className={buttonClasses({ size: button.size, variant: button.variant, className: 'group ui-trigger-open' })}>
           {button.icon}
           <span>{button.children ?? button.label}</span>
-          {hasChevron && <ChevronDown aria-hidden="true" size={ICON} className="shrink-0 text-text-tertiary transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none" />}
+          {hasChevron && <ChevronDown aria-hidden="true" size={ICON} className="shrink-0 text-fg-subtle transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none" />}
         </button>}
       </DM.Trigger>
       <DM.Portal>
@@ -63,11 +63,11 @@ export function DropdownMenu({ button, items, hasChevron, alignment = 'start', t
                 key={it.id}
                 disabled={it.isDisabled}
                 onSelect={() => it.onClick?.()}
-                className={cn(MENU_ROW, it.isSelected && 'font-title', it.isDanger && 'text-error')}
+                className={cn(MENU_ROW, it.isSelected && 'font-emphasis', it.isDanger && 'text-status-danger')}
               >
-                {it.icon && <span aria-hidden="true" className={cn('flex size-4 shrink-0 items-center justify-center', it.isDanger ? 'text-error' : 'text-text-tertiary')}>{it.icon}</span>}
+                {it.icon && <span aria-hidden="true" className={cn('flex size-4 shrink-0 items-center justify-center', it.isDanger ? 'text-status-danger' : 'text-fg-subtle')}>{it.icon}</span>}
                 <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                {it.endContent && <span className="flex shrink-0 items-center text-hint text-text-tertiary">{it.endContent}</span>}
+                {it.endContent && <span className="flex shrink-0 items-center text-caption text-fg-subtle">{it.endContent}</span>}
                 {it.isSelected && <><span className="sr-only">, dipilih</span><Check aria-hidden="true" size={ICON} className="shrink-0 text-fg" /></>}
               </DM.Item>
             )

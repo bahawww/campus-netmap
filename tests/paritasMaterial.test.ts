@@ -4,7 +4,7 @@
 // bersama latar (bg-*) atau warna tepi selain hairline.
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-const CLASH = /^(?:!?bg-|border-(?!hairline\b)(?:[a-z]+-)*[a-z]+(?:\/\d+)?$)/
+const CLASH = /^(?:!?bg-|border-(?!line\b)(?:[a-z]+-)*[a-z]+(?:\/\d+)?$)/
 const WIDTH = /^border(?:-[trblxy])?(?:-\d+)?$/ // lebar tepi, bukan warna
 
 // Isi literal string ('..', "..", `..` tanpa ${}) di satu tingkat argumen cn(...), atau satu atribut className="..."

@@ -138,7 +138,7 @@ export async function exportPdf(d: Data, only?: { building: string }, live: Reco
       doc.setFontSize(14); doc.setTextColor(...hex(PDF_PAL.surface.fg))
       doc.text(`${b.name} — ${fl.name.trim()}`, M, M + 4)
       doc.setFontSize(8); doc.setTextColor(...hex(PDF_PAL.surface.muted))
-      doc.text(`Peta jaringan kampus · ${new Date().toLocaleDateString('id-ID')}`, W - M, M + 4, { align: 'right' })
+      doc.text(`Peta jaringan kampus, ${new Date().toLocaleDateString('id-ID')}`, W - M, M + 4, { align: 'right' })
 
       const o = b.outline as Pt[], box = bbox(o), mp = mPerDeg((box.minY + box.maxY) / 2)
       const wM = (box.maxX - box.minX) * mp.x, hM = (box.maxY - box.minY) * mp.y
@@ -224,7 +224,7 @@ export async function exportPdf(d: Data, only?: { building: string }, live: Reco
   doc.setFontSize(13); doc.setTextColor(...hex(PDF_PAL.surface.fg)); doc.text('Daftar kabel', M, M + 4)
   const bom = bomRows(d, only)
   doc.setFontSize(8); doc.setTextColor(...hex(PDF_PAL.surface.muted))
-  doc.text(`BOM: UTP ${bom[0][1]} (${bom[0][2]} m) · Fiber ${bom[1][1]} (${bom[1][2]} m) · Nirkabel ${bom[2][1]} · Total fisik ${bom[3][2]} m`, M, M + 9)
+  doc.text(`BOM: UTP ${bom[0][1]} (${bom[0][2]} m), Fiber ${bom[1][1]} (${bom[1][2]} m), Nirkabel ${bom[2][1]}, Total fisik ${bom[3][2]} m`, M, M + 9)
   autoTable(doc, { head: [CABLE_HEAD], body: cables.filter(keep).map((x) => x.row.map(String)), startY: M + 13, styles: { font, fontSize: 7 }, headStyles: { fillColor: hex(PDF_PAL.surface.accentFill) }, margin: { left: M, right: M } })
 
   download(doc.output('blob'), `netmap-denah-${stamp()}.pdf`)
@@ -253,7 +253,7 @@ export async function exportLabels(d: Data, origin: string, only?: { building: s
     doc.setTextColor(20); doc.setFontSize(10); doc.setFont(font, 'bold')
     doc.text(doc.splitTextToSize(p.name, tw).slice(0, 2), tx, qy + 4)
     doc.setFont(font, 'normal'); doc.setFontSize(7.5); doc.setTextColor(70)
-    doc.text([TYPE[p.type] ?? p.type, p.ip || '–', ...doc.splitTextToSize(`${bName(p.building)} · ${fName(p.building, p.level)}${p.room ? ` · ${p.room}` : ''}`, tw).slice(0, 2)], tx, qy + 13)
+    doc.text([TYPE[p.type] ?? p.type, p.ip || '–', ...doc.splitTextToSize(`${bName(p.building)}, ${fName(p.building, p.level)}${p.room ? `, ${p.room}` : ''}`, tw).slice(0, 2)], tx, qy + 13)
   })
   if (!devs.length) doc.text('Belum ada perangkat.', 10, 10)
   doc.save(`label-perangkat${only ? `-${bName(only.building)}` : ''}.pdf`)

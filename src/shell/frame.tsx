@@ -2,7 +2,7 @@
 // merek 32, jarak 20 ke menu, kaki status), lalu kolom kanan berisi topbar 56 dan main. Sidebar, topbar, dan main satu warna latar
 // (mockup terang dan gelap). Rail 56 menyisakan ikon dengan tooltip. Di bawah lg (`mobile`) sidebar tidak dirender dan bilah atas
 // jadi bilah ponsel 52: heading di kiri, endContent di kanan.
-import { createContext, useContext, useEffect, useId, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Tooltip } from '../ui'
 import { cn } from '../ui/cn'
 
@@ -38,11 +38,11 @@ export function AppShell({ topNav, sideNav, mobile, children, bannerExtra, mainC
   }, [onScrolledChange])
 
   return (
-    <div data-app-shell className="relative flex h-full flex-col overflow-clip bg-bg text-body">
+    <div data-app-shell className="relative flex h-full flex-col overflow-clip bg-canvas text-body">
       <a
         href={`#${MAIN_ID}`}
         data-testid="skip-to-content"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-toast focus-visible:rounded-ctl focus-visible:bg-surface focus-visible:px-3 focus-visible:py-2 focus-visible:font-title focus-visible:text-accent"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-toast focus-visible:rounded-control focus-visible:bg-surface focus-visible:px-3 focus-visible:py-2 focus-visible:font-emphasis focus-visible:text-interactive"
         onClick={(e) => { e.preventDefault(); document.getElementById(MAIN_ID)?.focus() }}
       >
         Lewati ke konten
@@ -50,8 +50,8 @@ export function AppShell({ topNav, sideNav, mobile, children, bannerExtra, mainC
       <div className="flex h-full min-h-0">
         {!mobile && sideNav}
         <div className="flex min-w-0 flex-1 basis-0 flex-col">
-          <div role="banner" className="shrink-0 bg-bg">{topNav}{bannerExtra}</div>
-          <div ref={mainRef} role="main" id={MAIN_ID} tabIndex={mobile ? 0 : -1} className={cn('isolate min-h-0 min-w-0 flex-1 basis-0 overflow-auto bg-bg', mainClassName)}>{children}</div>
+          <div role="banner" className="shrink-0 bg-canvas">{topNav}{bannerExtra}</div>
+          <div ref={mainRef} role="main" id={MAIN_ID} tabIndex={mobile ? 0 : -1} className={cn('isolate min-h-0 min-w-0 flex-1 basis-0 overflow-auto scroll-stable bg-canvas', mainClassName)}>{children}</div>
         </div>
       </div>
     </div>
@@ -81,7 +81,7 @@ export function TopNav({ label, mobile, className, style, heading, startContent,
   }
   // Desktop: kiri judul/remah; kanan aksi halaman, cari, lonceng, tema, avatar. Garis bawah muncul saat bergulir (atau peta penuh/editor).
   return (
-    <nav aria-label={label} style={style} className={cn('box-border flex h-14 min-h-14 items-center gap-4 border-b pr-6 transition-colors duration-fast lg:pr-10', bordered ? 'border-hairline' : 'border-transparent', className)}>
+    <nav aria-label={label} style={style} className={cn('box-border flex h-14 min-h-14 items-center gap-4 border-b pr-6 transition-colors duration-fast lg:pr-10', bordered ? 'border-line' : 'border-transparent', className)}>
       {startContent && <div className={cn('flex min-w-0 items-center gap-4', fillStart ? 'flex-1' : 'shrink')}>{startContent}</div>}
       {centerContent && <div className="flex min-w-0 shrink items-center">{centerContent}</div>}
       <div className={cn('flex min-w-fit items-center justify-end gap-1', fillStart ? 'shrink-0' : 'grow basis-0')}>{endContent}</div>
@@ -102,7 +102,7 @@ export function SideNav({ width, collapsible, className, head, foot, children }:
   return (
     <Collapse.Provider value={{ isCollapsed }}>
       {/* .side: padding atas 12 + merek 32 = pusat y 28 (segaris persis dengan topbar h-14 pusat y 28); jarak 16 ke grup pertama */}
-      <div data-sidebar className={cn('box-border flex h-full shrink-0 flex-col gap-4 bg-bg pt-3 pb-2', className)} style={{ width }}>
+      <div data-sidebar className={cn('box-border flex h-full shrink-0 flex-col gap-4 bg-canvas pt-3 pb-2', className)} style={{ width }}>
         {head}
         <nav aria-label="Navigasi samping" style={{ width }} className="box-border flex min-h-0 max-w-full flex-1 basis-0 flex-col overflow-hidden">
           <div className="flex min-h-0 flex-1 basis-0 flex-col gap-3 overflow-x-hidden overflow-y-auto px-2">{children}</div>
@@ -113,17 +113,10 @@ export function SideNav({ width, collapsible, className, head, foot, children }:
   )
 }
 
-export function SideNavSection({ title, children }: { title: string; separator?: boolean; children: ReactNode }) {
-  const { isCollapsed } = useSideNavCollapse()
-  const id = useId()
+export function SideNavSection({ title, separator, children }: { title: string; separator?: boolean; children: ReactNode }) {
   return (
-    <div role="group" aria-labelledby={id} className="flex flex-col">
-      {/* Tinggi kepala grup tetap (h-5) di mode terbuka maupun rail agar posisi Y semua ikon tidak bergeser */}
-      <div className={cn('flex h-5 items-center select-none', isCollapsed ? 'justify-center' : 'px-2.5')}>
-        <span id={id} className={isCollapsed ? 'sr-only' : 'min-w-0 truncate text-hint font-title text-text-tertiary'}>{title}</span>
-      </div>
-      {/* .nav: baris 36 rapat tanpa celah, sama persis saat terbuka maupun rail */}
-      <div className="flex flex-col">{children}</div>
+    <div role="group" aria-label={title} className={cn('flex flex-col gap-1', separator && 'border-t border-line pt-3')}>
+      <div className="flex flex-col gap-1">{children}</div>
     </div>
   )
 }
@@ -147,14 +140,14 @@ export function SideNavItem({ href, label, icon, isSelected, endContent, railBad
       aria-label={rest['aria-label']}
       aria-current={isSelected ? 'page' : undefined}
       className={cn(
-        'relative box-border flex h-9 w-full items-center rounded-inset text-body no-underline transition-colors duration-fast ease-out hover:bg-nav-ind coarse:h-11',
-        'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
-        !isCollapsed && 'pr-2.5',
-        isSelected ? 'bg-nav-ind font-title text-fg' : 'text-muted hover:text-fg',
+        'relative box-border flex h-9 w-full items-center rounded-inset text-body no-underline transition-colors duration-fast ease-out hover:bg-surface-hover active:bg-surface-active coarse:h-11',
+        'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive',
+        !isCollapsed && 'pr-3',
+        isSelected ? 'bg-surface-active font-emphasis text-fg' : 'text-fg-muted hover:text-fg',
       )}
     >
       {/* Slot ikon lebar tetap 40 px (x 8..48, pusat 28 px = pusat logo & rail 56 px) agar posisi ikon diam saat ciut/lebar */}
-      <span className={cn('relative flex w-10 shrink-0 items-center justify-center', isSelected ? 'text-fg' : 'text-text-tertiary')}>{icon}</span>
+      <span className={cn('relative flex w-10 shrink-0 items-center justify-center', isSelected ? 'text-fg' : 'text-fg-subtle')}>{icon}</span>
       <span className={isCollapsed ? 'sr-only' : 'min-w-0 flex-1 truncate'}>{label}</span>
       {!isCollapsed && endContent && <span className="flex shrink-0 items-center">{endContent}</span>}
       {isCollapsed && railBadge}

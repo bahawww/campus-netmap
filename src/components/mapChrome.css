@@ -8,12 +8,12 @@
 }
 
 /* Toolbar: opsi alat satu baris di samping dok bila wadah >= 700 px, selain itu turun satu baris penuh dengan garis atas */
-.nm-tb-opt { border-color: var(--color-border); }
+.nm-tb-opt { border-color: var(--color-line); }
 @media (width < 700px) { .nm-tb-opt { flex-basis: 100%; overflow-x: auto; } }
 @container (width < 699px) {
-  .nm-tb-opt { flex-basis: 100%; padding-top: 0.5rem; border-top: 1px solid var(--color-border); }
+  .nm-tb-opt { flex-basis: 100%; padding-top: 0.5rem; border-top: 1px solid var(--color-line); }
   .nm-tb-bottom { justify-content: center; }
 }
 @container (width >= 700px) {
-  .nm-tb-opt { padding-left: 0.5rem; margin-left: 0.25rem; border-left: 1px solid var(--color-border); }
+  .nm-tb-opt { padding-left: 0.5rem; margin-left: 0.25rem; border-left: 1px solid var(--color-line); }
 }

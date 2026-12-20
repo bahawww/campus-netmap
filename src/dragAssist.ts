@@ -117,5 +117,5 @@ export function spaceSnap(b: Box | Pt, exclude: string[], zoom: number, align: G
 // Label Δ untuk chip Hud: perpindahan total sejak awal seret (derajat → meter)
 export const deltaLabel = (dx: number, dy: number, lat: number) => {
   const m = mPerDeg(lat)
-  return `Δ ${unit(dx * m.x, 'm', 2)} · ${unit(dy * m.y, 'm', 2)}`
+  return `Δ ${unit(dx * m.x, 'm', 2)}, ${unit(dy * m.y, 'm', 2)}`
 }

@@ -37,19 +37,19 @@ import { Button, DropdownMenu, EmptyState, IconButton, Popover, SegmentedControl
 // Sama dengan phone: untuk JS: di sini alat peta pindah dari header ke tumpukan kontrol peta
 const PHONE_CTL_MQ = '(width < 700px)'
 // Tombol bulat alat peta. Float: kapsul melayang bermaterial (kartu 18 px, bukan pil: urutan lama mf.float menimpa pil); polos: pil di header
-const MENU_BTN = 'relative inline-flex shrink-0 cursor-pointer items-center justify-center transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50'
-const CTL_FLOAT = 'nm-material nm-float-hover rounded-card border border-hairline shadow-2'
+const MENU_BTN = 'relative inline-flex shrink-0 cursor-pointer items-center justify-center transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-interactive disabled:cursor-not-allowed disabled:opacity-50'
+const CTL_FLOAT = 'nm-material nm-float-hover rounded-card border border-line shadow-popover'
 const menuCls = (kind: 'phone' | 'float' | 'plain', on: boolean) => cn(
   MENU_BTN,
-  kind === 'phone' && cn(CTL_FLOAT, 'h-11 w-11', on ? 'text-accent' : 'text-fg'),
-  kind === 'float' && cn(CTL_FLOAT, 'h-10 w-10 coarse:nm-hit', on ? 'text-accent' : 'text-fg'),
-  kind === 'plain' && cn('h-8 w-8 rounded-pill border-0 coarse:nm-hit', on ? 'bg-surface-accent text-accent' : 'bg-transparent text-fg hover:bg-surface-2'),
+  kind === 'phone' && cn(CTL_FLOAT, 'h-11 w-11', on ? 'text-interactive' : 'text-fg'),
+  kind === 'float' && cn(CTL_FLOAT, 'h-10 w-10 coarse:nm-hit', on ? 'text-interactive' : 'text-fg'),
+  kind === 'plain' && cn('h-8 w-8 rounded-pill border-0 coarse:nm-hit', on ? 'bg-surface-selected text-interactive' : 'bg-transparent text-fg hover:bg-surface-subtle'),
 )
 // Item menu aksi peta
-const ITEM = 'flex min-h-9 coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-ctl px-3 py-2 text-left text-body transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
-const itemCls = (on: 'accent' | 'warn' | false, topo?: boolean) => cn(ITEM, topo && 'sm:hidden', on === 'accent' && 'bg-surface-accent font-title text-accent', on === 'warn' && 'bg-surface-warning font-title text-warning', !on && 'text-fg hover:bg-surface')
+const ITEM = 'flex min-h-9 coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-control px-3 py-2 text-left text-body transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
+const itemCls = (on: 'accent' | 'warn' | false, topo?: boolean) => cn(ITEM, topo && 'sm:hidden', on === 'accent' && 'bg-surface-selected font-emphasis text-interactive', on === 'warn' && 'bg-status-warn-surface font-emphasis text-status-warn', !on && 'text-fg hover:bg-surface')
 // Status hanya lewat titik dan angka merah; latar netral (design-rules §4). py 2 px: koreksi optik di luar kisi
-const BADGE = 'inline-flex items-center gap-2 rounded-pill bg-fill-tertiary px-3 font-title text-error tabular-nums'
+const BADGE = 'inline-flex items-center gap-2 rounded-pill bg-surface-hover px-3 font-emphasis text-status-danger tabular-nums'
 const BADGE_PAD = { paddingBlock: 2 }
 
 // Chunk topologi (React Flow) dimuat lebih awal: saat idle setelah data siap, dan saat kursor/jari menyentuh tab, jadi klik tidak menunggu unduhan
@@ -333,7 +333,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
           aria-label="Aksi peta lainnya"
           onKeyDown={onMenuKey}
           style={{ top: at.top, right: at.right }}
-          className="enter bg-surface border border-hairline shadow-2 text-fg fixed z-60 flex w-52 flex-col gap-1 rounded-tile p-1"
+          className="enter bg-surface border border-line shadow-popover text-fg fixed z-60 flex w-52 flex-col gap-1 rounded-panel p-1"
         >
           {!phone && <button
             type="button"
@@ -344,7 +344,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
           >
             <Network aria-hidden="true" className="w-4 h-4 shrink-0" />
             <span className="flex-1">Tampilan Topologi</span>
-            {viewParam === 'topologi' && <span className="text-micro">Aktif</span>}
+            {viewParam === 'topologi' && <span className="text-caption">Aktif</span>}
           </button>}
           {viewParam !== 'topologi' && <button
             type="button"
@@ -355,7 +355,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
           >
             <History aria-hidden="true" className="w-4 h-4 shrink-0" />
             <span className="flex-1">Putar ulang</span>
-            {replayOn && <span className="text-micro">Aktif</span>}
+            {replayOn && <span className="text-caption">Aktif</span>}
           </button>}
           <button
             type="button"
@@ -366,7 +366,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
           >
             <FlaskConical aria-hidden="true" className="w-4 h-4 shrink-0" />
             <span className="flex-1">Simulasi</span>
-            {sim && <span className="text-micro">Aktif</span>}
+            {sim && <span className="text-caption">Aktif</span>}
           </button>
         </div>,
         document.body,
@@ -387,11 +387,11 @@ function SimPanel({ data }: { data: Data }) {
     return new Set([...simDevices, ...imp.affected].map((id) => b.get(id))).size
   }, [imp, simDevices, data.devices])
   return (
-    <div role="status" className={cn('nm-material', 'enter text-caption border rounded-card shadow-2 pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-fg')}>
-      <span aria-hidden="true" className="w-2 h-2 shrink-0 rounded-pill bg-warning" />
-      <span className="font-title">Mode simulasi</span>
+    <div role="status" className={cn('nm-material', 'enter text-caption border rounded-card shadow-popover pointer-events-auto flex max-w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-fg')}>
+      <span aria-hidden="true" className="w-2 h-2 shrink-0 rounded-pill bg-status-warn" />
+      <span className="font-emphasis">Mode simulasi</span>
       {imp ? (
-        <span className="tabular-nums">{simDevices.length} mati, {simLinks.length} kabel putus, <span className="font-title">{imp.affected.length}</span> perangkat terdampak, {buildings} gedung, {imp.lostLinks.length} kabel hilang</span>
+        <span className="tabular-nums">{simDevices.length} mati, {simLinks.length} kabel putus, <span className="font-emphasis">{imp.affected.length}</span> perangkat terdampak, {buildings} gedung, {imp.lostLinks.length} kabel hilang</span>
       ) : <span>Klik perangkat atau kabel untuk menganggapnya mati. Bukan insiden nyata.</span>}
       <span className="ml-auto flex gap-2">
         <Button label="Reset" size="sm" variant="secondary" isDisabled={!imp} onClick={resetSim} />
@@ -402,28 +402,28 @@ function SimPanel({ data }: { data: Data }) {
 }
 
 // Pil di atas peta (mode lihat; saat mengedit diganti bilah atas editor): kapsul 32 px permukaan padat + garis rambut, tanpa bayangan
-const MAP_PILL = 'flex h-8 max-w-full items-center gap-2 rounded-pill border border-hairline bg-surface px-3 text-caption text-fg'
+const MAP_PILL = 'flex h-8 max-w-full items-center gap-2 rounded-pill border border-line bg-surface px-3 text-caption text-fg'
 
 // Breadcrumb lokasi: gedung > lantai aktif. Hanya label, tidak bisa diklik (gedung dipilih dari panel).
 function LocationPill({ name, floor }: { name: string; floor?: string }) {
   return (
     <nav aria-label="Lokasi peta" className={cn(MAP_PILL, 'pointer-events-none min-w-0')}>
-      <Building2 aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
-      <span className={cn('truncate', !floor && 'font-title')}>{name}</span>
-      {floor && <ChevronRight aria-hidden="true" className="size-3 shrink-0 text-text-tertiary" />}
-      {floor && <span aria-current="location" className="truncate font-title">{floor}</span>}
+      <Building2 aria-hidden="true" className="size-4 shrink-0 text-fg-subtle" />
+      <span className={cn('truncate', !floor && 'font-emphasis')}>{name}</span>
+      {floor && <ChevronRight aria-hidden="true" className="size-3 shrink-0 text-fg-subtle" />}
+      {floor && <span aria-current="location" className="truncate font-emphasis">{floor}</span>}
     </nav>
   )
 }
 
 // Teks ringkas "N perangkat · N mati · N peringatan" (bagian nol tidak ditulis). Status dari data langsung, bukan teks tetap.
 const summaryText = (total: number, down: number, warn: number) =>
-  [`${total} perangkat`, down > 0 && `${down} mati`, warn > 0 && `${warn} peringatan`].filter(Boolean).join(' · ')
+  [`${total} perangkat`, down > 0 && `${down} mati`, warn > 0 && `${warn} peringatan`].filter(Boolean).join(', ')
 
 // Ringkasan isi yang terlihat (lantai aktif atau kampus): satu teks abu dalam pil
 function SummaryPill({ total, down, warn }: { total: number; down: number; warn: number }) {
   return (
-    <div role="status" className={cn(MAP_PILL, 'pointer-events-none shrink-0 text-muted tabular-nums')}>
+    <div role="status" className={cn(MAP_PILL, 'pointer-events-none shrink-0 text-fg-muted tabular-nums')}>
       <span>{summaryText(total, down, warn)}</span>
     </div>
   )
@@ -435,29 +435,29 @@ function PhoneChips({ data, total, down, warn, onStatus }: { data: Data; total: 
   const buildingId = useMapStore((s) => s.buildingId), level = useMapStore((s) => s.level)
   const b = buildingId ? data.buildings.find((x) => x.id === buildingId) : undefined
   const floor = b?.floors.find((f) => f.level === level)
-  const here = b ? `${b.name.trim()}${floor ? ` · ${floor.name.trim()}` : ''}` : 'Semua gedung'
+  const here = b ? `${b.name.trim()}${floor ? `, ${floor.name.trim()}` : ''}` : 'Semua gedung'
   const pick = (bid: string, lv?: number) => { const ms = useMapStore.getState(); if (ms.buildingId !== bid) ms.setBuilding(bid); if (lv !== undefined) useMapStore.getState().setLevel(lv) }
   const items: MenuItem[] = [
     { id: 'all', label: 'Semua gedung', icon: <MapIcon aria-hidden="true" className="size-4 shrink-0" />, isSelected: !buildingId, onClick: () => pick('') },
     ...data.buildings.flatMap((x): MenuItem[] => [
       { type: 'label', label: x.name.trim() },
-      ...[...x.floors].sort((p, q) => p.level - q.level).map((f): MenuItem => ({ id: `${x.id}:${f.level}`, label: `${x.name.trim()} · ${f.name.trim()}`, isSelected: x.id === buildingId && f.level === level, onClick: () => pick(x.id, f.level) })),
+      ...[...x.floors].sort((p, q) => p.level - q.level).map((f): MenuItem => ({ id: `${x.id}:${f.level}`, label: `${x.name.trim()}, ${f.name.trim()}`, isSelected: x.id === buildingId && f.level === level, onClick: () => pick(x.id, f.level) })),
     ]),
   ]
   const tone = down > 0 ? 'down' : warn > 0 ? 'warn' : null
   return (
     <div role="group" aria-label="Lokasi dan lapisan peta" className="pointer-events-none absolute inset-x-4 top-3 z-6 flex min-w-0 items-center gap-2">
       <span className="pointer-events-auto inline-flex min-w-0">
-        <DropdownMenu hasChevron button={{ size: 'md', variant: 'secondary', label: `Gedung dan lantai: ${here}`, icon: <Building2 aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />, children: <span className="block truncate">{here}</span> }} items={items} />
+        <DropdownMenu hasChevron button={{ size: 'md', variant: 'secondary', label: `Gedung dan lantai: ${here}`, icon: <Building2 aria-hidden="true" className="size-4 shrink-0 text-fg-subtle" />, children: <span className="block truncate">{here}</span> }} items={items} />
       </span>
       <span className="pointer-events-auto inline-flex shrink-0">
         <Button
           label={tone === 'down' ? `${down} mati` : tone === 'warn' ? `${warn} peringatan` : `${total} perangkat`}
           variant="secondary"
           size="md"
-          className="text-muted tabular-nums"
+          className="text-fg-muted tabular-nums"
           tooltip="Buka panel"
-          icon={tone ? <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', tone === 'down' ? 'bg-error-dot' : 'bg-warning-dot')} /> : undefined}
+          icon={tone ? <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', tone === 'down' ? 'bg-status-danger-dot' : 'bg-status-warn-dot')} /> : undefined}
           onClick={onStatus}
         />
       </span>
@@ -721,7 +721,7 @@ function TwinBody() {
           className="m-auto w-full max-w-112 p-4"
           skeleton={
             <>
-              <div className="w-80 border-r border-border bg-bg phone:hidden"><PanelSkeleton /></div>
+              <div className="w-80 border-r border-line bg-canvas phone:hidden"><PanelSkeleton /></div>
               <div className="flex-1 bg-surface" />
             </>
           }
@@ -781,9 +781,9 @@ function TwinBody() {
   const activeBuilding = buildingId ? data.buildings.find((b) => b.id === buildingId) : undefined
   const activeFloor = activeBuilding?.floors.find((f) => f.level === level)
   const peekLabel = editing
-    ? `Editor peta · ${activeBuilding?.name ?? data.buildings[0].name}`
+    ? `Editor peta, ${activeBuilding?.name ?? data.buildings[0].name}`
     : activeBuilding
-      ? `${activeBuilding.name}${activeFloor ? ` · ${activeFloor.name.trim()}` : ''}`
+      ? `${activeBuilding.name}${activeFloor ? `, ${activeFloor.name.trim()}` : ''}`
       : 'Semua gedung'
 
   // Desktop: panel 288 px menempel di kiri peta (garis rambut kanan, permukaan padat). Ponsel: bottom sheet di bawah peta.
@@ -792,7 +792,7 @@ function TwinBody() {
       <div
         className={cn(
           'z-6 flex flex-none flex-col',
-          mobile ? cn('relative w-full max-w-full min-w-0 overflow-hidden border-t border-hairline bg-surface', side.sheet !== 'peek' && 'pb-5') : 'relative h-full border-r border-hairline bg-bg text-fg',
+          mobile ? cn('relative w-full max-w-full min-w-0 overflow-hidden border-t border-line bg-surface', side.sheet !== 'peek' && 'pb-5') : 'relative h-full border-r border-line bg-canvas text-fg',
           side.hidden && 'wide:hidden',
         )}
         style={{
@@ -805,11 +805,11 @@ function TwinBody() {
           className={cn('hidden phone:flex touch-none select-none flex-col bg-surface px-4', side.sheet === 'peek' ? 'min-h-14 justify-center gap-1 py-2' : 'rule-b relative h-11 items-center justify-center')}
           onPointerDown={side.startSheetDrag}
         >
-          <span aria-hidden="true" className="mx-auto h-1 w-9 rounded-full bg-border-emphasized phone:mt-2" />
+          <span aria-hidden="true" className="mx-auto h-1 w-9 rounded-full bg-line-strong phone:mt-2" />
           {side.sheet === 'peek' && (
             <div className="text-caption flex w-full items-center gap-2">
-              <span className="font-title min-w-0 flex-1 text-fg wrap-break-word">{peekLabel}</span>
-              {downCount > 0 && <span className={cn(BADGE, 'text-caption shrink-0')} style={BADGE_PAD}><span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-error" />{downCount} mati</span>}
+              <span className="font-emphasis min-w-0 flex-1 text-fg wrap-break-word">{peekLabel}</span>
+              {downCount > 0 && <span className={cn(BADGE, 'text-caption shrink-0')} style={BADGE_PAD}><span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-status-danger" />{downCount} mati</span>}
               {!editing && canEdit(role) && (
                 <IconButton label="Edit peta" variant="secondary" size="md" icon={<PencilRuler aria-hidden="true" className="w-4 h-4 shrink-0" />} onPointerDown={(e) => e.stopPropagation()} onPointerEnter={() => void loadEditor()} onClick={enterEdit} />
               )}
@@ -819,7 +819,7 @@ function TwinBody() {
           {side.sheet !== 'peek' && (
             <button
               type="button"
-              className="absolute right-1 top-0 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill border-0 bg-transparent text-muted hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent"
+              className="absolute right-1 top-0 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill border-0 bg-transparent text-fg-muted hover:bg-surface focus-visible:outline-2 focus-visible:outline-interactive"
               aria-label="Ubah tinggi panel"
               onClick={cycleSheetFocus}
             >
@@ -840,7 +840,7 @@ function TwinBody() {
           aria-valuemin={SIDE_MIN}
           aria-valuemax={sideMax()}
           tabIndex={0}
-          className="absolute top-0 bottom-0 -right-1 z-5 w-2 cursor-col-resize touch-none transition-colors duration-fast ease-out hover:bg-accent/30 focus-visible:bg-accent/40 focus-visible:outline-2 focus-visible:outline-accent active:bg-accent/40 phone:hidden"
+          className="absolute top-0 bottom-0 -right-1 z-5 w-2 cursor-col-resize touch-none transition-colors duration-fast ease-out hover:bg-interactive/30 focus-visible:bg-interactive/40 focus-visible:outline-2 focus-visible:outline-interactive active:bg-interactive/40 phone:hidden"
           title="Seret atau tekan panah kiri/kanan: ubah lebar. Klik dua kali: lebar awal"
           onPointerDown={side.startDrag}
           onDoubleClick={side.reset}
@@ -882,7 +882,7 @@ function TwinBody() {
       )}
       {topo && (
         <div className="absolute top-0 bottom-0 right-0 z-5" style={{ left: padLeft }}>
-          <Suspense fallback={<div className="absolute inset-0 bg-bg p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
+          <Suspense fallback={<div className="absolute inset-0 bg-canvas p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
             <Topology data={data} panelWidth={side.width} panelHidden={side.hidden} onClosePanel={() => { side.setHidden(true); refocus(TWIN_FOCUS.panelOpen) }} onOpenPanel={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} />
           </Suspense>
         </div>
@@ -896,16 +896,16 @@ function TwinBody() {
           style={{ left: padLeft, right: edDesk ? padRight : 0 }}
         >
           {showFollow && (
-            <div className="enter text-body pointer-events-auto flex max-w-full flex-wrap items-center gap-3 rounded-card bg-ink px-4 py-2 text-on-ink shadow-float">
+            <div className="enter text-body pointer-events-auto flex max-w-full flex-wrap items-center gap-3 rounded-card bg-action px-4 py-2 text-on-action shadow-popover">
               <Eye aria-hidden="true" className="w-4 h-4 shrink-0" />
               <span className="truncate inline-flex min-w-0 items-center gap-2">
                 <span>Menonton</span>
                 <span aria-hidden="true" className="w-2 h-2 shrink-0 rounded-pill" style={{ background: followed.user.color }} />
-                <span className="truncate font-title">{followed.user.name}</span>
+                <span className="truncate font-emphasis">{followed.user.name}</span>
               </span>
               <button
                 type="button"
-                className="inline-flex min-h-7 coarse:min-h-11 cursor-pointer items-center rounded-pill border border-on-ink/35 px-3 text-caption font-title text-on-ink transition-colors duration-fast ease-out hover:bg-on-ink/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="inline-flex min-h-7 coarse:min-h-11 cursor-pointer items-center rounded-pill border border-on-action/35 px-3 text-caption font-emphasis text-on-action transition-colors duration-fast ease-out hover:bg-on-action/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive"
                 style={BADGE_PAD}
                 onClick={() => follow(null)}
               >
@@ -931,14 +931,14 @@ function TwinBody() {
         <>
           {/* Kiri atas peta: tombol Panel (bila tersembunyi), breadcrumb lokasi, dan ringkasan; satu baris, tidak saling menimpa */}
           <div className="pointer-events-none absolute top-4 left-4 z-6 flex min-w-0 items-center gap-2" style={{ right: inspVisible ? padRight : 16 }}>
-            {side.hidden && <span data-twin="panel-open" className={cn('nm-map-tools', 'relative inline-flex pointer-events-auto')}><Button label="Panel" variant="secondary" size="sm" className="h-8 rounded-pill border border-hairline bg-surface" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} /></span>}
+            {side.hidden && <span data-twin="panel-open" className={cn('nm-map-tools', 'relative inline-flex pointer-events-auto')}><Button label="Panel" variant="secondary" size="sm" className="h-8 rounded-pill border border-line bg-surface" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} /></span>}
             <LocationPill name={activeBuilding?.name ?? 'Semua gedung'} floor={activeFloor?.name.trim()} />
             <SummaryPill total={inView.total} down={inView.down} warn={inView.warn} />
           </div>
           {/* Kartu detail perangkat melayang 336 px di kanan atas peta; bawah menyisakan kontrol kamera */}
           <div className={cn('pointer-events-none absolute top-4 right-4 bottom-36 z-6 w-84 flex-col', !inspHidden && 'flex', inspHidden && 'hidden')}>
             {viewInspector && selectedDevice && (
-              <section aria-label="Detail perangkat" className="pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden rounded-card border border-hairline bg-surface text-fg shadow-2">
+              <section aria-label="Detail perangkat" className="pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden rounded-card border border-line bg-surface text-fg shadow-popover">
                 <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
                   <DeviceDetail device={selectedDevice} data={data} onBack={() => { const id = useMapStore.getState().selectedId; useMapStore.getState().select(null); if (id) refocus(TWIN_FOCUS.row(id), TWIN_FOCUS.search) }} onEdit={enterEditDevice} onPreloadEditor={() => void loadEditor()} />
                 </div>

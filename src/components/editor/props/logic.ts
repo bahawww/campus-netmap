@@ -2,7 +2,7 @@ import { MAP } from '../../../mapPalette'
 import { bbox, mPerDeg, translate, type Pt } from '../../../geo'
 
 // Baris ringkasan di bawah nama: bagian kosong dibuang
-export const joinMeta = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' · ')
+export const joinMeta = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(', ')
 
 // Posisi ruangan dalam meter dari pojok barat-daya denah gedung (sumbu Y ke utara)
 export function posM(ring: Pt[], origin: Pt[]): { x: number; y: number } {
@@ -32,4 +32,4 @@ export const swatchValue = (hex: string, def: string) => (hex.toLowerCase() === 
 // Tumpukan lipatan (Fold) di Properti: satu garis bawah untuk sekelompok bagian
 
 // Baris bergaris bawah panel properti: className={STACK}
-export const STACK = 'border-b border-border px-4 py-1'
+export const STACK = 'border-b border-line px-4 py-1'

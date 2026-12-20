@@ -34,17 +34,17 @@ describe('Button', () => {
     expect(cls()).toEqual(expect.arrayContaining([psIcon, pe]))
   })
   it.each([
-    ['primary', ['bg-ink', 'text-on-ink', 'hover:not-aria-disabled:bg-cta-hover', 'active:not-aria-disabled:bg-ink/75']],
-    ['secondary', ['border-border-emphasized', 'bg-surface', 'text-fg']],
+    ['primary', ['bg-action', 'text-on-action', 'hover:not-aria-disabled:bg-action-hover', 'active:not-aria-disabled:bg-action/75']],
+    ['secondary', ['border-line-strong', 'bg-surface', 'text-fg']],
     ['ghost', ['bg-transparent', 'text-fg']],
-    ['destructive', ['bg-error', 'text-on-error', 'focus-visible:ring-error']],
+    ['destructive', ['bg-status-danger', 'text-on-danger', 'focus-visible:ring-status-danger']],
   ] as const)('variant %s', (variant, classes) => {
     render(<Button label="x" variant={variant} size="sm" />)
     expect(screen.getByRole('button').className.split(' ')).toEqual(expect.arrayContaining([...classes]))
   })
   it('fokus papan ketik: cincin aksen 2 dengan jarak 2', () => {
     render(<Button label="x" variant="primary" size="md" />)
-    expect(screen.getByRole('button').className.split(' ')).toEqual(expect.arrayContaining(['focus-visible:ring-2', 'focus-visible:ring-accent', 'focus-visible:ring-offset-2', 'focus-visible:ring-offset-bg']))
+    expect(screen.getByRole('button').className.split(' ')).toEqual(expect.arrayContaining(['focus-visible:ring-2', 'focus-visible:ring-interactive', 'focus-visible:ring-offset-2', 'focus-visible:ring-offset-canvas']))
   })
   it('memuat dengan ikon: pemuat menggantikan ikon, label tetap terlihat', () => {
     render(<Button label="Masuk" variant="primary" size="lg" icon={icon} isLoading />)
@@ -106,7 +106,7 @@ describe('Button keadaan', () => {
     b.focus()
     expect(document.activeElement).toBe(b)
     rerender(<Button label="Simpan" variant="primary" size="md" isDisabled />)
-    expect(b.className.split(' ')).toEqual(expect.arrayContaining(['disabled:bg-background-muted', 'disabled:text-disabled']))
+    expect(b.className.split(' ')).toEqual(expect.arrayContaining(['disabled:bg-surface-subtle', 'disabled:text-fg-disabled']))
     expect((b as HTMLButtonElement).disabled).toBe(true)
   })
   it('isIconOnly: label jadi aria-label', () => {
@@ -117,7 +117,7 @@ describe('Button keadaan', () => {
     render(<Button label="Buka" variant="secondary" size="sm" href="/x" isDisabled />)
     const a = screen.getByText('Buka').closest('a')!
     expect(a.getAttribute('tabindex')).toBe('-1')
-    expect(a.className).toContain('aria-disabled:bg-background-muted')
+    expect(a.className).toContain('aria-disabled:bg-surface-subtle')
   })
 })
 
@@ -126,7 +126,7 @@ describe('IconButton', () => {
     render(<IconButton label="Layar penuh" variant="ghost" size="sm" icon={icon} />)
     const b = screen.getByRole('button', { name: 'Layar penuh' })
     expect(b.textContent).toBe('')
-    expect(b.className.split(' ')).toEqual(expect.arrayContaining(['w-8', 'h-8', 'text-muted']))
+    expect(b.className.split(' ')).toEqual(expect.arrayContaining(['w-8', 'h-8', 'text-fg-muted']))
   })
   it.each([
     ['sm', 'w-8', 'h-8', 'size-4'],
@@ -135,14 +135,14 @@ describe('IconButton', () => {
   ] as const)('kotak %s, ikon 16/20', (size, w, h, box) => {
     render(<IconButton label="Tema" variant="secondary" size={size} icon={icon} />)
     const b = screen.getByRole('button', { name: 'Tema' })
-    expect(b.className.split(' ')).toEqual(expect.arrayContaining([w, h, 'border-border-emphasized']))
+    expect(b.className.split(' ')).toEqual(expect.arrayContaining([w, h, 'border-line-strong']))
     expect(screen.getByTestId('ic').parentElement!.className).toContain(box)
   })
   it('penanda titik 8 dan angka (99+), tidak dibacakan', () => {
     const { rerender } = render(<IconButton label="Notifikasi" variant="ghost" size="md" icon={icon} indicator={{ type: 'dot' }} />)
     const b = screen.getByRole('button', { name: 'Notifikasi' })
     const dot = b.querySelector('span[aria-hidden="true"].absolute')!
-    expect(dot.className.split(' ')).toEqual(expect.arrayContaining(['size-2', 'bg-error-dot', 'ring-2', 'ring-bg']))
+    expect(dot.className.split(' ')).toEqual(expect.arrayContaining(['size-2', 'bg-status-danger-dot', 'ring-2', 'ring-canvas']))
     rerender(<IconButton label="Notifikasi, 120 belum dibaca" variant="ghost" size="md" icon={icon} indicator={{ type: 'count', value: 120 }} />)
     const n = screen.getByRole('button', { name: 'Notifikasi, 120 belum dibaca' }).querySelector('span[aria-hidden="true"].absolute')!
     expect(n.textContent).toBe('99+')
@@ -169,7 +169,7 @@ describe('ToggleButton', () => {
     expect(on).toHaveBeenCalledWith(true)
     rerender(<ToggleButton label="Label kabel" size="sm" isPressed onPressedChange={on} />)
     expect(b.getAttribute('aria-pressed')).toBe('true')
-    expect(b.className).toContain('aria-pressed:bg-nav-ind')
+    expect(b.className).toContain('aria-pressed:bg-surface-active')
     fireEvent.click(b)
     expect(on).toHaveBeenLastCalledWith(false)
   })
@@ -211,8 +211,8 @@ describe('SegmentedControl', () => {
   it('grup berlabel, satu pilihan, ukuran', () => {
     render(seg('10', () => {}))
     const g = screen.getByRole('radiogroup', { name: 'Kecepatan' })
-    expect(g.className.split(' ')).toEqual(expect.arrayContaining(['h-8', 'coarse:h-11', 'p-1', 'bg-background-muted']))
-    expect(screen.getByRole('radio', { name: '10x' }).className.split(' ')).toEqual(expect.arrayContaining(['h-6', 'aria-checked:bg-ink', 'aria-checked:text-on-ink']))
+    expect(g.className.split(' ')).toEqual(expect.arrayContaining(['h-8', 'coarse:h-11', 'p-1', 'bg-surface-subtle']))
+    expect(screen.getByRole('radio', { name: '10x' }).className.split(' ')).toEqual(expect.arrayContaining(['h-6', 'aria-checked:bg-action', 'aria-checked:text-on-action']))
     expect(screen.getByRole('radio', { name: '10x' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('radio', { name: '1x' }).getAttribute('aria-checked')).toBe('false')
   })
@@ -289,16 +289,16 @@ describe('Switch, Checkbox, Radio (token B)', () => {
     ['md', ['h-5', 'w-8'], 'size-4'],
   ] as const)('switch %s: jalur dan kenop', (size, trk, knob) => {
     const { container, rerender } = render(<Switch label="Label" size={size} value={false} onChange={() => {}} />)
-    expect(track(container).className.split(' ')).toEqual(expect.arrayContaining([...trk, 'bg-border-emphasized']))
-    expect((track(container).firstElementChild as HTMLElement).className.split(' ')).toEqual(expect.arrayContaining([knob, 'bg-knob']))
+    expect(track(container).className.split(' ')).toEqual(expect.arrayContaining([...trk, 'bg-line-strong']))
+    expect((track(container).firstElementChild as HTMLElement).className.split(' ')).toEqual(expect.arrayContaining([knob, 'bg-control-knob']))
     rerender(<Switch label="Label" size={size} value onChange={() => {}} />)
-    expect(track(container).className).toContain('bg-ink')
-    expect((track(container).firstElementChild as HTMLElement).className.split(' ')).toEqual(expect.arrayContaining(['translate-x-3', 'bg-on-ink']))
+    expect(track(container).className).toContain('bg-action')
+    expect((track(container).firstElementChild as HTMLElement).className.split(' ')).toEqual(expect.arrayContaining(['translate-x-3', 'bg-on-action']))
   })
   it('checkbox 16 radius 4, tercentang tinta; nonaktif pudar 40', () => {
     const { container, rerender } = render(<CheckboxInput label="Ingat" size="md" value onChange={() => {}} />)
     const box = container.querySelector('span[aria-hidden="true"]') as HTMLElement
-    expect(box.className.split(' ')).toEqual(expect.arrayContaining(['size-4', 'rounded-check', 'bg-ink', 'border-ink']))
+    expect(box.className.split(' ')).toEqual(expect.arrayContaining(['size-4', 'rounded-badge', 'bg-action', 'border-action']))
     rerender(<CheckboxInput label="Ingat" size="md" value onChange={() => {}} isDisabled />)
     expect((container.firstElementChild as HTMLElement).className).toContain('opacity-40')
   })
@@ -306,7 +306,7 @@ describe('Switch, Checkbox, Radio (token B)', () => {
     const on = jest.fn()
     const { container } = render(<RadioList label="Peran" value="a" onChange={on}><RadioListItem value="a" label="Viewer" /><RadioListItem value="b" label="Editor" /></RadioList>)
     const circle = container.querySelector('span[aria-hidden="true"]') as HTMLElement
-    expect(circle.className.split(' ')).toEqual(expect.arrayContaining(['size-4', 'rounded-full', 'bg-ink']))
+    expect(circle.className.split(' ')).toEqual(expect.arrayContaining(['size-4', 'rounded-full', 'bg-action']))
     expect((circle.firstElementChild as HTMLElement).className).toContain('size-1.5')
     fireEvent.click(screen.getByText('Editor'))
     expect(on).toHaveBeenCalledWith('b')
@@ -400,15 +400,15 @@ describe('FilterChip (token B forms.html §13)', () => {
   it.each([['sm', 'h-7'], ['md', 'h-8']] as const)('kapsul %s %s, layar sentuh 44', (size, h) => {
     render(<FilterChip label="Mati" size={size} isSelected={false} onChange={() => {}} count={2} />)
     const b = screen.getByRole('button', { name: /Mati/ })
-    expect(b.className.split(' ')).toEqual(expect.arrayContaining([h, 'coarse:h-11', 'rounded-pill', 'border-border-emphasized', 'bg-surface']))
+    expect(b.className.split(' ')).toEqual(expect.arrayContaining([h, 'coarse:h-11', 'rounded-pill', 'border-line-strong', 'bg-surface']))
     expect(b.getAttribute('aria-pressed')).toBe('false')
-    expect(screen.getByText('2').className).toContain('text-text-tertiary')
+    expect(screen.getByText('2').className).toContain('text-fg-subtle')
   })
   it('terpilih: tint aksen + centang menggantikan ikon; klik membalik', () => {
     const on = jest.fn()
     render(<FilterChip label="Semua" size="md" isSelected onChange={on} count={64} icon={<svg data-testid="lead" />} />)
     const b = screen.getByRole('button', { name: /Semua/ })
-    expect(b.className.split(' ')).toEqual(expect.arrayContaining(['bg-surface-accent', 'text-accent', 'border-accent/40']))
+    expect(b.className.split(' ')).toEqual(expect.arrayContaining(['bg-surface-selected', 'text-interactive', 'border-interactive/40']))
     expect(screen.queryByTestId('lead')).toBeNull()
     expect(b.querySelector('svg')).toBeTruthy()
     fireEvent.click(b)
@@ -431,16 +431,16 @@ describe('StatusLabel', () => {
   it('titik 8 + label 13 medium berwarna; meta sekunder; pil 24 bertint', () => {
     const { container } = render(<StatusLabel variant="error" label="Mati" meta="sejak 14.52" isPill hasHalo />)
     const root = container.firstElementChild as HTMLElement
-    expect(root.className.split(' ')).toEqual(expect.arrayContaining(['text-caption', 'font-title', 'text-error', 'h-6', 'bg-surface-error']))
+    expect(root.className.split(' ')).toEqual(expect.arrayContaining(['text-caption', 'font-emphasis', 'text-status-danger', 'h-6', 'bg-status-danger-surface']))
     expect(root.querySelector('span[aria-hidden="true"]')!.className).toContain('ring-3')
-    expect(screen.getByText('sejak 14.52').className).toContain('text-muted')
+    expect(screen.getByText('sejak 14.52').className).toContain('text-fg-muted')
   })
 })
 
 describe('SegmentedControlItem count', () => {
   it('hitungan tersier, di segmen terpilih on-ink 60%', () => {
     render(<SegmentedControl label="Tampilan" size="md" value="a" onChange={() => {}}><SegmentedControlItem value="a" label="Aktif" count={5} /><SegmentedControlItem value="b" label="Riwayat" count={31} /></SegmentedControl>)
-    expect(screen.getByText('31').className.split(' ')).toEqual(expect.arrayContaining(['text-text-tertiary', 'group-aria-checked:text-on-ink/60']))
+    expect(screen.getByText('31').className.split(' ')).toEqual(expect.arrayContaining(['text-fg-subtle', 'group-aria-checked:text-on-action/60']))
   })
 })
 
@@ -448,7 +448,7 @@ describe('Selector variant filter', () => {
   it('garis tegas terang (bukan field-border), hover muted', () => {
     render(<Selector label="Gedung" isLabelHidden size="md" variant="filter" value="a" onChange={() => {}} options={[{ value: 'a', label: 'Semua' }]} />)
     const t = screen.getByRole('combobox')
-    expect(t.className.split(' ')).toEqual(expect.arrayContaining(['border-border-emphasized', 'bg-surface', 'hover:bg-background-muted']))
-    expect(t.className).not.toContain('border-field-border')
+    expect(t.className.split(' ')).toEqual(expect.arrayContaining(['border-line-strong', 'bg-surface', 'hover:bg-surface-subtle']))
+    expect(t.className).not.toContain('border-line-input')
   })
 })

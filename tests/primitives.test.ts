@@ -80,8 +80,8 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
     expect(src).not.toContain('ON_INK_BTN')
   })
 
-  it('token stagger 40ms sama di motionTokens.ts dan tokens.css; enterDelay memasang indeks --i', () => {
-    const css = readFileSync(new URL('../src/formwork/tokens.css', import.meta.url), 'utf8')
+  it('token stagger 40ms sama di motionTokens.ts dan app/globals.css; enterDelay memasang indeks --i', () => {
+    const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8')
     expect(durations.stagger).toBe('40ms')
     expect(css).toContain(`--motion-stagger: ${durations.stagger};`)
     expect(formworkStyles.enterDelay(3)).toEqual({ '--i': 3 })

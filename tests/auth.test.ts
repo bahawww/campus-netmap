@@ -71,7 +71,7 @@ describe('clientIp', () => {
 describe('halaman server (login)', () => {
   it('loginPage L3 "Cermin": kartu tengah, error terkait lewat aria-describedby, responsif & reduced-motion', () => {
     const html = loginPage('Nama pengguna atau kata sandi salah', '/alarm?state=open')
-    expect(html).toContain('sinkron dengan token B di app/globals.css')
+    expect(html).toContain('sinkron dengan token semantik di app/globals.css')
     expect(html).toContain('<main class="login">')
     expect(html).not.toContain('login-art')
     // Dua SVG saja: garis logo besar di belakang kartu (hiasan) dan tanda logo di baris merek
@@ -101,8 +101,8 @@ describe('halaman server (login)', () => {
     expect(html).toContain('form.box input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--ring)}')
     expect(html).not.toMatch(/(^|[}\n])input:focus\{/)
     // Mockup L3: nama app 15/20 jarak 10 dari logo; titik sandi berjarak 2px; Tampilkan 16px dari tepi isian; jarak ke tombol Masuk = jarak antar isian (20)
-    expect(html).toContain('form.box .brand{display:flex;align-items:center;gap:10px}')
-    expect(html).toContain('form.box .brand-name{font-size:15px;line-height:20px;font-weight:500')
+    expect(html).toContain('form.box .brand{display:flex;align-items:center;gap:12px}')
+    expect(html).toContain('form.box .brand-name{font-size:14px;line-height:20px;font-weight:500')
     expect(html).toContain('form.box .pw input[type=password]{letter-spacing:2px}')
     expect(html).toContain('form.box .pw .reveal{position:absolute;top:8px;right:4px;height:32px;padding:0 12px;')
     expect(html).toContain('form.box button[type=submit]{height:48px;padding:0 20px;border:0;border-radius:980px;background:var(--cta);color:var(--oncta)')
@@ -110,7 +110,7 @@ describe('halaman server (login)', () => {
     expect(html).not.toMatch(/font-weight:\s*[6-9]00/)
     expect(html).not.toMatch(/gradient|backdrop-filter/)
     expect(html).toContain('@media(prefers-color-scheme:dark)')
-    expect(html).toContain('@media(max-width:767.98px){main.login{align-items:flex-start;padding:64px 24px 24px}form.box{padding:0;border:0;background:none}form.box h1{margin-top:28px;font-size:28px;line-height:34px}')
+    expect(html).toContain('@media(max-width:767.98px){main.login{align-items:flex-start;padding:64px 24px 24px}form.box{padding:0;border:0;background:none}form.box h1{margin-top:24px}')
     expect(html).toContain('footer.lfoot{flex-direction:column;align-items:center;gap:4px;padding:16px 24px 28px}')
     expect(html).toContain('@media(prefers-reduced-motion:reduce)')
     expect(html).toContain('animation:none!important')
@@ -163,9 +163,9 @@ describe('halaman server (login)', () => {
       return [m[1], m[2]]
     }
     const map: Record<string, string> = {
-      bg: 'color-background-body', fill: 'color-background-muted', nav: 'nav-ind', fg: 'color-text-primary', muted: 'color-text-secondary',
-      ph: 'color-icon-secondary', off: 'color-text-disabled', line: 'color-border', fieldline: 'color-field-border', acc: 'color-accent',
-      ring: 'color-ring', cta: 'color-ink', oncta: 'color-on-ink', logo: 'color-logo', warn: 'color-warning', warnbg: 'color-surface-warning', err: 'color-error',
+      bg: 'color-canvas', fill: 'color-surface-subtle', nav: 'color-surface-hover', fg: 'color-fg', muted: 'color-fg-muted',
+      ph: 'color-fg-subtle', off: 'color-fg-disabled', line: 'color-line', fieldline: 'color-line-input', acc: 'color-interactive',
+      ring: 'color-focus-ring', cta: 'color-action', oncta: 'color-on-action', logo: 'color-brand', warn: 'color-status-warn', warnbg: 'color-status-warn-surface', err: 'color-status-danger',
     }
     const style = /<style>([\s\S]*?)<\/style>/.exec(loginPage(''))?.[1] ?? ''
     const vars = (block: string) => Object.fromEntries([...block.matchAll(/--([a-z]+):([^;}]+)/g)].map((m) => [m[1], m[2]]))
@@ -178,11 +178,11 @@ describe('halaman server (login)', () => {
       expect([k, light[k]]).toEqual([k, l])
       expect([k, dark[k]]).toEqual([k, d])
     }
-    expect(light.cta).toBe('#0A0A0A')
+    expect(light.cta).toBe('#171717')
     expect(dark.cta).toBe('#FAFAFA')
     expect(dark.oncta).toBe('#0A0A0A')
     expect(dark.line).toBe('#262626')
-    expect(style).not.toContain('#4962D1')
+    expect(style).not.toContain('#2B4FD6')
   })
 })
 

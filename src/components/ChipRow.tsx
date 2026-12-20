@@ -22,8 +22,8 @@ export function ChipRow<T extends string>({ label, value, onChange, chips }: {
             aria-label={ch.ariaLabel}
             onClick={() => onChange(ch.value)}
             className={cn(
-              'nm-hit shrink-0 snap-start cursor-pointer whitespace-nowrap rounded-pill border px-3 text-body font-title tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-              ch.value === value ? 'border-accent-fill bg-accent-fill text-on-fill' : 'border-border bg-surface text-fg',
+              'nm-hit shrink-0 snap-start cursor-pointer whitespace-nowrap rounded-pill border px-3 text-body font-emphasis tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive',
+              ch.value === value ? 'border-action bg-action text-on-action' : 'border-line bg-surface text-fg',
             )}
             style={{ height: '2.25rem' }} // 36 px visual; area sentuh 44 px dari nm-hit
           >

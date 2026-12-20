@@ -22,9 +22,9 @@ export function StatusToggle({ label, on, onChange, detail, title, icon, iconOnl
       aria-pressed={on}
       title={title}
       onClick={() => onChange(!on)}
-      className={cn('flex h-8 cursor-pointer items-center gap-2 rounded-pill whitespace-nowrap coarse:h-11', iconOnly && icon ? 'w-8 justify-center coarse:w-11' : 'px-3', 'text-caption font-title transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent', on ? 'bg-nav-ind text-fg' : 'text-muted hover:bg-surface-2')}
+      className={cn('flex h-8 cursor-pointer items-center gap-2 rounded-pill whitespace-nowrap coarse:h-11', iconOnly && icon ? 'w-8 justify-center coarse:w-11' : 'px-3', 'text-caption font-emphasis transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive', on ? 'bg-surface-active text-fg' : 'text-fg-muted hover:bg-surface-subtle')}
     >
-      {icon ?? <span aria-hidden className={cn('h-2 w-2 shrink-0 rounded-pill', on ? 'bg-accent' : 'border border-field-border')} />}
+      {icon ?? <span aria-hidden className={cn('h-2 w-2 shrink-0 rounded-pill', on ? 'bg-interactive' : 'border border-line-input')} />}
       <span className={iconOnly && icon ? 'sr-only' : 'contents'}>{label}{detail && <span className="font-body tabular-nums slashed-zero">{detail}</span>}</span>
     </button>
   )

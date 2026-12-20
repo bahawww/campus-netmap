@@ -90,7 +90,7 @@ export function Typeahead<T extends SearchableItem>({ label, size = 'md', search
   return (
     <Field label={label} htmlFor={`${id}-input`} isLabelHidden={isLabelHidden} isRequired={isRequired} description={description} descId={descId} status={status} errId={errId} width={width} className={className}>
       <div ref={anchor} className={cn(FIELD_SKIN, s.h, s.pad, s.text, fieldState({ error: !!status, disabled: isDisabled, within: true }))}>
-        {startIcon && <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center text-text-tertiary">{startIcon}</span>}
+        {startIcon && <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center text-fg-subtle">{startIcon}</span>}
         <input
           id={`${id}-input`}
           role="combobox"
@@ -125,10 +125,10 @@ export function Typeahead<T extends SearchableItem>({ label, size = 'md', search
       {open && (items.length > 0 || showEmpty) && (
         <Popup anchor={anchor} onDismiss={() => setOpenBoth(false)}>
           <div id={list} role="listbox" aria-label={label} className="max-h-72 overflow-y-auto">
-            {items.length === 0 && <div role="status" className="px-3 py-4 text-center text-caption text-muted">{emptySearchText ?? 'Hasil tidak ditemukan'}</div>}
+            {items.length === 0 && <div role="status" className="px-3 py-4 text-center text-caption text-fg-muted">{emptySearchText ?? 'Hasil tidak ditemukan'}</div>}
             {items.map((it, i) => (
               <div key={it.id} id={`${list}-${i}`} role="option" aria-selected={value?.id === it.id} data-highlighted={i === active ? '' : undefined} onPointerMove={() => setActive(i)} onPointerDown={(e) => e.preventDefault()} onClick={() => pick(it)}
-                className={cn(MENU_ROW, value?.id === it.id && 'font-title')}>
+                className={cn(MENU_ROW, value?.id === it.id && 'font-emphasis')}>
                 {renderItem ? renderItem(it) : it.label}
               </div>
             ))}

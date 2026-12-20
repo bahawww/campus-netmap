@@ -32,14 +32,14 @@ export function ToggleButton({ label, size, isPressed, onPressedChange, icon, is
       aria-disabled={isLoading || undefined}
       disabled={!!isDisabled}
       onClick={isLoading ? undefined : () => onPressedChange(!isPressed)}
-      className={buttonClasses({ size, variant: 'ghost', iconOnly: isIconOnly, leadIcon: !!icon, className: cn('aria-pressed:bg-nav-ind aria-pressed:font-title aria-pressed:text-fg', className) })}
+      className={buttonClasses({ size, variant: 'ghost', iconOnly: isIconOnly, leadIcon: !!icon, className: cn('aria-pressed:bg-surface-active aria-pressed:font-emphasis aria-pressed:text-fg', className) })}
     >
       {isLoading && <Spinner />}
       {icon && <span className={cn('inline-flex shrink-0 items-center justify-center', isIconOnly && size !== 'sm' ? 'size-5' : 'size-4', hide)}>{icon}</span>}
       {!isIconOnly && (
         <span className={cn('inline-grid min-w-0', hide)}>
           <span className="col-start-1 row-start-1 truncate">{label}</span>
-          <span aria-hidden="true" className="col-start-1 row-start-1 h-0 overflow-hidden font-title">{label}</span>
+          <span aria-hidden="true" className="col-start-1 row-start-1 h-0 overflow-hidden font-emphasis">{label}</span>
         </span>
       )}
     </button>

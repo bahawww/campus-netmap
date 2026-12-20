@@ -92,7 +92,7 @@ export function statusSentence(c: { up: number; down: number; monitored: number;
   const p = onlinePct(c.up, c.monitored)
   if (p === null) return c.total ? 'Belum ada perangkat yang dipantau' : 'Belum ada perangkat di peta'
   const online = fmtPct(p, Number.isInteger(p) ? 0 : 1)
-  if (c.down > 0) return `${num(c.down)} mati · ${online} normal`
-  if (attention > 0) return `Tidak ada yang mati · ${num(attention)} peringatan`
-  return `Semua normal · ${online} merespons`
+  if (c.down > 0) return `${num(c.down)} mati, ${online} normal`
+  if (attention > 0) return `Tidak ada yang mati, ${num(attention)} peringatan`
+  return `Semua normal, ${online} merespons`
 }

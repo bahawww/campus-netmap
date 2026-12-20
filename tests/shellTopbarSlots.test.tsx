@@ -29,7 +29,7 @@ describe('desktop: Shell actions di topbar', () => {
     expect(within(screen.getByRole('main')).queryByRole('button', { name: 'Edit peta' })).toBeNull()
     expect(document.querySelector('[data-toprow]')).toBeNull()
     expect(within(banner).getByText('Digital twin')).toBeTruthy() // judul peta penuh di kiri topbar
-    expect(within(banner).getByRole('navigation', { name: 'Navigasi utama' }).className).toContain('border-hairline')
+    expect(within(banner).getByRole('navigation', { name: 'Navigasi utama' }).className).toContain('border-line')
   })
 
   it('halaman biasa menampilkan breadcrumb Polines > Halaman; garis bawah topbar baru muncul saat bergulir', () => {
@@ -44,7 +44,7 @@ describe('desktop: Shell actions di topbar', () => {
     const main = screen.getByRole('main')
     Object.defineProperty(main, 'scrollTop', { value: 40, configurable: true })
     fireEvent.scroll(main)
-    expect(topNav.className).toContain('border-hairline')
+    expect(topNav.className).toContain('border-line')
     Object.defineProperty(main, 'scrollTop', { value: 0, configurable: true })
     fireEvent.scroll(main)
     expect(topNav.className).toContain('border-transparent')

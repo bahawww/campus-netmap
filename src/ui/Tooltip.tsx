@@ -12,7 +12,7 @@ export function Tooltip({ text, content, children }: { text?: string; content?: 
       <RT.Root>
         <RT.Trigger asChild>{children}</RT.Trigger>
         <RT.Portal>
-          <RT.Content sideOffset={8} className="z-60 flex min-h-7 max-w-60 items-center gap-2 rounded-inset bg-ink px-3 py-1 text-hint font-ctl text-on-ink">
+          <RT.Content sideOffset={8} className="z-60 flex min-h-7 max-w-60 items-center gap-2 rounded-inset bg-action px-3 py-1 text-caption font-emphasis text-on-action">
             <KbdToneContext.Provider value="onInk">{content ?? text}</KbdToneContext.Provider>
           </RT.Content>
         </RT.Portal>

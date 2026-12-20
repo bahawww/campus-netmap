@@ -12,16 +12,16 @@ import { TONE_LABEL, TYPE_LABEL, type RowTone } from './devicesModel'
 const TYPE_ICON = { router: Router, switch: Network, ap: Wifi, server: Server } as const
 
 const TILE: Record<RowTone, string> = {
-  down: 'bg-surface-error text-error',
-  warning: 'bg-surface-warning text-warning',
-  cut: 'bg-background-muted text-muted',
-  unknown: 'bg-background-muted text-muted',
-  up: 'bg-background-muted text-muted',
+  down: 'bg-status-danger-surface text-status-danger',
+  warning: 'bg-status-warn-surface text-status-warn',
+  cut: 'bg-surface-subtle text-fg-muted',
+  unknown: 'bg-surface-subtle text-fg-muted',
+  up: 'bg-surface-subtle text-fg-muted',
 }
 
 const TILE_SIZE = { sm: 'size-8', md: 'size-10', lg: 'size-14' } as const
 // Mockup: ubin 32 dan 40 bersudut 8 (rounded-inset), ubin 56 bersudut ubin 12
-const TILE_RADIUS = { sm: 'rounded-inset', md: 'rounded-inset', lg: 'rounded-tile' } as const
+const TILE_RADIUS = { sm: 'rounded-inset', md: 'rounded-inset', lg: 'rounded-panel' } as const
 const TILE_ICON = { sm: 'size-4', md: 'size-5', lg: 'size-6' } as const
 
 export function TypeTile({ type, tone, size = 'sm' }: { type: string; tone: RowTone; size?: 'sm' | 'md' | 'lg' }) {
@@ -35,12 +35,12 @@ export function TypeTile({ type, tone, size = 'sm' }: { type: string; tone: RowT
 }
 
 const TONE_TEXT: Record<RowTone, string> = {
-  down: 'text-error', warning: 'text-warning', cut: 'text-muted', unknown: 'text-muted', up: 'text-success',
+  down: 'text-status-danger', warning: 'text-status-warn', cut: 'text-fg-muted', unknown: 'text-fg-muted', up: 'text-status-ok',
 }
 
 // Ikon status memakai warna titik (mockup si-ok/si-warn: dot hijau/oranye); Terputus dan Tanpa data abu tersier
 const GLYPH_TEXT: Record<RowTone, string> = {
-  down: 'text-error', warning: 'text-warning-dot', cut: 'text-text-tertiary', unknown: 'text-text-tertiary', up: 'text-dot-success',
+  down: 'text-status-danger', warning: 'text-status-warn-dot', cut: 'text-fg-subtle', unknown: 'text-fg-subtle', up: 'text-status-ok-dot',
 }
 
 const STROKE = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
@@ -70,7 +70,7 @@ export function StatusWord({ tone, after, word, isCompact, className }: { tone: 
     return (
       <span className={cn('inline-flex min-w-0 items-center gap-1 whitespace-nowrap', className)}>
         <StatusGlyph tone={tone} />
-        <span className={cn('truncate tabular-nums slashed-zero', color)}>{after ? `${text} · ${after}` : text}</span>
+        <span className={cn('truncate tabular-nums slashed-zero', color)}>{after ? `${text}, ${after}` : text}</span>
       </span>
     )
   }
@@ -78,7 +78,7 @@ export function StatusWord({ tone, after, word, isCompact, className }: { tone: 
     <span className={cn('inline-flex min-w-0 items-center gap-2 whitespace-nowrap', className)}>
       <StatusGlyph tone={tone} />
       <span className={color}>{text}</span>
-      {after && <span className="truncate text-text-tertiary tabular-nums slashed-zero">· {after}</span>}
+      {after && <span className="truncate text-fg-subtle tabular-nums slashed-zero">{after}</span>}
     </span>
   )
 }
@@ -106,9 +106,9 @@ export function ActionMenu({ label, items, size = 'sm', variant = 'ghost', isInT
                 role="menuitem"
                 disabled={it.isDisabled}
                 onClick={() => { setOpen(false); it.onSelect() }}
-                className={cn(MENU_ROW, 'hover:bg-nav-ind focus-visible:bg-nav-ind disabled:cursor-not-allowed disabled:text-disabled')}
+                className={cn(MENU_ROW, 'hover:bg-surface-active focus-visible:bg-surface-active disabled:cursor-not-allowed disabled:text-fg-disabled')}
               >
-                {it.icon && <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center text-text-tertiary">{it.icon}</span>}
+                {it.icon && <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center text-fg-subtle">{it.icon}</span>}
                 <span className="min-w-0 flex-1 truncate text-start">{it.label}</span>
               </button>
             </li>

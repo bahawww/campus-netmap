@@ -6,20 +6,20 @@ export type StatusDotVariant = 'success' | 'error' | 'warning' | 'neutral' | 'in
 
 // Token B (forms.html §status): titik ok-dot / warn-dot / crit; warna titik lebih terang dari warna teks status.
 const TONE: Record<StatusDotVariant, string> = {
-  success: 'bg-dot-success',
-  error: 'bg-error-dot',
-  warning: 'bg-warning-dot',
-  neutral: 'bg-border-strong',
-  info: 'bg-cta',
-  disconnected: 'border border-dashed border-border-strong bg-transparent',
+  success: 'bg-status-ok-dot',
+  error: 'bg-status-danger-dot',
+  warning: 'bg-status-warn-dot',
+  neutral: 'bg-line-strong',
+  info: 'bg-action',
+  disconnected: 'border border-dashed border-line-strong bg-transparent',
 }
 // Cincin lembut 3 px untuk status hidup ("Langsung", alarm berjalan): warna titik 20%.
 const HALO: Record<StatusDotVariant, string> = {
-  success: 'ring-3 ring-dot-success/20',
-  error: 'ring-3 ring-error-dot/20',
-  warning: 'ring-3 ring-warning-dot/20',
-  neutral: 'ring-3 ring-border-strong/20',
-  info: 'ring-3 ring-cta/20',
+  success: 'ring-3 ring-status-ok-dot/20',
+  error: 'ring-3 ring-status-danger-dot/20',
+  warning: 'ring-3 ring-status-warn-dot/20',
+  neutral: 'ring-3 ring-line-strong/20',
+  info: 'ring-3 ring-action/20',
   disconnected: '',
 }
 
@@ -36,20 +36,20 @@ export function StatusDot({ variant, label, hasHalo, className }: {
 
 // Teks status 13/20 medium berwarna; netral = teks utama 400; Terputus = teks sekunder.
 const TEXT: Record<StatusDotVariant, string> = {
-  success: 'font-title text-success',
-  error: 'font-title text-error',
-  warning: 'font-title text-warning',
+  success: 'font-emphasis text-status-ok',
+  error: 'font-emphasis text-status-danger',
+  warning: 'font-emphasis text-status-warn',
   neutral: 'font-body text-fg',
-  info: 'font-title text-accent',
-  disconnected: 'font-body text-muted',
+  info: 'font-emphasis text-interactive',
+  disconnected: 'font-body text-fg-muted',
 }
 const PILL: Record<StatusDotVariant, string> = {
-  success: 'bg-surface-success',
-  error: 'bg-surface-error',
-  warning: 'bg-surface-warning',
-  neutral: 'bg-background-muted',
-  info: 'bg-surface-accent',
-  disconnected: 'bg-background-muted',
+  success: 'bg-status-ok-surface',
+  error: 'bg-status-danger-surface',
+  warning: 'bg-status-warn-surface',
+  neutral: 'bg-surface-subtle',
+  info: 'bg-surface-selected',
+  disconnected: 'bg-surface-subtle',
 }
 
 /**
@@ -68,7 +68,7 @@ export function StatusLabel({ variant, label, meta, isPill, hasHalo, className }
     <span className={cn('inline-flex min-w-0 items-center gap-2 text-caption whitespace-nowrap', TEXT[variant], isPill && cn('h-6 rounded-pill ps-2 pe-3', PILL[variant]), className)}>
       <span aria-hidden="true" className={cn('inline-block size-2 shrink-0 rounded-full', TONE[variant], hasHalo && HALO[variant])} />
       <span className="min-w-0 truncate">{label}</span>
-      {meta !== undefined && <span className="min-w-0 truncate font-body text-muted tabular-nums slashed-zero">{meta}</span>}
+      {meta !== undefined && <span className="min-w-0 truncate font-body text-fg-muted tabular-nums slashed-zero">{meta}</span>}
     </span>
   )
 }

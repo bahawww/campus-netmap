@@ -28,7 +28,9 @@ describe('Ikon H', () => {
     expect(html).toContain('Mati')
   })
 
-  it('Lucide dipakai dengan stroke 1,75', () => {
-    expect(readFileSync('src/index.css', 'utf8')).toMatch(/\.lucide\s*\{\s*stroke-width:\s*1\.75/)
+  it('Tabler dipakai dengan stroke 1,65 (tanpa Lucide)', () => {
+    const css = readFileSync('src/index.css', 'utf8')
+    expect(css).toMatch(/\.tabler-icon\s*\{\s*stroke-width:\s*1\.65/)
+    expect(css).not.toContain('.lucide')
   })
 })

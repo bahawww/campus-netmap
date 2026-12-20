@@ -21,7 +21,7 @@ export function MetadataList({ label, className, children }: {
 export function MetadataListItem({ label, children }: { label: ReactNode; children?: ReactNode }) {
   return (
     <>
-      <dt className="flex min-h-5 items-center gap-2 text-caption text-muted">{label}</dt>
+      <dt className="flex min-h-5 items-center gap-2 text-caption text-fg-muted">{label}</dt>
       <dd className="min-h-5 text-caption text-fg tabular-nums slashed-zero">{children}</dd>
     </>
   )

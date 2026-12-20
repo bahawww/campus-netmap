@@ -22,13 +22,13 @@ export function TelemetryControls({
   return (
     <div className={cn('flex flex-col gap-1', className)} data-testid="telemetry-controls">
       <div className="flex flex-wrap items-center gap-1">
-        {!compact && <span className="text-micro text-muted">Warna</span>}
+        {!compact && <span className="text-caption text-fg-muted">Warna</span>}
         <SegmentedControl size="sm" label="Mode warna telemetri" value={mode} onChange={(v) => setMode(v as ColorMode)}>
           {COLOR_MODES.map((m) => <SegmentedControlItem key={m.value} value={m.value} label={m.label} />)}
         </SegmentedControl>
       </div>
       <div
-        className="text-micro flex flex-wrap items-center gap-x-2 gap-y-1 text-muted"
+        className="text-caption flex flex-wrap items-center gap-x-2 gap-y-1 text-fg-muted"
         aria-label="Legenda warna telemetri"
       >
         {legend.gradient && (
@@ -36,7 +36,7 @@ export function TelemetryControls({
             <span>{legend.gradient.minLabel}</span>
             <span
               aria-hidden="true"
-              className="inline-block h-2 w-16 rounded-chip"
+              className="inline-block h-2 w-16 rounded-badge"
               style={{
                 background: `linear-gradient(90deg, ${legend.gradient.from} 0%, ${legend.gradient.mid} 50%, ${legend.gradient.to} 100%)`,
               }}

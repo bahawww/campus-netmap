@@ -64,11 +64,11 @@ const matches = (q: string, fields: (string | undefined)[]) => {
   return tokens.every((t) => hay.includes(t))
 }
 
-const icon = (I: Icon, err = false) => <I aria-hidden="true" className={cn('size-4 shrink-0', err ? 'text-error-fill' : 'text-muted')} />
+const icon = (I: Icon, err = false) => <I aria-hidden="true" className={cn('size-4 shrink-0', err ? 'text-status-danger' : 'text-fg-muted')} />
 
 // Pesan kosong satu kalimat dengan figur Query; palet tidak punya slot aksi di sini.
 const EMPTY_TEXT = (
-  <EmptyState isCompact icon={<EmptyFigure name="Query" label="Query: pencarian tanpa hasil" surface="var(--color-background-surface)" />} title="Tidak ada hasil" description="Coba nama perangkat, IP, gedung, atau ruang." />
+  <EmptyState isCompact icon={<EmptyFigure name="Query" label="Query: pencarian tanpa hasil" surface="var(--color-surface)" />} title="Tidak ada hasil" description="Coba nama perangkat, IP, gedung, atau ruang." />
 )
 
 // Command Palette global (Ctrl+K / Cmd+K): cari lintas perangkat, gedung & ruangan, alarm aktif, halaman, dan aksi cepat.
@@ -128,7 +128,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
             label: p.name,
             group: 'Perangkat',
             // Subjudul: jenis dan lokasi (H27). IP tetap bisa dicari, tidak ditulis di subjudul
-            meta: [deviceTypeLabel(p.type), [bName, p.room].filter(Boolean).join(' / ')].filter(Boolean).join(' · '),
+            meta: [deviceTypeLabel(p.type), [bName, p.room].filter(Boolean).join(' / ')].filter(Boolean).join(', '),
             icon: <DeviceIcon type={p.type} label={false} />,
             status: ST_TONE[effStatus(p, live)],
             run: (secondary) => {
@@ -328,8 +328,8 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
       // Jari: petunjuk papan ketik tidak berguna; fragmen kosong (undefined memunculkan footer bawaan)
       footer={coarse ? <></> : (
         <CommandPaletteFooter>
-          <span className="flex flex-wrap items-center gap-3 text-micro text-subtle coarse:hidden">
-            <span><Kbd keys="↑↓" /> pilih</span>
+          <span className="flex flex-wrap items-center gap-3 text-caption text-fg-muted coarse:hidden">
+            <span><Kbd keys="Atas/Bawah" /> pilih</span>
             <span><Kbd keys="Enter" /> buka</span>
             <span><Kbd keys="Shift+Enter" /> detail perangkat</span>
             <span><Kbd keys="Esc" /> tutup</span>
@@ -407,11 +407,11 @@ function Highlight({ text, query }: { text: string; query: string }) {
 
 // Status di kanan baris: kapsul tint merah untuk mati/terbuka, kapsul netral untuk lainnya
 const STATUS_PILL: Record<Tone, string> = {
-  error: 'bg-surface-error text-error',
-  warning: 'bg-background-muted text-warning',
-  success: 'bg-background-muted text-muted',
-  accent: 'bg-background-muted text-muted',
-  neutral: 'bg-background-muted text-muted',
+  error: 'bg-status-danger-surface text-status-danger',
+  warning: 'bg-surface-subtle text-status-warn',
+  success: 'bg-surface-subtle text-fg-muted',
+  accent: 'bg-surface-subtle text-fg-muted',
+  neutral: 'bg-surface-subtle text-fg-muted',
 }
 
 function PaletteRow({ item, isSelected }: { item: PaletteItem; isSelected: boolean }) {
@@ -422,18 +422,18 @@ function PaletteRow({ item, isSelected }: { item: PaletteItem; isSelected: boole
     // Item palet sudah memberi padding 8px/12px; baris ini tanpa padding sendiri supaya tinggi total sekitar 44 sampai 52px (H27)
     <div className={cn('flex min-h-9 w-full items-center gap-3', isSelected && 'text-fg')}>
       {/* Ubin ikon 32: netral, merah tint untuk perangkat mati dan alarm terbuka */}
-      {a?.icon && <span aria-hidden="true" className={cn('flex size-8 shrink-0 items-center justify-center rounded-inset', bad ? 'bg-surface-error text-error' : 'bg-background-muted')}>{a.icon}</span>}
+      {a?.icon && <span aria-hidden="true" className={cn('flex size-8 shrink-0 items-center justify-center rounded-inset', bad ? 'bg-status-danger-surface text-status-danger' : 'bg-surface-subtle')}>{a.icon}</span>}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span title={item.label} className="text-body font-title text-fg wrap-anywhere">
+        <span title={item.label} className="text-body font-emphasis text-fg wrap-anywhere">
           {/* Nama aksesibel utuh; versi bergaris bawah hanya visual supaya teks tidak terpecah bagi pembaca layar */}
           <span className="sr-only">{item.label}</span>
           <span aria-hidden="true"><Highlight text={item.label} query={query} /></span>
         </span>
-        {a?.meta && <span title={typeof a.meta === 'string' ? a.meta : undefined} className="text-caption text-muted tabular-nums slashed-zero wrap-anywhere">{a.meta}</span>}
+        {a?.meta && <span title={typeof a.meta === 'string' ? a.meta : undefined} className="text-caption text-fg-muted tabular-nums slashed-zero wrap-anywhere">{a.meta}</span>}
       </span>
       {a?.shortcut && <Kbd keys={a.shortcut} />}
       {a?.status && (
-        <span className={cn('inline-flex h-6 shrink-0 items-center gap-1 rounded-pill px-2 text-hint font-title', STATUS_PILL[a.status.tone])}>
+        <span className={cn('inline-flex h-6 shrink-0 items-center gap-1 rounded-pill px-2 text-caption font-emphasis', STATUS_PILL[a.status.tone])}>
           <StatusDot variant={a.status.tone === 'accent' ? 'info' : a.status.tone} label={a.status.text} />
           <span aria-hidden="true">{a.status.text}</span>
         </span>

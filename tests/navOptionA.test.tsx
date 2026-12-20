@@ -34,21 +34,22 @@ afterEach(() => {
 afterAll(() => provider.disconnect())
 
 describe('opsi A: sidebar berkelompok di desktop', () => {
-  it('menu dalam tiga kelompok: Pantau, Peta, Aset dan laporan', () => {
+  it('menu dalam tiga kelompok aksesibel tanpa label seksi terlihat', () => {
     open()
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     const nav = document.querySelector('nav[style*="width: 240px"]') as HTMLElement
     expect(nav).not.toBeNull()
+    const groups = within(nav).getAllByRole('group')
+    expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual(['Pantau', 'Peta', 'Aset dan laporan'])
     const text = nav.textContent ?? ''
     const at = (s: string) => text.indexOf(s)
-    for (const s of ['Pantau', 'Peta', 'Aset dan laporan']) expect(at(s)).toBeGreaterThan(-1)
-    expect(at('Pantau')).toBeLessThan(at('Ringkasan'))
+    // Label seksi tidak lagi dirender sebagai teks terlihat
+    for (const s of ['Pantau', 'Peta', 'Aset dan laporan']) expect(at(s)).toBe(-1)
     expect(at('Ringkasan')).toBeLessThan(at('Pemantauan'))
     expect(at('Pemantauan')).toBeLessThan(at('Alarm'))
-    expect(at('Alarm')).toBeLessThan(at('Peta'))
-    expect(at('Peta')).toBeLessThan(at('Digital twin'))
+    expect(at('Alarm')).toBeLessThan(at('Digital twin'))
     expect(at('Digital twin')).toBeLessThan(at('Topologi'))
-    expect(at('Aset dan laporan')).toBeLessThan(at('Perangkat'))
+    expect(at('Topologi')).toBeLessThan(at('Perangkat'))
     expect(at('Perangkat')).toBeLessThan(at('Laporan'))
   })
   it('Perangkat menampilkan jumlah perangkat', () => {
@@ -69,7 +70,7 @@ describe('opsi A: sidebar berkelompok di desktop', () => {
     expect(brand.querySelector('svg path[d^="M29.6 5.4"]')).not.toBeNull() // logo Cermin Kembar
     const toggle = within(side).getByRole('button', { name: 'Ciutkan sidebar' })
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
-    expect(side.textContent).toContain('Polines · ')
+    expect(side.textContent).toContain('Polines, ')
     // Merek tidak lagi di topbar
     expect(within(screen.getByRole('banner')).queryByRole('link', { name: /ke Ringkasan/ })).toBeNull()
   })

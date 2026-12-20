@@ -7,7 +7,7 @@ export type Alignment = 'start' | 'center' | 'end'
 export const SIDE = { below: 'bottom', above: 'top', start: 'left', end: 'right' } as const
 
 /** Permukaan melayang bersama (popover, menu, daftar pilihan): padat, garis, radius 16, bayangan 2. Tanpa blur. */
-export const SURFACE = 'rounded-card border border-hairline bg-surface text-fg shadow-2'
+export const SURFACE = 'rounded-card border border-line bg-surface text-fg shadow-popover'
 /** Panel menu dan daftar pilihan: SURFACE dengan padding 4 (baris radius 12 = 16 - 4). */
 export const PANEL = cn(SURFACE, 'p-1')
 /** Animasi masuk/keluar: berhenti bila prefers-reduced-motion (utilitas ui-motion di app/globals.css). */
@@ -15,11 +15,11 @@ export const MOTION = 'ui-motion'
 /** Jarak panel ke pemicu. */
 export const OFFSET = 8
 /** Baris menu/opsi: tinggi 36 (sentuh 44), radius 12, padding 12, teks 14, sorotan nav-ind, nonaktif teks nonaktif. */
-export const MENU_ROW = 'flex h-9 w-full cursor-pointer items-center gap-2 rounded-ctl px-3 text-body text-fg outline-none select-none data-highlighted:bg-nav-ind data-disabled:cursor-not-allowed data-disabled:text-disabled coarse:h-11 coarse:text-touch'
+export const MENU_ROW = 'flex h-9 w-full cursor-pointer items-center gap-2 rounded-control px-3 text-body text-fg outline-none select-none data-highlighted:bg-surface-active data-disabled:cursor-not-allowed data-disabled:text-fg-disabled coarse:h-11 coarse:text-body'
 /** Judul grup di panel: 12/16 medium, warna ketiga. */
-export const MENU_CAPTION = 'block px-3 pt-2 pb-1 text-hint font-title text-text-tertiary select-none'
+export const MENU_CAPTION = 'block px-3 pt-2 pb-1 text-caption font-emphasis text-fg-subtle select-none'
 /** Pemisah antar grup di panel. */
-export const MENU_SEPARATOR = 'mx-2 my-1 h-px bg-hairline'
+export const MENU_SEPARATOR = 'mx-2 my-1 h-px bg-line'
 
 export interface PopoverProps {
   /** Nama aksesibel dialog. */

@@ -14,7 +14,7 @@ const TabCtx = createContext<Ctx | null>(null)
 
 const LIST: Record<TabListVariant, string> = {
   pill: '-m-1 gap-1 p-1',
-  contained: 'h-10 gap-0 rounded-pill bg-background-muted p-1 coarse:h-13',
+  contained: 'h-10 gap-0 rounded-pill bg-surface-subtle p-1 coarse:h-13',
   underline: 'gap-5',
 }
 const TAB: Record<TabListVariant, string> = {
@@ -24,9 +24,9 @@ const TAB: Record<TabListVariant, string> = {
 }
 // Isi terpilih (lapisan di belakang label, memudar): pill = nav, contained = permukaan bergaris, underline = garis bawah tinta 2 px.
 const FILL: Record<TabListVariant, string> = {
-  pill: 'inset-0 rounded-pill bg-tab-fill',
-  contained: 'inset-0 rounded-pill bg-surface ring-1 ring-inset ring-border-emphasized',
-  underline: 'inset-x-0 bottom-0 h-0.5 rounded-pill bg-ink',
+  pill: 'inset-0 rounded-pill bg-surface-active',
+  contained: 'inset-0 rounded-pill bg-surface ring-1 ring-inset ring-line-strong',
+  underline: 'inset-x-0 bottom-0 h-0.5 rounded-pill bg-action',
 }
 
 export function TabList({ value, onChange, variant = 'pill', role = 'tablist', 'aria-label': ariaLabel, className, children }: {
@@ -93,9 +93,10 @@ export function Tab({ value, label, endContent, count, icon, panelId, className 
       onClick={() => c.onChange(value)}
       className={cn(
         'relative isolate flex shrink-0 cursor-pointer items-center justify-center gap-2 bg-transparent whitespace-nowrap select-none',
-        'font-body text-muted transition-colors hover:text-fg motion-reduce:transition-none data-selected:font-title data-selected:text-fg',
+        'font-body text-fg-muted ctl-motion hover:not-disabled:text-fg active:not-disabled:bg-surface-active disabled:cursor-not-allowed disabled:opacity-40 data-selected:font-emphasis data-selected:text-fg',
+        v === 'pill' && 'hover:not-disabled:not-data-selected:bg-surface-hover',
         TAB[v],
-        v === 'underline' ? 'rounded-chip' : 'rounded-pill',
+        v === 'underline' ? 'rounded-badge' : 'rounded-pill',
         FOCUS,
         className,
       )}
@@ -105,10 +106,10 @@ export function Tab({ value, label, endContent, count, icon, panelId, className 
       {/* Label kembar tak terlihat bercetak tebal: lebar tab tidak berubah saat dipilih */}
       <span className="grid text-center">
         <span className="col-start-1 row-start-1">{label}</span>
-        <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-title">{label}</span>
+        <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-emphasis">{label}</span>
       </span>
-      {count !== undefined && <span className="font-body text-text-tertiary tabular-nums slashed-zero">{count}</span>}
-      {endContent && <span className="flex items-center font-body text-text-tertiary tabular-nums slashed-zero">{endContent}</span>}
+      {count !== undefined && <span className="font-body text-fg-subtle tabular-nums slashed-zero">{count}</span>}
+      {endContent && <span className="flex items-center font-body text-fg-subtle tabular-nums slashed-zero">{endContent}</span>}
     </button>
   )
 }

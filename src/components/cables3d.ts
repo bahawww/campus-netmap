@@ -108,8 +108,8 @@ export function buildCables3d(
     const points = parts.xy.map(([x, y], i): Pt3 => [x, y, parts.z0[i] * f + parts.off[i]])
     const m = linkMeta(l, a, b)
     const tm = linkTelemetry(mode, l, a.properties, b.properties, m.scope === 'backbone', live, telemetry, pal)
-    const utilSuffix = tm.utilPct !== null ? ` · ${Math.round(tm.utilPct)}%` : ''
-    const label = `${l.label ? `${l.label} · ` : ''}${m.scope === 'backbone' ? 'Backbone · ' : ''}${KIND_LABEL[l.kind]} · ${unit(m.meters, 'm', 1)}${utilSuffix}`
+    const utilSuffix = tm.utilPct !== null ? `, ${Math.round(tm.utilPct)}%` : ''
+    const label = `${l.label ? `${l.label}, ` : ''}${m.scope === 'backbone' ? 'Backbone, ' : ''}${KIND_LABEL[l.kind]}, ${unit(m.meters, 'm', 1)}${utilSuffix}`
     out.push({ id: l.id, a: l.a, b: l.b, label, down: tm.down, warn: tm.warn, points, z0: parts.z0, off: parts.off, color: tm.color, widthScale: tm.widthScale })
   }
   return out

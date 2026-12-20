@@ -195,7 +195,7 @@ function Monitoring({ data }: { data: Data }) {
     if (!first || since === undefined || !hours.length || since < hours[0].t) return undefined
     let idx = -1
     hours.forEach((h, i) => { if (h.t <= since) idx = i })
-    return idx < 0 ? undefined : { index: idx, label: `${first.name} mati · ${hhmm(since)}` }
+    return idx < 0 ? undefined : { index: idx, label: `${first.name} mati, ${hhmm(since)}` }
   }, [downDevices, live, hours])
 
   // Paket hilang: rata-rata lossPct metrik perangkat (dalam cakupan gedung), plus perangkat terburuk
@@ -354,7 +354,7 @@ function Monitoring({ data }: { data: Data }) {
     },
   ]
 
-  const liveLabel = stale ? `Tertunda${seen ? ` · data terakhir ${fmtAgo(seen)} lalu` : ''}` : liveAt ? `Langsung · diperbarui ${time(liveAt)}` : 'Menyambung…'
+  const liveLabel = stale ? `Tertunda${seen ? `, data terakhir ${fmtAgo(seen)} lalu` : ''}` : liveAt ? `Langsung, diperbarui ${time(liveAt)}` : 'Menyambung…'
   const bOptions = [{ value: ALL, label: 'Semua gedung' }, ...data.buildings.map((b) => ({ value: b.id, label: b.name }))]
   const bLabel = bld === ALL ? 'Semua gedung' : bName(bld)
   const bSelect = (
@@ -369,8 +369,8 @@ function Monitoring({ data }: { data: Data }) {
       hasSearch={bOptions.length > 8}
       renderValue={() => (
         <span className="inline-flex min-w-0 items-center gap-2">
-          <Building2 aria-hidden="true" size={16} className="shrink-0 text-muted" />
-          <span className="text-muted max-sm:hidden">Gedung</span>
+          <Building2 aria-hidden="true" size={16} className="shrink-0 text-fg-muted" />
+          <span className="text-fg-muted max-sm:hidden">Gedung</span>
           <span className="truncate">{bLabel}</span>
         </span>
       )}
@@ -392,8 +392,8 @@ function Monitoring({ data }: { data: Data }) {
         <PageHeader
           title="Pemantauan"
           subtitle={narrow
-            ? `${CAMPUS.short} · ${num(devs.length)} perangkat · 24 jam`
-            : `${CAMPUS.short} · ${num(data.buildings.length)} gedung · ${num(devs.length)} perangkat · 24 jam terakhir`}
+            ? `${CAMPUS.short}, ${num(devs.length)} perangkat, 24 jam`
+            : `${CAMPUS.short}, ${num(data.buildings.length)} gedung, ${num(devs.length)} perangkat, 24 jam terakhir`}
           stack
         />
         {/* Bentuk atas sama dengan Laporan (QA 23d57a7: kepala 128 vs 76 membuat sub-menu melompat): kepala hanya judul +
@@ -405,7 +405,7 @@ function Monitoring({ data }: { data: Data }) {
         <div className="flex flex-wrap items-center gap-2">
           {!narrow && bSelect}
           {!narrow && <RangeControl size="md" />}
-          <span className="inline-flex min-w-0 items-center gap-2 text-caption text-muted tabular-nums slashed-zero sm:ml-auto" aria-live="polite">
+          <span className="inline-flex min-w-0 items-center gap-2 text-caption text-fg-muted tabular-nums slashed-zero sm:ml-auto" aria-live="polite">
             <StatusDot variant={stale ? 'warning' : liveAt ? 'success' : 'neutral'} label={stale ? 'Data tertunda' : 'Data langsung'} />
             {liveLabel}
           </span>
@@ -440,12 +440,12 @@ function Monitoring({ data }: { data: Data }) {
             bodyClassName="gap-4 px-6 pb-5 max-sm:px-0"
             footer={narrow ? undefined : (
               <>
-                <span className="min-w-0 flex-1 text-caption text-muted tabular-nums slashed-zero">
+                <span className="min-w-0 flex-1 text-caption text-fg-muted tabular-nums slashed-zero">
                   {downDevices.length ? (
                     downDevices.slice(0, 3).map((d, i) => (
                       <span key={d.id}>
-                        {i > 0 && ' · '}
-                        {live[d.id]?.since && <span className="text-error">{hhmm(live[d.id]!.since)}</span>} {d.name} mati
+                        {i > 0 && ', '}
+                        {live[d.id]?.since && <span className="text-status-danger">{hhmm(live[d.id]!.since)}</span>} {d.name} mati
                       </span>
                     ))
                   ) : flat ?? (worst ? `Terendah ${pctOf(worst.up / worst.n)} pukul ${hhmm(worst.t)}` : 'Belum ada data')}
@@ -496,12 +496,12 @@ function Monitoring({ data }: { data: Data }) {
             className="order-1 w-full xl:order-2 xl:w-100 xl:shrink-0"
             title="Perlu perhatian"
             count={downDevices.length > 0 ? <Badge variant="crit" size="md" label={`${num(downDevices.length)}${THIN_SP}mati`} /> : undefined}
-            action={narrow ? <CardLink href="/perangkat" label="Perangkat" ariaLabel="Semua perangkat" /> : <span className="text-caption text-muted">terburuk dulu</span>}
+            action={narrow ? <CardLink href="/perangkat" label="Perangkat" ariaLabel="Semua perangkat" /> : <span className="text-caption text-fg-muted">terburuk dulu</span>}
             footer={narrow ? undefined : (
               <>
-                <span className="inline-flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-caption text-muted tabular-nums">
-                  {num(warnCount)} peringatan · {num(downDevices.length)} mati
-                  {disconnected > 0 && <> · <DisconnectedMark /> {num(disconnected)} terputus</>}
+                <span className="inline-flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-caption text-fg-muted tabular-nums">
+                  {num(warnCount)} peringatan, {num(downDevices.length)} mati
+                  {disconnected > 0 && <>, <DisconnectedMark /> {num(disconnected)} terputus</>}
                 </span>
                 <CardLink href="/perangkat" label="Semua perangkat" />
               </>
@@ -540,7 +540,7 @@ function Monitoring({ data }: { data: Data }) {
                       tone={down ? 'error' : 'warning'}
                       dotLabel={down ? STATUS_LABEL.down : STATUS_LABEL.warning}
                       title={a.name}
-                      meta={d ? placeOf(d).join(' · ') : a.building}
+                      meta={d ? placeOf(d).join(', ') : a.building}
                       spark={!narrow && trend.length > 1 ? <Sparkline values={trend} label={`Tren ${a.name}`} tone={down ? 'error' : 'warning'} width={64} height={24} /> : undefined}
                       value={head}
                       sub={sub}
@@ -559,7 +559,7 @@ function Monitoring({ data }: { data: Data }) {
             className="order-2 w-full xl:order-3"
             title="Ketersediaan per gedung"
             subtitle={narrow ? undefined : 'Per jam, 24 jam terakhir. Warna mengikuti status terburuk di gedung.'}
-            action={narrow ? <span className="text-hint text-muted">per jam</span> : <TimelineLegend />}
+            action={narrow ? <span className="text-caption text-fg-muted">per jam</span> : <TimelineLegend />}
             bodyClassName="px-6 pb-4 max-sm:px-0 max-sm:pt-2"
           >
             {!perBuilding.length ? (
@@ -626,7 +626,7 @@ function Monitoring({ data }: { data: Data }) {
                   density="compact"
                   columns={[
                     { key: 'pola', header: 'Pola', renderCell: ({ p }) => <Text type="body" weight="semibold">{KIND_NAME[p.kind]}</Text> },
-                    { key: 'anggota', header: 'Anggota', renderCell: ({ p }) => <span className="block overflow-hidden text-ellipsis whitespace-nowrap text-caption text-muted" title={describe(p)}>{describe(p)}</span> },
+                    { key: 'anggota', header: 'Anggota', renderCell: ({ p }) => <span className="block overflow-hidden text-ellipsis whitespace-nowrap text-caption text-fg-muted" title={describe(p)}>{describe(p)}</span> },
                     {
                       key: 'kesehatan',
                       header: 'Kesehatan',
@@ -648,7 +648,7 @@ function Monitoring({ data }: { data: Data }) {
                         first={i === 0}
                         lead={<StatusDot variant={TONE_DOT[hb.tone]} label={hb.label} />}
                         title={KIND_NAME[p.kind]}
-                        meta={[describe(p), h.detail].filter(Boolean).join(' · ')}
+                        meta={[describe(p), h.detail].filter(Boolean).join(', ')}
                         trail={hb.label}
                       />
                     )
@@ -692,8 +692,8 @@ function Monitoring({ data }: { data: Data }) {
                           <div className="flex min-w-0 flex-1 items-start gap-3">
                             <StatusText tone={SEV_TONE[a.severity] ?? 'neutral'} label={SEV_LABEL[a.severity] ?? a.severity} />
                             <div className="min-w-0 flex-1">
-                              <div className="wrap-anywhere text-fg font-title">{a.name}</div>
-                              <div className="min-w-0 wrap-anywhere text-caption text-muted">
+                              <div className="wrap-anywhere text-fg font-emphasis">{a.name}</div>
+                              <div className="min-w-0 wrap-anywhere text-caption text-fg-muted">
                                 {d?.name ?? a.hostname}{d ? '' : ' (belum di peta)'}, {a.timestamp}
                               </div>
                             </div>
@@ -721,12 +721,12 @@ function Monitoring({ data }: { data: Data }) {
                 <div className="flex flex-col gap-3">
                   {L.unmatchedLnms.length > 0 && (
                     <div>
-                      <h3 className="mb-2 text-fg text-caption font-title">Di LibreNMS, belum di peta ({num(L.unmatchedLnms.length)})</h3>
+                      <h3 className="mb-2 text-fg text-caption font-emphasis">Di LibreNMS, belum di peta ({num(L.unmatchedLnms.length)})</h3>
                       <ul className={cn('nm-divide-rule', 'max-h-36 overflow-y-auto')}>
                         {L.unmatchedLnms.map((d) => (
                           <li key={d.device_id} className="flex items-center justify-between gap-2 min-h-11 py-2">
                             <span className="min-w-0 wrap-anywhere text-caption">{d.sysName || d.hostname}</span>
-                            <span className="shrink-0 text-muted text-caption tabular-nums slashed-zero">{d.ip ?? NONE}</span>
+                            <span className="shrink-0 text-fg-muted text-caption tabular-nums slashed-zero">{d.ip ?? NONE}</span>
                           </li>
                         ))}
                       </ul>
@@ -734,14 +734,14 @@ function Monitoring({ data }: { data: Data }) {
                   )}
                   {L.unmatchedNet.length > 0 && (
                     <div>
-                      <h3 className="mb-2 text-fg text-caption font-title">Di peta, belum ada di LibreNMS ({num(L.unmatchedNet.length)})</h3>
+                      <h3 className="mb-2 text-fg text-caption font-emphasis">Di peta, belum ada di LibreNMS ({num(L.unmatchedNet.length)})</h3>
                       <ul className={cn('nm-divide-rule', 'max-h-36 overflow-y-auto')}>
                         {L.unmatchedNet.map((id) => {
                           const d = devById.get(id)
                           return d ? (
                             <li key={id} className="flex items-center justify-between gap-2 min-h-11 py-2">
                               <span className="min-w-0 wrap-anywhere text-caption">{d.name}</span>
-                              <span className="shrink-0 text-muted text-caption tabular-nums slashed-zero">{d.ip || 'tanpa IP'}</span>
+                              <span className="shrink-0 text-fg-muted text-caption tabular-nums slashed-zero">{d.ip || 'tanpa IP'}</span>
                             </li>
                           ) : null
                         })}
@@ -754,7 +754,7 @@ function Monitoring({ data }: { data: Data }) {
           </div>
         )}
 
-        <div className="rule-t flex flex-wrap items-center gap-x-3 gap-y-2 pt-3 text-caption text-subtle">
+        <div className="rule-t flex flex-wrap items-center gap-x-3 gap-y-2 pt-3 text-caption text-fg-muted">
           <span className="min-w-0 flex-1">
             Sumber status: {SOURCE_NAME[source]}
             {seen && source !== 'server' ? `, data terakhir ${fmtAgo(seen)} lalu` : ''}. Status diperbarui tiap 10 dtk, telemetri tiap 30 dtk.
@@ -764,7 +764,7 @@ function Monitoring({ data }: { data: Data }) {
               href={L.url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-accent max-lg:min-h-11 hover:underline underline-offset-4 font-title"
+              className="inline-flex items-center gap-1 text-interactive max-lg:min-h-11 hover:underline underline-offset-4 font-emphasis"
             >
               Buka dashboard LibreNMS
               <ExternalLink aria-hidden="true" size={16} className="shrink-0" />
@@ -800,7 +800,7 @@ export default function MonitoringPage() {
       <div className="mx-auto flex w-full max-w-360 flex-col gap-4 text-body text-fg sm:gap-6">
         <PageHeader
           title="Pemantauan"
-          subtitle={`${CAMPUS.short} · 24 jam terakhir`}
+          subtitle={`${CAMPUS.short}, 24 jam terakhir`}
           stack
         />
         <div className="block lg:hidden"><SubSwitch /></div>

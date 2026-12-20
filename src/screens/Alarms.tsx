@@ -47,11 +47,11 @@ function CalmView({ done, now, deviceCount, onHistory }: { done: readonly Alarm[
   return (
     <div className="flex min-h-0 flex-col gap-4 lg:h-full lg:flex-row">
       <Card padding={0} className={cn('flex min-w-0 flex-1 flex-col items-center justify-center px-10 py-10 text-center max-lg:px-0 max-lg:py-8', FRAME)}>
-        <span className="flex size-12 items-center justify-center rounded-full bg-surface-success text-success">
+        <span className="flex size-12 items-center justify-center rounded-full bg-status-ok-surface text-status-ok">
           <CheckCircle2 aria-hidden="true" className="size-6 shrink-0" />
         </span>
-        <h2 className="mt-4 text-detail font-title text-fg">Tidak ada alarm aktif</h2>
-        <p className="mt-1 max-w-96 text-secondary text-muted">
+        <h2 className="mt-4 text-heading font-emphasis text-fg">Tidak ada alarm aktif</h2>
+        <p className="mt-1 max-w-96 text-body text-fg-muted">
           {deviceCount > 0 ? `Semua ${deviceCount} perangkat membalas ping. ` : ''}Alarm baru akan muncul di sini dan di lonceng.
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -61,37 +61,37 @@ function CalmView({ done, now, deviceCount, onHistory }: { done: readonly Alarm[
       </Card>
       <Card padding={0} className={cn('flex min-h-0 flex-col lg:w-100 lg:flex-none', FRAME)}>
         <section aria-label="Selesai hari ini" className="flex min-h-0 flex-1 flex-col">
-          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-hairline px-5 max-lg:hidden">
-            <span className="flex items-center gap-2 text-body font-title text-fg">
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line px-5 max-lg:hidden">
+            <span className="flex items-center gap-2 text-body font-emphasis text-fg">
               Selesai hari ini
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-surface-success px-2 text-hint font-ctl text-success tabular-nums">{today.length}</span>
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-status-ok-surface px-2 text-caption font-emphasis text-status-ok tabular-nums">{today.length}</span>
             </span>
             <button type="button" onClick={onHistory} className={LINK}>Riwayat <ArrowRight aria-hidden="true" className="size-4 shrink-0" /></button>
           </div>
-          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-y border-hairline text-caption text-muted tabular-nums lg:hidden">
-            <span>Selesai hari ini <span className="font-title text-fg">{today.length}</span></span>
-            <span>Rata-rata pulih <span className="font-title text-fg">{avgText}</span></span>
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-y border-line text-caption text-fg-muted tabular-nums lg:hidden">
+            <span>Selesai hari ini <span className="font-emphasis text-fg">{today.length}</span></span>
+            <span>Rata-rata pulih <span className="font-emphasis text-fg">{avgText}</span></span>
           </div>
           <div className="lg:min-h-0 lg:flex-1 nm-toast-pad lg:overflow-y-auto">
             {today.length === 0 ? (
-              <p className="px-5 py-6 text-secondary text-muted max-lg:px-0">Belum ada alarm yang selesai hari ini.</p>
+              <p className="px-5 py-6 text-body text-fg-muted max-lg:px-0">Belum ada alarm yang selesai hari ini.</p>
             ) : (
               <ul className="flex flex-col">
                 {today.map((a) => {
                   const p = placeOf(a.device)
                   return (
-                    <li key={a.id} className="border-b border-hairline">
+                    <li key={a.id} className="border-b border-line">
                       <a
                         href={`/alarm/${a.id}?tab=riwayat`}
                         onClick={(e) => onLinkClick(e)}
-                        className="grid gap-x-3 py-3 pr-5 pl-5 hover:bg-background-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent max-lg:px-0"
+                        className="grid gap-x-3 py-3 pr-5 pl-5 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive max-lg:px-0"
                         style={{ gridTemplateColumns: '1rem minmax(0,1fr) auto' }}
                       >
-                        <span className="flex h-5 items-center text-success"><CheckCircle2 aria-label="Selesai" className="size-4 shrink-0" /></span>
-                        <span className="min-w-0 text-body font-title text-fg wrap-anywhere">{alarmTitle(a)}</span>
-                        <span className="flex h-5 items-center text-hint text-text-tertiary tabular-nums">{time(a.resolved_at ?? a.opened)}</span>
-                        <span className="col-start-2 col-end-4 min-w-0 text-caption text-muted wrap-anywhere">
-                          {[p.place || alarmKindLabel(a.kind), `lama ${shortDur((a.resolved_at ?? now) - a.opened)}`].filter(Boolean).join(' · ')}
+                        <span className="flex h-5 items-center text-status-ok"><CheckCircle2 aria-label="Selesai" className="size-4 shrink-0" /></span>
+                        <span className="min-w-0 text-body font-emphasis text-fg wrap-anywhere">{alarmTitle(a)}</span>
+                        <span className="flex h-5 items-center text-caption text-fg-subtle tabular-nums">{time(a.resolved_at ?? a.opened)}</span>
+                        <span className="col-start-2 col-end-4 min-w-0 text-caption text-fg-muted wrap-anywhere">
+                          {[p.place || alarmKindLabel(a.kind), `lama ${shortDur((a.resolved_at ?? now) - a.opened)}`].filter(Boolean).join(', ')}
                         </span>
                       </a>
                     </li>
@@ -100,9 +100,9 @@ function CalmView({ done, now, deviceCount, onHistory }: { done: readonly Alarm[
               </ul>
             )}
           </div>
-          <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-hairline px-5 text-caption text-muted tabular-nums max-lg:hidden">
+          <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-line px-5 text-caption text-fg-muted tabular-nums max-lg:hidden">
             <span>Rata-rata pulih 7 hari</span>
-            <span className="font-title text-fg">{avgText}</span>
+            <span className="font-emphasis text-fg">{avgText}</span>
           </div>
         </section>
       </Card>
@@ -259,9 +259,9 @@ export default function Alarms({ id }: { id?: string }) {
         label: word,
         onClick: () => setStatusFilter(v),
         endContent: (
-          <span className="flex items-center gap-2 text-hint text-muted tabular-nums">
+          <span className="flex items-center gap-2 text-caption text-fg-muted tabular-nums">
             {n}
-            <Check aria-hidden="true" className={cn('size-4 shrink-0 text-accent', v !== statusFilter && 'invisible')} />
+            <Check aria-hidden="true" className={cn('size-4 shrink-0 text-interactive', v !== statusFilter && 'invisible')} />
           </span>
         ),
       }))}
@@ -295,8 +295,8 @@ export default function Alarms({ id }: { id?: string }) {
   const subtitle = activeLoading
     ? <span role="status" aria-label="Memuat hitungan alarm"><Skeleton width={200} height={16} /></span>
     : activeRoots.length === 0
-      ? <>Tidak ada alarm aktif{now ? <> · dicek {time(now)}<span className="phone:hidden">{zone()}</span></> : null}</>
-      : <>{activeRoots.length} aktif · {critCount} kritis<span className="phone:hidden"> · alarm turunan digabung ke penyebabnya</span></>
+      ? <>Tidak ada alarm aktif{now ? <>, dicek {time(now)}<span className="phone:hidden">{zone()}</span></> : null}</>
+      : <>{activeRoots.length} aktif, {critCount} kritis<span className="phone:hidden">, alarm turunan digabung ke penyebabnya</span></>
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: selectedId !== null ? `/alarm${search}` : undefined }, ...(selectedId !== null ? [{ label: `Alarm #${selectedId}` }] : [])]} bleed="split">
@@ -319,9 +319,9 @@ export default function Alarms({ id }: { id?: string }) {
                 hasChevron
                 button={{ size: 'sm', variant: 'secondary', label: buildingName ? `Gedung: ${buildingName}` : 'Filter gedung', children: buildingName ?? 'Gedung' }}
                 items={[
-                  { id: '', label: 'Semua gedung', endContent: !gedung ? <Check aria-hidden="true" className="size-4 shrink-0 text-accent" /> : undefined, onClick: () => setGedung('') },
+                  { id: '', label: 'Semua gedung', endContent: !gedung ? <Check aria-hidden="true" className="size-4 shrink-0 text-interactive" /> : undefined, onClick: () => setGedung('') },
                   { type: 'divider' },
-                  ...(buildings ?? []).map((b) => ({ id: b.id, label: b.name.trim() || b.id, endContent: gedung === b.id ? <Check aria-hidden="true" className="size-4 shrink-0 text-accent" /> : undefined, onClick: () => setGedung(b.id) })),
+                  ...(buildings ?? []).map((b) => ({ id: b.id, label: b.name.trim() || b.id, endContent: gedung === b.id ? <Check aria-hidden="true" className="size-4 shrink-0 text-interactive" /> : undefined, onClick: () => setGedung(b.id) })),
                 ]}
               />
               {tab === 'aktif' && <span className="lg:hidden">{statusMenu}</span>}
@@ -358,16 +358,16 @@ export default function Alarms({ id }: { id?: string }) {
               listHeader={
                 <>
                   <span className="min-w-0 truncate tabular-nums">
-                    <span className="font-title text-fg">{filtering ? `${shownRoots(filteredActive)} dari ${activeRoots.length}` : `${activeRoots.length} aktif`}</span>
-                    {statusFilter !== 'semua' ? ` · ${triageWord}` : ' · urut menurut urgensi'}
+                    <span className="font-emphasis text-fg">{filtering ? `${shownRoots(filteredActive)} dari ${activeRoots.length}` : `${activeRoots.length} aktif`}</span>
+                    {statusFilter !== 'semua' ? `, ${triageWord}` : ', urut menurut urgensi'}
                   </span>
                   {statusMenu}
                 </>
               }
               listFooter={
                 <>
-                  <span>Selesai hari ini <span className="font-title text-fg">{doneLoading ? '…' : today.length}</span></span>
-                  <span>Rata-rata pulih <span className="font-title text-fg">{doneLoading ? '…' : avg === null ? 'belum ada' : dur(avg)}</span></span>
+                  <span>Selesai hari ini <span className="font-emphasis text-fg">{doneLoading ? '…' : today.length}</span></span>
+                  <span>Rata-rata pulih <span className="font-emphasis text-fg">{doneLoading ? '…' : avg === null ? 'belum ada' : dur(avg)}</span></span>
                 </>
               }
               listState={
@@ -389,7 +389,7 @@ export default function Alarms({ id }: { id?: string }) {
               scrollKey={`${level}|${gedung}|${q}`}
               listHeader={
                 <span className="min-w-0 truncate tabular-nums">
-                  <span className="font-title text-fg">{filtering ? `${shownRoots(filteredDone)} dari ${shownRoots(done)}` : `${shownRoots(done)} selesai`}</span> · 100 terakhir
+                  <span className="font-emphasis text-fg">{filtering ? `${shownRoots(filteredDone)} dari ${shownRoots(done)}` : `${shownRoots(done)} selesai`}</span>, 100 terakhir
                 </span>
               }
               listState={

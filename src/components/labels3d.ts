@@ -171,19 +171,19 @@ const makeLabelEl = (l: Label3d): HTMLDivElement => {
 
 const STATUS_ID: Record<Card3d['status'], string> = { up: STATUS_LABEL.up, down: STATUS_LABEL.down, none: STATUS_LABEL.unknown }
 // DOM polos tanpa React: kelas Tailwind sebagai string (dipindai dari src/); bentuk kartu = permukaan padat chrome peta
-const CARD_BOX = 'absolute bottom-3 left-1/2 w-max max-w-56 -translate-x-1/2 rounded-card border border-hairline bg-surface px-3 py-2 font-sans text-caption text-fg shadow-2'
-const CARD_STATUS: Record<Card3d['status'], string> = { up: 'text-success', down: 'text-error', none: 'text-muted' }
-const RULER_BOX = '-translate-1/2 rounded-pill border border-hairline bg-surface px-2 py-0.5 font-mono text-micro whitespace-nowrap text-fg shadow-2'
+const CARD_BOX = 'absolute bottom-3 left-1/2 w-max max-w-56 -translate-x-1/2 rounded-card border border-line bg-surface px-3 py-2 font-sans text-caption text-fg shadow-popover'
+const CARD_STATUS: Record<Card3d['status'], string> = { up: 'text-status-ok', down: 'text-status-danger', none: 'text-fg-muted' }
+const RULER_BOX = '-translate-1/2 rounded-pill border border-line bg-surface px-2 py-1 tabular-nums text-caption whitespace-nowrap text-fg shadow-popover'
 // Gaya kartu = permukaan padat chrome peta (FLOAT di mapFloat.ts); semua teks lewat textContent
 const makeCardEl = (c: Card3d): HTMLDivElement => {
   const root = document.createElement('div')
   const box = document.createElement('div')
   box.className = CARD_BOX
   const add = (className: string, text: string) => { const d = document.createElement('div'); d.className = className; d.textContent = text; box.appendChild(d) }
-  add('truncate font-title', c.name)
-  add(`text-micro font-title ${CARD_STATUS[c.status]}`, STATUS_ID[c.status])
-  add('text-micro text-muted', `${c.type}, ${c.floor}`)
-  add('text-micro font-mono text-muted', c.ip || 'Tanpa IP')
+  add('truncate font-emphasis', c.name)
+  add(`text-caption font-emphasis ${CARD_STATUS[c.status]}`, STATUS_ID[c.status])
+  add('text-caption text-fg-muted', `${c.type}, ${c.floor}`)
+  add('text-caption tabular-nums text-fg-muted', c.ip || 'Tanpa IP')
   root.appendChild(box)
   return root
 }

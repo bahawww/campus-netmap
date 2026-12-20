@@ -97,7 +97,7 @@ export function groupCounts(s: Pick<FloorSrc, 'rooms' | 'devs' | 'floorLinks' | 
   return { room: s.rooms.length - stairs, device: s.devs.length, link: s.floorLinks.length + s.crossLinks.length, door: s.floorDoors.length + stairs }
 }
 
-const linkLabel = (s: FloorSrc, l: Link) => `${s.devName(l.a)} ↔ ${s.devName(l.b)}`
+const linkLabel = (s: FloorSrc, l: Link) => `${s.devName(l.a)} - ${s.devName(l.b)}`
 
 /** Simpul datar pohon lantai aktif. Anak grup hanya dimuat bila grupnya terbuka. */
 export function buildFloorNodes(s: FloorSrc, layers: Layers, issues: ReadonlyMap<string, 'err' | 'warn'>, collapsed: ReadonlySet<string>, showDims: boolean): TNode[] {
@@ -119,13 +119,13 @@ export function buildFloorNodes(s: FloorSrc, layers: Layers, issues: ReadonlyMap
     for (const f of s.rooms) if (f.properties.kind === 'stair') obj(roomNode(f))
     for (const f of s.floorDoors) obj({ key: f.properties.id, id: f.properties.id, kind: 'door', cat: 'door', label: `Pintu ${f.properties.width} m`, icon: 'door', meta: s.data.rooms.features.find((r) => r.properties.id === f.properties.room)?.properties.name || undefined })
   }
-  if (head('device', counts.device)) for (const f of s.devs) obj({ key: f.properties.id, id: f.properties.id, kind: 'device', cat: 'device', label: f.properties.name, icon: devIcon(f.properties.type), meta: ipTail(f.properties.ip), dim: f.properties.status === 'down', title: f.properties.status === 'down' ? `${f.properties.name} · Mati` : undefined })
+  if (head('device', counts.device)) for (const f of s.devs) obj({ key: f.properties.id, id: f.properties.id, kind: 'device', cat: 'device', label: f.properties.name, icon: devIcon(f.properties.type), meta: ipTail(f.properties.ip), dim: f.properties.status === 'down', title: f.properties.status === 'down' ? `${f.properties.name}, Mati` : undefined })
   if (head('link', counts.link)) {
     for (const l of [...s.floorLinks, ...s.crossLinks]) {
       const sc = s.crossLinks.includes(l) ? s.scopeLabel(l) : ''
-      obj({ key: l.id, id: l.id, kind: 'link', cat: 'link', label: linkLabel(s, l), icon: 'link', meta: unit(s.lenOf(l), 'm', 1), title: [linkLabel(s, l), sc, l.kind, l.label].filter(Boolean).join(' · ') })
+      obj({ key: l.id, id: l.id, kind: 'link', cat: 'link', label: linkLabel(s, l), icon: 'link', meta: unit(s.lenOf(l), 'm', 1), title: [linkLabel(s, l), sc, l.kind, l.label].filter(Boolean).join(', ') })
     }
-    const tot = Object.entries(s.totals).map(([k, v]) => `${k} ${unit(v, 'm', 0)}`).join(' · ')
+    const tot = Object.entries(s.totals).map(([k, v]) => `${k} ${unit(v, 'm', 0)}`).join(', ')
     if (s.floorLinks.length) {
       out.push({ key: 'tool:tidy', level: 2, kind: 'tool', tool: 'tidy', label: 'Rapikan semua kabel', icon: 'route', title: 'Rute siku otomatis untuk semua kabel di lantai ini' })
       out.push({ key: 'tool:straight', level: 2, kind: 'tool', tool: 'straight', label: 'Luruskan semua kabel', icon: 'ruler', title: 'Lurus semua, buang belokan manual' })
@@ -163,7 +163,7 @@ export function buildSearchNodes(d: Pick<Data, 'rooms' | 'devices' | 'buildings'
   const out: TNode[] = []
   const where = (f: { properties: { building: string; level: number } }) => f.properties.building === here.bid && f.properties.level === here.level ? '' : floorLabel(d.buildings, f.properties)
   const section = (g: 'room' | 'device', n: number) => { out.push({ key: `hasil:${g}`, level: 1, kind: 'group', group: g, label: GROUP_LABEL[g], meta: String(n), expanded: !collapsed.has(`hasil:${g}`) }); return !collapsed.has(`hasil:${g}`) }
-  if (hits.rooms.length && section('room', hits.rooms.length)) for (const f of hits.rooms) out.push({ key: f.properties.id, id: f.properties.id, level: 2, kind: 'room', bid: f.properties.building, lv: f.properties.level, label: roomLabel(f.properties), icon: roomIcon(f.properties.kind), meta: where(f) || roomArea(f), title: where(f) ? `${roomLabel(f.properties)} · ${where(f)}` : undefined })
-  if (hits.devices.length && section('device', hits.devices.length)) for (const f of hits.devices) out.push({ key: f.properties.id, id: f.properties.id, level: 2, kind: 'device', bid: f.properties.building, lv: f.properties.level, label: f.properties.name, icon: devIcon(f.properties.type), meta: where(f) || ipTail(f.properties.ip), title: `${f.properties.name} · ${f.properties.ip || 'tanpa IP'}${where(f) ? ` · ${where(f)}` : ''}` })
+  if (hits.rooms.length && section('room', hits.rooms.length)) for (const f of hits.rooms) out.push({ key: f.properties.id, id: f.properties.id, level: 2, kind: 'room', bid: f.properties.building, lv: f.properties.level, label: roomLabel(f.properties), icon: roomIcon(f.properties.kind), meta: where(f) || roomArea(f), title: where(f) ? `${roomLabel(f.properties)}, ${where(f)}` : undefined })
+  if (hits.devices.length && section('device', hits.devices.length)) for (const f of hits.devices) out.push({ key: f.properties.id, id: f.properties.id, level: 2, kind: 'device', bid: f.properties.building, lv: f.properties.level, label: f.properties.name, icon: devIcon(f.properties.type), meta: where(f) || ipTail(f.properties.ip), title: `${f.properties.name}, ${f.properties.ip || 'tanpa IP'}${where(f) ? `, ${where(f)}` : ''}` })
   return out
 }

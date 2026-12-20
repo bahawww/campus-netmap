@@ -22,7 +22,7 @@ import { cn } from '../ui/cn'
 import { calloutSpot, labelSpot, type LabelBox, type Leader } from '../mapPanelLabel'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { EmptyState, Skeleton, Button, StatusDot } from '../ui'
-import { ArrowRight } from '../icons'
+import { ArrowRight, ArrowUp } from '../icons'
 import { num } from '../format'
 import { buildGraph, impactOf } from '../analysis'
 import { useLive, useLiveDevices } from '../live'
@@ -33,13 +33,13 @@ const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
 const DOT: Record<BState, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', unknown: 'neutral', empty: 'neutral' }
 // Chip gedung: mati = latar tint galat + garis galat; peringatan = nama berwarna; lainnya netral dengan hover muted
 const CHIP: Record<BState, string> = {
-  down: 'border-error/45 bg-surface-error',
-  warn: 'border-hairline bg-surface hover:bg-surface-2',
-  up: 'border-hairline bg-surface hover:bg-surface-2',
-  unknown: 'border-hairline bg-surface hover:bg-surface-2',
-  empty: 'border-hairline bg-surface hover:bg-surface-2',
+  down: 'border-status-danger/45 bg-status-danger-surface',
+  warn: 'border-line bg-surface hover:bg-surface-subtle',
+  up: 'border-line bg-surface hover:bg-surface-subtle',
+  unknown: 'border-line bg-surface hover:bg-surface-subtle',
+  empty: 'border-line bg-surface hover:bg-surface-subtle',
 }
-const CHIP_NAME: Record<BState, string> = { down: 'text-error', warn: 'text-warning', up: 'text-fg', unknown: 'text-muted', empty: 'text-muted' }
+const CHIP_NAME: Record<BState, string> = { down: 'text-status-danger', warn: 'text-status-warn', up: 'text-fg', unknown: 'text-fg-muted', empty: 'text-fg-muted' }
 // Legenda kepala kartu: Normal = titik abu seperti isi gedung normal di peta (mockup), Peringatan/Kritis = warna status
 const LEGEND_DOT = { up: 'neutral', warn: 'warning', down: 'error' } as const
 // Callout perangkat (mockup 1440): hanya di kotak peta yang cukup lebar, paling banyak 4, terburuk dulu (urutan Perlu tindakan)
@@ -54,8 +54,8 @@ const chipCount = (b: Pick<BuildingStatus, 'total' | 'monitored' | 'down'>) =>
 // Legenda memakai kosakata alarm (Kritis) seperti mockup; chip tetap memakai STATE_LABEL
 const LEGEND_LABEL = { up: STATE_LABEL.up, warn: STATE_LABEL.warn, down: 'Kritis' } as const
 // Nama gedung di peta: mati merah, peringatan oranye, lainnya teks utama (mockup)
-const LABEL_NAME: Record<BState, string> = { down: 'text-error', warn: 'text-warning', up: 'text-fg', unknown: 'text-fg', empty: 'text-muted' }
-const LINK = 'inline-flex items-center gap-1 rounded-chip text-secondary text-accent no-underline hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+const LABEL_NAME: Record<BState, string> = { down: 'text-status-danger', warn: 'text-status-warn', up: 'text-fg', unknown: 'text-fg', empty: 'text-fg-muted' }
+const LINK = 'inline-flex items-center gap-1 rounded-badge text-body text-interactive no-underline hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
 const PAD = 28
 // Kampus memanjang utara-selatan di kotak yang lebar: putar 90° agar gedung tidak mengecil (lebar dikoreksi cos lintang)
 export const campusBearing = (bounds: [[number, number], [number, number]] | null): 0 | 90 => {
@@ -128,7 +128,7 @@ export default function MapPanel({ className }: { className?: string }) {
             a.building,
             affected.length ? `${num(affected.length)} ${nounOf(affected.map((id) => dev.get(id)?.type))} terdampak` : null,
             since && liveAt ? ago(since, liveAt) : null,
-          ].filter(Boolean).join(' · '),
+          ].filter(Boolean).join(', '),
         }
       })
   }, [data, ov, graph, live, liveAt])
@@ -257,12 +257,12 @@ export default function MapPanel({ className }: { className?: string }) {
       action={
         <>
           {ov && listed.length > 0 && (
-            <ul aria-label="Legenda status gedung" className="hidden items-center gap-4 text-caption text-muted tabular-nums @xl:flex">
+            <ul aria-label="Legenda status gedung" className="hidden items-center gap-4 text-caption text-fg-muted tabular-nums @xl:flex">
               {legend.map(({ st, n }) => (
                 <li key={st} className="flex items-center gap-2">
                   {/* Normal = abu muda seperti garis gedung normal di peta (mockup: border-emphasized), bukan abu status netral */}
                   {st === 'up'
-                    ? <span role="img" aria-label={`${LEGEND_LABEL[st]}: ${num(n)} gedung`} className="inline-block size-2 shrink-0 rounded-full bg-border-emphasized" />
+                    ? <span role="img" aria-label={`${LEGEND_LABEL[st]}: ${num(n)} gedung`} className="inline-block size-2 shrink-0 rounded-full bg-line-strong" />
                     : <StatusDot variant={LEGEND_DOT[st]} label={`${LEGEND_LABEL[st]}: ${num(n)} gedung`} />}
                   <span aria-hidden="true">{LEGEND_LABEL[st]} {num(n)}</span>
                 </li>
@@ -293,7 +293,7 @@ export default function MapPanel({ className }: { className?: string }) {
             ref={boxRef}
             role="img"
             aria-label="Peta kampus dengan status tiap gedung. Daftar gedung yang bisa dibuka ada di bawah peta."
-            className={cn('relative w-full overflow-hidden rounded-tile bg-map-ground', MAP_H)}
+            className={cn('relative w-full overflow-hidden rounded-panel bg-map-ground', MAP_H)}
             style={{ viewTransitionName: 'netmap-map' }}
           >
             <Map
@@ -342,15 +342,15 @@ export default function MapPanel({ className }: { className?: string }) {
                 <Marker key={b.id} longitude={b.center[0]} latitude={b.center[1]} anchor="center" offset={labelOffsets.get(b.id)} style={{ pointerEvents: 'none' }}>
                   {/* Label gedung (mockup): nama berwarna status, di bawahnya online/total (layar lebar). Nama panjang turun ke baris
                       kedua (maks 7em). Latar tipis agar terbaca di atas basemap; kotak = lebar teks */}
-                  <span aria-hidden="true" className="text-hint block text-center" style={{ maxWidth: '7em' }}>
+                  <span aria-hidden="true" className="text-caption block text-center" style={{ maxWidth: '7em' }}>
                     <span
                       data-bld-label={b.id}
-                      className={cn('inline-flex flex-col items-center rounded-chip bg-bg/85 px-1', !labelOffsets.has(b.id) && 'invisible')}
+                      className={cn('inline-flex flex-col items-center rounded-badge bg-canvas/85 px-1', !labelOffsets.has(b.id) && 'invisible')}
                     >
-                      <span className={cn('font-title', LABEL_NAME[byId.get(b.id)?.state ?? 'unknown'])}>{b.name.trim()}</span>
+                      <span className={cn('font-emphasis', LABEL_NAME[byId.get(b.id)?.state ?? 'unknown'])}>{b.name.trim()}</span>
                       {(() => {
                         const st = byId.get(b.id)
-                        return st && st.monitored > 0 ? <span className="text-micro text-muted tabular-nums slashed-zero max-sm:hidden">{num(st.monitored - st.down)}/{num(st.total)}</span> : null
+                        return st && st.monitored > 0 ? <span className="text-caption text-fg-muted tabular-nums slashed-zero max-sm:hidden">{num(st.monitored - st.down)}/{num(st.total)}</span> : null
                       })()}
                     </span>
                   </span>
@@ -373,7 +373,7 @@ export default function MapPanel({ className }: { className?: string }) {
               <span
                 key={c.id}
                 aria-hidden="true"
-                className={cn('pointer-events-none absolute size-2 -translate-1/2 rounded-full ring-2 ring-bg', c.down ? 'bg-status-down' : 'bg-status-warning')}
+                className={cn('pointer-events-none absolute size-2 -translate-1/2 rounded-full ring-2 ring-canvas', c.down ? 'bg-status-danger' : 'bg-status-warn')}
                 style={{ left: c.x, top: c.y }}
               />
             ))}
@@ -386,30 +386,30 @@ export default function MapPanel({ className }: { className?: string }) {
                   key={c.id}
                   data-callout={c.id}
                   aria-hidden="true"
-                  className={cn('pointer-events-none absolute flex flex-col gap-0.5 whitespace-nowrap rounded-inset border border-hairline bg-surface px-3 py-2', !q && 'invisible')}
+                  className={cn('pointer-events-none absolute flex flex-col gap-1 whitespace-nowrap rounded-inset border border-line bg-surface px-3 py-2', !q && 'invisible')}
                   style={{ left: q?.x0 ?? 0, top: q?.y0 ?? 0 }}
                 >
-                  <span className="flex items-center gap-2 text-caption font-title text-fg tabular-nums">
-                    <span className={cn('size-2 shrink-0 rounded-full', c.down ? 'bg-status-down' : 'bg-status-warning')} />
+                  <span className="flex items-center gap-2 text-caption font-emphasis text-fg tabular-nums">
+                    <span className={cn('size-2 shrink-0 rounded-full', c.down ? 'bg-status-danger' : 'bg-status-warn')} />
                     {c.title}
                   </span>
-                  {c.meta && <span className="ms-4 text-micro text-muted tabular-nums">{c.meta}</span>}
+                  {c.meta && <span className="ms-4 text-caption text-fg-muted tabular-nums">{c.meta}</span>}
                 </div>
               )
             })}
             {/* Penanda utara (mockup "U ↑"): teks kecil di pojok kanan atas, panah ikut putaran peta */}
-            <span className="text-micro font-title absolute top-3 right-3 flex items-center gap-1 rounded-chip bg-bg/85 px-1 text-muted">
-              U<span aria-hidden="true" className="inline-block" style={{ transform: `rotate(${-bearing}deg)` }}>↑</span>
+            <span className="text-caption font-emphasis absolute top-3 right-3 flex items-center gap-1 rounded-badge bg-canvas/85 px-1 text-fg-muted">
+              U<ArrowUp aria-hidden="true" className="size-3 shrink-0" style={{ transform: `rotate(${-bearing}deg)` }} />
             </span>
             {tip && hot && (
               <div
                 aria-hidden="true"
-                className="border border-border bg-surface shadow-float text-caption rounded-tile pointer-events-none absolute z-10 flex max-w-60 flex-col gap-0.5 px-3 py-2"
+                className="border border-line bg-surface shadow-popover text-caption rounded-panel pointer-events-none absolute z-10 flex max-w-60 flex-col gap-1 px-3 py-2"
                 style={{ left: Math.max(8, Math.min(hot.x + 12, hot.w - 244)), top: Math.max(hot.y - 8, 8), transform: 'translateY(-100%)' }}
               >
-                <span className="font-title text-fg">{tip.name}</span>
-                <span className="text-muted">{STATE_LABEL[tip.state]}</span>
-                <span className="text-muted">{countsText(tip)}</span>
+                <span className="font-emphasis text-fg">{tip.name}</span>
+                <span className="text-fg-muted">{STATE_LABEL[tip.state]}</span>
+                <span className="text-fg-muted">{countsText(tip)}</span>
               </div>
             )}
           </div>
@@ -435,13 +435,13 @@ export default function MapPanel({ className }: { className?: string }) {
                     onBlur={() => setListHot(null)}
                     className={cn(
                       'flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-inset border px-3 text-caption no-underline coarse:h-11',
-                      'transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                      'transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive',
                       CHIP[b.state],
                     )}
                   >
                     <StatusDot variant={DOT[b.state]} label={STATE_LABEL[b.state]} />
-                    <span className={cn('min-w-0 truncate font-title', CHIP_NAME[b.state])}>{b.name}</span>
-                    <span className="ms-auto shrink-0 whitespace-nowrap text-muted tabular-nums slashed-zero">{chipCount(b)}</span>
+                    <span className={cn('min-w-0 truncate font-emphasis', CHIP_NAME[b.state])}>{b.name}</span>
+                    <span className="ms-auto shrink-0 whitespace-nowrap text-fg-muted tabular-nums slashed-zero">{chipCount(b)}</span>
                   </a>
                 </li>
               ))}

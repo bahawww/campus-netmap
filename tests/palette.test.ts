@@ -95,12 +95,11 @@ const pair = (name: string): [string, string] => {
 }
 const appTokens = (i: 0 | 1): Mode => {
   const t = (n: string) => pair(n)[i]
-  // bg = halaman (background-body), surface = kartu (background-surface), sama dengan pemetaan di tokens.css
   return {
-    bg: t('background-body'), surface: t('background-surface'),
-    fg: t('text-primary'), muted: t('text-secondary'), 'border-strong': t('icon-secondary'),
-    accent: t('accent'), success: t('success'), warning: t('warning'), error: t('error'),
-    cta: t('ink'), 'on-cta': t('on-ink'), // token B: tombol utama = tinta
+    bg: t('canvas'), surface: t('surface'),
+    fg: t('fg'), muted: t('fg-muted'), 'border-strong': t('fg-subtle'),
+    accent: t('interactive'), success: t('status-ok'), warning: t('status-warn'), error: t('status-danger'),
+    cta: t('action'), 'on-cta': t('on-action'),
   }
 }
 
@@ -126,8 +125,8 @@ describe('tema netmap', () => {
     expect(css.replace(/\/\*[\s\S]*?\*\//g, '').match(/#[0-9a-fA-F]{3,8}\b/g)?.filter((h) => h !== '#000') ?? []).toEqual([]) // #000 = topeng pudar, bukan warna
   })
   it('token B: chrome padat, tanpa kaca (--material-bg = permukaan, --material-filter none)', () => {
-    expect(css).toMatch(/--material-bg:\s*var\(--color-background-surface\);/)
-    expect(css).toMatch(/--material-filter:\s*none;/)
+    expect(theme).toMatch(/--material-bg:\s*var\(--color-surface\);/)
+    expect(theme).toMatch(/--material-filter:\s*none;/)
   })
   it('token B: abu-abu permukaan mapPalette netral murni (r=g=b), sama dengan tema', () => {
     for (const mode of ['light', 'dark'] as const) {

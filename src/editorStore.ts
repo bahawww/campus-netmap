@@ -153,7 +153,7 @@ export const devicesHere = () => (useDataStore.getState().data?.devices.features
 const pickableHere = <T extends { properties: object }>(fs: T[]) => fs.filter((f) => isPickable(categoryOf(f)))
 
 const OUT = 'Di luar denah gedung'
-const NO_OWN = 'Lantai ini mengikuti denah gedung: buat bentuk sendiri dulu (Struktur → Bentuk lantai)'
+const NO_OWN = 'Lantai ini mengikuti denah gedung: buat bentuk sendiri dulu (Struktur, Bentuk lantai)'
 export const activeBuilding = () => useDataStore.getState().data?.buildings.find((b) => b.id === useMapStore.getState().buildingId)
 
 // Kotak target snap. Mode gedung / gambar gedung: denah gedung lain. Selain itu: denah gedung aktif + ruangan lain di lantai ini.
@@ -776,7 +776,7 @@ export const useEditor = create<EditorState>((set, get) => {
         if (top && undoManager.undoStack.at(-1) === top) undo()
         else toast.info('Tidak bisa diurungkan: sudah ada perubahan setelahnya')
       } } })
-      const msg = [locked.length ? 'Ruangan terkunci tidak dihapus (tekan L untuk membuka kunci)' : '', extra.length ? `${extra.length} salinan tangga di lantai lain ikut terhapus (undo: Ctrl+Z)` : ''].filter(Boolean).join(' · ')
+      const msg = [locked.length ? 'Ruangan terkunci tidak dihapus (tekan L untuk membuka kunci)' : '', extra.length ? `${extra.length} salinan tangga di lantai lain ikut terhapus (undo: Ctrl+Z)` : ''].filter(Boolean).join(', ')
       set({ selectedIds: locked, notice: msg })
     },
 
@@ -846,7 +846,7 @@ export const useEditor = create<EditorState>((set, get) => {
       const pieces = res.flatMap((r) => (r.ok ? r.ids : []))
       const bad = res.flatMap((r) => (r.ok ? [] : [r.reason]))
       // terkunci: pilihan dikosongkan, kalau tidak potongan berikutnya hanya boleh mengenai kepingan ini (cutTargets)
-      set({ draft: [], cursor: null, guides: [], numInput: '', ...(pieces.length ? (get().toolLock ? { selectedIds: [] } : { tool: 'select' as const, selectedIds: pieces }) : {}), notice: bad.join(' · ') })
+      set({ draft: [], cursor: null, guides: [], numInput: '', ...(pieces.length ? (get().toolLock ? { selectedIds: [] } : { tool: 'select' as const, selectedIds: pieces }) : {}), notice: bad.join(', ') })
     },
 
     // Samakan lebar/tinggi semua ruangan terpilih dengan yang pertama dipilih

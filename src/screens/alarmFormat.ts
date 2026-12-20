@@ -59,7 +59,7 @@ export function useDevicePlaces() {
       const b = data?.buildings.find((x) => x.id === p.building)
       const fl = b?.floors.find((x) => x.level === p.level)
       const building = b?.name.trim()
-      map.set(p.id, { device: p, building, buildingId: b?.id, place: [building, fl?.name.trim(), p.room?.trim()].filter(Boolean).join(' · ') })
+      map.set(p.id, { device: p, building, buildingId: b?.id, place: [building, fl?.name.trim(), p.room?.trim()].filter(Boolean).join(', ') })
     }
     return (id: string): DevicePlace => map.get(id) ?? { place: '' }
   }, [data])
@@ -76,7 +76,7 @@ export function kidNoun(kids: readonly Alarm[], placeOf: (id: string) => DeviceP
 // Card bergaris 1 px (border, bukan inset-ring): di bawah lg garisnya dilepas, jadi daftar HP tidak berbingkai kiri-kanan (mockup alarm-light-390)
 export const FRAME = 'max-lg:overflow-visible max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:inset-ring-0'
 // Tautan teks di kepala bagian ("Di twin", "Riwayat"): aksen, garis bawah saat hover
-export const LINK = 'inline-flex cursor-pointer items-center gap-1 rounded-chip text-caption text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+export const LINK = 'inline-flex cursor-pointer items-center gap-1 rounded-badge text-caption text-interactive underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
 
 /** Selesai hari ini dan rata-rata pulih 7 hari dari riwayat (alarm penyebab saja; anak ikut induknya). */
 export function recoveryStats(done: readonly Alarm[], now: number) {

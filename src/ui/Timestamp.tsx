@@ -49,9 +49,9 @@ export function Timestamp({ value, format = 'relative', isLive, hasTooltip = tru
   if (Number.isNaN(ms)) return null
   const d = new Date(ms)
   const time = (
-    <time dateTime={d.toISOString()} tabIndex={hasTooltip ? 0 : undefined} className="type-supporting text-muted tabular-nums slashed-zero">
+    <time dateTime={d.toISOString()} tabIndex={hasTooltip ? 0 : undefined} className="text-caption text-fg-muted tabular-nums slashed-zero">
       {format === 'relative' ? formatRelative(ms, now) : DATE_TIME.format(d)}
     </time>
   )
-  return <span className={cn('type-supporting text-muted', className)}>{hasTooltip ? <Tooltip text={FULL.format(d)}>{time}</Tooltip> : time}</span>
+  return <span className={cn('text-caption text-fg-muted', className)}>{hasTooltip ? <Tooltip text={FULL.format(d)}>{time}</Tooltip> : time}</span>
 }

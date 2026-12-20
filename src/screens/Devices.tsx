@@ -55,7 +55,7 @@ const PAGE_SIZE = 25
 const csv = (v: string) => v.split(',').filter(Boolean)
 const ms = (v: number) => unit(v, 'ms', v < 10 ? 1 : 0)
 const NUM = 'tabular-nums slashed-zero'
-const FOCUS = 'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent'
+const FOCUS = 'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive'
 
 // Kolom tabel desktop (Nama, Status, Lokasi, IP, Model, Latensi 24 jam, Alarm, menu ⋯). Model, Latensi, dan Alarm bisa
 // disembunyikan lewat Atur kolom. Panel detail terbuka: tanpa Model, Alarm, dan menu. Lebar mengikuti colgroup mockup
@@ -75,8 +75,8 @@ const colsOf = (narrow: boolean, show: (c: OptCol) => boolean): CSSProperties =>
 const CELLS = 'gap-4 ps-6 pe-4 xl:gap-6'
 
 // Tag alarm statis r4 h20 (mockup .tag): merah untuk Mati, oranye untuk Peringatan, abu untuk lainnya
-const ALARM_TAG: Partial<Record<DeviceRow['tone'], string>> = { down: 'bg-surface-error text-error', warning: 'bg-surface-warning text-warning' }
-const LAT_TEXT: Partial<Record<DeviceRow['tone'], string>> = { down: 'text-error', warning: 'text-warning', cut: 'text-muted' }
+const ALARM_TAG: Partial<Record<DeviceRow['tone'], string>> = { down: 'bg-status-danger-surface text-status-danger', warning: 'bg-status-warn-surface text-status-warn' }
+const LAT_TEXT: Partial<Record<DeviceRow['tone'], string>> = { down: 'text-status-danger', warning: 'text-status-warn', cut: 'text-fg-muted' }
 
 function downloadCsv(text: string) {
   const a = document.createElement('a')
@@ -283,14 +283,14 @@ export default function Devices({ id }: { id?: string }) {
             aria-checked={on}
             onClick={() => setStatusFilter(v)}
             className={cn(
-              'inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-pill border px-3 text-caption font-title whitespace-nowrap ctl-motion coarse:h-11',
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
-              on ? 'border-accent bg-surface-accent text-accent' : 'border-border-emphasized bg-surface text-fg hover:bg-background-muted',
+              'inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-pill border px-3 text-caption font-emphasis whitespace-nowrap ctl-motion coarse:h-11',
+              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive',
+              on ? 'border-interactive bg-surface-selected text-interactive' : 'border-line-strong bg-surface text-fg hover:bg-surface-subtle',
             )}
           >
             {on ? <Check aria-hidden="true" size={16} /> : v !== 'all' && <StatusGlyph tone={v === 'warn' ? 'warning' : v === 'none' ? 'unknown' : v} />}
             <span>{FILTER_LABEL[v]}</span>
-            <span className={cn(NUM, 'font-body', on ? 'text-accent' : 'text-muted')}>{statusCount[v]}</span>
+            <span className={cn(NUM, 'font-body', on ? 'text-interactive' : 'text-fg-muted')}>{statusCount[v]}</span>
           </button>
         )
       })}
@@ -348,8 +348,8 @@ export default function Devices({ id }: { id?: string }) {
       >
         {/* native: label dua warna (kunci abu, nilai utama) seperti mockup; kelas dari buttonClasses src/ui */}
         <button type="button" aria-label={`${f.key}: ${chipText(f)}`} className={buttonClasses({ size: 'sm', variant: 'secondary', trailIcon: true, className: 'group ui-trigger-open max-w-60' })}>
-          <span className="min-w-0 truncate"><span className="text-muted">{f.key}:</span> {chipText(f)}</span>
-          <ChevronDown aria-hidden="true" size={16} className="shrink-0 text-text-tertiary transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none" />
+          <span className="min-w-0 truncate"><span className="text-fg-muted">{f.key}:</span> {chipText(f)}</span>
+          <ChevronDown aria-hidden="true" size={16} className="shrink-0 text-fg-subtle transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none" />
         </button>
       </Popover>
       {f.selected.length > 0 && removeButton(f.key, () => f.set([]))}
@@ -368,12 +368,12 @@ export default function Devices({ id }: { id?: string }) {
           {id && <div className="flex flex-col items-start gap-2">{facetTriggers}</div>}
           {!id && (
             <fieldset className="flex flex-col gap-1">
-              <legend className="mb-2 text-caption text-muted">Kolom</legend>
+              <legend className="mb-2 text-caption text-fg-muted">Kolom</legend>
               {OPT_COLS.map((c) => <CheckboxInput key={c.key} size="sm" label={c.label} value={show(c.key)} onChange={(on) => toggleCol(c.key, on)} />)}
             </fieldset>
           )}
           <div className="flex flex-col items-start gap-2">
-            <span className="text-caption text-muted">Urutkan dalam grup</span>
+            <span className="text-caption text-fg-muted">Urutkan dalam grup</span>
             {sortMenu}
           </div>
           {portCheckbox}
@@ -404,7 +404,7 @@ export default function Devices({ id }: { id?: string }) {
       {activeCount > 0 && (
         <div className="flex flex-wrap items-center gap-1">
           {facets.filter((f) => f.selected.length).map((f) => (
-            <span key={f.key} className="inline-flex max-w-full items-center gap-1 text-secondary text-fg">
+            <span key={f.key} className="inline-flex max-w-full items-center gap-1 text-body text-fg">
               <span className="wrap-anywhere">{f.key}: {chipText(f)}</span>
               {removeButton(f.key, () => f.set([]))}
             </span>
@@ -414,19 +414,19 @@ export default function Devices({ id }: { id?: string }) {
       {sheetOpen && (
         <div id="perangkat-filter" role="region" aria-label="Filter perangkat" className="flex flex-col gap-4 py-3 rule-t">
           <div className="flex items-center justify-between">
-            <span className="text-body font-title text-fg">Filter</span>
+            <span className="text-body font-emphasis text-fg">Filter</span>
             <Button size="sm" variant="ghost" label="Reset filter" onClick={resetFilters} />
           </div>
           <div>
-            <p className="mb-2 text-caption text-muted">Jenis</p>
+            <p className="mb-2 text-caption text-fg-muted">Jenis</p>
             <FacetList inline label="Jenis" options={typeOptions} selected={activeTypes} onChange={(v) => setTypeFilter(v.join(','))} />
           </div>
           <div>
-            <p className="mb-2 text-caption text-muted">Gedung</p>
+            <p className="mb-2 text-caption text-fg-muted">Gedung</p>
             <FacetList inline label="Gedung" options={buildingOptions} selected={activeBuildings} onChange={(v) => setBuildingFilter(v.join(','))} />
           </div>
           <div>
-            <p className="mb-2 text-caption text-muted">Urutkan dalam grup</p>
+            <p className="mb-2 text-caption text-fg-muted">Urutkan dalam grup</p>
             {sortMenu}
           </div>
           {portCheckbox}
@@ -461,7 +461,7 @@ export default function Devices({ id }: { id?: string }) {
           <span className="flex min-w-0 items-end">
             <Sparkline values={vals} label={`Latensi 24 jam ${d.name}`} tone={d.tone === 'warning' ? 'warning' : 'neutral'} width={id ? 64 : 80} height={24} />
             {/* Garis berhenti saat perangkat tak menjawab: ekor titik-titik (merah bila Mati, abu bila Terputus) */}
-            {dead && <span aria-hidden="true" className={cn('mb-1 w-3 border-t-2 border-dotted', d.tone === 'down' ? 'border-error' : 'border-border-emphasized')} />}
+            {dead && <span aria-hidden="true" className={cn('mb-1 w-3 border-t-2 border-dotted', d.tone === 'down' ? 'border-status-danger' : 'border-line-strong')} />}
           </span>
         )}
         <span className={cn('min-w-13 shrink-0 text-end text-caption', NUM, LAT_TEXT[d.tone] ?? 'text-fg')}>
@@ -513,15 +513,15 @@ export default function Devices({ id }: { id?: string }) {
           : <StatusWord tone={d.tone} after={since(d)} isCompact />
       // Mockup .it: ubin 32, baris atas nama 14/500 + status 13, baris bawah 12 (lokasi · IP, jenis), jarak 4, padding 12
       return (
-        <a key={d.id} {...common} className={cn('flex items-center gap-3 py-3 rule-b last:border-b-0', FOCUS, selected && 'bg-surface-accent')}>
+        <a key={d.id} {...common} className={cn('flex items-center gap-3 py-3 rule-b last:border-b-0', FOCUS, selected && 'bg-surface-selected')}>
           <TypeTile type={d.type} tone={d.tone} />
           <span className="flex min-w-0 grow flex-col gap-1">
             <span className="flex min-w-0 items-baseline justify-between gap-2">
-              <span className="truncate text-body font-title text-fg">{d.name}</span>
+              <span className="truncate text-body font-emphasis text-fg">{d.name}</span>
               <span className="flex max-w-48 shrink-0 justify-end text-caption">{status}</span>
             </span>
-            <span className="flex min-w-0 justify-between gap-2 text-hint text-muted">
-              <span className={cn('truncate', NUM)}>{[d.buildingName, shortFloor(d.floorName), d.ip || 'tanpa IP'].filter(Boolean).join(' · ')}</span>
+            <span className="flex min-w-0 justify-between gap-2 text-caption text-fg-muted">
+              <span className={cn('truncate', NUM)}>{[d.buildingName, shortFloor(d.floorName), d.ip || 'tanpa IP'].filter(Boolean).join(', ')}</span>
               <span className="shrink-0">{TYPE_LABEL[d.type] ?? 'Perangkat'}</span>
             </span>
           </span>
@@ -533,28 +533,28 @@ export default function Devices({ id }: { id?: string }) {
         <a
           {...common}
           style={cols}
-          className={cn('relative grid min-h-13 items-center py-2 text-caption', CELLS, FOCUS, selected ? 'bg-surface-accent' : 'hover:bg-background-muted')}
+          className={cn('relative grid min-h-13 items-center py-2 text-caption', CELLS, FOCUS, selected ? 'bg-surface-selected' : 'hover:bg-surface-subtle')}
         >
-          {selected && <span aria-hidden="true" className="absolute inset-y-0 start-0 w-0.5 bg-accent" />}
+          {selected && <span aria-hidden="true" className="absolute inset-y-0 start-0 w-0.5 bg-interactive" />}
           <span className="flex min-w-0 items-center gap-3">
             <TypeTile type={d.type} tone={d.tone} />
             <span className="flex min-w-0 flex-col">
-              <span className="truncate font-title text-fg">{d.name}</span>
-              <span className={cn('truncate text-hint text-muted', NUM)}>{reason(d, ms)}</span>
+              <span className="truncate font-emphasis text-fg">{d.name}</span>
+              <span className={cn('truncate text-caption text-fg-muted', NUM)}>{reason(d, ms)}</span>
             </span>
           </span>
           <StatusWord tone={d.tone} after={id ? undefined : since(d)} className="min-w-0" />
           <span className="flex min-w-0 flex-col">
-            <span className="truncate text-fg">{id ? [d.buildingName, shortFloor(d.floorName)].filter(Boolean).join(' · ') : place(d)}</span>
-            {!id && d.room && <span className="truncate text-hint text-muted">{d.room}</span>}
+            <span className="truncate text-fg">{id ? [d.buildingName, shortFloor(d.floorName)].filter(Boolean).join(', ') : place(d)}</span>
+            {!id && d.room && <span className="truncate text-caption text-fg-muted">{d.room}</span>}
           </span>
           <span className={cn('truncate text-fg', NUM)}>{d.ip || 'tanpa IP'}</span>
-          {!id && show('model') && <span className={cn('truncate', d.model ? 'text-muted' : 'text-text-tertiary')}>{d.model || '-'}</span>}
+          {!id && show('model') && <span className={cn('truncate', d.model ? 'text-fg-muted' : 'text-fg-subtle')}>{d.model || '-'}</span>}
           {show('latency') && latencyCell(d)}
           {!id && show('alarm') && (
             <span className="flex">
               {/* native: tag statis r4 h20 (mockup .tag); Badge src/ui berbentuk kapsul */}
-              {alarm ? <span title={`Alarm #${alarm}`} className={cn('inline-flex h-5 items-center rounded-chip px-2 text-hint font-title whitespace-nowrap', NUM, ALARM_TAG[d.tone] ?? 'bg-background-muted text-muted')}>#{alarm}</span> : <span className="text-text-tertiary">-</span>}
+              {alarm ? <span title={`Alarm #${alarm}`} className={cn('inline-flex h-5 items-center rounded-badge px-2 text-caption font-emphasis whitespace-nowrap', NUM, ALARM_TAG[d.tone] ?? 'bg-surface-subtle text-fg-muted')}>#{alarm}</span> : <span className="text-fg-subtle">-</span>}
             </span>
           )}
           {/* Tempat menu ⋯ (tombol di luar tautan agar tidak bersarang) */}
@@ -575,7 +575,7 @@ export default function Devices({ id }: { id?: string }) {
           type="button"
           aria-label={`Urutkan menurut ${label}${on ? `, ${sortDir === 'asc' ? 'naik' : 'turun'}` : ''}`}
           onClick={() => (on ? setSortDir(sortDir === 'asc' ? 'desc' : 'asc') : setSort(k))}
-          className={cn('inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-chip font-title hover:text-fg', FOCUS, on ? 'text-fg' : 'text-text-tertiary')}
+          className={cn('inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-badge font-emphasis hover:text-fg', FOCUS, on ? 'text-fg' : 'text-fg-subtle')}
         >
           <span className="truncate">{label}</span>
           {on && (sortDir === 'asc' ? <ArrowUp aria-hidden="true" size={12} className="shrink-0" /> : <ArrowDown aria-hidden="true" size={12} className="shrink-0" />)}
@@ -585,7 +585,7 @@ export default function Devices({ id }: { id?: string }) {
   }
   const tableHead = !phone && data && rows.length > 0 && (
     // Kepala 40: teks 12/16 medium abu tersier (mockup th)
-    <div style={cols} role="group" aria-label="Kepala tabel" className={cn('grid h-10 items-center text-hint font-title text-text-tertiary rule-b', CELLS)}>
+    <div style={cols} role="group" aria-label="Kepala tabel" className={cn('grid h-10 items-center text-caption font-emphasis text-fg-subtle rule-b', CELLS)}>
       {headSort('name', 'Nama')}
       {headSort('status', 'Status')}
       <span>Lokasi</span>
@@ -627,9 +627,9 @@ export default function Devices({ id }: { id?: string }) {
     <div ref={listRef} role="listbox" aria-label="Daftar perangkat" onKeyDown={nav.onKeyDown} className="fade-in">
       {pg.sections.map((s) => (
         <div key={s.key} role="group" aria-label={`${s.label}, ${s.total}`}>
-          <div aria-hidden="true" className={cn('flex min-w-0 items-center text-hint font-title text-muted', phone ? 'pt-4 pb-1' : 'h-8 bg-background-muted ps-6 pe-4 rule-b')}>
-            <span className={cn('shrink-0', NUM)}>{s.label} · {s.total}</span>
-            {s.key === 'cut' && !phone && cutText && <span className="truncate">&nbsp;· {cutText}</span>}
+          <div aria-hidden="true" className={cn('flex min-w-0 items-center text-caption font-emphasis text-fg-muted', phone ? 'pt-4 pb-1' : 'h-8 bg-surface-subtle ps-6 pe-4 rule-b')}>
+            <span className={cn('shrink-0', NUM)}>{s.label}, {s.total}</span>
+            {s.key === 'cut' && !phone && cutText && <span className="truncate">&nbsp;, {cutText}</span>}
           </div>
           {s.rows.map(row)}
         </div>
@@ -638,8 +638,8 @@ export default function Devices({ id }: { id?: string }) {
   )
 
   const footer = data && rows.length > 0 && (
-    <div className={cn('flex items-center justify-between gap-4 text-caption text-muted', phone ? 'py-4' : 'h-12 ps-6 pe-4 rule-t')}>
-      <span className={NUM}>Menampilkan <span className="font-title text-fg">{pg.from}–{pg.to}</span> dari {rows.length}</span>
+    <div className={cn('flex items-center justify-between gap-4 text-caption text-fg-muted', phone ? 'py-4' : 'h-12 ps-6 pe-4 rule-t')}>
+      <span className={NUM}>Menampilkan <span className="font-emphasis text-fg">{pg.from}–{pg.to}</span> dari {rows.length}</span>
       {(pg.pages > 1 || !phone) && (
         <span className="flex items-center gap-2">
           <span className={NUM}>Halaman {pg.page} dari {pg.pages}</span>
@@ -655,7 +655,7 @@ export default function Devices({ id }: { id?: string }) {
       // L8/H15: saat detail terbuka, h1 dipegang nama perangkat di panel detail
       as={id ? 'h2' : 'h1'}
       title="Perangkat"
-      subtitle={data ? [`${all.length} perangkat`, id || phone ? '' : typeSummary(all), id || phone ? 'bermasalah di atas' : 'yang bermasalah selalu di atas'].filter(Boolean).join(' · ') : undefined}
+      subtitle={data ? [`${all.length} perangkat`, id || phone ? '' : typeSummary(all), id || phone ? 'bermasalah di atas' : 'yang bermasalah selalu di atas'].filter(Boolean).join(', ') : undefined}
       actions={phone ? undefined : (
         <>
           <Button size="md" variant="secondary" label={id ? 'Ekspor' : 'Ekspor CSV'} icon={<Download aria-hidden="true" size={16} />} isDisabled={!rows.length} onClick={() => downloadCsv(devicesCsv(rows))} />
@@ -722,7 +722,7 @@ export default function Devices({ id }: { id?: string }) {
       {header}
       {notices}
       {toolbar}
-      <section aria-label="Tabel perangkat" className={cn(!phone && 'overflow-hidden rounded-card border border-border bg-surface')}>
+      <section aria-label="Tabel perangkat" className={cn(!phone && 'overflow-hidden rounded-card border border-line bg-surface')}>
         {tableHead}
         {list}
         {footer}

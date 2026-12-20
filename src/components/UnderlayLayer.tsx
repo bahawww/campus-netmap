@@ -50,7 +50,7 @@ export default function UnderlayLayer() {
   const handles = on && plan && !plan.hidden && !plan.locked && pickable
   return (
     <>
-      {over && <div data-testid="underlay-drop" className="pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-ctl border-2 border-dashed border-sig-select bg-bg/60 text-fg text-body">Lepas gambar untuk jadi denah latar {building?.floors.find((f) => f.level === level)?.name}</div>}
+      {over && <div data-testid="underlay-drop" className="pointer-events-none absolute inset-2 z-10 grid place-items-center rounded-control border-2 border-dashed border-sig-select bg-canvas/60 text-fg text-body">Lepas gambar untuk jadi denah latar {building?.floors.find((f) => f.level === level)?.name}</div>}
       {handles && planCorners(plan).map((p, i) => (
         <Marker key={i} longitude={p[0]} latitude={p[1]} draggable onClick={(e) => e.originalEvent.stopPropagation()}
           onDrag={(e) => {

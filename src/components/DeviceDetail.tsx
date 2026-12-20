@@ -71,7 +71,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   }
 
   const building = data.buildings.find((b) => b.id === device.building)
-  const locationText = `${building?.name ?? device.building} · ${floorName(building, device.level)}${device.room ? ` · ${device.room}` : ''}`
+  const locationText = `${building?.name ?? device.building}, ${floorName(building, device.level)}${device.room ? `, ${device.room}` : ''}`
 
   const st = effStatus(device, live)
   const liveEntry = device.sim ? undefined : live[device.id]
@@ -127,13 +127,13 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   const statusNote = device.sim
     ? '(simulasi)'
     : liveEntry
-      ? [liveEntry.status === 'up' && liveEntry.rtt !== undefined && unit(liveEntry.rtt, 'ms', 1), liveEntry.status === 'down' && `sejak ${fmtAgo(liveEntry.since)}`, syncAt && `dicek ${fmtAgo(syncAt)} lalu`].filter(Boolean).join(' · ')
+      ? [liveEntry.status === 'up' && liveEntry.rtt !== undefined && unit(liveEntry.rtt, 'ms', 1), liveEntry.status === 'down' && `sejak ${fmtAgo(liveEntry.since)}`, syncAt && `dicek ${fmtAgo(syncAt)} lalu`].filter(Boolean).join(', ')
       : 'belum ada hasil ping'
   const vitals = useVitals(device.id, enabled)
   const focus3d = () => { requestFocus3d(device.id); refocus('[aria-label="Tampilan gedung 3D"]', '[aria-label="Kontrol 3D"]') }
   const copyQr = () => { void copyText('qr', qrUrl); setMenuOpen(false) }
   const editHere = () => { setMenuOpen(false); onEdit!(device.id) }
-  const pathBtn = <ToggleButton className="w-full aria-pressed:bg-surface-accent aria-pressed:text-accent" label="Jalur" tooltip="Jalur kabel dari perangkat ini" isPressed={pathOpen} size={compact ? 'md' : 'sm'} icon={<Route aria-hidden="true" size={16} className="shrink-0" />} onPressedChange={togglePath} />
+  const pathBtn = <ToggleButton className="w-full aria-pressed:bg-surface-selected aria-pressed:text-interactive" label="Jalur" tooltip="Jalur kabel dari perangkat ini" isPressed={pathOpen} size={compact ? 'md' : 'sm'} icon={<Route aria-hidden="true" size={16} className="shrink-0" />} onPressedChange={togglePath} />
   const impactBtn = <Button label="Dampak" tooltip="Cek dampak bila perangkat ini mati" variant="secondary" size={compact ? 'md' : 'sm'} className="w-full" icon={<CircleAlert aria-hidden="true" size={16} className="shrink-0" />} onClick={runImpact} />
 
   return (
@@ -141,15 +141,15 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
       {/* Kepala kartu (hi-fi .dh): ubin ikon 40, nama 16/500 + jenis 13, lokasi 12; menu lainnya dan tutup di kanan */}
       <section aria-label="Ringkasan perangkat" className="not-last:mb-3">
         <div className="flex items-start gap-3 px-4 pt-4">
-          <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-tile bg-surface-accent text-accent">
-            <DeviceIcon type={device.type} label={false} className="size-5 text-accent" />
+          <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-panel bg-surface-selected text-interactive">
+            <DeviceIcon type={device.type} label={false} className="size-5 text-interactive" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-baseline gap-2">
-              <h2 data-insp-title tabIndex={-1} className="min-w-0 truncate text-title font-title text-fg outline-none" title={device.name}>{device.name}</h2>
-              <span className="shrink-0 text-caption text-muted">{TYPE_LABEL[device.type]}</span>
+              <h2 data-insp-title tabIndex={-1} className="min-w-0 truncate text-body font-emphasis text-fg outline-none" title={device.name}>{device.name}</h2>
+              <span className="shrink-0 text-caption text-fg-muted">{TYPE_LABEL[device.type]}</span>
             </div>
-            <p className="truncate text-hint text-muted" title={locationText}>{locationText}</p>
+            <p className="truncate text-caption text-fg-muted" title={locationText}>{locationText}</p>
           </div>
           <div className="-mt-1 -mr-2 flex shrink-0 items-center">
             {!compact && (
@@ -162,7 +162,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
                 onOpenChange={setMenuOpen}
                 content={(
                   <div className="flex flex-col gap-1">
-                    <Button label={copied === 'qr' ? 'Tautan QR tersalin' : 'Salin tautan QR'} variant="ghost" size="sm" className="justify-start" icon={copied === 'qr' ? <Check aria-hidden="true" size={16} className="shrink-0 text-success" /> : <QrCode aria-hidden="true" size={16} className="shrink-0" />} onClick={copyQr} />
+                    <Button label={copied === 'qr' ? 'Tautan QR tersalin' : 'Salin tautan QR'} variant="ghost" size="sm" className="justify-start" icon={copied === 'qr' ? <Check aria-hidden="true" size={16} className="shrink-0 text-status-ok" /> : <QrCode aria-hidden="true" size={16} className="shrink-0" />} onClick={copyQr} />
                     {editable && (
                       <Button label="Edit di peta" variant="ghost" size="sm" className="justify-start" icon={<PencilRuler aria-hidden="true" size={16} className="shrink-0" />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={editHere} />
                     )}
@@ -182,8 +182,8 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         <div className="flex flex-wrap items-center gap-2 px-4 pt-3 tabular-nums text-caption">
           {st === 'none'
             ? <DeviceStatus tone="unknown" label="Tidak dipantau" />
-            : <DeviceStatus tone={st} className={cn('font-title', st === 'up' ? 'text-success' : st === 'down' ? 'text-error' : undefined)} />}
-          <span className="text-muted">{statusNote}</span>
+            : <DeviceStatus tone={st} className={cn('font-emphasis', st === 'up' ? 'text-status-ok' : st === 'down' ? 'text-status-danger' : undefined)} />}
+          <span className="text-fg-muted">{statusNote}</span>
         </div>
       </section>
 
@@ -203,54 +203,54 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
       <section aria-label="Identitas perangkat" className="px-4 text-caption not-last:mb-3">
         <dl className="flex flex-col gap-2">
           <div className="flex min-h-5 items-center gap-3">
-            <dt className="w-18 shrink-0 text-muted">IP</dt>
+            <dt className="w-18 shrink-0 text-fg-muted">IP</dt>
             <dd className="flex min-w-0 items-center gap-1">
               <span className="truncate text-fg tabular-nums slashed-zero">{device.ip || '—'}</span>
               {device.ip && (
-                <IconButton label="Salin IP" variant="ghost" size="sm" className="-my-2 text-text-tertiary" icon={copied === 'ip' ? <Check aria-hidden="true" size={16} className="shrink-0 text-success" /> : <Copy aria-hidden="true" size={16} className="shrink-0" />} onClick={() => copyText('ip', device.ip)} />
+                <IconButton label="Salin IP" variant="ghost" size="sm" className="-my-2 text-fg-subtle" icon={copied === 'ip' ? <Check aria-hidden="true" size={16} className="shrink-0 text-status-ok" /> : <Copy aria-hidden="true" size={16} className="shrink-0" />} onClick={() => copyText('ip', device.ip)} />
               )}
             </dd>
           </div>
           {device.mac && (
             <div className="flex min-h-5 items-center gap-3">
-              <dt className="w-18 shrink-0 text-muted">MAC</dt>
+              <dt className="w-18 shrink-0 text-fg-muted">MAC</dt>
               <dd className="flex min-w-0 items-center gap-1">
                 <span className="truncate text-fg tabular-nums slashed-zero">{device.mac}</span>
-                <IconButton label="Salin MAC" variant="ghost" size="sm" className="-my-2 text-text-tertiary" icon={copied === 'mac' ? <Check aria-hidden="true" size={16} className="shrink-0 text-success" /> : <Copy aria-hidden="true" size={16} className="shrink-0" />} onClick={() => copyText('mac', device.mac!)} />
+                <IconButton label="Salin MAC" variant="ghost" size="sm" className="-my-2 text-fg-subtle" icon={copied === 'mac' ? <Check aria-hidden="true" size={16} className="shrink-0 text-status-ok" /> : <Copy aria-hidden="true" size={16} className="shrink-0" />} onClick={() => copyText('mac', device.mac!)} />
               </dd>
             </div>
           )}
           {uplink && (
             <div className="flex min-h-5 items-center gap-3">
-              <dt className="w-18 shrink-0 text-muted">Uplink</dt>
-              <dd className="min-w-0 truncate text-fg tabular-nums">{uplink.peer.name}{uplink.peerPort ? ` · port ${uplink.peerPort}` : ''}</dd>
+              <dt className="w-18 shrink-0 text-fg-muted">Uplink</dt>
+              <dd className="min-w-0 truncate text-fg tabular-nums">{uplink.peer.name}{uplink.peerPort ? `, port ${uplink.peerPort}` : ''}</dd>
             </div>
           )}
           {device.model && (
             <div className="flex min-h-5 items-center gap-3">
-              <dt className="w-18 shrink-0 text-muted">Model</dt>
+              <dt className="w-18 shrink-0 text-fg-muted">Model</dt>
               <dd className="min-w-0 truncate text-fg" title={device.model}>{device.model}</dd>
             </div>
           )}
           {rackName(device) && (
             <div className="flex min-h-5 items-center gap-3">
-              <dt className="w-18 shrink-0 text-muted">Rak</dt>
+              <dt className="w-18 shrink-0 text-fg-muted">Rak</dt>
               <dd className="min-w-0 truncate text-fg tabular-nums">{formatRackSummary(device)}</dd>
             </div>
           )}
           {device.type === 'ap' && device.txPower !== undefined && (
             <div className="flex min-h-5 items-center gap-3">
-              <dt className="w-18 shrink-0 text-muted">Daya pancar</dt>
+              <dt className="w-18 shrink-0 text-fg-muted">Daya pancar</dt>
               <dd className="text-fg tabular-nums">{device.txPower} dBm</dd>
             </div>
           )}
           {device.poeDrawW !== undefined && (
             <div className="flex min-h-5 items-center gap-3">
-              <dt className="w-18 shrink-0 text-muted">Daya PoE</dt>
+              <dt className="w-18 shrink-0 text-fg-muted">Daya PoE</dt>
               <dd className="text-fg tabular-nums">{device.poeDrawW} W</dd>
             </div>
           )}
-          {device.notes && <div className="text-muted">{device.notes}</div>}
+          {device.notes && <div className="text-fg-muted">{device.notes}</div>}
         </dl>
       </section>
 
@@ -262,7 +262,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         {compact ? (
           <div className="flex flex-wrap gap-2">
             <Button label="Fokus" tooltip="Fokus di tampilan 3D" variant="secondary" size="sm" icon={<Focus aria-hidden="true" size={16} className="shrink-0" />} onClick={focus3d} />
-            <Button label={copied === 'qr' ? 'Tautan QR tersalin' : 'Salin tautan QR'} variant="secondary" size="sm" icon={copied === 'qr' ? <Check aria-hidden="true" size={16} className="shrink-0 text-success" /> : <QrCode aria-hidden="true" size={16} className="shrink-0" />} onClick={copyQr} />
+            <Button label={copied === 'qr' ? 'Tautan QR tersalin' : 'Salin tautan QR'} variant="secondary" size="sm" icon={copied === 'qr' ? <Check aria-hidden="true" size={16} className="shrink-0 text-status-ok" /> : <QrCode aria-hidden="true" size={16} className="shrink-0" />} onClick={copyQr} />
             {editable && <Button label="Edit di peta" variant="secondary" size="sm" icon={<PencilRuler aria-hidden="true" size={16} className="shrink-0" />} onPointerEnter={onPreloadEditor} onFocus={onPreloadEditor} onClick={editHere} />}
           </div>
         ) : (
@@ -273,8 +273,8 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
           </div>
         )}
         {hl?.kind === 'impact' && hl.source === device.id && (
-          <div className="mt-3 flex items-center justify-between gap-2 rounded-tile bg-surface-error px-3 py-2 text-caption text-error tabular-nums">
-            <span>Memutus {Math.max(0, hl.devices.length - 1)} perangkat · {hl.links.length} kabel</span>
+          <div className="mt-3 flex items-center justify-between gap-2 rounded-panel bg-status-danger-surface px-3 py-2 text-caption text-status-danger tabular-nums">
+            <span>Memutus {Math.max(0, hl.devices.length - 1)} perangkat, {hl.links.length} kabel</span>
             <Button label="Hapus" variant="ghost" size="sm" onClick={() => setHl(null)} />
           </div>
         )}
@@ -289,8 +289,8 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
               options={pathTargets.map((d) => ({ value: d.id, label: d.name }))}
             />
             {pathTo && (path
-              ? <p className="mt-2 text-caption leading-relaxed text-muted tabular-nums"><strong className="font-title text-fg">{unit(path.meters, 'm', 1)}</strong> · {path.links.length} kabel · {path.nodes.map(nameOf).join(' → ')}</p>
-              : <p className="mt-2 text-caption leading-relaxed text-muted">Tidak ada jalur kabel antara keduanya.</p>)}
+              ? <p className="mt-2 text-caption leading-relaxed text-fg-muted tabular-nums"><strong className="font-emphasis text-fg">{unit(path.meters, 'm', 1)}</strong>, {path.links.length} kabel, {path.nodes.map(nameOf).join(', ')}</p>
+              : <p className="mt-2 text-caption leading-relaxed text-fg-muted">Tidak ada jalur kabel antara keduanya.</p>)}
           </div>
         )}
         {!compact && (
@@ -312,7 +312,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
           <div className="flex flex-col gap-3 px-2 pb-2">
             {canEdit(role) && (
               <section aria-label="Simulasi status">
-                <div className="text-caption font-title text-muted">Simulasi status</div>
+                <div className="text-caption font-emphasis text-fg-muted">Simulasi status</div>
                 <StatusSwitch dev={device} />
               </section>
             )}
@@ -333,25 +333,25 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
             )}
 
             <section>
-              <h3 className="mb-2 text-muted tabular-nums text-caption font-title">Tersambung ({neighbors.length})</h3>
+              <h3 className="mb-2 text-fg-muted tabular-nums text-caption font-emphasis">Tersambung ({neighbors.length})</h3>
               {neighbors.length === 0 ? (
-                <p className="text-caption leading-relaxed text-muted">Belum tersambung ke perangkat lain.</p>
+                <p className="text-caption leading-relaxed text-fg-muted">Belum tersambung ke perangkat lain.</p>
               ) : (
                 <div className={cn('nm-divide-rule', 'mx-0')}>
                   {neighbors.map(({ link, peer, myPort, peerPort, meta }) => {
                     const peerDown = effStatus(peer, live) === 'down'
-                    const where = meta && meta.scope !== 'floor' ? `${meta.scope === 'backbone' ? 'Backbone' : 'Antar lantai'} · ${floorLabel(peer)}` : ''
+                    const where = meta && meta.scope !== 'floor' ? `${meta.scope === 'backbone' ? 'Backbone' : 'Antar lantai'}, ${floorLabel(peer)}` : ''
                     return (
                       <ListRow
                         key={link.id}
                         // native: baris daftar berupa tombol (ListRow)
                         as="button"
                         type="button"
-                        className="w-full cursor-pointer px-0 py-3 text-left transition-colors duration-fast ease-out hover:bg-background-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                        className="w-full cursor-pointer px-0 py-3 text-left transition-colors duration-fast ease-out hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive"
                         onClick={() => select(peer.id, peer.level, peer.building)}
                         lead={<DeviceIcon type={peer.type} />}
                         title={peer.name}
-                        meta={<Meta items={[LINK_KIND_LABEL[link.kind], (myPort || peerPort) && `${myPort || '?'} → ${peerPort || '?'}`, where]} />}
+                        meta={<Meta items={[LINK_KIND_LABEL[link.kind], (myPort || peerPort) && `${myPort || '?'} ke ${peerPort || '?'}`, where]} />}
                         trail={peerDown ? <DeviceStatus tone="down" /> : meta ? unit(meta.meters, 'm', 1) : undefined}
                         trailSub={peerDown && meta ? unit(meta.meters, 'm', 1) : undefined}
                       />
@@ -393,11 +393,11 @@ function VitalsBand({ v }: { v: Vitals }) {
   const band: [string, string][] = [['Uptime 24 jam', rows ? uptime(h24) : '—'], ['Uptime 7 hari', rows ? uptime(rows) : '—'], ['Latensi 24 jam', rows ? rttAvg(h24) : '—']]
   return (
     <section aria-label="Kinerja perangkat" aria-busy={!rows || undefined} className="mt-4 not-last:mb-3">
-      <dl className="grid grid-cols-3 border-y border-hairline">
+      <dl className="grid grid-cols-3 border-y border-line">
         {band.map(([k, val], i) => (
-          <div key={k} className={cn('min-w-0 px-4 py-3', i > 0 && 'border-l border-hairline')}>
-            <dt className="truncate text-hint text-muted">{k}</dt>
-            <dd className="truncate text-detail font-title text-fg tabular-nums">{val}</dd>
+          <div key={k} className={cn('min-w-0 px-4 py-3', i > 0 && 'border-l border-line')}>
+            <dt className="truncate text-caption text-fg-muted">{k}</dt>
+            <dd className="truncate text-heading font-emphasis text-fg tabular-nums">{val}</dd>
           </div>
         ))}
       </dl>
@@ -416,13 +416,13 @@ function VitalsSpark({ v }: { v: Vitals }) {
   const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('')
   return (
     <figure className="px-4 not-last:mb-3">
-      <figcaption className="mb-1 flex justify-between gap-2 text-hint text-muted tabular-nums">
+      <figcaption className="mb-1 flex justify-between gap-2 text-caption text-fg-muted tabular-nums">
         <span>Latensi 24 jam</span>
-        {peak && <span>puncak {unit(peak.avg ?? 0, 'ms', 1)} · {time(peak.t)}</span>}
+        {peak && <span>puncak {unit(peak.avg ?? 0, 'ms', 1)}, {time(peak.t)}</span>}
       </figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Grafik latensi 24 jam, puncak ${peak ? unit(peak.avg ?? 0, 'ms', 1) : '—'}`} className="block h-10 w-full overflow-visible">
-        <path d={`${line}L${xy[xy.length - 1][0].toFixed(1)},${H}L${xy[0][0].toFixed(1)},${H}Z`} className="fill-surface-accent stroke-none" />
-        <path d={line} vectorEffect="non-scaling-stroke" className="fill-none stroke-accent" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={`${line}L${xy[xy.length - 1][0].toFixed(1)},${H}L${xy[0][0].toFixed(1)},${H}Z`} className="fill-surface-selected stroke-none" />
+        <path d={line} vectorEffect="non-scaling-stroke" className="fill-none stroke-interactive" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
       </svg>
     </figure>
   )

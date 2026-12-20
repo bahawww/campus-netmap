@@ -130,7 +130,7 @@ export function drag3dFrame(p: Drag3dFrameParams): { entries: [string, Pt][]; va
   layer.setDragPreview({ ids: g.ids, pts: entries.map(([, q]) => q), valid, level })
   layer.setEditGuides(s.guides, level, cross ? { pt: s.p, from: g.level } : null)
   const where = cross ? 'Ke ' + (building.floors.find((f) => f.level === level)?.name ?? `Lantai ${level + 1}`) : s.label
-  setSnapLabel((where ? where + ' · ' : '') + 'Δ ' + fmtM(distM(lead, s.p)))
+  setSnapLabel((where ? where + ', ' : '') + 'Δ ' + fmtM(distM(lead, s.p)))
   setNotice(valid ? '' : OUT_3D)
   return { entries, valid, level, guides: s.guides }
 }

@@ -58,7 +58,7 @@ export function TextInput({ label, size, value, onChange, isLabelHidden, descrip
         FIELD_SKIN, s.h, s.pad, s.text,
         search && !isDisabled ? SEARCH_STATE : fieldState({ error: !!status, disabled: isDisabled, within: true }),
       )}>
-        {startIcon && <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center text-text-tertiary">{startIcon}</span>}
+        {startIcon && <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center text-fg-subtle">{startIcon}</span>}
         <input
           {...rest}
           id={id}
@@ -93,9 +93,12 @@ export function TextInput({ label, size, value, onChange, isLabelHidden, descrip
             aria-pressed={shown}
             aria-controls={id}
             onClick={() => setShown((v) => !v)}
-            className={cn('h-8 shrink-0 cursor-pointer rounded-full px-3 text-caption font-title whitespace-nowrap text-muted hover:bg-background-muted hover:text-fg coarse:h-11', FOCUS)}
+            className={cn('h-8 shrink-0 cursor-pointer rounded-full px-3 text-caption font-emphasis whitespace-nowrap text-fg-muted ctl-motion hover:bg-surface-hover hover:text-fg active:bg-surface-active coarse:h-11', FOCUS)}
           >
-            {shown ? 'Sembunyikan' : 'Tampilkan'}
+            <span className="grid text-center">
+              <span className="col-start-1 row-start-1">{shown ? 'Sembunyikan' : 'Tampilkan'}</span>
+              <span aria-hidden="true" className="invisible col-start-1 row-start-1">Sembunyikan</span>
+            </span>
           </button>
         )}
       </div>

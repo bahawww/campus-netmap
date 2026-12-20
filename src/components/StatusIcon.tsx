@@ -5,11 +5,11 @@ export const STATUS_TONES = { up: 'check', warning: 'triangle', down: 'octagon',
 export type StatusTone = keyof typeof STATUS_TONES
 
 const TONE: Record<StatusTone, string> = {
-  up: 'text-success-fill', warning: 'text-warning-fill-fill', down: 'text-error-fill', unknown: 'text-disabled',
+  up: 'text-status-ok', warning: 'text-warning-fill-fill', down: 'text-status-danger', unknown: 'text-fg-disabled',
 }
 const BASE = 'inline-block shrink-0'
 
-const CUT = { fill: 'none', stroke: 'var(--color-background-surface)', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+const CUT = { fill: 'none', stroke: 'var(--color-surface)', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
 export function StatusIcon({ tone, size = 14 }: { tone: StatusTone; size?: number }) {
   const shape = STATUS_TONES[tone]

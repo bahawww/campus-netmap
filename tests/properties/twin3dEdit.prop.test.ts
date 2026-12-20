@@ -198,7 +198,7 @@ describe('twin3dEdit S2: snap, pindah lantai, batal', () => {
     expect(Math.abs(distM(p, n.pt) - 0.25)).toBeLessThan(0.001)
     expect(r.guides.length).toBeGreaterThan(0)
     expect(l.setEditGuides).toHaveBeenLastCalledWith(r.guides, 0, null)
-    expect(labels.at(-1)).toMatch(/^Tembok · Δ \d+,\d\d m$/)
+    expect(labels.at(-1)).toMatch(/^Tembok, Δ \d+,\d\d m$/)
   })
 
   it('properti: hasil seret yang di-snap lalu dilepas selalu di dalam floorShape', async () => {
@@ -235,7 +235,7 @@ describe('twin3dEdit S2: snap, pindah lantai, batal', () => {
     expect(eg.slice(0, 2)).toEqual([[], 1])
     expect(eg[2].from).toBe(0)
     near(eg[2].pt, P1)
-    expect(labels.at(-1)).toMatch(/^Ke Lantai 2 · Δ \d+,\d\d m$/)
+    expect(labels.at(-1)).toMatch(/^Ke Lantai 2, Δ \d+,\d\d m$/)
     undoManager.stopCapturing()
     const before = undoManager.undoStack.length, setLevel = jest.fn()
     expect(drag3dCommit(g, { layer: l, ds: useDataStore.getState(), setNotice: () => {}, setLevel })).toBe(true)

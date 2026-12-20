@@ -31,9 +31,9 @@ export function ToolButton({ icon: Ic, label, kbd, active = false, hasVariants, 
         onClick={onClick}
         className={cn(
           'relative grid shrink-0 cursor-pointer place-items-center rounded-pill disabled:cursor-default disabled:opacity-35',
-          'transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+          'transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive',
           mobile ? 'h-11 w-11 snap-start' : 'h-10 w-10 coarse:h-11 coarse:w-11',
-          active ? 'bg-ink text-on-ink' : 'text-muted enabled:hover:bg-surface-2 enabled:hover:text-fg',
+          active ? 'bg-action text-on-action' : 'text-fg-muted enabled:hover:bg-surface-subtle enabled:hover:text-fg',
         )}
       >
         <Ic className={cn('shrink-0', mobile ? 'w-5 h-5' : 'w-4.5 h-4.5')} aria-hidden />

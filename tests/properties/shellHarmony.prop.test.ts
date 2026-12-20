@@ -7,7 +7,7 @@ describe('shell menyatu', () => {
     expect(read('src/index.css')).not.toMatch(/\[role='main'\]\s*\{[^}]*border-start-start-radius/)
   })
   it('pita SplitPane memakai permukaan panel, bukan latar halaman (pita dua warna)', () => {
-    expect(read('src/components/SplitPane.tsx')).toMatch(/nm-band-tabs[^'"]*\bbg-split\b/)
+    expect(read('src/components/SplitPane.tsx')).toMatch(/nm-band-tabs[^'"]*\bbg-surface-split\b/)
   })
   it('aksi halaman (Shell actions) di dalam topbar 56, bukan baris sendiri di atas isi (mockup twin-light-1440)', () => {
     const s = read('src/shell/Shell.tsx')

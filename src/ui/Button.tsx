@@ -46,10 +46,10 @@ const ICON_ONLY_BOX: Record<ControlSize, string> = { sm: 'size-4', md: 'size-5',
 const DOT_AT: Record<ControlSize, string> = { sm: 'top-1 right-1', md: 'top-2 right-2', lg: 'top-2 right-2' }
 
 function Indicator({ indicator, size }: { indicator: ButtonIndicator; size: ControlSize }) {
-  if (indicator.type === 'dot') return <span aria-hidden="true" className={cn('pointer-events-none absolute size-2 rounded-full bg-error-dot ring-2 ring-bg', DOT_AT[size])} />
+  if (indicator.type === 'dot') return <span aria-hidden="true" className={cn('pointer-events-none absolute size-2 rounded-full bg-status-danger-dot ring-2 ring-canvas', DOT_AT[size])} />
   const n = indicator.value > 99 ? '99+' : String(indicator.value)
   return (
-    <span aria-hidden="true" className="pointer-events-none absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-error px-1 text-micro font-ctl text-on-error tabular-nums ring-2 ring-bg">{n}</span>
+    <span aria-hidden="true" className="pointer-events-none absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-status-danger px-1 text-caption font-emphasis text-on-danger tabular-nums ring-2 ring-canvas">{n}</span>
   )
 }
 

@@ -41,19 +41,19 @@ export default function Properti({ ctx }: { ctx: EditorCtx }) {
   if (bmode) content = <BuildingModeProps ctx={ctx} />
   else if (selectedIds.length > 1) content = <MultiProps ctx={ctx} />
   else if (link) content = <>
-    <Header icon={Cable} name="Kabel" meta={joinMeta(`${devName(link.a)} ↔ ${devName(link.b)}`, link.kind)} onClose={close} />
-    <div className="border-b border-border px-4 py-3"><LinkInspector link={link} /></div>
+    <Header icon={Cable} name="Kabel" meta={joinMeta(`${devName(link.a)} - ${devName(link.b)}`, link.kind)} onClose={close} />
+    <div className="border-b border-line px-4 py-3"><LinkInspector link={link} /></div>
     <ActionFoot deleteLabel="Hapus kabel" duplicate={false} />
   </>
   else if (door) content = <>
     <Header icon={DoorOpen} name="Pintu" meta={joinMeta(`${num(door.properties.width, 2)} m`, floorLabel(door))} onClose={close} />
-    <div className="border-b border-border px-4 py-3"><DoorInspector door={door} /></div>
+    <div className="border-b border-line px-4 py-3"><DoorInspector door={door} /></div>
     <ActionFoot deleteLabel="Hapus pintu" duplicate={false} />
   </>
   else if (dev) content = <>
     <Header icon={DEV_ICON[dev.properties.type]} name={dev.properties.name} onName={(v) => useDataStore.getState().updateDevice(dev.properties.id, { name: v })} valid={(v) => v.trim() !== ''} rename nameLabel="Nama perangkat" form={DEVICE_FORM}
       meta={joinMeta(DEV_LABEL[dev.properties.type], floorLabel(dev), dev.properties.room || 'di luar ruangan', dev.properties.ip)} onClose={close} />
-    <div className="border-b border-border px-4 py-3"><DeviceInspector dev={dev} /></div>
+    <div className="border-b border-line px-4 py-3"><DeviceInspector dev={dev} /></div>
     <div className={STACK}>
       <CablingSection ctx={ctx} />
       <ArraySection ctx={ctx} />

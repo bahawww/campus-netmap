@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { scrollInPane } from '../scrollInPane'
 import { slaLevel, SLA_LEVEL, type SlaLevel } from '../slaLevel'
 import { ChevronLeft, ChevronRight, Download, Layers, Printer, QrCode, Server, TriangleAlert } from '../icons'
-import { Table2 } from 'lucide-react' // belum ada di src/icons.ts (milik agen ui)
+import { Table2 } from '../icons'
 import { Button, Card, EmptyState, SegmentedControl, SegmentedControlItem, Table, pixel, proportional, useTableSortable, type TableColumn } from '../ui'
 import { useDataStore } from '../dataStore'
 import { authed, effStatus, useLive } from '../live'
@@ -30,7 +30,7 @@ import { cn } from '../ui/cn'
 type SortDir = 'asc' | 'desc'
 
 // Teks menurut tingkat SLA ('ok' tanpa warna teks)
-const lvText = (l: SlaLevel | null | undefined) => (l === 'warn' ? 'text-status-warning' : l === 'crit' ? 'text-status-down' : undefined)
+const lvText = (l: SlaLevel | null | undefined) => (l === 'warn' ? 'text-status-warn' : l === 'crit' ? 'text-status-danger' : undefined)
 
 // Salinan bentuk SlaRow di server/sla.ts (klien tidak meng-import dari server/)
 interface Row extends Record<string, unknown> {
@@ -116,7 +116,7 @@ function UptimeCell({ uptime, target, end = true }: { uptime: number | null; tar
         {upPct(uptime, target)}
         {low && level && <span className="sr-only"> ({SLA_LEVEL[level].label.toLowerCase()})</span>}
       </span>
-      <span className={cn('whitespace-nowrap text-hint tabular-nums slashed-zero', low ? lvText(level) : 'text-muted')}>{uptimeNote(uptime, target)}</span>
+      <span className={cn('whitespace-nowrap text-caption tabular-nums slashed-zero', low ? lvText(level) : 'text-fg-muted')}>{uptimeNote(uptime, target)}</span>
     </span>
   )
 }
@@ -163,8 +163,8 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
           return (
             // py-1: baris dua tingkat setinggi 60 (mockup 1440), bukan 52 bawaan Table
             <span className="flex min-w-0 flex-col py-1">
-              <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} title={r.name} className="block truncate rounded-chip text-body text-fg hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">{r.name}</a>
-              {sub && <span className="truncate text-hint text-muted tabular-nums">{sub}</span>}
+              <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} title={r.name} className="block truncate rounded-badge text-body text-fg hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive">{r.name}</a>
+              {sub && <span className="truncate text-caption text-fg-muted tabular-nums">{sub}</span>}
             </span>
           )
         },
@@ -182,7 +182,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
     cols.push(
       { key: 'uptime', header: 'Uptime', align: 'end', sortable: true, width: pixel(120), renderCell: (r) => <UptimeCell uptime={r.uptime} target={target} /> },
       { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, width: pixel(88), renderCell: (r) => <span className="text-body tabular-nums slashed-zero">{num(r.incidents)}</span> },
-      { key: 'longestDown', header: 'Gangguan terlama', sortable: true, width: pixel(160), renderCell: (r) => <span className={cn('whitespace-nowrap text-body tabular-nums slashed-zero', !r.longestDown && 'text-muted')}>{r.longestDown ? dur(r.longestDown) : 'Tidak ada'}</span> },
+      { key: 'longestDown', header: 'Gangguan terlama', sortable: true, width: pixel(160), renderCell: (r) => <span className={cn('whitespace-nowrap text-body tabular-nums slashed-zero', !r.longestDown && 'text-fg-muted')}>{r.longestDown ? dur(r.longestDown) : 'Tidak ada'}</span> },
       { key: 'rtt', header: 'RTT rata-rata', align: 'end', sortable: true, width: pixel(120), renderCell: (r) => <span className="whitespace-nowrap text-body tabular-nums slashed-zero">{rttOf(r.rtt)}</span> },
       {
         key: 'coverage',
@@ -193,7 +193,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
         renderCell: (r) => {
           const low = r.coverage < LOW_COVERAGE
           return (
-            <span title={low ? 'Sampel ping di bawah 80%; angka uptime mungkin kurang mewakili' : undefined} className={cn('whitespace-nowrap text-body tabular-nums slashed-zero', low && 'text-status-warning')}>
+            <span title={low ? 'Sampel ping di bawah 80%; angka uptime mungkin kurang mewakili' : undefined} className={cn('whitespace-nowrap text-body tabular-nums slashed-zero', low && 'text-status-warn')}>
               {pctOf(r.coverage, 0)}
               {low && <span className="sr-only"> (sampel rendah)</span>}
             </span>
@@ -207,7 +207,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
         width: pixel(40),
         // Tautan kedua ke tujuan yang sama: tidak masuk urutan Tab, nama baris sudah tautan
         renderCell: (r) => (
-          <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} tabIndex={-1} aria-hidden="true" className="inline-flex text-muted hover:text-fg">
+          <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} tabIndex={-1} aria-hidden="true" className="inline-flex text-fg-muted hover:text-fg">
             <ChevronRight size={16} />
           </a>
         ),
@@ -226,7 +226,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
   })
   return (
     <div className="fade-in">
-      <div className="hidden border-t border-hairline @4xl:block print:block">
+      <div className="hidden border-t border-line @4xl:block print:block">
         <Table data={rows} idKey={(r) => r.id} columns={columns} density="default" plugins={{ sort: sortPlugin }} />
       </div>
 
@@ -235,11 +235,11 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
           const level = slaLevel(r.uptime, target)
           const low = r.coverage < LOW_COVERAGE
           return (
-            <li key={r.id} className="flex flex-col gap-2 border-t border-hairline pt-3 pb-4 sm:px-6">
-              <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} className="nm-hit flex items-center justify-between gap-3 rounded-chip text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+            <li key={r.id} className="flex flex-col gap-2 border-t border-line pt-3 pb-4 sm:px-6">
+              <a href={hrefOf(r)} onClick={(e) => onLinkClick(e)} className="nm-hit flex items-center justify-between gap-3 rounded-badge text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive">
                 <span className="flex min-w-0 items-baseline gap-2">
-                  <span className="truncate text-body font-title" title={r.name}>{r.name}</span>
-                  <span className="shrink-0 text-caption text-muted tabular-nums">{num(r.incidents)} insiden</span>
+                  <span className="truncate text-body font-emphasis" title={r.name}>{r.name}</span>
+                  <span className="shrink-0 text-caption text-fg-muted tabular-nums">{num(r.incidents)} insiden</span>
                 </span>
                 <span className={cn('shrink-0 whitespace-nowrap text-body tabular-nums slashed-zero', lvText(level))}>
                   {upPct(r.uptime, target)}
@@ -248,10 +248,10 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
               </a>
               {grid ? <DayGrid fill days={daysOf(r)} end={end} tz={tz} /> : (
                 // Daftar perangkat satu gedung (tanpa kotak hari): angka tabel di satu baris kecil
-                <p className="m-0 flex flex-wrap gap-x-3 text-caption text-muted tabular-nums slashed-zero">
+                <p className="m-0 flex flex-wrap gap-x-3 text-caption text-fg-muted tabular-nums slashed-zero">
                   <span>Gangguan terlama {dur(r.longestDown)}</span>
                   <span>RTT {rttOf(r.rtt)}</span>
-                  <span className={cn(low && 'text-status-warning')}>Data ping {pctOf(r.coverage, 0)}</span>
+                  <span className={cn(low && 'text-status-warn')}>Data ping {pctOf(r.coverage, 0)}</span>
                 </p>
               )}
             </li>
@@ -270,8 +270,8 @@ function ReportCard({ id, title, subtitle, meta, aside, children, className }: {
       <Card padding={0} className="flex flex-col max-sm:rounded-none max-sm:bg-transparent max-sm:border-0">
         <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 pt-2 pb-4 sm:px-6 sm:pt-6">
           <div className="flex min-w-0 grow basis-64 flex-col">
-            <h2 id={`${id}-judul`} className="text-title font-title text-fg">{title}</h2>
-            {subtitle && <p className={cn('m-0 text-caption text-muted', meta != null && 'max-sm:hidden')}>{subtitle}</p>}
+            <h2 id={`${id}-judul`} className="text-body font-emphasis text-fg">{title}</h2>
+            {subtitle && <p className={cn('m-0 text-caption text-fg-muted', meta != null && 'max-sm:hidden')}>{subtitle}</p>}
           </div>
           {meta && <span className="shrink-0 text-caption text-fg tabular-nums sm:hidden">{meta}</span>}
           {aside}
@@ -522,11 +522,11 @@ export default function Laporan({ building }: { building?: string }) {
   const subtitle = (
     <span className="tabular-nums">
       {isCampus ? <><span className={phoneOnly}>SLA</span><span className={deskOnly}>{'SLA jaringan kampus'}</span></> : `SLA perangkat ${selRow?.name ?? building}`}
-      <span className="meta-sep" />
+      {', '}
       {rep && !loading
         ? <>{day(rep.from)} sampai {day(rep.to)}<span className={deskOnly}> {dateTime(rep.to, { year: 'numeric', timeZone: tz })}</span></>
         : `${days} hari terakhir`}
-      {rep && <><span className="meta-sep" /><span className={phoneOnly}>target {pct(rep.target, 1)}</span><span className={deskOnly}>target uptime {pct(rep.target, 1)}</span></>}
+      {rep && <>{', '}<span className={phoneOnly}>target {pct(rep.target, 1)}</span><span className={deskOnly}>target uptime {pct(rep.target, 1)}</span></>}
     </span>
   )
 
@@ -604,11 +604,11 @@ export default function Laporan({ building }: { building?: string }) {
       loading={loading}
       error={err ? 'Server tidak menjawab /api/sla. Periksa koneksi lalu coba lagi' : null}
       onRetry={retry}
-      skeleton={<div className="border-t border-hairline py-4 sm:px-6"><TableSkeleton rows={5} cols={6} label="Memuat tabel laporan SLA…" /></div>}
-      className="border-t border-hairline py-4 sm:px-6"
+      skeleton={<div className="border-t border-line py-4 sm:px-6"><TableSkeleton rows={5} cols={6} label="Memuat tabel laporan SLA…" /></div>}
+      className="border-t border-line py-4 sm:px-6"
     >
       {!rep || !rep.rows.length ? (
-        <div className="border-t border-hairline py-4 sm:px-6">
+        <div className="border-t border-line py-4 sm:px-6">
           <EmptyState icon={<EmptyFigure name="Plot" label="Plot: belum ada data pemantauan" />} title="Belum ada data pemantauan" description={`Tidak ada sampel status dalam ${days} hari terakhir. Laporan terisi setelah pemantau berjalan.`} />
         </div>
       ) : isCampus ? (
@@ -617,14 +617,14 @@ export default function Laporan({ building }: { building?: string }) {
           sortBy={sortBy} sortDir={sortDir} onSort={handleSort} hrefOf={(r) => hrefOf(keyOf(r))}
           subOf={(r) => {
             const floors = r.id ? floorsOf(r.id) : undefined
-            return [floors ? `${num(floors)} lantai` : r.id ? null : 'belum ditempatkan', `${num(r.devices?.length ?? 0)} perangkat`].filter(Boolean).join(' · ')
+            return [floors ? `${num(floors)} lantai` : r.id ? null : 'belum ditempatkan', `${num(r.devices?.length ?? 0)} perangkat`].filter(Boolean).join(', ')
           }}
         />
       ) : sortedDevices.length && selRow ? (
         <>
           {rep.grid && (
-            <div className="flex flex-col gap-2 border-t border-hairline py-4 sm:px-6">
-              <span className="text-muted"><DayAxis len={Math.min(rep.days, 30)} end={rep.to} tz={tz} /></span>
+            <div className="flex flex-col gap-2 border-t border-line py-4 sm:px-6">
+              <span className="text-fg-muted"><DayAxis len={Math.min(rep.days, 30)} end={rep.to} tz={tz} /></span>
               <DayGrid fill days={(rep.grid[selRow.id] ?? '-'.repeat(30)).slice(-rep.days)} end={rep.to} tz={tz} />
             </div>
           )}
@@ -634,7 +634,7 @@ export default function Laporan({ building }: { building?: string }) {
           />
         </>
       ) : (
-        <div className="border-t border-hairline py-4 sm:px-6">
+        <div className="border-t border-line py-4 sm:px-6">
           <EmptyState isCompact icon={<EmptyFigure name="Plot" label="Plot: belum ada perangkat dipantau" />} title="Belum ada perangkat" description="Gedung ini belum punya perangkat yang dipantau." />
         </div>
       )}
@@ -648,8 +648,8 @@ export default function Laporan({ building }: { building?: string }) {
       <div className="mx-auto flex w-full max-w-360 flex-col gap-4 text-body text-fg sm:gap-6">
         {/* Kop laporan khusus mode cetak */}
         <div className="rule-b hidden pb-3 print:block">
-          <p className="text-title font-title text-fg">Laporan SLA dan uptime Campus NetMap: {isCampus ? 'seluruh kampus' : (selRow?.name ?? building)}</p>
-          <p className="mt-1 text-caption text-muted tabular-nums">
+          <p className="text-body font-emphasis text-fg">Laporan SLA dan uptime Campus NetMap: {isCampus ? 'seluruh kampus' : (selRow?.name ?? building)}</p>
+          <p className="mt-1 text-caption text-fg-muted tabular-nums">
             Periode {days} hari
             {rep ? ` (${fmtDate(rep.from)} s.d. ${fmtDate(rep.to)})` : ''}
             {rep ? `, target SLA ${pct(rep.target, 1)}` : ''}
@@ -694,11 +694,11 @@ export default function Laporan({ building }: { building?: string }) {
               {exportRows.map((row) => {
                 const Icon = row.icon
                 return (
-                  <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-hairline py-4 sm:px-6">
-                    <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-inset bg-background-muted text-muted"><Icon size={16} /></span>
+                  <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-line py-4 sm:px-6">
+                    <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-inset bg-surface-subtle text-fg-muted"><Icon size={16} /></span>
                     <span className="flex min-w-0 grow basis-48 flex-col">
-                      <span className="text-body font-title text-fg">{row.title}</span>
-                      <span className="text-caption text-muted tabular-nums">{row.desc}</span>
+                      <span className="text-body font-emphasis text-fg">{row.title}</span>
+                      <span className="text-caption text-fg-muted tabular-nums">{row.desc}</span>
                     </span>
                     <span role="group" aria-label={row.title} className="flex shrink-0 gap-2 max-sm:ms-13">
                       {row.actions.map((a) => {

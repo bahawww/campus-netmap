@@ -27,7 +27,7 @@ export default function DeviceIcon({ type, className, label }: { type: string; c
   const sized = /(?:^|\s)(?:w|h|size)-/.test(className ?? '')
   return (
     <>
-      <svg viewBox="0 0 16 16" aria-hidden="true" className={cn('inline-block shrink-0 text-muted', !sized && 'w-4 h-4', className)} fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round">
+      <svg viewBox="0 0 16 16" aria-hidden="true" className={cn('inline-block shrink-0 text-fg-muted', !sized && 'w-4 h-4', className)} fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round">
         {g.box}
         <path d={g.pic} data-pictogram="" />
       </svg>

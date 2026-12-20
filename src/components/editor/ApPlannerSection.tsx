@@ -73,24 +73,24 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
         <Button className="coarse:min-h-11" label="Hitung" variant="secondary" size="sm" width="100%" onClick={runPlan} />
 
         {activePreview && (
-          <div className="rounded-ctl bg-surface p-3">
-            <p className="text-caption font-title text-fg tabular-nums not-last:mb-2">
-              Area tanpa sinyal {Math.round(activePreview.result.deadBefore)}% → {Math.round(activePreview.result.deadAfter)}%
+          <div className="rounded-control bg-surface p-3">
+            <p className="text-caption font-emphasis text-fg tabular-nums not-last:mb-2">
+              Area tanpa sinyal {Math.round(activePreview.result.deadBefore)}% menjadi {Math.round(activePreview.result.deadAfter)}%
             </p>
             {activePreview.result.timedOut && (
-              <p className="text-caption leading-relaxed text-muted not-last:mb-2">Batas waktu hitung tercapai; hasil terbaik sementara ditampilkan.</p>
+              <p className="text-caption leading-relaxed text-fg-muted not-last:mb-2">Batas waktu hitung tercapai; hasil terbaik sementara ditampilkan.</p>
             )}
             {activePreview.items.length > 0 ? (
               <>
                 <ol className="m-0 list-none p-0 text-caption">
                   {activePreview.items.map((it, idx) => (
-                    <li key={it.name} className="flex items-center justify-between gap-2 rounded-inset bg-surface-2 px-2 py-1 not-last:mb-1">
+                    <li key={it.name} className="flex items-center justify-between gap-2 rounded-inset bg-surface-subtle px-2 py-1 not-last:mb-1">
                       <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-fg">
-                        <span className="mr-2 text-accent tabular-nums">{idx + 1}.</span>
-                        <span className="font-title">{it.name}</span>
-                        {it.room && <span className="text-muted"> · {it.room}</span>}
+                        <span className="mr-2 text-interactive tabular-nums">{idx + 1}.</span>
+                        <span className="font-emphasis">{it.name}</span>
+                        {it.room && <span className="text-fg-muted">, {it.room}</span>}
                       </span>
-                      <span className="shrink-0 text-muted tabular-nums text-hint">
+                      <span className="shrink-0 text-fg-muted tabular-nums text-caption">
                         {Math.round(it.deadPct)}%
                       </span>
                     </li>
@@ -103,7 +103,7 @@ export default function ApPlannerSection({ ctx }: { ctx: EditorCtx }) {
               </>
             ) : (
               <>
-                <p className="text-caption leading-relaxed text-muted not-last:mb-2">
+                <p className="text-caption leading-relaxed text-fg-muted not-last:mb-2">
                   {activePreview.result.deadBefore <= targetDeadPct
                     ? 'Target sinyal sudah tercapai tanpa AP baru.'
                     : 'Tidak ada titik kandidat AP di ruangan atau koridor lantai ini.'}

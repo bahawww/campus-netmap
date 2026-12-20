@@ -47,18 +47,18 @@ export function TreeRow({ level, icon: Ic, label, meta, selected = false, expand
       style={{ paddingLeft: child ? 8 + (level - 1) * 24 : 8 }}
       className={cn(
         'group/row flex h-8 coarse:h-11 cursor-pointer items-center gap-2 rounded-inset pr-2 text-caption',
-        'transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
-        selected ? 'bg-surface-accent text-accent font-title' : cn('hover:bg-surface-2', dim ? 'text-text-tertiary' : 'text-fg'),
+        'transition-colors duration-fast ease-out motion-reduce:transition-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive',
+        selected ? 'bg-surface-selected text-interactive font-emphasis' : cn('hover:bg-surface-subtle', dim ? 'text-fg-subtle' : 'text-fg'),
       )}
     >
       {parent
-        ? <span aria-hidden onClick={(e) => { e.stopPropagation(); onToggle?.() }} className="grid w-4 h-4 shrink-0 place-items-center coarse:w-11 coarse:h-11"><ChevronRight className={cn('w-4 h-4 shrink-0 text-text-tertiary transition-transform duration-fast motion-reduce:transition-none', expanded && 'rotate-90')} /></span>
+        ? <span aria-hidden onClick={(e) => { e.stopPropagation(); onToggle?.() }} className="grid w-4 h-4 shrink-0 place-items-center coarse:w-11 coarse:h-11"><ChevronRight className={cn('w-4 h-4 shrink-0 text-fg-subtle transition-transform duration-fast motion-reduce:transition-none', expanded && 'rotate-90')} /></span>
         : !child && <span aria-hidden className="w-4 h-4 shrink-0" />}
-      {Ic && <Ic aria-hidden className={cn('w-4 h-4 shrink-0', selected ? 'text-accent' : 'text-text-tertiary')} />}
+      {Ic && <Ic aria-hidden className={cn('w-4 h-4 shrink-0', selected ? 'text-interactive' : 'text-fg-subtle')} />}
       <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>
       {status}
-      {actions && <span onClick={(e) => e.stopPropagation()} className={cn('shrink-0 items-center gap-0.5', selected ? 'flex text-accent' : 'hidden text-text-tertiary coarse:flex group-hover/row:flex group-focus-within/row:flex')}>{actions}</span>}
-      {meta && <span className={cn('shrink-0 tabular-nums slashed-zero text-text-tertiary text-hint', !!actions && (selected ? 'hidden' : 'coarse:hidden group-hover/row:hidden group-focus-within/row:hidden'))}>{meta}</span>}
+      {actions && <span onClick={(e) => e.stopPropagation()} className={cn('shrink-0 items-center gap-1', selected ? 'flex text-interactive' : 'hidden text-fg-subtle coarse:flex group-hover/row:flex group-focus-within/row:flex')}>{actions}</span>}
+      {meta && <span className={cn('shrink-0 tabular-nums slashed-zero text-fg-subtle text-caption', !!actions && (selected ? 'hidden' : 'coarse:hidden group-hover/row:hidden group-focus-within/row:hidden'))}>{meta}</span>}
     </div>
   )
 }

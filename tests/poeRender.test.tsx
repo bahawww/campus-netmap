@@ -38,12 +38,12 @@ describe('PortGrid PoE & BOM laporan', () => {
     // Ubah l3 ke utp -> 15 + 75 = 90 W (90%, hampir penuh)
     const linksWarn: Link[] = [links[0], links[1], { ...links[2], kind: 'utp' }]
     rerender(<PortGrid dev={sw} links={linksWarn} names={names} devices={[sw, ap1, ap2]} />)
-    expect(screen.getByText(/90,0\sW \/ 100\sW \(90%\) · hampir penuh/)).toBeTruthy()
+    expect(screen.getByText(/90,0\sW \/ 100\sW \(90%\), hampir penuh/)).toBeTruthy()
 
     // Tambah AP 15W -> 105 W (melebihi anggaran)
     const ap3 = dev('ap3', 'ap')
     rerender(<PortGrid dev={sw} links={[...linksWarn, { id: 'l4', a: 'sw1', b: 'ap3', kind: 'utp' }]} names={names} devices={[sw, ap1, ap2, ap3]} />)
-    expect(screen.getByText(/105,0\sW \/ 100\sW \(105%\) · melebihi anggaran/)).toBeTruthy()
+    expect(screen.getByText(/105,0\sW \/ 100\sW \(105%\), melebihi anggaran/)).toBeTruthy()
   })
 
   it('bomRows menghasilkan jumlah dan panjang kabel per jenis untuk laporan', () => {

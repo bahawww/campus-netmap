@@ -23,9 +23,9 @@ function Status({ n }: { n: TNode }) {
   if (!n.issue && !n.hidden && !n.locked) return null
   return (
     <span className="flex shrink-0 items-center gap-2">
-      {n.issue && <span role="img" aria-label={n.issue === 'err' ? 'Ada masalah' : 'Ada saran'} className={n.issue === 'err' ? 'h-2 w-2 rounded-pill bg-error-dot' : 'h-2 w-2 rounded-pill bg-warning-dot'} />}
-      {n.hidden && <EyeOff aria-label="Disembunyikan" size={14} className="h-3.5 w-3.5 shrink-0 text-text-tertiary group-hover/row:hidden group-focus-within/row:hidden" />}
-      {n.locked && <Lock aria-label="Terkunci" size={14} className="h-3.5 w-3.5 shrink-0 text-text-tertiary group-hover/row:hidden group-focus-within/row:hidden" />}
+      {n.issue && <span role="img" aria-label={n.issue === 'err' ? 'Ada masalah' : 'Ada saran'} className={n.issue === 'err' ? 'h-2 w-2 rounded-pill bg-status-danger-dot' : 'h-2 w-2 rounded-pill bg-status-warn-dot'} />}
+      {n.hidden && <EyeOff aria-label="Disembunyikan" size={14} className="h-3.5 w-3.5 shrink-0 text-fg-subtle group-hover/row:hidden group-focus-within/row:hidden" />}
+      {n.locked && <Lock aria-label="Terkunci" size={14} className="h-3.5 w-3.5 shrink-0 text-fg-subtle group-hover/row:hidden group-focus-within/row:hidden" />}
     </span>
   )
 }

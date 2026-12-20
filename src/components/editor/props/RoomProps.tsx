@@ -36,7 +36,7 @@ export function stairSummary(l: StairLayout): string {
     ? [shape, `kemiringan ${pct(l.slope * 100, 0)}`, `naik ${unit(l.rise, 'm', 2)}`]
     : [shape, `${l.risers} anak tangga`, `tanjakan ${num(l.riser * 100, 1)} cm`, `injakan ${num(l.tread * 100, 0)} cm`]
   if (bordes > 0.05) parts.push(`bordes ${unit(bordes, 'm', 1)}`)
-  return parts.join(' · ')
+  return parts.join(', ')
 }
 // Jejak lebih besar yang nyaman dan muat (ujung bawah tetap), atau null kalau tidak perlu / tidak bisa
 function growPts(pts: Pt[], p: Pick<RoomPropsT, 'shape' | 'ramp' | 'axis' | 'rev'>, rise: number, fits: (q: Pt[]) => boolean): Pt[] | null {
@@ -84,10 +84,10 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
           const grow = spec && spec.layout.fit !== 'ok' && !it.absorbed && !it.fp ? growPts(pts, rp, Math.max(...segs.map((f) => stairRise(f.properties, infos?.get(f.properties.id)))), (q) => useDataStore.getState().canPlace([[rp.id, q]])) : null
           return (
             <PropSection title={lv.length < 2 ? kindLabel : `${kindLabel} ${fname(lo)} – ${fname(hi)}`}>
-              {lv.length < 2 && <p className="text-caption leading-relaxed text-muted">Tangga ini baru di satu lantai. Pilih lantai tujuan di &ldquo;Sampai lantai&rdquo;.</p>}
+              {lv.length < 2 && <p className="text-caption leading-relaxed text-fg-muted">Tangga ini baru di satu lantai. Pilih lantai tujuan di &ldquo;Sampai lantai&rdquo;.</p>}
               {it.absorbed
-                ? <p className="text-caption leading-relaxed text-muted">Bagian dari tangga di sebelahnya: potongan lajur dan bordes yang menempel digabung otomatis jadi satu tangga U.</p>
-                : spec && <p className="text-caption leading-relaxed text-muted">{stairSummary(spec.layout)}{it.fp ? '. Digabung otomatis dengan bordes dan lajur yang menempel.' : ''}</p>}
+                ? <p className="text-caption leading-relaxed text-fg-muted">Bagian dari tangga di sebelahnya: potongan lajur dan bordes yang menempel digabung otomatis jadi satu tangga U.</p>
+                : spec && <p className="text-caption leading-relaxed text-fg-muted">{stairSummary(spec.layout)}{it.fp ? '. Digabung otomatis dengan bordes dan lajur yang menempel.' : ''}</p>}
               {grow && <div className="flex flex-wrap gap-2"><ChipButton icon={Maximize2} label="Perbesar otomatis" onClick={() => setPts([[rp.id, grow]])} /></div>}
               <OptionSegment label="Bentuk tangga" size="sm" value={prefOf(rp)} onChange={(k) => updateRoom(rp.id, { shape: k === 'auto' ? undefined : (k as Exclude<ReturnType<typeof prefOf>, 'auto'>) })} options={SHAPES.map(([k, t]) => ({ value: k, label: t }))} />
               <OptionSegment label="Anak tangga atau landai" size="sm" value={rp.ramp ? 'ramp' : 'steps'} onChange={(k) => updateRoom(rp.id, { ramp: k === 'ramp' ? true : undefined })} options={[{ value: 'steps', label: 'Anak tangga' }, { value: 'ramp', label: 'Landai' }]} />
@@ -99,7 +99,7 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
                 <ChipButton icon={ArrowUpDown} label="Balik arah naik" onClick={() => updateRoom(rp.id, { rev: rp.rev ? undefined : true })} />
                 <ChipButton icon={RotateCw} label="Putar arah tangga" onClick={() => updateRoom(rp.id, { axis: rp.axis ? undefined : true })} />
               </div>
-              <p className="text-caption leading-relaxed text-muted">Jejak sama di semua lantainya: geser, ubah ukuran, atau ganti bentuk di satu lantai, lantai lain ikut.</p>
+              <p className="text-caption leading-relaxed text-fg-muted">Jejak sama di semua lantainya: geser, ubah ukuran, atau ganti bentuk di satu lantai, lantai lain ikut.</p>
             </PropSection>
           )
         })()}
@@ -125,7 +125,7 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
           {walled && <SwitchRow label="Tembok 3D" value={hasWalls3d(rp)} onChange={(v) => updateRoom(rp.id, { walls3d: v ? undefined : false })} />}
         </PropSection>
       </fieldset>
-      <div className="border-b border-border px-4 pb-2"><SwitchRow label="Kunci" kbd="L" value={!!rp.locked} onChange={ed.toggleLock} /></div>
+      <div className="border-b border-line px-4 pb-2"><SwitchRow label="Kunci" kbd="L" value={!!rp.locked} onChange={ed.toggleLock} /></div>
       {walled && !rp.locked && <>
         <PropSection title={`Tambah di ${rp.kind === 'room' ? 'ruangan' : 'koridor'} ini`}>
           <div className="flex flex-wrap gap-2">
@@ -141,7 +141,7 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
         <PropSection title="Info ruangan" collapsible open={false}>
           <PropRow label="Kode"><TextInput label="Kode ruangan" isLabelHidden size="sm" value={rp.code ?? ''} placeholder="mis. B.201" onChange={(v) => updateRoom(rp.id, { code: v || undefined })} /></PropRow>
           <PropRow label="Kapasitas"><NumScrub label="" ariaLabel="Kapasitas (orang)" value={rp.capacity ?? 0} min={0} onCommit={(v) => updateRoom(rp.id, { capacity: Math.round(v) || undefined })} /></PropRow>
-          <PropRow label="Fungsi" htmlFor="room-use"><input id="room-use" className="h-8 min-w-0 w-full rounded-pill border border-border-emphasized bg-surface px-3 text-caption text-fg transition-colors duration-fast ease-out motion-reduce:transition-none placeholder:text-text-tertiary enabled:hover:border-field-border focus:border-accent focus:shadow-field-focus focus:outline-none disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-2 disabled:text-disabled aria-invalid:border-error coarse:min-h-11" list="room-uses" value={rp.use ?? ''} placeholder="pilih atau ketik" onChange={(e) => updateRoom(rp.id, { use: e.target.value || undefined })} /></PropRow>
+          <PropRow label="Fungsi" htmlFor="room-use"><input id="room-use" className="h-8 min-w-0 w-full rounded-pill border border-line-strong bg-surface px-3 text-caption text-fg transition-colors duration-fast ease-out motion-reduce:transition-none placeholder:text-fg-subtle enabled:hover:border-line-input focus:border-interactive focus:shadow-focus focus:outline-none disabled:cursor-not-allowed disabled:border-transparent disabled:bg-surface-subtle disabled:text-fg-disabled aria-invalid:border-status-danger coarse:min-h-11" list="room-uses" value={rp.use ?? ''} placeholder="pilih atau ketik" onChange={(e) => updateRoom(rp.id, { use: e.target.value || undefined })} /></PropRow>
           <datalist id="room-uses">{USES.map((u) => <option key={u} value={u} />)}</datalist>
           <Selector label="Material tembok" size="sm" value={rp.wallMat ?? ''} onChange={(v) => updateRoom(rp.id, { wallMat: (v || undefined) as WallMaterial | undefined })}
             options={[{ value: '', label: 'Bawaan (5 dB)' }, ...(Object.keys(WALL_MAT_LABEL) as WallMaterial[]).map((k) => ({ value: k, label: WALL_MAT_LABEL[k] }))]} />

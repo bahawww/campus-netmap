@@ -34,7 +34,7 @@ export default function Marquee() {
       if (!start) return
       const p = pos(e)
       // 3D: Shift+klik tetap toggle; baru saat benar-benar menyeret, beri tahu lalu berhenti
-      if (twin) { if (Math.hypot(p.x - start.x, p.y - start.y) >= 4) { start = null; useEditor.getState().setNotice('Kotak pilih hanya di peta 2D · di 3D pakai Shift+klik') } return }
+      if (twin) { if (Math.hypot(p.x - start.x, p.y - start.y) >= 4) { start = null; useEditor.getState().setNotice('Kotak pilih hanya di peta 2D, di 3D pakai Shift+klik') } return }
       box.style.borderStyle = p.x < start.x ? 'dashed' : 'solid'
       Object.assign(box.style, { display: 'block', left: `${Math.min(p.x, start.x)}px`, top: `${Math.min(p.y, start.y)}px`, width: `${Math.abs(p.x - start.x)}px`, height: `${Math.abs(p.y - start.y)}px` })
     }

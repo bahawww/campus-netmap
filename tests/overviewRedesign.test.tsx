@@ -96,10 +96,10 @@ describe('Pita KPI putaran 2 (mockup 390 dan 1440)', () => {
     expect(screen.getByText('Di atas SLA').className).toContain('@3xl:hidden')
     expect(screen.getByText('Di atas SLA 99,5%').className).toContain('@max-3xl:hidden')
     // Catatan "up": teks abu di pita lebar, hijau di pita 2x2
-    expect(screen.getByText('Di atas SLA 99,5%').closest('div')!.className).toContain('@max-3xl:text-success')
+    expect(screen.getByText('Di atas SLA 99,5%').closest('div')!.className).toContain('@max-3xl:text-status-ok')
     expect(screen.getByRole('img', { name: 'Perangkat online' }).parentElement!.className).toContain('@max-3xl:hidden')
-    expect(screen.getByText('/64').className).toContain('text-title')
-    expect(container.querySelector('[role="progressbar"] > div')!.className).toContain('bg-cta')
+    expect(screen.getByText('/64').className).toContain('text-body')
+    expect(container.querySelector('[role="progressbar"] > div')!.className).toContain('bg-action')
   })
 })
 

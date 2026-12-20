@@ -20,12 +20,12 @@ let push: { pts: Pt[]; i: number } | null = null
 // Pegangan edit di atas peta (Marker): area sentuh diperbesar lewat ::after, layar sentuh lebih besar lagi.
 const HANDLE = 'relative touch-none after:absolute after:-inset-2 after:rounded-pill coarse:after:-inset-4'
 const HANDLE_HOVER = 'hover:scale-125'
-const RING = 'ring-1 ring-border-strong'
-const VERTEX = 'h-3.5 w-3.5 cursor-grab rounded-pill border-2 border-sig-select bg-bg'
+const RING = 'ring-1 ring-line-strong'
+const VERTEX = 'h-3.5 w-3.5 cursor-grab rounded-pill border-2 border-sig-select bg-canvas'
 const MID = 'h-2.5 w-2.5 cursor-copy rounded-pill bg-sig-select/35'
-const RESIZE = 'h-3.5 w-3.5 cursor-nwse-resize border-2 border-bg bg-sig-select'
-const ROTATE = 'h-4.5 w-4.5 cursor-grab rounded-pill border-2 border-bg bg-fg'
-const MOVE = 'h-6 w-6 cursor-move rounded-pill border-2 border-bg bg-sig-select/60'
+const RESIZE = 'h-3.5 w-3.5 cursor-nwse-resize border-2 border-canvas bg-sig-select'
+const ROTATE = 'h-4.5 w-4.5 cursor-grab rounded-pill border-2 border-canvas bg-fg'
+const MOVE = 'h-6 w-6 cursor-move rounded-pill border-2 border-canvas bg-sig-select/60'
 const DEV = 'h-6.5 w-6.5 cursor-move rounded-pill border-3 border-sig-select bg-sig-select/20'
 
 // Seret handle sedang berjalan. Handle bisa hilang di tengah seretan (pilihan/alat berubah) tanpa dragend: kurung undo ditutup di sini.

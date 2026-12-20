@@ -1,7 +1,7 @@
 import { cn } from '../../../ui/cn'
 
-const BOX = 'h-5.5 w-5.5 coarse:h-11 coarse:w-11 shrink-0 cursor-pointer rounded-chip border border-border-emphasized focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
-const SEL = 'outline-2 outline-offset-2 outline-accent'
+const BOX = 'h-5.5 w-5.5 coarse:h-11 coarse:w-11 shrink-0 cursor-pointer rounded-badge border border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
+const SEL = 'outline-2 outline-offset-2 outline-interactive'
 
 export interface SwatchesProps {
   label: string
@@ -22,7 +22,7 @@ export function Swatches({ label, colors, value, onChange }: SwatchesProps) {
       ))}
       <label className={cn(BOX, 'relative overflow-hidden bg-surface', custom && SEL)} title="Warna kustom">
         <input type="color" aria-label="Warna kustom" key={custom ? value : 'none'} defaultValue={custom ? value : undefined} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 w-full h-full cursor-pointer opacity-0" />
-        <span aria-hidden className="grid w-full h-full place-items-center text-muted text-hint" style={custom ? { background: value } : undefined}>{custom ? '' : '+'}</span>
+        <span aria-hidden className="grid w-full h-full place-items-center text-fg-muted text-caption" style={custom ? { background: value } : undefined}>{custom ? '' : '+'}</span>
       </label>
     </div>
   )

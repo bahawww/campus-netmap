@@ -52,7 +52,7 @@ describe('DayGrid', () => {
     expect(cells[4].className).toContain('border-dashed')
     expect(cells[4].getAttribute('title')).toBe('Hari ini: Tanpa data, tidak dihitung')
     expect(cells[0].getAttribute('title')).toBe('14 Des: Tanpa gangguan')
-    expect(cells[3].className).toContain('bg-error-dot')
+    expect(cells[3].className).toContain('bg-status-danger-dot')
   })
   it('legenda menyebut keempat arti', () => {
     render(<DayLegend />)

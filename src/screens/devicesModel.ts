@@ -212,7 +212,7 @@ export function reason(r: DeviceRow, fmtMs: (ms: number) => string): string {
 }
 
 /** Lokasi ringkas: "LTB · Lantai 1"; dengan ruang di baris kedua. */
-export const place = (r: Pick<DeviceRow, 'buildingName' | 'floorName'>) => [r.buildingName, r.floorName].filter(Boolean).join(' · ')
+export const place = (r: Pick<DeviceRow, 'buildingName' | 'floorName'>) => [r.buildingName, r.floorName].filter(Boolean).join(', ')
 
 /** CSV baris yang sedang tampil (setelah saringan). Sel berawalan = + - @ dinetralkan (csvCell). */
 export function devicesCsv(rows: readonly DeviceRow[]): string {

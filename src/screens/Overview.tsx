@@ -48,7 +48,7 @@ const LEVEL_DOT: Record<Level, { variant: 'error' | 'warning'; label: string }> 
 const MAX_ATTENTION = 5
 const arrow = <ArrowRight aria-hidden="true" size={16} className="shrink-0" />
 const pin = <MapPin aria-hidden="true" size={16} className="shrink-0" />
-const LINK = 'inline-flex items-center gap-1 rounded-chip text-secondary text-accent no-underline hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+const LINK = 'inline-flex items-center gap-1 rounded-badge text-body text-interactive no-underline hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
 const twinNode = (id: string) => `/digital-twin?node=${encodeURIComponent(id)}`
 const hm = (t: number) => time(t).replace(':', '.')
 // "LTB dan SB", "A, B, dan C"; lebih dari tiga diringkas
@@ -141,7 +141,7 @@ function OverviewKpis() {
         wideOnly: true,
         value: busy ? num(Math.round((busy.utilPct / 100) * busy.capacityGbps * 1000)) : NONE,
         unit: busy ? 'Mbps' : undefined,
-        note: !links ? loading : busy ? `${pct(busy.utilPct, 0)} dari ${num(busy.capacityGbps)} Gbps · ${busy.name}` : 'Belum ada link backbone',
+        note: !links ? loading : busy ? `${pct(busy.utilPct, 0)} dari ${num(busy.capacityGbps)} Gbps, ${busy.name}` : 'Belum ada link backbone',
         bar: busy ? { value: busy.utilPct, label: `Utilisasi ${busy.name}`, tone: busy.utilPct > 85 ? 'warning' : 'neutral' } : undefined,
       },
     ]
@@ -154,35 +154,32 @@ function IncidentBanner() {
   const ov = useOverview()
   const data = useDataStore((s) => s.data)
   const graph = useMemo(() => (data ? buildGraph(data.devices, data.links) : null), [data])
-  if (!ov || !data) return <Skeleton width="100%" height={88} radius={4} />
+  if (!ov || !data) return <Skeleton width="100%" height={72} radius={16} />
 
   const dev = new Map<string, DeviceProps>(data.devices.features.map((f) => [f.properties.id, f.properties]))
   const downs = ov.attention.filter((a) => a.level === 'down')
   const warns = ov.attention.length - downs.length
   const total = ov.counts.monitored
   let tone: 'down' | 'warn' | 'up'
-  let eyebrow: string, title: string, sub: string, short: string | undefined
+  let title: string, sub: string, short: string | undefined
   let focus: Attention | undefined
   if (downs.length) {
     tone = 'down'
     focus = downs[0]
     const affected = graph ? impactOf(graph, data.devices, downs.map((d) => d.id)).affected : []
-    eyebrow = ov.counts.up === 0 ? 'Terganggu' : 'Terganggu sebagian'
     title = `${num(downs.length)} ${nounOf(downs.map((d) => dev.get(d.id)?.type))} mati di ${joinNames([...new Set(downs.map((d) => d.building))])}`
     sub = [
       affected.length ? `${num(affected.length)} ${nounOf(affected.map((id) => dev.get(id)?.type))} ikut terputus` : null,
       warns ? `${num(warns)} peringatan lain` : null,
-    ].filter(Boolean).join(' · ') || 'Tidak ada perangkat lain yang terdampak'
+    ].filter(Boolean).join(', ') || 'Tidak ada perangkat lain yang terdampak'
     short = sub.replace(/ peringatan lain$/, ' peringatan')
   } else if (warns) {
     tone = 'warn'
     focus = ov.attention[0]
-    eyebrow = 'Perlu perhatian'
     title = `${num(warns)} peringatan di ${joinNames([...new Set(ov.attention.map((a) => a.building))])}`
     sub = 'Anomali atau latensi di atas target, tidak ada perangkat mati'
   } else {
     tone = 'up'
-    eyebrow = 'Normal'
     title = total ? 'Semua perangkat merespons' : 'Belum ada perangkat dipantau'
     sub = total ? `${num(total)} perangkat terpantau tanpa peringatan` : 'Tambahkan perangkat di editor peta Digital twin'
   }
@@ -191,22 +188,21 @@ function IncidentBanner() {
     <section
       aria-label="Status jaringan"
       className={cn(
-        'flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card px-5 py-4 max-sm:px-4',
-        tone === 'down' ? 'bg-surface-error' : tone === 'warn' ? 'bg-surface-warning' : 'bg-surface-success',
+        'flex min-h-18 flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-line px-4 py-4 sm:px-6',
+        tone === 'down' ? 'bg-status-danger-surface' : tone === 'warn' ? 'bg-status-warn-surface' : 'bg-status-ok-surface',
       )}
     >
-      <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center rounded-full text-on-error', tone === 'down' ? 'bg-error-dot' : tone === 'warn' ? 'bg-warning-dot' : 'bg-dot-success')}>
+      <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center rounded-full text-on-danger', tone === 'down' ? 'bg-status-danger-dot' : tone === 'warn' ? 'bg-status-warn-dot' : 'bg-status-ok-dot')}>
         <Icon size={18} />
       </span>
-      <div className="flex min-w-0 flex-1 basis-60 flex-col">
-        <span className={cn('text-hint font-title', tone === 'down' ? 'text-error' : tone === 'warn' ? 'text-warning' : 'text-success')}>{eyebrow}</span>
-        <span className="text-title font-title text-fg wrap-break-word tabular-nums">{title}</span>
+      <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
+        <span className="text-body font-emphasis text-fg wrap-break-word tabular-nums">{title}</span>
         {short && short !== sub ? (
-          <span className="text-caption text-muted wrap-break-word tabular-nums">
+          <span className="text-caption text-fg-muted wrap-break-word tabular-nums">
             <span className="max-sm:hidden">{sub}</span>
             <span className="sm:hidden">{short}</span>
           </span>
-        ) : <span className="text-caption text-muted wrap-break-word tabular-nums">{sub}</span>}
+        ) : <span className="text-caption text-fg-muted wrap-break-word tabular-nums">{sub}</span>}
       </div>
       {focus && (
         <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:hidden">
@@ -242,7 +238,7 @@ export function AttentionPanel({ className }: { className?: string }) {
     const d = dev.get(id)
     if (!d) return fallback
     const b = bld.get(d.building)
-    return [b?.name.trim() ?? fallback, floorName(b, d.level), d.room?.trim()].filter(Boolean).join(' · ')
+    return [b?.name.trim() ?? fallback, floorName(b, d.level), d.room?.trim()].filter(Boolean).join(', ')
   }
 
   return (
@@ -288,7 +284,7 @@ export function AttentionPanel({ className }: { className?: string }) {
                   meta={
                     <>
                       {place(a.id, a.building)}
-                      {affected.length > 0 && <span className="text-error">{` · ${num(affected.length)} ${nounOf(affected.map((id) => dev.get(id)?.type))} terdampak`}</span>}
+                      {affected.length > 0 && <span className="text-status-danger">{`, ${num(affected.length)} ${nounOf(affected.map((id) => dev.get(id)?.type))} terdampak`}</span>}
                     </>
                   }
                   when={since && now ? ago(since, now) : undefined}
@@ -302,7 +298,7 @@ export function AttentionPanel({ className }: { className?: string }) {
             })}
           </ul>
           {more > 0 && (
-            <div className="flex border-t border-hairline px-3 py-2 max-sm:px-0">
+            <div className="flex border-t border-line px-3 py-2 max-sm:px-0">
               <Button
                 label={expanded ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${num(attention.length)})`}
                 variant="ghost"
@@ -332,20 +328,20 @@ function IssueRow({ dot, title, meta, when, href, label, actions, className, sty
   style?: CSSProperties
 }) {
   return (
-    <li className={cn('flex flex-col gap-3 border-t border-hairline px-6 py-4 max-sm:px-0', className)} style={style}>
+    <li className={cn('flex flex-col gap-3 border-t border-line px-6 py-4 max-sm:px-0', className)} style={style}>
       <a
         href={href}
         aria-label={label}
         onClick={(e) => onLinkClick(e)}
-        className="-mx-2 -my-1 flex min-w-0 cursor-pointer items-start gap-3 rounded-inset px-2 py-1 text-fg no-underline transition-colors duration-fast ease-out hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+        className="-mx-2 -my-1 flex min-w-0 cursor-pointer items-start gap-3 rounded-inset px-2 py-1 text-fg no-underline transition-colors duration-fast ease-out hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-interactive focus-visible:-outline-offset-2"
       >
         <span className="flex h-5 w-2 shrink-0 items-center">{dot}</span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-baseline justify-between gap-3">
-            <span className="min-w-0 text-body font-title wrap-anywhere tabular-nums">{title}</span>
-            {when && <span className="shrink-0 text-hint text-text-tertiary tabular-nums">{when}</span>}
+            <span className="min-w-0 text-body font-emphasis wrap-anywhere tabular-nums">{title}</span>
+            {when && <span className="shrink-0 text-caption text-fg-subtle tabular-nums">{when}</span>}
           </span>
-          <span className="text-caption text-muted wrap-anywhere tabular-nums">{meta}</span>
+          <span className="text-caption text-fg-muted wrap-anywhere tabular-nums">{meta}</span>
         </span>
       </a>
       {actions && <div className="ms-5 flex flex-wrap gap-2">{actions}</div>}
@@ -361,8 +357,8 @@ function HeaderMeta() {
   return (
     <span className="tabular-nums">
       {CAMPUS.short}
-      {data && <span className="max-sm:hidden">{` · ${num(data.buildings.length)} gedung · ${num(data.devices.features.length)} perangkat`}</span>}
-      {seen ? ` · diperbarui ${hm(seen)}` : ''}
+      {data && <span className="max-sm:hidden">{`, ${num(data.buildings.length)} gedung, ${num(data.devices.features.length)} perangkat`}</span>}
+      {seen ? `, diperbarui ${hm(seen)}` : ''}
     </span>
   )
 }
