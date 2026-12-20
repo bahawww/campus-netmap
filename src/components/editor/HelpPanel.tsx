@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ChevronRight, Search } from '../../icons'
 import { editorActions, type ActionGroup } from '../../editorActions'
-import { Button, EmptyState, FilterChip, SegmentedControl, SegmentedControlItem, TextInput } from '../../ui'
+import { Button, EmptyState, SegmentedControl, SegmentedControlItem, Selector, TextInput, type SelectorOption } from '../../ui'
 import { cn } from '../../ui/cn'
 
 type KeyItem = { keys: string[]; label: string; note?: string }
@@ -23,11 +23,6 @@ const SPECIAL: KeyItem[] = [
 ]
 
 const GROUPS: ActionGroup[] = ['Alat', 'Pilih', 'Ubah', 'Susun', 'Ruangan', 'Jaringan', 'Tampilan']
-const KEY_CATS: { id: 'semua' | ActionGroup | 'Gestur'; label: string }[] = [
-  { id: 'semua', label: 'Semua' },
-  ...GROUPS.map((g) => ({ id: g, label: g })),
-  { id: 'Gestur', label: 'Gestur' },
-]
 
 const FEATURE_CATS: { id: FeatureCat; label: string }[] = [
   { id: 'dasar', label: 'Dasar' },
@@ -190,9 +185,39 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
 
   const hasSearchMatch = searchKeys.length > 0 || searchFeatures.length > 0 || searchTouch.length > 0
 
+  // Esc selalu menutup panel bantuan (termasuk saat fokus di kotak cari atau segmen), kecuali ada dropdown kategori yang sedang terbuka
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (e.target instanceof Element && e.target.closest('[role=listbox],[role=combobox][aria-expanded=true],[aria-haspopup][aria-expanded=true]')) return
+      e.preventDefault()
+      onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const keyOptions = useMemo<SelectorOption[]>(() => {
+    const total = keyGroups.reduce((n, g) => n + g.rows.length, 0)
+    return [
+      { value: 'semua', label: `Semua (${total})` },
+      ...keyGroups.map((g) => ({ value: g.id, label: `${g.label} (${g.rows.length})` })),
+    ]
+  }, [keyGroups])
+
+  const featureOptions = useMemo<SelectorOption[]>(
+    () => FEATURE_CATS.map((c) => ({ value: c.id, label: `${c.label} (${catCounts[c.id]})` })),
+    [catCounts],
+  )
+
+  const activeKeyLabel = keyCat === 'semua'
+    ? 'Semua'
+    : (keyGroups.find((g) => g.id === keyCat)?.label ?? keyCat)
+  const activeFeatureLabel = FEATURE_CATS.find((c) => c.id === featCat)?.label ?? featCat
+
   return (
     <section aria-label="Bantuan & pintasan editor" className="flex flex-col">
-      <div className={cn('sticky top-0 z-1 flex flex-col gap-3 border-b border-line bg-surface px-4 pb-3', mobile ? 'pt-1' : 'pt-3')}>
+      <div className={cn('sticky top-0 z-1 flex flex-col gap-2 border-b border-line bg-surface px-4 pb-3', mobile ? 'pt-1' : 'pt-3')}>
         <div className="flex items-center justify-between gap-2">
           <Button label="Kembali" variant="ghost" size="sm" className={cn('-ml-2', touch && 'min-h-11')} icon={<ArrowLeft aria-hidden="true" size={16} className="shrink-0" />} onClick={onClose} />
           <h2 className="truncate text-caption font-emphasis text-fg">Bantuan &amp; pintasan editor</h2>
@@ -209,11 +234,47 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
           onChange={setQuery}
         />
         {!searching && (
-          <SegmentedControl label="Bagian bantuan" size="sm" layout="fill" value={tab} onChange={(v) => setTab(v as HelpTab)}>
-            {touch && <SegmentedControlItem value="touch" label="Sentuh" />}
-            <SegmentedControlItem value="keys" label="Pintasan" />
-            <SegmentedControlItem value="guide" label="Panduan" />
-          </SegmentedControl>
+          <>
+            <SegmentedControl label="Bagian bantuan" size="sm" layout="fill" value={tab} onChange={(v) => setTab(v as HelpTab)}>
+              {touch && <SegmentedControlItem value="touch" label="Sentuh" />}
+              <SegmentedControlItem value="keys" label="Pintasan" />
+              <SegmentedControlItem value="guide" label="Panduan" />
+            </SegmentedControl>
+            {tab === 'keys' && (
+              <Selector
+                label="Kategori pintasan"
+                isLabelHidden
+                size="sm"
+                variant="filter"
+                value={keyCat}
+                onChange={(v) => setKeyCat(v as 'semua' | ActionGroup | 'Gestur')}
+                options={keyOptions}
+                renderValue={() => (
+                  <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                    <span className="text-fg-subtle">Kategori:</span>
+                    <span className="truncate font-emphasis text-fg">{activeKeyLabel}</span>
+                  </span>
+                )}
+              />
+            )}
+            {tab === 'guide' && (
+              <Selector
+                label="Kategori panduan"
+                isLabelHidden
+                size="sm"
+                variant="filter"
+                value={featCat}
+                onChange={(v) => setFeatCat(v as FeatureCat)}
+                options={featureOptions}
+                renderValue={() => (
+                  <span className="inline-flex min-w-0 items-center gap-1 truncate">
+                    <span className="text-fg-subtle">Kategori:</span>
+                    <span className="truncate font-emphasis text-fg">{activeFeatureLabel}</span>
+                  </span>
+                )}
+              />
+            )}
+          </>
         )}
       </div>
 
@@ -259,18 +320,6 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
 
             <div hidden={tab !== 'keys'}>
               <h3 className="sr-only text-caption">Pintasan keyboard</h3>
-              <div role="radiogroup" aria-label="Kategori pintasan" className="mb-3 flex flex-wrap gap-1">
-                {KEY_CATS.map((c) => (
-                  <FilterChip
-                    key={c.id}
-                    size="sm"
-                    role="radio"
-                    label={c.label}
-                    isSelected={keyCat === c.id}
-                    onChange={() => setKeyCat(c.id)}
-                  />
-                ))}
-              </div>
               <div className="flex flex-col gap-4">
                 {keyGroups.map((g) => (
                   <div key={g.id} hidden={keyCat !== 'semua' && keyCat !== g.id}>
@@ -283,19 +332,6 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
 
             <div hidden={tab !== 'guide'}>
               <h3 className="sr-only text-caption">Fitur penting</h3>
-              <div role="radiogroup" aria-label="Kategori panduan" className="mb-3 flex flex-wrap gap-1">
-                {FEATURE_CATS.map((c) => (
-                  <FilterChip
-                    key={c.id}
-                    size="sm"
-                    role="radio"
-                    label={c.label}
-                    count={catCounts[c.id]}
-                    isSelected={featCat === c.id}
-                    onChange={() => setFeatCat(c.id)}
-                  />
-                ))}
-              </div>
               <FeatureList items={FEATURES.filter((f) => f.cat === featCat)} />
             </div>
           </>

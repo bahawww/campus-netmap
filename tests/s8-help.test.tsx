@@ -17,19 +17,24 @@ test('HelpPanel: <kbd> memakai whitespace-nowrap', () => {
   expect(container.querySelector('kbd')!.classList.contains('whitespace-nowrap')).toBe(true)
 })
 
-test('HelpPanel: kategori panduan dan pencarian bekerja tanpa scroll panjang', () => {
-  render(<HelpPanel onClose={() => {}} />)
+test('HelpPanel: kategori panduan, pencarian, dan Esc menutup panel', () => {
+  const onClose = jest.fn()
+  render(<HelpPanel onClose={onClose} />)
 
-  // Beralih ke tab Panduan dan pilih kategori Jaringan
+  // Beralih ke tab Panduan: kategori bawaan Dasar, tidak menampilkan semua 39 item sekaligus
   fireEvent.click(screen.getByRole('radio', { name: 'Panduan' }))
-  fireEvent.click(screen.getByRole('radio', { name: /Jaringan/ }))
-  expect(screen.getByText('Coverage WiFi')).toBeTruthy()
+  expect(screen.getByText('Gedung, lantai, dan ruangan')).toBeTruthy()
   expect(screen.queryByText('Seret presisi')).toBeNull()
+  expect(screen.getByRole('combobox', { name: 'Kategori panduan' })).toBeTruthy()
 
   // Pencarian lintas pintasan & fitur + keadaan kosong
   const input = screen.getByRole('searchbox')
   fireEvent.change(input, { target: { value: 'tangga' } })
   expect(screen.getAllByText('Tangga').length).toBeGreaterThanOrEqual(2)
+
+  // Esc dari dalam kotak cari tetap menutup panel bantuan
+  fireEvent.keyDown(input, { key: 'Escape' })
+  expect(onClose).toHaveBeenCalledTimes(1)
 
   fireEvent.change(input, { target: { value: 'tidak-ada-sama-sekali' } })
   expect(screen.getByText('Tidak ditemukan')).toBeTruthy()

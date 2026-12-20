@@ -136,9 +136,10 @@ export function IssueChip({ ctx, mobile }: { ctx: EditorCtx; mobile?: boolean })
       placement="below"
       alignment={mobile ? 'start' : 'end'}
       width={mobile ? 320 : 400}
+      padding={0}
       isOpen={check}
       onOpenChange={setCheck}
-      content={<div className="-m-3 flex flex-col overflow-hidden" style={{ maxHeight: '70dvh' }}><CheckTab ctx={ctx} onClose={() => setCheck(false)} /></div>}
+      content={<div className="flex flex-col overflow-hidden" style={{ maxHeight: '70dvh' }}><CheckTab ctx={ctx} onClose={() => setCheck(false)} /></div>}
     >
       {/* native: chip status masalah (tint peringatan + garis peringatan); Button tidak punya nada status */}
       <button
@@ -173,10 +174,11 @@ function AutoMenu({ ctx, onFloor }: { ctx: EditorCtx; onFloor: () => void }) {
       placement="below"
       alignment="end"
       width={296}
+      padding={0}
       isOpen={auto}
       onOpenChange={setAuto}
       content={(
-        <div className="-m-3 flex flex-col">
+        <div className="flex flex-col overflow-hidden">
           <div role="menu" aria-label="Otomatis" className="flex flex-col gap-1 p-1">
             {ap && <AutoItem icon={Wifi} label="Rencana AP otomatis" hint="Usulkan posisi AP dari luas ruang" disabled={!ap.enabled()} onClick={() => run(ap.run)} />}
             {route && <AutoItem icon={Cable} label="Rutekan semua kabel" hint="Lewat koridor, semua kabel di lantai ini" disabled={!route.enabled()} onClick={() => run(route.run)} />}
