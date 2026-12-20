@@ -19,7 +19,7 @@ on:
         required: true
       host_port:
         description: Port host yang dipetakan ke 5173 di container
-        default: '5175'
+        default: '3075'
         required: true
       app_dir:
         description: Folder clone repo di VPS (dipakai build-on-vps)

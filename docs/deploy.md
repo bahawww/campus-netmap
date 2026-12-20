@@ -76,7 +76,7 @@ Actions > **Deploy (manual)** > **Run workflow**. Input:
 | `ref` | `alpha` | Branch, tag, atau commit. Workflow mengubahnya jadi SHA tetap. |
 | `image_source` | `build-on-vps` | Lihat tabel di atas |
 | `container` | `campus-netmap-alpha` | Nama container |
-| `host_port` | `5175` | Port host ke port 5173 di container |
+| `host_port` | `3075` | Port host ke port 5173 di container |
 | `app_dir` | `/opt/campus-netmap` | Clone repo di VPS |
 | `data_dir` | `/opt/campus-netmap-formwork-data` | Volume `/data` |
 | `env_file` | kosong | File env di VPS untuk `docker run --env-file`, mis. bila perlu `NETMAP_SLA_TARGET` |
@@ -106,7 +106,7 @@ docker stop campus-netmap-alpha
 docker rename campus-netmap-alpha campus-netmap-alpha-bad-$(date +%s)
 docker rename campus-netmap-alpha-prev-<tag> campus-netmap-alpha
 docker start campus-netmap-alpha
-curl -fsS http://127.0.0.1:5175/healthz
+curl -fsS http://127.0.0.1:3075/healthz
 ```
 
 Cara lain: jalankan workflow lagi dengan `ref` = commit lama.
