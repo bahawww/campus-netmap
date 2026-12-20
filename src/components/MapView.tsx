@@ -116,7 +116,7 @@ export default function MapView({
   ctlHost?: HTMLElement | null // ponsel: kolom kanan bawah milik halaman; kontrol kamera dipasang di sini sebagai tombol terpisah 44 px berjarak 8
   floorRail?: ReactNode // desktop: rail lantai vertikal dalam kolom kanan yang sama dengan kontrol kamera (anti tabrakan)
   mobileEdit?: boolean // editor ponsel (tegak/miring): kontrol kamera sebaris di kiri, di bawah bilah atas
-  chromeHidden?: boolean // ponsel, lembar penuh: strip peta terlalu pendek untuk kontrol kamera/3D, jadi disembunyikan
+  chromeHidden?: boolean // sembunyikan kontrol melayang peta (lembar penuh ponsel atau saat tampilan Topologi menutupi peta)
   preview?: boolean // panel peta di dashboard: kontrol kamera disediakan kartu pembungkus (useMap id "netmap")
 }) {
   const hitPx = hitSizes(useCoarsePointer())

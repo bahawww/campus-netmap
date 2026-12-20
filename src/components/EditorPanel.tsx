@@ -108,7 +108,7 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
             <span aria-hidden="true" className="h-1 w-9 rounded-pill bg-line-strong" />
           </button>
         </div>
-        <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4', tab === 'properti' ? 'px-0' : 'px-4')}>{body}</div>
+        <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4', (tab === 'properti' || ed.help) ? 'px-0' : 'px-4')}>{body}</div>
       </section>
     </>
   )
@@ -196,7 +196,7 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
         // Kartu kanan 336 px di kiri rail kamera/lantai (16 tepi + 40 rail + 12 jarak = 68 px); berhenti di atas bilah bantu gambar
         <div className={cn('pointer-events-none absolute right-17 bottom-18 z-6 flex w-84 flex-col', inTop)}>
           {/* Properti punya kepala & bagian ber-padding sendiri; tombol lepas pilihan ada di kepalanya */}
-          <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={cn(CARD, 'pointer-events-auto relative min-h-0 overflow-y-auto', (ctx.ed.help || ctx.showData) && 'p-4')}>
+          <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={cn(CARD, 'pointer-events-auto relative min-h-0 overflow-y-auto', ctx.showData && 'p-4')}>
             <RightBody ctx={ctx} />
           </section>
         </div>
