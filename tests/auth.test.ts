@@ -85,27 +85,27 @@ describe('halaman server (login)', () => {
     expect(html).toContain('M29.6 5.4L29.6 58.6L7.75 46L7.75 18Z')
     expect(html).toContain('M34.4 5.4L56.25 18L56.25 46L34.4 58.6ZM39.86 45.3L50.79 39L50.79 25L39.86 18.7Z')
     expect(html).not.toContain('<img class="brand-logo"')
-    expect(html).toContain('.brand-logo{width:28px;height:28px;display:block;flex:none;fill:var(--logo)}')
+    expect(html).toContain('.brand-logo{width:28px;height:28px;display:block;flex:none;fill:var(--color-brand)}')
     expect(html).toContain('<h1>Masuk</h1><p class="sub">Pantau jaringan kampus dalam satu peta.</p>')
     // Ikon & font pakai query versi supaya cache lama tidak tertahan
     expect(html).toContain(`href="/favicon.svg?v=${ICON_V}"`)
     expect(html).toContain(`href="/favicon.ico?v=${ICON_V}"`)
     expect(html).toContain(`href="/apple-touch-icon.png?v=${ICON_V}"`)
     // Kartu: 420, latar halaman, garis 1px, radius 16, padding 40, tanpa bayangan
-    expect(html).toContain('form.box{width:min(420px,100%);margin:0;padding:40px;background:var(--bg);border:1px solid var(--line);border-radius:16px}')
-    expect(html).not.toMatch(/box-shadow:(?!0 0 0 3px var\(--ring\))/)
+    expect(html).toContain('form.box{width:min(420px,100%);margin:0;padding:40px;background:var(--color-canvas);border:1px solid var(--color-line);border-radius:16px}')
+    expect(html).not.toMatch(/box-shadow:(?!0 0 0 3px var\(--color-focus-ring\))/)
     expect(html).not.toContain('--elev')
     // Isian 48 kapsul garis field-border, fokus aksen + ring 3px; tombol Masuk 48 kapsul tinta
-    expect(html).toContain('form.box input{width:100%;height:48px;margin:0;padding:0 16px;border:1px solid var(--fieldline);border-radius:980px;background:var(--bg)}')
+    expect(html).toContain('form.box input{width:100%;height:48px;margin:0;padding:0 16px;border:1px solid var(--color-line-input);border-radius:980px;background:var(--color-canvas)}')
     // Fokus memakai selektor form.box input:focus supaya mengalahkan garis field-border (dulu garis aksen kalah spesifisitas)
-    expect(html).toContain('form.box input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--ring)}')
+    expect(html).toContain('form.box input:focus{outline:none;border-color:var(--color-interactive);box-shadow:0 0 0 3px var(--color-focus-ring)}')
     expect(html).not.toMatch(/(^|[}\n])input:focus\{/)
     // Mockup L3: nama app 15/20 jarak 10 dari logo; titik sandi berjarak 2px; Tampilkan 16px dari tepi isian; jarak ke tombol Masuk = jarak antar isian (20)
     expect(html).toContain('form.box .brand{display:flex;align-items:center;gap:12px}')
     expect(html).toContain('form.box .brand-name{font-size:14px;line-height:20px;font-weight:500')
     expect(html).toContain('form.box .pw input[type=password]{letter-spacing:2px}')
     expect(html).toContain('form.box .pw .reveal{position:absolute;top:8px;right:4px;height:32px;padding:0 12px;')
-    expect(html).toContain('form.box button[type=submit]{height:48px;padding:0 20px;border:0;border-radius:980px;background:var(--cta);color:var(--oncta)')
+    expect(html).toContain('form.box button[type=submit]{height:48px;padding:0 20px;border:0;border-radius:980px;background:var(--color-action);color:var(--color-on-action)')
     // Inter 400/500 saja, tanpa gradien/kaca
     expect(html).not.toMatch(/font-weight:\s*[6-9]00/)
     expect(html).not.toMatch(/gradient|backdrop-filter/)
@@ -151,7 +151,7 @@ describe('halaman server (login)', () => {
     expect(svg).toContain('viewBox="0 0 64 64"')
     // Tanpa warna bawaan di dalam SVG: garis lewat CSS (stroke var(--line))
     expect(svg).not.toMatch(/fill="|stroke="|style=/)
-    expect(html).toContain('main.login .mirror{position:absolute;left:50%;top:50%;z-index:-1;display:block;width:auto;height:132%;aspect-ratio:1;transform:translate(-50%,-50%);fill:none;stroke:var(--line);stroke-width:.18;pointer-events:none}')
+    expect(html).toContain('main.login .mirror{position:absolute;left:50%;top:50%;z-index:-1;display:block;width:auto;height:132%;aspect-ratio:1;transform:translate(-50%,-50%);fill:none;stroke:var(--color-line);stroke-width:.18;pointer-events:none}')
     expect(html).toContain('main.login .mirror{top:auto;bottom:10%;height:30%;transform:translateX(-50%)}')
   })
 
@@ -162,26 +162,26 @@ describe('halaman server (login)', () => {
       if (!m) throw new Error(`token ${name} tidak ditemukan`)
       return [m[1], m[2]]
     }
-    const map: Record<string, string> = {
-      bg: 'color-canvas', fill: 'color-surface-subtle', nav: 'color-surface-hover', fg: 'color-fg', muted: 'color-fg-muted',
-      ph: 'color-fg-subtle', off: 'color-fg-disabled', line: 'color-line', fieldline: 'color-line-input', acc: 'color-interactive',
-      ring: 'color-focus-ring', cta: 'color-action', oncta: 'color-on-action', logo: 'color-brand', warn: 'color-status-warn', warnbg: 'color-status-warn-surface', err: 'color-status-danger',
-    }
+    const tokens = [
+      'color-canvas', 'color-surface-subtle', 'color-surface-hover', 'color-fg', 'color-fg-muted',
+      'color-fg-subtle', 'color-fg-disabled', 'color-line', 'color-line-input', 'color-interactive',
+      'color-focus-ring', 'color-action', 'color-on-action', 'color-brand', 'color-status-warn', 'color-status-warn-surface', 'color-status-danger',
+    ]
     const style = /<style>([\s\S]*?)<\/style>/.exec(loginPage(''))?.[1] ?? ''
-    const vars = (block: string) => Object.fromEntries([...block.matchAll(/--([a-z]+):([^;}]+)/g)].map((m) => [m[1], m[2]]))
+    const vars = (block: string) => Object.fromEntries([...block.matchAll(/--([a-z-]+):([^;}]+)/g)].map((m) => [m[1], m[2]]))
     const light = vars(/:root\{([^}]*)\}/.exec(style)![1])
     const dark = vars(/\.dark\{([^}]*)\}/.exec(style)![1])
-    expect(Object.keys(light).sort()).toEqual(Object.keys(map).sort())
-    expect(Object.keys(dark).sort()).toEqual(Object.keys(map).sort())
-    for (const [k, token] of Object.entries(map)) {
+    expect(Object.keys(light).sort()).toEqual([...tokens].sort())
+    expect(Object.keys(dark).sort()).toEqual([...tokens].sort())
+    for (const token of tokens) {
       const [l, d] = pair(token)
-      expect([k, light[k]]).toEqual([k, l])
-      expect([k, dark[k]]).toEqual([k, d])
+      expect([token, light[token]]).toEqual([token, l])
+      expect([token, dark[token]]).toEqual([token, d])
     }
-    expect(light.cta).toBe('#171717')
-    expect(dark.cta).toBe('#FAFAFA')
-    expect(dark.oncta).toBe('#0A0A0A')
-    expect(dark.line).toBe('#262626')
+    expect(light['color-action']).toBe('#171717')
+    expect(dark['color-action']).toBe('#FAFAFA')
+    expect(dark['color-on-action']).toBe('#0A0A0A')
+    expect(dark['color-line']).toBe('#262626')
     expect(style).not.toContain('#2B4FD6')
   })
 })

@@ -99,7 +99,7 @@ describe('MCP: aturan perangkat dan kabel sama dengan editor', () => {
     expect(same.warnings).toEqual([]) // 88 m di lantai sama: aman
     commit(doc, same.changes)
     const up = plan(doc, [{ op: 'add_link', a: 'SW Bawah', b: 'AP Atas', kind: 'utp' }])
-    expect(up.warnings.join('\n')).toMatch(/SW Bawah ↔ AP Atas: kabel UTP 92,0 m, mendekati batas UTP 100 m/)
+    expect(up.warnings.join('\n')).toMatch(/SW Bawah - AP Atas: kabel UTP 92,0 m, mendekati batas UTP 100 m/)
     expect(plan(doc, [{ op: 'add_link', a: 'SW Bawah', b: 'AP Atas', kind: 'fiber' }]).warnings).toEqual([])
     commit(doc, up.changes)
     const info = JSON.parse(JSON.stringify(getLinks(doc, 'AP Atas'))) as { links: { lengthM: number; cableM: number; crossFloor: boolean }[] }

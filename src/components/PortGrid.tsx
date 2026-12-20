@@ -98,10 +98,10 @@ export default function PortGrid({ dev, links, names, devices, editable }: { dev
             </small>
           </div>
           {poe.budget !== null && (
-            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-pill bg-surface" role="progressbar" aria-label="Pemakaian PoE" aria-valuenow={Math.round(poe.used)} aria-valuemin={0} aria-valuemax={poe.budget}>
+            <div className="mt-1 h-2 w-full overflow-hidden rounded-pill bg-surface" role="progressbar" aria-label="Pemakaian PoE" aria-valuenow={Math.round(poe.used)} aria-valuemin={0} aria-valuemax={poe.budget}>
               <div
-                className={cn('h-full rounded-pill duration-fast ease-out', poe.over ? 'bg-status-danger' : poe.warn ? 'bg-status-warn' : 'bg-status-ok')}
-                style={{ width: `${Math.min(100, poe.pct ?? 0)}%`, transitionProperty: 'width' }}
+                className={cn('h-full w-full origin-left rounded-pill transition-transform duration-fast ease-out motion-reduce:transition-none', poe.over ? 'bg-status-danger' : poe.warn ? 'bg-status-warn' : 'bg-status-ok')}
+                style={{ transform: `scaleX(${Math.min(100, poe.pct ?? 0) / 100})` }}
               />
             </div>
           )}

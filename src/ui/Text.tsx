@@ -8,14 +8,14 @@ const TYPE: Record<TextType, string> = { supporting: 'text-caption', body: 'text
 export function Text({ type = 'body', color = 'primary', weight, hasTabularNumbers, as: As = 'span', className, children }: {
   type?: TextType
   color?: 'primary' | 'secondary'
-  weight?: 'emphasis' | 'semibold'
+  weight?: 'emphasis'
   hasTabularNumbers?: boolean
   as?: 'span' | 'p' | 'div'
   className?: string
   children?: ReactNode
 }) {
   return (
-    <As className={cn(TYPE[type], color === 'secondary' ? 'text-fg-muted' : 'text-fg', (weight === 'emphasis' || weight === 'semibold') && 'font-emphasis', hasTabularNumbers && 'tabular-nums slashed-zero', className)}>
+    <As className={cn(TYPE[type], color === 'secondary' ? 'text-fg-muted' : 'text-fg', weight === 'emphasis' && 'font-emphasis', hasTabularNumbers && 'tabular-nums slashed-zero', className)}>
       {children}
     </As>
   )

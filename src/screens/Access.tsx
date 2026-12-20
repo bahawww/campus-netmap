@@ -262,7 +262,7 @@ const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name
 // Tag statis peran (hi-fi .tag.line): radius 4, tinggi 20, garis emphasized, 12/500 sekunder. Netral untuk semua peran.
 function RoleTag({ role, muted }: { role: Role; muted?: boolean }) {
   return (
-    <span className={cn('inline-flex h-5 shrink-0 items-center rounded-badge border border-line-strong px-2 text-caption font-emphasis whitespace-nowrap', muted ? 'text-fg-muted' : 'text-fg-muted')}>
+    <span className={cn('inline-flex h-5 shrink-0 items-center rounded-badge border border-line-strong px-2 text-caption font-emphasis whitespace-nowrap', muted ? 'text-fg-subtle' : 'text-fg-muted')}>
       {ROLE[role].label}
     </span>
   )
@@ -661,7 +661,7 @@ function UserDetail({ u, self, now, log, names, onDone }: { u: AuditUser; self: 
         <Avatar name={u.name} seed={u.username} size={phone ? 'xl' : 'lg'} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <h2 className={cn('min-w-0 font-emphasis wrap-break-word', phone ? 'text-heading' : 'text-heading', off ? 'text-fg-muted' : 'text-fg')}>{u.name}</h2>
+            <h2 className={cn('min-w-0 text-heading font-emphasis wrap-break-word', off ? 'text-fg-muted' : 'text-fg')}>{u.name}</h2>
             {self && <span className="inline-flex h-5 items-center rounded-badge bg-surface-subtle px-2 text-caption font-emphasis text-fg-muted">Anda</span>}
             {off ? <span className="inline-flex h-5 items-center rounded-badge bg-surface-subtle px-2 text-caption font-emphasis text-fg-muted">Nonaktif</span> : null}
           </div>
@@ -1291,12 +1291,12 @@ export default function Access({ user }: { user?: string }) {
                   <span className={cn('truncate font-emphasis', off ? 'text-fg-muted' : 'text-fg')}>{u.name}</span>
                   {u.username === myUsername && <span className="shrink-0 text-fg-muted">Anda</span>}
                 </span>
-                <span className={cn('truncate text-caption tabular-nums', off ? 'text-fg-muted' : 'text-fg-muted')}>@{u.username}</span>
+                <span className="truncate text-caption tabular-nums text-fg-muted">@{u.username}</span>
                 {op?.status === 'failed' && <span role="alert" className="text-caption text-status-danger">{op.error}</span>}
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
                 <RoleTag role={u.role} muted={off} />
-                <span className={cn('text-caption tabular-nums', off ? 'text-fg-muted' : 'text-fg-muted')}>{off ? 'Nonaktif' : u.last ? relTime(u.last, usersAt) : 'Belum masuk'}</span>
+                <span className="text-caption tabular-nums text-fg-muted">{off ? 'Nonaktif' : u.last ? relTime(u.last, usersAt) : 'Belum masuk'}</span>
               </span>
               <ChevronRight aria-hidden="true" size={20} className="shrink-0 text-fg-muted lg:hidden" />
             </a>

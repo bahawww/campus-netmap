@@ -212,7 +212,7 @@ function useExit(ctx: EditorCtx) {
       confirmText="Urungkan semua"
       danger
       size="sm"
-      className={cn('pointer-events-auto absolute top-full z-30 mt-2 w-full max-w-80', className)}
+      className={cn('pointer-events-auto absolute top-full z-popover mt-2 w-full max-w-80', className)}
       onConfirm={() => { undoAll(); setEditing(false) }}
     />
   )

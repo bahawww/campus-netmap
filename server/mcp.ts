@@ -296,7 +296,7 @@ export function mcp(): ServerPlugin {
         if (!user) {
           if (raw) fails.set(ip, f && now - f.t < FAIL_WINDOW ? { n: f.n + 1, t: f.t } : { n: 1, t: now })
           if (fails.size > 10_000) fails.clear()
-          return rpcError(res, 401, -32001, 'Token akses tidak valid. Buat token di Akun saya → Token akses agen.', { 'www-authenticate': 'Bearer realm="netmap"' })
+          return rpcError(res, 401, -32001, 'Token akses tidak valid. Buat token di Akun saya, bagian Token akses agen.', { 'www-authenticate': 'Bearer realm="netmap"' })
         }
         const text = await readBody(req)
         if (text === null) return rpcError(res, 413, -32600, 'Body terlalu besar (maks 1 MB)')

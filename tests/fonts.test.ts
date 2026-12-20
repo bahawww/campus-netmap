@@ -18,9 +18,10 @@ describe('font Plus Jakarta Sans di mana-mana', () => {
   it('glyph diambil dari server sendiri, bukan CDN', () => {
     expect(read('src/components/MapView.tsx')).not.toMatch(/glyphs:\s*'https?:/)
   })
-  it('PDF memuat TTF Plus Jakarta Sans yang ada di public/fonts', () => {
+  it('PDF memuat TTF Inter Regular yang ada di public/fonts (tanpa bold)', () => {
     const report = read('src/report.ts')
-    expect(report).toContain("/fonts/PlusJakartaSans-${file}.ttf")
-    for (const f of ['Regular', 'Bold']) expect(existsSync(new URL(`../public/fonts/PlusJakartaSans-${f}.ttf`, import.meta.url))).toBe(true)
+    expect(report).toContain("/fonts/Inter-Regular.ttf")
+    expect(report).not.toContain('PlusJakartaSans-Bold')
+    expect(existsSync(new URL('../public/fonts/Inter-Regular.ttf', import.meta.url))).toBe(true)
   })
 })

@@ -284,19 +284,19 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
             <div className="flex flex-col gap-4">
               {searchTouch.length > 0 && (
                 <div>
-                  <h3 className="mb-2 text-caption font-emphasis text-fg-muted">Gerakan sentuh</h3>
+                  <h3 className="sr-only text-caption">Gerakan sentuh</h3>
                   <TouchList rows={searchTouch} />
                 </div>
               )}
               {searchKeys.length > 0 && (
                 <div>
-                  <h3 className="mb-2 text-caption font-emphasis text-fg-muted">Pintasan keyboard</h3>
+                  <h3 className="sr-only text-caption">Pintasan keyboard</h3>
                   <KeyList rows={searchKeys} />
                 </div>
               )}
               {searchFeatures.length > 0 && (
                 <div>
-                  <h3 className="mb-2 text-caption font-emphasis text-fg-muted">Fitur penting</h3>
+                  <h3 className="sr-only text-caption">Fitur penting</h3>
                   <FeatureList items={searchFeatures} />
                 </div>
               )}
@@ -313,7 +313,7 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
           <>
             {touch && (
               <div hidden={tab !== 'touch'}>
-                <h3 className="mb-2 text-caption font-emphasis text-fg-muted">Gerakan sentuh</h3>
+                <h3 className="sr-only text-caption">Gerakan sentuh</h3>
                 <TouchList rows={TOUCH} />
               </div>
             )}
@@ -323,7 +323,7 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
               <div className="flex flex-col gap-4">
                 {keyGroups.map((g) => (
                   <div key={g.id} hidden={keyCat !== 'semua' && keyCat !== g.id}>
-                    <h3 className="mb-1 text-caption font-emphasis text-fg-muted">{g.label}</h3>
+                    <h3 className="sr-only text-caption">{g.label}</h3>
                     <KeyList rows={g.rows} />
                   </div>
                 ))}
