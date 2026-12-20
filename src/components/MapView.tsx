@@ -1348,16 +1348,14 @@ export default function MapView({
     {viewDesk && (
       <div className="pointer-events-none absolute top-4 right-4 bottom-12 z-6 flex flex-col items-center justify-end gap-2" style={toastH && !preview ? { bottom: Math.max(48, toastH + 36) } : undefined}>
         {floorRail}
-        {/* Kompas hanya muncul bila peta diputar */}
-        {Math.round(bearing) % 360 !== 0 && (
-          // native: tombol kontrol peta (ukuran 40 dan permukaan sendiri), bukan tombol aksi form
-          <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className={cn(STACK_BTN_BASE, 'pointer-events-auto shrink-0 size-10 coarse:size-11 rounded-panel border border-line bg-surface text-fg shadow-popover hover:bg-surface-subtle active:bg-surface-active')} onClick={goNorth}>
-            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
-              <path d="M12 3 15 12H9Z" fill={pal.sig.down} />
-              <path d="M12 21 9 12h6Z" fill="currentColor" opacity="0.35" />
-            </svg>
-          </button>
-        )}
+        {/* Kompas selalu tampil agar tidak menyebabkan layout shift saat peta diputar */}
+        {/* native: tombol kontrol peta (ukuran 40 dan permukaan sendiri), bukan tombol aksi form */}
+        <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className={cn(STACK_BTN_BASE, 'pointer-events-auto shrink-0 size-10 coarse:size-11 rounded-panel border border-line bg-surface text-fg shadow-popover hover:bg-surface-subtle active:bg-surface-active')} onClick={goNorth}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
+            <path d="M12 3 15 12H9Z" fill={pal.sig.down} />
+            <path d="M12 21 9 12h6Z" fill="currentColor" opacity="0.35" />
+          </svg>
+        </button>
         {/* Mode 2D/3D: tumpukan vertikal rata kanan sejajar dengan kontrol zoom dan rail lantai (lebar sama w-10) */}
         {can3d && (
           <div role="group" aria-label="Mode tampilan peta" className="pointer-events-auto flex w-10 shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-popover">
