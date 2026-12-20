@@ -138,7 +138,11 @@ export default function Toolbar({ side = 'top', mobile = false }: { side?: 'top'
   }
   return (
     <div className="pointer-events-none flex w-full flex-col items-start @container">
-      <div className={cn('nm-map-float pointer-events-auto flex w-max phone:w-full max-w-full flex-wrap items-center gap-y-1 p-1 phone:overflow-x-auto', side === 'bottom' && 'nm-tb-bottom')}>
+      <div className={cn(
+        'pointer-events-auto flex min-h-10 w-max phone:w-full max-w-full flex-wrap items-center gap-y-1 border border-line bg-surface p-1 text-fg shadow-popover phone:overflow-x-auto',
+        ed.tool === 'stair' ? 'rounded-card' : 'rounded-pill',
+        side === 'bottom' && 'nm-tb-bottom',
+      )}>
         {dock}
         <ToolOptions lockAction={lockAction} bmode={bmode} />
       </div>

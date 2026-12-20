@@ -155,7 +155,7 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
   // Bilah atas: di slot topbar Shell bila terdaftar (judul "Edit peta" ikut), tanpa itu penuh lebar di atas area peta
   const bar = <EditorBar ctx={ctx} title={!!deskHost} onFloor={showFloor} />
   const top = deskHost ? 'top-0' : 'top-14'
-  const inTop = deskHost ? 'top-4' : 'top-18' // 16 px di bawah bilah
+  const inTop = deskHost ? (ctx.ed.focus ? 'top-9' : 'top-4') : (ctx.ed.focus ? 'top-23' : 'top-18') // 16 px di bawah bilah (atau 14 px di bawah penggaris 22 px saat fokus)
   return (
     <>
       {deskHost ? createPortal(bar, deskHost) : <div className="absolute inset-x-0 top-0 z-7 border-b border-line bg-surface text-fg">{bar}</div>}
@@ -188,7 +188,7 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
         </div>
       )}
       {/* Kiri atas kanvas: buka Lapisan (bila disembunyikan) + pil petunjuk */}
-      <div className={cn('pointer-events-none absolute z-6 flex max-w-120 min-w-0 items-center gap-2', inTop, docked ? 'left-76' : showLap ? 'left-18' : 'left-4')}>
+      <div className={cn('pointer-events-none absolute z-6 flex max-w-120 min-w-0 items-center gap-2', inTop, docked ? 'left-76' : showLap ? 'left-18' : ctx.ed.focus ? 'left-10' : 'left-4')}>
         {rooms && lapisanHidden && <span className="pointer-events-auto shrink-0 rounded-pill bg-surface shadow-popover"><IconButton label="Tampilkan Lapisan" tooltip="Tampilkan Lapisan ([)" variant="secondary" size="sm" icon={<PanelLeftOpen aria-hidden="true" size={16} className="shrink-0" />} onClick={toggleLapisan} /></span>}
         <HintPill />
       </div>

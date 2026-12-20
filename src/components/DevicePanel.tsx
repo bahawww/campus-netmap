@@ -13,7 +13,7 @@ import { MapDisplay } from './Insights'
 import DeviceIcon from './DeviceIcon'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
-import { Button, EmptyState, IconButton, Kbd, Popover, Switch } from '../ui'
+import { Button, EmptyState, IconButton, Popover, Switch, TextInput } from '../ui'
 import { EmptyFigure } from './EmptyFigure'
 import { DeviceStatus } from './DeviceStatus'
 import { floorLabel, floorName as floorNameOf } from '../dataUtil'
@@ -23,9 +23,6 @@ import { useWarnIds } from './twinWarn'
 
 // Chip saring = pil (sama dengan chip '14 mati' dan Spotlight); cincin fokus dari checkbox tersembunyi
 const CHIP = 'text-caption inline-flex h-7 cursor-pointer items-center gap-2 rounded-pill border border-line bg-surface px-3 font-emphasis text-fg tabular-nums transition-colors duration-fast ease-out has-checked:border-transparent has-checked:bg-surface-selected has-checked:text-interactive hover:bg-surface-subtle has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-interactive coarse:h-11'
-// kit.field + kit.input + kit.search + isi 2rem untuk ikon dan tombol hapus
-// Cari (token B): kapsul 36 isi muted tanpa garis, ikon 16, kbd 20, hapus 24; fokus = permukaan + garis aksen + cincin 3 px
-const SEARCH = 'min-w-0 w-full rounded-pill border border-transparent bg-surface-subtle text-fg transition-colors duration-fast ease-out outline-none focus-visible:border-interactive focus-visible:bg-surface focus-visible:ring-3 focus-visible:ring-focus-ring placeholder:text-fg-subtle motion-reduce:transition-none coarse:min-h-11 text-caption h-9 pl-9 pr-8'
 const TREE_ROW = 'flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-inset px-2 text-left text-caption text-fg transition-colors duration-fast ease-out hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive coarse:min-h-11'
 // Chip lantai: kapsul 28, teks 12/500, terpilih tinta
 const FLOOR_CHIP = 'inline-flex h-7 min-w-9 cursor-pointer items-center justify-center gap-1 rounded-pill border px-3 text-caption font-emphasis tabular-nums transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive coarse:h-11'
@@ -262,20 +259,21 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
               autoSubmit: true,
             })}
           >
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-fg-subtle" aria-hidden="true" />
-            <input
-              // native: pencarian dengan petunjuk /, navigasi panah, dan parameter WebMCP
+            <TextInput
               ref={searchRef}
-              name="query"
-              aria-label="Cari perangkat, IP, MAC, atau ruangan"
-              {...webmcpParamProps('Search query matching device name, IP, MAC address, or room name.')}
-              className={SEARCH}
+              htmlName="query"
               type="search"
+              size={sheet ? 'md' : 'sm'}
+              label="Cari perangkat, IP, MAC, atau ruangan"
+              isLabelHidden
               placeholder="Cari perangkat, IP, ruang"
+              startIcon={<Search aria-hidden="true" size={16} />}
+              shortcut={sheet ? undefined : '/'}
+              hasClear
+              {...webmcpParamProps('Search query matching device name, IP, MAC address, or room name.')}
               aria-activedescendant={q && !inspecting && clampedIdx >= 0 ? `search-hit-${clampedIdx}` : undefined}
               value={query}
-              onChange={(e) => {
-                const v = e.target.value
+              onChange={(v) => {
                 setQuery(v)
                 setActiveIdx(0)
                 if (inspecting) closeInspector()
@@ -309,20 +307,6 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                 }
               }}
             />
-            {query ? (
-              <button
-                type="button"
-                // native: tombol hapus di dalam kolom pencarian
-                className="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-pill text-fg-muted transition-colors duration-fast ease-out hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-interactive coarse:right-0 coarse:h-11 coarse:w-11"
-                title="Bersihkan pencarian"
-                aria-label="Bersihkan pencarian"
-                onClick={() => { setQuery(''); setActiveIdx(0); if (inspecting) closeInspector() }}
-              >
-                <X aria-hidden="true" className="w-4 h-4 shrink-0" />
-              </button>
-            ) : (
-              <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 coarse:hidden"><Kbd keys="/" /></span>
-            )}
           </form>
           {!sheet && onClosePanel && (
             <span data-twin="panel-close" className="shrink-0">
@@ -403,25 +387,29 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
           <button type="submit" tabIndex={-1}>Buka detail perangkat</button>
         </form>
 
-        {/* Ringkasan status satu baris (12, abu): normal, titik mati, titik peringatan. "mati" menyaring daftar dan peta ke perangkat mati */}
-        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-fg-muted tabular-nums">
-          <span>{enabled ? `${counts.up}/${counts.total} normal` : `${counts.total} perangkat, ping dimatikan`}</span>
-          <span aria-hidden="true" className="pe-1 text-fg-muted">,</span>
+        {/* Ringkasan status maksimal satu baris (12, abu): normal, titik mati, titik peringatan. "mati" menyaring daftar dan peta ke perangkat mati */}
+        <div
+          className="mt-3 flex flex-nowrap items-center gap-2 overflow-hidden whitespace-nowrap text-caption text-fg-muted tabular-nums"
+          title={[enabled ? `${counts.up}/${counts.total} normal` : `${counts.total} perangkat, ping dimatikan`, `${downCount} mati`, warnCount > 0 ? `${warnCount} peringatan` : null].filter(Boolean).join(', ')}
+        >
+          <span className="shrink-0">{enabled ? `${counts.up}/${counts.total} normal` : `${counts.total} perangkat, ping dimatikan`}</span>
           <button
             type="button"
             // native: saring "mati saja" bergaya teks ringkasan (toggle), bukan tombol aksi
             aria-pressed={statusFilter === 'down'}
             title={statusFilter === 'down' ? 'Tampilkan semua perangkat' : 'Tampilkan hanya perangkat mati'}
             onClick={() => { if (inspecting) closeInspector(); toggleDownOnly() }}
-            className={cn('inline-flex cursor-pointer items-center gap-1 rounded-badge transition-colors duration-fast ease-out hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive coarse:min-h-11', statusFilter === 'down' ? 'font-emphasis text-interactive hover:text-interactive' : 'text-fg-muted')}
+            className={cn('inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-badge transition-colors duration-fast ease-out hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive coarse:min-h-11', statusFilter === 'down' ? 'font-emphasis text-interactive hover:text-interactive' : 'text-fg-muted')}
           >
             {statusFilter === 'down' ? <Check aria-hidden="true" className="size-3 shrink-0" /> : <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', downCount > 0 ? 'bg-status-danger-dot' : 'bg-line-strong')} />}
             {downCount} mati
           </button>
-          {warnCount > 0 && <>
-            <span aria-hidden="true" className="pe-1 text-fg-muted">,</span>
-            <span className="inline-flex items-center gap-1"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-status-warn-dot" />{warnCount} peringatan</span>
-          </>}
+          {warnCount > 0 && (
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-status-warn-dot" />
+              <span className="truncate">{warnCount} peringatan</span>
+            </span>
+          )}
         </div>
         {!ok ? (
           <p className="mt-2 rounded-panel border border-status-danger bg-status-danger-surface px-3 py-2 text-caption text-status-danger">Server pemantau tidak merespons.</p>

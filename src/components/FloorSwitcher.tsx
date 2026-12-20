@@ -13,6 +13,7 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit, side, 
   const level = useMapStore((s) => s.level)
   const setLevel = useMapStore((s) => s.setLevel)
   const phone = usePhone()
+  const deskRail = inline || (!phone && !mobileEdit && side !== 'left')
   return (
     <form
       onSubmit={(e) => {
@@ -26,11 +27,34 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit, side, 
         description: 'Switch the active building floor level on the indoor campus map.',
         autoSubmit: true,
       })}
-      // inline: di dalam rail kanan mode edit desktop; selain itu melayang seperti biasa
+      // inline: di dalam rail kanan mode edit desktop; mode lihat desktop sejajar di top-4 right-4 (w-10); ponsel melayang di kiri
       className={inline
         ? 'pointer-events-auto flex min-h-0 w-10 flex-initial flex-col overflow-hidden rounded-panel border border-line bg-surface text-fg shadow-popover'
-        : cn('absolute top-1/2 phone:top-39 z-6 flex max-h-7/10 -translate-y-1/2 phone:translate-y-0 flex-col overflow-hidden rounded-pill border border-line bg-surface text-fg', mobileEdit ? 'right-3' : side === 'left' ? 'left-4' : 'right-3 phone:right-auto phone:left-4')}
-      style={inline ? undefined : mobileEdit ? { top: 76, translate: 'none', maxHeight: 'max(calc(100% - 76px - 13rem), 5.75rem)' } : right === undefined ? (phone ? { maxHeight: 'calc(100% - 13.75rem)' } : undefined) : below ? { right, top: below, translate: 'none', maxHeight: `max(calc(100% - ${below + 156}px), 5.75rem)` } : { right, maxHeight: 'calc(100% - 312px)' }}
+        : cn(
+            'absolute z-6 flex flex-col overflow-hidden border border-line bg-surface text-fg shadow-popover',
+            mobileEdit
+              ? 'right-3 rounded-pill'
+              : side === 'left'
+                ? 'top-1/2 left-4 max-h-7/10 -translate-y-1/2 rounded-pill'
+                : phone
+                  ? 'top-39 left-4 rounded-pill'
+                  : 'top-4 right-4 w-10 rounded-panel',
+          )}
+      style={
+        inline
+          ? undefined
+          : mobileEdit
+            ? { top: 76, translate: 'none', maxHeight: 'max(calc(100% - 76px - 13rem), 5.75rem)' }
+            : right === undefined
+              ? phone
+                ? { maxHeight: 'calc(100% - 13.75rem)' }
+                : side === 'left'
+                  ? undefined
+                  : { maxHeight: 'max(calc(100% - 316px), 5.75rem)' }
+              : below
+                ? { right, top: below, translate: 'none', maxHeight: `max(calc(100% - ${below + 156}px), 5.75rem)` }
+                : { right, maxHeight: 'max(calc(100% - 316px), 5.75rem)' }
+      }
     >
       <select
         name="level"
@@ -55,7 +79,7 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit, side, 
           aria-label={`Lantai ${f.level + 1}: ${f.name}`}
           aria-pressed={f.level === level}
           className={cn(
-            inline ? 'w-full h-8 rounded-inset coarse:h-11' : 'w-9 h-9 rounded-pill coarse:w-11 coarse:h-11',
+            deskRail ? 'w-full h-8 rounded-inset coarse:h-11' : 'w-9 h-9 rounded-pill coarse:w-11 coarse:h-11',
             'shrink-0 cursor-pointer tabular-nums transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-interactive focus-visible:outline-offset-2 text-caption font-emphasis',
             f.level === level ? 'bg-action text-on-action hover:bg-action-hover' : 'bg-transparent text-fg-muted hover:text-fg hover:bg-surface-subtle active:bg-surface-active',
           )}

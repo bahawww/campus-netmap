@@ -520,6 +520,7 @@ function TwinBody() {
   const [inspHidden, setInspHidden] = useState(false) // ] menyembunyikan kartu inspektor kanan
   const edPanel = useEditRail((st) => st.right) // editor desktop: kolom kanan sedang berisi panel
   const edRooms = useEditor((s) => s.mode !== 'building')
+  const edFocus = useEditor((s) => s.focus)
   const selectedId = useMapStore((s) => s.selectedId)
   const help = useEditor((s) => s.help)
   const { setHidden: setSideHidden, setSheet: setSideSheet } = side
@@ -791,8 +792,8 @@ function TwinBody() {
     <Fragment key="side">
       <div
         className={cn(
-          'z-6 flex flex-none flex-col',
-          mobile ? cn('relative w-full max-w-full min-w-0 overflow-hidden border-t border-line bg-surface', side.sheet !== 'peek' && 'pb-5') : 'relative h-full border-r border-line bg-canvas text-fg',
+          'flex flex-none flex-col',
+          mobile ? cn('relative z-6 w-full max-w-full min-w-0 overflow-hidden border-t border-line bg-surface', side.sheet !== 'peek' && 'pb-5') : 'absolute top-0 bottom-0 left-0 z-7 h-full border-r border-line bg-canvas text-fg',
           side.hidden && 'wide:hidden',
         )}
         style={{
@@ -855,14 +856,16 @@ function TwinBody() {
   const edDesk = editing && !mobile
   const topo = view === 'topologi' && !editing // Topologi memakai seluruh area: panel peta, pil judul, dan kartu inspektor disembunyikan
   const narrow = mainW - 288 - 320 < 700
-  const padLeft = edDesk ? (edRooms && !side.hidden ? (narrow ? 68 : 288) : 0) : 0 // mode lihat: panel di luar area peta, jadi tanpa bantalan kiri
+  const padLeft = topo ? 0 : edDesk ? (edRooms && !side.hidden ? (narrow ? 68 : 288) : 0) : !mobile && !side.hidden ? side.width : 0
   const inspVisible = !mobile && !inspHidden && !editing && viewInspector
   // Editor desktop: rail kanan 40 px di right-4 (16..56 px), kartu Properti 336 px di right-17 (68..404 px)
+  // Mode lihat desktop: rail kanan 40 px di right-4, kartu Detail perangkat 336 px di right-17 (sama seperti mode edit)
   // Padding peta tetap ketika memilih supaya kanvas tidak bergeser; Kontrol 3D melayang di kiri Properti / rail
   const edPad = inspHidden && !edPanel ? 68 : 416
-  const padRight = edDesk ? edPad : inspVisible ? 368 : 0 // kartu detail 336 + jarak 16 di kedua sisi
-  const editFloorRail = edDesk && buildingId && !sheetFull
-    ? <FloorSwitcher inline floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} />
+  const padRight = edDesk ? edPad : inspVisible ? 416 : !mobile && !topo ? 68 : 0
+  const activeFloors = buildingId ? (data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors : null
+  const floorRail = !mobile && !topo && !sheetFull && activeFloors && (editing || activeFloors.length > 1)
+    ? <FloorSwitcher inline floors={activeFloors} />
     : undefined
   const showFollow = followId !== null && !!followed
   const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
@@ -872,7 +875,7 @@ function TwinBody() {
       {!editing && <ConnectionStatus />}
       {/* Topologi menutupi peta: subtree peta inert supaya Tab tidak masuk ke kontrol yang tak terlihat */}
       <div inert={topo || undefined} className="contents">
-      <MapView {...data} ctlHost={phoneCtl && !topo ? ctlHost : null} noPopup={inspVisible || (mobile && side.sheet !== 'peek')} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk ? (edPanel ? 416 : 68) : undefined} editFloorRail={editFloorRail} chromeHidden={sheetFull} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
+      <MapView {...data} ctlHost={phoneCtl && !topo ? ctlHost : null} noPopup={inspVisible || (mobile && side.sheet !== 'peek')} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk ? (edPanel ? 416 : 68) : undefined} floorRail={floorRail} chromeHidden={sheetFull} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
       </div>
       {mobile && !editing && !topo && !sheetFull && <PhoneChips data={data} total={inView.total} down={inView.down} warn={inView.warn} onStatus={() => { side.setHidden(false); setSheet((s) => (s === 'peek' ? 'half' : s)) }} />}
       {phoneCtl && !sheetFull && (
@@ -894,8 +897,15 @@ function TwinBody() {
         <div
           ref={edDesk ? setDockEl : undefined}
           // Toast alarm kritis desktop (kanan bawah, 400 + 24) tidak boleh menutupi tombol dok (Keluar simulasi, Selesai putar ulang)
-          className={cn('pointer-events-none absolute right-0 bottom-3 flex flex-col items-center gap-2 px-3', editing && mobile ? 'z-7' : 'z-6', !editing && 'phone:bottom-4 phone:pr-17 phone:pl-14', toastFloat && !mobile && !editing && 'pr-106')}
-          style={{ left: padLeft, right: edDesk ? padRight : 0 }}
+          // Editor desktop: rata kiri sejajar HintPill & sejajar garis dasar SnapBar (bottom-4); Hud di atas Toolbar supaya Toolbar tak melompat
+          className={cn(
+            'pointer-events-none absolute right-0 flex flex-col gap-2',
+            edDesk ? 'bottom-4 items-start px-4' : 'bottom-3 items-center px-3',
+            editing && mobile ? 'z-7' : 'z-6',
+            !editing && 'phone:bottom-4 phone:pr-17 phone:pl-14',
+            toastFloat && !mobile && !editing && 'pr-106',
+          )}
+          style={{ left: edDesk && edFocus && !!buildingId && padLeft === 0 ? 24 : padLeft, right: edDesk ? padRight : 0 }}
         >
           {showFollow && (
             <div className="enter text-body pointer-events-auto flex max-w-full flex-wrap items-center gap-3 rounded-card bg-action px-4 py-2 text-on-action shadow-popover">
@@ -915,7 +925,7 @@ function TwinBody() {
               </button>
             </div>
           )}
-          {editing && !mobile && <Suspense fallback={null}><Toolbar side="bottom" /><Hud /></Suspense>}
+          {editing && !mobile && <Suspense fallback={null}><Hud /><Toolbar side="bottom" /></Suspense>}
           {editing && mobile && edTab === null && <Suspense fallback={null}><SelectionBar /><Hud mobile /><Toolbar side="bottom" mobile /></Suspense>}
           {sim && !editing && <SimPanel data={data} />}
           {replay && !editing && <ReplayBar />}
@@ -931,14 +941,14 @@ function TwinBody() {
       )}
       {!mobile && !editing && !topo && (
         <>
-          {/* Kiri atas peta: tombol Panel (bila tersembunyi), breadcrumb lokasi, dan ringkasan; satu baris, tidak saling menimpa */}
-          <div className="pointer-events-none absolute top-4 left-4 z-6 flex min-w-0 items-center gap-2" style={{ right: inspVisible ? padRight : 16 }}>
+          {/* Kiri atas peta: tombol Panel (bila tersembunyi), breadcrumb lokasi, dan ringkasan; mengikuti panel kiri melayang */}
+          <div className="pointer-events-none absolute top-4 z-6 flex min-w-0 items-center gap-2" style={{ left: padLeft + 16, right: inspVisible ? padRight : 68 }}>
             {side.hidden && <span data-twin="panel-open" className={cn('nm-map-tools', 'relative inline-flex pointer-events-auto')}><Button label="Panel" variant="secondary" size="sm" className="h-8 rounded-pill border border-line bg-surface" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} /></span>}
             <LocationPill name={activeBuilding?.name ?? 'Semua gedung'} floor={activeFloor?.name.trim()} />
             <SummaryPill total={inView.total} down={inView.down} warn={inView.warn} />
           </div>
-          {/* Kartu detail perangkat melayang 336 px di kanan atas peta; bawah menyisakan kontrol kamera */}
-          <div className={cn('pointer-events-none absolute top-4 right-4 bottom-36 z-6 w-84 flex-col', !inspHidden && 'flex', inspHidden && 'hidden')}>
+          {/* Kartu detail perangkat melayang 336 px di kiri rail kanan (sejajar dengan Properti di mode edit) */}
+          <div className={cn('pointer-events-none absolute top-4 right-17 bottom-4 z-6 w-84 flex-col', !inspHidden && 'flex', inspHidden && 'hidden')}>
             {viewInspector && selectedDevice && (
               <section aria-label="Detail perangkat" className="pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden rounded-card border border-line bg-surface text-fg shadow-popover">
                 <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
@@ -949,8 +959,8 @@ function TwinBody() {
           </div>
         </>
       )}
-      {/* Mode lihat: rail lantai melayang untuk gedung multi-lantai saat panel disembunyikan atau di ponsel (mode edit desktop pakai editFloorRail) */}
-      {buildingId && !editing && !sheetFull && (mobile || (side.hidden && !topo)) && (data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors.length > 1 && <FloorSwitcher floors={(data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors} right={!mobile && inspVisible ? 368 : undefined} />}
+      {/* Ponsel mode lihat: rail lantai melayang di kiri (desktop memakai floorRail satu kolom dengan kontrol kamera) */}
+      {mobile && !editing && !topo && !sheetFull && activeFloors && activeFloors.length > 1 && <FloorSwitcher floors={activeFloors} />}
     </div>
   )
 

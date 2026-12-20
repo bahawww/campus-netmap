@@ -101,7 +101,7 @@ function foldAttribution(root: HTMLElement) {
 }
 
 export default function MapView({
-  buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, ctlInset, ctlTop, mobileEdit = false, chromeHidden = false, ctlHost = null, editFloorRail,
+  buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, ctlInset, ctlTop, mobileEdit = false, chromeHidden = false, ctlHost = null, floorRail,
 }: {
   buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
@@ -114,7 +114,7 @@ export default function MapView({
   ctlInset?: number // editor desktop: jarak kanan panel Kontrol 3D (px) agar tidak menimpa Properti
   ctlTop?: number // editor desktop tanpa panel kanan: kontrol kamera turun ke bawah bilah atas (px)
   ctlHost?: HTMLElement | null // ponsel: kolom kanan bawah milik halaman; kontrol kamera dipasang di sini sebagai tombol terpisah 44 px berjarak 8
-  editFloorRail?: ReactNode // editor desktop: rail lantai vertikal di bawah tombol Home/Kompas/3D di tepi kanan kanvas
+  floorRail?: ReactNode // desktop: rail lantai vertikal dalam kolom kanan yang sama dengan kontrol kamera (anti tabrakan)
   mobileEdit?: boolean // editor ponsel (tegak/miring): kontrol kamera sebaris di kiri, di bawah bilah atas
   chromeHidden?: boolean // ponsel, lembar penuh: strip peta terlalu pendek untuk kontrol kamera/3D, jadi disembunyikan
   preview?: boolean // panel peta di dashboard: kontrol kamera disediakan kartu pembungkus (useMap id "netmap")
@@ -1346,11 +1346,12 @@ export default function MapView({
     )}
     {!preview && !chromeHidden && <>
     {viewDesk && (
-      <div className="absolute right-4 bottom-12 z-2 flex flex-col items-end gap-2" style={toastH && !preview ? { bottom: Math.max(48, toastH + 36) } : undefined}>
+      <div className="pointer-events-none absolute top-4 right-4 bottom-12 z-6 flex flex-col items-end justify-end gap-2" style={toastH && !preview ? { bottom: Math.max(48, toastH + 36) } : undefined}>
+        {floorRail}
         {/* Kompas hanya muncul bila peta diputar */}
         {Math.round(bearing) % 360 !== 0 && (
           // native: tombol kontrol peta (ukuran 40 dan permukaan sendiri), bukan tombol aksi form
-          <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className={cn(STACK_BTN_BASE, 'size-10 rounded-panel border border-line bg-surface text-fg shadow-popover hover:bg-surface-subtle active:bg-surface-active')} onClick={goNorth}>
+          <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className={cn(STACK_BTN_BASE, 'pointer-events-auto shrink-0 size-10 rounded-panel border border-line bg-surface text-fg shadow-popover hover:bg-surface-subtle active:bg-surface-active')} onClick={goNorth}>
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
               <path d="M12 3 15 12H9Z" fill={pal.sig.down} />
               <path d="M12 21 9 12h6Z" fill="currentColor" opacity="0.35" />
@@ -1359,13 +1360,13 @@ export default function MapView({
         )}
         {/* Mode 2D/3D: tumpukan vertikal rata kanan sejajar dengan kontrol zoom */}
         {can3d && (
-          <div role="group" aria-label="Mode tampilan peta" className="flex flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-popover">
+          <div role="group" aria-label="Mode tampilan peta" className="pointer-events-auto flex shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-popover">
             <button type="button" aria-pressed={!is3d} aria-label="Tampilan 2D" title="Tampilan 2D" className={cn(STACK_BTN_BASE, 'h-9 w-10 coarse:h-11 text-caption font-emphasis', !is3d ? 'bg-action text-on-action hover:bg-action-hover' : 'bg-transparent text-fg-muted hover:bg-surface-subtle hover:text-fg active:bg-surface-active')} onClick={() => { if (is3d) toggle3d() }}>2D</button>
             <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title="Tampilan gedung 3D" className={cn(STACK_BTN_BASE, 'h-9 w-10 coarse:h-11 border-t border-line text-caption font-emphasis', is3d ? 'bg-action text-on-action hover:bg-action-hover' : 'bg-transparent text-fg-muted hover:bg-surface-subtle hover:text-fg active:bg-surface-active')} onClick={() => { if (!is3d) toggle3d() }}>3D</button>
           </div>
         )}
         {/* Tumpukan kamera: perbesar, perkecil, pusatkan; sel 40x36, garis rambut antar sel */}
-        <div role="group" aria-label="Kontrol kamera" className="flex flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-popover">
+        <div role="group" aria-label="Kontrol kamera" className="pointer-events-auto flex shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-popover">
           <button type="button" aria-label="Perbesar" title="Perbesar" className={cn(STACK_BTN, 'h-9 w-10 coarse:h-11')} onClick={() => zoomBy(1)}>
             <Plus aria-hidden="true" size={16} className="shrink-0" />
           </button>
@@ -1379,7 +1380,7 @@ export default function MapView({
       </div>
     )}
     {viewDesk && (
-      <div className="pointer-events-none absolute bottom-4 left-4 z-2 flex items-center gap-2">
+      <div className="pointer-events-none absolute bottom-4 z-2 flex items-center gap-2" style={{ left: padLeft + 16 }}>
         <MapLegend pal={pal} links={showLinks} />
         {mapLoaded && <MapScale mapRef={mapRef} />}
       </div>
@@ -1387,7 +1388,7 @@ export default function MapView({
     {/* Mode edit desktop: satu kolom tepi kanan (Home + Kompas, 3D, rail lantai vertikal) di kanan popup Properti */}
     {edDeskRail && (
       <div className={cn('pointer-events-none absolute right-4 bottom-12 z-6 flex flex-col items-center gap-2', focusOn ? 'top-9' : 'top-4')}>
-        <div role="group" aria-label="Kontrol kamera" className="pointer-events-auto flex w-10 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-popover">
+        <div role="group" aria-label="Kontrol kamera" className="pointer-events-auto flex w-10 shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-popover">
           {/* native: tombol kontrol peta (ukuran 40 dan permukaan sendiri), bukan tombol aksi form */}
           <button type="button" aria-label="Kembali ke kampus Polines" title="Kembali ke kampus" className={cn(STACK_BTN, 'h-10 w-10 coarse:h-11')} onClick={goHome}>
             <House aria-hidden="true" size={18} className="shrink-0" />
@@ -1407,7 +1408,7 @@ export default function MapView({
             title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'}
             className={cn(
               STACK_BTN_BASE,
-              'pointer-events-auto h-10 w-10 coarse:h-11 rounded-panel border border-line shadow-popover text-caption font-emphasis',
+              'pointer-events-auto shrink-0 h-10 w-10 coarse:h-11 rounded-panel border border-line shadow-popover text-caption font-emphasis',
               is3d ? 'bg-action text-on-action hover:bg-action-hover' : 'bg-surface text-fg hover:bg-surface-subtle active:bg-surface-active',
             )}
             onClick={toggle3d}
@@ -1415,7 +1416,7 @@ export default function MapView({
             {is3d ? '2D' : '3D'}
           </button>
         )}
-        {editFloorRail}
+        {floorRail}
       </div>
     )}
     {/* Kontrol kamera mode edit ponsel: satu grup padat (rumah + kompas) dan tombol 3D terpisah */}
@@ -1440,7 +1441,7 @@ export default function MapView({
         </button>
       </span>
     )}
-    {show3d && <Twin3dControls className={viewDesk ? 'bottom-16 left-4' : 'top-26 right-16'} style={edDeskRail ? { right: ctlInset ?? 68, top: focusOn ? 124 : 104 } : ctlRight && { right: ctlRight.right + 52, ...(ctlTop !== undefined && { top: ctlTop + 92 }) }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
+    {show3d && <Twin3dControls className={viewDesk ? 'bottom-16' : 'top-26 right-16'} style={viewDesk ? { left: padLeft + 16 } : edDeskRail ? { right: ctlInset ?? 68, top: focusOn ? 124 : 104 } : ctlRight && { right: ctlRight.right + 52, ...(ctlTop !== undefined && { top: ctlTop + 92 }) }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
     {!preview && show3d && twin.hasPrevCam && !twin.tour.active && (
       // native: pil padat melayang di atas peta, bukan tombol aksi form
       <button

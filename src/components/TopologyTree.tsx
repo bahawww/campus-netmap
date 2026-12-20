@@ -730,12 +730,18 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
     tree.extra.length && !phone ? `${tree.extra.length} jalur cadangan` : null,
   ].filter(Boolean).join(', ')
   const normal = devices.filter((p) => toneOf(p) === 'up').length
+  const summaryTitle = [
+    `${normal}/${devices.length} normal`,
+    downIds.length > 0 ? `${downIds.length} mati` : null,
+    cut.size > 0 ? `${cut.size} terputus` : null,
+    warnIds.length > 0 ? `${warnIds.length} peringatan` : null,
+  ].filter(Boolean).join(', ')
   const summary = (
-    <p className={cn('m-0 mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-fg-muted', NUM)} role="status">
-      <span>{normal}/{devices.length} normal</span>
-      {downIds.length > 0 && <span className="inline-flex items-center gap-1"><StatusDot variant="error" label={STATUS_LABEL.down} />{downIds.length} mati</span>}
-      {cut.size > 0 && <span className="inline-flex items-center gap-1"><CutRing />{cut.size} terputus</span>}
-      {warnIds.length > 0 && <span className="inline-flex items-center gap-1"><StatusDot variant="warning" label={STATUS_LABEL.warning} />{warnIds.length} peringatan</span>}
+    <p className={cn('m-0 mt-3 flex flex-nowrap items-center gap-2 overflow-hidden whitespace-nowrap text-caption text-fg-muted', NUM)} role="status" title={summaryTitle}>
+      <span className="shrink-0">{normal}/{devices.length} normal</span>
+      {downIds.length > 0 && <span className="inline-flex shrink-0 items-center gap-1"><StatusDot variant="error" label={STATUS_LABEL.down} />{downIds.length} mati</span>}
+      {cut.size > 0 && <span className="inline-flex shrink-0 items-center gap-1"><CutRing />{cut.size} terputus</span>}
+      {warnIds.length > 0 && <span className="inline-flex min-w-0 items-center gap-1"><StatusDot variant="warning" label={STATUS_LABEL.warning} /><span className="truncate">{warnIds.length} peringatan</span></span>}
     </p>
   )
   const buildings = data.buildings.filter((b) => devices.some((p) => p.building === b.id))

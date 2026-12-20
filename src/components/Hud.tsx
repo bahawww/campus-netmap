@@ -1,5 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { Crosshair, Keyboard, Lock, Magnet, Maximize2, Minus, MousePointer2, Move, Plus } from '../icons'
+import { CircleAlert, Crosshair, Keyboard, Lock, Magnet, Maximize2, Minus, MousePointer2, Move, Plus } from '../icons'
 import { BrickWall, Grid3x3 } from '../icons'
 import { IconButton } from '../ui'
 import { StatusToggle } from './editor/kit'
@@ -184,11 +184,43 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
     </div>
   )
 
-  // Desktop: petunjuk ada di pil kiri atas (HintPill), sakelar bantu di bilah kanan bawah (SnapBar); di sini hanya chip keadaan
+  // Desktop: petunjuk ada di pil kiri atas (HintPill), sakelar bantu di bilah kanan bawah (SnapBar); di sini pil status tunggal mengambang tepat di atas Toolbar
   if (!hasChips) return null
+  const pill = 'enter pointer-events-auto inline-flex h-8 max-w-full flex-none items-center gap-2 rounded-pill border px-3 text-caption shadow-popover'
   return (
-    <div className={cn('nm-material', FLOAT, 'enter pointer-events-auto flex min-h-8 max-w-full flex-wrap items-center gap-x-3 px-3 py-1 text-caption')}>
-      {chips}
+    <div className="pointer-events-none flex max-w-full flex-wrap items-center gap-2">
+      {ed.numInput && !typed && (
+        <span className={cn(pill, 'border-transparent bg-action font-emphasis text-on-action tabular-nums')}>
+          <Keyboard aria-hidden="true" size={16} className="shrink-0" />
+          {ed.numInput}
+        </span>
+      )}
+      {ed.snapLabel && (
+        <span className={cn(pill, 'border-line bg-surface font-emphasis text-status-ok')}>
+          <Crosshair aria-hidden="true" size={16} className="shrink-0" />
+          {ed.snapLabel}
+        </span>
+      )}
+      {ed.toolLock && (
+        <span className={cn(pill, 'border-line bg-surface font-emphasis text-interactive')}>
+          <Lock aria-hidden="true" size={16} className="shrink-0" />
+          Alat ditahan
+        </span>
+      )}
+      {ed.notice && (
+        <span role="status" className={cn(pill, 'border-status-danger/30 bg-surface font-emphasis text-status-danger')}>
+          <CircleAlert aria-hidden="true" size={16} className="shrink-0" />
+          <span className="truncate">{ed.notice}</span>
+        </span>
+      )}
+      {local && (
+        <span className={cn(pill, 'border-line bg-surface text-fg-muted tabular-nums')}>
+          x {unit(local[0], 'm', 2)}, y {unit(local[1], 'm', 2)}
+        </span>
+      )}
+      {sync !== 'online' && (
+        <span className={cn(pill, 'border-status-danger/30 bg-surface font-emphasis text-status-danger')}>Offline</span>
+      )}
     </div>
   )
 }
@@ -251,7 +283,7 @@ const TI = 'size-4 shrink-0'
 export function SnapToggles({ compact }: { compact?: boolean }) {
   const ed = useEditor()
   return (
-    <div role="group" aria-label="Bantu gambar" className="flex flex-none items-center">
+    <div role="group" aria-label="Bantu gambar" className="flex flex-none items-center gap-1">
       <StatusToggle iconOnly={compact} label="Snap" icon={<Magnet aria-hidden="true" className={TI} />} on={ed.snapOn} onChange={ed.toggleSnap} title="Snap ke titik, tengah, dan garis sejajar (F3, tahan Alt = mati sementara)" />
       <StatusToggle iconOnly={compact} label="Grid" icon={<Grid3x3 aria-hidden="true" className={TI} />} detail={ed.grid ? fmtGrid(ed.grid) : undefined} on={ed.grid > 0} onChange={() => ed.setGrid(nextGrid(ed.grid))} title="Grid snap: klik bergilir mati, 0,5, 1, 2, 5 m" />
       {!compact && <StatusToggle label="Ortho" icon={<Move aria-hidden="true" className={TI} />} on={ed.ortho} onChange={ed.toggleOrtho} title="Ortho 45° (F8, tahan Shift)" />}

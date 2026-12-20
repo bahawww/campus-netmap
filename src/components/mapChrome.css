@@ -13,6 +13,7 @@
 @container (width < 699px) {
   .nm-tb-opt { flex-basis: 100%; padding-top: 0.5rem; border-top: 1px solid var(--color-line); }
   .nm-tb-bottom { justify-content: center; }
+  .nm-tb-bottom:has(.nm-tb-opt) { border-radius: var(--radius-card); }
 }
 @container (width >= 700px) {
   .nm-tb-opt { padding-left: 0.5rem; margin-left: 0.25rem; border-left: 1px solid var(--color-line); }

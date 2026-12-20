@@ -61,7 +61,7 @@
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
 .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact,
 .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact-show { background-color: var(--color-surface); color: var(--color-fg-muted); border: 1px solid var(--color-line); box-shadow: none; }
-.maplibregl-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { margin: 0 16px 12px 0; }
+.maplibregl-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { margin: 0 24px 12px 0; }
 .maplibregl-map .maplibregl-ctrl-attrib a { color: var(--color-fg); }
 .maplibregl-map .maplibregl-ctrl-attrib a:hover { color: var(--color-interactive); }
 .maplibregl-map .maplibregl-ctrl-attrib-button { background-color: transparent; opacity: 0.6; }
