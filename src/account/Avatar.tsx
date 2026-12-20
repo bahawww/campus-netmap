@@ -7,8 +7,8 @@ export function Avatar({ name, size = 'md', className }: { name: string; seed?: 
   if (size === 'xl') {
     return (
       <span className={className}>
-        <span role="img" aria-label={name} className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-avatar-fill text-detail font-ctl text-muted">
-          {initials(name) ? <span aria-hidden="true" className="select-none">{initials(name)}</span> : <UserRound aria-hidden="true" className="size-1/2 text-border-strong" />}
+        <span role="img" aria-label={name} className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-subtle text-heading font-emphasis text-fg-muted">
+          {initials(name) ? <span aria-hidden="true" className="select-none">{initials(name)}</span> : <UserRound aria-hidden="true" className="size-1/2 text-line-strong" />}
         </span>
       </span>
     )

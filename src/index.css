@@ -1,139 +1,102 @@
 @import "./styles/preflight.css" layer(base);
 @import "./formwork/tokens.css";
 
-/* Semua warna, font, dan elevasi berasal dari app/globals.css (@theme) dan src/formwork/tokens.css: putih/hitam bersih, satu aksen biru. */
-
-/* Reset dasar di atas preflight: kursor tombol, dialog tanpa padding, dan tipografi elemen teks polos
-   (judul, paragraf, small, kode). Nilainya sama dengan reset tema lama, jadi tampilan tidak berubah.
-   Di layer reset (paling bawah): utilitas Tailwind dan kelas komponen selalu menang. */
+/* Reset dasar: satu typeface (Inter Variable), tanpa bobot bold (400/500 saja), warna dari @theme app/globals.css. */
 @layer reset {
   :where(button, [role='button']) { cursor: pointer; }
-  :where(:disabled, [aria-disabled='true']) { cursor: default; }
+  :where(:disabled, [aria-disabled='true']) { cursor: not-allowed; }
   :where(dialog) { padding: 0; outline: none; }
   :where(button, [type='button'], [type='reset'], [type='submit']) { background-image: none; }
-  :where(input, textarea)::placeholder { opacity: 1; color: var(--color-text-secondary); }
-  :where(h1, h2, h3, h4, h5, h6) { font-family: var(--font-sans); color: var(--color-text-primary); }
-  :where(h1) { line-height: 1.2143; }
-  :where(h2) { line-height: 1.4; }
-  :where(h3) { line-height: 1.4118; }
-  :where(h4) { line-height: 1.4286; }
-  :where(h5) { line-height: 1.6667; }
-  :where(h6) { line-height: 1.6; }
-  :where(p) { font-family: var(--font-sans); font-size: 0.875rem; font-weight: 400; line-height: 1.4286; color: var(--color-text-primary); }
-  :where(small) { font-weight: 400; line-height: 1.6667; color: var(--color-text-secondary); }
-  :where(code, pre) { line-height: 1.4286; }
-  /* Layar sentuh di bawah lg: skala teks isi 16/24 */
-  @media (width < 1024px) and (pointer: coarse) {
-    :where(h1) { line-height: 1.3846; }
-    :where(h2) { line-height: 1.4545; }
-    :where(h3) { line-height: 1.4737; }
-    :where(h4) { line-height: 1.5; }
-    :where(h5) { line-height: 1.4286; }
-    :where(h6) { line-height: 1.6667; }
-    :where(p) { font-size: 1rem; line-height: 1.5; }
-    :where(small) { line-height: 1.4286; }
-    :where(code, pre) { line-height: 1.5; }
-  }
+  :where(input, textarea)::placeholder { opacity: 1; color: var(--color-fg-subtle); }
+  :where(h1, h2, h3, h4, h5, h6) { font-family: var(--font-sans); font-weight: var(--font-weight-emphasis); color: var(--color-fg); }
+  :where(p) { font-family: var(--font-sans); font-size: var(--text-body); font-weight: var(--font-weight-body); line-height: var(--text-body--line-height); color: var(--color-fg); }
+  :where(small) { font-size: var(--text-caption); font-weight: var(--font-weight-body); line-height: var(--text-caption--line-height); color: var(--color-fg-muted); }
+  :where(b, strong, th) { font-weight: var(--font-weight-emphasis); }
+  :where(code, pre, kbd, samp) { font-family: var(--font-sans); line-height: var(--text-body--line-height); font-variant-numeric: tabular-nums; }
 }
 
 @layer base {
-  :root {
-    color-scheme: light;
-  }
+  :root { color-scheme: light; }
   .dark { color-scheme: dark; }
   html, body, #root { height: 100%; }
   html, body { overflow-x: clip; }
-  body { background-color: var(--color-background-body); color: var(--color-text-primary); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-wrap: pretty; }
-  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-  ::selection { background: var(--color-accent-muted); color: var(--color-text-primary); }
+  body { background-color: var(--color-canvas); color: var(--color-fg); font-family: var(--font-sans); font-size: var(--text-body); line-height: var(--text-body--line-height); font-weight: var(--font-weight-body); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--color-interactive); outline-offset: 2px; }
+  ::selection { background: var(--color-focus-ring); color: var(--color-fg); }
   h1, h2, h3, h4 { text-wrap: balance; }
-  /* Teks isi app: 14/20 (layar sentuh di bawah lg: 16/24), sama dengan pembungkus tema lama di sekitar seluruh app */
-  #root { color: var(--color-text-primary); font-family: var(--font-sans); font-size: 0.875rem; line-height: 1.4286; }
-  @media (width < 1024px) and (pointer: coarse) {
-    #root { font-size: 1rem; line-height: 1.5; }
-  }
+  #root { color: var(--color-fg); font-family: var(--font-sans); font-size: var(--text-body); line-height: var(--text-body--line-height); }
   @media (prefers-reduced-motion: reduce) {
     *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
   }
-}
-
-/* Layar sentuh: kolom isian minimal 16 px supaya Safari iOS tidak memperbesar halaman saat fokus. Di luar layer agar menang dari utilitas ukuran teks. */
-@media (pointer: coarse) {
-  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea { font-size: max(16px, 1em); }
-}
-
-@layer base {
-  .dark {
-    color-scheme: dark;
+  /* Scrollbar: hanya thumb kapsul tanpa track dan tanpa tombol panah */
+  *::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-corner { background: transparent; }
+  *::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--color-line-strong);
+    border-radius: var(--radius-pill);
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover { background-color: var(--color-fg-subtle); }
+  *::-webkit-scrollbar-thumb:active { background-color: var(--color-fg-muted); }
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
   }
 }
 
-/* Permukaan terbalik (.on-ink): teks di atas --fw-ink selalu memakai --fw-on-ink di kedua mode */
-.on-ink {
-  color: light-dark(var(--color-background-surface), var(--color-text-primary));
-}
+/* Permukaan terbalik (.on-ink) */
+.on-ink { color: var(--color-on-action); }
 
-/* Ikon H: Lucide stroke 1,75 di seluruh UI (atribut stroke-width bawaan 2 kalah oleh CSS) */
-.lucide { stroke-width: 1.75; }
+/* Satu set ikon tunggal (Tabler): ketebalan garis seragam */
+.tabler-icon { stroke-width: 1.65; }
 
-/* MapLibre: popup, kontrol, dan atribusi mengikuti token di kedua mode */
-/* Popup MapLibre: kaca .nm-map-float ada di src/formwork/tokens.css (satu-satunya file yang boleh blur). */
-.maplibregl-map [class*="maplibregl-popup-anchor-bottom"] .maplibregl-popup-tip { border-top-color: var(--color-background-surface); }
-.maplibregl-map [class*="maplibregl-popup-anchor-top"] .maplibregl-popup-tip { border-bottom-color: var(--color-background-surface); }
-.maplibregl-map .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--color-background-surface); }
-.maplibregl-map .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--color-background-surface); }
-.maplibregl-map .maplibregl-popup-close-button { color: var(--color-text-secondary); }
+/* MapLibre: popup, kontrol, dan atribusi mengikuti token semantik */
+.maplibregl-map [class*="maplibregl-popup-anchor-bottom"] .maplibregl-popup-tip { border-top-color: var(--color-surface); }
+.maplibregl-map [class*="maplibregl-popup-anchor-top"] .maplibregl-popup-tip { border-bottom-color: var(--color-surface); }
+.maplibregl-map .maplibregl-popup-anchor-left .maplibregl-popup-tip { border-right-color: var(--color-surface); }
+.maplibregl-map .maplibregl-popup-anchor-right .maplibregl-popup-tip { border-left-color: var(--color-surface); }
+.maplibregl-map .maplibregl-popup-close-button { color: var(--color-fg-muted); }
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
 .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact,
-.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact-show { background-color: var(--color-background-surface); color: var(--color-text-secondary); }
-.maplibregl-map .maplibregl-ctrl-attrib a { color: var(--color-text-primary); }
-.maplibregl-map .maplibregl-ctrl-attrib a:hover { color: var(--color-accent); }
-.maplibregl-map .maplibregl-ctrl-attrib-button { background-color: transparent; }
-/* Teks atribusi tak dilukis sebelum MapView melipatnya (foldAttribution menambah .nm-attrib-ready); tombol i tetap ada */
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact-show { background-color: var(--color-surface); color: var(--color-fg-muted); border: 1px solid var(--color-line); box-shadow: none; }
+.maplibregl-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { margin: 0 24px 12px 0; }
+.maplibregl-map .maplibregl-ctrl-attrib a { color: var(--color-fg); }
+.maplibregl-map .maplibregl-ctrl-attrib a:hover { color: var(--color-interactive); }
+.maplibregl-map .maplibregl-ctrl-attrib-button { background-color: transparent; opacity: 0.6; }
+.maplibregl-map .maplibregl-ctrl-attrib-button:hover { opacity: 1; }
 .maplibregl-map .maplibregl-ctrl-attrib:not(.nm-attrib-ready) .maplibregl-ctrl-attrib-inner { display: none; }
 .dark .maplibregl-map .maplibregl-ctrl-attrib-button { filter: invert(1); }
-.react-flow__attribution { background: var(--color-background-muted) !important; color: var(--color-text-secondary); }
-.react-flow__attribution a { color: var(--color-text-secondary); }
+.react-flow__attribution { background: var(--color-surface-subtle) !important; color: var(--color-fg-muted); }
+.react-flow__attribution a { color: var(--color-fg-muted); }
 
-/* Keadaan aktif formulir WebMCP (form:tool-form-active, :tool-submit-active) ada di app/layout.tsx: lightningcss membuang pseudo-kelas itu dari berkas CSS. */
+/* Penanda optimistic tanpa geser tata letak */
+[data-pending='pending'] { outline: 1px dashed var(--color-line-strong); outline-offset: 2px; }
+:is(span, li)[data-pending='pending']::after { content: 'menunggu server'; margin-inline-start: 0.5em; font-size: var(--text-caption); line-height: var(--text-caption--line-height); color: var(--color-fg-muted); }
+[data-pending='failed'] { outline: 1px solid var(--color-status-danger); outline-offset: 2px; }
 
-/* Tanda khas optimistic: garis putus = belum dikonfirmasi server, garis merah utuh = gagal. Outline tidak menggeser tata letak; teks ::after hanya di elemen kecil (span/li) supaya tidak menempel di ujung panel. */
-[data-pending='pending'] { outline: 1px dashed var(--color-border-strong); outline-offset: 2px; }
-:is(span, li)[data-pending='pending']::after { content: 'menunggu server'; margin-inline-start: 0.5em; font-size: var(--text-caption); line-height: var(--text-caption--line-height); color: var(--color-muted); }
-[data-pending='failed'] { outline: 1px solid var(--color-error); outline-offset: 2px; }
-
-/* Hairline (figur Router): warna figur dari token app. Di :root dan .dark supaya light-dark() terselesaikan di kedua mode. */
+/* Hairline (figur Router) */
 @layer base {
   :root, .dark {
-    --hairline-plate: var(--color-background-body);
-    --hairline-hi: var(--color-text-primary);
-    --hairline-edge: var(--color-border-emphasized);
-    --hairline-mid: var(--color-text-secondary);
-    --hairline-lo: var(--color-border);
-    --hairline-stroke: var(--color-text-primary);
+    --hairline-plate: var(--color-canvas);
+    --hairline-hi: var(--color-fg);
+    --hairline-edge: var(--color-line-strong);
+    --hairline-mid: var(--color-fg-muted);
+    --hairline-lo: var(--color-line);
+    --hairline-stroke: var(--color-fg);
   }
 }
 
-/* Ponsel/tablet: toast alarm yang menetap tidak menutupi lembar atau dialog yang sedang dipakai; muncul lagi sesudah ditutup */
 @media (max-width: 1023.98px) {
   body:has(dialog[open]) [data-toast-id]:has([data-sticky]) { display: none; }
+  [data-app-shell] [role='main']:has([data-split]) { background-color: var(--color-surface-split); }
 }
 
-/* Ponsel: halaman panel terbelah berdaftar pendek tetap satu warna (permukaan panel) sampai bawah layar */
-@media (max-width: 1023.98px) {
-  [data-app-shell] [role='main']:has([data-split]) { background-color: var(--split-bg); }
-}
-
-/* Permukaan halaman: chrome (bilah atas, sidebar, sudut di luar area konten) = warna bilah; area konten = latar halaman
-   (abu terang / hitam) di semua lebar, supaya kartu putih / abu gelap selalu terbaca sebagai kartu */
-
-/* Area konten menempel rata ke chrome (bilah atas + sidebar) dengan garis rambut saja, gaya Mail/Finder: tanpa sudut membulat di pojok kiri atas
-   (sudut itu dulu membuat dua tepi berimpit: garis sidebar lalu lengkung konten). */
-
-/* Shell (F3-S1): dua aturan yang tak terwakili utilitas Tailwind */
+/* Penahan lebar label dinamis agar tidak terjadi pergeseran tata letak */
 .nm-rsv { display: grid; }
-.nm-rsv::after { content: var(--rsv-label); visibility: hidden; grid-column-start: 1; grid-row-start: 1; }
+.nm-rsv::after { content: var(--rsv-label, ""); visibility: hidden; grid-column-start: 1; grid-row-start: 1; }
 @media (max-width: 39.99rem) { .nm-rsv::after { display: none; } }
 @container (width < 11rem) { .nm-brand-name { display: none; } }
-.nm-hover-muted:hover { background-color: var(--color-background-muted); }
-.nm-nav-ind { background-color: var(--nav-ind); }
+.nm-hover-muted:hover { background-color: var(--color-surface-hover); }
+.nm-nav-ind { background-color: var(--color-surface-active); }

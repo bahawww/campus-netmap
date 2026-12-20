@@ -25,7 +25,7 @@ export const subGroupFor = (path: string) => SUB_GROUPS.find((g) => g.some((i) =
 export function BottomNav() {
   const path = useRoute((s) => s.path)
   return (
-    <nav aria-label="Navigasi utama ponsel" data-vt-bottomnav style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} className="nm-material relative z-7 flex-none border-t border-hairline lg:hidden">
+    <nav aria-label="Navigasi utama ponsel" data-vt-bottomnav style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} className="nm-material relative z-7 flex-none border-t border-line lg:hidden">
       {/* Layar pendek (ponsel miring): ringkas tanpa label, sama dengan predikat max-height:500px editor */}
       <ul className="m-0 grid h-16 list-none grid-cols-4 px-2 py-0 short:h-14">
         {ITEMS.map(({ href, label, icon: Ic, on }) => {
@@ -37,7 +37,7 @@ export function BottomNav() {
                 onClick={(e) => onLinkClick(e)}
                 aria-current={active ? 'page' : undefined}
                 style={{ WebkitTapHighlightColor: 'transparent' }}
-                className={cn('relative flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-start gap-1 pt-2 text-hint font-title no-underline transition-colors duration-150 select-none ease-out focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent motion-reduce:transition-none short:justify-center short:pt-0', active ? 'text-fg' : 'text-text-tertiary active:text-fg')}
+                className={cn('relative flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col items-center justify-start gap-1 pt-2 text-caption font-emphasis no-underline transition-colors duration-150 select-none ease-out focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-interactive motion-reduce:transition-none short:justify-center short:pt-0', active ? 'text-fg' : 'text-fg-subtle active:text-fg')}
               >
                 <span className={cn('relative grid h-8 w-14 flex-none place-items-center rounded-pill bg-transparent transition-colors duration-150 ease-out motion-reduce:transition-none', active && 'nm-nav-ind')}>
                   <Ic aria-hidden="true" className="size-5" />
@@ -59,7 +59,7 @@ export function SubSwitch() {
   if (!group) return null
   return (
     <nav aria-label="Sub-menu" className="lg:hidden">
-      <div className="grid w-full auto-cols-fr grid-flow-col rounded-pill bg-fill-tertiary p-0.5">
+      <div className="grid w-full auto-cols-fr grid-flow-col rounded-pill bg-surface-hover p-1">
         {group.map((item) => {
           const active = isActive(path, item.href)
           return (
@@ -68,7 +68,7 @@ export function SubSwitch() {
               href={item.href}
               onClick={(e) => onLinkClick(e, { transition: false })}
               aria-current={active ? 'page' : undefined}
-              className={cn('nm-hit flex h-9 coarse:min-h-11 max-lg:coarse:min-h-0 items-center justify-center rounded-pill px-3 text-secondary font-title no-underline transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta', active ? 'bg-seg-thumb text-on-ink shadow-1' : 'text-muted hover:text-fg')}
+              className={cn('nm-hit flex h-9 coarse:min-h-11 max-lg:coarse:min-h-0 items-center justify-center rounded-pill px-3 text-body font-emphasis no-underline transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action', active ? 'bg-control-thumb text-on-action shadow-none' : 'text-fg-muted hover:text-fg')}
             >
               {item.label}
             </a>

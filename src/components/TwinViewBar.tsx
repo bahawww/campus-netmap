@@ -6,7 +6,7 @@ import { VIEW_NAME_MAX, mergeTwinViewQuery, type TwinView, type TwinViewState } 
 import { toast } from '../toast'
 
 // Tombol kecil: pil sekunder, sama dengan aksi Kontrol 3D di atasnya
-const BTN = 'h-ctl-sm rounded-pill px-3 text-fg bg-surface-2 coarse:px-4 hover:bg-fill-tertiary focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 text-caption font-title'
+const BTN = 'h-ctl-sm rounded-pill px-3 text-fg bg-surface-subtle coarse:px-4 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-interactive disabled:opacity-40 text-caption font-emphasis'
 
 function copyText(text: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -58,7 +58,7 @@ export function TwinViewBar({ onCapture, onGo }: {
 
     // native: tombol-chip bilah alat 3D (ukuran 28px, grup preset) dan isian nama preset per-ketik; Button sm lebih tinggi
   return (
-    <div className="flex flex-col gap-1 border-t border-border pt-2">
+    <div className="flex flex-col gap-1 border-t border-line pt-2">
       <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
@@ -90,7 +90,7 @@ export function TwinViewBar({ onCapture, onGo }: {
             placeholder={`Preset ${views.length + 1}`}
             aria-label="Nama preset tim"
             autoFocus
-            className="h-ctl-sm min-w-0 flex-1 rounded-pill border border-border bg-bg px-2 text-fg focus-visible:outline-2 focus-visible:outline-accent text-caption"
+            className="h-ctl-sm min-w-0 flex-1 rounded-pill border border-line bg-canvas px-2 text-fg focus-visible:outline-2 focus-visible:outline-interactive text-caption"
           />
           <button type="submit" className={BTN}>Simpan</button>
           <button type="button" className={BTN} onClick={() => setAdding(false)} aria-label="Batal simpan preset">×</button>
@@ -98,12 +98,12 @@ export function TwinViewBar({ onCapture, onGo }: {
       )}
       {views.length > 0 && (
         <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Preset tim">
-          <span className="text-caption text-muted">Tim:</span>
+          <span className="text-caption text-fg-muted">Tim:</span>
           {views.map((v) => (
-            <span key={v.id} className="inline-flex items-center overflow-hidden rounded-pill bg-surface-2">
+            <span key={v.id} className="inline-flex items-center overflow-hidden rounded-pill bg-surface-subtle">
               <button type="button" className={BTN} onClick={() => onGo(v)} title={`Terapkan preset tim "${v.name}"`}>{v.name}</button>
               {editable && (
-                <button type="button" className="h-ctl-sm px-1 text-muted coarse:px-2 hover:text-error text-caption" onClick={() => removeView(v.id)} aria-label={`Hapus preset ${v.name}`}>×</button>
+                <button type="button" className="h-ctl-sm px-1 text-fg-muted coarse:px-2 hover:text-status-danger text-caption" onClick={() => removeView(v.id)} aria-label={`Hapus preset ${v.name}`}>×</button>
               )}
             </span>
           ))}

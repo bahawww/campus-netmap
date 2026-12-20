@@ -25,8 +25,8 @@ export function Header({ icon: Ic, name, nameLabel = 'Nama', placeholder, onName
   if (name !== seen) { setSeen(name); setTxt(name) } // nilai berubah dari luar (undo, kolaborator): ikuti
   const bad = valid ? !valid(txt) : false
   return (
-    <header className="flex items-start gap-3 border-b border-border px-4 pt-4 pb-3">
-      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-inset bg-surface-accent text-accent"><Ic className="w-5 h-5 shrink-0" /></span>
+    <header className="flex items-start gap-3 border-b border-line px-4 pt-4 pb-3">
+      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-inset bg-surface-selected text-interactive"><Ic className="w-5 h-5 shrink-0" /></span>
       <div className="min-w-0 flex-1">
         {onName ? (
           <input
@@ -39,14 +39,14 @@ export function Header({ icon: Ic, name, nameLabel = 'Nama', placeholder, onName
             aria-invalid={bad || undefined}
             onChange={(e) => { setTxt(e.target.value); if (!valid || valid(e.target.value)) onName(e.target.value) }}
             style={{ width: 'calc(100% + 0.5rem)' }}
-            className="-mx-1 h-7 coarse:h-11 rounded-inset border border-transparent bg-transparent px-1 text-fg font-title text-title transition-colors duration-fast motion-reduce:transition-none hover:border-border-emphasized focus:border-accent focus:bg-surface focus:shadow-field-focus focus:outline-none aria-invalid:border-error"
+            className="-mx-1 h-7 coarse:h-11 rounded-inset border border-transparent bg-transparent px-1 text-fg font-emphasis text-body transition-colors duration-fast motion-reduce:transition-none hover:border-line-strong focus:border-interactive focus:bg-surface focus:shadow-focus focus:outline-none aria-invalid:border-status-danger"
           />
-        ) : <h2 className="truncate text-fg font-title text-title" title={name}>{name}</h2>}
-        {meta && <p className="text-hint text-pretty wrap-break-word text-muted tabular-nums slashed-zero">{meta}</p>}
+        ) : <h2 className="truncate text-fg font-emphasis text-body" title={name}>{name}</h2>}
+        {meta && <p className="text-caption text-pretty wrap-break-word text-fg-muted tabular-nums slashed-zero">{meta}</p>}
         {extra}
       </div>
       {onClose && (
-        <button type="button" aria-label="Lepas pilihan" title="Lepas pilihan (Esc)" onClick={onClose} className="grid h-8 w-8 coarse:h-11 coarse:w-11 shrink-0 cursor-pointer place-items-center rounded-pill text-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+        <button type="button" aria-label="Lepas pilihan" title="Lepas pilihan (Esc)" onClick={onClose} className="grid h-8 w-8 coarse:h-11 coarse:w-11 shrink-0 cursor-pointer place-items-center rounded-pill text-fg-muted hover:bg-surface-subtle hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive">
           <X aria-hidden className="w-4 h-4" />
         </button>
       )}

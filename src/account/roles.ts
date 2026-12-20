@@ -11,13 +11,13 @@ export const ROLES: readonly Role[] = ['viewer', 'editor', 'admin']
 
 export const ROLE: Record<Role, { tone: Tone; label: string; desc: string }> = {
   viewer: { tone: 'neutral', label: 'Viewer', desc: 'Melihat peta, dashboard, dan laporan. Tidak bisa mengubah apa pun.' },
-  editor: { tone: 'success', label: 'Editor', desc: 'Menangani alarm, menjadwalkan pemeliharaan, dan mengedit peta.' },
+  editor: { tone: 'success', label: 'Editor', desc: 'Menangani alarm dan mengedit peta.' },
   admin: { tone: 'accent', label: 'Admin', desc: 'Semua izin Editor, ditambah kelola akun, pulihkan versi, dan baca log audit.' },
 }
 
 export const PERMS: readonly { label: string; roles: readonly Role[] }[] = [
   { label: 'Lihat peta, dashboard, dan laporan', roles: ['viewer', 'editor', 'admin'] },
-  { label: 'Konfirmasi alarm dan atur pemeliharaan', roles: ['editor', 'admin'] },
+  { label: 'Konfirmasi alarm', roles: ['editor', 'admin'] },
   { label: 'Edit peta dan simpan versi', roles: ['editor', 'admin'] },
   { label: 'Pulihkan versi peta', roles: ['admin'] },
   { label: 'Kelola akun pengguna', roles: ['admin'] },

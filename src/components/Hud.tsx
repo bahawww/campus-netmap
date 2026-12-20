@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react'
-import { Crosshair, Keyboard, Lock, Magnet, Maximize2, Minus, MousePointer2, Move, Plus } from '../icons'
-import { BrickWall, Grid3x3 } from 'lucide-react' // belum ada di icons.ts
+import { CircleAlert, Crosshair, Keyboard, Lock, Magnet, Maximize2, Minus, MousePointer2, Move, Plus } from '../icons'
+import { BrickWall, Grid3x3 } from '../icons'
 import { IconButton } from '../ui'
 import { StatusToggle } from './editor/kit'
 import { useEditorMap } from './editor/editorHost'
@@ -20,21 +20,20 @@ function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
   const n = ed.draft.length
   // muat satu baris di 1280–1920; rincian lengkap ada di bantuan (?)
   switch (ed.tool) {
-    case 'stair': return n ? 'Klik lagi di titik sama / Enter = ukuran pas · atau klik sudut seberang · Esc batal' : toolHint('tool:stair')
-    case 'void': return n ? 'Klik sudut seberang void · Esc batal' : toolHint('tool:void')
+    case 'stair': return n ? 'Klik lagi di titik sama / Enter = ukuran pas, atau klik sudut seberang, Esc batal' : toolHint('tool:stair')
+    case 'void': return n ? 'Klik sudut seberang void, Esc batal' : toolHint('tool:void')
     case 'rect': case 'brect':
-      return n ? 'Sudut seberang · ketik 5x3 Enter · Shift persegi · Esc batal' : ed.tool === 'brect' && ed.shape === 'floor' ? 'Klik sudut pertama bentuk lantai · snap sudut/tengah' : toolHint(`tool:${ed.tool}`)
+      return n ? 'Sudut seberang, ketik 5x3 Enter, Shift persegi, Esc batal' : ed.tool === 'brect' && ed.shape === 'floor' ? 'Klik sudut pertama bentuk lantai, snap sudut/tengah' : toolHint(`tool:${ed.tool}`)
     case 'poly': case 'bpoly':
-      return n ? `Titik ${n + 1}: klik/ketik 4 atau 4a90 · ${n >= 3 ? 'Enter selesai · ' : ''}Backspace undo` : toolHint(`tool:${ed.tool}`)
-    case 'split': return n ? 'Klik akhir garis belah · ketik 4 atau 4a90 · Esc batal' : toolHint('tool:split')
+      return n ? `Titik ${n + 1}: klik/ketik 4 atau 4a90, ${n >= 3 ? 'Enter selesai, ' : ''}Backspace undo` : toolHint(`tool:${ed.tool}`)
+    case 'split': return n ? 'Klik akhir garis belah, ketik 4 atau 4a90, Esc batal' : toolHint('tool:split')
     case 'door': return toolHint('tool:door')
     case 'device': return toolHint(`tool:device-${ed.deviceType}`)
-    case 'link': return ed.linkFrom ? 'Klik tujuan · Shift+klik banyak kabel · klik asal selesai' : toolHint('tool:link')
-    case 'ruler': return n === 1 ? 'Klik titik kedua · atau ketik jarak lalu Enter' : toolHint('tool:ruler')
-    case 'pin': return toolHint('tool:pin')
+    case 'link': return ed.linkFrom ? 'Klik tujuan, Shift+klik banyak kabel, klik asal selesai' : toolHint('tool:link')
+    case 'ruler': return n === 1 ? 'Klik titik kedua, atau ketik jarak lalu Enter' : toolHint('tool:ruler')
     default:
-      return ed.mode === 'building' ? (ed.shape === 'floor' ? 'Bentuk lantai: seret handle · B/P gambar ulang · F zoom' : 'Mode gedung: seret handle denah · klik gedung lain · F zoom')
-        : nSel ? `${nSel} terpilih · panah geser · R putar · L kunci · Delete hapus` : toolHint('tool:select')
+      return ed.mode === 'building' ? (ed.shape === 'floor' ? 'Bentuk lantai: seret handle, B/P gambar ulang, F zoom' : 'Mode gedung: seret handle denah, klik gedung lain, F zoom')
+        : nSel ? `${nSel} terpilih, panah geser, R putar, L kunci, Delete hapus` : toolHint('tool:select')
   }
 }
 
@@ -52,10 +51,9 @@ function hintTouch(ed: ReturnType<typeof useEditor.getState>, nSel: number): str
     case 'device': return `Ketuk peta untuk menaruh ${ed.deviceType}`
     case 'link': return ed.linkFrom ? 'Ketuk perangkat tujuan kabel' : 'Ketuk perangkat asal kabel'
     case 'ruler': return n === 1 ? 'Ketuk titik kedua, atau ketik jarak' : 'Ketuk titik pertama untuk mengukur'
-    case 'pin': return 'Ketuk peta untuk menaruh pin isu'
     default:
-      if (ed.mode === 'building') return ed.shape === 'floor' ? 'Seret handle bentuk lantai · selesai lewat Properti' : 'Seret handle denah · ketuk gedung lain · kembali lewat Properti'
-      return nSel ? `${nSel} terpilih · seret untuk geser` : ed.multiTap ? 'Ketuk objek untuk menambah ke pilihan' : 'Ketuk objek untuk memilih'
+      if (ed.mode === 'building') return ed.shape === 'floor' ? 'Seret handle bentuk lantai, selesai lewat Properti' : 'Seret handle denah, ketuk gedung lain, kembali lewat Properti'
+      return nSel ? `${nSel} terpilih, seret untuk geser` : ed.multiTap ? 'Ketuk objek untuk menambah ke pilihan' : 'Ketuk objek untuk memilih'
   }
 }
 
@@ -111,30 +109,30 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
   const chips = (
     <>
       {ed.numInput && !typed && (
-        <span className={cn(CHIP, 'text-body font-title bg-accent-fill text-on-fill')}>
+        <span className={cn(CHIP, 'text-body font-emphasis bg-action text-on-action')}>
           <Keyboard aria-hidden="true" size={16} className="shrink-0" />
           {ed.numInput}
         </span>
       )}
       {ed.snapLabel && (
-        <span className={cn(CHIP, 'font-title bg-surface-success text-success')}>
+        <span className={cn(CHIP, 'font-emphasis bg-status-ok-surface text-status-ok')}>
           <Crosshair aria-hidden="true" size={16} className="shrink-0" />
           {ed.snapLabel}
         </span>
       )}
       {ed.toolLock && (
-        <span className={cn(CHIP, 'font-title bg-surface-accent text-accent')}>
+        <span className={cn(CHIP, 'font-emphasis bg-surface-selected text-interactive')}>
           <Lock aria-hidden="true" size={16} className="shrink-0" />
           Alat ditahan
         </span>
       )}
       {ed.notice && (
-        <span role="status" className="flex-none rounded-pill bg-surface-error p-0.5 px-2 text-error font-title">
+        <span role="status" className="flex-none rounded-pill bg-status-danger-surface p-1 px-2 text-status-danger font-emphasis">
           {ed.notice}
         </span>
       )}
-      {local && <span className="flex-none text-muted tabular-nums">x {unit(local[0], 'm', 2)} · y {unit(local[1], 'm', 2)}</span>}
-      {sync !== 'online' && <span className="flex-none text-error font-title">Offline</span>}
+      {local && <span className="flex-none text-fg-muted tabular-nums">x {unit(local[0], 'm', 2)}, y {unit(local[1], 'm', 2)}</span>}
+      {sync !== 'online' && <span className="flex-none text-status-danger font-emphasis">Offline</span>}
     </>
   )
 
@@ -164,7 +162,7 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
                   value={ed.numInput}
                   onChange={(e) => ed.setNumInput(e.target.value.toLowerCase().replace(',', '.').replace(/[^0-9.xa]/g, ''))}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ed.commitTyped() } }}
-                  className="h-11 w-0 min-w-0 flex-1 rounded-pill border-border-strong border bg-bg px-3 text-fg tabular-nums focus-visible:outline-2 focus-visible:outline-accent"
+                  className="h-11 w-0 min-w-0 flex-1 rounded-pill border-line-strong border bg-canvas px-3 text-fg tabular-nums focus-visible:outline-2 focus-visible:outline-interactive"
                 />
                 {/* papan angka desimal tidak punya huruf x / a */}
                 <button type="button" aria-label={RECT.includes(ed.tool) ? 'Pemisah lebar dan tinggi (x)' : 'Pemisah panjang dan sudut (a)'} onClick={() => ed.setNumInput(ed.numInput + (RECT.includes(ed.tool) ? 'x' : 'a'))} {...btn}>
@@ -186,11 +184,43 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
     </div>
   )
 
-  // Desktop: petunjuk ada di pil kiri atas (HintPill), sakelar bantu di bilah kanan bawah (SnapBar); di sini hanya chip keadaan
+  // Desktop: petunjuk ada di pil kiri atas (HintPill), sakelar bantu di bilah kanan bawah (SnapBar); di sini pil status tunggal mengambang tepat di atas Toolbar
   if (!hasChips) return null
+  const pill = 'enter pointer-events-auto inline-flex h-8 max-w-full flex-none items-center gap-2 rounded-pill border px-3 text-caption shadow-popover'
   return (
-    <div className={cn('nm-material', FLOAT, 'enter pointer-events-auto flex min-h-8 max-w-full flex-wrap items-center gap-x-3 px-3 py-1 text-caption')}>
-      {chips}
+    <div className="pointer-events-none flex max-w-full flex-wrap items-center gap-2">
+      {ed.numInput && !typed && (
+        <span className={cn(pill, 'border-transparent bg-action font-emphasis text-on-action tabular-nums')}>
+          <Keyboard aria-hidden="true" size={16} className="shrink-0" />
+          {ed.numInput}
+        </span>
+      )}
+      {ed.snapLabel && (
+        <span className={cn(pill, 'border-line bg-surface font-emphasis text-status-ok')}>
+          <Crosshair aria-hidden="true" size={16} className="shrink-0" />
+          {ed.snapLabel}
+        </span>
+      )}
+      {ed.toolLock && (
+        <span className={cn(pill, 'border-line bg-surface font-emphasis text-interactive')}>
+          <Lock aria-hidden="true" size={16} className="shrink-0" />
+          Alat ditahan
+        </span>
+      )}
+      {ed.notice && (
+        <span role="status" className={cn(pill, 'border-status-danger/30 bg-surface font-emphasis text-status-danger')}>
+          <CircleAlert aria-hidden="true" size={16} className="shrink-0" />
+          <span className="truncate">{ed.notice}</span>
+        </span>
+      )}
+      {local && (
+        <span className={cn(pill, 'border-line bg-surface text-fg-muted tabular-nums')}>
+          x {unit(local[0], 'm', 2)}, y {unit(local[1], 'm', 2)}
+        </span>
+      )}
+      {sync !== 'online' && (
+        <span className={cn(pill, 'border-status-danger/30 bg-surface font-emphasis text-status-danger')}>Offline</span>
+      )}
     </div>
   )
 }
@@ -211,10 +241,10 @@ export function HintPill({ className }: { className?: string }) {
   const plain = ed.tool === 'select' && ed.mode !== 'building'
   const text = plain && nSel ? 'seret untuk pindah, Del untuk hapus' : plain ? 'Klik objek untuk ubah properti. Shift untuk pilih banyak.' : hint(ed, nSel)
   return (
-    <div className={cn('pointer-events-none flex h-8 max-w-full min-w-0 items-center gap-2 rounded-pill border border-border bg-surface px-3 text-caption text-muted shadow-2', className)}>
+    <div className={cn('pointer-events-none flex h-8 max-w-full min-w-0 items-center gap-2 rounded-pill border border-line bg-surface px-3 text-caption text-fg-muted shadow-popover', className)}>
       <MousePointer2 aria-hidden="true" size={14} className="shrink-0" />
       <span className="truncate" title={text}>
-        {plain && nSel > 0 && <><b className="font-title text-fg">{nSel} dipilih</b>{name && <> {name}</>} · </>}
+        {plain && nSel > 0 && <><b className="font-emphasis text-fg">{nSel} dipilih</b>{name && <> {name}</>}, </>}
         {text}
       </span>
     </div>
@@ -240,7 +270,7 @@ function ZoomCtl() {
   return (
     <div role="group" aria-label="Zoom" className="flex flex-none items-center">
       <IconButton label="Perkecil" tooltip="Perkecil (−)" variant="ghost" size="sm" isDisabled={!map} icon={<Minus aria-hidden="true" size={16} className="shrink-0" />} onClick={() => map?.zoomOut()} />
-      <span aria-live="polite" className="min-w-12 text-center text-caption font-title text-fg tabular-nums slashed-zero">{pct === null ? '–' : `${pct}%`}</span>
+      <span aria-live="polite" className="min-w-12 text-center text-caption font-emphasis text-fg tabular-nums slashed-zero">{pct === null ? '–' : `${pct}%`}</span>
       <IconButton label="Perbesar" tooltip="Perbesar (+)" variant="ghost" size="sm" isDisabled={!map} icon={<Plus aria-hidden="true" size={16} className="shrink-0" />} onClick={() => map?.zoomIn()} />
       <IconButton label="Paskan ke layar" tooltip="Paskan ke layar (F)" variant="ghost" size="sm" icon={<Maximize2 aria-hidden="true" size={16} className="shrink-0" />} onClick={() => useEditor.getState().requestFit()} />
     </div>
@@ -253,10 +283,10 @@ const TI = 'size-4 shrink-0'
 export function SnapToggles({ compact }: { compact?: boolean }) {
   const ed = useEditor()
   return (
-    <div role="group" aria-label="Bantu gambar" className="flex flex-none items-center">
-      <StatusToggle iconOnly={compact} label="Snap" icon={<Magnet aria-hidden="true" className={TI} />} on={ed.snapOn} onChange={ed.toggleSnap} title="Snap ke titik, tengah, dan garis sejajar (F3 · tahan Alt = mati sementara)" />
-      <StatusToggle iconOnly={compact} label="Grid" icon={<Grid3x3 aria-hidden="true" className={TI} />} detail={ed.grid ? fmtGrid(ed.grid) : undefined} on={ed.grid > 0} onChange={() => ed.setGrid(nextGrid(ed.grid))} title="Grid snap: klik bergilir mati, 0,5, 1, 2, 5 m" />
-      {!compact && <StatusToggle label="Ortho" icon={<Move aria-hidden="true" className={TI} />} on={ed.ortho} onChange={ed.toggleOrtho} title="Ortho 45° (F8 · tahan Shift)" />}
+    <div role="group" aria-label="Bantu gambar" className="flex flex-none items-center gap-1">
+      <StatusToggle iconOnly={compact} label="Snap" icon={<Magnet aria-hidden="true" className={TI} />} on={ed.snapOn} onChange={ed.toggleSnap} title="Snap ke titik, tengah, dan garis sejajar (F3, tahan Alt = mati sementara)" />
+      <StatusToggle iconOnly={compact} label="Grid" icon={<Grid3x3 aria-hidden="true" className={TI} />} detail={ed.grid ? fmtGrid(ed.grid) : 'mati'} reserveDetail={fmtGrid(0.5)} on={ed.grid > 0} onChange={() => ed.setGrid(nextGrid(ed.grid))} title="Grid snap: klik bergilir mati, 0,5, 1, 2, 5 m" />
+      {!compact && <StatusToggle label="Ortho" icon={<Move aria-hidden="true" className={TI} />} on={ed.ortho} onChange={ed.toggleOrtho} title="Ortho 45° (F8, tahan Shift)" />}
       {!compact && <StatusToggle label="Magnet" icon={<BrickWall aria-hidden="true" className={TI} />} on={ed.wallMagnet} onChange={ed.toggleWallMagnet} title="Magnet tembok untuk perangkat dan belokan kabel" />}
     </div>
   )
@@ -266,11 +296,11 @@ export function SnapToggles({ compact }: { compact?: boolean }) {
 export function SnapBar({ className }: { className?: string }) {
   const ed = useEditor()
   return (
-    <div className={cn('pointer-events-auto flex h-10 items-center gap-1 rounded-pill border border-border bg-surface px-1 shadow-2', className)}>
+    <div className={cn('pointer-events-auto flex h-10 items-center gap-1 rounded-pill border border-line bg-surface px-1 shadow-popover', className)}>
       <SnapToggles />
-      <span aria-hidden className="mx-1 h-4 w-px bg-border" />
+      <span aria-hidden className="mx-1 h-4 w-px bg-line" />
       <ZoomCtl />
-      <span aria-hidden className="mx-1 h-4 w-px bg-border" />
+      <span aria-hidden className="mx-1 h-4 w-px bg-line" />
       {/* native: sakelar ? kecil (aria-pressed) di bilah status, bukan tombol aksi biasa */}
       <button
         type="button"
@@ -278,7 +308,7 @@ export function SnapBar({ className }: { className?: string }) {
         aria-pressed={ed.help}
         title="Bantuan dan pintasan (?)"
         onClick={() => ed.setHelp(!ed.help)}
-        className={cn('grid h-8 w-8 coarse:w-11 coarse:h-11 cursor-pointer place-items-center rounded-pill transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent text-caption font-title', ed.help ? 'text-accent bg-surface-accent' : 'text-muted hover:bg-surface-2')}
+        className={cn('grid h-8 w-8 coarse:w-11 coarse:h-11 cursor-pointer place-items-center rounded-pill transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive text-caption font-emphasis', ed.help ? 'text-interactive bg-surface-selected' : 'text-fg-muted hover:bg-surface-subtle')}
       >
         ?
       </button>
@@ -286,7 +316,7 @@ export function SnapBar({ className }: { className?: string }) {
   )
 }
 
-const CHIP = 'inline-flex flex-none items-center gap-1 rounded-pill p-0.5 px-2'
-const BTN = 'inline-flex h-11 min-w-11 flex-none cursor-pointer disabled:cursor-default items-center justify-center gap-1 rounded-pill border px-3 text-body font-title whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
-const BTN_PLAIN = 'border-border text-fg bg-bg enabled:active:bg-surface disabled:opacity-40'
-const BTN_PRIMARY = 'border-transparent text-on-fill bg-accent-fill disabled:opacity-40 enabled:active:opacity-85'
+const CHIP = 'inline-flex flex-none items-center gap-1 rounded-pill p-1 px-2'
+const BTN = 'inline-flex h-11 min-w-11 flex-none cursor-pointer disabled:cursor-default items-center justify-center gap-1 rounded-pill border px-3 text-body font-emphasis whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
+const BTN_PLAIN = 'border-line text-fg bg-canvas enabled:active:bg-surface disabled:opacity-40'
+const BTN_PRIMARY = 'border-transparent text-on-action bg-action disabled:opacity-40 enabled:active:opacity-85'

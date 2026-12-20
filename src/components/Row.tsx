@@ -4,24 +4,24 @@ import { Fragment, useState, type ButtonHTMLAttributes, type CSSProperties, type
 import { num } from '../format'
 import { cn } from '../ui/cn'
 
-// Meta baris: item dipisah titik tengah. Item falsy dibuang; semua item tidak menyusut kecuali yang terakhir,
-// yang terpotong dengan title (lastTitle, atau teksnya sendiri bila string). Pemisah sebelum item terakhir adalah teks semu
-// (meta-sep) di dalam elemen yang terpotong: bila baris terlalu sempit, item dan titiknya hilang bersama, tanpa · menggantung.
-// wrapNarrow: di ponsel (< 40rem) item boleh menyusut dan berganti baris (lokasi perangkat dua baris, M7).
+// Meta baris: item dipisah koma tanpa titik tengah. Item falsy dibuang; item terakhir terpotong elipsis.
 export function Meta({ items, lastTitle, wrapNarrow, className }: { items: readonly ReactNode[]; lastTitle?: string; wrapNarrow?: boolean; className?: string }) {
   // Angka 0 sengaja ikut dibuang (pola `n && '…'`): meta "0 alarm" tidak berguna di baris
   const shown = items.filter((x) => x !== null && x !== undefined && x !== false && x !== '' && x !== 0)
   return (
-    <span className={cn('flex min-w-0 items-center text-muted text-caption', className)}>
+    <span className={cn('flex min-w-0 items-center text-fg-muted text-caption', className)}>
       {shown.map((item, i) => {
         const last = i === shown.length - 1
         return last ? (
-          <span key={i} className={cn('min-w-0 truncate', i > 0 && 'meta-sep', wrapNarrow && 'max-sm:whitespace-normal')} title={lastTitle ?? (typeof item === 'string' ? item : undefined)}>
-            {item}
-          </span>
+          <Fragment key={i}>
+            {i > 0 && <span aria-hidden="true" className="shrink-0 pe-1 text-fg-muted">,</span>}
+            <span className={cn('min-w-0 truncate', wrapNarrow && 'max-sm:whitespace-normal')} title={lastTitle ?? (typeof item === 'string' ? item : undefined)}>
+              {item}
+            </span>
+          </Fragment>
         ) : (
           <Fragment key={i}>
-            {i > 0 && <span aria-hidden="true" className={cn('mx-1 text-subtle', !wrapNarrow && 'shrink-0', wrapNarrow && 'shrink-0 max-sm:shrink')}>·</span>}
+            {i > 0 && <span aria-hidden="true" className="shrink-0 pe-1 text-fg-muted">,</span>}
             <span className={cn(!wrapNarrow && 'shrink-0 whitespace-nowrap', wrapNarrow && 'shrink-0 whitespace-nowrap max-sm:shrink max-sm:whitespace-normal')}>{item}</span>
           </Fragment>
         )
@@ -83,7 +83,7 @@ export function ListRow({ lead, leadWidth = '1rem', title, titleText, emphasis, 
       {hasLead && <span className="flex min-w-0 items-center">{lead}</span>}
       <span className="flex min-w-0 flex-col">
         <span
-          className={cn('truncate text-body text-fg', emphasis && 'font-title')}
+          className={cn('truncate text-body text-fg', emphasis && 'font-emphasis')}
           title={titleText ?? (typeof title === 'string' ? title : undefined)}
         >
           {title}
@@ -93,7 +93,7 @@ export function ListRow({ lead, leadWidth = '1rem', title, titleText, emphasis, 
       {hasTrail && (
         <span className="flex flex-col items-end whitespace-nowrap tabular-nums">
           {present(trail) && <span className="text-body text-fg">{trail}</span>}
-          {present(trailSub) && <span className="text-caption text-muted">{trailSub}</span>}
+          {present(trailSub) && <span className="text-caption text-fg-muted">{trailSub}</span>}
         </span>
       )}
     </As>

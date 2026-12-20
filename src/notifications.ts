@@ -5,10 +5,10 @@ import { authed } from './live'
 // Lonceng topbar. Diambil ulang tiap poll alarm selesai, jadi tidak ada timer kedua.
 // Bentuk sama dengan Notif di server/notifications.ts (file itu memakai API Node, tidak bisa diimpor aplikasi)
 export interface Notif {
-  id: number; t: number; kind: 'alarm' | 'mention' | 'system'; title: string; body: string | null; device: string | null; alarm_id: number | null
+  id: number; t: number; kind: 'alarm' | 'system'; title: string; body: string | null; device: string | null; alarm_id: number | null
   read: boolean; snoozed: number | null; state: 'open' | 'ack' | 'resolved' | null; critical: boolean; affected: number; where: string | null
 }
-export interface Channels { telegram: boolean; email: boolean; quiet: string | null }
+export interface Channels { quiet: string | null }
 export const useNotifications = create<{ items: Notif[]; channels: Channels | null }>(() => ({ items: [], channels: null }))
 
 export async function refreshNotifications() {

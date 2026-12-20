@@ -20,8 +20,8 @@ function cap(k: string): [glyph: string, name: string] {
 // Token B (forms.html §kbd, layout.html topbar "Ctrl K"): satu cap untuk seluruh kombinasi, tinggi 20, padding 4, radius 4,
 // garis tegas, teks 11/16 medium abu. onInk: cap di dalam Tooltip tinta (tinggi 16, garis on-ink 25%, teks on-ink 70%).
 const TONE = {
-  default: 'h-5 min-w-5 border border-border-emphasized bg-surface text-text-tertiary',
-  onInk: 'h-4 min-w-4 bg-transparent text-on-ink/70 ring-1 ring-inset ring-on-ink/25',
+  default: 'h-5 min-w-5 border border-line-strong bg-surface text-fg-subtle',
+  onInk: 'h-4 min-w-4 bg-transparent text-on-action/70 ring-1 ring-inset ring-on-action/25',
 } as const
 
 /** Nada bawaan Kbd di subpohon; Tooltip memasang 'onInk' supaya cap di dalamnya ikut latar tinta. */
@@ -41,7 +41,7 @@ export function Kbd({ keys, tone: toneProp, className }: {
   const glyph = caps.map((c) => c[0]).join(mac() ? '' : ' ')
   return (
     <span role="img" aria-label={caps.map((c) => c[1]).join(' + ')} className={cn('inline-flex items-center', className)}>
-      <kbd aria-hidden="true" className={cn('flex items-center justify-center rounded-chip px-1 font-sans text-micro font-ctl whitespace-nowrap', TONE[tone])}>{glyph}</kbd>
+      <kbd aria-hidden="true" className={cn('flex items-center justify-center rounded-badge px-1 font-sans text-caption font-emphasis whitespace-nowrap', TONE[tone])}>{glyph}</kbd>
     </span>
   )
 }

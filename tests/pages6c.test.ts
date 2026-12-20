@@ -106,7 +106,7 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
   it('Laporan.tsx mempertahankan Pusat ekspor Fase 5, ?hari=7|30, TableSkeleton loading, dan ErrorState onRetry', () => {
     // Hi-fi 18 Des: periode bawaan 30 hari (kotak hari = 30 hari)
     expect(laporanSrc).toContain("useQueryState<Days>('hari', '30', DAY_OPTS)")
-    for (const key of ['sla-csv', 'print', 'xlsx', 'pdf', 'labels']) {
+    for (const key of ['sla-csv', 'print', 'xlsx', 'pdf']) {
       expect(laporanSrc).toContain(`'${key}'`)
     }
     expect(laporanSrc).toContain('<TableSkeleton')
@@ -173,8 +173,9 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
     expect(laporanHtml).toContain('Memuat tabel laporan SLA')
     expect(laporanHtml).toContain('Pusat ekspor')
     expect(laporanHtml).toContain('SLA per gedung')
-    expect(laporanHtml).toContain('Label QR perangkat')
-    expect(laporanHtml).toContain('Kirim terjadwal')
+    expect(laporanHtml).toContain('Denah lantai')
+    expect(laporanHtml).not.toContain('Label QR perangkat')
+    expect(laporanHtml).not.toContain('Kirim terjadwal')
 
     const { default: Access } = await import('../src/screens/Access')
     const accessHtml = renderToStaticMarkup(createElement(Access))

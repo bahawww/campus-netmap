@@ -2,7 +2,7 @@
 // bersumber dari sini. Alat/sakelar yang sudah punya aksi registry (Q tahan alat, L kunci, F zoom, S belah) tinggal diberi keys di modulnya.
 import type { EditorAction, Surface } from './editorActions'
 import { useEditor, type Tool } from './editorStore'
-import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Footprints, Frame, Hexagon, Magnet, Map, MapPin, MousePointer2, Router, Ruler, Scissors, Server, Square, SquareDashed, Waypoints, Wifi, type Icon } from './icons'
+import { Cable, CircleHelp, CornerDownRight, Crosshair, DoorOpen, Footprints, Frame, Hexagon, Magnet, Map, MousePointer2, Router, Ruler, Scissors, Server, Square, SquareDashed, Waypoints, Wifi, type Icon } from './icons'
 import { togglePlanHidden } from './planActions'
 import type { DeviceType } from './types'
 
@@ -22,28 +22,27 @@ const toggle = (id: string, label: string, shortcut: string | undefined, keys: s
 const DEVICES: [DeviceType, string, string, Icon][] = [['router', 'Router', '1', Router], ['switch', 'Switch', '2', Waypoints], ['ap', 'Access point', '3', Wifi], ['server', 'Server', '4', Server]]
 
 export const toolActions: EditorAction[] = [
-  tool('select', 'Pilih', 'V', MousePointer2, 'Klik pilih · Shift+klik tambah · Shift+seret kotak pilih', 'both'),
+  tool('select', 'Pilih', 'V', MousePointer2, 'Klik pilih, Shift+klik tambah, Shift+seret kotak pilih', 'both'),
   tool('ruler', 'Ukur', 'M', Ruler, 'Klik titik pertama untuk mengukur', 'both'),
-  tool('pin', 'Pin isu', 'I', MapPin, 'Klik peta untuk menaruh pin isu · Esc selesai', 'both'),
-  tool('rect', 'Ruangan kotak', 'B', Square, 'Klik sudut pertama ruangan · snap sudut/tengah/sejajar', 'rooms'),
-  tool('brect', 'Gedung kotak', 'B', Square, 'Klik sudut pertama denah gedung · snap sudut/tengah', 'building'),
+  tool('rect', 'Ruangan kotak', 'B', Square, 'Klik sudut pertama ruangan, snap sudut/tengah/sejajar', 'rooms'),
+  tool('brect', 'Gedung kotak', 'B', Square, 'Klik sudut pertama denah gedung, snap sudut/tengah', 'building'),
   tool('poly', 'Ruangan poligon', 'P', Hexagon, 'Klik titik pertama poligon', 'rooms'),
   tool('bpoly', 'Gedung poligon', 'P', Hexagon, 'Klik titik pertama poligon', 'building'),
   {
-    ...tool('stair', 'Tangga', 'T', Footprints, 'Klik 2× = tangga ukuran pas · atau gambar kotak · T lagi = ganti bentuk', 'rooms'),
+    ...tool('stair', 'Tangga', 'T', Footprints, 'Klik 2× = tangga ukuran pas, atau gambar kotak, T lagi = ganti bentuk', 'rooms'),
     // T lagi = ganti bentuk
     run: () => { const s = ed(); if (s.tool === 'stair') s.setStairKind(s.stairKind === 'auto' ? 'straight' : s.stairKind === 'straight' ? 'landing' : s.stairKind === 'landing' ? 'u' : 'auto'); else s.setTool('stair') },
   },
   tool('void', 'Void (bukaan)', 'O', SquareDashed, 'Klik sudut pertama void (ruang kosong tanpa lantai)', 'rooms'),
-  tool('door', 'Pintu', 'D', DoorOpen, 'Klik sisi ruangan untuk pintu · seret tanda = geser', 'rooms'),
+  tool('door', 'Pintu', 'D', DoorOpen, 'Klik sisi ruangan untuk pintu, seret tanda = geser', 'rooms'),
   {
-    ...tool('split', 'Belah ruangan', 'S', Scissors, 'Klik awal garis belah · tanpa pilihan = semua ruangan', 'rooms'),
+    ...tool('split', 'Belah ruangan', 'S', Scissors, 'Klik awal garis belah, tanpa pilihan = semua ruangan', 'rooms'),
     keywords: 'alat tool bagi potong pisau split cut',
     run: () => { const ids = ed().selectedIds; ed().setTool('split'); ed().select(ids) }, // pilihan dibawa: hanya ruangan itu yang dibelah
   },
   tool('link', 'Kabel', 'K', Cable, 'Klik perangkat asal kabel', 'rooms'),
   ...DEVICES.map(([type, label, n, icon]): EditorAction => ({
-    ...tool('device', label, n, icon, `Klik untuk menaruh ${type} · Esc selesai`, 'rooms', [n]),
+    ...tool('device', label, n, icon, `Klik untuk menaruh ${type}, Esc selesai`, 'rooms', [n]),
     id: `tool:device-${type}`, run: () => ed().setTool('device', type),
   })),
   toggle('snap', 'Snap', 'F3', kk('F3'), Crosshair, () => ed().toggleSnap(), { keywords: 'snap magnet titik tahan Alt mati sementara' }),

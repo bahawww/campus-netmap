@@ -13,29 +13,25 @@ const extra = (a: Element | null | undefined, b: Element | null | undefined) => 
 const lastItemOf = (items: string[]) => { const host = document.body.appendChild(document.createElement('div')); const { unmount } = render(<Meta items={items} />, { container: host }); const k = cls(host.firstElementChild!.lastElementChild); unmount(); host.remove(); return k }
 
 describe('Meta', () => {
-  // Bug (gate pd-ap.d): wrapNarrow memberi titik · whiteSpace nowrap; Tailwind lama hanya [&>span]:shrink/whitespace-normal di ponsel,
-  // jadi titik mewarisi white-space Meta. Titik boleh dapat shrink ponsel, tapi kelas white-space item tidak boleh ikut ke titik.
-  it('wrapNarrow: titik hanya mendapat shrink ponsel, bukan white-space item', () => {
+  it('wrapNarrow: item mendapat kelas bungkus ponsel, tanpa titik tengah', () => {
     const parts = (wrap: boolean) => {
       const { container, unmount } = render(<Meta wrapNarrow={wrap} items={['AP', 'LTB Lantai 1', 'R. 101']} />)
       const kids = [...container.firstElementChild!.children]
-      const out = { dot: kids.find((e) => e.getAttribute('aria-hidden') === 'true')!.cloneNode() as Element, item: kids[0].cloneNode() as Element }
+      const out = { sep: kids.find((e) => e.getAttribute('aria-hidden') === 'true')!.cloneNode(true) as Element, item: kids[0].cloneNode(true) as Element }
       unmount()
       return out
     }
     const plain = parts(false), wrap = parts(true)
-    const dotExtra = extra(wrap.dot, plain.dot), itemExtra = extra(wrap.item, plain.item)
-    expect(dotExtra.length).toBeGreaterThan(0)
-    expect(itemExtra.length).toBeGreaterThan(dotExtra.length)
+    expect(extra(wrap.item, plain.item).length).toBeGreaterThan(0)
+    expect(wrap.sep.textContent).toBe(',')
   })
 
-  it('membuang item falsy; n-1 pemisah: aria-hidden di antara item, teks semu meta-sep di item terakhir', () => {
+  it('membuang item falsy; n-1 pemisah koma aria-hidden tanpa titik tengah', () => {
     const { container } = render(<Meta items={['Terbuka', null, '03 Des, 21.50', false, undefined, '', '3× Telegram']} />)
     const seps = container.querySelectorAll('[aria-hidden="true"]')
-    expect(seps).toHaveLength(1)
-    expect(seps[0].textContent).toBe('·')
-    expect([...lastItemOf(['Terbuka', '3× Telegram'])].filter((k) => !lastItemOf(['3× Telegram']).has(k)).length).toBeGreaterThan(0) // meta-sep hanya bila ada item sebelumnya
-    expect(container.textContent).toBe('Terbuka·03 Des, 21.503× Telegram') // pemisah terakhir = teks semu, tidak masuk textContent
+    expect(seps).toHaveLength(2)
+    for (const s of seps) expect(s.textContent).toBe(',')
+    expect(container.textContent).not.toContain('·')
   })
 
   it('hanya item terakhir yang terpotong, dengan title teks penuhnya', () => {
@@ -43,23 +39,21 @@ describe('Meta', () => {
     const items = [...container.firstElementChild!.children].filter((e) => e.getAttribute('aria-hidden') !== 'true')
     expect(items[0].className).toBe(items[1].className)
     expect(items[2].className).not.toBe(items[0].className)
-    expect(cls(items[2]).size).toBeGreaterThan(cls(items[0]).size) // terpotong: min-w-0 + truncate + pemisah semu
     expect(items[2].getAttribute('title')).toBe('Lantai 1 ruang server utama')
   })
 
-  it('pemisah item terakhir ikut di dalam elemen yang terpotong, jadi tidak pernah menggantung sendirian', () => {
+  it('dua item: satu pemisah koma dan item terakhir ber-title', () => {
     const { container } = render(<Meta items={['Terbuka', '03 Des, 21.50']} />)
     const last = container.firstElementChild!.lastElementChild!
-    expect(extra(last, container.firstElementChild!.firstElementChild)).not.toHaveLength(0) // item pertama tidak ikut terpotong
+    expect(extra(last, container.firstElementChild!.firstElementChild)).not.toHaveLength(0)
     expect(last.getAttribute('title')).toBe('03 Des, 21.50')
-    expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(0) // satu-satunya pemisah = teks semu di item terakhir
+    expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(1)
   })
 
   it('satu item: tanpa pemisah', () => {
     const { container } = render(<Meta items={['LTB']} />)
     expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(0)
     expect(cls(container.firstElementChild!.lastElementChild)).toEqual(lastItemOf(['LTB']))
-    expect(cls(container.firstElementChild!.lastElementChild).size).toBeLessThan(lastItemOf(['A', 'LTB']).size)
   })
 })
 

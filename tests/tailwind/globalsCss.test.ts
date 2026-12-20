@@ -51,7 +51,7 @@ describe('urutan layer dan impor', () => {
 
 describe('keluaran build', () => {
   it('p-2, bg-surface, dark:, coarse: ada di @layer utilities; tema di @layer theme; tanpa preflight', async () => {
-    const css = await build(['p-2', 'bg-surface', 'dark:bg-surface', 'coarse:h-11', 'animate-spin', 'duration-standard', 'leading-relaxed', 'bg-background-muted'])
+    const css = await build(['p-2', 'bg-surface', 'dark:bg-surface', 'coarse:h-11', 'animate-spin', 'duration-standard', 'leading-relaxed', 'bg-surface-subtle'])
     const util = block(css, '@layer utilities')
     expect(util).toMatch(/\.p-2\s*\{\s*padding:\s*calc\(var\(--spacing\) \* 2\)/)
     expect(util).toMatch(/\.bg-surface\s*\{\s*background-color:\s*var\(--color-surface\)/)
@@ -60,7 +60,7 @@ describe('keluaran build', () => {
     expect(util).toMatch(/\.animate-spin/)
     expect(util).toMatch(/\.duration-standard\s*\{\s*transition-duration:\s*var\(--dur-standard\)/)
     expect(util).toMatch(/\.leading-relaxed/)
-    expect(util).toMatch(/\.bg-background-muted/)
+    expect(util).toMatch(/\.bg-surface-subtle/)
     expect(block(css, '@layer theme')).toContain('--spacing: 4px')
     // preflight Tailwind (bukan milik repo) tidak boleh ikut
     expect(css).not.toContain('::file-selector-button')
@@ -79,7 +79,7 @@ describe('tema vs token lama', () => {
     expect(globals.match(/^@theme\b/gm)).toHaveLength(1)
   })
   it('setiap warna dan bayangan @theme dideklarasikan ulang di skop :root, .dark dengan nilai sama', () => {
-    expect(theme.size).toBeGreaterThan(50)
+    expect(theme.size).toBeGreaterThan(40)
     for (const [k, v] of theme) expect(nested.get(k), k).toBe(v)
   })
   it('tidak bentrok dengan token lama: nama sama di tokens.css bernilai sama', () => {

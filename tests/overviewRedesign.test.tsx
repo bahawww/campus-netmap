@@ -1,47 +1,67 @@
 /** @jest-environment @happy-dom/jest-environment */
-// Ringkasan redesign 18 Des: kartu Perlu tindakan memakai alarm asli (akui + catatan, alarm turunan = terdampak, waktu sejak dibuka)
+// Ringkasan: kartu Perlu perhatian memakai status live perangkat + dampak topologi (tanpa alur alarm)
 // dan pita KPI (ubin wideOnly tersembunyi di pita 2 kolom; jumlah ganjil = ubin terakhir merentang).
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 jest.mock('../src/overviewHooks', () => ({
   useOverview: () => ({
     counts: { up: 1, down: 1, monitored: 2, total: 2 },
     attention: [
-      { id: 'sw1', name: 'Switch 1', building: 'LTB', level: 'down', detail: 'Mati', href: '/alarm/7', action: 'Buka alarm' },
+      { id: 'sw1', name: 'Switch 1', building: 'LTB', level: 'down', detail: 'Mati', href: '/perangkat/sw1', action: 'Buka detail' },
       { id: 'ap14', name: 'AP 14', building: 'MST', level: 'latency', detail: 'Latensi 182 ms', href: '/perangkat/ap14', action: 'Buka detail' },
     ],
   }),
 }))
-const { useAlarms } = require('../src/alarms')
+const { useLive } = require('../src/live')
+const { useDataStore } = require('../src/dataStore')
 const { AttentionPanel } = require('../src/screens/Overview')
 const { KpiTiles } = require('../src/screens/dashUi')
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  useDataStore.setState({ data: null })
+})
 
-const base = { kind: 'down', resolved_at: null, escalations: 0, suppressed: 0, ack_at: null }
 const T = 1_800_000_000_000
 
-describe('Ringkasan: Perlu tindakan', () => {
-  it('judul baris, aksi baris teratas, terdampak, catatan akui, dan waktu sejak alarm dibuka', () => {
-    useAlarms.setState({
+describe('Ringkasan: Perlu perhatian', () => {
+  it('judul baris, aksi Lihat di twin pada baris teratas, dampak topologi, dan durasi mati dari status live', () => {
+    useLive.setState({
       ok: true,
+      enabled: true,
       at: T,
-      active: [
-        { ...base, id: 7, device: 'sw1', name: 'Switch 1', opened: T - 14 * 60_000, state: 'ack', ack_by: 'Rizky', note: 'Cek uplink', parent: null },
-        { ...base, id: 8, device: 'ap1', name: 'AP 1', opened: T - 13 * 60_000, state: 'open', ack_by: null, note: null, parent: 7 },
-        { ...base, id: 9, device: 'ap2', name: 'AP 2', opened: T - 13 * 60_000, state: 'open', ack_by: null, note: null, parent: 7 },
-      ],
+      stable: { sw1: { status: 'down', since: T - 14 * 60_000, last: T } },
+      devices: { sw1: { status: 'down', since: T - 14 * 60_000, last: T } },
+    })
+    useDataStore.setState({
+      data: {
+        buildings: [{ id: 'ltb', name: 'LTB', center: [0, 0], outline: [[0, 0], [1, 0], [1, 1]], zoom: 18, floors: [{ level: 0, name: 'Lantai 1' }] }],
+        rooms: { type: 'FeatureCollection', features: [] },
+        doors: { type: 'FeatureCollection', features: [] },
+        devices: {
+          type: 'FeatureCollection',
+          features: [
+            { type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] }, properties: { id: 'rt1', name: 'RT-1', type: 'router', building: 'ltb', level: 0, ip: '10.0.0.1', status: 'up', room: '' } },
+            { type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] }, properties: { id: 'sw1', name: 'Switch 1', type: 'switch', building: 'ltb', level: 0, ip: '10.0.0.2', status: 'down', room: '' } },
+            { type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] }, properties: { id: 'ap1', name: 'AP 1', type: 'ap', building: 'ltb', level: 0, ip: '10.0.0.3', status: 'down', room: '' } },
+            { type: 'Feature', geometry: { type: 'Point', coordinates: [0, 0] }, properties: { id: 'ap2', name: 'AP 2', type: 'ap', building: 'ltb', level: 0, ip: '10.0.0.4', status: 'down', room: '' } },
+          ],
+        },
+        links: [
+          { id: 'l0', a: 'rt1', b: 'sw1', kind: 'fiber' },
+          { id: 'l1', a: 'sw1', b: 'ap1', kind: 'utp' },
+          { id: 'l2', a: 'sw1', b: 'ap2', kind: 'utp' },
+        ],
+      },
     })
     render(<AttentionPanel />)
-    expect(screen.getByRole('heading', { name: 'Perlu tindakan' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Perlu perhatian' })).toBeTruthy()
     expect(screen.getByText('Switch 1 mati')).toBeTruthy()
     expect(screen.getByText('AP 14 latensi 182 ms')).toBeTruthy()
-    expect(screen.getByText(/2 perangkat terdampak/)).toBeTruthy()
-    expect(screen.getByText(/mengakui: "Cek uplink"/)).toBeTruthy()
+    expect(screen.getByText(/2 AP terdampak/)).toBeTruthy()
     expect(screen.getByText('14 mnt')).toBeTruthy()
-    // Baris teratas: aksi lengkap di luar tautan baris; tautan baris tetap menyebut aksi + nama
-    expect(screen.getByRole('link', { name: 'Buka alarm Switch 1' }).getAttribute('href')).toBe('/alarm/7')
+    expect(screen.getByRole('link', { name: 'Buka detail Switch 1' }).getAttribute('href')).toBe('/perangkat/sw1')
     expect(screen.getByRole('link', { name: 'Lihat di twin' }).getAttribute('href')).toBe('/digital-twin?node=sw1')
-    expect(screen.getByRole('link', { name: 'Semua alarm' }).getAttribute('href')).toBe('/alarm')
+    expect(screen.getByRole('link', { name: 'Semua perangkat' }).getAttribute('href')).toBe('/perangkat')
   })
 })
 
@@ -63,29 +83,6 @@ describe('Pita KPI', () => {
   })
 })
 
-describe('Ringkasan putaran 2: kaki Perlu tindakan dari alarm selesai', () => {
-  const realFetch = globalThis.fetch
-  afterEach(() => { globalThis.fetch = realFetch })
-  it('Selesai hari ini = alarm penyebab yang pulih sejak tengah malam; rata-rata pulih 7 hari dari dibuka sampai pulih', async () => {
-    const now = new Date(2026, 11, 18, 15, 5).getTime()
-    const resolved = [
-      { ...base, id: 1, device: 'a', name: 'A', opened: now - 30 * 60_000, resolved_at: now - 10 * 60_000, state: 'resolved', ack_by: null, note: null, parent: null },
-      { ...base, id: 2, device: 'b', name: 'B', opened: now - 60 * 60_000, resolved_at: now - 20 * 60_000, state: 'resolved', ack_by: null, note: null, parent: null },
-      // turunan tidak dihitung; pulih kemarin masuk rata-rata 7 hari, tidak masuk hari ini
-      { ...base, id: 3, device: 'c', name: 'C', opened: now - 50 * 60_000, resolved_at: now - 5 * 60_000, state: 'resolved', ack_by: null, note: null, parent: 1 },
-      { ...base, id: 4, device: 'd', name: 'D', opened: now - 26 * 3_600_000, resolved_at: now - 26 * 3_600_000 + 30 * 60_000, state: 'resolved', ack_by: null, note: null, parent: null },
-    ]
-    const calls: string[] = []
-    globalThis.fetch = jest.fn(async (url: string) => { calls.push(url); return { ok: true, status: 200, json: async () => resolved } }) as unknown as typeof fetch
-    useAlarms.setState({ ok: true, at: now, active: [] })
-    render(<AttentionPanel />)
-    await waitFor(() => expect(screen.getByText(/Selesai hari ini/).textContent).toBe('Selesai hari ini 2'))
-    // (20 + 40 + 30) / 3 = 30 menit
-    expect(screen.getByText(/Rata-rata pulih 7 hari/).textContent).toBe('Rata-rata pulih 7 hari 30 menit')
-    expect(calls.some((u) => u.includes('state=resolved'))).toBe(true)
-  })
-})
-
 describe('Pita KPI putaran 2 (mockup 390 dan 1440)', () => {
   it('label dan catatan pendek hanya di pita 2x2; titik hilang di pita sempit bila warna pindah ke teks; batang utilisasi bertinta', () => {
     const items = [
@@ -99,10 +96,10 @@ describe('Pita KPI putaran 2 (mockup 390 dan 1440)', () => {
     expect(screen.getByText('Di atas SLA').className).toContain('@3xl:hidden')
     expect(screen.getByText('Di atas SLA 99,5%').className).toContain('@max-3xl:hidden')
     // Catatan "up": teks abu di pita lebar, hijau di pita 2x2
-    expect(screen.getByText('Di atas SLA 99,5%').closest('div')!.className).toContain('@max-3xl:text-success')
+    expect(screen.getByText('Di atas SLA 99,5%').closest('div')!.className).toContain('@max-3xl:text-status-ok')
     expect(screen.getByRole('img', { name: 'Perangkat online' }).parentElement!.className).toContain('@max-3xl:hidden')
-    expect(screen.getByText('/64').className).toContain('text-title')
-    expect(container.querySelector('[role="progressbar"] > div')!.className).toContain('bg-cta')
+    expect(screen.getByText('/64').className).toContain('text-body')
+    expect(container.querySelector('[role="progressbar"] > div')!.className).toContain('bg-action')
   })
 })
 

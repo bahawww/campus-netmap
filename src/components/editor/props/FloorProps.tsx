@@ -56,7 +56,7 @@ export function FloorProps({ ctx }: { ctx: EditorCtx }) {
           <ApPlannerSection ctx={ctx} />
         </Fold>
         <RegRow id="link-autoroute-floor" icon={Route} />
-        <Fold icon={Frame} label={armed ? 'Stamp · aktif' : 'Stamp'}>
+        <Fold icon={Frame} label={armed ? 'Stamp, aktif' : 'Stamp'}>
           <StampsSection ctx={ctx} />
         </Fold>
         <Fold key={`${building.id}:${level}`} icon={MapIcon} label={act?.plan ? 'Denah latar' : 'Denah latar (impor gambar)'} defaultOpen={!!act?.plan}>
@@ -102,7 +102,7 @@ function FloorSection({ ctx }: { ctx: EditorCtx }) {
         {floors.length > 1 && <ActionRow icon={Merge} label="Gabung lantai" expanded={mergeMode} onClick={() => { setMergeMode(!mergeMode); setMergeFl(mergeMode ? [] : [level]) }} />}
         {mergeMode && (
           <div className="flex flex-col gap-1 py-1 pl-2">
-            <p className="text-caption leading-relaxed text-muted">Centang 2 lantai atau lebih. Isinya pindah ke lantai terendah yang dicentang, lantai lainnya dihapus.</p>
+            <p className="text-caption leading-relaxed text-fg-muted">Centang 2 lantai atau lebih. Isinya pindah ke lantai terendah yang dicentang, lantai lainnya dihapus.</p>
             {[...floors].reverse().map((f) => (
               <SwitchRow key={f.level} label={f.name} value={mergeFl.includes(f.level)} onChange={(v) => setMergeFl(v ? [...mergeFl, f.level] : mergeFl.filter((l) => l !== f.level))} />
             ))}
@@ -158,11 +158,11 @@ function AddFloorForm({ ctx }: { ctx: EditorCtx }) {
         {...webmcpFormProps({ name: 'add_floor', description: 'Add a new floor to the currently active building.', autoSubmit: false })}
       >
         <PropRow label="Nama" htmlFor="add-floor-name">
-          <input id="add-floor-name" aria-label="Nama lantai baru" name="name" autoFocus {...webmcpParamProps('Name for the new floor (e.g. Lantai 3).')} className="min-w-0 w-full rounded-pill border border-border-emphasized bg-surface text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-text-tertiary disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-text-tertiary motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3" placeholder={`Lantai ${floors.length + 1}`} value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
+          <input id="add-floor-name" aria-label="Nama lantai baru" name="name" autoFocus {...webmcpParamProps('Name for the new floor (e.g. Lantai 3).')} className="min-w-0 w-full rounded-pill border border-line-strong bg-surface text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-interactive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive disabled:border-line disabled:bg-surface disabled:text-fg-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-status-danger aria-invalid:bg-status-danger-surface/30 placeholder:text-fg-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-status-danger coarse:min-h-11 text-body h-ctl px-3" placeholder={`Lantai ${floors.length + 1}`} value={newFloor} onChange={(e) => setNewFloor(e.target.value)} />
         </PropRow>
         <input type="hidden" name="position" value={insertAt} {...webmcpParamProps('Insert position: top or below current floor.')} />
         <OptionSegment label="Posisi lantai baru" size="sm" value={insertAt} onChange={(v) => setInsertAt(v as 'top' | 'below')} options={[{ value: 'top', label: 'Paling atas' }, { value: 'below', label: `Di bawah ${actName}` }]} />
-        {insertAt === 'below' && level === 0 && <p className="text-caption leading-relaxed text-muted">Lantai baru jadi lantai paling bawah (mis. basement); lantai lain naik satu urutan.</p>}
+        {insertAt === 'below' && level === 0 && <p className="text-caption leading-relaxed text-fg-muted">Lantai baru jadi lantai paling bawah (mis. basement); lantai lain naik satu urutan.</p>}
         <SwitchRow label={`Salin denah ${actName}`} value={copyFloor} onChange={setCopyFloor} />
         <SwitchRow label="Samakan ukuran" value={sameShape} onChange={setSameShape} />
         <div className="flex justify-end gap-2 pt-1">
@@ -189,7 +189,7 @@ function AddDevice({ ctx }: { ctx: EditorCtx }) {
   const roomOpts = [{ value: '', label: 'Titik bebas' }, ...tb.floors.flatMap((fl) => {
     const rs = tRooms.filter((f) => f.properties.level === fl.level)
     // Selector src/ui tanpa bagian berjudul: nama lantai jadi awalan label (tetap terbaca dan ikut tersaring pencarian)
-    return rs.map((f) => ({ value: f.properties.id, label: `${fl.name.trim()} · ${f.properties.name || (f.properties.kind === 'corridor' ? 'Koridor' : 'Tanpa nama')}` }))
+    return rs.map((f) => ({ value: f.properties.id, label: `${fl.name.trim()}, ${f.properties.name || (f.properties.kind === 'corridor' ? 'Koridor' : 'Tanpa nama')}` }))
   })]
   return (
     <Fold icon={Router} label="Tambah perangkat ke ruangan…">
@@ -216,7 +216,7 @@ function AddDevice({ ctx }: { ctx: EditorCtx }) {
             if (devMac) useDataStore.getState().updateDevice(id, { mac: devMac })
             goTo(tb.id, lv, [id]) // pindah ke gedung + lantai tujuan supaya perangkat baru langsung terlihat & terpilih
             e.currentTarget.reset()
-            toast.success(`Perangkat "${devName}" ditambahkan di ${tb.name}${r ? ` · ${r.properties.name}` : ''}.`)
+            toast.success(`Perangkat "${devName}" ditambahkan di ${tb.name}${r ? `, ${r.properties.name}` : ''}.`)
           }}
           {...webmcpFormProps({ name: 'add_device', description: 'Add a new network device (router, switch, ap, or server) to a chosen building and room (default: active building and floor).', autoSubmit: false })}
         >
@@ -224,9 +224,9 @@ function AddDevice({ ctx }: { ctx: EditorCtx }) {
           <Selector label="Ruangan" size="sm" hasSearch value={roomId} onChange={setRoomId} options={roomOpts} />
           <input type="hidden" name="type" value={type} {...webmcpParamProps('Device type: router, switch, ap, or server.')} />
           <OptionSegment label="Jenis perangkat" size="sm" value={type} onChange={(v) => setType(v as DeviceType)} options={TYPES} />
-          <PropRow label="Nama" htmlFor="add-dev-name"><input id="add-dev-name" name="name" required placeholder="SW-L1-01" className="min-w-0 w-full rounded-pill border border-border-emphasized bg-surface text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-text-tertiary disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-text-tertiary motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3" {...webmcpParamProps('Device hostname or label.')} /></PropRow>
-          <PropRow label="IP" htmlFor="add-dev-ip"><input id="add-dev-ip" name="ip" placeholder="192.168.1.10" className="min-w-0 w-full rounded-pill border border-border-emphasized bg-surface text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-text-tertiary disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-text-tertiary motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3" {...webmcpParamProps('Optional IPv4 address.')} /></PropRow>
-          <PropRow label="MAC" htmlFor="add-dev-mac"><input id="add-dev-mac" name="mac" placeholder="AA:BB:CC:DD:EE:FF" className="min-w-0 w-full rounded-pill border border-border-emphasized bg-surface text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-text-tertiary disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-text-tertiary motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3" {...webmcpParamProps('Optional MAC address.')} /></PropRow>
+          <PropRow label="Nama" htmlFor="add-dev-name"><input id="add-dev-name" name="name" required placeholder="SW-L1-01" className="min-w-0 w-full rounded-pill border border-line-strong bg-surface text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-interactive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive disabled:border-line disabled:bg-surface disabled:text-fg-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-status-danger aria-invalid:bg-status-danger-surface/30 placeholder:text-fg-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-status-danger coarse:min-h-11 text-body h-ctl px-3" {...webmcpParamProps('Device hostname or label.')} /></PropRow>
+          <PropRow label="IP" htmlFor="add-dev-ip"><input id="add-dev-ip" name="ip" placeholder="192.168.1.10" className="min-w-0 w-full rounded-pill border border-line-strong bg-surface text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-interactive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive disabled:border-line disabled:bg-surface disabled:text-fg-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-status-danger aria-invalid:bg-status-danger-surface/30 placeholder:text-fg-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-status-danger coarse:min-h-11 text-body h-ctl px-3" {...webmcpParamProps('Optional IPv4 address.')} /></PropRow>
+          <PropRow label="MAC" htmlFor="add-dev-mac"><input id="add-dev-mac" name="mac" placeholder="AA:BB:CC:DD:EE:FF" className="min-w-0 w-full rounded-pill border border-line-strong bg-surface text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-interactive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive disabled:border-line disabled:bg-surface disabled:text-fg-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-status-danger aria-invalid:bg-status-danger-surface/30 placeholder:text-fg-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-status-danger coarse:min-h-11 text-body h-ctl px-3" {...webmcpParamProps('Optional MAC address.')} /></PropRow>
           <div className="flex justify-end pt-1"><Button label="Tambah perangkat" type="submit" variant="secondary" size="sm" icon={<Plus aria-hidden size={16} />} /></div>
         </form>
     </Fold>

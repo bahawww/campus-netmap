@@ -5,37 +5,29 @@ import { isScoped, jsxTags, hasAttr, classTokens, classGroups, stripComments, li
 
 export interface Rule { id: number; title: string; check(files: SourceFile[]): string[] }
 
-// Daftar pengecualian. Awalnya kosong: tiap isi wajib disertai alasan di komentar.
 /** Nilai arbitrer yang diizinkan persis (token utuh). Kosong: belum ada kebutuhan. */
 export const ARBITRARY_ALLOW: string[] = []
-/** Kelas jarak pecahan yang diizinkan (koreksi optik 1-2 px). Kosong: tidak ada yang lolos. */
-// 2 px koreksi optik (design-rules §6): lintasan SegmentedControl (padding 2 px) dan jarak judul-deskripsi Notice (0.125rem)
-export const OPTICAL_ALLOW: string[] = ['p-0.5', 'gap-0.5']
+/** Kelas jarak pecahan yang diizinkan (koreksi optik 2 px hanya untuk track sakelar Switch). */
+export const OPTICAL_ALLOW: string[] = ['p-0.5']
 
 // Warna tema (docs/design-rules.md §4 dan token Tailwind netmap).
-// Semua --color-* di @theme app/globals.css otomatis sah (daftar tangan selalu basi tiap token baru)
+// Semua --color-* di @theme app/globals.css otomatis sah.
 const THEME_COLORS = [...readFileSync('app/globals.css', 'utf8').matchAll(/^\s*--color-([a-z0-9-]+):/gm)].map((m) => m[1])
 const COLOR_EXACT = new Set([
   ...THEME_COLORS,
-  'bg', 'surface', 'surface-2', 'fg', 'muted', 'subtle', 'ink', 'on-ink', 'hairline', 'border-strong', 'accent-fill',
-  'cta', 'cta-hover', 'on-cta', 'bar', 'split', 'fill-tertiary', 'fill-secondary-btn', 'surface-accent', 'surface-error',
-  'surface-success', 'surface-warning', 'field-border', 'field-border-error', 'field-disabled', 'error-muted', 'on-error-muted', 'disabled', 'badge-neutral-bg', 'badge-neutral-fg', 'map-ground',
-  // Kata kunci bukan warna, dibiarkan karena dipakai untuk transparan dan kiriman warna currentColor
   'transparent', 'current',
 ])
-// Warna kontrol (blok "Warna kontrol" di @theme app/globals.css: Button, SegmentedControl, Badge, Skeleton, ProgressBar)
-const COLOR_W2 = /^(?:(?:pill|on-pill|bar|dot|seg)-[a-z-]+|on-pill|skeleton|pressed|fill-ctl|on-error-muted|btn-hover|disabled|wash)$/
-const COLOR_PATTERN = [/^status-[a-z0-9-]+$/, /^sev-[a-z0-9-]+$/, /^sig-[a-z0-9-]+$/, /^chart-[a-z0-9-]+$/, /-fill$/, COLOR_W2]
+const COLOR_PATTERN = [/^status-[a-z0-9-]+$/, /^sev-[a-z0-9-]+$/, /^sig-[a-z0-9-]+$/, /^series-[a-z0-9-]+$/]
 // Skala warna bawaan Tailwind: dilarang di semua tempat (white dan black ikut)
 const PALETTE = /^(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone|white|black)(?:-\d{2,3})?$/
 // Nilai yang di prefiks warna sebenarnya bukan warna (lebar garis, sisi, gaya, tipe, perataan)
-const NON_COLOR = /^(?:\d+(?:\.\d+)?(?:px)?|[trblxyse]?(?:-\d+(?:\.\d+)?(?:px)?)?|none|solid|dashed|dotted|double|hidden|inset|offset-.+|collapse|separate|center|left|right|justify|start|end|balance|pretty|wrap|nowrap|ellipsis|clip|micro|caption|body|body-lg|secondary|hint|coarse|seg|touch|title|detail|page|value|wall|xs|sm|base|lg|xl|\dxl)$/
+const NON_COLOR = /^(?:\d+(?:\.\d+)?(?:px)?|[trblxyse]?(?:-\d+(?:\.\d+)?(?:px)?)?|none|solid|dashed|dotted|double|hidden|inset|offset-.+|collapse|separate|center|left|right|justify|start|end|balance|pretty|wrap|nowrap|ellipsis|clip|caption|body|heading|xs|sm|base|lg|xl|\dxl)$/
 const COLOR_PREFIX = /^(bg|text|border|ring|fill|stroke|outline|divide)-(.+)$/
 
-// Skala tipe dan ketebalan yang dilarang (§5): hanya micro..page, body, title, figure
-const TYPE_SCALE = /^text-(?:xs|sm|base|lg|xl|\dxl)$/
-const WEIGHT = /^font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black)$/
-// Jarak: padding, margin, gap, space. Nilai pecahan (0.5, 1.5, 2.5) keluar dari kisi 4 px.
+// Skala tipe dan ketebalan yang dilarang: hanya caption/body/heading (3 ukuran) dan body/emphasis (400/500, tanpa bold)
+const TYPE_SCALE = /^text-(?:xs|sm|base|lg|xl|\dxl|micro|hint|secondary|body-lg|title|detail|page|value|wall|touch)$/
+const WEIGHT = /^font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black|title|figure|ctl|mono|serif)$/
+// Jarak: padding, margin, gap, space. Nilai pecahan keluar dari kisi 4 px.
 const SPACING = /^(?:(?:p|m)[xytrblse]?|gap(?:-[xy])?|space-[xy])-(.+)$/
 
 const HEX = /(?<![\w&])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b/
@@ -52,10 +44,8 @@ const isCode = (f: SourceFile) => /\.tsx?$/.test(f.rel)
 const isAppCss = (f: SourceFile) => f.rel.startsWith('app/') && f.rel.endsWith('.css') && !/(^|\/)globals\.css$/.test(f.rel)
 const scopedCode = (files: SourceFile[]) => files.filter((f) => isCode(f) && isScoped(f))
 const at = (f: SourceFile, line: number, msg: string) => `${f.rel}:${line}: ${msg}`
-/** Token kelas dari berkas yang dijaga: app/ dan src/ui/ memakai semua literal, berkas src/ lain hanya className. */
 const tokensOf = (f: SourceFile) => classTokens(stripComments(f.src), /^(?:app|src\/ui)\//.test(f.rel))
 
-// Komponen primitif yang impor dari jalur ui baru (§1, §2, §6 spesifikasi). Atribut wajib per komponen.
 const REQUIRED: Record<string, string[]> = {
   Button: ['size', 'variant'],
   IconButton: ['size', 'label'],
@@ -67,11 +57,9 @@ const REQUIRED: Record<string, string[]> = {
   StatusDot: ['variant', 'label'],
   StatusLabel: ['variant', 'label'],
   FilterChip: ['size', 'label'],
-  // Primitif baru dari src/ui yang punya prop wajib: tambahkan satu baris di sini (dan fixture di meta.test.ts)
 }
 const UI_SPEC = /^(?:@\/ui(?:\/|$)|src\/ui(?:\/|$)|(?:\.\.?\/)+(?:.*\/)?ui(?:\/|$))/
 
-/** Pemetaan nama lokal -> nama primitif untuk impor dari jalur ui baru (termasuk alias `as`). */
 function uiImports(code: string, rel: string): Map<string, string> {
   const out = new Map<string, string>()
   for (const m of code.matchAll(/import\s+(type\s+)?([\s\S]*?)\s*from\s*['"]([^'"]+)['"]/g)) {
@@ -92,29 +80,22 @@ function uiImports(code: string, rel: string): Map<string, string> {
   return out
 }
 
-// Radius tema (app/globals.css --radius-*) ditambah none/full bawaan Tailwind (docs/ui-radius.md)
-const RADIUS_OK = new Set(['none', 'full', 'chip', 'inset', 'ctl', 'tile', 'card', 'frame', 'pill'])
+const RADIUS_OK = new Set(['none', 'full', 'badge', 'inset', 'control', 'panel', 'card', 'pill'])
 const RADIUS = /^rounded(?:-(?:[trblse]|tl|tr|br|bl|ss|se|es|ee))?(?:-(.+))?$/
-// Kelas slop (anti-glass, anti-gradien, bayangan di luar skala 1/2/3/float/modal)
-const SLOP = /^(?:backdrop-.+|blur(?:-.+)?|transition-all|shadow-(?:xs|sm|md|lg|xl|2xl|inner)|(?:bg-(?:linear|radial|conic|gradient)(?:-.+)?)|(?:from|via|to)-.+)$/
-// Tinggi kontrol di bawah 44 px (h-6..h-10 = 24..40 px)
+const SLOP = /^(?:backdrop-.+|blur(?:-.+)?|transition-all|shadow-(?:xs|sm|md|lg|xl|2xl|inner|1|2|3)|(?:bg-(?:linear|radial|conic|gradient)(?:-.+)?)|(?:from|via|to)-.+)$/
 const SMALL_H = /^(?:min-)?h-(?:6|7|8|9|10)$/
 const COARSE_OK = /^coarse:(?:min-)?(?:h|size)-(?:11|12)$/
 const INTERACTIVE_TOKEN = /(?:^|:)(?:cursor-pointer|hover:.+|focus-visible:.+|active:.+)$|^(?:enabled|aria-[a-z-]+|disabled):/
 const STYLE_ATTR = /\bstyle\s*=\s*\{\{([^}]*)\}\}/g
 
-// Skala tertutup @theme (docs/design-rules.md §5, docs/ui-radius.md). Menambah ukuran/ketebalan/radius baru = ubah daftar ini dan dokumennya.
+// Skala tertutup @theme: 3 ukuran teks, 2 bobot non-bold, radius semantik.
 const THEME_SCALE: Record<string, Set<string>> = {
-  // hint 12/20 dan touch 16/24 = ukuran teks kontrol (layar sentuh naik ke touch); ctl 500 = tebal medium kontrol
-  // (tombol, segmen, tab, dt); check 8 = radius kotak centang. Menambah nilai = ubah daftar ini dan docs/design-rules.md.
-  text: new Set(['micro', 'caption', 'body', 'body-lg', 'secondary', 'title', 'detail', 'page', 'value', 'wall', 'hint', 'touch']),
-  'font-weight': new Set(['body', 'title', 'figure', 'ctl']),
-  radius: new Set(['chip', 'inset', 'ctl', 'tile', 'card', 'frame', 'pill', 'check']),
+  text: new Set(['caption', 'body', 'heading']),
+  'font-weight': new Set(['body', 'emphasis']),
+  radius: new Set(['badge', 'inset', 'control', 'panel', 'card', 'pill']),
 }
 
-/** Variabel yang dipasang saat runtime lewat atribut style (bukan deklarasi CSS) atau memakai fallback var(--x, nilai). */
-// --radix-*: ukuran/asal yang Radix pasang di elemen konten saat runtime (lebar pemicu, transform-origin); bukan token app
-const RUNTIME_VARS = /^--(?:sig|sev|radix)-|^--(?:i|pop-origin|tree-x|tree-w|fade-[lrtb])$/
+const RUNTIME_VARS = /^--(?:sig|sev|radix|map)-|^--(?:i|pop-origin|tree-x|tree-w|fade-[lrtb]|rsv-label|lead|nm-toast-pad)$/
 
 export const RULES: Rule[] = [
   {
@@ -135,7 +116,6 @@ export const RULES: Rule[] = [
     check(files) {
       const hits: string[] = []
       const check = (f: SourceFile) => stripComments(f.src).split('\n').forEach((ln, i) => {
-        // themeColor di viewport layout: meta theme-color browser harus literal, tidak bisa var(--token)
         if (f.rel.endsWith('app/layout.tsx') && /\bthemeColor:/.test(ln)) return
         const m = HEX.exec(ln) ?? COLOR_FN.exec(ln)
         if (m) hits.push(at(f, i + 1, `literal warna '${m[0]}', pakai token tema`))
@@ -153,7 +133,6 @@ export const RULES: Rule[] = [
       for (const f of scopedCode(files)) for (const { line, token } of tokensOf(f)) {
         const m = COLOR_PREFIX.exec(baseOf(token))
         if (!m) continue
-        // border-t-current, border-x-accent: warna per sisi; buang awalan sisi lalu periksa warnanya seperti border-*
         const v = m[1] === 'border' ? m[2].replace(/^[trblxyse]-(?=[a-z])/, '') : m[2]
         if (v.startsWith('[') || COLOR_EXACT.has(v) || COLOR_PATTERN.some((re) => re.test(v))) continue
         if (PALETTE.test(v)) hits.push(at(f, line, `'${token}' memakai warna bawaan Tailwind, pakai warna tema`))
@@ -164,19 +143,19 @@ export const RULES: Rule[] = [
   },
   {
     id: 4,
-    title: 'aturan 4: skala tipe dan ketebalan hanya dari tema (tanpa text-xs/sm/lg, font-bold/medium/...)',
+    title: 'aturan 4: satu typeface, 3 ukuran (caption/body/heading), tanpa bold/serif/mono',
     check(files) {
       const hits: string[] = []
       for (const f of scopedCode(files)) for (const { line, token } of tokensOf(f)) {
         const b = baseOf(token)
-        if (TYPE_SCALE.test(b) || WEIGHT.test(b)) hits.push(at(f, line, `'${token}' di luar skala tema, pakai text-micro..page atau font-body/title/figure`))
+        if (TYPE_SCALE.test(b) || WEIGHT.test(b)) hits.push(at(f, line, `'${token}' di luar skala tema, pakai text-caption/body/heading dan font-body/emphasis`))
       }
       return hits
     },
   },
   {
     id: 5,
-    title: 'aturan 5: jarak kelipatan 4 px (tanpa p-0.5, gap-1.5, mt-2.5; p-px boleh)',
+    title: 'aturan 5: jarak kelipatan 4 px (tanpa gap-0.5, gap-1.5, pl-3.5; p-px boleh)',
     check(files) {
       const hits: string[] = []
       for (const f of scopedCode(files)) for (const { line, token } of tokensOf(f)) {
@@ -194,17 +173,16 @@ export const RULES: Rule[] = [
       for (const f of files.filter((x) => /^(?:app|src)\//.test(x.rel) && /\.tsx?$/.test(x.rel))) {
         const code = stripComments(f.src)
         for (const [local, name] of uiImports(code, f.rel)) for (const { attrs, line } of jsxTags(code, local)) {
-          if (/\{\s*\.\.\./.test(attrs)) continue // props diteruskan: pemanggil yang menentukan
+          if (/\{\s*\.\.\./.test(attrs)) continue
           for (const attr of REQUIRED[name]) if (!hasAttr(attrs, attr)) hits.push(at(f, line, `<${local}> tanpa ${attr}=`))
         }
       }
       return hits
     },
   },
-  // Aturan 7 (larangan impor pustaka gaya lama) dicabut: paketnya tidak terpasang, jadi impor seperti itu gagal di typecheck.
   {
     id: 8,
-    title: 'aturan 8: radius hanya dari skala tema (rounded-none/chip/inset/ctl/tile/card/frame/pill/full), tanpa rounded-sm/md/lg/xl/2xl',
+    title: 'aturan 8: radius hanya dari skala semantik (rounded-none/badge/inset/control/panel/card/pill/full)',
     check(files) {
       const hits: string[] = []
       for (const f of scopedCode(files)) for (const { line, token } of tokensOf(f)) {
@@ -234,7 +212,6 @@ export const RULES: Rule[] = [
     check(files) {
       const hits: string[] = []
       for (const f of scopedCode(files)) {
-        // Per literal string kelas: h-8 dan coarse:h-11 harus ada di string yang sama
         for (const { line, tokens: toks } of classGroups(stripComments(f.src), /^(?:app|src\/ui)\//.test(f.rel))) {
           const small = toks.find((t) => SMALL_H.test(t))
           if (!small || !toks.some((t) => INTERACTIVE_TOKEN.test(t))) continue
@@ -262,11 +239,11 @@ export const RULES: Rule[] = [
   },
   {
     id: 12,
-    title: 'aturan 12: tanpa kelas slop (backdrop-*, blur, transition-all, bayangan bawaan, gradien)',
+    title: 'aturan 12: tanpa kelas slop (backdrop-*, blur, transition-all, bayangan bernomor/bawaan, gradien)',
     check(files) {
       const hits: string[] = []
       for (const f of scopedCode(files)) for (const { line, token } of tokensOf(f)) {
-        if (SLOP.test(baseOf(token))) hits.push(at(f, line, `'${token}' kelas slop; vibrancy lewat nm-material, bayangan lewat shadow-1/2/3`))
+        if (SLOP.test(baseOf(token))) hits.push(at(f, line, `'${token}' kelas slop; vibrancy lewat nm-material, bayangan lewat shadow-none/popover/modal`))
       }
       return hits
     },
@@ -292,7 +269,7 @@ export const RULES: Rule[] = [
   },
   {
     id: 14,
-    title: 'aturan 14: @theme di globals.css tertutup (spacing 4px, skala tipe/ketebalan/radius dari daftar, skala bawaan Tailwind direset)',
+    title: 'aturan 14: @theme di globals.css tertutup (spacing 4px, 3 ukuran teks, 2 bobot non-bold, radius semantik, skala bawaan direset)',
     check(files) {
       const hits: string[] = []
       for (const f of files.filter((x) => /(^|\/)globals\.css$/.test(x.rel))) {
@@ -307,6 +284,9 @@ export const RULES: Rule[] = [
             if (m[3] || m[2] === '*') continue
             if (!THEME_SCALE[m[1]].has(m[2])) hits.push(at(f, i + 1, `--${m[1]}-${m[2]} di luar skala tertutup (${[...THEME_SCALE[m[1]]].join(', ')})`))
           }
+          if (/^\s*--font-weight-[a-z-]+\s*:\s*(?:[6789]00|bold|bolder)\b/i.test(ln)) {
+            hits.push(at(f, i + 1, 'bobot font bold (600+) dilarang di @theme'))
+          }
         })
       }
       return hits
@@ -314,7 +294,7 @@ export const RULES: Rule[] = [
   },
   {
     id: 15,
-    title: 'aturan 15: setiap var(--x) di app/ dan src/ punya definisi (CSS app, @theme, style.setProperty); salah ketik token tidak diam-diam jadi transparan',
+    title: 'aturan 15: setiap var(--x) di app/ dan src/ punya definisi',
     check(files) {
       const defined = new Set<string>()
       const DECL = /(?:^|[\s{;(,'"`])(--[a-zA-Z0-9-]+)\s*['"`]?\s*:/g
@@ -328,10 +308,65 @@ export const RULES: Rule[] = [
         const code = stripComments(f.src)
         for (const m of code.matchAll(/var\(\s*(--[a-zA-Z0-9-]+)(\$?)/g)) {
           const v = m[1]
-          // Nama dari template (`var(--color-${tone})`) berakhir '-' dan dilewati; RUNTIME_VARS dipasang lewat atribut style saat runtime
           if (m[2] || v.endsWith('-') || defined.has(v) || RUNTIME_VARS.test(v)) continue
           hits.push(at(f, lineOf(code, m.index ?? 0), `var(${v}) tidak punya definisi`))
         }
+      }
+      return hits
+    },
+  },
+  {
+    id: 16,
+    title: 'aturan 16: titik tengah (·, •, meta-sep) dilarang di UI',
+    check(files) {
+      const hits: string[] = []
+      for (const f of files.filter((x) => /\.(?:tsx?|css)$/.test(x.rel))) {
+        stripComments(f.src).split('\n').forEach((ln, i) => {
+          if (/[·•]|meta-sep|\\u00b7|\\u2022/.test(ln)) hits.push(at(f, i + 1, 'titik tengah dilarang, pisahkan dengan koma atau jarak'))
+        })
+      }
+      return hits
+    },
+  },
+  {
+    id: 17,
+    title: 'aturan 17: simbol panah teks (→, ←, ↑, ↓, ↔, ▶, summary-arrow) dilarang di UI',
+    check(files) {
+      const hits: string[] = []
+      for (const f of files.filter((x) => /\.(?:tsx?|css)$/.test(x.rel))) {
+        stripComments(f.src).split('\n').forEach((ln, i) => {
+          if (/[→←↑↓↗↘↔▶▸›»«]|summary-arrow/.test(ln)) hits.push(at(f, i + 1, 'simbol panah teks dilarang, pakai ikon dari src/icons.ts atau kata biasa'))
+        })
+      }
+      return hits
+    },
+  },
+  {
+    id: 18,
+    title: 'aturan 18: tanpa lucide-react, tanpa serif, tanpa bobot bold (>=600)',
+    check(files) {
+      const hits: string[] = []
+      for (const f of files.filter((x) => /\.(?:tsx?|css)$/.test(x.rel))) {
+        stripComments(f.src).split('\n').forEach((ln, i) => {
+          if (/from\s+['"]lucide-react['"]/.test(ln)) hits.push(at(f, i + 1, 'lucide-react dilarang, pakai satu set ikon lewat src/icons.ts'))
+          if (/(?<!sans-)\bserif\b|\bGeorgia\b|\bTimes New Roman\b/i.test(ln)) hits.push(at(f, i + 1, 'font serif dilarang di produk'))
+          if (/font-weight\s*:\s*(?:bold|bolder|[6789]00)\b/i.test(ln)) hits.push(at(f, i + 1, 'bobot font bold dilarang, pakai 400 atau 500'))
+        })
+      }
+      return hits
+    },
+  },
+  {
+    id: 19,
+    title: 'aturan 19: tanpa warna ungu/periwinkle di tema dan palet UI',
+    check(files) {
+      const hits: string[] = []
+      for (const f of files.filter((x) => /(?:globals\.css|mapPalette\.ts)$/.test(x.rel) || /^app\/fixtures\/r19-/.test(x.rel))) {
+        stripComments(f.src).split('\n').forEach((ln, i) => {
+          if (/#(?:6b1efd|2b4fd6|7c93ff|7a91e6|5a4a8c|c08bd6)\b|--color-[a-z-]*purple/i.test(ln)) {
+            hits.push(at(f, i + 1, 'warna ungu/indigo dilarang, gunakan palet netral'))
+          }
+        })
       }
       return hits
     },

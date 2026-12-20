@@ -39,7 +39,7 @@ export function PanelSkeleton({ label = 'Memuat data…' }: { label?: string }) 
 
 export function DeviceHistorySkeleton() {
   return (
-    <div role="status" aria-label="Memuat riwayat perangkat" className="mt-4 border-t border-hairline pt-3">
+    <div role="status" aria-label="Memuat riwayat perangkat" className="mt-4 border-t border-line pt-3">
       <div className="flex items-center justify-between mb-2">
         <Skeleton width={112} height={16} />
         <Skeleton width={64} height={16} />

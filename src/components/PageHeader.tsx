@@ -39,7 +39,7 @@ export function PageHeader({
             {badge}
           </div>
         ) : heading}
-        {subtitle && <div className={cn('text-secondary text-muted wrap-break-word max-lg:text-caption', !compact && 'mt-1 max-lg:mt-0', stack && 'max-lg:min-h-10')}>{subtitle}</div>}
+        {subtitle && <div className={cn('text-body text-fg-muted wrap-break-word max-lg:text-caption', !compact && 'mt-1 max-lg:mt-0', stack && 'max-lg:min-h-10')}>{subtitle}</div>}
       </div>
       {/* Di bawah sm aksi turun ke baris sendiri selebar penuh dan anaknya sama lebar (D8: kontrol segmen selebar penuh) */}
       {actions && <div className="flex flex-wrap items-center gap-2 nm-fill-kids max-sm:basis-full">{actions}</div>}

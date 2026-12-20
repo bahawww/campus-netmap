@@ -40,11 +40,10 @@ describe('notifikasi', () => {
     ])
   })
 
-  it('alarm anak digabung ke akarnya; alarm maintenance disembunyikan', () => {
+  it('alarm anak digabung ke akarnya', () => {
     A.onStatus('sw1', 'SW-1', 'down', NOW)
     A.onStatus('ap1', 'AP-1', 'down', NOW + 1)
     db.exec("UPDATE alarms SET parent = (SELECT id FROM alarms WHERE device = 'sw1') WHERE device = 'ap1'")
-    A.onStatus('x', 'X', 'down', NOW + 2, true)
     expect(list(ani)).toMatchObject([{ title: 'SW-1 mati', affected: 1 }])
     expect(list(ani)).toHaveLength(1)
   })
@@ -71,13 +70,6 @@ describe('notifikasi', () => {
     N.snooze(ani, list(ani)[0].id, NOW + 1)
     expect(list(ani)[0].snoozed).toBeNull()
     expect(() => N.markRead(ani, [999_999], NOW)).not.toThrow()
-  })
-
-  it('sebutan di catatan alarm hanya untuk yang disebut', () => {
-    N.mentions('cek @Budi ya, @tidakada', { username: 'ani', name: 'Ani' }, { id: 7, name: 'SW-1', device: 'sw1' }, '', NOW)
-    N.mentions('cek @budi lagi', { username: 'ani', name: 'Ani' }, { id: 7, name: 'SW-1', device: 'sw1' }, 'cek @Budi ya', NOW)
-    expect(list(budi, 'budi')).toMatchObject([{ kind: 'mention', title: 'Ani menyebut Anda di alarm SW-1', body: 'cek @Budi ya, @tidakada' }])
-    expect(list(ani)).toEqual([])
   })
 
   it('jam tenang melewati tengah malam, zona waktu kampus', () => {

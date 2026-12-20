@@ -8,19 +8,19 @@ describe('Badge', () => {
   it('netral bawaan: isian abu, kapsul md 20, title = label', () => {
     render(<Badge label="Baca saja" />)
     const b = screen.getByText('Baca saja').parentElement!
-    expect(b.className.split(' ')).toEqual(expect.arrayContaining(['bg-background-muted', 'text-muted', 'rounded-pill', 'h-5', 'min-w-5', 'tabular-nums']))
+    expect(b.className.split(' ')).toEqual(expect.arrayContaining(['bg-surface-subtle', 'text-fg-muted', 'rounded-pill', 'h-5', 'min-w-5', 'tabular-nums']))
     expect(b.getAttribute('title')).toBe('Baca saja')
   })
   it.each([
-    ['crit', 'bg-surface-error', 'text-error'],
-    ['warn', 'bg-surface-warning', 'text-warning'],
-    ['ok', 'bg-surface-success', 'text-success'],
-    ['ink', 'bg-ink', 'text-on-ink'],
-    ['solid', 'bg-error', 'text-on-error'],
-    ['info', 'bg-surface-accent', 'text-accent'],
-    ['success', 'bg-surface-success', 'text-success'],
-    ['warning', 'bg-surface-warning', 'text-warning'],
-    ['error', 'bg-surface-error', 'text-error'],
+    ['crit', 'bg-status-danger-surface', 'text-status-danger'],
+    ['warn', 'bg-status-warn-surface', 'text-status-warn'],
+    ['ok', 'bg-status-ok-surface', 'text-status-ok'],
+    ['ink', 'bg-action', 'text-on-action'],
+    ['solid', 'bg-status-danger', 'text-on-danger'],
+    ['info', 'bg-surface-selected', 'text-interactive'],
+    ['success', 'bg-status-ok-surface', 'text-status-ok'],
+    ['warning', 'bg-status-warn-surface', 'text-status-warn'],
+    ['error', 'bg-status-danger-surface', 'text-status-danger'],
   ] as const)('variant %s: tint lembut atau isian token B', (variant, bg, fg) => {
     render(<Badge label="x" variant={variant} />)
     const b = screen.getByText('x').parentElement!
@@ -29,7 +29,7 @@ describe('Badge', () => {
   it('ukuran sm 16; cincin latar saat menempel ikon', () => {
     render(<Badge label="3" variant="solid" size="sm" hasRing />)
     const b = screen.getByText('3').parentElement!
-    expect(b.className.split(' ')).toEqual(expect.arrayContaining(['h-4', 'min-w-4', 'text-micro', 'ring-2', 'ring-bg']))
+    expect(b.className.split(' ')).toEqual(expect.arrayContaining(['h-4', 'min-w-4', 'text-caption', 'ring-2', 'ring-canvas']))
   })
   it('ikon di kiri label', () => {
     render(<Badge label="Offline" icon={<svg data-testid="i" />} />)
@@ -40,11 +40,11 @@ describe('Badge', () => {
 
 describe('StatusDot', () => {
   it.each([
-    ['success', 'bg-dot-success'],
-    ['error', 'bg-error-dot'],
-    ['warning', 'bg-warning-dot'],
-    ['neutral', 'bg-border-strong'],
-    ['info', 'bg-cta'],
+    ['success', 'bg-status-ok-dot'],
+    ['error', 'bg-status-danger-dot'],
+    ['warning', 'bg-status-warn-dot'],
+    ['neutral', 'bg-line-strong'],
+    ['info', 'bg-action'],
   ] as const)('variant %s', (variant, cls) => {
     render(<StatusDot variant={variant} label={`s-${variant}`} />)
     const d = screen.getByRole('img', { name: `s-${variant}` })
@@ -55,7 +55,7 @@ describe('StatusDot', () => {
   it('disconnected (Terputus): cincin putus-putus abu tanpa isi', () => {
     render(<StatusDot variant="disconnected" label="Terputus" />)
     const d = screen.getByRole('img', { name: 'Terputus' })
-    expect(d.className.split(' ')).toEqual(expect.arrayContaining(['size-2', 'rounded-full', 'border', 'border-dashed', 'border-border-strong', 'bg-transparent']))
+    expect(d.className.split(' ')).toEqual(expect.arrayContaining(['size-2', 'rounded-full', 'border', 'border-dashed', 'border-line-strong', 'bg-transparent']))
     expect(d.className).not.toMatch(/\bbg-(?:dot|status)-/)
   })
 })
@@ -67,7 +67,7 @@ describe('Skeleton', () => {
     expect(s.getAttribute('aria-hidden')).toBe('true')
     expect(s.style.width).toBe('67%')
     expect(s.style.height).toBe('16px')
-    expect(s.className).toContain('rounded-ctl')
+    expect(s.className).toContain('rounded-control')
     expect(s.className).toContain('motion-reduce:animate-none')
     rerender(<Skeleton height={8} radius={0} />)
     expect((container.firstElementChild as HTMLElement).className).toContain('rounded-none')
@@ -94,7 +94,7 @@ describe('Kbd', () => {
   })
   it('cap 20, radius 4, garis tegas, teks 11', () => {
     const { container } = render(<Kbd keys="k" />)
-    expect(container.querySelector('kbd')!.className.split(' ')).toEqual(expect.arrayContaining(['h-5', 'min-w-5', 'rounded-chip', 'border-border-emphasized', 'text-micro']))
+    expect(container.querySelector('kbd')!.className.split(' ')).toEqual(expect.arrayContaining(['h-5', 'min-w-5', 'rounded-badge', 'border-line-strong', 'text-caption']))
   })
   it('mod = Ctrl di non-Apple, satu cap "Ctrl K"; "↑↓" tetap satu cap', () => {
     const { container, rerender } = render(<Kbd keys="mod+k" />)
@@ -104,7 +104,7 @@ describe('Kbd', () => {
   })
   it('tone onInk untuk Tooltip: tinggi 16, tanpa isian', () => {
     const { container } = render(<Kbd keys="k" tone="onInk" />)
-    expect(container.querySelector('kbd')!.className.split(' ')).toEqual(expect.arrayContaining(['h-4', 'bg-transparent', 'text-on-ink/70']))
+    expect(container.querySelector('kbd')!.className.split(' ')).toEqual(expect.arrayContaining(['h-4', 'bg-transparent', 'text-on-action/70']))
   })
 })
 
@@ -122,10 +122,10 @@ describe('ProgressBar', () => {
     expect(p.getAttribute('aria-valuenow')).toBe('0')
   })
   it.each([
-    ['accent', 'bg-cta'],
-    ['neutral', 'bg-bar-neutral'],
-    ['warning', 'bg-status-warning'],
-    ['error', 'bg-bar-error'],
+    ['accent', 'bg-action'],
+    ['neutral', 'bg-meter-fill'],
+    ['warning', 'bg-status-warn'],
+    ['error', 'bg-meter-danger'],
   ] as const)('variant %s', (variant, cls) => {
     render(<ProgressBar value={10} variant={variant} label="x" />)
     expect(screen.getByRole('progressbar').firstElementChild!.className).toContain(cls)
@@ -156,10 +156,10 @@ describe('Notice', () => {
   it('isi netral + garis rambut + radius ubin; hanya ikon berwarna status', () => {
     const { container } = render(<Notice status="warning" title="Awas" description="Detail" action={<button>Coba</button>} />)
     const root = container.firstElementChild as HTMLElement
-    for (const c of ['bg-fill-tertiary', 'border-hairline', 'rounded-tile']) expect(root.className).toContain(c)
-    expect(container.querySelector('svg')!.getAttribute('class')).toContain('text-status-warning')
-    expect(screen.getByText('Awas').className).toContain('font-title')
-    expect(screen.getByText('Detail').className).toContain('text-muted')
+    for (const c of ['bg-surface-hover', 'border-line', 'rounded-panel']) expect(root.className).toContain(c)
+    expect(container.querySelector('svg')!.getAttribute('class')).toContain('text-status-warn')
+    expect(screen.getByText('Awas').className).toContain('font-emphasis')
+    expect(screen.getByText('Detail').className).toContain('text-fg-muted')
     expect(screen.getByRole('button', { name: 'Coba' })).toBeTruthy()
   })
 })

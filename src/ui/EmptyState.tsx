@@ -15,11 +15,11 @@ export function EmptyState({ icon, title, description, isCompact, actions, class
   return (
     <div className={cn('flex flex-col items-center justify-center text-center', isCompact ? 'gap-2 p-4' : 'min-h-70 px-8 py-12 phone:px-4 phone:py-8', className)}>
       {icon && (isCompact
-        ? <div className="text-text-tertiary">{icon}</div>
-        : <div aria-hidden="true" className="mb-4 flex size-12 items-center justify-center rounded-full bg-background-muted text-muted">{icon}</div>)}
+        ? <div className="text-fg-subtle">{icon}</div>
+        : <div aria-hidden="true" className="mb-4 flex size-12 items-center justify-center rounded-full bg-surface-subtle text-fg-muted">{icon}</div>)}
       <div className="flex w-full flex-col items-center gap-1">
-        <p className={cn('font-title text-fg', isCompact ? 'text-body' : 'text-title')}>{title}</p>
-        {description && <p className={cn('text-muted', isCompact ? 'max-w-90 text-hint' : 'max-w-70 text-caption')}>{description}</p>}
+        <p className={cn('font-emphasis text-fg', isCompact ? 'text-body' : 'text-body')}>{title}</p>
+        {description && <p className={cn('text-fg-muted', isCompact ? 'max-w-90 text-caption' : 'max-w-70 text-caption')}>{description}</p>}
       </div>
       {actions && <div className={cn('flex flex-wrap items-center justify-center gap-2', isCompact ? 'mt-1' : 'mt-4')}>{actions}</div>}
     </div>

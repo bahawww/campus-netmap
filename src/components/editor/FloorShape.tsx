@@ -34,7 +34,7 @@ export default function FloorShape({ ctx }: { ctx: EditorCtx }) {
         : <ActionRow icon={PencilRuler} label="Ubah bentuk lantai" onClick={() => { ed.setMode('building'); ed.setShape('floor') }} />}
       {near !== undefined && <ActionRow icon={Copy} label={`Samakan dengan ${nearName || `lantai ${nearWord}`}`} onClick={() => apply((floors.find((f) => f.level === near)?.outline as Pt[] | undefined) ?? null)} />}
       {own && <ActionRow icon={Building2} label="Ikuti denah gedung" onClick={() => apply(null)} />}
-      {msg && <p className="text-caption font-title text-error">{msg}</p>}
+      {msg && <p className="text-caption font-emphasis text-status-danger">{msg}</p>}
       {fmode && (
         <>
           <PropRow label={own ? 'Gambar ulang' : 'Gambar'}>
@@ -48,7 +48,7 @@ export default function FloorShape({ ctx }: { ctx: EditorCtx }) {
               <ChipButton label="Batal" onClick={ed.cancelDraft} />
             </div>
           )}
-          <p className="text-caption leading-relaxed text-muted">
+          <p className="text-caption leading-relaxed text-fg-muted">
             {tool === 'brect' ? 'Klik dua sudut bentuk lantai.' : tool === 'bpoly' ? 'Klik tiap sudut. Enter atau klik dua kali = selesai.' : own ? 'Seret titik bulat = bentuk, kotak aksen = ukuran, lingkaran tengah = geser.' : 'Pilih cara membuat bentuk lantai.'}
             {' '}Bentuk harus di dalam denah gedung dan memuat semua ruangan, tangga, dan perangkat lantai ini. Ruangan tidak ikut bergeser.
           </p>

@@ -5,14 +5,14 @@ import { LEVEL_LABEL, type AlarmLevel } from './alarmFormat'
 
 /** Status Terputus: cincin putus-putus abu, bukan titik merah (tidak dihitung mati). */
 export function DisconnectedRing({ className }: { className?: string }) {
-  return <span aria-hidden="true" className={cn('inline-block size-2 shrink-0 rounded-full border border-dashed border-text-tertiary', className)} />
+  return <span aria-hidden="true" className={cn('inline-block size-2 shrink-0 rounded-full border border-dashed border-fg-subtle', className)} />
 }
 
 /** Tag tingkat di kepala detail: isian tint + titik + kata (warna tidak sendirian). */
 export function LevelTag({ level }: { level: AlarmLevel }) {
   return (
-    <span className={cn('inline-flex h-5 items-center gap-1 rounded-chip px-2 text-hint font-ctl', level === 'kritis' ? 'bg-surface-error text-error' : 'bg-surface-warning text-warning')}>
-      <span aria-hidden="true" className={cn('inline-block size-1.5 rounded-full', level === 'kritis' ? 'bg-error-dot' : 'bg-warning-dot')} />
+    <span className={cn('inline-flex h-5 items-center gap-1 rounded-badge px-2 text-caption font-emphasis', level === 'kritis' ? 'bg-status-danger-surface text-status-danger' : 'bg-status-warn-surface text-status-warn')}>
+      <span aria-hidden="true" className={cn('inline-block size-1.5 rounded-full', level === 'kritis' ? 'bg-status-danger-dot' : 'bg-status-warn-dot')} />
       {LEVEL_LABEL[level]}
     </span>
   )
@@ -30,7 +30,7 @@ export function LevelChip({ level, count, pressed, onPressedChange }: { level: A
       count={count}
       isSelected={pressed}
       onChange={onPressedChange}
-      icon={<span className={cn('inline-block size-2 shrink-0 rounded-full', level === 'kritis' ? 'bg-error-dot' : 'bg-warning-dot')} />}
+      icon={<span className={cn('inline-block size-2 shrink-0 rounded-full', level === 'kritis' ? 'bg-status-danger-dot' : 'bg-status-warn-dot')} />}
     />
   )
 }

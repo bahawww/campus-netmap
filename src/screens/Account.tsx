@@ -140,10 +140,10 @@ export default function Account() {
     : phone
       ? createPortal(
         // Halaman penuh di atas isi dan bilah atas (bilah bawah tetap terlihat di atasnya, z 7)
-        <div role="dialog" aria-label="Ganti kata sandi" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeForm() } }} style={{ paddingTop: 'env(safe-area-inset-top)' }} className="fixed inset-0 z-6 flex flex-col bg-bg">
-          <div className="flex h-13 shrink-0 items-center gap-1 border-b border-hairline px-2">
+        <div role="dialog" aria-label="Ganti kata sandi" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeForm() } }} style={{ paddingTop: 'env(safe-area-inset-top)' }} className="fixed inset-0 z-6 flex flex-col bg-canvas">
+          <div className="flex h-13 shrink-0 items-center gap-1 border-b border-line px-2">
             <IconButton size="md" variant="ghost" label="Kembali" icon={<ArrowLeft aria-hidden="true" size={20} className="shrink-0" />} onClick={closeForm} />
-            <h2 className="m-0 text-body font-title text-fg">Ganti kata sandi</h2>
+            <h2 className="m-0 text-body font-emphasis text-fg">Ganti kata sandi</h2>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-24">{pwForm(<div className="pt-6">{submit}</div>)}</div>
         </div>,
@@ -153,13 +153,13 @@ export default function Account() {
         <Dialog label="Ganti kata sandi" isOpen onOpenChange={(v) => { if (!v) closeForm() }}>
           <div className="flex items-start gap-4 px-6 pt-6">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <h2 className="m-0 text-detail font-title text-fg">Ganti kata sandi</h2>
-              <p className="m-0 text-caption text-muted">Akun <span className="tabular-nums slashed-zero">@{username}</span></p>
+              <h2 className="m-0 text-heading font-emphasis text-fg">Ganti kata sandi</h2>
+              <p className="m-0 text-caption text-fg-muted">Akun <span className="tabular-nums slashed-zero">@{username}</span></p>
             </div>
             <IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={closeForm} />
           </div>
           {pwForm(
-            <div className="flex items-center justify-end gap-2 border-t border-hairline px-6 py-4">
+            <div className="flex items-center justify-end gap-2 border-t border-line px-6 py-4">
               <Button size="md" variant="secondary" label="Batal" onClick={closeForm} />
               {submit}
             </div>,
@@ -175,9 +175,9 @@ export default function Account() {
       {PERMS.map((p) => {
         const ok = !!role && p.roles.includes(role)
         return (
-          <li key={p.label} className={cn('flex items-start gap-2 text-caption', ok ? 'text-fg' : 'text-subtle')}>
+          <li key={p.label} className={cn('flex items-start gap-2 text-caption', ok ? 'text-fg' : 'text-fg-muted')}>
             {/* Kotak setinggi satu baris teks (20 px) supaya ikon sejajar baris pertama label yang membungkus */}
-            <span className="flex h-5 shrink-0 items-center">{ok ? <Check aria-hidden="true" size={16} className="shrink-0 text-status-normal" /> : <Minus aria-hidden="true" size={16} className="shrink-0" />}</span>
+            <span className="flex h-5 shrink-0 items-center">{ok ? <Check aria-hidden="true" size={16} className="shrink-0 text-status-ok" /> : <Minus aria-hidden="true" size={16} className="shrink-0" />}</span>
             {p.label}
             <span className="sr-only">{ok ? '(diizinkan)' : '(tidak diizinkan)'}</span>
           </li>
@@ -190,13 +190,13 @@ export default function Account() {
   const head = (
     <div className={cn('flex items-center', phone ? 'gap-3 pt-1' : 'mb-4 gap-4')}>
       {username ? <ProfileAvatar name={name} phone={phone} /> : <span className="inline-flex overflow-hidden rounded-pill"><Skeleton width={phone ? 56 : 64} height={phone ? 56 : 64} radius={0} /></span>}
-      <div className="flex min-w-0 flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col gap-1">
         {phone
-          ? <h1 className="m-0 text-detail font-title wrap-anywhere text-fg">{name || 'Akun saya'}</h1>
+          ? <h1 className="m-0 text-heading font-emphasis wrap-anywhere text-fg">{name || 'Akun saya'}</h1>
           : <Heading level={1} size="page" className="wrap-anywhere">{name || 'Akun saya'}</Heading>}
-        <span className="flex flex-wrap items-center gap-2 text-caption text-muted">
+        <span className="flex flex-wrap items-center gap-2 text-caption text-fg-muted">
           <span className="min-w-0 tabular-nums slashed-zero wrap-anywhere">@{username || '…'}</span>
-          {role && <span className="inline-flex h-5 shrink-0 items-center rounded-chip bg-background-muted px-2 text-hint font-title text-fg">{ROLE[role].label}</span>}
+          {role && <span className="inline-flex h-5 shrink-0 items-center rounded-badge bg-surface-subtle px-2 text-caption font-emphasis text-fg">{ROLE[role].label}</span>}
           {!phone && <span>{CAMPUS.short}</span>}
         </span>
       </div>
@@ -219,8 +219,8 @@ export default function Account() {
                   <BottomSheet label="Token akses agen" isOpen={tokensOpen} onOpenChange={setTokensOpen} height="auto">
                     <div className="flex flex-col gap-4">
                       <div className="flex flex-col">
-                        <p className="m-0 text-title font-title text-fg">Token akses agen</p>
-                        <p className="m-0 text-caption text-muted">{t.desc}</p>
+                        <p className="m-0 text-body font-emphasis text-fg">Token akses agen</p>
+                        <p className="m-0 text-caption text-fg-muted">{t.desc}</p>
                       </div>
                       {t.list}
                       {t.create}
@@ -229,7 +229,7 @@ export default function Account() {
                 </>
               )}
             </AgentTokens>
-            <PhoneRow label="Sesi" value={`Perangkat ini · ${browser}`} />
+            <PhoneRow label="Sesi" value={`Perangkat ini, ${browser}`} />
           </Group>
           <Group title="Profil">
             <PhoneRow label="Nama tampil" value={<span className="wrap-anywhere">{name}</span>} />
@@ -240,7 +240,7 @@ export default function Account() {
             </div>
           </Group>
           <section aria-labelledby="akun-tema" className="flex flex-col gap-2">
-            <h2 id="akun-tema" className="m-0 text-hint font-title text-muted">Tema</h2>
+            <h2 id="akun-tema" className="m-0 text-caption font-emphasis text-fg-muted">Tema</h2>
             <SegmentedControl size="md" label="Tema" layout="fill" value={theme} onChange={(v) => setTheme(v as ThemeMode)}>
               <SegmentedControlItem value="light" label="Terang" icon={<Sun aria-hidden="true" size={16} className="shrink-0" />} />
               <SegmentedControlItem value="dark" label="Gelap" icon={<Moon aria-hidden="true" size={16} className="shrink-0" />} />
@@ -248,7 +248,7 @@ export default function Account() {
             </SegmentedControl>
           </section>
           {logout}
-          <p className="m-0 text-center text-hint text-muted">Ganti peran atau hapus akun lewat admin{other}.</p>
+          <p className="m-0 text-center text-caption text-fg-muted">Ganti peran atau hapus akun lewat admin{other}.</p>
         </div>
         {pwPanel}
       </Shell>
@@ -283,7 +283,7 @@ export default function Account() {
           <Row
             label="Username"
             value={<span className="tabular-nums slashed-zero">@{username || '…'}</span>}
-            action={<span className="inline-flex items-center gap-2 text-caption text-muted">{lock}Tidak bisa diubah</span>}
+            action={<span className="inline-flex items-center gap-2 text-caption text-fg-muted">{lock}Tidak bisa diubah</span>}
           />
           <Row
             label="Peran dan izin"
@@ -308,7 +308,7 @@ export default function Account() {
           />
         </Card>
 
-        <p className="m-0 mt-2 text-center text-hint text-muted">Untuk ganti peran atau hapus akun, hubungi admin{other}.</p>
+        <p className="m-0 mt-2 text-center text-caption text-fg-muted">Untuk ganti peran atau hapus akun, hubungi admin{other}.</p>
       </div>
       {pwPanel}
     </Shell>
@@ -326,7 +326,7 @@ function thisBrowser() {
 // Avatar identitas: lingkaran tinta 64 (ponsel 56) dengan inisial on-ink 20/28 (mockup Profil .av64)
 function ProfileAvatar({ name, phone }: { name: string; phone: boolean }) {
   return (
-    <div role="img" aria-label={name} className={cn('flex shrink-0 items-center justify-center rounded-full bg-ink text-detail font-title text-on-ink', phone ? 'size-14' : 'size-16')}>
+    <div role="img" aria-label={name} className={cn('flex shrink-0 items-center justify-center rounded-full bg-action text-heading font-emphasis text-on-action', phone ? 'size-14' : 'size-16')}>
       <span aria-hidden="true" className="select-none">{initials(name)}</span>
     </div>
   )
@@ -335,8 +335,8 @@ function ProfileAvatar({ name, phone }: { name: string; phone: boolean }) {
 // Peringatan dalam form: isian warn-tint radius 12, ikon segitiga 16 warna peringatan, teks 14/20 (mockup dialog Ganti kata sandi)
 function WarnCallout({ children }: { children: ReactNode }) {
   return (
-    <div role="status" className="flex items-start gap-3 rounded-tile bg-surface-warning px-4 py-3 text-body text-fg">
-      <span aria-hidden="true" className="flex h-5 shrink-0 items-center"><AlertTriangle className="size-4 shrink-0 text-status-warning" /></span>
+    <div role="status" className="flex items-start gap-3 rounded-panel bg-status-warn-surface px-4 py-3 text-body text-fg">
+      <span aria-hidden="true" className="flex h-5 shrink-0 items-center"><AlertTriangle className="size-4 shrink-0 text-status-warn" /></span>
       <p className="m-0 min-w-0 flex-1">{children}</p>
     </div>
   )
@@ -346,9 +346,9 @@ function WarnCallout({ children }: { children: ReactNode }) {
 function Card({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   const id = `akun-${title.toLowerCase()}`
   return (
-    <section aria-labelledby={id} className="overflow-hidden rounded-card border border-hairline bg-surface">
-      <h2 id={id} className="m-0 flex items-center gap-2 border-b border-hairline px-6 py-4 text-body font-title text-fg">
-        <span className="inline-flex text-muted">{icon}</span>
+    <section aria-labelledby={id} className="overflow-hidden rounded-card border border-line bg-surface">
+      <h2 id={id} className="m-0 flex items-center gap-2 border-b border-line px-6 py-4 text-body font-emphasis text-fg">
+        <span className="inline-flex text-fg-muted">{icon}</span>
         {title}
       </h2>
       <div>{children}</div>
@@ -360,12 +360,12 @@ function Card({ title, icon, children }: { title: string; icon: ReactNode; child
 // children = isi tambahan (daftar token, izin peran) di bawah, menjorok ke kolom nilai (168 + 16).
 function Row({ label, value, desc, action, children }: { label: string; value: ReactNode; desc?: string; action?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="border-t border-hairline px-6 py-3 first:border-t-0">
+    <div className="border-t border-line px-6 py-3 first:border-t-0">
       <div className="flex min-h-10 items-center gap-4">
-        <span className="w-42 shrink-0 text-body text-muted">{label}</span>
+        <span className="w-42 shrink-0 text-body text-fg-muted">{label}</span>
         <div className="flex min-w-0 grow flex-col">
-          <div className="min-w-0 text-body font-title text-fg">{value}</div>
-          {desc && <span className="text-caption text-muted">{desc}</span>}
+          <div className="min-w-0 text-body font-emphasis text-fg">{value}</div>
+          {desc && <span className="text-caption text-fg-muted">{desc}</span>}
         </div>
         {action && <div className="flex shrink-0 items-center">{action}</div>}
       </div>
@@ -379,8 +379,8 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   const id = `akun-${title.toLowerCase()}`
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h2 id={id} className="m-0 text-hint font-title text-muted">{title}</h2>
-      <div className="overflow-hidden rounded-card border border-hairline bg-surface divide-y divide-hairline">{children}</div>
+      <h2 id={id} className="m-0 text-caption font-emphasis text-fg-muted">{title}</h2>
+      <div className="overflow-hidden rounded-card border border-line bg-surface divide-y divide-line">{children}</div>
     </section>
   )
 }
@@ -390,14 +390,14 @@ function PhoneRow({ label, value, end, onClick, ...aria }: { label: string; valu
   const body = (
     <>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-caption text-muted">{label}</span>
-        <span className="min-w-0 text-body font-title text-fg">{value}</span>
+        <span className="text-caption text-fg-muted">{label}</span>
+        <span className="min-w-0 text-body font-emphasis text-fg">{value}</span>
       </span>
-      {end && <span className="flex shrink-0 items-center text-text-tertiary">{end}</span>}
+      {end && <span className="flex shrink-0 items-center text-fg-subtle">{end}</span>}
     </>
   )
   const cls = 'flex min-h-16 w-full items-center gap-3 px-4 py-3 text-start'
   return onClick
-    ? <button type="button" onClick={onClick} {...aria} className={cn(cls, 'cursor-pointer bg-transparent hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent')}>{body}</button>
+    ? <button type="button" onClick={onClick} {...aria} className={cn(cls, 'cursor-pointer bg-transparent hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive')}>{body}</button>
     : <div className={cls}>{body}</div>
 }

@@ -47,7 +47,7 @@ export function Dialog({ label, isOpen, onOpenChange, width = 480, maxHeight, po
           aria-label={label}
           aria-describedby={undefined}
           style={{ width, maxWidth: 'calc(100dvw - 32px)', maxHeight: maxHeight ?? 'calc(100dvh - 32px)', ...(position === 'top' ? { top: '15vh' } : { top: 0, bottom: 0 }) }}
-          className={cn('fixed inset-x-0 z-modal mx-auto flex h-fit flex-col overflow-hidden outline-none ui-motion', position === 'center' && 'my-auto', 'rounded-card border border-hairline bg-surface text-fg shadow-3', className)}
+          className={cn('fixed inset-x-0 z-modal mx-auto flex h-fit flex-col overflow-hidden outline-none ui-motion', position === 'center' && 'my-auto', 'rounded-card border border-line bg-surface text-fg shadow-modal', className)}
         >
           <RD.Title className="sr-only">{label}</RD.Title>
           {children}

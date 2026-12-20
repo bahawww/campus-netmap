@@ -142,13 +142,12 @@ export function Table<T, K extends string = string>({ data, idKey, columns, dens
                   key={c.key}
                   scope="col"
                   aria-sort={active ? active.direction : undefined}
-                  className={cn('overflow-hidden border-b border-hairline align-middle text-hint font-title wrap-anywhere', active ? 'text-fg' : 'text-text-tertiary', head, edge, end ? 'text-end' : 'text-start')}
+                  className={cn('overflow-hidden border-b border-line align-middle text-caption font-emphasis wrap-anywhere', active ? 'text-fg' : 'text-fg-subtle', head, edge, end ? 'text-end' : 'text-start')}
                 >
                   {c.sortable && sort ? (
-                    <button type="button" onClick={() => sort.onSortChange(nextSort(sort as TableSortPlugin<unknown, K>, key))} className={cn('group flex w-full cursor-pointer items-center gap-1 rounded-inset bg-transparent p-0', end && 'justify-end text-end', FOCUS)}>
+                    <button type="button" onClick={() => sort.onSortChange(nextSort(sort as TableSortPlugin<unknown, K>, key))} className={cn('group flex w-full cursor-pointer items-center gap-1 rounded-inset bg-transparent p-0 transition-colors duration-fast hover:text-fg active:text-fg', end && 'justify-end text-end', FOCUS)}>
                       <span className="truncate">{c.header}</span>
-                      {/* Mockup: hanya kolom yang aktif menampilkan panah; kolom lain menampilkan petunjuk urut saat disorot/fokus */}
-                      <span className={cn('items-center', active ? 'flex' : 'hidden group-hover:flex group-focus-visible:flex')}>
+                      <span className={cn('flex shrink-0 items-center transition-opacity duration-fast', active ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')}>
                         <Icon icon={active ? (active.direction === 'ascending' ? ArrowUp : ArrowDown) : ArrowUpDown} size="xsm" color={active ? 'primary' : 'secondary'} />
                       </span>
                     </button>
@@ -162,9 +161,9 @@ export function Table<T, K extends string = string>({ data, idKey, columns, dens
           {data.length === 0 && emptyState ? (
             <tr><td colSpan={columns.length} className="p-0">{emptyState}</td></tr>
           ) : data.map((row, ri) => (
-            <tr key={rowKey(row)}>
+            <tr key={rowKey(row)} className="transition-colors duration-fast hover:bg-surface-subtle">
               {columns.map((c) => (
-                <td key={c.key} className={cn('overflow-hidden align-middle wrap-anywhere', cell, edge, ri < data.length - 1 && 'border-b border-hairline', c.align === 'end' ? 'text-end' : 'text-start')}>
+                <td key={c.key} className={cn('overflow-hidden align-middle wrap-anywhere', cell, edge, ri < data.length - 1 && 'border-b border-line', c.align === 'end' ? 'text-end' : 'text-start')}>
                   {c.renderCell(row, ri)}
                 </td>
               ))}

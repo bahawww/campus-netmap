@@ -21,7 +21,7 @@ import { getTwinPicker } from '../twin3dEdit'
 import { useEditorMap } from './editorHost'
 
 const HIT = ['devices-hit', 'devices', 'doors-hit', 'links-hit', 'rooms-fill'] // urutan sama dengan klik biasa di MapView
-const Blank: Icon = (p) => <svg {...p} /> // jaga kolom ikon untuk aksi tanpa ikon supaya label sejajar
+const Blank: Icon = ({ size, stroke: _s, ...p }) => <svg width={size} height={size} {...p} /> // jaga kolom ikon untuk aksi tanpa ikon supaya label sejajar
 const DRAG_PX = 4 // klik-kanan + geser = putar peta (MapLibre), bukan menu
 const LONG_MS = 500
 
@@ -225,12 +225,12 @@ function List({ items, label, initial, header, style, openId, onRun, onSub, onHo
     else if (items[idx] && (e.key === 'Enter' || e.key === ' ' || (e.key === 'ArrowRight' && items[idx]!.items))) { e.preventDefault(); run(items[idx]!, true) }
   }
   return (
-    <div ref={ref} role="menu" aria-label={label} tabIndex={-1} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} className="enter fixed z-50 w-max min-w-60 overflow-y-auto overscroll-contain rounded-card border border-border bg-surface p-1 shadow-2 outline-none" style={{ maxHeight: 'calc(100dvh - 8px)', maxWidth: 'calc(100vw - 8px)', ...style }}>
+    <div ref={ref} role="menu" aria-label={label} tabIndex={-1} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} className="enter fixed z-50 w-max min-w-60 overflow-y-auto overscroll-contain rounded-card border border-line bg-surface p-1 shadow-popover outline-none" style={{ maxHeight: 'calc(100dvh - 8px)', maxWidth: 'calc(100vw - 8px)', ...style }}>
       {header}
       {items.map((a, i) => (
         // pointermove bergerak, bukan mouseenter: menu dari keyboard bisa muncul di bawah kursor diam dan mencuri fokus baris
         <div key={a.id} onPointerMove={(e) => { if (!(e.movementX || e.movementY) || a.disabled) return; if (idx !== i) setIdx(i); if (openId !== a.id) onHover(a, rowAt(i)!) }}>
-          {(i > 0 ? a.group !== items[i - 1]!.group : !!header) && <div role="separator" className="mx-2 my-1 h-px bg-border" />}
+          {(i > 0 ? a.group !== items[i - 1]!.group : !!header) && <div role="separator" className="mx-2 my-1 h-px bg-line" />}
           <ActionRow role="menuitem" icon={a.icon ?? Blank} label={a.label} kbd={a.kbd} danger={a.danger} disabled={a.disabled} hasSubmenu={!!a.items} expanded={a.items ? openId === a.id : undefined} tabIndex={i === idx ? 0 : -1} onClick={() => run(a, false)} />
         </div>
       ))}
@@ -298,8 +298,8 @@ function Menu({ at, kind, onClose }: { at: { x: number; y: number; key?: boolean
         header={target && (
           <div className="flex items-center gap-2 px-2 py-2">
             {target.tone && <StatusIcon tone={target.tone} />}
-            <span className="min-w-0 text-fg truncate text-body font-title">{target.name}</span>
-            <span className="shrink-0 text-muted text-caption">{target.type}</span>
+            <span className="min-w-0 text-fg truncate text-body font-emphasis">{target.name}</span>
+            <span className="shrink-0 text-fg-muted text-caption">{target.type}</span>
           </div>
         )}
       />
@@ -326,8 +326,8 @@ function Sheet({ kind, onClose }: { kind: MenuKind; onClose: () => void }) {
         <div className="flex items-center gap-2">
           {open ? <IconButton label="Kembali" variant="ghost" size="sm" icon={<ChevronLeft aria-hidden="true" size={16} />} onClick={() => setSubId(null)} /> : target?.tone && <StatusIcon tone={target.tone} />}
           <span className="flex flex-col flex-1 min-w-0">
-            <span className="font-title overflow-hidden text-ellipsis whitespace-nowrap text-fg">{open?.label ?? target?.name ?? 'Kanvas'}</span>
-            {!open && target && <span className="text-caption text-muted">{target.type}{target.tone === 'down' ? ' · Mati' : target.tone === 'up' ? ' · Normal' : ''}</span>}
+            <span className="font-emphasis overflow-hidden text-ellipsis whitespace-nowrap text-fg">{open?.label ?? target?.name ?? 'Kanvas'}</span>
+            {!open && target && <span className="text-caption text-fg-muted">{target.type}{target.tone === 'down' ? ', Mati' : target.tone === 'up' ? ', Normal' : ''}</span>}
           </span>
           <IconButton label="Tutup" variant="ghost" size="sm" icon={<X aria-hidden="true" size={16} />} onClick={onClose} />
         </div>
@@ -335,14 +335,14 @@ function Sheet({ kind, onClose }: { kind: MenuKind; onClose: () => void }) {
           <div className="grid grid-flow-col auto-cols-fr gap-2">
             {quick.map((a) => {
               const I = a.icon ?? Blank
-              return <button key={a.id} type="button" className="text-caption flex flex-col items-center gap-1 min-h-14 justify-center text-fg bg-background-muted border-0 rounded-ctl" onClick={() => press(a)}><I aria-hidden="true" className="w-5 h-5" />{QUICK_LABEL[a.id]}</button>
+              return <button key={a.id} type="button" className="text-caption flex flex-col items-center gap-1 min-h-14 justify-center text-fg bg-surface-subtle border-0 rounded-control" onClick={() => press(a)}><I aria-hidden="true" className="w-5 h-5" />{QUICK_LABEL[a.id]}</button>
             })}
           </div>
         )}
         <div>
           {rows.map((a, i) => (
             <div key={a.id}>
-              {i > 0 && a.group !== rows[i - 1]!.group && <div role="separator" className="mx-2 my-1 h-px bg-border" />}
+              {i > 0 && a.group !== rows[i - 1]!.group && <div role="separator" className="mx-2 my-1 h-px bg-line" />}
               <ActionRow icon={a.icon ?? Blank} label={a.id === 'delete' && target?.tone ? 'Hapus perangkat' : a.label} danger={a.danger} disabled={a.disabled} hasSubmenu={!!a.items} onClick={() => press(a)} />
             </div>
           ))}

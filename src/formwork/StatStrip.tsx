@@ -7,7 +7,7 @@ import { Ticker } from '../components/Row'
 import { cn } from '../ui/cn'
 
 
-const DELTA_TONE: Record<'positive' | 'negative' | 'neutral', string> = { positive: 'text-success-fill', negative: 'text-error-fill', neutral: 'text-muted' }
+const DELTA_TONE: Record<'positive' | 'negative' | 'neutral', string> = { positive: 'text-status-ok', negative: 'text-status-danger', neutral: 'text-fg-muted' }
 
 export type DeltaTone = 'positive' | 'negative' | 'neutral'
 // Delta KPI (H16): arah panah mengikuti tanda angka (+ naik, - turun), warna mengikuti baik atau buruk (tone).
@@ -30,15 +30,15 @@ export interface Stat { id: string; label: string; value: string; delta?: string
 // Kolom mengikuti lebar wadah (D8: 4 kolom mulai @2xl (42rem: panel detail 1440 ≈ 47rem tetap 4 kolom), selain itu 2). fit: padding rapat untuk panel detail yang sempit.
 export function StatStrip({ items, label, fit = false }: { items: readonly Stat[]; label: string; fit?: boolean }) {
   const strip = (
-    <section aria-label={label} className="grid grid-cols-2 overflow-hidden rounded-card bg-fill-tertiary @2xl:grid-cols-4">
+    <section aria-label={label} className="grid grid-cols-2 overflow-hidden rounded-card bg-surface-hover @2xl:grid-cols-4">
       {items.map((s, i) => {
         return (
           <div key={s.id} className={cn('flex min-w-0 items-start justify-between gap-3', fit ? 'p-4' : 'p-5', i % 2 === 0 && 'rule-r', i < 2 && 'rule-b @2xl:border-b-0', i === 1 && '@2xl:rule-r')}>
             <div className="flex min-w-0 flex-col gap-1">
-              <div className="truncate text-caption text-muted" title={s.label}>{s.label}</div>
-              <div className="text-value font-figure text-fg tabular-nums"><Ticker value={s.value} /></div>
+              <div className="truncate text-caption text-fg-muted" title={s.label}>{s.label}</div>
+              <div className="text-heading font-emphasis text-fg tabular-nums"><Ticker value={s.value} /></div>
               {s.delta && <Delta tone={s.tone}>{s.delta}</Delta>}
-              {s.note && <div className="line-clamp-2 wrap-break-word text-caption text-muted" title={s.note}>{s.note}</div>}
+              {s.note && <div className="line-clamp-2 wrap-break-word text-caption text-fg-muted" title={s.note}>{s.note}</div>}
             </div>
             {s.spark && <span className="self-end max-sm:hidden"><Sparkline values={s.spark} label={`Tren ${s.label}`} /></span>}
           </div>

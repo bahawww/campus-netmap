@@ -7,19 +7,19 @@ export type BadgeVariant = 'neutral' | 'crit' | 'warn' | 'ok' | 'ink' | 'solid' 
 export type BadgeSize = 'sm' | 'md'
 
 const TONE: Record<BadgeVariant, string> = {
-  neutral: 'bg-background-muted text-muted',
-  crit: 'bg-surface-error text-error',
-  warn: 'bg-surface-warning text-warning',
-  ok: 'bg-surface-success text-success',
-  ink: 'bg-ink text-on-ink',
-  solid: 'bg-error text-on-error',
-  info: 'bg-surface-accent text-accent',
-  success: 'bg-surface-success text-success',
-  warning: 'bg-surface-warning text-warning',
-  error: 'bg-surface-error text-error',
+  neutral: 'bg-surface-subtle text-fg-muted',
+  crit: 'bg-status-danger-surface text-status-danger',
+  warn: 'bg-status-warn-surface text-status-warn',
+  ok: 'bg-status-ok-surface text-status-ok',
+  ink: 'bg-action text-on-action',
+  solid: 'bg-status-danger text-on-danger',
+  info: 'bg-surface-selected text-interactive',
+  success: 'bg-status-ok-surface text-status-ok',
+  warning: 'bg-status-warn-surface text-status-warn',
+  error: 'bg-status-danger-surface text-status-danger',
 }
 // Kapsul, lebar minimal = tinggi: sm 16 (teks 11), md 20 (teks 12).
-const SIZE: Record<BadgeSize, string> = { sm: 'h-4 min-w-4 px-1 text-micro', md: 'h-5 min-w-5 px-2 text-hint' }
+const SIZE: Record<BadgeSize, string> = { sm: 'h-4 min-w-4 px-1 text-caption', md: 'h-5 min-w-5 px-2 text-caption' }
 
 /** Badge statis (bukan tombol). `hasRing`: cincin 2 px warna latar saat menempel di ikon. */
 export function Badge({ label, variant = 'neutral', size = 'md', icon, hasRing, className }: {
@@ -31,7 +31,7 @@ export function Badge({ label, variant = 'neutral', size = 'md', icon, hasRing, 
   className?: string
 }) {
   return (
-    <span title={label} className={cn('inline-flex items-center justify-center gap-1 rounded-pill font-ctl whitespace-nowrap tabular-nums', SIZE[size], TONE[variant], hasRing && 'ring-2 ring-bg', className)}>
+    <span title={label} className={cn('inline-flex items-center justify-center gap-1 rounded-pill font-emphasis whitespace-nowrap tabular-nums', SIZE[size], TONE[variant], hasRing && 'ring-2 ring-canvas', className)}>
       {icon && <span className={cn('inline-flex shrink-0 items-center justify-center', size === 'sm' ? 'size-3' : 'size-4')}>{icon}</span>}
       <span className="overflow-hidden" dir="ltr">{label}</span>
     </span>

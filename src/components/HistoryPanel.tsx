@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ChevronRight } from '../icons'
 import { useLog, useMe } from '../collab'
 import { useDataStore } from '../dataStore'
 import { diffData, formatDiffBreakdown } from '../diff'
@@ -13,10 +14,10 @@ import { dateTime } from '../format'
 import { cn } from '../ui/cn'
 import { EmptyState, Badge, Button, ToggleButton, Skeleton } from '../ui'
 
-// Daftar bergaris pemisah (dulu divide-y divide-(--color-border)): garis di bawah tiap li kecuali yang terakhir
-const LI = 'py-2 not-last:border-b not-last:border-border'
+// Daftar bergaris pemisah (dulu divide-y divide-(--color-line)): garis di bawah tiap li kecuali yang terakhir
+const LI = 'py-2 not-last:border-b not-last:border-line'
 const LI_COL = 'flex flex-col items-start gap-1'
-const HINT = 'text-caption leading-relaxed text-muted'
+const HINT = 'text-caption leading-relaxed text-fg-muted'
 // space-y-2 dulu: jarak di bawah Skeleton yang bukan terakhir
 const SKEL = 'mb-2 last:mb-0'
 
@@ -48,42 +49,41 @@ export default function HistoryPanel() {
   useEffect(() => { if (open) reload() }, [open, reload])
 
   return (
-    <details className="group mt-4 border-t border-border pt-3" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-      <summary className="text-body flex cursor-pointer list-none select-none items-center gap-2 font-title text-muted transition-colors duration-fast ease-out hover:text-fg">
-        <span aria-hidden="true" className="text-hint inline-block text-text-tertiary transition-transform duration-fast ease-out group-open:rotate-90">▶</span>
+    <details className="group mt-4 border-t border-line pt-3" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary className="text-body flex cursor-pointer list-none select-none items-center gap-2 font-emphasis text-fg-muted transition-colors duration-fast ease-out hover:text-fg">
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-fg-subtle transition-transform duration-fast ease-out group-open:rotate-90" />
         Riwayat &amp; versi
       </summary>
       {open && <>{/* isi hanya dirender saat dibuka */}
-      <h3 className="text-caption mt-3 mb-1 font-title text-muted">Versi data</h3>
       <div className="my-2 flex items-center gap-2">
         {/* native: isian panel editor (kit.field) */}
-        <input className="min-w-0 w-full rounded-pill border border-border-emphasized bg-surface text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-text-tertiary disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-text-tertiary motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3" aria-label="Nama versi" value={label} placeholder="Nama versi (mis. sebelum bimbingan)" onChange={(e) => setLabel(e.target.value)} />
+        <input className="min-w-0 w-full rounded-pill border border-line-strong bg-surface text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-interactive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive disabled:border-line disabled:bg-surface disabled:text-fg-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-status-danger aria-invalid:bg-status-danger-surface/30 placeholder:text-fg-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-status-danger coarse:min-h-11 text-body h-ctl px-3" aria-label="Nama versi" value={label} placeholder="Nama versi (mis. sebelum bimbingan)" onChange={(e) => setLabel(e.target.value)} />
         <Button label="Simpan versi" variant="secondary" size="sm" onClick={() => { saveVersion(label.trim() || 'Manual'); setLabel('') }} />
       </div>
       {msg && <p className={HINT}>{msg}</p>}
       {diffError && <p className={HINT} role="alert">{diffError}</p>}
       {diffActive && diff && (
-        <div role="status" className="my-2 flex flex-col gap-2 rounded-card border border-border-emphasized bg-surface p-3 text-caption">
+        <div role="status" className="my-2 flex flex-col gap-2 rounded-card border border-line-strong bg-surface p-3 text-caption">
           <div className="flex items-center justify-between gap-2">
-            <strong className="truncate font-title text-fg">Bandingkan: {diffActive.version.label}</strong>
+            <strong className="truncate font-emphasis text-fg">Bandingkan: {diffActive.version.label}</strong>
             <Button label="Keluar banding" variant="secondary" size="sm" onClick={exitDiff} />
           </div>
           {diff.counts.total === 0 ? (
-            <span className="text-muted">Tidak ada perubahan dibanding kondisi sekarang.</span>
+            <span className="text-fg-muted">Tidak ada perubahan dibanding kondisi sekarang.</span>
           ) : (
             <>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
-                <span className="inline-flex items-center gap-1 font-title" style={{ color: pal.diff.added }}>
+                <span className="inline-flex items-center gap-1 font-emphasis" style={{ color: pal.diff.added }}>
                   <span aria-hidden="true" className="w-2 h-2 rounded-pill" style={{ background: pal.diff.added }} />+{diff.counts.added} ditambah
                 </span>
-                <span className="inline-flex items-center gap-1 font-title" style={{ color: pal.diff.modified }}>
+                <span className="inline-flex items-center gap-1 font-emphasis" style={{ color: pal.diff.modified }}>
                   <span aria-hidden="true" className="w-2 h-2 rounded-pill" style={{ background: pal.diff.modified }} />~{diff.counts.modified} diubah
                 </span>
-                <span className="inline-flex items-center gap-1 font-title" style={{ color: pal.diff.removed }}>
+                <span className="inline-flex items-center gap-1 font-emphasis" style={{ color: pal.diff.removed }}>
                   <span aria-hidden="true" className="w-2 h-2 rounded-pill" style={{ background: pal.diff.removed }} />-{diff.counts.removed} dihapus
                 </span>
               </div>
-              <small className="text-muted tabular-nums">{formatDiffBreakdown(diff)}</small>
+              <small className="text-fg-muted tabular-nums">{formatDiffBreakdown(diff)}</small>
             </>
           )}
         </div>
@@ -97,7 +97,7 @@ export default function HistoryPanel() {
         )}
         {failedSaves.map((o) => (
           <li key={o.id} data-pending="failed" className={cn(LI, LI_COL)}>
-            <strong className="font-title text-fg">{(o.patch as SavePatch).label}</strong>
+            <strong className="font-emphasis text-fg">{(o.patch as SavePatch).label}</strong>
             <small role="alert" className={HINT}>Gagal menyimpan: {o.error}</small>
           </li>
         ))}
@@ -115,12 +115,12 @@ export default function HistoryPanel() {
             className={cn(LI, LI_COL)}
           >
             <div className="flex flex-wrap items-center gap-2">
-              <strong className="font-title text-fg">{v.label}</strong>
+              <strong className="font-emphasis text-fg">{v.label}</strong>
               {!v.auto && <Badge variant="info" label="Manual" />}
               {isComparing && <Badge variant="warning" label="Dibandingkan" />}
-              <small className="text-text-tertiary tabular-nums">{isTemp ? 'menunggu server' : time(v.t)}</small>
+              <small className="text-fg-subtle tabular-nums">{isTemp ? 'menunggu server' : time(v.t)}</small>
             </div>
-            <small className="text-muted tabular-nums">{v.counts.buildings} gedung · {v.counts.rooms} ruangan · {v.counts.devices} perangkat · {v.counts.links} kabel</small>
+            <small className="text-fg-muted tabular-nums">{v.counts.buildings} gedung, {v.counts.rooms} ruangan, {v.counts.devices} perangkat, {v.counts.links} kabel</small>
             {failed && <small role="alert" className={HINT}>Gagal mengembalikan: {failed.error}</small>}
             {!isTemp && (
             <div className="flex flex-wrap items-center gap-2">
@@ -147,10 +147,9 @@ export default function HistoryPanel() {
           )
         })}
       </ul>
-      <h3 className="text-caption mt-3 mb-1 font-title text-muted">Log perubahan</h3>
-      <ul className="mt-1 mb-2 max-h-60 list-none overflow-auto p-0 text-caption">
-        {log.length === 0 && <li className={cn(LI, 'text-muted')}>Belum ada perubahan sejak log dinyalakan.</li>}
-        {log.slice(0, 60).map((l, i) => <li key={i} className={LI}><small className="text-text-tertiary tabular-nums">{time(l.t)}</small> <strong className="font-title text-fg">{l.u}</strong> {l.x}</li>)}
+      <ul className="mt-3 mb-2 max-h-60 list-none overflow-auto border-t border-line p-0 pt-2 text-caption">
+        {log.length === 0 && <li className={cn(LI, 'text-fg-muted')}>Belum ada perubahan sejak log dinyalakan.</li>}
+        {log.slice(0, 60).map((l, i) => <li key={i} className={LI}><small className="text-fg-subtle tabular-nums">{time(l.t)}</small> <strong className="font-emphasis text-fg">{l.u}</strong> {l.x}</li>)}
       </ul>
       </>}
     </details>

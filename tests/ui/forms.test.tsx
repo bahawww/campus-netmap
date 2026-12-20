@@ -16,14 +16,14 @@ describe('TextInput (form)', () => {
     expect(i.required).toBe(true)
     expect(screen.getByRole('alert').textContent).toBe('Wajib diisi')
     expect(i.getAttribute('aria-describedby')).toContain(screen.getByRole('alert').id)
-    expect(screen.getByText('Wajib')).toBeTruthy()
+    expect(screen.getByText('(Wajib)')).toBeTruthy()
   })
   it('search = isian tersier; controlClassName dan controlStyle ke <input>', () => {
-    render(<TextInput label="Cari" isLabelHidden size="md" type="search" value="" onChange={() => {}} controlClassName="font-mono" controlStyle={{ paddingInlineEnd: 44 }} />)
+    render(<TextInput label="Cari" isLabelHidden size="md" type="search" value="" onChange={() => {}} controlClassName="tabular-nums" controlStyle={{ paddingInlineEnd: 44 }} />)
     const i = screen.getByLabelText('Cari') as HTMLInputElement
-    expect(i.className).toContain('font-mono')
+    expect(i.className).toContain('tabular-nums')
     expect(i.style.paddingInlineEnd).toBe('44px')
-    expect(i.parentElement?.className).toContain('bg-background-muted')
+    expect(i.parentElement?.className).toContain('bg-surface-subtle')
     expect(i.parentElement?.className).toContain('focus-within:bg-surface')
   })
   it('search shortcut: Kbd saat kosong, berganti Esc saat fokus, hilang saat berisi', () => {

@@ -9,7 +9,7 @@ const BIG = rectRing([0, 0], [0.002, 0.002])
 const view = (id: string, level: number, bid = 'b1') => ({ id, name: id, bid, level, is3d: false, mode: 'terurai', explode: 1, showCoverage: false, showLinks: false, traceSel: null, center: [0.001, 0.001], zoom: 19, pitch: 0, bearing: 0, colorMode: 'status', section: { on: false } })
 function seed(n: number, views: ReturnType<typeof view>[]) {
   ydoc.transact(() => {
-    for (const k of ['buildings', 'rooms', 'devices', 'links', 'doors', 'pins', 'views'] as const) (maps[k] as never as Map<string, unknown>).clear()
+    for (const k of ['buildings', 'rooms', 'devices', 'links', 'doors', 'views'] as const) (maps[k] as never as Map<string, unknown>).clear()
     const floors = Array.from({ length: n }, (_, i) => ({ level: i, name: `L${i + 1}` }))
     maps.buildings.set('b1', { id: 'b1', name: 'G', center: [0.001, 0.001], outline: BIG, zoom: 19, floors } as never)
     maps.buildings.set('b2', { id: 'b2', name: 'H', center: [0.01, 0.01], outline: rectRing([0.01, 0.01], [0.012, 0.012]), zoom: 19, floors } as never)

@@ -7,7 +7,7 @@ import { navigate } from '../router'
 export default function NotFound({ path }: { path: string }) {
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Tidak ditemukan' }]}>
-      <div className="mx-auto max-w-360"><EmptyState icon={<EmptyFigure name="Query" label="Query: halaman tidak ditemukan" page />} title="Halaman tidak ditemukan" description={`Tidak ada halaman di ${path}.`} actions={<a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="text-body text-cta hover:underline">Kembali ke Ringkasan</a>} /></div>
+      <div className="mx-auto max-w-360"><EmptyState icon={<EmptyFigure name="Query" label="Query: halaman tidak ditemukan" page />} title="Halaman tidak ditemukan" description={`Tidak ada halaman di ${path}.`} actions={<a href="/" onClick={(e) => { e.preventDefault(); navigate('/') }} className="text-body text-action hover:underline">Kembali ke Ringkasan</a>} /></div>
     </Shell>
   )
 }

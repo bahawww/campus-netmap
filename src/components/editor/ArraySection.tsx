@@ -24,7 +24,7 @@ export default function ArraySection({ ctx }: { ctx: EditorCtx }) {
         <PropRow label="Geser X"><NumScrub label="" ariaLabel="Geser X (m)" value={p.dx} digits={1} step={0.5} unit="m" onCommit={(v) => p.set({ dx: clamp(v, -500, 500) })} /></PropRow>
         <PropRow label="Geser Y"><NumScrub label="" ariaLabel="Geser Y (m)" value={p.dy} digits={1} step={0.5} unit="m" onCommit={(v) => p.set({ dy: clamp(v, -500, 500) })} /></PropRow>
         <Button className="coarse:min-h-11" label={`Ulangi ${p.n}×`} variant="secondary" size="sm" width="100%" isDisabled={!p.dx && !p.dy} onClick={runRepeat} />
-        <p className="text-caption leading-relaxed text-muted">Salinan ke-k bergeser k × (X, Y); kabel antar perangkat terpilih ikut tiap salinan. Satu Ctrl+Z membatalkan semuanya.</p>
+        <p className="text-caption leading-relaxed text-fg-muted">Salinan ke-k bergeser k × (X, Y); kabel antar perangkat terpilih ikut tiap salinan. Satu Ctrl+Z membatalkan semuanya.</p>
       </>}
       {corridor && <>
         <PropRow label="AP tiap"><NumScrub label="" ariaLabel="AP tiap (m)" value={p.apStep} digits={1} min={2} max={100} unit="m" onCommit={(v) => p.set({ apStep: clamp(v, 2, 100) })} /></PropRow>

@@ -9,8 +9,13 @@
   --shadow-*: initial;
   --breakpoint-*: initial;
   --spacing: 4px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
   --text-body: 14px;
   --text-body--line-height: 20px;
-  --font-weight-title: 600;
-  --radius-card: 18px;
+  --text-heading: 24px;
+  --text-heading--line-height: 32px;
+  --font-weight-body: 400;
+  --font-weight-emphasis: 500;
+  --radius-card: 16px;
 }

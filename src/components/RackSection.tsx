@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { AlertTriangle } from '../icons'
+import { AlertTriangle, ChevronRight } from '../icons'
 import { useDataStore, type Data } from '../dataStore'
 import { pointInRing, type Pt } from '../geo'
 import {
@@ -27,7 +27,7 @@ const RackElevation = lazy(() => import('./RackElevation'))
 
 export function LazyRackElevation(props: RackElevationProps) {
   return (
-    <Suspense fallback={<p className="text-caption leading-relaxed text-muted">Memuat elevasi rak…</p>}>
+    <Suspense fallback={<p className="text-caption leading-relaxed text-fg-muted">Memuat elevasi rak…</p>}>
       <RackElevation {...props} />
     </Suspense>
   )
@@ -99,20 +99,21 @@ export function DeviceRackEditor({
   const datalistId = `racks-${p.building}`
 
   return (
-    <details className="mt-2 text-caption" open={Boolean(rName)}>
-      <summary className="summary-arrow flex cursor-pointer list-none items-center gap-2 text-body font-title text-muted transition-colors duration-fast ease-out select-none hover:text-fg">
-        <span>Rak{rName ? ` · ${formatRackSummary(p)}` : ''}</span>
-        {hasErr && <AlertTriangle aria-hidden="true" className="ml-1 w-4 h-4 shrink-0 text-error" />}
+    <details className="group mt-2 text-caption" open={Boolean(rName)}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-body font-emphasis text-fg-muted transition-colors duration-fast ease-out select-none hover:text-fg">
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-fg-subtle transition-transform duration-fast ease-out group-open:rotate-90" />
+        <span>Rak{rName ? `, ${formatRackSummary(p)}` : ''}</span>
+        {hasErr && <AlertTriangle aria-hidden="true" className="ml-1 w-4 h-4 shrink-0 text-status-danger" />}
       </summary>
       <div className="pt-1">
-        <label className="text-caption mt-2 block text-muted mb-2 last:mb-0">
+        <label className="text-caption mt-2 block text-fg-muted mb-2 last:mb-0">
           Nama rak
           <input
             // native: isian editor per ketikan (kit.field)
             name="rack"
             list={datalistId}
             maxLength={MAX_RACK_NAME}
-            className="min-w-0 w-full rounded-pill border border-border-strong bg-bg text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:border-border disabled:bg-surface disabled:text-subtle disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-error aria-invalid:bg-surface-error/30 placeholder:text-subtle motion-reduce:transition-none aria-invalid:focus-visible:outline-error coarse:min-h-11 text-body h-ctl px-3 mt-1"
+            className="min-w-0 w-full rounded-pill border border-line-strong bg-canvas text-fg transition-colors duration-fast ease-out enabled:hover:border-fg/70 focus-visible:border-interactive focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive disabled:border-line disabled:bg-surface disabled:text-fg-muted disabled:cursor-not-allowed disabled:opacity-70 aria-invalid:border-status-danger aria-invalid:bg-status-danger-surface/30 placeholder:text-fg-muted motion-reduce:transition-none aria-invalid:focus-visible:outline-status-danger coarse:min-h-11 text-body h-ctl px-3 mt-1"
             value={p.rack ?? ''}
             placeholder="mis. MDF-A"
             onChange={(e) => {
@@ -149,7 +150,7 @@ export function DeviceRackEditor({
         </div>
 
         <div className="mb-2 last:mb-0">
-          <div className="text-caption mt-2 block text-muted">Sisi rak</div>
+          <div className="text-caption mt-2 block text-fg-muted">Sisi rak</div>
           <SegmentedControl
             label="Sisi pemasangan rak"
             value={rackFaceOf(p)}
@@ -163,7 +164,7 @@ export function DeviceRackEditor({
         </div>
 
         {rName && (
-          <div className="border-t border-border pt-2">
+          <div className="border-t border-line pt-2">
             <LazyRackElevation
               building={p.building}
               rack={rName}
@@ -208,10 +209,11 @@ export function RoomRackSection({
   const hasErr = roomRacks.some((r) => r.overlaps.length > 0 || r.overflows.length > 0)
 
   return (
-    <details className="mt-2 text-caption" open>
-      <summary className="summary-arrow flex cursor-pointer list-none items-center gap-2 text-body font-title text-muted transition-colors duration-fast ease-out select-none hover:text-fg">
-        <span>Rak{roomRacks.length > 0 ? ` · ${roomRacks.length} rak` : ''}</span>
-        {hasErr && <AlertTriangle aria-hidden="true" className="ml-1 w-4 h-4 shrink-0 text-error" />}
+    <details className="group mt-2 text-caption" open>
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-body font-emphasis text-fg-muted transition-colors duration-fast ease-out select-none hover:text-fg">
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-fg-subtle transition-transform duration-fast ease-out group-open:rotate-90" />
+        <span>Rak{roomRacks.length > 0 ? `, ${roomRacks.length} rak` : ''}</span>
+        {hasErr && <AlertTriangle aria-hidden="true" className="ml-1 w-4 h-4 shrink-0 text-status-danger" />}
       </summary>
       <div className="pt-1">
         {roomRacks.length === 0 ? (

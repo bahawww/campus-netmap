@@ -28,5 +28,5 @@ export const floorName = (b: Building | undefined, level: number) => b?.floors.f
 // "Gedung · Lantai". onlyMulti: awalan gedung hanya bila ada lebih dari satu gedung.
 export const floorLabel = (bs: Building[], p: { building: string; level: number }, onlyMulti = false) => {
   const b = bs.find((x) => x.id === p.building)
-  return `${!onlyMulti || bs.length > 1 ? `${b?.name} · ` : ''}${floorName(b, p.level)}`
+  return `${!onlyMulti || bs.length > 1 ? `${b?.name}, ` : ''}${floorName(b, p.level)}`
 }

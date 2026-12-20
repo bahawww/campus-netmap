@@ -22,7 +22,7 @@ export const ROLE_STEP: Record<Role, string> = {
 // Kolom "Bagian" matriks izin: kelompok tiap izin menurut area aplikasi. Izin tanpa kelompok terdaftar jatuh ke "Lainnya".
 const GROUP: Record<string, string> = {
   'Lihat peta, dashboard, dan laporan': 'Pantau',
-  'Konfirmasi alarm dan atur pemeliharaan': 'Alarm',
+  'Konfirmasi alarm': 'Alarm',
   'Edit peta dan simpan versi': 'Peta',
   'Pulihkan versi peta': 'Peta',
   'Kelola akun pengguna': 'Akses',

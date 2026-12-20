@@ -19,7 +19,7 @@ export function StatusText({ tone, label }: { tone: Tone; label: string }) {
   return (
     <span className="inline-flex min-w-0 shrink-0 items-center gap-2">
       <StatusDot variant={DOT[tone]} label={label} />
-      <span aria-hidden="true" className="text-caption text-muted">{label}</span>
+      <span aria-hidden="true" className="text-caption text-fg-muted">{label}</span>
     </span>
   )
 }
@@ -62,9 +62,9 @@ export function Panel({
         <div className="flex flex-col grow gap-3">
           <div className="flex flex-col gap-2 @md:flex-row @md:items-start @md:justify-between @md:gap-3">
             <div className="flex min-w-0 flex-col">
-              <h2 id={titleId} className="text-title font-title text-fg">{title}</h2>
+              <h2 id={titleId} className="text-body font-emphasis text-fg">{title}</h2>
               {subtitle && (
-                <p className="line-clamp-2 text-caption text-muted" title={typeof subtitle === 'string' ? subtitle : undefined}>{subtitle}</p>
+                <p className="line-clamp-2 text-caption text-fg-muted" title={typeof subtitle === 'string' ? subtitle : undefined}>{subtitle}</p>
               )}
             </div>
             {meta && <div className="flex shrink-0 flex-wrap items-center gap-2">{meta}</div>}

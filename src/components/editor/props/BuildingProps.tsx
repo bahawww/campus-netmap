@@ -48,7 +48,7 @@ function Facade({ ctx }: { ctx: EditorCtx }) {
         options={[{ value: 'auto', label: 'Otomatis (gedung ≥ 3 lantai)' }, { value: 'glass', label: 'Selalu kaca' }, { value: 'none', label: 'Tanpa fasad kaca' }]} />
       <Selector label="Kolom struktur 3D" size="sm" value={building.columns ?? 'auto'} onChange={(v) => updateBuilding(building.id, { columns: v === 'auto' ? undefined : (v as ColumnMode) })}
         options={[{ value: 'auto', label: 'Otomatis (sudut & bentang)' }, { value: 'corners', label: 'Sudut utama saja' }, { value: 'none', label: 'Tanpa kolom' }]} />
-      <p className="text-caption leading-relaxed text-muted">Ruangan dengan material tembok Kaca tetap dirender berkaca di 3D meski fasad gedung dimatikan.</p>
+      <p className="text-caption leading-relaxed text-fg-muted">Ruangan dengan material tembok Kaca tetap dirender berkaca di 3D meski fasad gedung dimatikan.</p>
     </div>
   )
 }
@@ -59,7 +59,7 @@ function MergeDelete({ ctx }: { ctx: EditorCtx }) {
   return (
     <div className="flex flex-col gap-2 py-1 pl-2">
       {data.buildings.length > 1 ? <>
-        <p className="text-caption leading-relaxed text-muted">Centang gedung lain untuk digabung ke &ldquo;{building.name}&rdquo;. Denah harus bersentuhan; lantai selevel disatukan.</p>
+        <p className="text-caption leading-relaxed text-fg-muted">Centang gedung lain untuk digabung ke &ldquo;{building.name}&rdquo;. Denah harus bersentuhan; lantai selevel disatukan.</p>
         {data.buildings.filter((b) => b.id !== building.id).map((b) => (
           <SwitchRow key={b.id} label={b.name} value={mergeBl.includes(b.id)} onChange={(v) => setMergeBl(v ? [...mergeBl, b.id] : mergeBl.filter((x) => x !== b.id))} />
         ))}
@@ -79,8 +79,8 @@ function MergeDelete({ ctx }: { ctx: EditorCtx }) {
             if (ok) setMergeBl([])
           }}
         />
-        {mergeMsg && <p className="text-caption font-title text-error">{mergeMsg}</p>}
-      </> : <p className="text-caption leading-relaxed text-muted">Gabung butuh minimal 2 gedung.</p>}
+        {mergeMsg && <p className="text-caption font-emphasis text-status-danger">{mergeMsg}</p>}
+      </> : <p className="text-caption leading-relaxed text-fg-muted">Gabung butuh minimal 2 gedung.</p>}
       <DangerRow label={`Hapus gedung “${building.name}”`} disabled={data.buildings.length < 2} question={`Hapus gedung "${building.name}"?`} body="Beserta semua lantai, ruangan, dan perangkatnya." confirmText="Hapus" onConfirm={() => {
           const next = data.buildings.find((b) => b.id !== building.id)!
           removeBuilding(building.id)
@@ -108,7 +108,7 @@ export function BuildingModeProps({ ctx }: { ctx: EditorCtx }) {
       ) : (
         <>
           <PropSection title="Denah gedung">
-            <p className="text-caption leading-relaxed text-muted">Ruangan dan perangkat tidak bisa keluar dari denah ini.</p>
+            <p className="text-caption leading-relaxed text-fg-muted">Ruangan dan perangkat tidak bisa keluar dari denah ini.</p>
             <PropRow label="Gedung baru">
               <ChipButton icon={Plus} label="Kotak" pressed={tool === 'brect' && !ed.holeMode} onClick={() => setTool('brect')} />
               <ChipButton icon={Plus} label="Poligon" pressed={tool === 'bpoly' && !ed.holeMode} onClick={() => setTool('bpoly')} />
@@ -117,7 +117,7 @@ export function BuildingModeProps({ ctx }: { ctx: EditorCtx }) {
               <ChipButton icon={SquareDashed} label="Kotak" pressed={tool === 'brect' && ed.holeMode} onClick={() => ed.startHole(false)} />
               <ChipButton icon={SquareDashed} label="Poligon" pressed={tool === 'bpoly' && ed.holeMode} onClick={() => ed.startHole(true)} />
             </PropRow>
-            {(tool === 'brect' || tool === 'bpoly') && <p className="text-caption leading-relaxed text-muted">
+            {(tool === 'brect' || tool === 'bpoly') && <p className="text-caption leading-relaxed text-fg-muted">
               {ed.holeMode ? 'Gambar halaman dalam (area terbuka di tengah gedung) di dalam denah gedung ini. Tidak boleh menimpa ruangan atau perangkat. ' : ''}
               {tool === 'brect' ? 'Klik dua sudut.' : 'Klik tiap sudut. Enter atau klik dua kali = selesai.'}
             </p>}
@@ -129,7 +129,7 @@ export function BuildingModeProps({ ctx }: { ctx: EditorCtx }) {
             )}
             {(building.holes ?? []).map((h, i) => {
               const z = sizeM(h as Pt[])
-              return <ActionRow key={i} icon={X} label={`Hapus halaman dalam ${i + 1} · ${num(z.w, 1)} × ${unit(z.h, 'm', 1)}`} onClick={() => removeHole(building.id, i)} />
+              return <ActionRow key={i} icon={X} label={`Hapus halaman dalam ${i + 1}, ${num(z.w, 1)} × ${unit(z.h, 'm', 1)}`} onClick={() => removeHole(building.id, i)} />
             })}
           </PropSection>
           <PropSection title="Putar & balik">

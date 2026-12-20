@@ -146,5 +146,5 @@ export function formatDiffBreakdown(diff: DataDiff): string {
     const n = kindTotal(diff[k])
     if (n > 0) parts.push(`${n} ${label}`)
   }
-  return parts.join(' · ')
+  return parts.join(', ')
 }

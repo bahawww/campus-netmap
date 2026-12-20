@@ -34,7 +34,7 @@ export function SegmentedControl({ label, size, value, onChange, layout = 'hug',
         onValueChange={(v) => { if (v) onChange(v) }}
         disabled={isDisabled}
         data-size={size}
-        className={cn('items-center rounded-pill bg-background-muted p-1', HEIGHT[size], layout === 'fill' ? 'flex w-full' : 'inline-flex', isDisabled && 'opacity-40', className)}
+        className={cn('items-center rounded-pill bg-surface-subtle p-1', HEIGHT[size], layout === 'fill' ? 'flex w-full' : 'inline-flex', isDisabled && 'opacity-40', className)}
       >
         {children}
       </TG.Root>
@@ -59,8 +59,8 @@ export function SegmentedControlItem({ value, label, icon, count, isLabelHidden,
       disabled={isDisabled}
       aria-label={aria['aria-label'] ?? (isLabelHidden ? label : undefined)}
       className={cn(
-        'group inline-flex min-w-0 cursor-pointer items-center justify-center gap-2 rounded-pill font-ctl whitespace-nowrap text-muted select-none',
-        'ctl-motion hover:not-disabled:text-fg aria-checked:bg-ink aria-checked:text-on-ink hover:not-disabled:aria-checked:text-on-ink disabled:cursor-not-allowed',
+        'group inline-flex min-w-0 cursor-pointer items-center justify-center gap-2 rounded-pill font-emphasis whitespace-nowrap text-fg-muted select-none',
+        'ctl-motion hover:not-disabled:bg-surface-hover hover:not-disabled:text-fg active:not-disabled:bg-surface-active aria-checked:bg-action aria-checked:text-on-action hover:not-disabled:aria-checked:bg-action-hover hover:not-disabled:aria-checked:text-on-action active:not-disabled:aria-checked:bg-action/85 disabled:cursor-not-allowed',
         ITEM[size],
         fill && 'grow',
         // Grup nonaktif sudah pudar 40% di wadah; segmen nonaktif sendiri pudar 40%.
@@ -69,8 +69,8 @@ export function SegmentedControlItem({ value, label, icon, count, isLabelHidden,
       )}
     >
       {icon && <span className="inline-flex size-4 shrink-0 items-center justify-center">{icon}</span>}
-      {!isLabelHidden && <span className="truncate">{label}</span>}
-      {count !== undefined && !isLabelHidden && <span className="shrink-0 font-body text-text-tertiary tabular-nums slashed-zero group-aria-checked:text-on-ink/60">{count}</span>}
+      {!isLabelHidden && <span className="truncate py-1">{label}</span>}
+      {count !== undefined && !isLabelHidden && <span className="shrink-0 font-body text-fg-subtle tabular-nums slashed-zero group-aria-checked:text-on-action/60">{count}</span>}
     </TG.Item>
   )
 }

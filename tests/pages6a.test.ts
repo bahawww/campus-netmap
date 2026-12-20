@@ -52,7 +52,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
     // Ringkasan redesign 18 Des: banner gangguan, pita KPI, peta mini + kartu "Perlu tindakan" (DashCard = Card src/ui berkepala)
     expect(src).toContain('<DashCard')
     expect(src).toContain('<KpiTiles')
-    expect(src).toContain('Perlu tindakan')
+    expect(src).toContain('Perlu perhatian')
     expect(src).not.toContain('variant="hero"')
     expect(src).not.toContain('<StatStrip')
     // L2: error per kartu lewat DataState (F4), tidak ada lagi ErrorState di level halaman

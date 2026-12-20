@@ -62,7 +62,7 @@ function ToolOptions({ lockAction, bmode, mobile = false }: { lockAction?: Edito
   } else if (ed.tool === 'link') {
     body = <OptionSegment label="Jenis kabel baru" size="sm" mobile={mobile} value={ed.linkKind} onChange={(v) => ed.setLinkKind(v as LinkKind)} options={LINKS.map((l) => ({ value: l.id, label: l.label }))} />
   }
-  const lock = !bmode && lockAction && ed.tool !== 'select' && ed.tool !== 'ruler' && ed.tool !== 'pin'
+  const lock = !bmode && lockAction && ed.tool !== 'select' && ed.tool !== 'ruler'
   if (!body && !lock) return null
   return (
     // nm-tool-options(-m): selektor anak (shrink-0, snap-start, min-h-11 di ponsel) ada di CSS biasa karena anaknya komponen lain
@@ -72,8 +72,8 @@ function ToolOptions({ lockAction, bmode, mobile = false }: { lockAction?: Edito
       // baris sendiri di atas strip alat, bergulir horizontal; kontrol ≥44 px (input/tombol di dalamnya)
       // opsi tidak dipadatkan sampai labelnya terpotong; baris bergulir di ponsel
       className={cn(mobile ? 'nm-tool-options nm-tool-options-m' : 'nm-tool-options',
-        mobile ? 'flex w-full short:w-auto min-w-0 snap-x snap-proximity items-center gap-2 overflow-x-auto px-2 py-2 no-scrollbar short:max-w-11/20 border-border border-b short:border-b-0 short:border-l'
-          : cn('flex min-w-0 items-center gap-2', wide ? 'basis-full pt-2 border-border border-t phone:overflow-x-auto' : 'nm-tb-opt'))}
+        mobile ? 'flex w-full short:w-auto min-w-0 snap-x snap-proximity items-center gap-2 overflow-x-auto px-2 py-2 no-scrollbar short:max-w-11/20 border-line border-b short:border-b-0 short:border-l'
+          : cn('flex min-w-0 items-center gap-2', wide ? 'basis-full pt-2 border-line border-t phone:overflow-x-auto' : 'nm-tb-opt'))}
     >
       {body}
       {lock && lockAction && <StatusToggle label={lockAction.label} on={ed.toolLock} onChange={() => lockAction.run()} title={`${lockAction.hint ?? lockAction.label} (${lockAction.shortcut})`} />}
@@ -97,7 +97,7 @@ export default function Toolbar({ side = 'top', mobile = false }: { side?: 'top'
   const shapeTool: Tool = SHAPE_TOOLS.includes(ed.tool) ? ed.tool : bmode ? 'brect' : 'rect'
   const shapeAct = byId(shapeTool)
   const dev = DEVICES().find(([t]) => t === ed.deviceType)
-  const placed = new Set(['select', 'rect', 'poly', 'brect', 'bpoly', 'door', 'stair', 'void', 'split', 'link', 'ruler', 'pin'])
+  const placed = new Set(['select', 'rect', 'poly', 'brect', 'bpoly', 'door', 'stair', 'void', 'split', 'link', 'ruler'])
   const extra = tools.filter((a) => !placed.has(a.id.slice('tool:'.length)))
   const btn = (id: string) => {
     const a = byId(id)
@@ -123,7 +123,7 @@ export default function Toolbar({ side = 'top', mobile = false }: { side?: 'top'
           {btn('link')}
         </ToolGroup>
       )}
-      <ToolGroup>{btn('ruler')}{btn('pin')}</ToolGroup>
+      <ToolGroup>{btn('ruler')}</ToolGroup>
     </Dock>
   )
   if (mobile) {
@@ -138,7 +138,11 @@ export default function Toolbar({ side = 'top', mobile = false }: { side?: 'top'
   }
   return (
     <div className="pointer-events-none flex w-full flex-col items-start @container">
-      <div className={cn('nm-map-float pointer-events-auto flex w-max phone:w-full max-w-full flex-wrap items-center gap-y-1 p-1 phone:overflow-x-auto', side === 'bottom' && 'nm-tb-bottom')}>
+      <div className={cn(
+        'pointer-events-auto flex min-h-10 w-max phone:w-full max-w-full flex-wrap items-center gap-y-1 border border-line bg-surface p-1 text-fg shadow-popover phone:overflow-x-auto',
+        ed.tool === 'stair' ? 'rounded-card' : 'rounded-pill',
+        side === 'bottom' && 'nm-tb-bottom',
+      )}>
         {dock}
         <ToolOptions lockAction={lockAction} bmode={bmode} />
       </div>

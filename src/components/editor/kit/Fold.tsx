@@ -23,7 +23,7 @@ export function Fold({ icon, label, children, defaultOpen = false, open, onOpenC
       <ActionRow icon={icon} label={label} expanded={isOpen} onClick={() => { setOwn(!isOpen); onOpenChange?.(!isOpen) }} />
       {isOpen && (
         <div className="flex flex-col gap-2 pt-1 pb-2 pl-2">
-          <Suspense fallback={<p className="flex h-8 items-center text-muted text-caption">Memuat…</p>}>{children}</Suspense>
+          <Suspense fallback={<p className="flex h-8 items-center text-fg-muted text-caption">Memuat…</p>}>{children}</Suspense>
         </div>
       )}
     </div>

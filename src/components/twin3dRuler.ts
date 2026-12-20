@@ -60,5 +60,5 @@ export function rulerLabelAnchor(a: RulerPt3d, b: RulerPt3d, building: string): 
 }
 
 export function formatRuler3d(m: RulerMeasure): string {
-  return `xy ${unit(m.dxy, 'm', 2)} · Δz ${unit(m.dz, 'm', 2)} · Total ${unit(m.total, 'm', 2)}`
+  return `xy ${unit(m.dxy, 'm', 2)}, Δz ${unit(m.dz, 'm', 2)}, Total ${unit(m.total, 'm', 2)}`
 }
