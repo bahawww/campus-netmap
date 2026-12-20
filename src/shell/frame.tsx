@@ -11,7 +11,7 @@ export const useSideNavCollapse = () => useContext(Collapse)
 
 const MAIN_ID = 'app-shell-main'
 
-export function AppShell({ topNav, sideNav, mobile, children, bannerExtra, mainClassName, onScrolledChange }: { topNav: ReactNode; sideNav: ReactNode; mobile: boolean; children: ReactNode; bannerExtra?: ReactNode; mainClassName?: string; onScrolledChange?: (scrolled: boolean) => void }) {
+export function AppShell({ topNav, sideNav, mobile, children, bannerExtra, mainClassName, mainScroll = true, onScrolledChange }: { topNav: ReactNode; sideNav: ReactNode; mobile: boolean; children: ReactNode; bannerExtra?: ReactNode; mainClassName?: string; mainScroll?: boolean; onScrolledChange?: (scrolled: boolean) => void }) {
   const mainRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = mainRef.current
@@ -51,7 +51,7 @@ export function AppShell({ topNav, sideNav, mobile, children, bannerExtra, mainC
         {!mobile && sideNav}
         <div className="flex min-w-0 flex-1 basis-0 flex-col">
           <div role="banner" className="shrink-0 bg-canvas">{topNav}{bannerExtra}</div>
-          <div ref={mainRef} role="main" id={MAIN_ID} tabIndex={mobile ? 0 : -1} className={cn('isolate min-h-0 min-w-0 flex-1 basis-0 overflow-auto scroll-stable bg-canvas', mainClassName)}>{children}</div>
+          <div ref={mainRef} role="main" id={MAIN_ID} tabIndex={mobile ? 0 : -1} className={cn('isolate min-h-0 min-w-0 flex-1 basis-0 bg-canvas', mainScroll ? 'overflow-auto scroll-stable' : 'overflow-hidden', mainClassName)}>{children}</div>
         </div>
       </div>
     </div>

@@ -768,6 +768,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             bannerExtra={phone ? <div ref={setCriticalSlot} data-critical-slot className="empty:hidden" /> : undefined}
             // Desktop: toast melayang kanan bawah; area gulir (main dan panel terbelah bertanda nm-toast-pad) mendapat ruang di
             // ujung setinggi toast + 48, jadi isi terbawah (Pusat ekspor, Nonaktifkan akun, Kirim) bisa digulir keluar dari bawahnya
+            mainScroll={bleed !== true}
             mainClassName={bleed ? undefined : 'nm-toast-pad'}
             topNav={(
               <TopNav
