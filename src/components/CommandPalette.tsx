@@ -18,6 +18,7 @@ import {
   Server,
   Sun,
   TriangleAlert,
+  UserRound,
   Users,
   type Icon,
 } from '../icons'
@@ -197,7 +198,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
           status: openState ? { tone: 'error', text: 'Terbuka' } : { tone: 'warning', text: a.state === 'ack' ? 'Diakui' : 'Terdampak' },
           run: () => {
             close()
-            navigate('/alarm')
+            navigate(`/alarm/${a.id}`)
           },
         })
         alarmCount++
@@ -212,6 +213,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
         { href: '/pemantauan', label: 'Pemantauan', keywords: 'monitoring rtt ping librenms telemetri', icon: Gauge },
         { href: '/laporan', label: 'Laporan', keywords: 'sla uptime ekspor csv pdf excel', icon: FileText },
         { href: '/akses', label: 'Akses', keywords: 'admin pengguna audit peran', icon: Users, adminOnly: true },
+        { href: '/akun', label: 'Akun saya', keywords: 'akun profil saya password sandi', icon: UserRound },
       ]
       for (const p of pages) {
         if (p.adminOnly && role !== 'admin') continue

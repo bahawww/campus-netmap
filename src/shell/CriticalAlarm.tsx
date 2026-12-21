@@ -27,15 +27,17 @@ const no = () => false
 
 export function CriticalAlarm() {
   const items = useNotifications((st) => st.items)
+  const quietNow = useNotifications((st) => (st.channels as (typeof st.channels & { quietNow?: boolean }) | null)?.quietNow === true)
   const active = useAlarms((st) => st.active)
   const role = useMe((st) => st.role)
-  const editing = useEditRail((st) => st.on)
+  const editing = useEditRail((st) => st.on || st.phone)
   const notifPage = useNotifPage((st) => st.open)
   const phone = usePhone()
   const now = useNow()
   const [said, setSaid] = useState('')
-  // Toast yang ditutup (X atau habis 5 detik) tetap tertutup untuk alarm itu; alarm kritis teratas yang baru memunculkannya lagi
-  const [dismissed, setDismissed] = useState<number | null>(null)
+  // Toast yang ditutup (X atau habis 5 detik) tetap tertutup untuk alarm-alarm itu; hanya alarm kritis baru yang memunculkannya lagi
+  const [dismissed, setDismissed] = useState<Set<number>>(() => new Set())
+  const dismiss = (id: number) => setDismissed((prev) => (prev.has(id) ? prev : new Set(prev).add(id)))
   const [paused, setPaused] = useState(false)
   const seen = useRef<number | null>(null)
   // Portal hanya di klien: snapshot server false, jadi HTML hidrasi sama dengan server
@@ -44,7 +46,7 @@ export function CriticalAlarm() {
   const list = role ? items.filter((n) => n.critical && needsAction(n, active)) : []
   const top = list[0]
   const ip = useDataStore((s) => (top?.device ? s.data?.devices.features.find((f) => f.properties.id === top.device)?.properties.ip : undefined))
-  const shown = !!top && !editing && !notifPage && mounted && top.id !== dismissed
+  const shown = !!top && !editing && !notifPage && !quietNow && mounted && !dismissed.has(top.id)
   const floating = shown && !phone
   useEffect(() => { useCriticalFloat.setState({ on: floating }); return () => useCriticalFloat.setState({ on: false, h: 0 }) }, [floating])
   // Tinggi toast melayang: Shell memberi ruang gulir di bawah isi halaman dan peta menaikkan kontrol kamera setinggi ini
@@ -63,7 +65,7 @@ export function CriticalAlarm() {
   useEffect(() => {
     if (!shown || !top || paused) return
     const id = top.id
-    const t = setTimeout(() => setDismissed(id), CRITICAL_AUTO_HIDE_MS)
+    const t = setTimeout(() => dismiss(id), CRITICAL_AUTO_HIDE_MS)
     return () => clearTimeout(t)
   }, [shown, top?.id, paused])
 
@@ -135,14 +137,14 @@ export function CriticalAlarm() {
                   </div>
                   {!phone && n > 1 && <div className="mt-1 text-caption wrap-anywhere text-fg-subtle tabular-nums">Juga: {others}</div>}
                 </div>
-                <IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" className="size-4" />} className="-mt-1 -mr-2 shrink-0" onClick={() => setDismissed(top.id)} />
+                <IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" className="size-4" />} className="-mt-1 -mr-2 shrink-0" onClick={() => dismiss(top.id)} />
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {canAck() && top.alarm_id !== null && (
                 <Button size="sm" variant="primary" label="Akui" icon={<Check aria-hidden="true" className="size-4" />} onClick={() => { alarmAction(top.alarm_id!, 'ack'); markRead([top.id]) }} />
               )}
-              <Button size="sm" variant="secondary" label="Buka di peta" icon={<MapPin aria-hidden="true" className="size-4" />} onClick={() => { markRead([top.id]); setDismissed(top.id); openMap(top) }} />
+              <Button size="sm" variant="secondary" label="Buka di peta" icon={<MapPin aria-hidden="true" className="size-4" />} onClick={() => { markRead([top.id]); dismiss(top.id); openMap(top) }} />
               <Button size="sm" variant="ghost" label={phone ? 'Tunda 1 jam' : 'Tunda'} aria-label="Tunda 1 jam" tooltip={phone ? undefined : 'Tunda 1 jam'} className="ml-auto" onClick={() => snooze(top.id)} />
             </div>
           </div>
