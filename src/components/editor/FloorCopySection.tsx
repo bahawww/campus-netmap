@@ -10,7 +10,7 @@ export function FloorCopySection({ ctx }: { ctx: EditorCtx }) {
   const { building, floors, level, sel, devs, selectedIds } = ctx
   const [want, setWant] = useState<number[]>([])
   const [msg, setMsg] = useState('')
-  const scopeKey = `${building.id}|${level}|${selectedIds.join(',')}`
+  const scopeKey = `${building?.id ?? ''}|${level}|${selectedIds.join(',')}`
   const [seenScope, setSeenScope] = useState(scopeKey)
   if (scopeKey !== seenScope) {
     setSeenScope(scopeKey)

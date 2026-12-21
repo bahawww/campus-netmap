@@ -47,15 +47,15 @@ describe('kontrak Fase 7: layar peta & editor', () => {
     expect(panel).not.toContain('ed.notice')
   })
 
-  it('beforeunload pada editor/ctx.ts memeriksa perubahan tertunda (hasUnsynced), bukan canUndo', () => {
-    const ctx = read('src/components/editor/ctx.ts')
-    expect(ctx).toContain('hasUnsynced')
-    expect(ctx).toContain("ydoc.on('update'")
-    expect(ctx).toContain("window.addEventListener('beforeunload', warn)")
-    const warnBlock = ctx.slice(ctx.indexOf('const warn ='), ctx.indexOf("window.addEventListener('beforeunload'"))
-    expect(warnBlock).toContain('hasUnsynced')
-    expect(warnBlock).not.toContain('canUndo')
-    expect(warnBlock).not.toContain('past')
+  it('beforeunload pada offlineEdits.ts memeriksa perubahan tertunda (useOffline.count > 0), bukan canUndo', () => {
+    const off = read('src/offlineEdits.ts')
+    expect(off).toContain('s.count > 0')
+    expect(off).toContain("window.addEventListener('beforeunload', warnUnload)")
+    expect(off).not.toContain('canUndo')
+    expect(off).not.toContain('past')
+    const col = read('src/collab.ts')
+    expect(col).toContain('noteOfflineEdit')
+    expect(col).toContain('tr.origin !== undoManager')
   })
 
   it('DigitalTwin menyatukan SimPanel, ReplayBar, dan Menonton ke satu dock bawah dan menyediakan menu aksi mobile', () => {

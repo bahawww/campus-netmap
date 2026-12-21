@@ -71,6 +71,7 @@ export const provider = new WebsocketProvider(`${location.protocol === 'https:' 
 export const useSync = create<{ status: 'connecting' | 'online' | 'offline'; synced: boolean }>(() => ({ status: 'connecting', synced: false }))
 provider.on('status', (e: { status: string }) => useSync.setState({ status: e.status === 'connected' ? 'online' : e.status === 'connecting' ? 'connecting' : 'offline' }))
 provider.on('sync', (synced: boolean) => { useSync.setState({ synced }); if (synced) resetOffline() })
+useSync.subscribe((s, prev) => { if (s.synced && s.status === 'online' && !(prev.synced && prev.status === 'online')) resetOffline() })
 // Edit lokal yang terjadi saat belum tersinkron: dihitung untuk ConnectionStatus dan garis putus di peta (origin undoManager = undo lokal)
 const trackedMaps = [...Object.values(maps), vlansMap, siteMap]
 ydoc.on('afterTransaction', (tr: Y.Transaction) => {
