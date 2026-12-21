@@ -1,11 +1,120 @@
 import type Graph from 'graphology'
-import { dijkstra, edgePathFromNodePath } from 'graphology-shortest-path'
+import { dijkstra } from 'graphology-shortest-path'
 import { create } from 'zustand'
-import { buildGraph as baseGraph, impactOf, type Impact } from '../server/graph.ts'
+import { buildGraph as baseGraph, type GDevices, type Impact } from '../server/graph.ts'
 import { linkMeta } from './links'
 import type { Devices, Link } from './types'
 
-export { impactOf, type Impact }
+export type { Impact }
+
+const TIER_RANK: Record<string, number> = { router: 0, switch: 1, server: 2, ap: 3 }
+const tierOf = (t?: string) => (t !== undefined && t in TIER_RANK ? TIER_RANK[t] : 4)
+
+type ImpactDev = { properties: { id: string; type?: string; building?: string; name?: string; poweredBy?: string } }
+
+// Dampak jika perangkat mati (dead) dan/atau kabel putus (deadLinks).
+// - Setiap komponen terhubung memilih akar lokal: router gateway tertinggi bila ada (selaras dengan buildTree),
+//   atau perangkat tier tertinggi / derajat terbanyak bila komponen tanpa router (mis. SW-5 ke AP-11).
+// - Ketergantungan daya UPS opsional (`poweredBy`) diproses defensif secara transitif.
+export function impactOf(g: Graph, devices: GDevices<ImpactDev>, dead: string[], deadLinks: string[] = []): Impact {
+  const byId = new Map<string, ImpactDev['properties']>()
+  for (const f of devices.features) byId.set(f.properties.id, f.properties)
+
+  const seenComp = new Set<string>()
+  const roots: string[] = []
+  for (const start of g.nodes()) {
+    if (seenComp.has(start)) continue
+    const comp: string[] = []
+    const q = [start]
+    seenComp.add(start)
+    while (q.length) {
+      const u = q.pop()!
+      comp.push(u)
+      g.forEachNeighbor(u, (v) => {
+        if (!seenComp.has(v)) {
+          seenComp.add(v)
+          q.push(v)
+        }
+      })
+    }
+    const routers = comp.filter((id) => byId.get(id)?.type === 'router')
+    if (routers.length === 1) {
+      roots.push(routers[0])
+    } else if (routers.length > 1) {
+      const score = (id: string): [number, number, number] => {
+        const self = byId.get(id)
+        const rBuildings = new Set<string>()
+        let rNeighbors = 0
+        g.forEachNeighbor(id, (nb) => {
+          const p = byId.get(nb)
+          if (p?.type === 'router') {
+            rNeighbors++
+            if (p.building && self?.building && p.building !== self.building) rBuildings.add(p.building)
+          }
+        })
+        return [rBuildings.size, rNeighbors, g.degree(id)]
+      }
+      routers.sort((a, b) => {
+        const sa = score(a)
+        const sb = score(b)
+        return sb[0] - sa[0] || sb[1] - sa[1] || sb[2] - sa[2] || a.localeCompare(b)
+      })
+      roots.push(routers[0])
+    } else if (comp.length > 1) {
+      comp.sort((a, b) => {
+        const ta = tierOf(byId.get(a)?.type)
+        const tb = tierOf(byId.get(b)?.type)
+        return ta - tb || g.degree(b) - g.degree(a) || a.localeCompare(b)
+      })
+      roots.push(comp[0])
+    }
+  }
+
+  const powerDeps = new Map<string, string[]>()
+  for (const f of devices.features) {
+    const p = f.properties as { id: string; poweredBy?: unknown }
+    if (typeof p.poweredBy === 'string' && p.poweredBy && p.poweredBy !== p.id && g.hasNode(p.poweredBy) && g.hasNode(p.id)) {
+      const list = powerDeps.get(p.poweredBy)
+      if (list) list.push(p.id)
+      else powerDeps.set(p.poweredBy, [p.id])
+    }
+  }
+  const expandPowerLoss = (initial: Set<string>) => {
+    const off = new Set(initial)
+    const stack = [...initial]
+    while (stack.length) {
+      const u = stack.pop()!
+      for (const dep of powerDeps.get(u) ?? []) {
+        if (!off.has(dep)) {
+          off.add(dep)
+          stack.push(dep)
+        }
+      }
+    }
+    return off
+  }
+
+  const cut = new Set(deadLinks)
+  const reach = (skip: Set<string>, cutLinks: Set<string>) => {
+    const seen = new Set<string>()
+    const stack = roots.filter((r) => !skip.has(r) && g.hasNode(r))
+    stack.forEach((r) => seen.add(r))
+    while (stack.length) g.forEachEdge(stack.pop()!, (k, _a, s, t) => {
+      if (cutLinks.has(k)) return
+      for (const n of [s, t]) if (!skip.has(n) && !seen.has(n)) { seen.add(n); stack.push(n) }
+    })
+    return seen
+  }
+
+  const before = reach(new Set(), new Set())
+  const skip = new Set(dead)
+  const off = expandPowerLoss(skip)
+  const after = reach(off, cut)
+  const affected = [...before].filter((id) => !after.has(id) && !skip.has(id) && byId.has(id))
+  const lostLinks: string[] = []
+  g.forEachEdge((k, _a, s, t) => { if (cut.has(k) || off.has(s) || off.has(t)) lostLinks.push(k) })
+  return { affected, lostLinks, roots: roots.length }
+}
 
 export interface ImpactWaves {
   deviceHop: Map<string, number>
@@ -102,13 +211,31 @@ export function impactWaves(
 export const buildGraph = (devices: Devices, links: Link[]) => baseGraph(devices, links, (l, a, b) => Math.max(linkMeta(l, a, b).meters, 0.1))
 
 export interface PathResult { nodes: string[]; links: string[]; meters: number }
-// Jalur terpendek (meter) antara dua perangkat; null = tidak terhubung
+// Jalur terpendek (meter) antara dua perangkat; null = tidak terhubung.
+// Pada MultiUndirectedGraph, pilih kabel berbobot terkecil di antara tiap pasangan simpul berurutan.
 export function shortestPath(g: Graph, a: string, b: string): PathResult | null {
   if (a === b || !g.hasNode(a) || !g.hasNode(b)) return null
   const nodes = dijkstra.bidirectional(g, a, b, 'weight')
   if (!nodes) return null
-  const links = edgePathFromNodePath(g, nodes)
-  return { nodes, links, meters: links.reduce((s, k) => s + (g.getEdgeAttribute(k, 'weight') as number), 0) }
+  const links: string[] = []
+  let meters = 0
+  for (let i = 0; i < nodes.length - 1; i++) {
+    const u = nodes[i]
+    const v = nodes[i + 1]
+    let bestKey = ''
+    let bestW = Infinity
+    g.forEachEdge(u, v, (k, attrs) => {
+      const w = typeof attrs.weight === 'number' && Number.isFinite(attrs.weight) ? attrs.weight : 1
+      if (w < bestW || (w === bestW && (bestKey === '' || k < bestKey))) {
+        bestW = w
+        bestKey = k
+      }
+    })
+    if (!bestKey) return null
+    links.push(bestKey)
+    meters += bestW
+  }
+  return { nodes, links, meters }
 }
 
 // Titik tunggal (SPOF): articulation point (perangkat) dan bridge (kabel), Tarjan iteratif.

@@ -25,9 +25,11 @@ export function classifyTopology(nodes: TNode[], edges: TEdge[]): Classification
   const es = (a: string, b: string) => pairEdges.get(pairKey(a, b)) ?? []
   const patterns: Pattern[] = []
 
+  const pid = (kind: PatternKind, members: string[]) => `${kind}:${[...members].sort().join(',')}`
+
   // ---- ring & mesh
   const rings = findRings([...nodes].sort((x, y) => x.id.localeCompare(y.id)), valid)
-  for (const r of rings) patterns.push({ id: r.id, kind: 'ring', members: r.members, edges: r.edges })
+  for (const r of rings) patterns.push({ id: pid('ring', r.members), kind: 'ring', members: r.members, edges: r.edges })
   const cyclic = new Set<string>()
   for (const blk of blocks) {
     const vs = [...new Set(blk.flat())].sort()
@@ -36,18 +38,19 @@ export function classifyTopology(nodes: TNode[], edges: TEdge[]): Classification
     const set = new Set(vs)
     if (blk.length === vs.length) {
       // siklus sederhana = ring. findRings memisah router/non-router, jadi siklus yang memuat router belum tercatat: laporkan di sini
-      if (!rings.some((r) => r.members.every((m) => set.has(m)))) patterns.push({ id: 'ring:' + vs[0], kind: 'ring', members: vs, edges: blk.flatMap(([a, b]) => es(a, b)) })
+      if (!rings.some((r) => r.members.every((m) => set.has(m)))) patterns.push({ id: pid('ring', vs), kind: 'ring', members: vs, edges: blk.flatMap(([a, b]) => es(a, b)) })
       continue
     }
     if (vs.length < 4) continue
-    if (rings.some((r) => r.members.every((m) => set.has(m)))) continue // ring dengan uplink ganda: tetap disebut ring
-    patterns.push({ id: 'mesh:' + vs[0], kind: 'mesh', members: vs, edges: blk.flatMap(([a, b]) => es(a, b)), full: blk.length === (vs.length * (vs.length - 1)) / 2 })
+    const full = blk.length === (vs.length * (vs.length - 1)) / 2
+    if (!full && rings.some((r) => r.members.every((m) => set.has(m)) && vs.every((m) => r.members.includes(m) || (tier.get(m) ?? 2) === 0))) continue // ring dengan uplink ganda: tetap disebut ring
+    patterns.push({ id: pid('mesh', vs), kind: 'mesh', members: vs, edges: blk.flatMap(([a, b]) => es(a, b)), full })
   }
 
   // ---- star: hub dengan ≥ 3 ujung
   for (const h of ids) {
     const leaves = adj.get(h)!.filter((v) => deg(v) === 1)
-    if (leaves.length >= 3) patterns.push({ id: 'star:' + h, kind: 'star', hub: h, members: [h, ...leaves], edges: leaves.flatMap((v) => es(h, v)) })
+    if (leaves.length >= 3) patterns.push({ id: pid('star', [h, ...leaves]), kind: 'star', hub: h, members: [h, ...leaves], edges: leaves.flatMap((v) => es(h, v)) })
   }
 
   // ---- bus: rantai perangkat jaringan (tier < 2 = router/switch/server; AP = ujung). Simpul tengah: 2 tetangga jaringan, bukan bagian siklus.
@@ -71,7 +74,7 @@ export function classifyTopology(nodes: TNode[], edges: TEdge[]): Classification
     grow(false); grow(true)
     if (run.length < 4) continue
     const chain = run[0] <= run[run.length - 1] ? run : [...run].reverse()
-    patterns.push({ id: 'bus:' + chain[0], kind: 'bus', members: chain, edges: chain.slice(1).flatMap((v, i) => es(chain[i], v)) })
+    patterns.push({ id: pid('bus', chain), kind: 'bus', members: chain, edges: chain.slice(1).flatMap((v, i) => es(chain[i], v)) })
   }
 
   // ---- komponen: tree, p2p, terisolasi
@@ -85,9 +88,9 @@ export function classifyTopology(nodes: TNode[], edges: TEdge[]): Classification
     comp.sort()
     if (comp.length === 1) { isolated.push(comp[0]); continue }
     const pairs = new Set(comp.flatMap((u) => adj.get(u)!.map((v) => pairKey(u, v)))).size
-    if (comp.length === 2) { patterns.push({ id: 'p2p:' + comp[0], kind: 'p2p', members: comp, edges: es(comp[0], comp[1]) }); continue }
+    if (comp.length === 2) { patterns.push({ id: pid('p2p', comp), kind: 'p2p', members: comp, edges: es(comp[0], comp[1]) }); continue }
     if (pairs === comp.length - 1 && comp.filter((u) => deg(u) >= 3).length >= 2) {
-      patterns.push({ id: 'tree:' + comp[0], kind: 'tree', members: comp, edges: [...new Set(comp.flatMap((u) => adj.get(u)!.flatMap((v) => es(u, v))))].sort() })
+      patterns.push({ id: pid('tree', comp), kind: 'tree', members: comp, edges: [...new Set(comp.flatMap((u) => adj.get(u)!.flatMap((v) => es(u, v))))].sort() })
     }
   }
 
