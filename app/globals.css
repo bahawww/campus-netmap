@@ -191,14 +191,14 @@
     --motion-dur-swap: 160ms;
     --motion-dur-glide: 280ms;
     --motion-dur-base: 200ms;
-    --motion-dur-spring: 360ms;
-    --motion-dur-spring-fast: 280ms;
-    --motion-dur-handoff: 300ms;
-    --motion-dur-expand: 320ms;
+    --motion-dur-spring: 440ms;
+    --motion-dur-spring-fast: 380ms;
+    --motion-dur-handoff: 420ms;
+    --motion-dur-expand: 420ms;
     --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-    --ease-spring: linear(0, 0.008 1.2%, 0.031 2.5%, 0.118 5.2%, 0.483 13%, 0.728 19.2%, 0.889 25.1%, 0.976 30.8%, 1.014 36.8%, 1.022 43.2%, 1.015 51.5%, 1.005 63.1%, 1.001 76%, 1);
-    --ease-spring-crisp: linear(0, 0.011 1.4%, 0.044 2.9%, 0.163 6.1%, 0.562 15.1%, 0.799 22.4%, 0.935 30%, 0.992 38.4%, 1.006 47.6%, 1.004 59.5%, 1.001 74%, 1);
-    --ease-spring-soft: linear(0, 0.006 1.5%, 0.025 3.1%, 0.098 6.5%, 0.422 16.5%, 0.684 25.6%, 0.846 35.1%, 0.934 45.2%, 0.976 56.5%, 0.993 70%, 0.999 85%, 1);
+    --ease-spring: linear(0, 0.069 7.1%, 0.222 14.3%, 0.391 21.4%, 0.555 28.6%, 0.688 35.7%, 0.795 42.9%, 0.872 50%, 0.926 57.1%, 0.963 64.3%, 0.985 71.4%, 0.999 78.6%, 1.005 85.7%, 1.008 92.9%, 1);
+    --ease-spring-crisp: linear(0, 0.081 7.1%, 0.239 14.3%, 0.418 21.4%, 0.575 28.6%, 0.708 35.7%, 0.805 42.9%, 0.878 50%, 0.928 57.1%, 0.96 64.3%, 0.98 71.4%, 0.992 78.6%, 0.999 85.7%, 1.002 92.9%, 1);
+    --ease-spring-soft: linear(0, 0.08 7.1%, 0.237 14.3%, 0.405 21.4%, 0.549 28.6%, 0.671 35.7%, 0.765 42.9%, 0.835 50%, 0.886 57.1%, 0.922 64.3%, 0.947 71.4%, 0.964 78.6%, 0.976 85.7%, 0.984 92.9%, 1);
     --mag-x: 0px;
     --mag-y: 0px;
     --tilt-x: 0deg;
@@ -249,10 +249,10 @@
   }
 }
 
-/* Gerak kontrol: hover lapisan 5%, tekan skala 0,98 (tanpa geser tata letak); 160 ms kurva pegas lembut. */
+/* Gerak kontrol: hover lapisan 5%, tekan skala 0,98 (tanpa geser tata letak); 220 ms kurva pegas lembut. */
 @utility ctl-motion {
   transition-property: background-image, background-color, border-color, color, opacity, transform, scale;
-  transition-duration: 160ms;
+  transition-duration: 220ms;
   transition-timing-function: var(--ease-spring-soft);
   @media (prefers-reduced-motion: reduce) { transition: none; }
 }
@@ -472,6 +472,13 @@
 @property --fade-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --fade-t { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --fade-b { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --mag-x { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --mag-y { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --tilt-x { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@property --tilt-y { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@property --hold-progress { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --hold-scale { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --btn-progress { syntax: '<number>'; inherits: false; initial-value: 0; }
 @keyframes scroll-fade-x {
   0% { --fade-l: 0px; --fade-r: 24px; }
   8%, 92% { --fade-l: 24px; --fade-r: 24px; }
@@ -524,12 +531,10 @@
 @media screen {
   [data-glide-ready] [role=option][aria-selected=true] { background-color: transparent; }
   [data-seg-ready] > [role=radio][aria-checked=true] { background-color: transparent; }
-  [data-seg-ready]:has(> [role=radio][aria-checked=true]:hover:not(:disabled)) > [data-seg-pill] { background-color: var(--color-action-hover); }
-  [data-seg-ready]:has(> [role=radio][aria-checked=true]:active:not(:disabled)) > [data-seg-pill] { opacity: 0.85; }
   [data-nav-glide-ready] .nm-nav-ind { background-color: transparent; }
   [data-sub-ready] [aria-current=page] { background-color: transparent; }
   [data-floor-ready] [aria-pressed=true] { background-color: transparent; }
-  .peer:active:enabled + [data-switch-track] [data-switch-knob] { scale: 1.24 0.9; }
+  .peer:active:enabled + [data-switch-track] [data-switch-knob] { scale: 1.18 0.93; }
   @media (prefers-reduced-motion: reduce) {
     .peer:active:enabled + [data-switch-track] [data-switch-knob] { scale: none; }
   }
@@ -563,13 +568,13 @@
 
 @utility ui-switch-track {
   transition-property: background-color, box-shadow;
-  transition-duration: 240ms;
+  transition-duration: 340ms;
   transition-timing-function: var(--ease-spring-soft);
   @media (prefers-reduced-motion: reduce) { transition: none; }
 }
 @utility ui-switch-knob {
   transition-property: transform, scale, background-color;
-  transition-duration: var(--motion-dur-spring-fast), 180ms, 200ms;
+  transition-duration: 380ms, 240ms, 300ms;
   transition-timing-function: var(--ease-spring-crisp), var(--ease-spring-crisp), var(--ease-spring-soft);
   &[data-state='off'] { transform-origin: left center; }
   &[data-state='on'] { transform-origin: right center; }
@@ -608,7 +613,7 @@
 @utility ui-glide-pill {
   &[data-glide-anim] {
     transition-property: clip-path, background-color, opacity;
-    transition-duration: var(--motion-dur-spring-fast), 160ms, 140ms;
+    transition-duration: 400ms, 220ms, 180ms;
     transition-timing-function: var(--ease-spring-crisp), var(--motion-ease-out), var(--motion-ease-out);
   }
   @media (prefers-reduced-motion: reduce) {
@@ -618,7 +623,7 @@
 @utility ui-nav-pill {
   &[data-glide-anim] {
     transition-property: transform, width, opacity;
-    transition-duration: var(--motion-dur-spring-fast), var(--motion-dur-spring-fast), 160ms;
+    transition-duration: 400ms, 400ms, 200ms;
     transition-timing-function: var(--ease-spring-crisp), var(--ease-spring-crisp), var(--motion-ease-out);
   }
   @media (prefers-reduced-motion: reduce) {
@@ -630,11 +635,11 @@
   @media (prefers-reduced-motion: reduce) { animation: none; }
 }
 @utility ui-progress-in {
-  animation: ui-progress-in 240ms var(--ease-spring-crisp) backwards;
+  animation: ui-progress-in 300ms var(--ease-spring-crisp) backwards;
   @media (prefers-reduced-motion: reduce) { animation: none; }
 }
 @utility ui-spinner-arc {
-  animation: ui-spinner-arc 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: ui-spinner-arc 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   @media (prefers-reduced-motion: reduce) { animation: none; }
 }
 @utility ui-btn-progress {
@@ -648,7 +653,7 @@
     background-color: color-mix(in oklch, currentColor 45%, transparent);
     transform-origin: left center;
     opacity: 0;
-    transition: transform 220ms var(--ease-spring-soft), opacity 180ms var(--motion-ease-out);
+    transition: transform 280ms var(--ease-spring-soft), opacity 220ms var(--motion-ease-out);
   }
   &[data-progress]::after {
     opacity: 1;
@@ -657,7 +662,7 @@
   &[data-loading]:not([data-progress])::after {
     opacity: 1;
     width: 45%;
-    animation: ui-indeterminate 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    animation: ui-indeterminate 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
   @media (prefers-reduced-motion: reduce) {
     &::after { transition: none; }
@@ -665,13 +670,13 @@
   }
 }
 @utility ui-motion {
-  animation: ui-dialog-in 260ms var(--ease-spring) backwards;
-  &[data-state='closed'] { animation: ui-dialog-out 140ms var(--motion-ease-out) forwards; }
+  animation: ui-dialog-in 380ms var(--ease-spring) backwards;
+  &[data-state='closed'] { animation: ui-dialog-out 200ms var(--motion-ease-out) forwards; }
   @media (prefers-reduced-motion: reduce) { animation: none; &[data-state='closed'] { animation: none; } }
 }
 @utility ui-scrim-motion {
-  animation: fw-fade-in 200ms var(--motion-ease-out) backwards;
-  &[data-state='closed'] { animation: ui-out 140ms var(--motion-ease-out) forwards; }
+  animation: fw-fade-in 280ms var(--motion-ease-out) backwards;
+  &[data-state='closed'] { animation: ui-out 200ms var(--motion-ease-out) forwards; }
   @media (prefers-reduced-motion: reduce) { animation: none; &[data-state='closed'] { animation: none; } }
 }
 @utility ui-origin-motion {
@@ -681,8 +686,8 @@
   &[data-side='top'] { --menu-shift-x: 0px; --menu-shift-y: 6px; }
   &[data-side='left'] { --menu-shift-x: 6px; --menu-shift-y: 0px; }
   &[data-side='right'] { --menu-shift-x: -6px; --menu-shift-y: 0px; }
-  animation: ui-menu-in 260ms var(--ease-spring) backwards;
-  &[data-state='closed'] { animation: ui-menu-out 130ms var(--motion-ease-out) forwards; }
+  animation: ui-menu-in 360ms var(--ease-spring) backwards;
+  &[data-state='closed'] { animation: ui-menu-out 200ms var(--motion-ease-out) forwards; }
   @media (prefers-reduced-motion: reduce) { animation: none; &[data-state='closed'] { animation: none; } }
 }
 @utility ui-tooltip-motion {
@@ -692,13 +697,13 @@
   &[data-side='top'] { --menu-shift-x: 0px; --menu-shift-y: 4px; }
   &[data-side='left'] { --menu-shift-x: 4px; --menu-shift-y: 0px; }
   &[data-side='right'] { --menu-shift-x: -4px; --menu-shift-y: 0px; }
-  animation: ui-menu-in 190ms var(--ease-spring-crisp) backwards;
-  &[data-state='closed'] { animation: ui-menu-out 100ms var(--motion-ease-out) forwards; }
+  animation: ui-menu-in 260ms var(--ease-spring-crisp) backwards;
+  &[data-state='closed'] { animation: ui-menu-out 150ms var(--motion-ease-out) forwards; }
   @media (prefers-reduced-motion: reduce) { animation: none; &[data-state='closed'] { animation: none; } }
 }
 @utility ui-sheet-motion {
-  animation: ui-sheet-in 340ms var(--ease-spring-soft) backwards;
-  &[data-state='closed'] { animation: ui-sheet-out 220ms var(--motion-ease-out) forwards; }
+  animation: ui-sheet-in 460ms var(--ease-spring-soft) backwards;
+  &[data-state='closed'] { animation: ui-sheet-out 280ms var(--motion-ease-out) forwards; }
   @media (prefers-reduced-motion: reduce) { animation: none; &[data-state='closed'] { animation: none; } }
 }
 @utility ui-search-field {
@@ -715,12 +720,12 @@
 }
 @utility ui-search-dialog {
   transform-origin: top center;
-  animation: ui-search-dialog-in 320ms var(--ease-spring) backwards;
-  &[data-state='closed'] { animation: ui-search-dialog-out 150ms var(--motion-ease-out) forwards; }
+  animation: ui-search-dialog-in 400ms var(--ease-spring) backwards;
+  &[data-state='closed'] { animation: ui-search-dialog-out 200ms var(--motion-ease-out) forwards; }
   @media (prefers-reduced-motion: reduce) { animation: none; &[data-state='closed'] { animation: none; } }
 }
 @utility ui-pop-in {
-  animation: ui-pop-in 200ms var(--ease-spring-crisp) backwards;
+  animation: ui-pop-in 280ms var(--ease-spring-crisp) backwards;
   @media (prefers-reduced-motion: reduce) { animation: none; }
 }
 @utility ui-velocity-tilt {

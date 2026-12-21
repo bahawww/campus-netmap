@@ -274,7 +274,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
 function ReportCard({ id, title, subtitle, meta, aside, children, className }: { id: string; title: string; subtitle?: ReactNode; meta?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section id={id} aria-labelledby={`${id}-judul`} className={cn('@container flex min-w-0 flex-col', className)}>
-      <Card padding={0} tilt className="flex flex-col max-sm:rounded-none max-sm:bg-transparent max-sm:border-0">
+      <Card padding={0} className="flex flex-col max-sm:rounded-none max-sm:bg-transparent max-sm:border-0">
         <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 pt-2 pb-4 sm:px-6 sm:pt-6">
           <div className="flex min-w-0 grow basis-64 flex-col">
             <h2 id={`${id}-judul`} className="text-body font-emphasis text-fg">{title}</h2>

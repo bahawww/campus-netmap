@@ -31,7 +31,7 @@ export function FilterChip({ label, size, isSelected, onChange, count, icon, isD
   className?: string
 }) {
   const btnRef = useRef<HTMLButtonElement>(null)
-  useVelocityTilt(btnRef, { enabled: !isDisabled, maxDeg: 3.5 })
+  useVelocityTilt(btnRef, { enabled: !isDisabled, maxDeg: 2.5 })
   const radio = role === 'radio'
   const lead = isSelected ? <Check aria-hidden="true" className="size-4 shrink-0" /> : icon
   return (

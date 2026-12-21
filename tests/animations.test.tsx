@@ -10,7 +10,8 @@ import {
 import { ConfirmAction } from '../src/components/ConfirmAction'
 import { DataState } from '../src/components/DataState'
 import { startTabGlide } from '../src/components/Glide'
-import { startSkeletonHandoff } from '../src/components/SkeletonHandoff'
+import { startSkeletonHandoff, useSkeletonHandoff } from '../src/components/SkeletonHandoff'
+import { DashCard } from '../src/screens/dashUi'
 import { Popup } from '../src/ui/popup'
 import { BottomNav, SubSwitch } from '../src/shell/BottomNav'
 import { createSpring1D, createSpring2D } from '../src/formwork/spring'
@@ -234,6 +235,7 @@ describe('Magnetic button', () => {
     mockRect(btn, { left: 0, top: 0, width: 100, height: 40 })
     expect(btn.className).toContain('ui-magnetic')
 
+    fireEvent.pointerEnter(btn, { pointerType: 'mouse' })
     fireEvent.pointerMove(btn, { clientX: 95, clientY: 36, pointerType: 'mouse' })
     clock.step(16)
     clock.step(16)
@@ -252,6 +254,7 @@ describe('Magnetic button', () => {
     render(<Button label="Simpan" variant="primary" size="md" />)
     const btn = screen.getByRole('button', { name: 'Simpan' })
     mockRect(btn, { left: 0, top: 0, width: 100, height: 40 })
+    fireEvent.pointerEnter(btn, { pointerType: 'mouse' })
     fireEvent.pointerMove(btn, { clientX: 90, clientY: 35, pointerType: 'mouse' })
     clock.flush(20, 16)
     expect(btn.style.getPropertyValue('--mag-x')).toBe('')
@@ -351,6 +354,37 @@ describe('Skeleton handoff', () => {
     await waitFor(() => expect(document.body.querySelector('[data-handoff-ghost]')).toBeNull(), { timeout: 1000 })
     stop()
     host.remove()
+  })
+
+  it('useSkeletonHandoff only observes while a Skeleton is mounted and disconnects after idle', () => {
+    jest.useFakeTimers()
+    const origMO = globalThis.MutationObserver
+    const observe = jest.fn()
+    const disconnect = jest.fn()
+    globalThis.MutationObserver = class {
+      observe = observe
+      disconnect = disconnect
+      takeRecords = () => []
+    } as unknown as typeof MutationObserver
+    try {
+      function Host({ loading }: { loading: boolean }) {
+        useSkeletonHandoff()
+        return loading ? <Skeleton width={40} height={12} /> : <p>done</p>
+      }
+      const { rerender, unmount } = render(<Host loading={false} />)
+      expect(observe).not.toHaveBeenCalled()
+
+      rerender(<Host loading />)
+      expect(observe).toHaveBeenCalledTimes(1)
+
+      rerender(<Host loading={false} />)
+      expect(disconnect).not.toHaveBeenCalled()
+      act(() => { jest.advanceTimersByTime(150) })
+      expect(disconnect).toHaveBeenCalledTimes(1)
+      unmount()
+    } finally {
+      globalThis.MutationObserver = origMO
+    }
   })
 })
 
@@ -480,6 +514,7 @@ describe('Velocity tilt', () => {
     const toast = screen.getByRole('status')
     for (const el of [card, chip, toast]) {
       mockRect(el, { left: 0, top: 0, width: 120, height: 60 })
+      fireEvent.pointerEnter(el, { pointerType: 'mouse' })
       fireEvent.pointerMove(el, { clientX: 20, clientY: 30, pointerType: 'mouse' })
       clock.setNow(20)
       fireEvent.pointerMove(el, { clientX: 100, clientY: 15, pointerType: 'mouse' })
@@ -502,10 +537,16 @@ describe('Velocity tilt', () => {
     render(<Card padding={4} tilt><p>Kartu</p></Card>)
     const card = screen.getByText('Kartu').parentElement!
     mockRect(card, { left: 0, top: 0, width: 120, height: 60 })
+    fireEvent.pointerEnter(card, { pointerType: 'mouse' })
     fireEvent.pointerMove(card, { clientX: 20, clientY: 30, pointerType: 'mouse' })
     clock.setNow(20)
     fireEvent.pointerMove(card, { clientX: 100, clientY: 15, pointerType: 'mouse' })
     clock.flush(20, 16)
     expect(card.hasAttribute('data-tilting')).toBe(false)
+  })
+
+  it('DashCard does not enable 3D velocity tilt', () => {
+    const { container } = render(<DashCard title="Statistik"><p>Isi</p></DashCard>)
+    expect(container.querySelector('.ui-velocity-tilt')).toBeNull()
   })
 })

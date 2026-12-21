@@ -121,7 +121,6 @@ export function DashCard({
   action,
   footer,
   flat,
-  noTilt,
   className,
   bodyClassName,
   children,
@@ -133,7 +132,6 @@ export function DashCard({
   action?: ReactNode
   footer?: ReactNode
   flat?: boolean
-  noTilt?: boolean
   className?: string
   bodyClassName?: string
   children: ReactNode
@@ -142,7 +140,7 @@ export function DashCard({
   const id = titleId ?? auto
   return (
     <section aria-labelledby={id} className={cn('@container flex min-w-0 flex-col', className)}>
-      <Card padding={0} tilt={!noTilt} className={cn('flex grow flex-col', flat && 'max-sm:overflow-visible max-sm:rounded-none max-sm:bg-transparent max-sm:border-0')}>
+      <Card padding={0} className={cn('flex grow flex-col', flat && 'max-sm:overflow-visible max-sm:rounded-none max-sm:bg-transparent max-sm:border-0')}>
         <div className={cn('flex items-start justify-between gap-3 px-6 pt-5', flat && 'max-sm:px-0 max-sm:pt-0')}>
           <div className="flex min-w-0 flex-col">
             <div className="flex min-w-0 items-center gap-2">

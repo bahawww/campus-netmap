@@ -6,9 +6,27 @@ const MAX_SUB_STEP = 0.008
 
 const nowMs = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now())
 
+let cachedMm: {
+  fn: typeof matchMedia
+  fine: MediaQueryList
+  reduce: MediaQueryList
+} | null = null
+
+function getMediaQueries() {
+  if (typeof matchMedia !== 'function') return null
+  if (!cachedMm || cachedMm.fn !== matchMedia) {
+    cachedMm = {
+      fn: matchMedia,
+      fine: matchMedia('(hover: hover) and (pointer: fine)'),
+      reduce: matchMedia('(prefers-reduced-motion: reduce)'),
+    }
+  }
+  return cachedMm
+}
+
 export function canUseFineHover(): boolean {
-  if (typeof matchMedia !== 'function') return false
-  return matchMedia('(hover: hover) and (pointer: fine)').matches && !prefersReducedMotion()
+  const m = getMediaQueries()
+  return !!m && m.fine.matches && !m.reduce.matches
 }
 
 export function mergeRefs<T>(...refs: (Ref<T> | undefined)[]): RefCallback<T> {
@@ -239,8 +257,7 @@ export interface MagneticOptions {
 }
 
 export function useMagnetic<T extends HTMLElement>(ref: RefObject<T | null>, opts: MagneticOptions = {}) {
-  const { enabled = true, strength = 0.35, maxX = 3.5, maxY = 2.5 } = opts
-  const springRef = useRef<Spring2D | null>(null)
+  const { enabled = true, strength = 0.35, maxX = 3, maxY = 2 } = opts
 
   useEffect(() => {
     const el = ref.current
@@ -249,37 +266,34 @@ export function useMagnetic<T extends HTMLElement>(ref: RefObject<T | null>, opt
         el.style.removeProperty('--mag-x')
         el.style.removeProperty('--mag-y')
       }
-      springRef.current?.stop()
-      springRef.current = null
       return
     }
-    const spring = createSpring2D({
-      stiffness: 260,
-      damping: 20,
-      mass: 0.6,
-      precision: 0.04,
-      onUpdate(x, y) {
-        el.style.setProperty('--mag-x', `${x.toFixed(2)}px`)
-        el.style.setProperty('--mag-y', `${y.toFixed(2)}px`)
-      },
-      onRest(x, y) {
-        if (x === 0 && y === 0) {
-          el.style.removeProperty('--mag-x')
-          el.style.removeProperty('--mag-y')
-        }
-      },
-    })
-    springRef.current = spring
+    let spring: Spring2D | null = null
+    let rect: DOMRect | null = null
+    let active = false
+
+    const stopMove = () => {
+      if (!active) return
+      active = false
+      rect = null
+      el.removeEventListener('pointermove', onMove)
+      el.removeEventListener('pointerleave', onLeave)
+      el.removeEventListener('pointercancel', onLeave)
+      el.removeEventListener('blur', onLeave)
+    }
 
     const onMove = (e: PointerEvent) => {
-      if (!canUseFineHover() || e.pointerType === 'touch') return
-      const rect = el.getBoundingClientRect()
+      if (!rect || !spring || !canUseFineHover() || e.pointerType === 'touch') return
       if (!rect.width || !rect.height) return
       const nx = clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1, 1)
       const ny = clamp(((e.clientY - rect.top) / rect.height) * 2 - 1, -1, 1)
-      spring.setTarget(nx * maxX * (strength / 0.35), ny * maxY * (strength / 0.35))
+      const scale = strength / 0.35
+      spring.setTarget(nx * maxX * scale, ny * maxY * scale)
     }
-    const reset = () => {
+
+    const onLeave = () => {
+      stopMove()
+      if (!spring) return
       if (prefersReducedMotion()) {
         spring.snap(0, 0)
         return
@@ -287,17 +301,47 @@ export function useMagnetic<T extends HTMLElement>(ref: RefObject<T | null>, opt
       spring.setTarget(0, 0)
     }
 
-    el.addEventListener('pointermove', onMove)
-    el.addEventListener('pointerleave', reset)
-    el.addEventListener('pointercancel', reset)
-    el.addEventListener('blur', reset)
+    const onEnter = (e: PointerEvent) => {
+      if (!canUseFineHover() || e.pointerType === 'touch') return
+      rect = el.getBoundingClientRect()
+      if (!rect.width || !rect.height) return
+      if (!spring) {
+        spring = createSpring2D({
+          stiffness: 120,
+          damping: 18,
+          mass: 1,
+          precision: 0.03,
+          onUpdate(x, y) {
+            el.style.setProperty('--mag-x', `${x.toFixed(2)}px`)
+            el.style.setProperty('--mag-y', `${y.toFixed(2)}px`)
+          },
+          onRest(x, y) {
+            if (x === 0 && y === 0) {
+              el.style.removeProperty('--mag-x')
+              el.style.removeProperty('--mag-y')
+              if (!active) {
+                spring?.stop()
+                spring = null
+              }
+            }
+          },
+        })
+      }
+      if (!active) {
+        active = true
+        el.addEventListener('pointermove', onMove, { passive: true })
+        el.addEventListener('pointerleave', onLeave, { passive: true })
+        el.addEventListener('pointercancel', onLeave, { passive: true })
+        el.addEventListener('blur', onLeave)
+      }
+    }
+
+    el.addEventListener('pointerenter', onEnter, { passive: true })
     return () => {
-      el.removeEventListener('pointermove', onMove)
-      el.removeEventListener('pointerleave', reset)
-      el.removeEventListener('pointercancel', reset)
-      el.removeEventListener('blur', reset)
-      spring.stop()
-      springRef.current = null
+      el.removeEventListener('pointerenter', onEnter)
+      stopMove()
+      spring?.stop()
+      spring = null
       el.style.removeProperty('--mag-x')
       el.style.removeProperty('--mag-y')
     }
@@ -310,7 +354,7 @@ export interface VelocityTiltOptions {
 }
 
 export function useVelocityTilt<T extends HTMLElement>(ref: RefObject<T | null>, opts: VelocityTiltOptions = {}) {
-  const { enabled = true, maxDeg = 3 } = opts
+  const { enabled = true, maxDeg = 2.5 } = opts
 
   useEffect(() => {
     const el = ref.current
@@ -326,6 +370,10 @@ export function useVelocityTilt<T extends HTMLElement>(ref: RefObject<T | null>,
     let lastY = 0
     let lastT = 0
     let hasPrev = false
+    let isTilting = false
+    let active = false
+    let rect: DOMRect | null = null
+    let spring: Spring2D | null = null
     let idleTimer: ReturnType<typeof setTimeout> | null = null
 
     const clearIdle = () => {
@@ -335,28 +383,25 @@ export function useVelocityTilt<T extends HTMLElement>(ref: RefObject<T | null>,
       }
     }
 
-    const spring = createSpring2D({
-      stiffness: 170,
-      damping: 16,
-      mass: 0.9,
-      precision: 0.03,
-      onUpdate(rx, ry) {
-        el.dataset.tilting = ''
-        el.style.setProperty('--tilt-x', `${rx.toFixed(2)}deg`)
-        el.style.setProperty('--tilt-y', `${ry.toFixed(2)}deg`)
-      },
-      onRest(rx, ry) {
-        if (rx === 0 && ry === 0) {
-          delete el.dataset.tilting
-          el.style.removeProperty('--tilt-x')
-          el.style.removeProperty('--tilt-y')
-        }
-      },
-    })
+    const setTilting = (next: boolean) => {
+      if (isTilting === next) return
+      isTilting = next
+      if (next) el.dataset.tilting = ''
+      else delete el.dataset.tilting
+    }
+
+    const stopMove = () => {
+      if (!active) return
+      active = false
+      rect = null
+      hasPrev = false
+      el.removeEventListener('pointermove', onMove)
+      el.removeEventListener('pointerleave', onLeave)
+      el.removeEventListener('pointercancel', onLeave)
+    }
 
     const onMove = (e: PointerEvent) => {
-      if (!canUseFineHover() || e.pointerType === 'touch') return
-      const rect = el.getBoundingClientRect()
+      if (!rect || !spring || !canUseFineHover() || e.pointerType === 'touch') return
       if (!rect.width || !rect.height) return
       const t = nowMs()
       const px = clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1, 1)
@@ -365,8 +410,8 @@ export function useVelocityTilt<T extends HTMLElement>(ref: RefObject<T | null>,
       let vy = 0
       if (hasPrev) {
         const dt = Math.max((t - lastT) / 1000, 0.008)
-        vx = clamp((e.clientX - lastX) / dt, -1400, 1400) / 1400
-        vy = clamp((e.clientY - lastY) / dt, -1400, 1400) / 1400
+        vx = clamp((e.clientX - lastX) / dt, -2200, 2200) / 2200
+        vy = clamp((e.clientY - lastY) / dt, -2200, 2200) / 2200
       }
       hasPrev = true
       lastX = e.clientX
@@ -374,18 +419,19 @@ export function useVelocityTilt<T extends HTMLElement>(ref: RefObject<T | null>,
       lastT = t
       const rx = clamp(-(vy * 0.85 + py * 0.15) * maxDeg, -maxDeg, maxDeg)
       const ry = clamp((vx * 0.85 + px * 0.15) * maxDeg, -maxDeg, maxDeg)
-      el.dataset.tilting = ''
+      setTilting(true)
       spring.setTarget(rx, ry)
       clearIdle()
       idleTimer = setTimeout(() => {
         idleTimer = null
-        spring.setTarget(0, 0)
-      }, 85)
+        spring?.setTarget(0, 0)
+      }, 160)
     }
 
-    const reset = () => {
+    const onLeave = () => {
       clearIdle()
-      hasPrev = false
+      stopMove()
+      if (!spring) return
       if (prefersReducedMotion()) {
         spring.snap(0, 0)
         return
@@ -393,16 +439,50 @@ export function useVelocityTilt<T extends HTMLElement>(ref: RefObject<T | null>,
       spring.setTarget(0, 0)
     }
 
-    el.addEventListener('pointermove', onMove)
-    el.addEventListener('pointerleave', reset)
-    el.addEventListener('pointercancel', reset)
+    const onEnter = (e: PointerEvent) => {
+      if (!canUseFineHover() || e.pointerType === 'touch') return
+      rect = el.getBoundingClientRect()
+      if (!rect.width || !rect.height) return
+      if (!spring) {
+        spring = createSpring2D({
+          stiffness: 95,
+          damping: 17,
+          mass: 1,
+          precision: 0.03,
+          onUpdate(rx, ry) {
+            setTilting(true)
+            el.style.setProperty('--tilt-x', `${rx.toFixed(2)}deg`)
+            el.style.setProperty('--tilt-y', `${ry.toFixed(2)}deg`)
+          },
+          onRest(rx, ry) {
+            if (rx === 0 && ry === 0) {
+              setTilting(false)
+              el.style.removeProperty('--tilt-x')
+              el.style.removeProperty('--tilt-y')
+              if (!active) {
+                spring?.stop()
+                spring = null
+              }
+            }
+          },
+        })
+      }
+      if (!active) {
+        active = true
+        el.addEventListener('pointermove', onMove, { passive: true })
+        el.addEventListener('pointerleave', onLeave, { passive: true })
+        el.addEventListener('pointercancel', onLeave, { passive: true })
+      }
+    }
+
+    el.addEventListener('pointerenter', onEnter, { passive: true })
     return () => {
       clearIdle()
-      el.removeEventListener('pointermove', onMove)
-      el.removeEventListener('pointerleave', reset)
-      el.removeEventListener('pointercancel', reset)
-      spring.stop()
-      delete el.dataset.tilting
+      el.removeEventListener('pointerenter', onEnter)
+      stopMove()
+      spring?.stop()
+      spring = null
+      setTilting(false)
       el.style.removeProperty('--tilt-x')
       el.style.removeProperty('--tilt-y')
     }
@@ -417,7 +497,7 @@ export interface HoldToConfirmOptions {
 }
 
 export function useHoldToConfirm<T extends HTMLElement>(ref: RefObject<T | null>, opts: HoldToConfirmOptions) {
-  const { enabled, durationMs = 650, disabled = false, onComplete } = opts
+  const { enabled, durationMs = 800, disabled = false, onComplete } = opts
   const onCompleteRef = useRef(onComplete)
   onCompleteRef.current = onComplete
   const holdingRef = useRef(false)
@@ -488,8 +568,8 @@ export function useHoldToConfirm<T extends HTMLElement>(ref: RefObject<T | null>
     }
     const startP = progressRef.current
     const spring = createSpring1D({
-      stiffness: 280,
-      damping: 24,
+      stiffness: 160,
+      damping: 22,
       precision: 0.008,
       initial: startP,
       onUpdate(p) {
@@ -549,8 +629,8 @@ export function useHoldToConfirm<T extends HTMLElement>(ref: RefObject<T | null>
         progressRef.current = 0
         if (!prefersReducedMotion() && typeof el.animate === 'function') {
           el.animate(
-            { scale: ['0.965', '1.03', '1'] },
-            { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+            { scale: ['0.965', '1.025', '1'] },
+            { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
           )
         }
         onCompleteRef.current()

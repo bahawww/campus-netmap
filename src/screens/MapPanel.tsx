@@ -83,7 +83,7 @@ function MapSkeleton() {
 
 function BuildingChip({ b, onHover }: { b: BuildingStatus; onHover: (id: string | null) => void }) {
   const ref = useRef<HTMLAnchorElement>(null)
-  useVelocityTilt(ref, { enabled: true, maxDeg: 4 })
+  useVelocityTilt(ref, { enabled: true, maxDeg: 3 })
   return (
     <a
       ref={ref}
@@ -279,7 +279,6 @@ export default function MapPanel({ className }: { className?: string }) {
     <DashCard
       className={className}
       flat
-      noTilt
       title="Peta kampus"
       subtitle={<span className="max-sm:hidden">Warna gedung mengikuti perangkat terburuk di dalamnya.</span>}
       action={

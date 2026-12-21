@@ -36,7 +36,7 @@ export const useToast = () => useLayer().show
 function Item({ entry, onHide }: { entry: ToastEntry; onHide: (key: number) => void }) {
   const { opts, key } = entry
   const cardRef = useRef<HTMLDivElement>(null)
-  useVelocityTilt(cardRef, { enabled: true, maxDeg: 3.5 })
+  useVelocityTilt(cardRef, { enabled: true, maxDeg: 2.5 })
   const auto = opts.isAutoHide !== false
   const ms = opts.autoHideDuration ?? 5000
   const hideRef = useRef(onHide)

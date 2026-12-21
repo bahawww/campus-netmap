@@ -155,7 +155,7 @@ test('simpan versi lalu kembalikan', async ({ page }) => {
     const row = page.locator('li', { hasText: label }).filter({ visible: true }).first()
     await row.getByRole('button', { name: 'Kembalikan', exact: true }).click()
     await expect(row).toContainText(`Kembalikan data ke versi "${label}"?`)
-    await row.getByRole('button', { name: 'Kembalikan', exact: true }).click({ delay: 750 })
+    await row.getByRole('button', { name: 'Kembalikan', exact: true }).click({ delay: 900 })
     await expect.poll(() => devCount(page), poll).toBe(start.devices.length)
     const end = await snapshot(page.request)
     expect(end.links.length).toBe(start.links.length)

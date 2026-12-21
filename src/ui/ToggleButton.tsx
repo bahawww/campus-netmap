@@ -32,8 +32,8 @@ export function ToggleButton({ label, size, isPressed, onPressedChange, icon, is
     if (!el || prefersReducedMotion() || typeof el.animate !== 'function') return
     animRef.current?.cancel()
     animRef.current = el.animate(
-      { scale: ['1 1', '0.95 1.04', '1.02 0.98', '1 1'], offset: [0, 0.35, 0.72, 1] },
-      { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      { scale: ['1 1', '0.96 1.03', '1.01 0.99', '1 1'], offset: [0, 0.35, 0.72, 1] },
+      { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
     )
     return () => { animRef.current?.cancel() }
   }, [isPressed])

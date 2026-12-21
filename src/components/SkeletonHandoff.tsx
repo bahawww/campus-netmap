@@ -31,6 +31,8 @@ function mountGhost(parent: HTMLElement, skeletons: HTMLElement[]) {
   if (!parent.ownerDocument?.body) return
   const rect = parent.getBoundingClientRect()
   if (rect.width <= 0 || rect.height <= 0) return
+  const vh = parent.ownerDocument.defaultView?.innerHeight ?? 0
+  if (vh > 0 && (rect.bottom <= 0 || rect.top >= vh)) return
   const host = parent.ownerDocument.createElement('div')
   host.setAttribute('data-handoff-ghost', '')
   host.setAttribute('aria-hidden', 'true')
@@ -59,9 +61,9 @@ function mountGhost(parent: HTMLElement, skeletons: HTMLElement[]) {
   }
   const anim = host.animate(
     [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.994)' }],
-    { duration: 220, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
+    { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
   )
-  const safety = setTimeout(remove, 320)
+  const safety = setTimeout(remove, 460)
   const done = () => { clearTimeout(safety); remove() }
   anim.addEventListener?.('finish', done, { once: true })
   anim.addEventListener?.('cancel', done, { once: true })
@@ -109,6 +111,55 @@ export function startSkeletonHandoff(root: Node): () => void {
   return () => mo.disconnect()
 }
 
+let activeSkeletonCount = 0
+let stopObserver: (() => void) | null = null
+let disconnectTimer: ReturnType<typeof setTimeout> | null = null
+let hostMounted = false
+
+function clearDisconnectTimer() {
+  if (disconnectTimer !== null) {
+    clearTimeout(disconnectTimer)
+    disconnectTimer = null
+  }
+}
+
+function ensureObserver() {
+  if (!hostMounted || stopObserver || typeof document === 'undefined') return
+  clearDisconnectTimer()
+  stopObserver = startSkeletonHandoff(document.body)
+}
+
+function scheduleDisconnect() {
+  if (disconnectTimer !== null) return
+  disconnectTimer = setTimeout(() => {
+    disconnectTimer = null
+    if (activeSkeletonCount === 0 && stopObserver) {
+      stopObserver()
+      stopObserver = null
+    }
+  }, 120)
+}
+
+export function registerSkeleton(): () => void {
+  activeSkeletonCount += 1
+  ensureObserver()
+  return () => {
+    activeSkeletonCount = Math.max(0, activeSkeletonCount - 1)
+    if (activeSkeletonCount === 0) scheduleDisconnect()
+  }
+}
+
 export function useSkeletonHandoff() {
-  useEffect(() => startSkeletonHandoff(document.body), [])
+  useEffect(() => {
+    hostMounted = true
+    if (activeSkeletonCount > 0) ensureObserver()
+    return () => {
+      hostMounted = false
+      clearDisconnectTimer()
+      if (stopObserver) {
+        stopObserver()
+        stopObserver = null
+      }
+    }
+  }, [])
 }

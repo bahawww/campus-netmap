@@ -32,7 +32,7 @@ const MapPanel = lazy(() => import('./MapPanel'))
 const MAP_COL = 'lg:min-w-0 lg:flex-1'
 function MapPanelFallback() {
   return (
-    <DashCard title="Peta kampus" flat noTilt className={MAP_COL} bodyClassName="gap-4 px-6 pb-6 max-sm:px-0 max-sm:pb-0">
+    <DashCard title="Peta kampus" flat className={MAP_COL} bodyClassName="gap-4 px-6 pb-6 max-sm:px-0 max-sm:pb-0">
       <div role="status" aria-label="Memuat peta kampus" className={MAP_H}>
         <Skeleton width="100%" height="100%" radius={3} />
         <span className="sr-only">Memuat peta kampus…</span>

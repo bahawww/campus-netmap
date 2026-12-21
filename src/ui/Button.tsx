@@ -73,11 +73,11 @@ export function Button({ label, variant, size, icon, endContent, isDisabled, isL
 
   useMagnetic(elRef, {
     enabled: magnetic !== false && !off,
-    maxX: width === '100%' ? 2.5 : isIconOnly ? 4 : 3.5,
-    maxY: width === '100%' ? 2 : isIconOnly ? 4 : 2.5,
+    maxX: width === '100%' ? 2 : isIconOnly ? 3.5 : 3,
+    maxY: width === '100%' ? 1.5 : isIconOnly ? 3.5 : 2,
   })
 
-  const holdDuration = typeof holdToConfirm === 'number' ? holdToConfirm : 650
+  const holdDuration = typeof holdToConfirm === 'number' ? holdToConfirm : 800
   const hold = useHoldToConfirm(elRef, {
     enabled: !!holdToConfirm,
     durationMs: holdDuration,
@@ -112,7 +112,7 @@ export function Button({ label, variant, size, icon, endContent, isDisabled, isL
       if (child.className.includes('absolute')) continue
       anims.push(child.animate(
         { opacity: [0, 1], transform: ['translateY(2px) scale(0.96)', 'none'] },
-        { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+        { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
       ))
     }
     return () => { for (const a of anims) a.cancel() }

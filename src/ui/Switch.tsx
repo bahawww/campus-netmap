@@ -34,8 +34,8 @@ export function Switch({ label, value, onChange, size = 'md', isLabelHidden, isD
     if (!knob || prefersReducedMotion() || typeof knob.animate !== 'function') return
     animRef.current?.cancel()
     animRef.current = knob.animate(
-      { scale: ['1 1', '1.26 0.88', '0.94 1.05', '1 1'], offset: [0, 0.35, 0.72, 1] },
-      { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      { scale: ['1 1', '1.18 0.92', '0.97 1.03', '1 1'], offset: [0, 0.35, 0.72, 1] },
+      { duration: 400, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
     )
     return () => { animRef.current?.cancel() }
   }, [value])
