@@ -78,7 +78,7 @@ describe('editorShortcuts mode, modifier, and modal guards', () => {
     expect(copy).toHaveBeenCalledTimes(1)
   })
 
-  it('blocks shortcuts inside contentEditable and Radix dialog/alertdialog', () => {
+  it('blocks shortcuts inside contentEditable and Base UI dialog/alertdialog', () => {
     const rotate = jest.fn()
     const nudge = jest.fn()
     useEditor.setState({ editing: true, mode: 'rooms', selectedIds: ['r1'], tool: 'rect', draft: [], rotate, nudge })
@@ -99,7 +99,7 @@ describe('editorShortcuts mode, modifier, and modal guards', () => {
     expect(rotate).not.toHaveBeenCalled()
     expect(nudge).not.toHaveBeenCalled()
 
-    document.body.innerHTML = '<div role="alertdialog" data-state="open"><button id="adlg">Hapus</button></div>'
+    document.body.innerHTML = '<div role="alertdialog" data-open=""><button id="adlg">Hapus</button></div>'
     const adlg = document.getElementById('adlg')!
     expect(press(adlg, 'r').defaultPrevented).toBe(false)
     expect(press(document.body, 'ArrowLeft').defaultPrevented).toBe(false)

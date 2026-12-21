@@ -11,7 +11,7 @@ const { AgentTokens } = require('../src/account/AgentTokens')
 const res = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status, headers: { 'content-type': 'application/json' } })
 const row = { id: 7, name: 'claude', prefix: 'nmt_abcdef', scope: 'write', created: Date.UTC(2026, 11, 1), expires: null, last_used: null }
 const buatToken = () => fireEvent.click(screen.getByRole('button', { name: 'Buat token' }))
-// Menu Radix dibuka lewat papan ketik (Enter pada pemicu), lalu item dipilih
+// Menu Base UI dibuka lewat klik mouse penuh, lalu item dipilih
 const openMenu = async (name: string) => { const t = await screen.findByRole('button', { name }); act(() => { press(t) }) }
 const RAW = `nmt_${'A'.repeat(43)}` // bukan token asli
 
