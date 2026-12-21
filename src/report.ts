@@ -10,7 +10,7 @@ import { LINK_KIND_LABEL } from './labels'
 import { MAP, resolveStoredColor } from './mapPalette'
 
 // Laporan: Excel (inventaris perangkat + daftar kabel) dan PDF (denah per lantai + tabel). Library dimuat saat dibutuhkan.
-const TYPE: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
+const TYPE: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server', ups: 'UPS', patch: 'Patch panel' }
 const KIND: Record<string, string> = LINK_KIND_LABEL
 
 // Tiap baris membawa id gedung sumbernya (b) supaya filter per gedung tidak bergantung pada teks tabel.
@@ -87,6 +87,16 @@ export function exportSlaCsv(rows: SlaCsvRow[], days: number, target: number) {
   const body = rows.flatMap((b) => [line(b, false), ...(b.devices ?? []).map((d) => line(d, true))])
   const head = 'Gedung,Perangkat,Uptime (%),RTT rata-rata (ms),Insiden,Mati terlama (menit),Cakupan data (%),Catatan'
   download(new Blob(['\ufeff' + [head, ...body].join('\r\n')], { type: 'text/csv;charset=utf-8' }), `netmap-sla-${days}hari-${stamp()}.csv`)
+}
+
+export function exportAlarmsCsv(
+  alarms: { opened: number; name: string; device: string; state: string; ack_by: string | null; ack_at: number | null; resolved_at: number | null; note?: string | null }[],
+  days: number,
+) {
+  const iso = (t: number | null) => (t ? new Date(t).toISOString() : '')
+  const STATE: Record<string, string> = { open: 'Terbuka', ack: 'Diakui', resolved: 'Pulih' }
+  const body = alarms.map((a) => [iso(a.opened), a.name, a.device, STATE[a.state] ?? a.state, a.ack_by ?? '', iso(a.ack_at), iso(a.resolved_at), a.note ?? ''].map(csvCell).join(','))
+  download(new Blob(['\ufeff' + ['Dibuka,Perangkat,ID,Status,Diakui oleh,Diakui,Pulih,Catatan', ...body].join('\r\n')], { type: 'text/csv;charset=utf-8' }), `netmap-alarm-${days}hari-${stamp()}.csv`)
 }
 
 const hex = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]

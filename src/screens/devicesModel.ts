@@ -17,14 +17,16 @@ export type StatusFilter = 'all' | 'down' | 'warn' | 'cut' | 'up' | 'none'
 export type SortKey = 'name' | 'status' | 'latency' | 'loss' | 'score' | 'port'
 export type SortOrder = 'asc' | 'desc'
 
+export type ExtendedDeviceType = DeviceType | 'ups' | 'patch'
 export const STATUS_VALS = ['all', 'down', 'warn', 'cut', 'up', 'none'] as const
 export const TYPE_VALS = ['router', 'switch', 'ap', 'server'] as const
+export const EXT_TYPE_VALS = ['router', 'switch', 'ap', 'server', 'ups', 'patch'] as const
 export const SORT_VALS = ['name', 'status', 'latency', 'loss', 'score', 'port'] as const
 export const DIR_VALS = ['asc', 'desc'] as const
 export const PORT_VALS = ['all', 'full'] as const
 
-export const TYPE_LABEL: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
-const TYPE_SHORT: Record<string, string> = { router: 'router', switch: 'switch', ap: 'AP', server: 'server' }
+export const TYPE_LABEL: Record<string, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server', ups: 'UPS', patch: 'Patch panel' }
+const TYPE_SHORT: Record<string, string> = { router: 'router', switch: 'switch', ap: 'AP', server: 'server', ups: 'UPS', patch: 'patch panel' }
 
 export const TONE_LABEL: Record<RowTone, string> = {
   down: 'Mati', warning: 'Peringatan', cut: 'Terputus', unknown: 'Tanpa data', up: 'Normal',
@@ -70,6 +72,7 @@ export interface RowInput {
   st: (p: DeviceProps) => St
   metrics: Map<string, { latencyMs: number | null; lossPct: number | null; score: number | null }>
   isWarn: (score: number | null) => boolean
+  maint?: ReadonlySet<string>
   ports: Map<string, PortUse>
 }
 
@@ -112,7 +115,7 @@ export function buildRows({ data, live, st, metrics, isWarn, ports }: RowInput):
       level: p.level,
       buildingName: at?.b ?? '-',
       floorName: at?.f ?? '',
-      room: rooms.get(p.room) ?? '',
+      room: rooms.get(p.room) ?? (p.room ?? '').trim(),
       st: s,
       tone,
       since: live[p.id]?.since,
@@ -196,7 +199,7 @@ export function paginate(sorted: readonly DeviceRow[], page: number, size: numbe
 export function typeSummary(rows: readonly Pick<DeviceRow, 'type'>[]): string {
   const c = new Map<string, number>()
   for (const r of rows) c.set(r.type, (c.get(r.type) ?? 0) + 1)
-  return TYPE_VALS.filter((t) => c.get(t)).map((t) => `${c.get(t)} ${TYPE_SHORT[t]}`).join(', ')
+  return EXT_TYPE_VALS.filter((t) => c.get(t)).map((t) => `${c.get(t)} ${TYPE_SHORT[t]}`).join(', ')
 }
 
 /** Baris kedua kolom Nama: masalahnya, atau jenis perangkat. */
@@ -222,10 +225,49 @@ export function devicesCsv(rows: readonly DeviceRow[]): string {
 }
 
 // Form Tambah/Ubah perangkat (DeviceForm)
-export interface DeviceDraft { name: string; type: DeviceType; model: string; ip: string; mac: string; building: string; level: number; room: string }
-export type DraftErrors = Partial<Record<'name' | 'ip' | 'mac' | 'building', string>>
+export interface DeviceDraft {
+  name: string
+  type: ExtendedDeviceType
+  model: string
+  ip: string
+  mac: string
+  building: string
+  level: number
+  room: string
+  ports?: string
+  poeBudgetW?: string
+  poeDrawW?: string
+  rack?: string
+  uPos?: string
+  uHeight?: string
+  rackFace?: '' | 'front' | 'rear'
+  band?: '' | '2.4' | '5' | '6'
+  channel?: string
+  txPower?: string
+  vendor?: string
+  librenms?: string
+  poweredBy?: string
+  mgmtVlan?: string
+  notes?: string
+}
+export type DraftErrors = Partial<Record<'name' | 'ip' | 'mac' | 'building' | 'ports' | 'poeBudgetW' | 'poeDrawW' | 'uPos' | 'uHeight' | 'channel' | 'txPower' | 'mgmtVlan', string>>
 
 export type Peer = Pick<DeviceProps, 'id' | 'name' | 'ip' | 'building'>
+
+const intErr = (v: string | undefined, min: number, max: number, label: string): string | undefined => {
+  const t = v?.trim() ?? ''
+  if (!t) return undefined
+  const n = Number(t)
+  if (!Number.isInteger(n) || n < min || n > max) return `${label} harus bilangan bulat ${min}-${max}.`
+  return undefined
+}
+const numErr = (v: string | undefined, min: number, max: number, label: string): string | undefined => {
+  const t = v?.trim() ?? ''
+  if (!t) return undefined
+  const n = Number(t)
+  if (!Number.isFinite(n) || n < min || n > max) return `${label} harus angka ${min}-${max}.`
+  return undefined
+}
 
 /** Galat per kolom. IP wajib, format IPv4, dan tidak dipakai perangkat lain (pesan menyebut pemakainya). */
 export function validateDraft(d: DeviceDraft, peers: readonly Peer[], selfId: string | null, bName: (id: string) => string): DraftErrors {
@@ -241,6 +283,22 @@ export function validateDraft(d: DeviceDraft, peers: readonly Peer[], selfId: st
   }
   if (d.mac.trim() && !isMac(d.mac)) e.mac = 'Format MAC: 6 pasang heksa, contoh 3C:46:D8:1A:07:6E.'
   if (!d.building) e.building = 'Pilih gedung.'
+  const ports = intErr(d.ports, 0, 512, 'Jumlah port')
+  if (ports) e.ports = ports
+  const poeBudget = numErr(d.poeBudgetW, 0, 2000, 'Anggaran PoE')
+  if (poeBudget) e.poeBudgetW = poeBudget
+  const poeDraw = numErr(d.poeDrawW, 0, 100, 'Daya PoE')
+  if (poeDraw) e.poeDrawW = poeDraw
+  const uPos = intErr(d.uPos, 1, 52, 'Posisi U')
+  if (uPos) e.uPos = uPos
+  const uHeight = intErr(d.uHeight, 1, 10, 'Tinggi U')
+  if (uHeight) e.uHeight = uHeight
+  const channel = intErr(d.channel, 1, 233, 'Kanal WiFi')
+  if (channel) e.channel = channel
+  const txPower = numErr(d.txPower, 0, 40, 'Daya pancar')
+  if (txPower) e.txPower = txPower
+  const mgmtVlan = intErr(d.mgmtVlan, 1, 4094, 'VLAN manajemen')
+  if (mgmtVlan) e.mgmtVlan = mgmtVlan
   return e
 }
 

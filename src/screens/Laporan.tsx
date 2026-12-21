@@ -10,8 +10,8 @@ import { Button, Card, EmptyState, SegmentedControl, SegmentedControlItem, Table
 import { useDataStore } from '../dataStore'
 import { authed, effStatus, useLive } from '../live'
 import { devicePath, onLinkClick, reportPath, useQueryState, useRoute } from '../router'
-import { csvCell, DEVICE_HEAD, exportSlaCsv } from '../report'
-import { fetchAlarms } from '../alarms'
+import { csvCell, DEVICE_HEAD, exportAlarmsCsv, exportSlaCsv } from '../report'
+import { fetchAlarms, type Alarm } from '../alarms'
 import { floorName } from '../dataUtil'
 import { MAP } from '../mapPalette'
 import Shell from '../shell/Shell'
@@ -20,6 +20,7 @@ import { SubSwitch } from '../shell/BottomNav'
 import { DayAxis, DayGrid, DayLegend } from '../components/DayGrid'
 import { RouterLink } from '../components/Panel'
 import { DataState } from '../components/DataState'
+import { Notice } from '../components/Notice'
 import { KpiTiles, type Kpi } from './dashUi'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { TableSkeleton } from '../components/Skeletons'
@@ -43,6 +44,7 @@ interface Row extends Record<string, unknown> {
   longestDown: number
   coverage: number
   n: number
+  up?: number
   devices?: Row[]
 }
 interface Report {
@@ -51,10 +53,15 @@ interface Report {
   from: number
   to: number
   rows: Row[]
+  campusUptime?: number | null
+  weightedUptime?: number | null
+  summary?: { uptime?: number | null }
+  orphan?: Row | null
   grid?: Record<string, string> // 30 huruf per gedung, lihat server/sla.ts dayGrid
   tz?: string
   prevIncidents?: number | null
 }
+type AlarmExt = Alarm & { note?: string | null }
 type Days = '7' | '30'
 type ExportKey = 'sla-csv' | 'sla-xlsx' | 'print' | 'dev-csv' | 'xlsx' | 'pdf' | 'alarm-csv'
 type SortKey = 'name' | 'uptime' | 'rtt' | 'incidents' | 'longestDown' | 'coverage'
@@ -294,6 +301,8 @@ export default function Laporan({ building }: { building?: string }) {
   const [sortBy, setSortBy] = useState<SortKey>('uptime')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [printedAt, setPrintedAt] = useState<string>('')
+  const [recentAlarms, setRecentAlarms] = useState<AlarmExt[] | null>(null)
+  const [alarmErr, setAlarmErr] = useState(false)
   const data = useDataStore((s) => s.data)
   const search = useRoute((s) => s.search)
 
@@ -334,6 +343,15 @@ export default function Laporan({ building }: { building?: string }) {
     }
   }, [days, reloadTick])
 
+  useEffect(() => {
+    let live = true
+    void fetchAlarms('state=open,ack,resolved&limit=500').then(
+      (rows) => { if (live) { setRecentAlarms(rows as AlarmExt[]); setAlarmErr(false) } },
+      () => { if (live) setAlarmErr(true) },
+    )
+    return () => { live = false }
+  }, [days, reloadTick])
+
   const retry = useCallback(() => {
     setReloadTick((n) => n + 1)
   }, [])
@@ -345,16 +363,64 @@ export default function Laporan({ building }: { building?: string }) {
 
   const summary = useMemo(() => {
     if (!rep || !rep.rows.length) return null
-    const withUptime = rep.rows.filter((r) => r.uptime !== null)
-    const avgUptime = withUptime.length ? withUptime.reduce((acc, r) => acc + (r.uptime ?? 0), 0) / withUptime.length : null
-    // "Gedung" = gedung sungguhan; baris 'Tanpa gedung' (perangkat belum ditempatkan) tidak ikut dihitung
-    const bldUptime = withUptime.filter((r) => r.id)
+    // "Gedung" = gedung sungguhan; baris 'Tanpa gedung' (id kosong) dipisahkan dari KPI uptime kampus
+    const bldRows = rep.rows.filter((r) => r.id)
+    const orphanRows = rep.rows.filter((r) => !r.id)
+    const bldWithSamples = bldRows.filter((r) => r.uptime !== null && r.n > 0)
+    const totN = bldWithSamples.reduce((acc, r) => acc + r.n, 0)
+    const allHaveUp = bldWithSamples.every((r) => typeof r.up === 'number')
+    const clientWeighted = totN > 0
+      ? allHaveUp
+        ? (bldWithSamples.reduce((acc, r) => acc + (r.up ?? 0), 0) / totN) * 100
+        : bldWithSamples.reduce((acc, r) => acc + (r.uptime ?? 0) * r.n, 0) / totN
+      : null
+    const serverWeighted = rep.weightedUptime ?? rep.campusUptime ?? rep.summary?.uptime ?? null
+    const avgUptime = typeof serverWeighted === 'number' ? serverWeighted : clientWeighted
+    const bldUptime = bldRows.filter((r) => r.uptime !== null)
     const belowRows = bldUptime.filter((r) => (r.uptime ?? 0) < rep.target).sort((a, b) => compareRows(a, b, 'uptime', 'asc'))
-    const totalIncidents = rep.rows.reduce((acc, r) => acc + r.incidents, 0)
-    const avgCoverage = rep.rows.reduce((acc, r) => acc + r.coverage, 0) / rep.rows.length
-    const worst = rep.rows.reduce<Row | null>((w, r) => (r.longestDown > (w?.longestDown ?? 0) ? r : w), null)
-    return { avgUptime, monitored: bldUptime.length, below: belowRows.length, belowNames: belowRows.map((r) => r.name), worst, totalIncidents, avgCoverage }
+    const totalIncidents = bldRows.reduce((acc, r) => acc + r.incidents, 0)
+    const avgCoverage = bldRows.length ? bldRows.reduce((acc, r) => acc + r.coverage, 0) / bldRows.length : 0
+    const worst = bldRows.reduce<Row | null>((w, r) => (r.longestDown > (w?.longestDown ?? 0) ? r : w), null)
+    const orphanDeviceCount = orphanRows.reduce((acc, r) => acc + (r.devices?.length ?? 1), 0)
+    return {
+      avgUptime,
+      monitored: bldUptime.length,
+      below: belowRows.length,
+      belowNames: belowRows.map((r) => r.name),
+      worst,
+      totalIncidents,
+      avgCoverage,
+      orphanRows,
+      orphanDeviceCount,
+    }
   }, [rep])
+
+  const windowSince = (rep?.to ?? Date.now()) - Number(days) * DAY_MS
+  const alarmCapped = (recentAlarms?.length ?? 0) >= 500
+  const recurringFaults = useMemo(() => {
+    if (!recentAlarms) return []
+    const byDev = new Map<string, { device: string; name: string; count: number; lastAt: number; lastNote: string | null }>()
+    for (const a of recentAlarms) {
+      if (a.parent || a.opened < windowSince) continue
+      const cur = byDev.get(a.device)
+      const note = a.note?.trim() || null
+      if (!cur) {
+        byDev.set(a.device, { device: a.device, name: a.name || a.device, count: 1, lastAt: a.opened, lastNote: note })
+      } else {
+        cur.count += 1
+        if (a.opened >= cur.lastAt) {
+          cur.lastAt = a.opened
+          if (note) cur.lastNote = note
+        } else if (!cur.lastNote && note) {
+          cur.lastNote = note
+        }
+      }
+    }
+    return [...byDev.values()]
+      .filter((x) => x.count >= 2)
+      .sort((a, b) => b.count - a.count || b.lastAt - a.lastAt)
+      .slice(0, 10)
+  }, [recentAlarms, windowSince])
 
   // Seleksi dari URL: tanpa gedung atau "kampus" = seluruh kampus
   const isCampus = !building || building === CAMPUS
@@ -437,16 +503,23 @@ export default function Laporan({ building }: { building?: string }) {
     })
   }
 
-  // Riwayat alarm periode laporan (maks 500 terbaru, batas /api/alarms)
+  // Riwayat alarm periode laporan (maks 500 terbaru, batas /api/alarms) beserta kolom catatan handover
   const doAlarmCsv = () => {
-    void runExport('alarm-csv', `Riwayat alarm ${days} hari (CSV) diunduh`, async () => {
-      const since = (rep?.to ?? Date.now()) - Number(days) * DAY_MS
-      const list = (await fetchAlarms('state=open,ack,resolved&limit=500')).filter((a) => a.opened >= since)
-      const iso = (t: number | null) => (t ? new Date(t).toISOString() : '')
-      const STATE: Record<string, string> = { open: 'Terbuka', ack: 'Diakui', resolved: 'Pulih' }
-      const body = list.map((a) => csvLine([iso(a.opened), a.name, a.device, STATE[a.state] ?? a.state, a.ack_by ?? '', iso(a.ack_at), iso(a.resolved_at)]))
-      download(csvBlob([csvLine(['Dibuka', 'Perangkat', 'ID', 'Status', 'Diakui oleh', 'Diakui', 'Pulih']), ...body]), `netmap-alarm-${days}hari-${stamp()}.csv`)
-    })
+    if (busy) return
+    setBusy('alarm-csv')
+    void (async () => {
+      try {
+        const since = (rep?.to ?? Date.now()) - Number(days) * DAY_MS
+        const raw = (await fetchAlarms('state=open,ack,resolved&limit=500')) as AlarmExt[]
+        const list = raw.filter((a) => a.opened >= since)
+        exportAlarmsCsv(list, Number(days))
+        toast.success(raw.length >= 500 ? `Riwayat alarm ${days} hari (CSV, maks 500 terbaru) diunduh` : `Riwayat alarm ${days} hari (CSV) diunduh`)
+      } catch (e) {
+        toast.error(e instanceof Error ? `Gagal mengekspor: ${e.message}` : 'Gagal menyiapkan ekspor')
+      } finally {
+        setBusy(null)
+      }
+    })()
   }
 
   const exportRows: {
@@ -486,13 +559,14 @@ export default function Laporan({ building }: { building?: string }) {
     {
       id: 'alarm',
       title: 'Riwayat alarm',
-      desc: `${days} hari, alarm dan catatan teknisi`,
+      desc: alarmCapped ? `${days} hari, catatan teknisi (dibatasi 500 baris terbaru)` : `${days} hari, alarm dan catatan teknisi (maks 500 baris terbaru)`,
       icon: TriangleAlert,
       actions: [{ key: 'alarm-csv', label: 'CSV', disabled: false, onRun: doAlarmCsv }],
     },
   ]
 
-  const sortedBuildings = useMemo(() => (rep ? [...rep.rows].sort((a, b) => compareRows(a, b, sortBy, sortDir)) : []), [rep, sortBy, sortDir])
+  const sortedBuildings = useMemo(() => (rep ? [...rep.rows].filter((r) => r.id).sort((a, b) => compareRows(a, b, sortBy, sortDir)) : []), [rep, sortBy, sortDir])
+  const hasMaintGrid = useMemo(() => Boolean(rep?.grid && Object.values(rep.grid).some((g) => g.includes('m'))), [rep?.grid])
   const sortedDevices = useMemo(() => [...(selRow?.devices ?? [])].sort((a, b) => compareRows(a, b, sortBy, sortDir)), [selRow, sortBy, sortDir])
 
   const tz = rep?.tz
@@ -665,9 +739,58 @@ export default function Laporan({ building }: { building?: string }) {
             {kpis && <div className={cn('print:hidden', !loading && 'fade-in')}><KpiTiles items={kpis} label={selRow ? `Ringkasan SLA ${selRow.name}` : 'Ringkasan SLA kampus'} /></div>}
             <div className="sm:hidden print:hidden">{printBtn(true)}</div>
 
-            <ReportCard id="sla" className="sm:mt-4" title={slaTitle} subtitle={slaSub} meta={`${days} hari`} aside={rep?.grid && !err ? <DayLegend className="basis-full sm:basis-auto" /> : undefined}>
+            <ReportCard id="sla" className="sm:mt-4" title={slaTitle} subtitle={slaSub} meta={`${days} hari`} aside={rep?.grid && !err ? <DayLegend showMaint={hasMaintGrid} className="basis-full sm:basis-auto" /> : undefined}>
               {slaBody}
             </ReportCard>
+
+            {isCampus && summary && summary.orphanRows.length > 0 && (
+              <Notice
+                status="info"
+                title={`Perangkat tanpa gedung (${num(summary.orphanDeviceCount)}) dipisahkan dari KPI uptime kampus`}
+                description="Perangkat yang belum ditetapkan ke gedung tetap tersedia di laporan perangkat, tetapi tidak dicampur ke rata-rata berbobot gedung."
+                action={<Button as={RouterLink} href={hrefOf('tanpa-gedung')} variant="secondary" size="sm" label="Lihat tanpa gedung" />}
+              />
+            )}
+
+            {isCampus && (
+              <ReportCard
+                id="berulang"
+                title="Gangguan berulang"
+                subtitle={alarmCapped ? `Perangkat dengan minimal 2 insiden dalam ${days} hari (dari maks 500 alarm terbaru)` : `Perangkat dengan minimal 2 insiden akar dalam ${days} hari terakhir`}
+              >
+                {alarmErr ? (
+                  <div className="border-t border-line p-4 sm:px-6">
+                    <Notice status="warning" title="Ringkasan gangguan berulang belum dapat dimuat" description="Server tidak menjawab permintaan /api/alarms." />
+                  </div>
+                ) : recurringFaults.length === 0 ? (
+                  <div className="border-t border-line py-4 sm:px-6">
+                    <EmptyState
+                      isCompact
+                      icon={<EmptyFigure name="Hub" label="Hub: tidak ada gangguan berulang" />}
+                      title="Tidak ada gangguan berulang"
+                      description={`Tidak ada perangkat yang mengalami 2 insiden atau lebih dalam ${days} hari terakhir.`}
+                    />
+                  </div>
+                ) : (
+                  <ul aria-label="Perangkat dengan gangguan berulang" className="m-0 flex list-none flex-col p-0">
+                    {recurringFaults.map((f) => (
+                      <li key={f.device} className="flex flex-wrap items-start justify-between gap-3 border-t border-line py-3 sm:px-6">
+                        <div className="flex min-w-0 flex-1 flex-col gap-1">
+                          <a href={devicePath(f.device)} onClick={(e) => onLinkClick(e)} className="text-body font-emphasis text-fg hover:underline underline-offset-4">
+                            {f.name}
+                          </a>
+                          {f.lastNote && <span className="text-caption text-fg-muted wrap-anywhere">Catatan terakhir: {f.lastNote}</span>}
+                        </div>
+                        <span className="flex shrink-0 flex-col items-end text-right text-caption tabular-nums">
+                          <span className="text-body font-emphasis text-status-warn">{num(f.count)} kali</span>
+                          <span className="text-fg-muted">Terakhir {fmtDate(f.lastAt)}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </ReportCard>
+            )}
           </>
         )}
 

@@ -4,7 +4,6 @@
 // Ganti kata sandi: dialog 480 di desktop, halaman penuh dengan tombol kembali di ponsel. Saat tertutup form tetap terpasang tersembunyi
 // (tool WebMCP change_password).
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
 import { BottomSheet, Button, Dialog, FormLayout, Heading, IconButton, Notice, SegmentedControl, SegmentedControlItem, Skeleton, initials } from '../ui'
 import { AlertTriangle, ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Lock, LogOut, Minus, Monitor, Moon, ShieldCheck, Sun, UserRound, X } from '../icons'
 import { useMe } from '../collab'
@@ -12,7 +11,7 @@ import { authed } from '../live'
 import Shell from '../shell/Shell'
 import { usePhone } from '../shell/phone'
 import { useTheme, type ThemeMode } from '../theme'
-import { toast, useToastStore } from '../toast'
+import { toast } from '../toast'
 import { AgentTokens } from '../account/AgentTokens'
 import { PasswordInput } from '../account/PasswordInput'
 import { PERMS, ROLE } from '../account/roles'
@@ -53,10 +52,8 @@ export default function Account() {
     if (failCount) requestAnimationFrame(() => (formRef.current?.elements.namedItem('old') as HTMLInputElement | null)?.focus())
   }, [failCount])
 
-  // Form langsung tertutup dan sukses langsung diberi tahu; request jalan di belakang
-  const okToast = useRef(0) // toast sukses optimistic; ditarik lagi kalau server menolak
+  // Hanya tampilkan toast sukses setelah server mengembalikan 200; tombol Ganti tetap nonaktif selama pengiriman
   const fail = (d: PwDraft, message: string) => {
-    useToastStore.getState().dismiss(okToast.current)
     setSending(false)
     toast.error(message, { action: { label: 'Coba lagi', onClick: () => start(d) } })
     setDraft(d)
@@ -71,7 +68,13 @@ export default function Account() {
     try {
       const r = authed(await fetch('/api/account/password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ old: d.old, pass: d.pass }) }))
       const res = r.headers.get('content-type')?.includes('json') ? ((await r.json()) as { ok: boolean; message: string }) : { ok: false, message: `Gagal mengganti kata sandi (${r.status})` }
-      if (res.ok) { setDraft(null); return location.assign('/login') } // semua sesi akun ini sudah dicabut server
+      if (r.ok && res.ok) {
+        setSending(false)
+        setDraft(null)
+        toggle(false)
+        toast.success('Kata sandi diganti')
+        return location.assign('/login') // semua sesi akun ini sudah dicabut server
+      }
       fail(d, res.message)
     } catch {
       fail(d, 'Gagal menghubungi server')
@@ -100,10 +103,9 @@ export default function Account() {
   }
 
   function start(d: PwDraft) {
+    if (sending) return
     setErrs({})
-    toggle(false)
     setSending(true)
-    okToast.current = toast.success('Kata sandi diganti')
     void send(d)
   }
 
@@ -133,34 +135,34 @@ export default function Account() {
       {foot}
     </form>
   )
-  // Aktif hanya bila ketiga isian valid (H25); ponsel: tombol besar 48 selebar penuh
-  const submit = <Button type="submit" size={phone ? 'lg' : 'md'} variant="primary" label="Ganti kata sandi" width={phone ? '100%' : undefined} isDisabled={!pwValid} />
+  // Aktif hanya bila ketiga isian valid (H25) dan tidak sedang mengirim; ponsel: tombol besar 48 selebar penuh
+  const submit = <Button type="submit" size={phone ? 'lg' : 'md'} variant="primary" label="Ganti kata sandi" width={phone ? '100%' : undefined} isLoading={sending} isDisabled={!pwValid || sending} />
   const pwPanel = !open
     ? <div hidden>{pwForm(submit)}</div>
     : phone
-      ? createPortal(
-        // Halaman penuh di atas isi dan bilah atas (bilah bawah tetap terlihat di atasnya, z 7)
-        <div role="dialog" aria-label="Ganti kata sandi" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); closeForm() } }} style={{ paddingTop: 'env(safe-area-inset-top)' }} className="fixed inset-0 z-6 flex flex-col bg-canvas">
-          <div className="flex h-13 shrink-0 items-center gap-1 border-b border-line px-2">
-            <IconButton size="md" variant="ghost" label="Kembali" icon={<ArrowLeft aria-hidden="true" size={20} className="shrink-0" />} onClick={closeForm} />
-            <h2 className="m-0 text-body font-emphasis text-fg">Ganti kata sandi</h2>
+      ? (
+        <BottomSheet label="Ganti kata sandi" isOpen onOpenChange={(v) => { if (!v && !sending) closeForm() }} height="90svh">
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-1 border-b border-line pb-3">
+              <IconButton size="md" variant="ghost" label="Kembali" isDisabled={sending} icon={<ArrowLeft aria-hidden="true" size={20} className="shrink-0" />} onClick={closeForm} />
+              <h2 className="m-0 text-body font-emphasis text-fg">Ganti kata sandi</h2>
+            </div>
+            {pwForm(<div className="pt-2">{submit}</div>)}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-24">{pwForm(<div className="pt-6">{submit}</div>)}</div>
-        </div>,
-        document.body,
+        </BottomSheet>
       )
       : (
-        <Dialog label="Ganti kata sandi" isOpen onOpenChange={(v) => { if (!v) closeForm() }}>
+        <Dialog label="Ganti kata sandi" isOpen onOpenChange={(v) => { if (!v && !sending) closeForm() }}>
           <div className="flex items-start gap-4 px-6 pt-6">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <h2 className="m-0 text-heading font-emphasis text-fg">Ganti kata sandi</h2>
               <p className="m-0 text-caption text-fg-muted">Akun <span className="tabular-nums slashed-zero">@{username}</span></p>
             </div>
-            <IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={closeForm} />
+            <IconButton size="sm" variant="ghost" label="Tutup" isDisabled={sending} icon={<X aria-hidden="true" size={16} className="shrink-0" />} onClick={closeForm} />
           </div>
           {pwForm(
             <div className="flex items-center justify-end gap-2 border-t border-line px-6 py-4">
-              <Button size="md" variant="secondary" label="Batal" onClick={closeForm} />
+              <Button size="md" variant="secondary" label="Batal" isDisabled={sending} onClick={closeForm} />
               {submit}
             </div>,
             'flex flex-col gap-5 p-6',
@@ -268,7 +270,7 @@ export default function Account() {
             desc="Mengganti kata sandi membuat semua sesi keluar."
             action={(
               <div ref={gantiRef} data-pending={sending ? 'pending' : undefined}>
-                <Button size="sm" variant="secondary" label="Ganti" aria-haspopup="dialog" onClick={openForm} />
+                <Button size="sm" variant="secondary" label="Ganti" aria-haspopup="dialog" isDisabled={sending} isLoading={sending} onClick={openForm} />
               </div>
             )}
           />
