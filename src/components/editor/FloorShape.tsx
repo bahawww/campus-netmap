@@ -10,6 +10,12 @@ import { type EditorCtx } from './ctx'
 export default function FloorShape({ ctx }: { ctx: EditorCtx }) {
   const { building, level, floors, data, ed, tool, setTool, draft, setFloorOutline } = ctx
   const [msg, setMsg] = useState('')
+  const scopeKey = `${building.id}|${level}|${ed.mode}|${ed.shape}`
+  const [seenScope, setSeenScope] = useState(scopeKey)
+  if (scopeKey !== seenScope) {
+    setSeenScope(scopeKey)
+    setMsg('')
+  }
   const cur = floors.find((f) => f.level === level)
   const own = !!cur?.outline
   const fmode = ed.mode === 'building' && ed.shape === 'floor'

@@ -10,6 +10,10 @@ import type { Pt } from '../geo'
 import type { Building, FloorPlan } from '../types'
 import { num } from '../format'
 
+const IMG = /^image\/(png|jpeg|webp)$/
+const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name)
+const PDF_HINT = 'File PDF belum didukung langsung. Ekspor halaman PDF ke PNG, JPG, atau WebP lalu impor kembali.'
+
 // Isi bagian "Denah latar" (lipatan + lazy-load di Properti lantai). Denah latar per lantai: impor gambar denah, atur posisi/skala/putaran/transparansi, lalu jiplak ruangan di atasnya
 export default function PlanPanel({ building, level }: { building: Building; level: number }) {
   const updateFloor = useDataStore((s) => s.updateFloor)
@@ -19,6 +23,13 @@ export default function PlanPanel({ building, level }: { building: Building; lev
   const err = usePlanUpload((s) => (s.bid === building.id && s.level === level ? s.error : undefined))
   const uploading = usePlanUpload((s) => s.bid === building.id && s.level === level && !!s.plan)
   const [m, setMeasured] = useState(0), [r, setReal] = useState(0)
+  const [pdfNote, setPdfNote] = useState('')
+  const scopeKey = `${building.id}|${level}`
+  const [seenScope, setSeenScope] = useState(scopeKey)
+  if (scopeKey !== seenScope) {
+    setSeenScope(scopeKey)
+    setPdfNote('')
+  }
   const floor = building.floors.find((f) => f.level === level)
   const plan = floor?.plan
   useEffect(() => { if (!plan || plan.hidden) setAdjust(false) }, [plan, setAdjust])
@@ -27,7 +38,20 @@ export default function PlanPanel({ building, level }: { building: Building; lev
   const setRect = (patch: Partial<FloorPlan>) => plan && updateFloor(building.id, level, { plan: unpin(plan, patch) }) // angka lebar/putar: pin sudut dilepas
 
   const pick = (file: File | undefined) => {
-    if (file) importPlan(building, level, file).catch(() => {}) // ganti gambar: posisi lama dipertahankan; alasan gagal tampil inline dari store
+    if (!file) return
+    if (isPdf(file)) { setPdfNote(PDF_HINT); return }
+    setPdfNote('')
+    importPlan(building, level, file).catch(() => {}) // ganti gambar: posisi lama dipertahankan; alasan gagal tampil inline dari store
+  }
+  const onDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    const files = [...(e.dataTransfer?.files ?? [])]
+    if (!files.length) return
+    e.preventDefault()
+    e.stopPropagation()
+    const img = files.find((f) => IMG.test(f.type))
+    if (img) { pick(img); return }
+    if (files.some(isPdf)) setPdfNote(PDF_HINT)
+    else setPdfNote('Format file tidak didukung. Gunakan gambar PNG, JPG, atau WebP.')
   }
   const fileBtn = (text: string, withIcon = false) => (
     <Button label={text} variant="secondary" size="sm" className="flex-1" icon={withIcon ? <Upload aria-hidden="true" className="w-4 h-4 shrink-0" /> : undefined} onClick={() => input.current?.click()} />
@@ -36,7 +60,12 @@ export default function PlanPanel({ building, level }: { building: Building; lev
   const scaleOk = m > 0 && r > 0 && Number.isFinite(m / r)
 
   return (
-    <div className="flex flex-col gap-2" data-pending={uploading ? 'pending' : undefined}>
+    <div
+      className="flex flex-col gap-2"
+      data-pending={uploading ? 'pending' : undefined}
+      onDragOver={(e) => { if ([...(e.dataTransfer?.items ?? [])].some((i) => i.kind === 'file')) e.preventDefault() }}
+      onDrop={onDrop}
+    >
       {!plan ? <>
         <p className="text-caption leading-relaxed text-fg-muted">Impor gambar denah (PNG, JPG, WebP) lalu jiplak ruangan di atasnya. Gambar hanya tampil di mode edit. PDF: ekspor dulu halamannya ke PNG.</p>
         <div className="my-2 flex flex-wrap gap-2">{fileBtn('Impor denah…', true)}</div>
@@ -76,6 +105,7 @@ export default function PlanPanel({ building, level }: { building: Building; lev
       </>}
       {/* native: input berkas tersembunyi, dipicu tombol aplikasi */}
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
+      {pdfNote && <p role="alert" className="text-caption font-emphasis text-status-warn">{pdfNote}</p>}
       {err && <p className="text-caption font-emphasis text-status-danger">{err}</p>}
     </div>
   )

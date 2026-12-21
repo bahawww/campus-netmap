@@ -20,6 +20,12 @@ export function withSideLength(pts: Pt[], i: number, len: number): Pt[] | null {
 // Panjang tiap sisi ruangan sebagai isian angka; tertutup bawaan supaya panel tetap ringkas
 export function SideLengths({ id, pts, locked }: { id: string; pts: Pt[]; locked?: boolean }) {
   const [msg, setMsg] = useState('')
+  const scopeKey = `${id}|${pts.length}`
+  const [seenScope, setSeenScope] = useState(scopeKey)
+  if (scopeKey !== seenScope) {
+    setSeenScope(scopeKey)
+    setMsg('')
+  }
   const commit = (i: number, v: number) => {
     const next = withSideLength(pts, i, v)
     const ds = useDataStore.getState()

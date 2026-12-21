@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Marker, useMap } from 'react-map-gl/maplibre'
-import { angleDeg, areaM2, bbox, center, mPerDeg, open, rotatePt, scaleAround, simpleRing, snapTol, translate, type Guide, type Pt } from '../geo'
+import { angleDeg, areaM2, bbox, center, isSimpleRing, mPerDeg, open, rotatePt, scaleAround, snapTol, translate, type Guide, type Pt } from '../geo'
 import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
 import { categoryOf, isPickable, useEditorLayers } from '../editorLayers'
@@ -8,9 +8,19 @@ import { cn } from '../ui/cn'
 import { devicePt, flushFrame, justDragged, markDragEnd, mods, onFrame, othersBoxes, snapMove, snapPoint, useEditor, useEditorStable } from '../editorStore'
 import { beginDragUndo, deltaLabel, dragUndoOpen, endDragUndo, pushEdge, pushOffset, spaceSnap } from '../dragAssist'
 import { unit } from '../format'
+import { toast } from '../toast'
 
 const MIN_SCALE = 0.02
 const NO_OUTLINE = 'Denah tidak boleh memotong isi gedung atau menimpa gedung lain'
+let lastOutlineWarn = 0
+const warnOutline = () => {
+  useEditor.setState({ notice: NO_OUTLINE })
+  const now = Date.now()
+  if (now - lastOutlineWarn > 1200) {
+    lastOutlineWarn = now
+    toast.error(NO_OUTLINE)
+  }
+}
 const ROT_STEP = 15 // derajat; tahan Shift saat memutar
 // Putaran bebas yang sedang berjalan: titik poros tetap, sudut kursor terakhir, total sudut dan yang sudah diterapkan
 let rot: { pivot: Pt; last: number; total: number; applied: number } | null = null
@@ -109,7 +119,15 @@ export default function EditorLayer() {
   const excl = bmode ? [building?.id ?? ''] : selectedIds
   const others = othersBoxes(excl)
   // Mode ruangan: setPts (ditolak kalau keluar denah gedung). Mode gedung: seluruh isi gedung ikut bergerak.
-  const apply = (entries: [string, Pt[]][], carry?: (p: Pt) => Pt) => (fmode ? setFloorShape(entries[0][1]) : bmode ? setOutline(entries[0][0], entries[0][1], carry) : setPts(entries, carry))
+  const apply = (entries: [string, Pt[]][], carry?: (p: Pt) => Pt) => {
+    if (fmode) return setFloorShape(entries[0][1])
+    if (bmode) {
+      const ok = setOutline(entries[0][0], entries[0][1], carry)
+      if (!ok) warnOutline()
+      return ok
+    }
+    return setPts(entries, carry)
+  }
   const allPts = items.flatMap((i) => i.pts)
   const c = center(allPts)
   const b = bbox(allPts)
@@ -121,15 +139,18 @@ export default function EditorLayer() {
     const sp = spaceSnap({ minX: b.minX + dx, maxX: b.maxX + dx, minY: b.minY + dy, maxY: b.maxY + dy }, excl, map.getZoom(), s.guides)
     dx += sp.dx; dy += sp.dy
     let moved: Pt = [0, 0]
+    let okMove = false
     // Menabrak dinding gedung: coba geser sepanjang dinding (hanya x atau y)
     for (const [mx, my] of [[dx, dy], [dx, 0], [0, dy]]) {
       const entries = items.map((i) => [i.id, translate(i.pts, mx, my)] as [string, Pt[]])
       if (fmode ? setFloorShape(entries[0][1]) : bmode ? setOutline(entries[0][0], entries[0][1], (p) => [p[0] + mx, p[1] + my]) : canPlace(entries)) {
         if (!bmode) apply(entries, (p) => [p[0] + mx, p[1] + my])
         moved = [mx, my]
+        okMove = true
         break
       }
     }
+    if (!okMove && bmode && !fmode) warnOutline()
     setGuides([...s.guides, ...sp.guides])
     const from = moveFrom ?? c
     useEditor.getState().setSnapLabel(deltaLabel(c[0] + moved[0] - from[0], c[1] + moved[1] - from[1], c[1]))
@@ -185,7 +206,7 @@ export default function EditorLayer() {
     const entries = items.map((i) => [i.id, scaleAround(i.pts, anchor, sx, sy)] as [string, Pt[]])
     // Ubah ukuran gedung: isi (ruangan, perangkat, pintu) TIDAK ikut diskala; ditolak kalau isi jadi keluar denah
     if (fmode) setFloorShape(entries[0][1])
-    else if (bmode) { if (!setOutline(entries[0][0], entries[0][1])) useEditor.setState({ notice: NO_OUTLINE }) }
+    else if (bmode) { if (!setOutline(entries[0][0], entries[0][1])) warnOutline() }
     else apply(entries, (q) => scaleAround([q], anchor, sx, sy)[0])
   }
 
@@ -229,7 +250,7 @@ export default function EditorLayer() {
     const { pts: p0, i } = push
     const s = snap1(raw)
     let off = pushOffset(p0, i, s.p)
-    const ok = (o: number) => { const r = pushEdge(p0, i, o); return simpleRing(r) && areaM2(r) > 0.01 && (bmode || canPlace([[id, r]])) }
+    const ok = (o: number) => { const r = pushEdge(p0, i, o); return isSimpleRing(r) && areaM2(r) > 0.01 && (bmode || canPlace([[id, r]])) }
     if (!ok(off)) {
       if (!ok(0)) return
       let lo = 0, hi = off
@@ -239,7 +260,7 @@ export default function EditorLayer() {
     setGuides(s.guides)
     useEditor.getState().setSnapLabel(`Dorong ${unit(off, 'm', 2)}`)
     // denah gedung ditolak (isi jadi di luar / menimpa gedung lain): beri alasan, bukan diam
-    if (bmode && !fmode) { if (!setOutline(id, pushEdge(p0, i, off))) useEditor.setState({ notice: NO_OUTLINE }) }
+    if (bmode && !fmode) { if (!setOutline(id, pushEdge(p0, i, off))) warnOutline() }
     else apply([[id, pushEdge(p0, i, off)]])
   }
   return (
@@ -249,7 +270,12 @@ export default function EditorLayer() {
         const mid: Pt = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
         return (
           <Marker key={`m${i}/${pts.length}`} longitude={mid[0]} latitude={mid[1]} {...drag} clickTolerance={4}
-            onClick={(e) => { stop(e); if (!justDragged()) apply([[id, [...pts.slice(0, i + 1), mid, ...pts.slice(i + 1)]]]) }}
+            onClick={(e) => {
+              stop(e)
+              if (justDragged()) return
+              const next = [...pts.slice(0, i + 1), mid, ...pts.slice(i + 1)]
+              if (isSimpleRing(next)) apply([[id, next]])
+            }}
             onDragStart={() => { push = { pts, i }; begin() }}
             onDrag={(e) => { const q: Pt = [e.lngLat.lng, e.lngLat.lat]; frame(() => pushTo(q)) }}
             onDragEnd={() => { drag.onDragEnd(); push = null }}>
@@ -264,17 +290,24 @@ export default function EditorLayer() {
           frame(() => {
             const s = snap1(q)
             setGuides(s.guides)
-            apply([[id, pts.map((r, j) => (j === i ? s.p : r))]])
+            const next = pts.map((r, j) => (j === i ? s.p : r))
+            if (isSimpleRing(next)) apply([[id, next]])
           })
         }}>
           <div data-nograb className={cn(HANDLE, HANDLE_HOVER, RING, VERTEX)} title="Seret: ubah bentuk. Klik dua kali: hapus titik" onClick={(e) => {
             if (!touchOnly() || justDragged() || !twiceTapped(`${id}:${i}`)) return
             e.stopPropagation()
-            if (pts.length > 3) apply([[id, pts.filter((_, j) => j !== i)]])
+            if (pts.length > 3) {
+              const next = pts.filter((_, j) => j !== i)
+              if (isSimpleRing(next)) apply([[id, next]])
+            }
           }} onDoubleClick={(e) => {
             e.stopPropagation()
             if (touchOnly()) return // ketuk dua kali di sentuh sudah ditangani onClick di atas
-            if (pts.length > 3) apply([[id, pts.filter((_, j) => j !== i)]])
+            if (pts.length > 3) {
+              const next = pts.filter((_, j) => j !== i)
+              if (isSimpleRing(next)) apply([[id, next]])
+            }
           }} />
         </Marker>
       ))}
