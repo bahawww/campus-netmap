@@ -8,12 +8,16 @@ import type { ServerPlugin } from './host.ts'
 import { audit } from './audit.ts'
 import { clientIp } from './auth.ts'
 import { agentOrigin } from './collab.ts'
+import { db } from './db.ts'
 import { doc } from './doc.ts'
-import { idemRun } from './idem.ts'
-import { describe, findDevices, getFloor, getLinks, listBuildings, MAX_OPS, OpSchema, plan, recheck, RefError, summarize, validateMap, type Change } from './mcpMap.ts'
+import { readTopo } from './metrics/index.ts'
+import { describe, findDevices, getFloor, getLinks, listBuildings, MAX_OPS, OpSchema, plan, recheck, RefError, resolveBuilding, resolveDevice, summarize, validateMap, Work, type Change } from './mcpMap.ts'
 import { analyzeImpact, getCampusOverview, getDeviceDetails, getLiveStatus, getTopology, listVersions, suggestFixes, tracePath } from './mcpTopo.ts'
 import { MCP_COOKBOOK_MD, MCP_GUIDE_MD, MCP_INSTRUCTIONS, promptAuditAndFix, promptDesignFloor, promptNetworkDeployment, promptTroubleshootOutage } from './mcpGuide.ts'
+import { dayGrid, slaReport } from './sla.ts'
 import { bearerOf, canWrite, tokens, type TokenUser } from './tokens.ts'
+import { compareTopology } from './vendors/hub.ts'
+import { docSource, getVendorHub } from './vendors/index.ts'
 import { saveVersion } from './versions.ts'
 
 // MCP (Model Context Protocol) di /mcp: agen AI membaca dan menyunting peta lewat Streamable HTTP, stateless (respons JSON, tanpa sesi).
@@ -26,10 +30,77 @@ const PLAN_TTL = 10 * 60_000
 const MAX_PLANS = 20 // rencana tersimpan per pengguna
 const FAIL_WINDOW = 10 * 60_000, MAX_FAILS = 20 // token salah per IP
 
+const IDEM_TTL = 10 * 60_000
+const inFlight = new Map<string, Promise<ApplyOutcome>>()
+
 interface Plan { userId: number; t: number; changes: Change[]; summary: string; ops: number }
 const plans = new Map<string, Plan>()
 const prune = (now = Date.now()) => { for (const [k, p] of plans) if (now - p.t > PLAN_TTL) plans.delete(k) }
 const fails = new Map<string, { n: number; t: number }>()
+
+const canonicalJson = (v: unknown): string => {
+  if (v === null || typeof v !== 'object') return JSON.stringify(v)
+  if (Array.isArray(v)) return `[${v.map(canonicalJson).join(',')}]`
+  const o = v as Record<string, unknown>
+  const keys = Object.keys(o).filter((k) => o[k] !== undefined).sort()
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(o[k])}`).join(',')}}`
+}
+
+export interface ApplyOutcome { ok: boolean; status: number; data: Record<string, unknown> }
+
+/** Terapkan planToken lalu tunggu verifikasi validator sebelum menyimpan respons 200 ke tabel idem. */
+export async function applyPlanForUser(user: { id: number; name: string; role: string; username: string; allowedBuildings?: string[] | null }, planToken: string, store: Map<string, Plan> = plans): Promise<ApplyOutcome> {
+  const idemKey = `mcp.apply ${user.id} ${planToken}`
+  const running = inFlight.get(idemKey)
+  if (running) return running
+  const hit = db.prepare('SELECT status, body FROM idem WHERE k = ? AND t > ?').get(idemKey, Date.now() - IDEM_TTL) as { status: number; body: string } | undefined
+  if (hit) return { ok: hit.status < 300, status: hit.status, data: { ...(JSON.parse(hit.body) as Record<string, unknown>), replayed: true } }
+
+  const run = (async (): Promise<ApplyOutcome> => {
+    prune()
+    const p = store.get(planToken)
+    if (!p || p.userId !== user.id) return { ok: false, status: 410, data: { error: 'planToken tidak dikenal atau kedaluwarsa. Buat rencana baru dengan plan_changes.' } }
+    const rc = recheck(doc, p.changes)
+    if (rc.conflicts.length) { store.delete(planToken); return { ok: false, status: 409, data: { error: 'Peta sudah berubah sejak rencana dibuat. Buat rencana baru.', conflicts: rc.conflicts } } }
+    if (rc.errors.length) { store.delete(planToken); return { ok: false, status: 422, data: { error: 'Rencana tidak lagi valid terhadap peta sekarang', errors: rc.errors } } }
+    const versionId = saveVersion(`Sebelum edit AI: ${p.summary}`.slice(0, 120), false)
+    const expected = p.changes.map((c) => ({
+      kind: c.kind,
+      id: c.key,
+      action: c.before === undefined ? 'tambah' : c.after === undefined ? 'hapus' : 'ubah',
+      afterJson: c.after === undefined ? undefined : canonicalJson(c.after),
+    }))
+    doc.transact(() => {
+      for (const c of p.changes) { const m = doc.getMap(c.kind); if (c.after === undefined) m.delete(c.key); else m.set(c.key, c.after) }
+      doc.getArray('log').push([{ t: Date.now(), u: user.name, x: `Agen MCP: ${p.summary}`.slice(0, 400) }])
+    }, agentOrigin(user as never, 'mcp'))
+    audit(user as never, 'peta.edit.ai', p.summary, `versi ${versionId}, ${p.ops} op, ${p.changes.length} entitas`)
+    store.delete(planToken)
+    const res = {
+      ok: true,
+      versionId,
+      summary: p.summary,
+      applied: p.changes.length,
+      changes: expected.map(({ kind, id, action }) => ({ kind, id, action })),
+    }
+    // Validator server mengembalikan entitas yang ditolak di microtask setelah transaksi: pastikan isi akhir sesuai before caching ke idem
+    await new Promise((r) => setImmediate(r))
+    const reverted = expected.filter((c) => {
+      const actual = doc.getMap(c.kind).get(c.id)
+      if (c.action === 'hapus') return actual !== undefined
+      return actual === undefined || canonicalJson(actual) !== c.afterJson
+    }).map((c) => ({ kind: c.kind, id: c.id }))
+    if (reverted.length) {
+      return { ok: false, status: 422, data: { error: 'Sebagian perubahan ditolak validator server', ...res, ok: false, reverted } }
+    }
+    const now = Date.now()
+    db.prepare('DELETE FROM idem WHERE t <= ?').run(now - IDEM_TTL)
+    db.prepare('INSERT OR REPLACE INTO idem (k, t, status, body) VALUES (?, ?, ?, ?)').run(idemKey, now, 200, JSON.stringify(res))
+    return { ok: true, status: 200, data: res }
+  })()
+  inFlight.set(idemKey, run)
+  try { return await run } finally { inFlight.delete(idemKey) }
+}
 
 const ok = (v: unknown): CallToolResult => ({ content: [{ type: 'text', text: JSON.stringify(v) }] })
 const fail = (message: string, extra: Record<string, unknown> = {}): CallToolResult => ({ isError: true, content: [{ type: 'text', text: JSON.stringify({ error: message, ...extra }) }] })
@@ -46,7 +117,7 @@ const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true,
 
 function server(user: TokenUser) {
   const writable = canWrite(user)
-  const s = new McpServer({ name: 'campus-netmap', version: '2.0.0' }, {
+  const s = new McpServer({ name: 'campus-netmap', version: '2.1.0' }, {
     instructions: MCP_INSTRUCTIONS,
   })
 
@@ -133,7 +204,7 @@ function server(user: TokenUser) {
     description: 'Cari perangkat menurut ID, nama, IP, MAC, model, atau nama ruangan (cocok persis diurutkan dulu). Kosongkan query untuk menampilkan semua.',
     inputSchema: {
       query: z.string().max(200), building: z.string().max(200).optional().describe('ID atau nama gedung'),
-      type: z.enum(['router', 'switch', 'ap', 'server']).optional(), limit: z.number().int().min(1).max(100).optional().describe('default 20'),
+      type: z.enum(['router', 'switch', 'ap', 'server', 'ups', 'patch']).optional(), limit: z.number().int().min(1).max(100).optional().describe('default 20'),
     },
   }, ({ query, building, type, limit }) => guard(() => findDevices(doc, query, { building, type, limit })))
 
@@ -206,6 +277,56 @@ function server(user: TokenUser) {
     inputSchema: { limit: z.number().int().min(1).max(100).optional().describe('jumlah versi terbaru (default 20)') },
   }, ({ limit }) => guard(() => listVersions(limit)))
 
+  s.registerTool('get_vendor_telemetry', {
+    title: 'Telemetri multi-vendor', annotations: READ,
+    description: 'Ambil ringkasan poll multi-vendor (SNMP, MikroTik, Cisco, LibreNMS) atau snapshot detail satu perangkat bila device diisi.',
+    inputSchema: { device: z.string().min(1).max(200).optional().describe('ID, nama, atau IP perangkat; kosong = ringkasan semua perangkat') },
+  }, ({ device }) => guard(() => {
+    const hub = getVendorHub()
+    if (!hub.enabled) return { enabled: false, mode: hub.cfg.mode, message: 'Lapisan telemetri vendor belum aktif (atur NETMAP_VENDOR_MODE=mock atau live).' }
+    if (!device) return hub.summary()
+    const d = resolveDevice(new Work(doc), device)
+    const id = String((d.properties as Record<string, unknown>).id)
+    const snap = hub.snapshot(id)
+    return snap ?? { enabled: true, deviceId: id, polled: false, message: 'Perangkat belum memiliki data poll vendor.' }
+  }))
+
+  s.registerTool('get_topology_drift', {
+    title: 'Drift topologi peta vs jaringan', annotations: READ,
+    description: 'Bandingkan kabel pada peta digital twin dengan neighbor hasil discovery LLDP/CDP/MNDP dari lapisan vendor.',
+  }, () => guard(() => {
+    const hub = getVendorHub()
+    if (!hub.enabled) return { enabled: false, confirmed: [], missingInNetwork: [], notOnMap: [], message: 'Lapisan vendor belum aktif; drift topologi membutuhkan hasil discovery LLDP/CDP/MNDP.' }
+    if (!hub.last) return { enabled: true, at: null, confirmed: [], missingInNetwork: [], notOnMap: [], message: 'Belum ada hasil poll vendor.' }
+    const diff = compareTopology(hub.last.entries, docSource.targets(), docSource.links())
+    return { enabled: true, at: hub.last.at, counts: { confirmed: diff.confirmed.length, missingInNetwork: diff.missingInNetwork.length, notOnMap: diff.notOnMap.length }, ...diff }
+  }))
+
+  s.registerTool('get_sla_report', {
+    title: 'Laporan SLA jaringan', annotations: READ,
+    description: 'Hitung uptime, RTT rata-rata, jumlah insiden, dan durasi mati terpanjang selama 7 atau 30 hari dari data monitoring.',
+    inputSchema: {
+      days: z.union([z.literal(7), z.literal(30)]).optional().describe('periode hari (7 atau 30, default 7)'),
+      by: z.enum(['building', 'device']).optional().describe('pengelompokan (default building)'),
+      building: z.string().min(1).max(200).optional().describe('ID atau nama gedung untuk membatasi cakupan laporan'),
+    },
+  }, ({ days, by, building }) => guard(() => {
+    const d = days ?? 7
+    const group = by ?? 'building'
+    const full = readTopo()
+    let scoped = full
+    if (building) {
+      const b = resolveBuilding(new Work(doc), building)
+      scoped = {
+        ...full,
+        buildings: full.buildings.filter((x) => x.id === b.id),
+        devices: full.devices.filter((x) => x.building === b.id),
+      }
+    }
+    const report = slaReport(scoped, d, group)
+    return group === 'building' ? { ...report, grid: dayGrid(scoped), tz: process.env.NETMAP_TZ || 'Asia/Jakarta' } : report
+  }))
+
   // ---- Tool Tulis: Plan -> Apply (2 tahap aman)
   s.registerTool('plan_changes', {
     title: 'Rencanakan suntingan (dry run)',
@@ -238,29 +359,9 @@ function server(user: TokenUser) {
     inputSchema: { planToken: z.string().min(1).max(100) },
   }, async ({ planToken }) => {
     if (!writable) return fail(user.role === 'viewer' ? 'Peran viewer hanya boleh membaca peta' : 'Token ini baca saja')
-    const [status, out, replayed] = idemRun('mcp.apply', `${user.id} ${planToken}`, () => {
-      prune()
-      const p = plans.get(planToken)
-      if (!p || p.userId !== user.id) return [410, { error: 'planToken tidak dikenal atau kedaluwarsa. Buat rencana baru dengan plan_changes.' }]
-      const rc = recheck(doc, p.changes)
-      if (rc.conflicts.length) { plans.delete(planToken); return [409, { error: 'Peta sudah berubah sejak rencana dibuat. Buat rencana baru.', conflicts: rc.conflicts }] }
-      if (rc.errors.length) { plans.delete(planToken); return [422, { error: 'Rencana tidak lagi valid terhadap peta sekarang', errors: rc.errors }] }
-      const versionId = saveVersion(`Sebelum edit AI: ${p.summary}`.slice(0, 120), false)
-      doc.transact(() => {
-        for (const c of p.changes) { const m = doc.getMap(c.kind); if (c.after === undefined) m.delete(c.key); else m.set(c.key, c.after) }
-        doc.getArray('log').push([{ t: Date.now(), u: user.name, x: `Agen MCP: ${p.summary}`.slice(0, 400) }])
-      }, agentOrigin(user, 'mcp'))
-      audit(user, 'peta.edit.ai', p.summary, `versi ${versionId}, ${p.ops} op, ${p.changes.length} entitas`)
-      plans.delete(planToken)
-      return [200, { ok: true, versionId, summary: p.summary, applied: p.changes.length, changes: p.changes.map((c) => ({ kind: c.kind, id: c.key, action: c.before === undefined ? 'tambah' : c.after === undefined ? 'hapus' : 'ubah' })) }]
-    })
-    if (status >= 300) return fail(String((out as { error: string }).error), out as Record<string, unknown>)
-    const res = out as { changes: { kind: Change['kind']; id: string; action: string }[] } & Record<string, unknown>
-    if (replayed) return ok({ ...res, replayed: true })
-    // Validator server mengembalikan entitas yang ditolak di microtask setelah transaksi: pastikan semuanya tetap tertulis
-    await new Promise((r) => setImmediate(r))
-    const reverted = res.changes.filter((c) => (doc.getMap(c.kind).get(c.id) === undefined) !== (c.action === 'hapus')).map((c) => ({ kind: c.kind, id: c.id }))
-    return reverted.length ? fail('Sebagian perubahan ditolak validator server', { ...res, reverted }) : ok(res)
+    const out = await applyPlanForUser(user, planToken)
+    if (!out.ok) return fail(String(out.data.error ?? 'Gagal menerapkan rencana'), out.data)
+    return ok(out.data)
   })
   return s
 }

@@ -302,7 +302,7 @@ const at = z.object({
   lngLat: lngLat.optional(),
   localM: localM.optional(),
 }).describe('Posisi perangkat. Isi room, lngLat, atau localM (boleh room + titik). Titik wajib di dalam poligon ruangan.')
-const devType = z.enum(['router', 'switch', 'ap', 'server'])
+const devType = z.enum(['router', 'switch', 'ap', 'server', 'ups', 'patch'])
 const rectM = z.object({
   x: z.number().describe('jarak tepi kiri dari origin localM gedung (m, ke timur)'),
   y: z.number().describe('jarak tepi bawah dari origin localM gedung (m, ke utara)'),
@@ -321,13 +321,32 @@ const devFields = {
   txPower: z.number().optional(),
   band: z.enum(['2.4', '5', '6']).optional(),
   channel: z.number().int().min(1).max(233).optional(),
+  rack: z.string().max(40).optional(),
+  uPos: z.number().int().min(1).max(52).optional(),
+  uHeight: z.number().int().min(1).max(10).optional(),
+  rackFace: z.enum(['front', 'rear']).optional(),
+  vendor: z.string().max(60).optional(),
+  librenms: z.string().max(200).optional(),
+  poweredBy: z.string().max(80).optional(),
+  mgmtVlan: z.number().int().min(1).max(4094).optional(),
+  capacityVa: z.number().min(0).max(1_000_000).optional(),
+  runtimeMin: z.number().min(0).max(10_080).optional(),
+}
+const linkFields = {
+  portA: z.string().max(40).optional(),
+  portB: z.string().max(40).optional(),
+  label: z.string().max(200).optional(),
+  route: z.enum(['straight', 'orth']).optional().describe('lurus (straight) atau siku otomatis (orth)'),
+  speedMbps: z.number().min(1).max(1_000_000).optional(),
+  mode: z.enum(['access', 'trunk', 'routed']).optional(),
+  vlans: z.array(z.number().int().min(1).max(4094)).max(4094).optional(),
 }
 export const OpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('add_device'), name: z.string().min(1).max(200), type: devType, building: ref, level: levelRef, at, ...devFields }),
   z.object({ op: z.literal('move_device'), device: ref, at, building: ref.optional(), level: levelRef.optional() }),
   z.object({ op: z.literal('update_device'), device: ref, set: z.object({ type: devType.optional(), ...devFields }).strict() }),
   z.object({ op: z.literal('delete_device'), device: ref, withLinks: z.boolean().optional().describe('true = ikut hapus kabelnya. Tanpa ini perangkat berkabel ditolak') }),
-  z.object({ op: z.literal('add_link'), a: ref, b: ref, kind: z.enum(['utp', 'fiber', 'wireless']), portA: z.string().max(40).optional(), portB: z.string().max(40).optional(), label: z.string().max(200).optional(), route: z.enum(['straight', 'orth']).optional().describe('lurus (straight) atau siku otomatis (orth)') }),
+  z.object({ op: z.literal('add_link'), a: ref, b: ref, kind: z.enum(['utp', 'fiber', 'wireless']), ...linkFields }),
   z.object({
     op: z.literal('update_link'),
     link: ref.optional().describe('ID kabel'),
@@ -335,12 +354,9 @@ export const OpSchema = z.discriminatedUnion('op', [
     b: ref.optional().describe('perangkat ujung B (bila tanpa ID kabel)'),
     set: z.object({
       kind: z.enum(['utp', 'fiber', 'wireless']).optional(),
-      portA: z.string().max(40).optional(),
-      portB: z.string().max(40).optional(),
-      label: z.string().max(200).optional(),
-      route: z.enum(['straight', 'orth']).optional(),
+      ...linkFields,
     }).strict(),
-  }).describe('ubah jenis kabel, port, label, atau rute (straight/orth) pada kabel yang ada'),
+  }).describe('ubah jenis kabel, port, label, kecepatan, VLAN, atau rute (straight/orth) pada kabel yang ada'),
   z.object({ op: z.literal('delete_link'), link: ref.optional().describe('ID kabel'), a: ref.optional(), b: ref.optional() }),
   z.object({
     op: z.literal('add_room'), building: ref, level: levelRef, name: z.string().min(1).max(200),
@@ -423,7 +439,7 @@ export const MAX_OPS = 200
 // ID seperti src/uid.ts: awalan terbaca + waktu + acak (antar-klien tidak bertabrakan)
 let seq = 0
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}${(seq++ % 46656).toString(36).padStart(3, '0')}${randomBytes(6).toString('base64url').toLowerCase().replace(/[^a-z0-9]/g, '0').slice(0, 8)}`
-const PREFIX: Record<string, string> = { router: 'RT', switch: 'SW', ap: 'AP', server: 'SRV' }
+const PREFIX: Record<string, string> = { router: 'RT', switch: 'SW', ap: 'AP', server: 'SRV', ups: 'UPS', patch: 'PP' }
 function deviceId(w: Work, type: string) {
   const pre = PREFIX[type], ids = [...w.maps.devices.keys()]
   let n = 1
@@ -710,7 +726,7 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
       if (a.id === b.id) throw new RefError('Kabel ke perangkat itu sendiri')
       if (w.values('links').some((l) => isObj(l) && ((l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id)))) warn(`Sudah ada kabel antara ${S(a.name)} dan ${S(b.name)}; kabel kedua tetap ditambahkan`)
       const id = uid('l')
-      w.set('links', id, clean({ id, a: a.id, b: b.id, kind: op.kind, route: op.route ?? 'straight', portA: op.portA, portB: op.portB, label: op.label }))
+      w.set('links', id, clean({ id, a: a.id, b: b.id, kind: op.kind, route: op.route ?? 'straight', portA: op.portA, portB: op.portB, label: op.label, speedMbps: op.speedMbps, mode: op.mode, vlans: op.vlans }))
       return
     }
     case 'update_link': {
@@ -1171,7 +1187,7 @@ export function linkInfo(w: Work, l: Obj, from?: string) {
   const m = cableM(w, l)
   const crossFloor = !!a && !!b && (props(a).building !== props(b).building || props(a).level !== props(b).level)
   // lengthM = jalur mendatar di peta; cableM = panjang kabel seperti editor (ditambah naik/turun lantai), dipakai batas UTP 100 m
-  const base = clean({ id: S(l.id), kind: l.kind, portA: l.portA, portB: l.portB, label: l.label, lengthM: m ? r2(m.flat) : null, cableM: m ? r2(m.total) : null, lengthNote: crossFloor ? 'lengthM = jalur mendatar di peta; cableM = ditambah naik/turun lantai (antar gedung: turun ke lantai dasar di kedua ujung)' : undefined, crossFloor })
+  const base = clean({ id: S(l.id), kind: l.kind, portA: l.portA, portB: l.portB, label: l.label, speedMbps: l.speedMbps, mode: l.mode, vlans: l.vlans, lengthM: m ? r2(m.flat) : null, cableM: m ? r2(m.total) : null, lengthNote: crossFloor ? 'lengthM = jalur mendatar di peta; cableM = ditambah naik/turun lantai (antar gedung: turun ke lantai dasar di kedua ujung)' : undefined, crossFloor })
   if (from) {
     const mine = l.a === from ? 'a' : 'b'
     return { ...base, localPort: mine === 'a' ? l.portA : l.portB, peer: end(mine === 'a' ? l.b : l.a), peerPort: mine === 'a' ? l.portB : l.portA }
@@ -1247,6 +1263,58 @@ export function validateMap(doc: Doc, opts: { building?: string } = {}) {
     if (seenName.has(n)) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `nama sama dengan perangkat ${seenName.get(n)} (rujuk dengan ID)`, type: 'duplicate_name' }); else seenName.set(n, id)
   }
   warnings.push(...deviceLinkWarnings(w, new Set(w.maps.devices.keys()), new Set(w.maps.links.keys())))
+  // Pemeriksaan anggaran PoE (selaras dengan src/poe.ts: AP bawaan 15 W, hanya kabel UTP yang memberi daya)
+  const DEFAULT_AP_POE_W = 15
+  const poeDrawOf = (p: Obj) => (p.poeDrawW !== undefined && p.poeDrawW !== null ? Number(p.poeDrawW) : p.type === 'ap' ? DEFAULT_AP_POE_W : 0)
+  for (const d of w.values('devices')) {
+    const p = props(d), id = S(p.id)
+    if (p.poeBudgetW === undefined || p.poeBudgetW === null) continue
+    const budget = Number(p.poeBudgetW)
+    const peerIds = new Set<string>()
+    for (const l of w.values('links') as Obj[]) {
+      if (l.kind !== 'utp') continue
+      if (l.a === id && l.b !== id) peerIds.add(S(l.b))
+      else if (l.b === id && l.a !== id) peerIds.add(S(l.a))
+    }
+    let used = 0
+    for (const pid of peerIds) {
+      const peer = w.get('devices', pid)
+      if (peer) used += poeDrawOf(props(peer))
+    }
+    if (used > budget) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `anggaran PoE terlampaui: ${used} W terpakai dari ${budget} W`, type: 'poe_overflow' })
+  }
+  // Pemeriksaan tumpang-tindih U dan kelebihan tinggi rak (selaras dengan src/rack.ts: bawaan 42U)
+  const DEFAULT_RACK_U = 42
+  const rackBuckets = new Map<string, { rack: string; items: { id: string; name: string; start: number; end: number; height: number; face: 'front' | 'rear' }[] }>()
+  for (const d of w.values('devices')) {
+    const p = props(d), rack = S(p.rack).trim()
+    if (!rack || !Number.isInteger(p.uPos) || Number(p.uPos) < 1) continue
+    const start = Number(p.uPos)
+    const height = Number.isInteger(p.uHeight) && Number(p.uHeight) >= 1 ? Number(p.uHeight) : 1
+    const end = start + height - 1
+    const face = p.rackFace === 'rear' ? 'rear' : 'front'
+    const rk = `${S(p.building)}|${rack.toLowerCase()}`
+    const bucket = rackBuckets.get(rk) ?? { rack, items: [] }
+    bucket.items.push({ id: S(p.id), name: S(p.name), start, end, height, face })
+    rackBuckets.set(rk, bucket)
+  }
+  for (const bkt of rackBuckets.values()) {
+    bkt.items.sort((a, c) => a.start - c.start || a.id.localeCompare(c.id))
+    for (const item of bkt.items) {
+      if (item.end > DEFAULT_RACK_U) warnings.push({ kind: 'devices', id: item.id, name: item.name, warning: `rak "${bkt.rack}": ${item.name} (${item.start}U, tinggi ${item.height}U sampai ${item.end}U) melebihi tinggi rak ${DEFAULT_RACK_U}U`, type: 'rack_overflow' })
+    }
+    for (let i = 0; i < bkt.items.length; i++) for (let j = i + 1; j < bkt.items.length; j++) {
+      const a = bkt.items[i], c = bkt.items[j]
+      if (a.face !== c.face) continue
+      const fromU = Math.max(a.start, c.start), toU = Math.min(a.end, c.end)
+      if (fromU <= toU) {
+        const [first, second] = a.id.localeCompare(c.id) <= 0 ? [a, c] : [c, a]
+        const span = fromU === toU ? `${fromU}U` : `${fromU}U-${toU}U`
+        const side = a.face === 'rear' ? 'belakang' : 'depan'
+        warnings.push({ kind: 'devices', id: first.id, name: first.name, warning: `rak "${bkt.rack}" (${side}): ${first.name} dan ${second.name} tumpang-tindih di ${span}`, type: 'rack_overlap' })
+      }
+    }
+  }
   const shown = only ? warnings.filter((x) => inBuilding(w, x.kind as Kind, S(x.id), w.get(x.kind as Kind, S(x.id)), only)) : warnings
   // ringkasan per jenis dihitung sebelum dipotong, supaya agen tahu apa saja yang ada walau daftar dipotong 200
   const summary: Record<string, number> = {}
