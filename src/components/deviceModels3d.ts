@@ -253,6 +253,7 @@ function buildPatch(): { body: THREE.BufferGeometry; led: THREE.BufferGeometry }
 }
 
 let cached: DeviceGeoMap | null = null
+let refCount = 0
 
 // Kembalikan geometri ter-cache untuk keenam jenis perangkat
 export function deviceGeometries(): DeviceGeoMap {
@@ -267,4 +268,23 @@ export function deviceGeometries(): DeviceGeoMap {
     }
   }
   return cached
+}
+
+// Tandai pemakaian geometri bersama oleh satu layer agar dispose tidak menghancurkan VBO milik layer lain
+export function retainDeviceGeometries(): DeviceGeoMap {
+  refCount++
+  return deviceGeometries()
+}
+
+// Lepas pemakaian; buang VBO dan kosongkan cache hanya saat tak ada lagi layer yang memakainya
+export function releaseDeviceGeometries(): void {
+  if (refCount > 0) refCount--
+  if (refCount === 0 && cached) {
+    const old = cached
+    cached = null
+    for (const key of Object.keys(old) as DeviceType[]) {
+      old[key].body.dispose()
+      old[key].led.dispose()
+    }
+  }
 }

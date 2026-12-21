@@ -30,7 +30,7 @@ const TOUR_STEP_MS = 6000
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
 
 // Satu pintu untuk fitur Digital Twin 3D: terurai, mode tampilan, jejak kabel, bookmark kamera, putar 360, fokus & tur insiden
-export function useTwin3d({ mapRef, show3d, buildingId, devices, links, incidentStops = [], traceColor, cables, labels, scene, coverage, explodeRef, initialTwin, onApplyView, onEscape }: {
+export function useTwin3d({ mapRef, show3d, buildingId, devices, links, incidentStops = [], traceColor, cables, labels, scene, coverage, explodeRef, initialTwin, onApplyView, onEscape, onExplodeTick }: {
   mapRef: MutableRefObject<MapRef | null>
   show3d: boolean
   buildingId: string
@@ -46,6 +46,7 @@ export function useTwin3d({ mapRef, show3d, buildingId, devices, links, incident
   initialTwin?: Partial<TwinViewState>
   onApplyView?: (v: CamBookmark) => void
   onEscape?: () => void // Esc: tutup juga popup kabel milik peta
+  onExplodeTick?: (k: number) => void // callback opsional per frame animasi terurai (mass3d, diff3d, bidang potong)
 }) {
   const initExplode = clampExplode(initialTwin?.explode ?? EXPLODE_DEFAULT)
   const [explode, setExplodeUi] = useState(initExplode) // nilai target untuk tampilan slider (bukan per frame)
@@ -63,6 +64,12 @@ export function useTwin3d({ mapRef, show3d, buildingId, devices, links, incident
   const prevCamRef = useRef<CamBookmark | null>(null)
   const tourRef = useRef(tour)
   tourRef.current = tour
+  const traceSelRef = useRef(traceSel)
+  traceSelRef.current = traceSel
+  const sectionActiveRef = useRef(section.active)
+  sectionActiveRef.current = section.active
+  const explodeTickRef = useRef(onExplodeTick)
+  explodeTickRef.current = onExplodeTick
   const stopOrbit = useRef<(() => void) | null>(null)
 
   const apply = useCallback((k: number) => {
@@ -72,6 +79,7 @@ export function useTwin3d({ mapRef, show3d, buildingId, devices, links, incident
     labels.current?.layer.setExplode(k)
     scene.current?.layer.setExplode(k)
     coverage?.current?.layer.setExplode(k)
+    explodeTickRef.current?.(k)
   }, [mapRef, cables, labels, scene, coverage, explodeRef])
   const tween = useRef<ReturnType<typeof createTween> | null>(null)
   tween.current ??= createTween(initExplode, apply)
@@ -143,7 +151,10 @@ export function useTwin3d({ mapRef, show3d, buildingId, devices, links, incident
     const snap = captureView()
     if (!snap) return
     setBookmarks((cur) => {
-      const next = addBookmark(cur, { id: uid('v'), name: `Sudut ${cur.length + 1}`, ...snap })
+      const used = new Set(cur.map((b) => b.name))
+      let n = 1
+      while (used.has(`Sudut ${n}`)) n++
+      const next = addBookmark(cur, { id: uid('v'), name: `Sudut ${n}`, ...snap })
       saveBookmarks(next)
       return next
     })
@@ -165,6 +176,7 @@ export function useTwin3d({ mapRef, show3d, buildingId, devices, links, incident
     const m = mapRef.current?.getMap()
     if (!m) return
     if (stopOrbit.current) { stopOrbit.current(); return }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     setTour((t) => (t.active ? EMPTY_TOUR : t))
     setOrbiting(true)
     stopOrbit.current = startOrbit(m, () => { stopOrbit.current = null; setOrbiting(false) })
@@ -291,14 +303,16 @@ export function useTwin3d({ mapRef, show3d, buildingId, devices, links, incident
   useEffect(() => {
     if (!show3d) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.defaultPrevented || e.repeat || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey) return
       if (document.querySelector('dialog[open], [role=menu]')) return // dialog / menu terbuka memegang tombolnya sendiri
       if (e.key === 'e' || e.key === 'E') { e.preventDefault(); setExplode(nextExplodePreset(explodeTarget.current)) }
       else if (e.key === 'Escape') {
-        setTraceSel(null)
-        if (tourRef.current.active) stopTour()
-        else if (rulerActive) clearRuler()
-        else resetSection()
+        let handled = false
+        if (traceSelRef.current) { setTraceSel(null); handled = true }
+        if (tourRef.current.active) { stopTour(); handled = true }
+        else if (rulerActive) { clearRuler(); handled = true }
+        else if (sectionActiveRef.current) { resetSection(); handled = true }
+        if (handled) e.preventDefault()
         escRef.current?.()
       }
     }

@@ -104,7 +104,7 @@ export interface Drag3dFrameParams {
   toLngLat: ((xy: Pt) => Pt) | null | undefined
   setNotice: (n: string) => void
   zoom: number
-  snap: (raw: Pt, zoom: number, exclude?: string[]) => { p: Pt; guides: Guide[]; label: string } // = devicePt
+  snap: (raw: Pt, zoom: number, exclude?: string[], level?: number) => { p: Pt; guides: Guide[]; label: string } // = devicePt (argumen level meneruskan lantai target eksplisit)
   setSnapLabel: (label: string) => void
 }
 
@@ -119,8 +119,8 @@ export function drag3dFrame(p: Drag3dFrameParams): { entries: [string, Pt][]; va
   if (!local) return null
   const cur = toLngLat(local), lead = g.orig[g.ids[0]]
   const raw: Pt = [lead[0] + cur[0] - g.startPt[0], lead[1] + cur[1] - g.startPt[1]]
-  // Target snap (tembok, sejajar, grid) dihitung untuk lantai aktif: lantai lain tanpa snap
-  const s = level === g.level ? snap(raw, zoom, g.ids) : { p: raw, guides: [] as Guide[], label: '' }
+  // Target snap (tembok, sejajar, grid) menerima lantai target eksplisit agar tidak bergantung pada useMapStore.level
+  const s = level === g.level ? snap(raw, zoom, g.ids, level) : { p: raw, guides: [] as Guide[], label: '' }
   const entries = computeDrag3dEntries(g.orig, g.ids, lead, s.p)
   const valid = canPlaceDevices3d(building, level, entries)
   const cross = level !== g.level

@@ -72,7 +72,7 @@ export function depthFogRange(bounds: SectionBounds | null, m: THREE.Matrix4, ou
 
 export type { RoomHealth, TwinRoomFloor }
 export const ROOM_FLOOR_LIFT = 0.003 // m di atas pelat lantai, di bawah bayangan perangkat (0.005)
-const ROOM_ALPHA: Record<RoomHealth, number> = { down: 0.36, warn: 0.28, up: 0.14, unknown: 0.1 }
+export const ROOM_ALPHA: Record<RoomHealth, number> = { down: 0.36, warn: 0.28, up: 0.14, unknown: 0.1 }
 // Alpha per tier [biasa, aktif, hantu] untuk gedung terpilih di twin3dScene
 export const A_SLAB: [number, number, number] = [1, 1, 0.24]
 export const A_WALL: [number, number, number] = [1, 1, 0.36]
@@ -83,8 +83,10 @@ export const A_WALL_EDGE: [number, number, number] = [0.22, 0.36, 0.12]
 export const A_ROOF: [number, number, number] = [0.94, 0.94, 0.28]
 export const A_COLUMN: [number, number, number] = [1, 1, 0.38]
 
-// Lantai ruangan tipis di atas pelat: satu geometri gabungan dengan warna verteks + aAlpha + aExp/aMeta agar ikut terurai & kabut kedalaman
-export function roomFloorGeometry(list: TwinRoomFloor[], toLocal: ToLocal, colors: Record<RoomHealth, string>): THREE.BufferGeometry | null {
+export interface RoomFloorSpan { start: number; count: number }
+
+// Sama dengan roomFloorGeometry tetapi mengembalikan rentang verteks per ruangan agar status dapat diwarnai ulang di tempat
+export function roomFloorGeometryWithSpans(list: TwinRoomFloor[], toLocal: ToLocal, colors: Record<RoomHealth, string>): { geometry: THREE.BufferGeometry; spans: RoomFloorSpan[] } | null {
   const colMap: Record<RoomHealth, THREE.Color> = {
     up: new THREE.Color(colors.up),
     warn: new THREE.Color(colors.warn),
@@ -92,10 +94,12 @@ export function roomFloorGeometry(list: TwinRoomFloor[], toLocal: ToLocal, color
     unknown: new THREE.Color(colors.unknown),
   }
   const parts: THREE.BufferGeometry[] = []
+  const spans: RoomFloorSpan[] = []
+  let cursor = 0
   const off = SLAB_H + ROOM_FLOOR_LIFT
   for (const r of list) {
     const pts = r.ring.map(toLocal)
-    if (pts.length < 3) continue
+    if (pts.length < 3) { spans.push({ start: cursor, count: 0 }); continue }
     const g = new THREE.ShapeGeometry(new THREE.Shape(v2(pts)), 1)
     g.deleteAttribute('uv')
     const n = g.attributes.position.count
@@ -113,11 +117,18 @@ export function roomFloorGeometry(list: TwinRoomFloor[], toLocal: ToLocal, color
     g.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1))
     g.setAttribute('color', new THREE.BufferAttribute(col, 3))
     parts.push(g)
+    spans.push({ start: cursor, count: n })
+    cursor += n
   }
   if (!parts.length) return null
   const out = parts.length === 1 ? parts[0] : mergeGeometries(parts, false)
   if (parts.length > 1) for (const p of parts) p.dispose()
-  return out
+  return out ? { geometry: out, spans } : null
+}
+
+// Lantai ruangan tipis di atas pelat: satu geometri gabungan dengan warna verteks + aAlpha + aExp/aMeta agar ikut terurai & kabut kedalaman
+export function roomFloorGeometry(list: TwinRoomFloor[], toLocal: ToLocal, colors: Record<RoomHealth, string>): THREE.BufferGeometry | null {
+  return roomFloorGeometryWithSpans(list, toLocal, colors)?.geometry ?? null
 }
 
 // Prisma pelat/dinding/anak tangga digabung jadi satu geometri. Lubang (void, halaman dalam) = Shape.holes, tanpa CSG.
@@ -221,11 +232,33 @@ export function pickTwinAt(ray: THREE.Ray, devs: { id: string; level: number; z0
   const span = planes.length ? clipRayToPlanes(ray.origin.x, ray.origin.y, ray.origin.z, ray.direction.x, ray.direction.y, ray.direction.z, planes) : null
   if (planes.length && !span) return null
   const tMin = span ? span[0] : 0, tMax = span ? span[1] : Infinity
+  // Muka atas tiap pelat/anak tangga: potong bidang datar lalu uji titik di dalam poligon (lubang = tidak kena)
+  const cand: { rank: number; t: number; level: number; x: number; y: number; p: Exp }[] = []
+  let minOpaqueSlabT = Infinity
+  if (Math.abs(ray.direction.z) >= 1e-9) {
+    for (const q of polys) {
+      const tr = tier(q.level)
+      if (tr === 3 || (q.kind === 'step' && tr === 2)) continue
+      const z = zAt(q.p, true, f)
+      const t = (z - ray.origin.z) / ray.direction.z
+      if (t < 0 || (planes.length && (t < tMin - 1e-6 || t > tMax + 1e-6))) continue
+      const at: Pt = [ray.origin.x + ray.direction.x * t, ray.origin.y + ray.direction.y * t]
+      const [outer, ...holes] = q.rings
+      if (!outer || !pointInRing(at, outer) || holes.some((h) => pointInRing(at, h))) continue
+      const rank = q.kind === 'step' ? 0 : tr === 2 ? 2 : 1
+      if (rank === 1 && t < minOpaqueSlabT) minOpaqueSlabT = t
+      cand.push({ rank, t, level: q.level, x: at[0], y: at[1], p: q.p })
+    }
+  }
   const hit = new THREE.Vector3(), tmp = new THREE.Vector3()
-  let best: { t: number; id: string; level: number; z0: number; x: number; y: number; z: number } | null = null
+  const dirLen = ray.direction.length() || 1
+  let bestActive: { t: number; id: string; level: number; z0: number; x: number; y: number; z: number } | null = null
+  let bestGhost: { t: number; id: string; level: number; z0: number; x: number; y: number; z: number } | null = null
   for (const d of devs) {
+    const tr = tier(d.level)
+    if (tr === 3) continue
     if (!ray.intersectBox(d.box, hit)) continue
-    let t = hit.distanceTo(ray.origin), hx = hit.x, hy = hit.y, hz = hit.z
+    let t = hit.distanceTo(ray.origin) / dirLen, hx = hit.x, hy = hit.y, hz = hit.z
     if (planes.length) {
       if (t > tMax + 1e-6) continue
       if (t < tMin - 1e-6) {
@@ -234,29 +267,25 @@ export function pickTwinAt(ray: THREE.Ray, devs: { id: string; level: number; z0
         t = tMin; hx = tmp.x; hy = tmp.y; hz = tmp.z
       }
     }
-    if (!best || t < best.t) best = { t, id: d.id, level: d.level, z0: d.z0 ?? 0, x: hx, y: hy, z: hz }
+    // Tolak perangkat yang tertutup pelat opak (tier 0|1) di depannya
+    if (minOpaqueSlabT < t - 1e-6) continue
+    if (tr === 2) {
+      if (!bestGhost || t < bestGhost.t) bestGhost = { t, id: d.id, level: d.level, z0: d.z0 ?? 0, x: hx, y: hy, z: hz }
+    } else if (!bestActive || t < bestActive.t) {
+      bestActive = { t, id: d.id, level: d.level, z0: d.z0 ?? 0, x: hx, y: hy, z: hz }
+    }
   }
-  if (best) return { hit: { kind: 'device', id: best.id, level: best.level }, x: best.x, y: best.y, z0: best.z0, off: best.z - best.z0 * f, fh: 0 }
-  // muka atas tiap pelat/anak tangga: potong bidang datar lalu uji titik di dalam poligon (lubang = tidak kena)
-  const cand: { rank: number; t: number; level: number; x: number; y: number; p: Exp }[] = []
-  for (const q of polys) {
-    const tr = tier(q.level)
-    if (tr === 3 || (q.kind === 'step' && tr === 2)) continue
-    const z = zAt(q.p, true, f)
-    if (Math.abs(ray.direction.z) < 1e-9) continue
-    const t = (z - ray.origin.z) / ray.direction.z
-    if (t < 0 || (planes.length && (t < tMin - 1e-6 || t > tMax + 1e-6))) continue
-    const at: Pt = [ray.origin.x + ray.direction.x * t, ray.origin.y + ray.direction.y * t]
-    const [outer, ...holes] = q.rings
-    if (!outer || !pointInRing(at, outer) || holes.some((h) => pointInRing(at, h))) continue
-    cand.push({ rank: q.kind === 'step' ? 0 : tr === 2 ? 2 : 1, t, level: q.level, x: at[0], y: at[1], p: q.p })
+  if (bestActive) return { hit: { kind: 'device', id: bestActive.id, level: bestActive.level }, x: bestActive.x, y: bestActive.y, z0: bestActive.z0, off: bestActive.z - bestActive.z0 * f, fh: 0 }
+  // Perangkat lantai hantu (tier 2) mengalah pada hit lantai aktif; hanya menang bila tak ada pelat/tangga aktif
+  const opaquePool = cand.filter((x) => x.rank < 2)
+  if (opaquePool.length) {
+    const near = opaquePool.reduce((m, x) => (x.t < m.t ? x : m))
+    const c = opaquePool.find((x) => x.rank === 0 && x.t - near.t <= 0.05) ?? near
+    return { hit: { kind: c.rank === 0 ? 'stair' : 'slab', level: c.level, at: [c.x, c.y] }, x: c.x, y: c.y, z0: c.p.z0, off: c.p.offTop, fh: c.p.fh }
   }
-  // Pelat hantu hanya kena bila tak ada yang lain; selain itu yang terdekat menang (lantai atas menutupi tangga di bawahnya),
-  // anak tangga menang bila hampir sejajar dengan pelatnya sendiri (≤ 5 cm)
-  const pool = cand.some((x) => x.rank < 2) ? cand.filter((x) => x.rank < 2) : cand
-  const near = pool.reduce<(typeof cand)[number] | undefined>((m, x) => (!m || x.t < m.t ? x : m), undefined)
-  const c = near && (pool.find((x) => x.rank === 0 && x.t - near.t <= 0.05) ?? near)
-  return c ? { hit: { kind: c.rank === 0 ? 'stair' : c.rank === 1 ? 'slab' : 'ghost', level: c.level, at: [c.x, c.y] }, x: c.x, y: c.y, z0: c.p.z0, off: c.p.offTop, fh: c.p.fh } : null
+  if (bestGhost) return { hit: { kind: 'device', id: bestGhost.id, level: bestGhost.level }, x: bestGhost.x, y: bestGhost.y, z0: bestGhost.z0, off: bestGhost.z - bestGhost.z0 * f, fh: 0 }
+  const c = cand.reduce<(typeof cand)[number] | undefined>((m, x) => (!m || x.t < m.t ? x : m), undefined)
+  return c ? { hit: { kind: 'ghost', level: c.level, at: [c.x, c.y] }, x: c.x, y: c.y, z0: c.p.z0, off: c.p.offTop, fh: c.p.fh } : null
 }
 
 // Lantai yang pelatnya dikenai sinar (untuk seret pindah lantai). `prefer` (lantai asal) menang bila ikut kena;
