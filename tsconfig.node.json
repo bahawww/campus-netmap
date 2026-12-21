@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["collab-server.d.ts", "server"]
+  "include": ["collab-server.d.ts", "server", "shared"]
 }

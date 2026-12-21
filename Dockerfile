@@ -30,6 +30,7 @@ RUN npm ci --omit=dev && npm cache clean --force \
 # node harus bisa menulis .next saat runtime (next() menyimpan cache prerender di .next/server)
 COPY --from=build --chown=node:node /app/.next ./.next
 COPY server ./server
+COPY shared ./shared
 COPY scripts/probe.mjs scripts/stair-data-fix.mjs ./scripts/
 COPY public ./public
 RUN mkdir -p /data && chown node:node /data
