@@ -1,26 +1,41 @@
 import type { ServerPlugin } from './host.ts'
 import { json } from './http.ts'
 import { db } from './db.ts'
+import { maintenanceRangesFor } from './maintenance.ts'
 import { readTopo } from './metrics/index.ts'
 
 // Laporan SLA dari data yang sudah ada: rtt_hourly (retensi 30 hari) untuk uptime/RTT/cakupan, status_events untuk insiden dan durasi down.
 // Uptime = sum(up)/sum(n): jam tanpa sampel tidak ikut dihitung (bukan down). Gedung = rata-rata berbobot sampel perangkatnya.
+// Jendela pemeliharaan (server/maintenance.ts) mengurangi penalti downtime dan menandai hari yang terdampak.
 export interface SlaRow {
   id: string; name: string; building: string
   uptime: number | null // persen; null = tanpa sampel
   rtt: number | null // ms rata-rata
-  incidents: number // transisi ke down
-  longestDown: number // ms
+  incidents: number // transisi ke down di luar pemeliharaan
+  longestDown: number // ms di luar pemeliharaan
   coverage: number // persen jam berisi sampel dari jendela
   n: number; up: number
+  maintenanceMs?: number
+  maintenanceDays?: string[]
   devices?: SlaRow[]
 }
-export interface SlaReport { days: number; by: 'device' | 'building'; target: number; from: number; to: number; rows: SlaRow[]; prevIncidents: number | null }
+export interface SlaReport {
+  days: number
+  by: 'device' | 'building'
+  target: number
+  from: number
+  to: number
+  rows: SlaRow[]
+  prevIncidents: number | null
+  avgUptime: number | null
+  orphanCount: number
+}
 export type SlaTopo = Topo
-type Topo = { buildings: { id: string; name: string }[]; devices: { id: string; name: string; building: string }[] }
+type Topo = { buildings: { id: string; name: string }[]; devices: { id: string; name: string; building: string; type?: string }[] }
 
 export const DAYS = [7, 30] as const
 const H = 3_600_000
+const DAY = 86_400_000
 // Map.groupBy baru ada di ES2024 (lib proyek ES2023)
 const groupBy = <T, K>(xs: T[], key: (x: T) => K) => { const m = new Map<K, T[]>(); for (const x of xs) { const k = key(x); const l = m.get(k); if (l) l.push(x); else m.set(k, [x]) } return m }
 
@@ -37,75 +52,225 @@ export function parseSlaQuery(qs: string): { days: 7 | 30; by: 'device' | 'build
   return { days: days as 7 | 30, by }
 }
 
-const DAY = 86_400_000
+function mergeRanges(ranges: { start: number; end: number }[]): { start: number; end: number }[] {
+  if (!ranges.length) return []
+  const sorted = [...ranges].filter((r) => r.end > r.start).sort((a, b) => a.start - b.start || a.end - b.end)
+  if (!sorted.length) return []
+  const out = [{ start: sorted[0].start, end: sorted[0].end }]
+  for (let i = 1; i < sorted.length; i++) {
+    const last = out[out.length - 1]
+    if (sorted[i].start <= last.end) last.end = Math.max(last.end, sorted[i].end)
+    else out.push({ start: sorted[i].start, end: sorted[i].end })
+  }
+  return out
+}
 
-/** Kejadian per perangkat dalam satu jendela: transisi ke down dan lama down terpanjang. */
-function incidentsOf(prior: Map<string, string>, events: { t: number; id: string; status: string }[], from: number, to: number) {
+function coveredMs(a: number, b: number, merged: { start: number; end: number }[]): number {
+  if (b <= a || !merged.length) return 0
+  let sum = 0
+  for (const m of merged) {
+    if (m.end <= a) continue
+    if (m.start >= b) break
+    sum += Math.min(b, m.end) - Math.max(a, m.start)
+  }
+  return sum
+}
+
+function daysOfRanges(merged: { start: number; end: number }[], fmt: Intl.DateTimeFormat): string[] {
+  if (!merged.length) return []
+  const out = new Set<string>()
+  for (const r of merged) {
+    for (let t = r.start; t < r.end; t += H) out.add(fmt.format(t))
+    out.add(fmt.format(r.end - 1))
+  }
+  return [...out].sort()
+}
+
+/** Kejadian per perangkat dalam satu jendela: transisi ke down dan lama down terpanjang (dikurangi jendela pemeliharaan bila diberikan). */
+function incidentsOf(
+  prior: Map<string, string>,
+  events: { t: number; id: string; status: string }[],
+  from: number,
+  to: number,
+  maintOf?: (id: string) => { start: number; end: number }[],
+) {
   const inc = new Map<string, { incidents: number; longest: number }>()
   const byId = groupBy(events, (e) => e.id)
   for (const id of new Set([...byId.keys(), ...[...prior].filter(([, s]) => s === 'down').map(([k]) => k)])) {
+    const merged = maintOf ? maintOf(id) : []
     let last = prior.get(id), since = last === 'down' ? from : null, incidents = 0, longest = 0
+    let fromEvent = false
+    const closeDown = (end: number) => {
+      if (since === null) return
+      const raw = Math.max(0, end - since)
+      const eff = Math.max(0, raw - coveredMs(since, end, merged))
+      if (eff > 0) {
+        if (fromEvent) incidents++
+        longest = Math.max(longest, eff)
+      }
+      since = null
+      fromEvent = false
+    }
     for (const e of byId.get(id) ?? []) {
-      if (e.status === 'down' && last !== 'down') { incidents++; since = e.t }
-      if (e.status !== 'down' && since !== null) { longest = Math.max(longest, e.t - since); since = null }
+      if (e.status === 'down' && last !== 'down') { since = e.t; fromEvent = true }
+      if (e.status !== 'down' && since !== null) closeDown(e.t)
       last = e.status
     }
-    if (since !== null) longest = Math.max(longest, to - since)
+    if (since !== null) closeDown(to)
     inc.set(id, { incidents, longest })
   }
   return inc
 }
 
-const statusBefore = (t: number) => new Map((db.prepare('SELECT id, status, MAX(t) t FROM status_events WHERE t < ? GROUP BY id').all(t) as { id: string; status: string }[]).map((e) => [e.id, e.status]))
+const statusBefore = (t: number) => new Map((db.prepare(`SELECT id, status FROM (
+  SELECT id, status, ROW_NUMBER() OVER (PARTITION BY id ORDER BY t DESC, seq DESC) AS rn
+  FROM status_events WHERE t < ?
+) WHERE rn = 1`).all(t) as { id: string; status: string }[]).map((e) => [e.id, e.status]))
 
 // Dihitung dengan cara yang sama dengan periode berjalan; null bila pemantauan belum menutupi periode itu (selisihnya menyesatkan)
-function previousIncidents(from: number, to: number): number | null {
+function previousIncidents(from: number, to: number, passiveIds: Set<string>, buildingOf: (id: string) => string | undefined): number | null {
   const first = (db.prepare('SELECT MIN(hour) h FROM rtt_hourly').get() as { h: number | null }).h
   if (first === null || first * H > from + DAY) return null
-  const events = db.prepare('SELECT t, id, status FROM status_events WHERE t >= ? AND t < ? ORDER BY t, seq').all(from, to) as { t: number; id: string; status: string }[]
-  return [...incidentsOf(statusBefore(from), events, from, to).values()].reduce((sum, x) => sum + x.incidents, 0)
+  const events = (db.prepare('SELECT t, id, status FROM status_events WHERE t >= ? AND t < ? ORDER BY t, seq').all(from, to) as { t: number; id: string; status: string }[])
+    .filter((e) => !passiveIds.has(e.id))
+  const prior = new Map([...statusBefore(from)].filter(([id]) => !passiveIds.has(id)))
+  const maintOf = (id: string) => mergeRanges(maintenanceRangesFor(id, buildingOf(id), from, to))
+  return [...incidentsOf(prior, events, from, to, maintOf).values()].reduce((sum, x) => sum + x.incidents, 0)
 }
 
-export function slaReport(topo: Topo, days: 7 | 30, by: 'device' | 'building', now = Date.now(), target = slaTarget()): SlaReport {
+export function slaReport(
+  topo: Topo,
+  days: 7 | 30,
+  by: 'device' | 'building',
+  now = Date.now(),
+  target = slaTarget(),
+  timeZone = process.env.NETMAP_TZ || 'Asia/Jakarta',
+): SlaReport {
   const hours = days * 24, nowH = Math.floor(now / H), from = (nowH - hours + 1) * H
-  const agg = db.prepare(`SELECT id, SUM(n) n, SUM(up) up, SUM(rtt_n) rtt_n, SUM(rtt_sum) rtt_sum, COUNT(*) hours
-    FROM rtt_hourly WHERE hour > ? AND n > 0 GROUP BY id`).all(nowH - hours) as { id: string; n: number; up: number; rtt_n: number; rtt_sum: number; hours: number }[]
-  // Status terakhir sebelum jendela (perangkat yang sudah down saat jendela mulai) + kejadian di dalam jendela
-  const prior = statusBefore(from)
-  const events = db.prepare('SELECT t, id, status FROM status_events WHERE t >= ? AND t <= ? ORDER BY t, seq').all(from, now) as { t: number; id: string; status: string }[]
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  const passiveIds = new Set(topo.devices.filter((d) => d.type === 'patch').map((d) => d.id))
+  const dev = new Map(topo.devices.map((d) => [d.id, d]))
+  const bName = new Map(topo.buildings.map((b) => [b.id, b.name]))
+  const buildingOf = (id: string) => dev.get(id)?.building || undefined
 
-  const inc = incidentsOf(prior, events, from, now)
+  const maintCache = new Map<string, { start: number; end: number }[]>()
+  const maintOf = (id: string) => {
+    const cached = maintCache.get(id)
+    if (cached) return cached
+    const m = mergeRanges(maintenanceRangesFor(id, buildingOf(id), from, now))
+    maintCache.set(id, m)
+    return m
+  }
+
+  const hourlyRows = (db.prepare(`SELECT id, hour, n, up, rtt_n, rtt_sum
+    FROM rtt_hourly WHERE hour > ? AND n > 0 ORDER BY id, hour`).all(nowH - hours) as { id: string; hour: number; n: number; up: number; rtt_n: number; rtt_sum: number }[])
+    .filter((r) => !passiveIds.has(r.id))
+
+  const aggMap = new Map<string, { n: number; up: number; rtt_n: number; rtt_sum: number; hours: number }>()
+  for (const r of hourlyRows) {
+    const merged = maintOf(r.id)
+    const overlap = coveredMs(r.hour * H, (r.hour + 1) * H, merged)
+    const down = Math.max(0, r.n - r.up)
+    const maintDown = overlap > 0 ? Math.min(down, Math.round(down * (overlap / H))) : 0
+    const effN = r.n - maintDown
+    const cur = aggMap.get(r.id) ?? { n: 0, up: 0, rtt_n: 0, rtt_sum: 0, hours: 0 }
+    cur.n += effN
+    cur.up += r.up
+    cur.rtt_n += r.rtt_n
+    cur.rtt_sum += r.rtt_sum
+    cur.hours += 1
+    aggMap.set(r.id, cur)
+  }
+
+  // Status terakhir sebelum jendela (perangkat yang sudah down saat jendela mulai) + kejadian di dalam jendela
+  const prior = new Map([...statusBefore(from)].filter(([id]) => !passiveIds.has(id)))
+  const events = (db.prepare('SELECT t, id, status FROM status_events WHERE t >= ? AND t <= ? ORDER BY t, seq').all(from, now) as { t: number; id: string; status: string }[])
+    .filter((e) => !passiveIds.has(e.id))
+
+  const inc = incidentsOf(prior, events, from, now, maintOf)
 
   // H21: perangkat yang mati tanpa kejadian status (mis. tidak pernah merespons sejak sebelum data kejadian ada) sebelumnya
   // tercatat "mati terlama 0" walau uptime-nya rendah. Pakai juga deretan jam berurutan yang sampelnya semua down.
-  const downHours = db.prepare('SELECT id, hour FROM rtt_hourly WHERE hour > ? AND n > 0 AND up = 0 ORDER BY id, hour').all(nowH - hours) as { id: string; hour: number }[]
+  const downHours = (db.prepare('SELECT id, hour FROM rtt_hourly WHERE hour > ? AND n > 0 AND up = 0 ORDER BY id, hour').all(nowH - hours) as { id: string; hour: number }[])
+    .filter((r) => !passiveIds.has(r.id))
   for (const [id, list] of groupBy(downHours, (x) => x.id)) {
-    let run = 0, best = 0, prev = -Infinity
-    for (const { hour } of list) { run = hour === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = hour }
+    const merged = maintOf(id)
+    let startH = -Infinity, prev = -Infinity, best = 0
+    const flushRun = () => {
+      if (startH === -Infinity) return
+      const a = startH * H, b = (prev + 1) * H
+      best = Math.max(best, Math.max(0, b - a - coveredMs(a, b, merged)))
+    }
+    for (const { hour } of list) {
+      if (hour === prev + 1) prev = hour
+      else { flushRun(); startH = hour; prev = hour }
+    }
+    flushRun()
     const e = inc.get(id) ?? { incidents: 0, longest: 0 }
-    inc.set(id, { incidents: e.incidents, longest: Math.max(e.longest, best * H) })
+    inc.set(id, { incidents: e.incidents, longest: Math.max(e.longest, best) })
   }
 
-  const dev = new Map(topo.devices.map((d) => [d.id, d]))
-  const bName = new Map(topo.buildings.map((b) => [b.id, b.name]))
-  const row = (id: string, name: string, building: string, n: number, up: number, rttN: number, rttSum: number, covered: number, slots: number, incidents: number, longestDown: number): SlaRow =>
-    ({ id, name, building, uptime: n ? (up / n) * 100 : null, rtt: rttN ? rttSum / rttN : null, incidents, longestDown, coverage: slots ? (covered / slots) * 100 : 0, n, up })
-  const a = new Map(agg.map((r) => [r.id, r]))
-  const devRows = [...new Set([...a.keys(), ...inc.keys()])].map((id) => {
-    const r = a.get(id), d = dev.get(id), e = inc.get(id)
-    const b = d?.building ?? ''
-    return { row: row(id, d?.name ?? id, bName.get(b) ?? (b || 'Tanpa gedung'), r?.n ?? 0, r?.up ?? 0, r?.rtt_n ?? 0, r?.rtt_sum ?? 0, r?.hours ?? 0, hours, e?.incidents ?? 0, e?.longest ?? 0), b, rttN: r?.rtt_n ?? 0, covered: r?.hours ?? 0 }
-  }).sort((x, y) => x.row.name.localeCompare(y.row.name))
+  const row = (
+    id: string,
+    name: string,
+    building: string,
+    n: number,
+    up: number,
+    rttN: number,
+    rttSum: number,
+    covered: number,
+    slots: number,
+    incidents: number,
+    longestDown: number,
+    maintenanceMs: number,
+    maintenanceDays: string[],
+  ): SlaRow => ({
+    id, name, building,
+    uptime: n ? (up / n) * 100 : null,
+    rtt: rttN ? rttSum / rttN : null,
+    incidents, longestDown,
+    coverage: slots ? (covered / slots) * 100 : 0,
+    n, up,
+    maintenanceMs,
+    maintenanceDays,
+  })
+
+  const devRows = [...new Set([...aggMap.keys(), ...inc.keys()])]
+    .filter((id) => !passiveIds.has(id))
+    .map((id) => {
+      const r = aggMap.get(id), d = dev.get(id), e = inc.get(id)
+      const b = d?.building ?? ''
+      const merged = maintOf(id)
+      const mMs = merged.reduce((s, x) => s + (x.end - x.start), 0)
+      const mDays = daysOfRanges(merged, fmt)
+      return {
+        row: row(id, d?.name ?? id, bName.get(b) ?? (b || 'Tanpa gedung'), r?.n ?? 0, r?.up ?? 0, r?.rtt_n ?? 0, r?.rtt_sum ?? 0, r?.hours ?? 0, hours, e?.incidents ?? 0, e?.longest ?? 0, mMs, mDays),
+        b, rttN: r?.rtt_n ?? 0, covered: r?.hours ?? 0,
+      }
+    }).sort((x, y) => x.row.name.localeCompare(y.row.name))
+
+  const nonOrphans = devRows.filter((x) => !!x.b)
+  const orphanCount = devRows.length - nonOrphans.length
+  const totalN = nonOrphans.reduce((s, x) => s + x.row.n, 0)
+  const totalUp = nonOrphans.reduce((s, x) => s + x.row.up, 0)
+  const avgUptime = totalN > 0 ? (totalUp / totalN) * 100 : null
 
   // Pembanding hanya untuk 7 hari: kejadian disimpan 30 hari, jadi 30 hari tidak punya periode sebelumnya
-  const prevIncidents = days === 7 ? previousIncidents(from - days * DAY, from) : null
-  const base = { days, by, target, from, to: now, prevIncidents }
+  const prevIncidents = days === 7 ? previousIncidents(from - days * DAY, from, passiveIds, buildingOf) : null
+  const base = { days, by, target, from, to: now, prevIncidents, avgUptime, orphanCount }
   if (by === 'device') return { ...base, rows: devRows.map((x) => x.row) }
   const rows = [...groupBy(devRows, (x) => x.b)].map(([b, list]) => {
     const sum = (f: (x: (typeof list)[number]) => number) => list.reduce((s, x) => s + f(x), 0)
+    const mDays = [...new Set(list.flatMap((x) => x.row.maintenanceDays ?? []))].sort()
+    const mMs = Math.max(0, ...list.map((x) => x.row.maintenanceMs ?? 0))
     return {
-      ...row(b, list[0].row.building, list[0].row.building, sum((x) => x.row.n), sum((x) => x.row.up), sum((x) => x.rttN), sum((x) => (x.row.rtt ?? 0) * x.rttN), sum((x) => x.covered), hours * list.length,
-        sum((x) => x.row.incidents), Math.max(...list.map((x) => x.row.longestDown))),
+      ...row(
+        b, list[0].row.building, list[0].row.building,
+        sum((x) => x.row.n), sum((x) => x.row.up), sum((x) => x.rttN), sum((x) => (x.row.rtt ?? 0) * x.rttN),
+        sum((x) => x.covered), hours * list.length,
+        sum((x) => x.row.incidents), Math.max(...list.map((x) => x.row.longestDown)),
+        mMs, mDays,
+      ),
       devices: list.map((x) => x.row),
     }
   }).sort((x, y) => x.name.localeCompare(y.name))
@@ -115,9 +280,10 @@ export function slaReport(topo: Topo, days: 7 | 30, by: 'device' | 'building', n
 /** Satu karakter per hari (terlama dulu) per gedung: u semua online, p gangguan sebagian, d ada jam saat seluruh gedung mati, - tanpa data. */
 export function dayGrid(topo: Topo, now = Date.now(), days = 30, timeZone = process.env.NETMAP_TZ || 'Asia/Jakarta') {
   const fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-  const slot = new Map(Array.from({ length: days }, (_, i) => [fmt.format(now - (days - 1 - i) * 86_400_000), i]))
-  const building = new Map(topo.devices.map((d) => [d.id, d.building]))
-  // jam → gedung → jumlah sampel dan yang hidup
+  const slot = new Map(Array.from({ length: days }, (_, i) => [fmt.format(now - (days - 1 - i) * DAY), i]))
+  const passiveIds = new Set(topo.devices.filter((d) => d.type === 'patch').map((d) => d.id))
+  const building = new Map(topo.devices.filter((d) => !passiveIds.has(d.id)).map((d) => [d.id, d.building]))
+  // jam -> gedung -> jumlah sampel dan yang hidup
   const hours = new Map<string, { n: number; up: number; hour: number; b: string }>()
   for (const r of db.prepare('SELECT id, hour, n, up FROM rtt_hourly WHERE hour > ? AND n > 0').all(Math.floor(now / H) - days * 24) as { id: string; hour: number; n: number; up: number }[]) {
     const b = building.get(r.id)
@@ -137,6 +303,16 @@ export function dayGrid(topo: Topo, now = Date.now(), days = 30, timeZone = proc
   return Object.fromEntries(Object.entries(out).map(([b, row]) => [b, row.join('')]))
 }
 
+export function maintenanceDaysByBuilding(topo: Topo, now = Date.now(), days = 30, timeZone = process.env.NETMAP_TZ || 'Asia/Jakarta'): Record<string, string[]> {
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  const from = (Math.floor(now / H) - days * 24 + 1) * H
+  const out: Record<string, string[]> = {}
+  for (const b of topo.buildings) {
+    const merged = mergeRanges(maintenanceRangesFor('', b.id, from, now))
+    if (merged.length) out[b.id] = daysOfRanges(merged, fmt)
+  }
+  return out
+}
 
 // GET /api/sla?days=7|30&by=device|building (viewer: gerbang login sudah di depan semua /api)
 export function sla(): ServerPlugin {
@@ -149,7 +325,12 @@ export function sla(): ServerPlugin {
         const p = parseSlaQuery(qs)
         if (!p) return json(res, 400, { error: 'days 7|30, by device|building' })
         const topo = readTopo()
-        json(res, 200, { ...slaReport(topo, p.days, p.by), ...(p.by === 'building' && { grid: dayGrid(topo), tz: process.env.NETMAP_TZ || 'Asia/Jakarta' }) })
+        const tz = process.env.NETMAP_TZ || 'Asia/Jakarta'
+        const now = Date.now()
+        json(res, 200, {
+          ...slaReport(topo, p.days, p.by, now, slaTarget(), tz),
+          ...(p.by === 'building' && { grid: dayGrid(topo, now, 30, tz), maintenanceDays: maintenanceDaysByBuilding(topo, now, 30, tz), tz }),
+        })
       })
     },
   }
