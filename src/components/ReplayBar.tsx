@@ -20,36 +20,60 @@ export default function ReplayBar() {
   const [speed, setSpeed] = useState<Speed>('1')
   const [error, setError] = useState('')
   const seq = useRef(0)
+  const rangeAbort = useRef<AbortController | null>(null)
+  const atAbort = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    let live = true
+    // Kosongkan frame lama saat masuk mode putar ulang agar tidak berkedip
+    useReplay.setState({ t: null, devices: {} })
+    const ac = new AbortController()
+    rangeAbort.current = ac
     ;(async () => {
-      const r = authed(await fetch('/api/status/range'))
+      const r = authed(await fetch('/api/status/range', { signal: ac.signal }))
       if (!r.ok) throw new Error(String(r.status))
       const j = (await r.json()) as Range
-      if (!live) return
+      if (ac.signal.aborted || !useReplay.getState().on) return
       setRange(j); setT(j.now)
-    })().catch((e) => { if (live) setError(`Gagal memuat riwayat: ${e}`) })
-    return () => { live = false }
+    })().catch((e) => {
+      if (ac.signal.aborted || !useReplay.getState().on || (e instanceof Error && e.name === 'AbortError')) return
+      setError(`Gagal memuat riwayat: ${e}`)
+    })
+    return () => {
+      seq.current++
+      ac.abort()
+      atAbort.current?.abort()
+      useReplay.setState({ t: null, devices: {} })
+    }
   }, [])
 
-  // Debounce: geseran slider hanya memicu satu request setelah berhenti sebentar; respons lama tidak menimpa yang baru
+  // Debounce: geseran slider hanya memicu satu request setelah berhenti sebentar; respons lama dibatalkan dan diabaikan
   useEffect(() => {
     if (!range?.oldest) return
     const mine = ++seq.current
+    atAbort.current?.abort()
+    let ac: AbortController | null = null
     const id = setTimeout(async () => {
+      if (mine !== seq.current || !useReplay.getState().on) return
+      ac = new AbortController()
+      atAbort.current = ac
       try {
-        const r = authed(await fetch(`/api/status/at?t=${t}`))
+        const r = authed(await fetch(`/api/status/at?t=${t}`, { signal: ac.signal }))
         const j = (await r.json()) as { t: number; devices: Record<string, 'up' | 'down' | 'unknown'>; error?: string }
-        if (mine !== seq.current) return
+        if (ac.signal.aborted || mine !== seq.current || !useReplay.getState().on) return
         if (!r.ok) { setError(j.error ?? String(r.status)); return }
         const devices: Record<string, LiveState> = {}
         for (const [id, s] of Object.entries(j.devices)) if (s !== 'unknown') devices[id] = { status: s, since: j.t, last: j.t }
         setError('')
         useReplay.setState({ t: j.t, devices })
-      } catch (e) { if (mine === seq.current) setError(String(e)) }
+      } catch (e) {
+        if (ac?.signal.aborted || mine !== seq.current || !useReplay.getState().on || (e instanceof Error && e.name === 'AbortError')) return
+        setError(String(e))
+      }
     }, DEBOUNCE_MS)
-    return () => clearTimeout(id)
+    return () => {
+      clearTimeout(id)
+      ac?.abort()
+    }
   }, [t, range])
 
   // Berhenti sendiri di ujung slider (active jadi false, interval dibersihkan)
@@ -60,7 +84,13 @@ export default function ReplayBar() {
     return () => clearInterval(id)
   }, [active, speed, range])
 
-  const exit = () => { useReplay.setState({ on: false, t: null, devices: {} }); refocus(TWIN_FOCUS.replay, TWIN_FOCUS.more) }
+  const exit = () => {
+    seq.current++
+    rangeAbort.current?.abort()
+    atAbort.current?.abort()
+    useReplay.setState({ on: false, t: null, devices: {} })
+    refocus(TWIN_FOCUS.replay, TWIN_FOCUS.more)
+  }
   const min = range?.oldest ?? 0, max = range?.now ?? 0, span = Math.max(1, max - min)
   const shown = useReplay((s) => s.t)
 
