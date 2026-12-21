@@ -110,7 +110,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         className={cn(
           'text-caption font-emphasis rounded-pill border border-line bg-surface text-fg hover:bg-surface-subtle',
           'inline-flex h-8 coarse:min-h-11 cursor-pointer items-center gap-2 px-3 transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-interactive',
-          mobile ? cn('absolute z-6', mobileOffsetTop ? 'top-45 left-39' : 'top-16 phone:top-16 left-3') : 'absolute z-2',
+          mobile ? cn('absolute z-6', mobileOffsetTop ? 'top-45 left-39' : 'top-16 phone:top-16 right-4') : 'absolute z-2',
           !mobile && className,
         )}
         style={mobile ? undefined : style}
