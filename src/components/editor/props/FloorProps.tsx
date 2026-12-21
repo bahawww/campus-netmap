@@ -1,6 +1,6 @@
 import { lazy, useState } from 'react'
 import { Selector, Button } from '../../../ui'
-import { ChevronDown, ChevronUp, Frame, Layers, Map as MapIcon, Merge, Plus, Route, Router, Wifi } from '../../../icons'
+import { ChevronDown, ChevronUp, Frame, Layers, Map as MapIcon, Merge, Network, Plus, Route, Router, Wifi } from '../../../icons'
 import { FLOOR_H } from '../../../links'
 import { DEFAULT_SLAB_DB } from '../../../rf'
 import { useDataStore } from '../../../dataStore'
@@ -20,6 +20,7 @@ import { ActionRow, Fold, NumScrub, OptionSegment, PropRow, PropSection, Swatche
 import { type EditorCtx } from '../ctx'
 import { DEF } from '../consts'
 import FloorShape from '../FloorShape'
+import VlanSection from '../VlanSection'
 import { Header } from './Header'
 import { DangerRow } from './DangerRow'
 import { RegRow } from './RegRow'
@@ -32,13 +33,14 @@ const StampsSection = lazy(() => import('../StampsSection'))
 const PlanPanel = lazy(() => import('../../PlanPanel'))
 
 // Properti tanpa pilihan (mode ruangan): lantai aktif, isi lantai, gedung
-export function FloorProps({ ctx }: { ctx: EditorCtx }) {
+export function FloorProps({ ctx, onClose }: { ctx: EditorCtx; onClose?: () => void }) {
   const { level, building, floors, rooms, devs, renameFloor, bsize } = ctx
   const act = floors.find((f) => f.level === level)
   const armed = useStamps((s) => s.armed)
   const wantAp = useApPlannerOpen((s) => s.want)
   const [apOpen, setApOpen] = useState(false)
   if (wantAp && !apOpen) setApOpen(true) // dibuka dari palette
+  const vlanCount = ctx.data.vlans?.length ?? 0
   return (
     <>
       <Header
@@ -48,6 +50,7 @@ export function FloorProps({ ctx }: { ctx: EditorCtx }) {
         placeholder={`Lantai ${level + 1}`}
         onName={(v) => renameFloor(building.id, level, v)}
         meta={joinMeta(building.name, `${num(bsize.w, 1)} × ${num(bsize.h, 1)} m`, `${rooms.length} ruangan`, `${devs.length} perangkat`)}
+        onClose={onClose ?? ctx.onCloseFloor}
       />
       <FloorSection ctx={ctx} />
       <AddFloorForm ctx={ctx} />
@@ -58,6 +61,9 @@ export function FloorProps({ ctx }: { ctx: EditorCtx }) {
         <RegRow id="link-autoroute-floor" icon={Route} />
         <Fold icon={Frame} label={armed ? 'Stamp, aktif' : 'Stamp'}>
           <StampsSection ctx={ctx} />
+        </Fold>
+        <Fold icon={Network} label={vlanCount ? `VLAN & subnet (${vlanCount})` : 'VLAN & subnet'}>
+          <VlanSection ctx={ctx} />
         </Fold>
         <Fold key={`${building.id}:${level}`} icon={MapIcon} label={act?.plan ? 'Denah latar' : 'Denah latar (impor gambar)'} defaultOpen={!!act?.plan}>
           <PlanPanel building={building} level={level} />

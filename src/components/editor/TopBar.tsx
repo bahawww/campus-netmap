@@ -4,6 +4,7 @@ import { follow, redo, undo, undoAll, useUndo } from '../../collab'
 import { useDataStore } from '../../dataStore'
 import { useMapStore } from '../../store'
 import { useIssues } from '../../checks'
+import { useOffline } from '../../offlineEdits'
 import { editorActions } from '../../editorActions'
 import { time } from '../../format'
 import CheckTab from './CheckTab'
@@ -72,12 +73,23 @@ function useSyncState(ctx: EditorCtx) {
 // `compact` (subjudul ponsel, mockup edit-light-390): tanpa ikon saat tersimpan, huruf kecil sesudah "Draf ·"
 function SyncLine({ ctx, className, compact, lower }: { ctx: EditorCtx; className?: string; compact?: boolean; lower?: boolean }) {
   const st = useSyncState(ctx)
+  const pending = useOffline((s) => s.count)
+  const showPending = pending > 0 && (st.label === 'Offline' || st.label === 'Menyambung')
   const plain = compact && st.label === 'Tersimpan'
   const text = lower ? st.text.charAt(0).toLowerCase() + st.text.slice(1) : st.text
   return (
     <span role="status" aria-label={st.label} title={st.title} className={cn('flex min-w-0 items-center gap-2 whitespace-nowrap tabular-nums slashed-zero', st.label === 'Offline' ? 'text-status-danger' : 'text-fg-muted', className)}>
       {!plain && <st.Icon aria-hidden="true" size={compact ? 14 : 16} className={cn('shrink-0', st.tone, st.spin && 'animate-spin motion-reduce:animate-none')} />}
       <span className="truncate">{text}</span>
+      {showPending && (
+        <span
+          className="inline-flex h-5 shrink-0 items-center rounded-pill bg-status-warn-surface px-2 text-caption font-emphasis text-status-warn tabular-nums slashed-zero"
+          title={`${pending} perubahan menunggu sinkronisasi`}
+        >
+          {pending}
+          <span className="sr-only"> menunggu sinkron</span>
+        </span>
+      )}
     </span>
   )
 }
