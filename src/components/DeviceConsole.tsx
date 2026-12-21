@@ -4,7 +4,7 @@
 // Tata letak dipicu lebar WADAH (@container), bukan viewport: di panel detail yang sempit (desktop) kolom ditumpuk dan layar
 // terminal tampil lebih dulu, jadi kartu tidak lagi terjepit satu kata per baris.
 import { useEffect, useRef, useState } from 'react'
-import { Button, StatusDot } from '../ui'
+import { Button, Notice, StatusDot } from '../ui'
 import { useMe } from '../collab'
 import { AtSign, Cable, CornerDownLeft, Download, History, Lock, Play, RefreshCw, Route, Router, Send, type Icon } from '../icons'
 import { authed } from '../live'
@@ -15,8 +15,8 @@ import { cn } from '../ui/cn'
 import './DeviceConsole.css'
 
 interface Command { id: string; label: string; line: string }
-interface Info { ip: string; commands: Command[]; history: { t: number; user: string; detail: string }[] }
-interface ConsoleEntry { key: number; line: string; output: string; ok: boolean | null; ms?: number }
+interface Info { ip: string; via?: 'probe' | 'server'; note?: string; commands: Command[]; history: { t: number; user: string; detail: string }[] }
+interface ConsoleEntry { key: number; line: string; output: string; ok: boolean | null; ms?: number; via?: 'probe' | 'server'; note?: string }
 
 const hm = (t: number) => new Intl.DateTimeFormat('id-ID', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(t)
 const stamp = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 60_000).toISOString().slice(0, 16).replace(/[-:]/g, '').replace('T', '-')
@@ -56,8 +56,8 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
     const done = (p: Partial<ConsoleEntry>) => setEntries((e) => e.map((x) => (x.key === key ? { ...x, ...p } : x)))
     try {
       const r = authed(await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: c.id }) }))
-      const v = (await r.json()) as { ok?: boolean; output?: string; ms?: number; error?: string }
-      done(r.ok ? { ok: !!v.ok, output: v.output ?? '', ms: v.ms } : { ok: false, output: v.error ?? `HTTP ${r.status}` })
+      const v = (await r.json()) as { ok?: boolean; output?: string; ms?: number; via?: 'probe' | 'server'; note?: string; error?: string }
+      done(r.ok ? { ok: !!v.ok, output: v.output ?? '', ms: v.ms, via: v.via, note: v.note } : { ok: false, output: v.error ?? `HTTP ${r.status}` })
     } catch { done({ ok: false, output: 'Server tidak bisa dihubungi.' }) }
     setBusy(false)
     void load()
@@ -72,6 +72,8 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
   }
 
   const ip = info?.ip ?? ''
+  const via = info?.via
+  const viaLabel = via === 'probe' ? 'Lewat probe kampus' : via === 'server' ? 'Dari server' : null
   const noIp = !!info && !info.commands.length
   const status = error ? { variant: 'neutral' as const, text: 'Konsol tidak tersedia' }
     : !info ? { variant: 'neutral' as const, text: 'Memuat' }
@@ -147,6 +149,11 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
               {ip && <span className="truncate text-fg-muted tabular-nums slashed-zero phone:hidden">{ip}</span>}
               {/* Akses tulis (persetujuan Admin, 15 menit) belum punya API: tanpa tombol palsu, keadaannya dinyatakan apa adanya */}
               <span title="Akses tulis belum tersedia di server ini" className="inline-flex h-5 shrink-0 items-center rounded-badge bg-surface-subtle px-2 text-caption font-emphasis text-fg-muted">Baca saja</span>
+              {viaLabel && (
+                <span className="inline-flex h-5 shrink-0 items-center rounded-badge border border-line-strong px-2 text-caption text-fg-muted">
+                  {viaLabel}
+                </span>
+              )}
             </span>
             <span className="hidden shrink-0 text-caption text-fg-muted @3xl:inline">Akses tulis belum tersedia</span>
             {entries.length > 0 && (
@@ -157,6 +164,12 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
             )}
           </header>
 
+          {info?.note && (
+            <div className="border-b border-line px-5 py-3 phone:px-4">
+              <Notice status="warning" title={info.note} />
+            </div>
+          )}
+
           <div className="relative">
             {/* Layar terminal tetap gelap di mode terang (keputusan desain 6): kelas dark membuat token di dalamnya bernilai gelap */}
             <div ref={screen} role="log" aria-live="polite" aria-busy={busy} tabIndex={0} className="dark nm-console-screen overflow-auto bg-canvas px-5 py-4 tabular-nums text-caption text-fg-muted slashed-zero phone:px-4 phone:py-3 phone:text-caption focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive">
@@ -164,7 +177,7 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
                   Warna mockup: keluaran abu (text2), perintah putih, prompt dan baris sistem abu tersier. */}
               <div className={cn('flex flex-col gap-5', error && 'opacity-40')}>
                 <div className="text-fg-subtle">
-                  <div className="wrap-anywhere">Diagnosis {name} ({ip || 'tanpa IP'}) dari server Campus NetMap, {hm(started)}</div>
+                  <div className="wrap-anywhere">Diagnosis {name} ({ip || 'tanpa IP'}) {via === 'probe' ? 'lewat probe kampus' : 'dari server Campus NetMap'}, {hm(started)}</div>
                   <div>Baca saja. Perintah yang mengubah konfigurasi tidak tersedia di konsol ini.</div>
                 </div>
                 {!entries.length && !error && <div className="text-fg-subtle">Pilih perintah diagnosis untuk melihat keluarannya di sini.</div>}
@@ -172,7 +185,13 @@ export function DeviceConsole({ id, name }: { id: string; name: string }) {
                   <div key={e.key}>
                     <div className="wrap-anywhere"><span className="text-fg-subtle">netmap$ </span><span className="text-fg">{e.line}</span></div>
                     <pre className={cn('m-0 tabular-nums whitespace-pre-wrap wrap-anywhere', e.ok === null ? 'text-fg-subtle' : e.ok ? 'text-fg-muted' : 'text-status-warn')}>{e.output}</pre>
-                    {e.ms !== undefined && <div className={e.ok ? 'text-status-ok' : 'text-fg-subtle'}>{e.ok ? 'selesai' : 'gagal'} dalam {unit(e.ms / 1000, 'detik', 1)}</div>}
+                    {e.note && <div className="text-status-warn">{e.note}</div>}
+                    {e.ms !== undefined && (
+                      <div className={e.ok ? 'text-status-ok' : 'text-fg-subtle'}>
+                        {e.ok ? 'selesai' : 'gagal'} dalam {unit(e.ms / 1000, 'detik', 1)}
+                        {e.via ? ` (${e.via === 'probe' ? 'probe kampus' : 'server'})` : ''}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

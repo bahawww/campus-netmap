@@ -7,11 +7,17 @@
 import { DataState } from '../components/DataState'
 import { Fragment, useCallback, useEffect, useState, type AnchorHTMLAttributes } from 'react'
 import { MapProvider } from 'react-map-gl/maplibre'
-import { ArrowRight, Check, Copy, Info, MapPin, Pencil, SquareTerminal, X } from '../icons'
+import { ArrowRight, Check, Copy, ExternalLink, Info, MapPin, Pencil, SquareTerminal, X } from '../icons'
 import { alarmAction, isOpen, useAlarms } from '../alarms'
 import { usePending } from '../pending'
 import { canEdit, useMe } from '../collab'
+import { isIPv4 } from '../checks'
+import { linkMeta } from '../links'
+import { poeUsage } from '../poe'
+import { formatRackSummary, rackName } from '../rack'
 import MapView from '../components/MapView'
+import PortGrid from '../components/PortGrid'
+import { LazyRackElevation } from '../components/RackSection'
 import { DeviceStatus, type DeviceStatusTone } from '../components/DeviceStatus'
 import { PageHeader } from '../components/PageHeader'
 import { ListRow, Meta } from '../components/Row'
@@ -30,7 +36,8 @@ import { devicePath, navigate, onLinkClick, useQueryState } from '../router'
 import { PhoneBack } from '../shell/Shell'
 import { useMapStore } from '../store'
 import { num, pct, unit } from '../format'
-import { alarmKindLabel, STATUS_LABEL, stripCopy } from '../labels'
+import { alarmKindLabel, LINK_KIND_LABEL, STATUS_LABEL, stripCopy } from '../labels'
+import type { DeviceProps } from '../types'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { cn } from '../ui/cn'
 import { Button, EmptyState, IconButton, MetadataList, MetadataListItem, ProgressBar, SegmentedControl, SegmentedControlItem, Skeleton, StatusDot, Tab, Table, TabList } from '../ui'
@@ -60,6 +67,41 @@ const DOT: Record<DeviceStatusTone, 'success' | 'warning' | 'error' | 'neutral'>
   warning: 'warning',
   down: 'error',
   unknown: 'neutral',
+}
+
+type DevicePropsExt = DeviceProps & { vendor?: string; poweredBy?: string; mgmtVlan?: number }
+interface SiteConfig {
+  campusName?: string
+  shortName?: string
+  slaTarget?: number
+  librenmsUrlTemplate?: string
+  backupUrlTemplate?: string
+}
+
+function safeExternalUrl(template: string, vars: Record<string, string>): string | null {
+  const filled = template.replace(/\{(\w+)\}/g, (_m, k: string) => {
+    const val = vars[k] ?? ''
+    return k === 'ip' ? val : encodeURIComponent(val)
+  }).trim()
+  if (!filled || /\s/.test(filled)) return null
+  return /^(?:https?:\/\/|ssh:\/\/)/i.test(filled) ? filled : null
+}
+
+function useSiteConfig(): SiteConfig | null {
+  const [site, setSite] = useState<SiteConfig | null>(null)
+  useEffect(() => {
+    let alive = true
+    fetch('/api/site')
+      .then(authed)
+      .then(async (r) => {
+        if (!alive || !r.ok) return
+        const j = (await r.json()) as SiteConfig
+        if (alive && j && typeof j === 'object') setSite(j)
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
+  return site
 }
 
 function useDetail(id: string) {
@@ -264,7 +306,8 @@ type PortRow = Detail['ports']['rows'][number]
 
 const PORT_PREVIEW = 5
 
-function Ports({ d, className }: { d: Detail; className?: string }) {
+function Ports({ d, devProps, className }: { d: Detail; devProps?: DevicePropsExt; className?: string }) {
+  const data = useDataStore((s) => s.data)
   const [filter, setFilter] = useState<'all' | 'issue'>('all')
   const [expanded, setExpanded] = useState(false)
   const issueCount = d.ports.rows.filter((p) => p.status !== 'up' || p.errors !== '0').length
@@ -272,11 +315,19 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
   // H17: lima baris pertama, lalu tombol Tampilkan semua (N) bila port lebih banyak
   const rows = expanded ? filtered : filtered.slice(0, PORT_PREVIEW)
   const more = filtered.length - rows.length
+  const names = data ? Object.fromEntries(data.devices.features.map((f) => [f.properties.id, f.properties.name])) : {}
+  const poe = devProps && data ? poeUsage(devProps.id, data.devices.features, data.links) : null
+  const showPoe = poe !== null && (poe.budget !== null || poe.used > 0)
 
   return (
-    <Panel
-      className={className}
-      title="Antarmuka dan port"
+    <div className={cn('flex flex-col gap-4', className)}>
+      {devProps && data && (devProps.ports || data.links.some((l) => l.a === devProps.id || l.b === devProps.id) || showPoe) && (
+        <Panel title="Panel fisik dan PoE" subtitle="Status port kabel yang dipetakan dan anggaran daya PoE">
+          <PortGrid dev={devProps} links={data.links} names={names} devices={data.devices.features} />
+        </Panel>
+      )}
+      <Panel
+        title="Antarmuka dan port"
       subtitle="Data utilisasi dan error per antarmuka perangkat"
       meta={
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -362,7 +413,8 @@ function Ports({ d, className }: { d: Detail; className?: string }) {
         </div>
       )}
       </div>
-    </Panel>
+      </Panel>
+    </div>
   )
 }
 
@@ -619,9 +671,13 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
 }) {
   const { d, missing, error, retry } = useDetail(id)
   const hist = useHistory(id)
+  const data = useDataStore((s) => s.data)
   const alarms = useAlarms((s) => s.active)
   const metricsAt = useMetrics((s) => s.at)
-  const ping = useLiveDevices()[id]
+  const metricsSource = useMetrics((s) => s.summary?.source)
+  const liveMap = useLiveDevices()
+  const ping = liveMap[id]
+  const site = useSiteConfig()
   const [copied, setCopied] = useState(false)
   // Konsol hanya untuk admin (server juga menolak selain admin)
   const admin = useMe((st) => st.role) === 'admin'
@@ -705,7 +761,42 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   // Halaman lebar: identitas lengkap di subjudul (jenis, lokasi, IP, model)
   const whereLong = [where, d.device.ip, d.info.model].filter(Boolean).join('\u00a0, ')
 
-  const consoleNote = !admin ? 'Konsol SSH hanya untuk admin.' : dead ? `Konsol tidak bisa dibuka: ${d.device.name} tidak menjawab SSH.` : ''
+  const consoleNote = !admin ? 'Konsol diagnosis hanya untuk admin.' : dead ? 'Perangkat sedang mati atau terputus. Konsol diagnosis tetap bisa dijalankan untuk ping, traceroute, dan cek port.' : ''
+
+  const devFeature = data?.devices.features.find((x) => x.properties.id === id)
+  const devProps = devFeature?.properties as DevicePropsExt | undefined
+  const allDevNames = data ? Object.fromEntries(data.devices.features.map((x) => [x.properties.id, x.properties.name])) : {}
+  const devById = data ? new Map(data.devices.features.map((x) => [x.properties.id, x])) : null
+  const neighbors = data && devFeature && devById
+    ? data.links.flatMap((l) => {
+        if (l.a !== id && l.b !== id) return []
+        const peerId = l.a === id ? l.b : l.a
+        const pf = devById.get(peerId)
+        if (!pf) return []
+        const myPort = l.a === id ? l.portA : l.portB
+        const peerPort = l.a === id ? l.portB : l.portA
+        return [{ link: l, peer: pf.properties, myPort, peerPort, meta: linkMeta(l, devFeature, pf) }]
+      })
+    : []
+  const poe = devProps && data ? poeUsage(devProps.id, data.devices.features, data.links) : null
+  const showPoe = poe !== null && (poe.budget !== null || poe.used > 0)
+  const upsSource = devProps?.poweredBy && devById ? devById.get(devProps.poweredBy)?.properties : undefined
+  const upsLoads = data && (devProps?.type as string) === 'ups'
+    ? data.devices.features.map((x) => x.properties as DevicePropsExt).filter((x) => x.poweredBy === id)
+    : []
+  const ipTrim = d.device.ip.trim()
+  const tplVars = {
+    ip: ipTrim,
+    host: ipTrim,
+    id: d.device.id,
+    name: d.device.name,
+    librenms: devProps?.librenms ?? ipTrim,
+  }
+  const externalLinks = [
+    ...(isIPv4(ipTrim) ? [{ label: `https://${ipTrim}`, href: `https://${ipTrim}` }, { label: `ssh://${ipTrim}`, href: `ssh://${ipTrim}` }] : []),
+    ...(site?.librenmsUrlTemplate ? (() => { const u = safeExternalUrl(site.librenmsUrlTemplate, tplVars); return u ? [{ label: 'LibreNMS', href: u }] : [] })() : []),
+    ...(site?.backupUrlTemplate ? (() => { const u = safeExternalUrl(site.backupUrlTemplate, tplVars); return u ? [{ label: 'Backup konfigurasi', href: u }] : [] })() : []),
+  ]
 
   const menu = (
     <ActionMenu
@@ -717,7 +808,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
         ...(d.device.ip ? [{ id: 'ip', label: 'Salin alamat IP', icon: <Copy size={16} />, onSelect: () => void copyIp() }] : []),
         { id: 'twin', label: 'Lihat di digital twin', icon: <MapPin size={16} />, onSelect: () => navigate(mapHref) },
         ...(onEdit ? [{ id: 'ubah', label: 'Ubah perangkat', onSelect: onEdit }] : []),
-        ...(admin && !panel ? [{ id: 'konsol', label: 'Buka konsol', isDisabled: dead, onSelect: () => setTab('konsol') }] : []),
+        ...(admin && !panel ? [{ id: 'konsol', label: 'Buka konsol diagnosis', onSelect: () => setTab('konsol') }] : []),
         ...(layout === 'page' ? [{ id: 'tutup', label: 'Kembali ke daftar', onSelect: onClose }] : []),
       ]}
     />
@@ -764,23 +855,146 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
           {!phone && <a href={mapHref} onClick={(e) => onLinkClick(e, { transition: true })} className="rounded-badge text-interactive underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive">Lihat di twin</a>}
         </span>
       </MetadataListItem>
+      {externalLinks.length > 0 && (
+        <MetadataListItem label="Tautan">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {externalLinks.map((lk) => (
+              <a
+                key={lk.label}
+                href={lk.href}
+                target={lk.href.startsWith('http') ? '_blank' : undefined}
+                rel={lk.href.startsWith('http') ? 'noreferrer' : undefined}
+                className="inline-flex items-center gap-1 rounded-badge text-interactive underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive tabular-nums slashed-zero"
+              >
+                <span>{lk.label}</span>
+                <ExternalLink aria-hidden="true" size={14} className="shrink-0" />
+              </a>
+            ))}
+          </span>
+        </MetadataListItem>
+      )}
     </MetadataList>
   )
 
   // Data teknis tambahan (tidak ada di mockup ringkas, tetap tersedia di bawah)
+  const rfSummary = devProps ? [
+    devProps.band ? `${devProps.band} GHz` : '',
+    devProps.channel !== undefined ? `kanal ${devProps.channel}` : '',
+    devProps.txPower !== undefined ? `${devProps.txPower} dBm` : '',
+  ].filter(Boolean).join(', ') : ''
   const technical = (
     <Panel title="Detail teknis">
       <MetadataList label={{ position: 'start', width: '8rem' }}>
         {phone && <MetadataListItem label="Firmware">{d.info.firmware}</MetadataListItem>}
+        {devProps?.vendor && <MetadataListItem label="Vendor">{devProps.vendor}</MetadataListItem>}
         <MetadataListItem label="VLAN"><span className="tabular-nums slashed-zero">{d.info.vlans}</span></MetadataListItem>
+        {devProps?.mgmtVlan !== undefined && <MetadataListItem label="VLAN manajemen"><span className="tabular-nums slashed-zero">VLAN {devProps.mgmtVlan}</span></MetadataListItem>}
+        {rfSummary && <MetadataListItem label="Radio WiFi"><span className="tabular-nums">{rfSummary}</span></MetadataListItem>}
+        {devProps && rackName(devProps) && <MetadataListItem label="Rak"><span className="tabular-nums">{formatRackSummary(devProps)}</span></MetadataListItem>}
+        {devProps?.poeDrawW !== undefined && <MetadataListItem label="Konsumsi PoE"><span className="tabular-nums">{unit(devProps.poeDrawW, 'W', 1)}</span></MetadataListItem>}
+        {devProps?.poweredBy && (
+          <MetadataListItem label="Sumber daya UPS">
+            {upsSource ? (
+              <a href={devicePath(upsSource.id)} onClick={(e) => onLinkClick(e, { transition: true })} className="rounded-badge text-interactive underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive">
+                {upsSource.name}
+              </a>
+            ) : (
+              <span className="tabular-nums">{devProps.poweredBy}</span>
+            )}
+          </MetadataListItem>
+        )}
+        {upsLoads.length > 0 && (
+          <MetadataListItem label="Disuplai UPS">
+            <span className="flex flex-wrap gap-x-3 gap-y-1">
+              {upsLoads.map((u) => (
+                <a key={u.id} href={devicePath(u.id)} onClick={(e) => onLinkClick(e, { transition: true })} className="rounded-badge text-interactive underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive">
+                  {u.name}
+                </a>
+              ))}
+            </span>
+          </MetadataListItem>
+        )}
         <MetadataListItem label="Peran">{d.info.role}</MetadataListItem>
         <MetadataListItem label="Polling">{d.info.polling}</MetadataListItem>
         <MetadataListItem label="CPU"><span className="tabular-nums">{pct(s.cpu, 0)}, rata-rata 7 hari {pct(s.cpuAvg7d, 0)}</span></MetadataListItem>
         <MetadataListItem label="Memori"><span className="tabular-nums">{pct(s.mem, 0)} dari {unit(s.memTotalGb, 'GB', 0)}</span></MetadataListItem>
         <MetadataListItem label="Menyala"><span className="tabular-nums">{health === 'down' || s.uptimeDays === 0 ? 'Tidak merespons' : `${num(s.uptimeDays)} hari, reboot terakhir ${s.lastReboot}`}</span></MetadataListItem>
         <PortSummary id={id} name={d.device.name} />
+        {devProps?.notes && <MetadataListItem label="Catatan">{devProps.notes}</MetadataListItem>}
       </MetadataList>
     </Panel>
+  )
+
+  const physicalPanels = devProps && data ? (
+    <>
+      {showPoe && poe && poe.budget !== null && (
+        <Panel title="Anggaran daya PoE" subtitle={`${unit(poe.used, 'W', 1)} dari ${unit(poe.budget, 'W')} terpakai (${pct(poe.pct ?? 0, 0)})`}>
+          <div className="flex flex-col gap-2">
+            <ProgressBar
+              value={Math.min(100, poe.pct ?? 0)}
+              variant={poe.over ? 'error' : poe.warn ? 'warning' : 'neutral'}
+              label={`Pemakaian PoE ${d.device.name}`}
+            />
+            {poe.over && <p className="text-caption text-status-danger">Pemakaian daya PoE melebihi anggaran perangkat.</p>}
+          </div>
+        </Panel>
+      )}
+      {(devProps.ports || neighbors.length > 0 || showPoe) && (
+        <Panel title="Peta port fisik" subtitle="Kabel terpasang di peta dan nomor port">
+          <PortGrid dev={devProps} links={data.links} names={allDevNames} devices={data.devices.features} />
+        </Panel>
+      )}
+      {rackName(devProps) && (
+        <Panel title="Elevasi rak" subtitle={formatRackSummary(devProps)}>
+          <LazyRackElevation
+            building={devProps.building}
+            rack={rackName(devProps)}
+            devices={data.devices.features.map((x) => x.properties)}
+            links={data.links}
+            selectedId={devProps.id}
+            onSelect={(target) => navigate(devicePath(target.id))}
+          />
+        </Panel>
+      )}
+      <Panel title={`Tetangga di peta (${neighbors.length})`} subtitle="Koneksi kabel nyata pada data digital twin">
+        {neighbors.length === 0 ? (
+          <EmptyState isCompact icon={<EmptyFigure name="Plug" label="Plug: belum ada kabel terpetakan" />} title="Belum ada tetangga di peta" description="Tambahkan kabel antar perangkat pada Digital twin." />
+        ) : (
+          <ul aria-label="Tetangga di peta" className="nm-divide-rule -my-3">
+            {neighbors.map(({ link, peer, myPort, peerPort, meta }) => {
+              const peerLive = liveMap[peer.id]
+              const peerTone: DeviceStatusTone = peer.sim
+                ? (peer.status === 'down' ? 'down' : 'up')
+                : peerLive?.status === 'down' ? 'down' : peerLive?.status === 'up' ? 'up' : 'unknown'
+              return (
+                <ListRow
+                  key={link.id}
+                  as="li"
+                  className="py-3"
+                  lead={<StatusDot variant={DOT[peerTone]} label={STATUS_LABEL[peerTone]} />}
+                  title={
+                    <a href={devicePath(peer.id)} onClick={(e) => onLinkClick(e, { transition: true })} className="rounded-badge text-fg hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive">
+                      {peer.name}
+                    </a>
+                  }
+                  meta={<Meta items={[LINK_KIND_LABEL[link.kind], (myPort || peerPort) ? `${myPort || '?'} ke ${peerPort || '?'}` : '', peer.ip || '']} />}
+                  trail={unit(meta.meters, 'm', 1)}
+                  trailSub={STATUS_LABEL[peerTone]}
+                />
+              )
+            })}
+          </ul>
+        )}
+      </Panel>
+    </>
+  ) : null
+
+  const dummyNotice = metricsSource === 'dummy' && (
+    <Notice
+      status="info"
+      title="Data telemetri contoh (dummy)"
+      description="Metrik CPU, memori, anomali, dan antarmuka perangkat ini memakai data simulasi."
+    />
   )
 
   // Perangkat mati: tidak ada pola untuk dinilai, jadi jangan tulis "Pola normal" di bawah status Mati
@@ -820,6 +1034,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
       <div className="flex min-h-full w-full grow flex-col fade-in">
         {/* Mockup .dp-head: padding 20/16/0/24, kotak status 16 di bawahnya, pita 16 di bawah kotak */}
         <div className="flex flex-col gap-4 px-6 pt-5 pb-4">
+          {dummyNotice}
           {syncNotice}
           <div className="-me-2 flex items-start gap-3">
             <TypeTile type={d.device.type} tone={tone} size="md" />
@@ -844,6 +1059,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
           {chart}
           {ports}
           {info}
+          {physicalPanels}
           {analysis}
           {technical}
           <Location id={id} d={d} />
@@ -854,7 +1070,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
           <div className="grid grid-cols-3 gap-2">
             <Button size="sm" variant="secondary" icon={<MapPin aria-hidden="true" size={16} />} label="Di twin" href={mapHref} as={SpaLink} />
             <Button size="sm" variant="secondary" icon={<Pencil aria-hidden="true" size={16} />} label="Ubah" isDisabled={!onEdit} onClick={onEdit} />
-            <Button size="sm" variant="secondary" icon={<SquareTerminal aria-hidden="true" size={16} />} label="Konsol" isDisabled={!admin || dead || !onPage} onClick={() => onPage?.('konsol')} />
+            <Button size="sm" variant="secondary" icon={<SquareTerminal aria-hidden="true" size={16} />} label="Konsol" isDisabled={!admin || !onPage} onClick={() => onPage?.('konsol')} />
           </div>
           {consoleNote && (
             <p className="flex items-start gap-2 text-caption text-fg-muted">
@@ -874,6 +1090,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
         {tab === 'konsol'
           ? <PhoneBack label={d.device.name} href={devicePath(id)} onBack={() => setTab('ringkasan')} actions={menu} />
           : <PhoneBack label="Perangkat" href="/perangkat" onBack={onClose} actions={menu} />}
+        {dummyNotice}
         {syncNotice}
         <div className="flex items-center gap-4">
           <TypeTile type={d.device.type} tone={tone} size="md" />
@@ -893,11 +1110,12 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
           <Button size="md" variant="secondary" icon={<MapPin aria-hidden="true" size={16} />} label="Lihat di twin" href={mapHref} as={SpaLink} className={cn('h-12', !alarm && !onEdit && 'col-span-2')} />
         </div>
         {tabs}
-        {tab === 'konsol' ? <DeviceConsole key={id} id={id} name={d.device.name} /> : tab === 'port' ? <Ports d={d} /> : (<>
+        {tab === 'konsol' ? <DeviceConsole key={id} id={id} name={d.device.name} /> : tab === 'port' ? <Ports d={d} devProps={devProps} /> : (<>
           <Band items={band} inset="none" />
           {chart}
           {info}
           {ports}
+          {physicalPanels}
           {analysis}
           {technical}
           <Location id={id} d={d} />
@@ -909,6 +1127,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   // Halaman perangkat lebar
   return (
     <div className={cn('flex w-full flex-col gap-6 fade-in', pad)}>
+      {dummyNotice}
       {syncNotice}
       <div className="flex items-center gap-4">
         <TypeTile type={d.device.type} tone={tone} size="md" />
@@ -930,12 +1149,13 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
       {/* Mockup: isi tab 16 di bawah garis tab */}
       <div className="flex flex-col gap-4">
         {tabs}
-        {tab === 'konsol' ? <DeviceConsole key={id} id={id} name={d.device.name} /> : tab === 'port' ? <Ports d={d} /> : (
+        {tab === 'konsol' ? <DeviceConsole key={id} id={id} name={d.device.name} /> : tab === 'port' ? <Ports d={d} devProps={devProps} /> : (
           <div className="grid items-start gap-8 xl:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-6">
               <Band items={band} inset="none" />
               {chart}
               {ports}
+              {physicalPanels}
             </div>
             <div className="flex min-w-0 flex-col gap-6">
               {info}

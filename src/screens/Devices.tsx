@@ -5,7 +5,7 @@
 // Saringan (status, jenis termasuk Server, gedung, port, pencarian), urutan, halaman, dan form (?form=baru|ubah)
 // tersinkron ke URL. Status live dari useDataStore + useLiveDevices, metrik dari /api/metrics, garis latensi dari /api/nms.
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type AnchorHTMLAttributes, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Download, MapPin, Plus, Search, SlidersHorizontal, X } from '../icons'
+import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Download, MapPin, Plus, Search, SlidersHorizontal, Upload, X } from '../icons'
 import { useAlarms } from '../alarms'
 import { Notice } from '../components/Notice'
 import { Button, CheckboxInput, DropdownMenu, EmptyState, IconButton, Popover, TextInput } from '../ui'
@@ -32,12 +32,13 @@ import { cn } from '../ui/cn'
 import { buttonClasses } from '../ui/control'
 import { toast } from '../toast'
 import {
-  DIR_VALS, FILTER_LABEL, PORT_VALS, SORT_LABEL, SORT_VALS, STATUS_VALS, TYPE_LABEL, TYPE_VALS,
+  DIR_VALS, EXT_TYPE_VALS, FILTER_LABEL, PORT_VALS, SORT_LABEL, SORT_VALS, STATUS_VALS, TYPE_LABEL, TYPE_VALS,
   buildRows, countByStatus, cutNote, devicesCsv, matchStatus, paginate, place, reason, shortFloor, sortRows, typeSummary,
   type DeviceRow, type SortKey, type SortOrder, type StatusFilter,
 } from './devicesModel'
 import { ActionMenu, StatusGlyph, StatusWord, TypeTile } from './deviceGlyphs'
 import { DeviceForm } from './DeviceForm'
+import { CsvImportDialog } from '../components/CsvImportDialog'
 
 // Detail membawa peta (maplibre): dimuat saat perangkat pertama dipilih, bukan bersama daftar
 const DeviceDetailPane = lazy(() => import('./DeviceDetail'))
@@ -109,6 +110,7 @@ export default function Devices({ id }: { id?: string }) {
   const [sortDir, setSortDir] = useQueryState<SortOrder>('arah', 'desc', DIR_VALS)
   const [pageParam, setPage] = useQueryState<string>('hal', '')
   const [form, setForm] = useQueryState<FormMode>('form', '', FORM_VALS)
+  const [importOpen, setImportOpen] = useState(false)
   const [view] = useQueryState<ViewMode>('lihat', '', VIEW_VALS)
   const [tabParam] = useQueryState<string>('tab', '')
   // Kolom opsional yang disembunyikan pengguna (Atur kolom), disimpan di perangkat ini
@@ -163,7 +165,11 @@ export default function Devices({ id }: { id?: string }) {
     [data, all],
   )
 
-  const activeTypes = csv(typeFilter).filter((t) => (TYPE_VALS as readonly string[]).includes(t))
+  const knownTypes = useMemo(
+    () => EXT_TYPE_VALS.filter((t) => (TYPE_VALS as readonly string[]).includes(t) || all.some((d) => d.type === t)),
+    [all],
+  )
+  const activeTypes = csv(typeFilter).filter((t) => (EXT_TYPE_VALS as readonly string[]).includes(t))
   const activeBuildings = csv(buildingFilter).filter((v) => buildings.some((b) => b.id === v))
 
   // Tiap faset menghitung dari saringan LAIN, supaya angkanya menjawab "kalau ini saya pilih, ada berapa"
@@ -179,7 +185,7 @@ export default function Devices({ id }: { id?: string }) {
     const hit = all.filter((d) => (key === 'jenis' ? d.type : d.building) === value && passes(d, key))
     return { value, label, total: hit.length, down: hit.filter((d) => d.tone === 'down').length }
   }
-  const typeOptions = TYPE_VALS.map((t) => facet('jenis', t, TYPE_LABEL[t]!))
+  const typeOptions = knownTypes.map((t) => facet('jenis', t, TYPE_LABEL[t]!))
   const buildingOptions = buildings.map((b) => facet('gedung', b.id, b.name))
   const statusCount = countByStatus(all.filter((d) => passes(d, 'status')))
 
@@ -659,6 +665,7 @@ export default function Devices({ id }: { id?: string }) {
       actions={phone ? undefined : (
         <>
           <Button size="md" variant="secondary" label={id ? 'Ekspor' : 'Ekspor CSV'} icon={<Download aria-hidden="true" size={16} />} isDisabled={!rows.length} onClick={() => downloadCsv(devicesCsv(rows))} />
+          {editor && !id && <Button size="md" variant="secondary" label="Impor CSV" icon={<Upload aria-hidden="true" size={16} />} onClick={() => setImportOpen(true)} />}
           {editor && <Button size="md" variant="primary" label="Tambah perangkat" icon={<Plus aria-hidden="true" size={16} />} onClick={() => setForm('baru')} />}
         </>
       )}
@@ -759,6 +766,7 @@ export default function Devices({ id }: { id?: string }) {
         </div>
       )}
       {formNode}
+      {editor && importOpen && <CsvImportDialog isOpen={importOpen} onClose={() => setImportOpen(false)} phone={phone} />}
     </Shell>
   )
 }

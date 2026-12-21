@@ -64,7 +64,7 @@ const rate = (gbps: number) => (gbps < 1 ? `${num(Math.round(gbps * 1000))}${THI
 
 // Kartu trafik (mockup "Trafik uplink"): kepala [judul + subjudul | angka terakhir 20/28 + puncak], arah trafik, grafik, kaki label | nilai.
 // Rentang waktu ada di bilah filter atas halaman (RangeControl), bukan di kartu.
-export function ThroughputCard({ className }: { className?: string }) {
+export function ThroughputCard({ className, buildingLabel }: { className?: string; buildingLabel?: string }) {
   const range = useMetrics((s) => s.range)
   const t = useMetrics((s) => s.throughput[range])
   const metricsErr = useMetrics((s) => s.error)
@@ -86,7 +86,7 @@ export function ThroughputCard({ className }: { className?: string }) {
       flat
       className={className}
       title="Trafik router core"
-      subtitle={RANGE_SUB[range]}
+      subtitle={buildingLabel ? `${RANGE_SUB[range]}, router core kampus` : RANGE_SUB[range]}
       action={
         lastIn !== undefined && t ? (
           <div className="flex flex-col items-end text-right">
@@ -147,30 +147,58 @@ export function ThroughputCard({ className }: { className?: string }) {
 type InfraTab = 'link' | 'port' | 'spof'
 
 // Menyatukan Link backbone, Kapasitas port, dan Risiko SPOF ke 1 wadah 5-kolom agar baris 7/5 seimbang tanpa sel yatim.
-export function InfraPressureCard({ className }: { className?: string }) {
+export function InfraPressureCard({ className, building, buildingLabel }: { className?: string; building?: string; buildingLabel?: string }) {
   const [tab, setTab] = useState<InfraTab>('link')
   const links = useMetrics((s) => s.links)
   const metricsErr = useMetrics((s) => s.error)
   const data = useDataStore((s) => s.data)
   const dataErr = useDataStore((s) => s.error)
 
-  const topLinks = useMemo(() => (links ?? []).filter((l) => l.backbone).slice(0, 4), [links])
-  const cap = useMemo(() => (data ? capacity(data) : null), [data])
+  const buildingDevIds = useMemo(() => {
+    if (!building || !data) return null
+    return new Set(data.devices.features.filter((f) => f.properties.building === building).map((f) => f.properties.id))
+  }, [building, data])
+
+  const topLinks = useMemo(
+    () => (links ?? []).filter((l) => l.backbone && (!buildingDevIds || buildingDevIds.has(l.a) || buildingDevIds.has(l.b))).slice(0, 4),
+    [links, buildingDevIds],
+  )
+  const cap = useMemo(() => {
+    if (!data) return null
+    const base = capacity(data)
+    if (!building) return base
+    return {
+      tight: base.tight.filter((x) => x.dev.building === building),
+      buildings: base.buildings.filter((b) => b.id === building),
+      missing: base.missing.filter((p) => p.building === building),
+    }
+  }, [data, building])
   const risks = useMemo(() => {
     if (!data) return null
     const devName = new Map(data.devices.features.map((f) => [f.properties.id, f.properties.name]))
     const linkById = new Map(data.links.map((l) => [l.id, l]))
-    return spofRisks(buildGraph(data.devices, data.links), data.devices).map((r) => {
-      let label = r.id
-      if (r.kind === 'device') {
-        label = devName.get(r.id) ?? r.id
-      } else {
+    return spofRisks(buildGraph(data.devices, data.links), data.devices)
+      .filter((r) => {
+        if (!buildingDevIds) return true
+        if (r.kind === 'device') return buildingDevIds.has(r.id)
         const lk = linkById.get(r.id)
-        if (lk) label = lk.label || `${devName.get(lk.a) ?? lk.a} ke ${devName.get(lk.b) ?? lk.b}`
-      }
-      return { ...r, label, isolated: r.impact.affected.length }
-    })
-  }, [data])
+        return lk ? buildingDevIds.has(lk.a) || buildingDevIds.has(lk.b) : false
+      })
+      .map((r) => {
+        let label = r.id
+        let nodeId = r.id
+        if (r.kind === 'device') {
+          label = devName.get(r.id) ?? r.id
+        } else {
+          const lk = linkById.get(r.id)
+          if (lk) {
+            label = lk.label || `${devName.get(lk.a) ?? lk.a} ke ${devName.get(lk.b) ?? lk.b}`
+            nodeId = buildingDevIds?.has(lk.a) ? lk.a : buildingDevIds?.has(lk.b) ? lk.b : lk.a
+          }
+        }
+        return { ...r, label, nodeId, isolated: r.impact.affected.length }
+      })
+  }, [data, buildingDevIds])
   const spofDevs = risks?.filter((x) => x.kind === 'device').length ?? 0
 
   return (
@@ -178,7 +206,7 @@ export function InfraPressureCard({ className }: { className?: string }) {
       flat
       className={className}
       title="Tekanan infrastruktur"
-      subtitle="Utilisasi backbone, kapasitas port, dan titik tunggal"
+      subtitle={buildingLabel ? `Cakupan ${buildingLabel}: backbone, port, dan titik tunggal` : 'Utilisasi backbone, kapasitas port, dan titik tunggal'}
       bodyClassName="gap-3 px-6 pb-5 max-sm:px-0"
       footer={
         <>
@@ -329,13 +357,14 @@ export function InfraPressureCard({ className }: { className?: string }) {
             <ul className={cn('nm-divide-rule', 'flex flex-col')}>
               {risks.slice(0, 4).map((r) => (
                 <li key={`${r.kind}-${r.id}`} className="flex items-center justify-between gap-3 py-2">
-                  {r.kind === 'device' ? (
-                    <a href={devicePath(r.id)} onClick={(e) => onLinkClick(e)} title={r.label} className="min-w-0 truncate text-body text-fg hover:underline">
-                      {r.label}
-                    </a>
-                  ) : (
-                    <span className="min-w-0 truncate text-body text-fg" title={r.label}>{r.label}</span>
-                  )}
+                  <a
+                    href={`/digital-twin?view=topologi&node=${encodeURIComponent(r.nodeId)}&spof=1`}
+                    onClick={(e) => onLinkClick(e)}
+                    title={r.label}
+                    className="min-w-0 truncate text-body text-fg hover:underline underline-offset-4"
+                  >
+                    {r.label}
+                  </a>
                   <span className="shrink-0 whitespace-nowrap text-caption tabular-nums text-fg-muted">{r.isolated} terisolasi</span>
                 </li>
               ))}
@@ -347,12 +376,16 @@ export function InfraPressureCard({ className }: { className?: string }) {
   )
 }
 
-// Bagian di Pemantauan: dua kartu sama lebar mulai xl, celah 16 (mockup: Trafik + kartu kanan). Rentang waktu di bilah filter atas.
-export function TrafficSection() {
+// Bagian di Pemantauan: dua kartu sama lebar mulai xl, celah 16 (mockup: Trafik + kartu kanan). Rentang waktu & gedung di bilah filter atas (URL).
+export function TrafficSection({ building, buildingLabel }: { building?: string; buildingLabel?: string }) {
+  const [urlBld] = useQueryState<string>('gedung', 'semua')
+  const buildings = useDataStore((s) => s.data?.buildings)
+  const effBld = building ?? (urlBld && urlBld !== 'semua' ? urlBld : undefined)
+  const effLabel = buildingLabel ?? (effBld ? buildings?.find((b) => b.id === effBld)?.name.trim() || effBld : undefined)
   return (
     <section aria-label="Trafik dan kapasitas" className="grid items-stretch grid-cols-1 gap-6 sm:gap-4 xl:grid-cols-2">
-      <ThroughputCard />
-      <InfraPressureCard />
+      <ThroughputCard buildingLabel={effLabel} />
+      <InfraPressureCard building={effBld} buildingLabel={effLabel} />
     </section>
   )
 }
