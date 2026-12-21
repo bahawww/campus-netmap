@@ -15,6 +15,7 @@ import { BulkDevice } from '../BulkDevice'
 import CablingSection from '../CablingSection'
 import ArraySection from '../ArraySection'
 import { FloorCopySection } from '../FloorCopySection'
+import { SaveStampForm } from '../StampsSection'
 import { Header } from './Header'
 import { RegRow } from './RegRow'
 import { FLOOR_SWATCHES, narrowChips, swatchValue, STACK } from './logic'
@@ -86,6 +87,11 @@ export function MultiProps({ ctx }: { ctx: EditorCtx }) {
         <ArraySection ctx={ctx} />
         <FloorCopySection ctx={ctx} />
       </div>
+      {(plain.length > 0 || devIds.length > 0) && (
+        <PropSection title="Simpan sebagai stamp">
+          <SaveStampForm ctx={ctx} />
+        </PropSection>
+      )}
       <PropSection title="Aksi">
         {sel.length > 1 && <RegRow id="merge-rooms" icon={Merge} />}
         {selLinks.length === 1 && <RegRow id="link-autoroute" icon={Route} />}

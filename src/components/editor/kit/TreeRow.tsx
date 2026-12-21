@@ -32,7 +32,12 @@ export function TreeRow({ level, icon: Ic, label, meta, selected = false, expand
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(e) }
-    else if (parent && ((e.key === 'ArrowRight' && !expanded) || (e.key === 'ArrowLeft' && expanded))) { e.preventDefault(); onToggle?.() }
+    else if (parent && ((e.key === 'ArrowRight' && !expanded) || (e.key === 'ArrowLeft' && expanded))) {
+      e.preventDefault()
+      e.stopPropagation()
+      e.nativeEvent?.stopPropagation?.()
+      onToggle?.()
+    }
   }
   return (
     <div

@@ -65,7 +65,8 @@ export default function Lapisan({ ctx, noCheck, action }: { ctx: EditorCtx; noCh
       return
     }
     if (!n.id) return
-    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+    const offFloor = (n.bid !== undefined && n.bid !== building.id) || (n.lv !== undefined && n.lv !== level)
+    if ((e.shiftKey || e.ctrlKey || e.metaKey) && !offFloor) {
       setTool('select')
       return select(selectedIds.includes(n.id) ? selectedIds.filter((x) => x !== n.id) : [...selectedIds, n.id])
     }

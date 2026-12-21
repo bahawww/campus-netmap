@@ -16,11 +16,21 @@ const contents = (s: Stamp) => [
   s.links.length > 0 && `${s.links.length} kabel`,
 ].filter(Boolean).join(' + ')
 
+export function SaveStampForm({ ctx }: { ctx: EditorCtx }) {
+  const [name, setName] = useState('')
+  const canSave = ctx.bmode ? false : ctx.sel.some((r) => r.properties.kind !== 'stair') || ctx.devs.some((f) => ctx.selectedIds.includes(f.properties.id))
+  if (!canSave) return null
+  return (
+    <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (saveSelectionAsStamp(name.trim())) setName('') }}>
+      <TextInput label="Nama stamp baru" isLabelHidden size="sm" placeholder="Nama stamp" value={name} onChange={(v) => setName(v.slice(0, 40))} />
+      <Button className="coarse:min-h-11" label="Simpan sebagai stamp" type="submit" variant="secondary" size="sm" width="100%" />
+    </form>
+  )
+}
+
 // Isi bagian "Stamp" (lipatan + lazy-load di Properti lantai). Klik kartu = pilih (G taruh di kursor), klik lagi = taruh di tengah tampilan
 export default function StampsSection({ ctx }: { ctx: EditorCtx }) {
   const { custom, armed, arm, remove } = useStamps()
-  const [name, setName] = useState('')
-  const canSave = ctx.bmode ? false : ctx.sel.some((r) => r.properties.kind !== 'stair') || ctx.devs.some((f) => ctx.selectedIds.includes(f.properties.id))
   const card = (s: Stamp) => (
     <li key={s.id} className="flex items-start gap-1 rounded-card border border-line p-1">
       <button
@@ -44,12 +54,7 @@ export default function StampsSection({ ctx }: { ctx: EditorCtx }) {
       <p className="text-caption leading-relaxed text-fg-muted">Klik untuk memilih, klik lagi untuk menaruh di tengah tampilan. <kbd className="text-caption rounded-badge border border-line bg-surface px-2 py-px whitespace-nowrap text-fg">G</kbd> menaruh di posisi kursor.</p>
       <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">{[...BUILTIN_STAMPS, ...custom].map(card)}</ul>
       {armed && <Button className="coarse:min-h-11" label="Lepas stamp" variant="ghost" size="sm" width="100%" onClick={() => arm(null)} />}
-      {canSave && (
-        <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (saveSelectionAsStamp(name.trim())) setName('') }}>
-          <TextInput label="Nama stamp baru" isLabelHidden size="sm" placeholder="Nama stamp" value={name} onChange={(v) => setName(v.slice(0, 40))} />
-          <Button className="coarse:min-h-11" label="Simpan pilihan sebagai stamp" type="submit" variant="secondary" size="sm" width="100%" />
-        </form>
-      )}
+      <SaveStampForm ctx={ctx} />
     </div>
   )
 }
