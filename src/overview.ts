@@ -5,6 +5,7 @@ import type { Building, DeviceProps } from './types'
 import type { Anomaly, DeviceMetric } from './metrics/types'
 import { num, pct as fmtPct } from './format'
 import { STATUS_LABEL } from './labels'
+export { WARN_LATENCY_MS } from './telemetry'
 
 // Ambang anomali sama dengan tabel "Perangkat bermasalah" lama dan pembangkit data (server/metrics: THRESHOLD)
 export const ANOMALY_SCORE = 0.8

@@ -10,8 +10,8 @@ const saved = (() => { try { return localStorage.getItem('netmap-live') !== '0' 
 // tampilan berat (peta, topologi) tidak dirender ulang tiap 10 detik tanpa alasan.
 // source: 'librenms' = status dari LibreNMS, 'probe' = probe di LAN kampus, 'server' = ping dari server.
 // seen = terakhir sumber itu berhasil memberi data; stale = sumber diam terlalu lama (status tidak diketahui).
-export type Source = 'librenms' | 'probe' | 'server'
-export const SOURCE_NAME: Record<Source, string> = { librenms: 'LibreNMS', probe: 'probe kampus', server: 'ping server' }
+export type Source = 'librenms' | 'probe' | 'server' | 'vendors'
+export const SOURCE_NAME: Record<Source, string> = { librenms: 'LibreNMS', probe: 'probe kampus', server: 'ping server', vendors: 'Adapter vendor' }
 export const useLive = create<{ devices: Record<string, LiveState>; stable: Record<string, LiveState>; events: StatusEvent[]; ok: boolean; enabled: boolean; source: Source; seen?: number; stale: boolean; at?: number; setEnabled: (on: boolean) => void }>((set) => ({
   devices: {}, stable: {}, events: [], ok: false, enabled: saved, source: 'server', stale: false,
   setEnabled: (enabled) => { set({ enabled }); try { localStorage.setItem('netmap-live', enabled ? '1' : '0') } catch { /* abaikan */ } },
@@ -107,7 +107,11 @@ export const fmtAgo = (t: number) => {
 
 // Riwayat per jam satu perangkat (uptime & RTT), dari agregat di server
 export interface HourStat { t: number; n: number; up: number; avg: number | null; min: number | null; max: number | null }
-export const history = async (id: string, hours = 168) => authed(await fetch(`/api/history/${encodeURIComponent(id)}?hours=${hours}`)).json() as Promise<HourStat[]>
+export const history = async (id: string, hours = 168) => {
+  const r = authed(await fetch(`/api/history/${encodeURIComponent(id)}?hours=${hours}`))
+  if (!r.ok) throw new Error(String(r.status))
+  return (await r.json()) as HourStat[]
+}
 
 // Ringkasan dashboard monitoring (/api/nms): per perangkat uptime 24 jam / 7 hari, RTT rata-rata, deret per jam; availability total per jam
 export interface HourPoint { t: number; n: number; up: number; avg: number | null }
@@ -132,7 +136,11 @@ export interface VersionSnapshot {
   data: { buildings?: unknown[]; rooms?: unknown[]; devices?: unknown[]; links?: unknown[]; doors?: unknown[] }
 }
 export const api = {
-  versions: async () => authed(await fetch('/api/versions')).json() as Promise<VersionInfo[]>,
+  versions: async () => {
+    const r = authed(await fetch('/api/versions'))
+    if (!r.ok) throw new Error(String(r.status))
+    return (await r.json()) as VersionInfo[]
+  },
   versionData: async (id: string) => {
     const r = authed(await fetch(`/api/versions/${encodeURIComponent(id)}/data`))
     if (!r.ok) throw new Error(String(r.status))

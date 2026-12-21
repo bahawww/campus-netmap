@@ -37,7 +37,7 @@ export async function refreshAlarms() {
   try {
     const active = await fetchAlarms('state=open,ack&limit=500')
     srv = { active }
-    observe({ active } satisfies Landed)
+    observe({ active } satisfies Landed, 'alarms')
     project()
     useAlarms.setState({ ok: true, at: Date.now() })
   } catch { useAlarms.setState({ ok: false }) }
@@ -57,6 +57,7 @@ function watch(opId: string, label: string) {
 // Aksi editor: langsung tampil (ack ditandai dengan nama saya), request menyusul. Kembalikan id op
 export function alarmAction(id: number, op: 'ack' = 'ack') {
   const opId = runOptimistic({
+    domain: 'alarms',
     kind: `alarm.${op}`, target: `alarm:${id}`,
     patch: { id, by: useMe.getState().name },
     send: async (key) => {
@@ -66,6 +67,7 @@ export function alarmAction(id: number, op: 'ack' = 'ack') {
       return r.status === 409 && /sudah (di-)?ack/.test(await r.clone().text()) ? new Response(null, { status: 204 }) : r
     },
     landed: (s: Landed) => {
+      if (!Array.isArray(s?.active)) return false
       const a = s.active.find((x) => x.id === id)
       return !a || a.state !== 'open'
     },
