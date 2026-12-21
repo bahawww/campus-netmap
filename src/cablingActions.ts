@@ -17,11 +17,14 @@ function oneUndo<T>(fn: () => T): T {
 }
 
 export function commitUplinks(items: Uplink[], route: boolean) {
-  return oneUndo(() => {
-    const ids = S().addLinks(items.map(({ a, b, kind, portA, portB }) => ({ a, b, kind, portA, portB })))
-    const routed = route && ids.length ? S().autoRouteLinks(ids).routed : 0
-    return { ids, routed }
-  })
+  return oneUndo(() => S().batch(() => {
+    const wiredItems = items.filter((it) => it.kind !== 'wireless')
+    const wirelessItems = items.filter((it) => it.kind === 'wireless')
+    const wiredIds = wiredItems.length ? S().addLinks(wiredItems.map(({ a, b, kind, portA, portB }) => ({ a, b, kind, portA, portB }))) : []
+    const wirelessIds = wirelessItems.length ? S().addLinks(wirelessItems.map(({ a, b, kind, portA, portB }) => ({ a, b, kind, portA, portB }))) : []
+    const routed = route && wiredIds.length ? S().autoRouteLinks(wiredIds).routed : 0
+    return { ids: [...wiredIds, ...wirelessIds], routed }
+  }))
 }
 
 export function setLinksKind(ids: string[], kind: LinkKind) {

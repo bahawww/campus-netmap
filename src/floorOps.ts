@@ -75,21 +75,23 @@ export function copyToFloors(levels: number[]): { made: string[]; total: number;
   const cables = (ds.data?.links ?? []).filter((l) => devIds.has(l.a) && devIds.has(l.b))
   const made: string[] = [], links: Parameters<typeof ds.addLinks>[0] = []
   undoManager.stopCapturing()
-  for (const lv of targets) {
-    made.push(...ds.addRooms(b.id, lv, plain.map((f) => ({ pts: open(f.geometry.coordinates[0]), kind: f.properties.kind, name: f.properties.kind === 'room' ? undefined : f.properties.name }))))
-    // saring muat di sini (predikat sama dengan addDevices) supaya id baru bisa dipetakan ke aslinya
-    const shape = floorShape(b, lv)
-    const fit = devices.filter((f) => inBuilding(f.geometry.coordinates as Pt, shape))
-    const ids = ds.addDevices(b.id, lv, fit.map((f) => ({ type: f.properties.type, pt: f.geometry.coordinates as Pt, status: f.properties.status, ...(f.properties.txPower !== undefined ? { txPower: f.properties.txPower } : {}) })))
-    made.push(...ids)
-    if (ids.length !== fit.length) continue
-    const map = new Map(fit.map((f, i) => [f.properties.id, ids[i]]))
-    for (const l of cables) {
-      const a = map.get(l.a), c = map.get(l.b)
-      if (a && c) links.push({ a, b: c, kind: l.kind, ...(l.portA ? { portA: l.portA } : {}), ...(l.portB ? { portB: l.portB } : {}), ...(l.via?.length ? { via: l.via } : {}) })
+  ds.batch(() => {
+    for (const lv of targets) {
+      made.push(...ds.addRooms(b.id, lv, plain.map((f) => ({ pts: open(f.geometry.coordinates[0]), kind: f.properties.kind, name: f.properties.kind === 'room' ? undefined : f.properties.name }))))
+      // saring muat di sini (predikat sama dengan addDevices) supaya id baru bisa dipetakan ke aslinya
+      const shape = floorShape(b, lv)
+      const fit = devices.filter((f) => inBuilding(f.geometry.coordinates as Pt, shape))
+      const ids = ds.addDevices(b.id, lv, fit.map((f) => ({ type: f.properties.type, pt: f.geometry.coordinates as Pt, status: f.properties.status, ...(f.properties.txPower !== undefined ? { txPower: f.properties.txPower } : {}) })))
+      made.push(...ids)
+      if (ids.length !== fit.length) continue
+      const map = new Map(fit.map((f, i) => [f.properties.id, ids[i]]))
+      for (const l of cables) {
+        const a = map.get(l.a), c = map.get(l.b)
+        if (a && c) links.push({ a, b: c, kind: l.kind, ...(l.portA ? { portA: l.portA } : {}), ...(l.portB ? { portB: l.portB } : {}), ...(l.via?.length ? { via: l.via } : {}) })
+      }
     }
-  }
-  if (links.length) ds.addLinks(links)
+    if (links.length) ds.addLinks(links)
+  })
   undoManager.stopCapturing()
   return { made, total, skipped: total - made.length }
 }

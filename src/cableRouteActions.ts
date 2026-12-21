@@ -7,7 +7,10 @@ import { toast } from './toast'
 
 export function runAutoRoute(ids: string[]) {
   if (!ids.length) return
-  const { routed, crossFloor, failed } = useDataStore.getState().autoRouteLinks(ids)
+  const links = new Map((useDataStore.getState().data?.links ?? []).map((l) => [l.id, l]))
+  const wired = ids.filter((id) => links.get(id)?.kind !== 'wireless')
+  if (!wired.length) return
+  const { routed, crossFloor, failed } = useDataStore.getState().autoRouteLinks(wired)
   const why = [crossFloor && `${crossFloor} antar lantai/gedung`, failed && `${failed} tak menemukan jalur`].filter(Boolean).join(', ')
   if (!why) toast.success(`${routed} kabel dirutekan`)
   else if (routed) toast.info(`${routed} kabel dirutekan; dilewati: ${why}`)
@@ -21,7 +24,7 @@ function intraFloorLinks(linkIds?: Set<string>) {
   const dev = new Map(data.devices.features.map((f) => [f.properties.id, f.properties]))
   return data.links.filter((l) => {
     const a = dev.get(l.a), b = dev.get(l.b)
-    return (!linkIds || linkIds.has(l.id)) && !!a && !!b && a.building === b.building && a.level === b.level
+    return l.kind !== 'wireless' && (!linkIds || linkIds.has(l.id)) && !!a && !!b && a.building === b.building && a.level === b.level
   })
 }
 

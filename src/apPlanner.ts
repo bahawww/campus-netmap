@@ -3,7 +3,8 @@ import { apSignalRaster, buildCoverageGrid, DEAD_DBM, DEFAULT_TX, WALL_DB } from
 import { useDataStore } from './dataStore'
 import { roomAt } from './dataUtil'
 import { bbox, center, floorShape, inBuilding, mPerDeg, open, pointInRing, type Pt } from './geo'
-import type { Building, Devices, Rooms } from './types'
+import { CCI_THRESHOLD_DBM, DEFAULT_BAND, floorDeltaZ, slabLossBetween } from './rf'
+import type { Building, Devices, Rooms, WifiBand } from './types'
 
 const CANDIDATE_STEP_M = 2.5
 export const DEFAULT_MAX_NEW = 4
@@ -11,6 +12,13 @@ export const DEFAULT_TARGET_DEAD_PCT = 5
 const DEFAULT_BUDGET_MS = 800
 const GHOST_RING_RADIUS_M = 0.65
 const GHOST_RING_STEPS = 24
+
+// Kanal non-overlapping standar per pita frekuensi
+export const NON_OVERLAPPING_CHANNELS: Record<WifiBand, readonly number[]> = {
+  '2.4': [1, 6, 11],
+  '5': [36, 40, 44, 48, 149, 153, 157, 161],
+  '6': [1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53, 57, 61, 65, 69, 73, 77, 81, 85, 89, 93],
+}
 
 export interface PlanApsOptions {
   building: Building
@@ -20,6 +28,7 @@ export interface PlanApsOptions {
   maxNew?: number
   targetDeadPct?: number
   txPower?: number
+  band?: WifiBand
   wallDb?: number
   budgetMs?: number
 }
@@ -27,10 +36,14 @@ export interface PlanApsOptions {
 export interface PlanApsStep {
   pt: Pt
   deadPct: number
+  band: WifiBand
+  channel: number
 }
 
 export interface PlanApsResult {
   points: Pt[]
+  band: WifiBand
+  channels: number[]
   deadBefore: number
   deadAfter: number
   steps: PlanApsStep[]
@@ -42,12 +55,15 @@ export interface ApPlanItem {
   name: string
   room: string
   deadPct: number
+  band: WifiBand
+  channel: number
 }
 
 export interface ApPlanPreview {
   buildingId: string
   level: number
   txPower: number
+  band: WifiBand
   result: PlanApsResult
   items: ApPlanItem[]
 }
@@ -100,41 +116,94 @@ function candidatePoints(building: Building, level: number, rooms: Rooms, m: { x
   return pts
 }
 
+interface AssignedChannel {
+  band: WifiBand
+  channel: number
+  rssi: Float64Array
+}
+
+// Pilih kanal non-overlapping dengan tumpang tindih CCI terkecil terhadap AP se-pita
+function pickChannel(band: WifiBand, rssi: Float64Array, assigned: readonly AssignedChannel[]): number {
+  const pool = NON_OVERLAPPING_CHANNELS[band]
+  let bestCh = pool[0]
+  let bestOverlap = Infinity
+  let bestPeak = Infinity
+  let bestUses = Infinity
+  for (const ch of pool) {
+    const peers = assigned.filter((a) => a.band === band && a.channel === ch)
+    let overlap = 0
+    let peak = -Infinity
+    if (peers.length) {
+      for (let c = 0; c < rssi.length; c++) {
+        if (rssi[c] < CCI_THRESHOLD_DBM) continue
+        let maxPeer = -Infinity
+        for (let p = 0; p < peers.length; p++) {
+          if (peers[p].rssi[c] > maxPeer) maxPeer = peers[p].rssi[c]
+        }
+        if (maxPeer >= CCI_THRESHOLD_DBM) {
+          overlap++
+          if (maxPeer > peak) peak = maxPeer
+        }
+      }
+    }
+    const uses = peers.length
+    if (
+      overlap < bestOverlap
+      || (overlap === bestOverlap && peak < bestPeak)
+      || (overlap === bestOverlap && peak === bestPeak && uses < bestUses)
+    ) {
+      bestCh = ch
+      bestOverlap = overlap
+      bestPeak = peak
+      bestUses = uses
+    }
+  }
+  return bestCh
+}
+
 export function planAps(opts: PlanApsOptions): PlanApsResult {
   const t0 = performance.now()
   const { building, level, rooms, devices } = opts
   const maxNew = Math.max(0, Math.floor(opts.maxNew ?? DEFAULT_MAX_NEW))
   const targetDeadPct = opts.targetDeadPct ?? DEFAULT_TARGET_DEAD_PCT
   const txPower = opts.txPower ?? DEFAULT_TX
+  const targetBand: WifiBand = opts.band ?? DEFAULT_BAND
   const wallDb = opts.wallDb ?? WALL_DB
   const budgetMs = opts.budgetMs ?? DEFAULT_BUDGET_MS
 
   const grid = buildCoverageGrid(building, level, rooms)
   const total = grid.cells.length
-  if (!total) return { points: [], deadBefore: 0, deadAfter: 0, steps: [], timedOut: false }
+  if (!total) return { points: [], band: targetBand, channels: [], deadBefore: 0, deadAfter: 0, steps: [], timedOut: false }
 
+  // Ikutkan AP lantai ini dan lantai tetangga (±1) dengan redaman pelat slabDb (selaras src/coverage.ts)
   const existingAps = devices.features.filter(
-    (f) => f.properties.building === building.id && f.properties.level === level && f.properties.type === 'ap',
+    (f) => f.properties.building === building.id && Math.abs(f.properties.level - level) <= 1 && f.properties.type === 'ap',
   )
   const best = new Float64Array(total).fill(-Infinity)
+  const assigned: AssignedChannel[] = []
   for (const ap of existingAps) {
-    const r = apSignalRaster(grid, ap.geometry.coordinates as Pt, ap.properties.txPower ?? DEFAULT_TX, wallDb)
+    const apLevel = ap.properties.level
+    const apBand = ap.properties.band ?? DEFAULT_BAND
+    const slabDb = apLevel === level ? 0 : slabLossBetween(building, level, apLevel)
+    const dzM = apLevel === level ? 0 : floorDeltaZ(building, level, apLevel)
+    const r = apSignalRaster(grid, ap.geometry.coordinates as Pt, ap.properties.txPower ?? DEFAULT_TX, wallDb, { band: apBand, slabDb, dzM })
     for (let i = 0; i < total; i++) if (r[i] > best[i]) best[i] = r[i]
+    if (ap.properties.channel !== undefined) assigned.push({ band: apBand, channel: ap.properties.channel, rssi: r })
   }
 
   let deadCount = 0
   for (let i = 0; i < total; i++) if (best[i] < DEAD_DBM) deadCount++
   const deadBefore = (deadCount / total) * 100
   if (deadBefore <= targetDeadPct || maxNew === 0) {
-    return { points: [], deadBefore, deadAfter: deadBefore, steps: [], timedOut: false }
+    return { points: [], band: targetBand, channels: [], deadBefore, deadAfter: deadBefore, steps: [], timedOut: false }
   }
 
   const candidates = candidatePoints(building, level, rooms, grid.m)
   if (!candidates.length) {
-    return { points: [], deadBefore, deadAfter: deadBefore, steps: [], timedOut: false }
+    return { points: [], band: targetBand, channels: [], deadBefore, deadAfter: deadBefore, steps: [], timedOut: false }
   }
 
-  // Hitung raster tiap kandidat sekali saja, lalu gabung secara greedy
+  // Hitung raster tiap kandidat sekali saja dengan band & wallMat ruangan, lalu gabung secara greedy
   const rasters: { pt: Pt; rssi: Float64Array }[] = []
   let timedOut = false
   for (let i = 0; i < candidates.length; i++) {
@@ -142,10 +211,14 @@ export function planAps(opts: PlanApsOptions): PlanApsResult {
       timedOut = true
       break
     }
-    rasters.push({ pt: candidates[i], rssi: apSignalRaster(grid, candidates[i], txPower, wallDb) })
+    rasters.push({
+      pt: candidates[i],
+      rssi: apSignalRaster(grid, candidates[i], txPower, wallDb, { band: targetBand, slabDb: 0, dzM: 0 }),
+    })
   }
 
   const points: Pt[] = []
+  const channels: number[] = []
   const steps: PlanApsStep[] = []
   const used = new Uint8Array(rasters.length)
   let deadAfter = deadBefore
@@ -179,6 +252,8 @@ export function planAps(opts: PlanApsOptions): PlanApsResult {
     if (bestIdx < 0) break
     used[bestIdx] = 1
     const chosen = rasters[bestIdx]
+    const channel = pickChannel(targetBand, chosen.rssi, assigned)
+    assigned.push({ band: targetBand, channel, rssi: chosen.rssi })
     let deadNow = 0
     for (let c = 0; c < total; c++) {
       if (chosen.rssi[c] > best[c]) best[c] = chosen.rssi[c]
@@ -186,10 +261,11 @@ export function planAps(opts: PlanApsOptions): PlanApsResult {
     }
     deadAfter = (deadNow / total) * 100
     points.push(chosen.pt)
-    steps.push({ pt: chosen.pt, deadPct: deadAfter })
+    channels.push(channel)
+    steps.push({ pt: chosen.pt, deadPct: deadAfter, band: targetBand, channel })
   }
 
-  return { points, deadBefore, deadAfter, steps, timedOut }
+  return { points, band: targetBand, channels, deadBefore, deadAfter, steps, timedOut }
 }
 
 // Lanjutkan nomor tertinggi AP-<lantai+1>-NN di lantai ini
@@ -211,31 +287,44 @@ export const formatApName = (level: number, seq: number) => `AP-${level + 1}-${S
 
 export function buildApPlanPreview(opts: PlanApsOptions): ApPlanPreview {
   const txPower = opts.txPower ?? DEFAULT_TX
-  const result = planAps({ ...opts, txPower })
+  const band: WifiBand = opts.band ?? DEFAULT_BAND
+  const result = planAps({ ...opts, txPower, band })
   const start = nextApStart(opts.devices, opts.building.id, opts.level)
   const items: ApPlanItem[] = result.steps.map((s, i) => ({
     pt: s.pt,
     name: formatApName(opts.level, start + i),
     room: roomAt(opts.rooms.features, opts.building.id, opts.level, s.pt),
     deadPct: s.deadPct,
+    band: s.band,
+    channel: s.channel,
   }))
-  return { buildingId: opts.building.id, level: opts.level, txPower, result, items }
+  return { buildingId: opts.building.id, level: opts.level, txPower, band, result, items }
 }
 
 // Terapkan seluruh AP rencana dalam satu edit dataStore (satu langkah undo)
 export function applyPlannedAps(preview: ApPlanPreview): string[] {
   if (!preview.items.length) return []
-  return useDataStore.getState().addDevices(
-    preview.buildingId,
-    preview.level,
-    preview.items.map((it) => ({
-      type: 'ap' as const,
-      pt: it.pt,
-      name: it.name,
-      room: it.room,
-      txPower: preview.txPower,
-    })),
-  )
+  const ds = useDataStore.getState()
+  return ds.batch(() => {
+    const ids = ds.addDevices(
+      preview.buildingId,
+      preview.level,
+      preview.items.map((it) => ({
+        type: 'ap' as const,
+        pt: it.pt,
+        name: it.name,
+        room: it.room,
+        txPower: preview.txPower,
+      })),
+    )
+    if (ids.length === preview.items.length) {
+      ids.forEach((id, i) => {
+        const it = preview.items[i]
+        ds.updateDevice(id, { band: it.band, channel: it.channel })
+      })
+    }
+    return ids
+  })
 }
 
 export function apPlanPreviewGeoJson(items: ApPlanItem[]): GeoJSON.FeatureCollection {
