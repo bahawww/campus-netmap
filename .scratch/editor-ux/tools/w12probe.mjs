@@ -1,0 +1,15 @@
+import { open, enterEdit } from './lib.mjs'
+const { b, p } = await open({ theme: 'dark' }); await enterEdit(p)
+const hud = () => p.evaluate(() => document.querySelector('[role=toolbar]')?.parentElement?.parentElement?.innerText.replace(/\s+/g, ' ').slice(-160))
+await p.keyboard.press('Escape'); await p.keyboard.press('b'); await p.waitForTimeout(300)
+const c = await p.locator('canvas.maplibregl-canvas').boundingBox()
+console.log('tool', await p.evaluate(() => document.querySelector('[role=toolbar] [aria-pressed=true]')?.getAttribute('aria-label')))
+for (const [fx, fy] of [[0.62, 0.22], [0.8, 0.5], [0.3, 0.8]]) { await p.mouse.click(c.x + c.width * fx, c.y + c.height * fy, { delay: 60 }); await p.waitForTimeout(500); const t = await p.evaluate(() => document.body.innerText.match(/Sudut seberang[^\n]*/)); console.log(fx, fy, t); if (t) break }
+console.log('after click', await p.evaluate(() => document.body.innerText.match(/Sudut[^\n]*|Klik[^\n]*/g)))
+await p.mouse.move(c.x + c.width * 0.70, c.y + c.height * 0.35); await p.waitForTimeout(300)
+await p.keyboard.type('5x3'); await p.waitForTimeout(200)
+console.log('typed', await p.evaluate(() => document.body.innerText.match(/5x3[^\n]*|Sudut[^\n]*/g)))
+await p.keyboard.press('Enter'); await p.waitForTimeout(1000)
+console.log('after enter', await p.evaluate(() => document.body.innerText.match(/terpilih[^\n]*|Ruang \d[^\n]*/g)), await p.evaluate(() => document.activeElement?.tagName))
+await p.screenshot({ path: '/out/probe.png' })
+await b.close()

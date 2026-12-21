@@ -1,0 +1,39 @@
+npm notice run campus-netmap@0.0.0 npx
+npm notice run 'vitest' run tests/editorActions.test.ts tests/editorArray.test.ts tests/editorClipboard.test.ts tests/editorKeys.test.ts tests/editorLayers.test.ts tests/editorSeams.test.ts tests/editorSelect.test.ts tests/editor.test.ts tests/editorHandleDrag.test.tsx tests/editorKeysDispatch.test.tsx tests/bulkDevice.test.tsx tests/contextMenu3d.test.tsx tests/coarsePointer.test.tsx tests/checkTab.test.tsx tests/pins.test.tsx tests/pins.test.ts tests/dataBulk.test.ts tests/floorEditor.test.ts
+
+ RUN  v5.0.5 /opt/campus-netmap/.claude/worktrees/opt-m9
+
+GET http://localhost:3000/api/me 401 (Unauthorized)
+GET http://localhost:3000/api/me 401 (Unauthorized)
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+GET http://localhost:3000/api/me 401 (Unauthorized)
+
+ Test Files  18 passed (18)
+      Tests  138 passed (138)
+   Start at  23:11:55
+   Duration  4.26s (import 41%, transform 41%, environment 10%, tests 7%, setup 1%, worker 1%)
+
+EXIT 0
