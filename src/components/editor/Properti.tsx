@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useDataStore } from '../../dataStore'
 import { useRenameFocus } from '../../inspActions'
 import { useAddFloor } from '../../addFloorActions'
-import { Cable, DoorOpen, Router, Server, Waypoints, Wifi } from '../../icons'
+import { Cable, DoorOpen, Router, Server, Waypoints, Wifi, Zap } from '../../icons'
 import { num } from '../../format'
 import { DEVICE_FORM, DeviceInspector, DoorInspector, LinkInspector } from '../inspectors'
 import { type EditorCtx } from './ctx'
@@ -17,8 +17,8 @@ import { RoomProps } from './props/RoomProps'
 import { MultiProps } from './props/MultiProps'
 import { joinMeta, STACK } from './props/logic'
 
-const DEV_ICON = { router: Router, switch: Waypoints, ap: Wifi, server: Server } as const
-const DEV_LABEL = { router: 'Router', switch: 'Switch', ap: 'AP', server: 'Server' } as const
+const DEV_ICON = { router: Router, switch: Waypoints, ap: Wifi, server: Server, ups: Zap, patch: Cable } as const
+const DEV_LABEL = { router: 'Router', switch: 'Switch', ap: 'AP', server: 'Server', ups: 'UPS', patch: 'Patch' } as const
 
 // Panel kanan "Properti": satu-satunya tempat mengubah sesuatu. Tanpa pilihan = lantai + gedung; ada pilihan = objek + aksinya.
 export default function Properti({ ctx }: { ctx: EditorCtx }) {

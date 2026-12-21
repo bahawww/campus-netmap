@@ -13,8 +13,8 @@ export type SkipReason = 'linked' | 'router' | 'full' | 'none'
 export interface UplinkPlan { items: Uplink[]; skipped: { id: string; reason: SkipReason }[]; noPortData: number }
 
 // Hulu yang dicari per jenis; switch→switch tetap dihitung "sudah ada uplink" agar switch akses yang menempel ke switch inti tidak diberi kabel ganda
-const TARGET: Record<DeviceType, DeviceType[]> = { ap: ['switch'], server: ['switch'], switch: ['router'], router: [] }
-const UPLINKED: Record<DeviceType, DeviceType[]> = { ap: ['switch', 'router'], server: ['switch', 'router'], switch: ['router', 'switch'], router: [] }
+const TARGET: Record<DeviceType, DeviceType[]> = { ap: ['switch'], server: ['switch'], switch: ['router'], router: [], ups: [], patch: [] }
+const UPLINKED: Record<DeviceType, DeviceType[]> = { ap: ['switch', 'router'], server: ['switch', 'router'], switch: ['router', 'switch'], router: [], ups: [], patch: [] }
 
 // Nomor kotak port = angka di ujung label (sama dengan PortGrid): Gi1/0/7 dan ether7 sama-sama port 7
 const num = (s?: string) => { const m = /(\d+)\s*$/.exec(s ?? ''); return m ? Number(m[1]) : null }

@@ -292,8 +292,16 @@ export function dayGrid(topo: Topo, now = Date.now(), days = 30, timeZone = proc
     x.n += r.n; x.up += r.up
     hours.set(k, x)
   }
-  const rank = { '-': 0, u: 1, p: 2, d: 3 } as const
+  const rank = { '-': 0, m: 1, u: 2, p: 3, d: 4 } as const
   const out: Record<string, (keyof typeof rank)[]> = Object.fromEntries(topo.buildings.map((b) => [b.id, Array(days).fill('-')]))
+  const from = (Math.floor(now / H) - days * 24 + 1) * H
+  for (const b of topo.buildings) {
+    const merged = mergeRanges(maintenanceRangesFor('', b.id, from, now))
+    for (const day of daysOfRanges(merged, fmt)) {
+      const i = slot.get(day)
+      if (i !== undefined && out[b.id]) out[b.id][i] = 'm'
+    }
+  }
   for (const x of hours.values()) {
     const i = slot.get(fmt.format(x.hour * H)), row = out[x.b]
     if (i === undefined || !row) continue

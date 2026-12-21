@@ -226,7 +226,7 @@ export function DeviceForm({ mode, device, phone, onClose, onSaved }: {
       band: (d.band || undefined) as WifiBand | undefined,
       channel: optInt(d.channel),
       txPower: optNum(d.txPower),
-      vendor: d.vendor?.trim() || undefined,
+      vendor: (d.vendor?.trim() || undefined) as DeviceProps['vendor'],
       librenms: d.librenms?.trim() || undefined,
       poweredBy: d.poweredBy || undefined,
       mgmtVlan: optInt(d.mgmtVlan),

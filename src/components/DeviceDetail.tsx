@@ -25,7 +25,7 @@ import { dateTime, pct, time, unit } from '../format'
 import { LINK_KIND_LABEL } from '../labels'
 import { cn } from '../ui/cn'
 
-const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
+const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server', ups: 'UPS', patch: 'Patch panel' }
 
 interface DeviceDetailProps {
   device: DeviceProps

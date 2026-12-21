@@ -209,15 +209,15 @@ export function RoomRackSection({
     [data.devices, room.building, room.level, pts],
   )
   const roomRacks = useMemo(() => groupRacks(roomDevs), [roomDevs])
+  const buildingRacks = useMemo(
+    () => roomRacks.map((r) => findRackGroup(allProps, room.building, r.rack, DEFAULT_RACK_U)).filter((g): g is NonNullable<typeof g> => g !== null),
+    [allProps, room.building, roomRacks],
+  )
   const serverRoom = isServerRoom(room)
   const [chosen, setChosen] = useState<string>('')
 
   if (!serverRoom && roomRacks.length === 0) return null
 
-  const buildingRacks = useMemo(
-    () => roomRacks.map((r) => findRackGroup(allProps, room.building, r.rack, DEFAULT_RACK_U)).filter((g): g is NonNullable<typeof g> => g !== null),
-    [allProps, room.building, roomRacks],
-  )
   const activeRack = roomRacks.find((r) => r.key === chosen) ?? roomRacks[0] ?? null
   const hasErr = buildingRacks.some((r) => r.overlaps.length > 0 || r.overflows.length > 0)
 

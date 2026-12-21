@@ -61,7 +61,7 @@ export const useMapStore = create<MapState>((set) => ({
   level: 0,
   levels: {},
   selectedId: null,
-  types: { router: true, switch: true, ap: true, server: true },
+  types: { router: true, switch: true, ap: true, server: true, ups: true, patch: true },
   query: '',
   setBuilding: (buildingId) => set((s) => ({ buildingId, level: s.levels[buildingId] ?? 0, selectedId: null, inspecting: false })),
   setLevel: (level) => set((s) => ({ level, selectedId: null, inspecting: false, levels: s.buildingId ? { ...s.levels, [s.buildingId]: level } : s.levels })),

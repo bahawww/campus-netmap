@@ -1,5 +1,6 @@
 import type { Doc, Transaction, YMapEvent, YArrayEvent } from 'yjs'
 import { KINDS, RESTORE, SERVER, idOf, type Kind } from './kinds.ts'
+import { openRing as sharedOpenRing, ringInRing, segsCross, simpleRing, type Pt as Pt2 } from '../shared/geo.ts'
 
 type V = unknown
 const isObj = (v: V): v is Record<string, V> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -33,81 +34,22 @@ type Check = (v: Record<string, V>) => string | null
 const need = (ok: boolean, msg: string) => (ok ? null : msg)
 const first = (...xs: (string | null)[]) => xs.find((x) => x) ?? null
 
-// Geometri poligon (selaras dengan shared/geo.ts dan server/mcpMap.ts; tidak mengimpor src/ atau mcpMap.ts)
-type Pt2 = [number, number]
+// Geometri poligon diimpor dari ../shared/geo.ts (sumber tunggal bersama klien dan MCP)
 const EPS_SEG = 1e-12
-const cross = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-const segCross = (p: number[], q: number[], r: number[], s: number[]) => cross(p, q, r) * cross(p, q, s) < 0 && cross(r, s, p) * cross(r, s, q) < 0
-const segProj = (p: Pt2, a: Pt2, b: Pt2) => {
-  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return { t, d: Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy) }
-}
-const openRing = (raw: unknown[]): Pt2[] => {
-  const r = raw.map((p) => [(p as number[])[0], (p as number[])[1]] as Pt2)
-  return r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? r.slice(0, -1) : r
-}
+const openRing = (raw: unknown[]): Pt2[] => sharedOpenRing(raw.map((p) => [(p as number[])[0], (p as number[])[1]] as Pt2))
 // Buang simpul berurutan yang identik (data lama GeoJSON kadang menggandakan titik penutup)
 const dedupRing = (r: Pt2[]): Pt2[] => r.filter((p, i) => {
   const q = r[(i + 1) % r.length]
   return Math.abs(p[0] - q[0]) > EPS_SEG || Math.abs(p[1] - q[1]) > EPS_SEG
 })
-const pointInRing = (p: Pt2, ring: Pt2[]) => {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j]
-    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
-}
-const distToRing = (p: Pt2, ring: Pt2[]) => {
-  let min = Infinity
-  for (let i = 0; i < ring.length; i++) min = Math.min(min, segProj(p, ring[i], ring[(i + 1) % ring.length]).d)
-  return min
-}
-const inRing = (p: Pt2, ring: Pt2[]) => pointInRing(p, ring) || distToRing(p, ring) < 2e-7
-const simpleRing = (r: Pt2[]): boolean => {
-  const n = r.length
-  if (n < 3) return false
-  for (let i = 0; i < n; i++) {
-    const a = r[i], b = r[(i + 1) % n], c = r[(i + 2) % n]
-    if (segProj(c, a, b).d <= EPS_SEG || segProj(a, b, c).d <= EPS_SEG) return false
-    for (let j = i + 2; j < n; j++) {
-      if (i === 0 && j === n - 1) continue
-      const u = r[j], v = r[(j + 1) % n]
-      if (segCross(a, b, u, v) || segProj(u, a, b).d <= EPS_SEG || segProj(v, a, b).d <= EPS_SEG || segProj(a, u, v).d <= EPS_SEG || segProj(b, u, v).d <= EPS_SEG) return false
-    }
-  }
-  return true
-}
-const ringInRing = (inner: Pt2[], outer: Pt2[]): boolean => {
-  for (let i = 0; i < inner.length; i++) {
-    const p = inner[i], q = inner[(i + 1) % inner.length]
-    if (!inRing(p, outer)) return false
-    const ts = [0, 1]
-    for (let j = 0; j < outer.length; j++) {
-      const c = outer[j], d = outer[(j + 1) % outer.length]
-      if (segCross(p, q, c, d) && segProj(p, c, d).d > 2e-7 && segProj(q, c, d).d > 2e-7 && segProj(c, p, q).d > 2e-7 && segProj(d, p, q).d > 2e-7) return false
-      const s = segProj(c, p, q)
-      if (s.t > 0 && s.t < 1 && s.d <= 2e-7) ts.push(s.t)
-    }
-    ts.sort((a, b) => a - b)
-    for (let k = 0; k + 1 < ts.length; k++) {
-      if (ts[k + 1] - ts[k] <= EPS_SEG) continue
-      const m = (ts[k] + ts[k + 1]) / 2
-      if (!inRing([p[0] + (q[0] - p[0]) * m, p[1] + (q[1] - p[1]) * m], outer)) return false
-    }
-  }
-  return true
-}
 const simplePts = (v: V, min: number) => pts(v, min) && simpleRing(dedupRing(openRing(v as unknown[])))
 
 // Segi empat pin sudut: luas tidak nol dan sisi tidak saling silang (sisi 0-1 vs 2-3, 1-2 vs 3-0)
 const quadOk = (c: V) => {
   if (!Array.isArray(c) || c.length !== 4 || !c.every(pt)) return false
-  const q = c as number[][]
+  const q = c as Pt2[]
   const area = Math.abs(q.reduce((a, p, i) => a + p[0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * p[1], 0)) / 2
-  return area > 1e-14 && !segCross(q[0], q[1], q[2], q[3]) && !segCross(q[1], q[2], q[3], q[0])
+  return area > 1e-14 && !segsCross(q[0], q[1], q[2], q[3]) && !segsCross(q[1], q[2], q[3], q[0])
 }
 
 const floor = (f: V) => isObj(f) && int(f.level) && str(f.name, 100) && opt(f.color, color) && opt(f.height, (h) => num(h) && (h as number) > 0 && (h as number) < 100) && opt(f.slabDb, inRange(0, 40)) && opt(f.outline, (o) => simplePts(o, 3)) &&

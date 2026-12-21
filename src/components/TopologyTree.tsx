@@ -35,7 +35,7 @@ import { cn } from '../ui/cn'
 import { Button, DropdownMenu, EmptyState, IconButton, SegmentedControl, SegmentedControlItem, Selector, StatusDot, Switch, TextInput } from '../ui'
 
 const KIND = LINK_KIND_LABEL
-const TYPE = { router: 'Router', switch: 'Switch', server: 'Server', ap: 'Access point' } as const
+const TYPE = { router: 'Router', switch: 'Switch', server: 'Server', ap: 'Access point', ups: 'UPS', patch: 'Patch panel' } as const
 // 'cut' = Terputus: jalur ke atas melewati perangkat mati. Status ketiga, tidak dihitung mati.
 type TreeTone = 'up' | 'warning' | 'down' | 'unknown' | 'cut'
 type TopoColorMode = 'status' | 'util' | 'latency'

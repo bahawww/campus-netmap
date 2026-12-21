@@ -58,7 +58,7 @@ const PATTERNS_SHOWN = 8 // pola bermasalah lebih dulu; pola normal sisanya di b
 const ATTENTION_SHOWN = 5 // terburuk dulu; sisanya di Perangkat
 const ALL = 'semua'
 
-const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 2 }
+const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 2, ups: 1, patch: 2 }
 
 const TONE_DOT: Record<Tone, 'success' | 'warning' | 'error' | 'neutral'> = { up: 'success', warning: 'warning', down: 'error', unknown: 'neutral', neutral: 'neutral' }
 const HEALTH_TONE: Record<Health, { tone: Tone; label: string }> = {

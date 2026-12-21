@@ -271,14 +271,15 @@ function readSiteConfig(): Record<string, unknown> {
     } catch { /* abaikan JSON rusak */ }
   }
   const name = (typeof parsed.name === 'string' && parsed.name.trim()) ? parsed.name.trim() : currentSiteName()
-  return { ...parsed, name }
+  return { ...parsed, name, campusName: name }
 }
 
 function validateSiteConfig(input: Record<string, unknown>, prev: Record<string, unknown>): { ok: true; value: Record<string, unknown> } | { ok: false; message: string } {
   const next: Record<string, unknown> = { ...prev }
-  if (input.name !== undefined) {
-    if (typeof input.name !== 'string' || !input.name.trim() || input.name.trim().length > 120) return { ok: false, message: 'Nama situs wajib 1-120 karakter' }
-    next.name = input.name.trim()
+  const rawName = input.name !== undefined ? input.name : input.campusName
+  if (rawName !== undefined) {
+    if (typeof rawName !== 'string' || !rawName.trim() || rawName.trim().length > 120) return { ok: false, message: 'Nama situs wajib 1-120 karakter' }
+    next.name = rawName.trim()
   } else if (typeof next.name !== 'string' || !next.name.trim()) {
     next.name = currentSiteName()
   }
@@ -316,6 +317,13 @@ function validateSiteConfig(input: Record<string, unknown>, prev: Record<string,
     if (input.logoUrl === null || input.logoUrl === '') delete next.logoUrl
     else if (typeof input.logoUrl === 'string' && input.logoUrl.trim().length <= 200) next.logoUrl = input.logoUrl.trim()
     else return { ok: false, message: 'logoUrl maks 200 karakter' }
+  }
+  for (const k of ['librenmsUrlTemplate', 'backupUrlTemplate'] as const) {
+    const val = input[k]
+    if (val === undefined) continue
+    if (val === null || val === '') delete next[k]
+    else if (typeof val === 'string' && val.trim().length <= 400) next[k] = val.trim()
+    else return { ok: false, message: `${k} maks 400 karakter` }
   }
   return { ok: true, value: next }
 }

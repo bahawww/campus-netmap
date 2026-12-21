@@ -58,6 +58,8 @@ describe('pending: overlay', () => {
   })
 
   it('antrean offline terkirim berurutan setelah tersambung lagi', async () => {
+    let net = false
+    jest.spyOn(navigator, 'onLine', 'get').mockImplementation(() => net)
     useSync.setState({ status: 'offline' })
     const sent: string[] = []
     const send = (name: string) => async () => { sent.push(name); return ok() }
@@ -65,7 +67,8 @@ describe('pending: overlay', () => {
     runOptimistic({ kind: 'b', target: 'm', patch: {}, send: send('b'), landed: () => false })
     expect(sent).toEqual([])
     expect(pendingCount()).toBe(2)
-    useSync.setState({ status: 'online' })
+    net = true
+    window.dispatchEvent(new Event('online'))
     await waitFor(() => expect(sent).toEqual(['a', 'b']))
   })
 

@@ -29,7 +29,7 @@ const FLOOR_CHIP = 'inline-flex h-7 min-w-9 cursor-pointer items-center justify-
 // Baris sakelar lapisan dan baris Perlu perhatian: 32, teks 13
 const ROW_32 = 'flex min-h-8 items-center gap-3 px-2 text-caption coarse:min-h-11'
 
-const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
+const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server', ups: 'UPS', patch: 'Patch panel' }
 const TYPES = Object.keys(LABEL) as DeviceType[]
 
 type SearchHit = { kind: 'device'; d: DeviceProps } | { kind: 'room'; r: RoomProps }
@@ -152,7 +152,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
   }, [allProps, q])
 
   const searchTypeCounts = useMemo(() => {
-    const counts: Record<DeviceType, number> = { router: 0, switch: 0, ap: 0, server: 0 }
+    const counts: Record<DeviceType, number> = { router: 0, switch: 0, ap: 0, server: 0, ups: 0, patch: 0 }
     for (const d of searchMatchedAll) {
       if (statusFilter === 'all' || effStatus(d, live) === 'down') counts[d.type]++
     }
@@ -165,7 +165,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
   )
 
   const floorCounts = useMemo(() => {
-    const counts: Record<DeviceType, number> = { router: 0, switch: 0, ap: 0, server: 0 }
+    const counts: Record<DeviceType, number> = { router: 0, switch: 0, ap: 0, server: 0, ups: 0, patch: 0 }
     for (const d of floorDevicesAll) {
       if (statusFilter === 'all' || effStatus(d, live) === 'down') counts[d.type]++
     }

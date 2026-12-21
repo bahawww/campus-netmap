@@ -192,6 +192,7 @@ function submitAdd(e: FormEvent<HTMLFormElement>, onDone: () => void, refresh: (
   runOptimistic({
     kind: 'tambah',
     target: 'pengguna',
+    domain: 'users',
     patch,
     send: async (k) => { const r = await postUser(body, k); setTimeout(refresh); return r }, // refresh setelah op ditandai terkirim
     landed: (s: { users?: { username: string }[] }) => Array.isArray(s?.users) && s.users.some((u) => u.username === patch.username),
@@ -365,7 +366,7 @@ function UserManage({ u, self, dialog, setDialog, onDone, onDeleted }: { u: Audi
       const r = authed(await fetch('/api/users', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ op: 'buildings', id: u.id, allowedBuildings: pickedBuildings }),
+        body: JSON.stringify({ op: 'allowedBuildings', id: u.id, allowedBuildings: pickedBuildings }),
       }))
       const j = (await r.json().catch(() => null)) as { ok?: boolean; message?: string; error?: string } | null
       if (!r.ok || j?.ok === false) {
@@ -399,6 +400,7 @@ function UserManage({ u, self, dialog, setDialog, onDone, onDeleted }: { u: Audi
     runOptimistic({
       kind: 'peran',
       target: 'pengguna',
+      domain: 'users',
       patch: { username, role },
       send: async (k) => { const r = await postUser({ op: 'role', id: String(id), role }, k); setTimeout(onDone); return r },
       landed: (s: { users?: { username: string; role: string }[] }) => Array.isArray(s?.users) && s.users.some((x) => x.username === username && x.role === role),
@@ -1186,7 +1188,7 @@ export default function Access({ user }: { user?: string }) {
     void fetchJson<{ users: AuditUser[]; failed: number }>('/api/audit/users').then((res) => {
       if (!live) return
       if (res.ok) {
-        observe(res.data) // op yang sudah termuat di daftar server dilepas dari overlay
+        observe(res.data, 'users') // op yang sudah termuat di daftar server dilepas dari overlay
         setUsersState({ status: 'ready', users: res.data.users, failed: res.data.failed, at: Date.now() })
       } else {
         setUsersState({ status: res.denied ? 'denied' : 'error' })
