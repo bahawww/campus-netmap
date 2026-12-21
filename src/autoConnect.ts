@@ -2,8 +2,11 @@
 import type { Data } from './dataStore'
 import { distM, type Pt } from './geo'
 import { portKey, riseBetween } from './links'
+import { devicePoeDrawW, poeUsage } from './poe'
 import { portUsage } from './ports'
 import type { DeviceProps, DeviceType, Link, LinkKind } from './types'
+
+const FIBER_THRESHOLD_M = 90
 
 type MapData = Pick<Data, 'devices' | 'links'>
 export interface Uplink { a: string; b: string; kind: LinkKind; portA?: string; portB?: string; meters: number }
@@ -59,7 +62,15 @@ const ptOf = (d: MapData) => new Map(d.devices.features.map((f) => [f.properties
 
 export function planUplinks(d: MapData, ids: string[]): UplinkPlan {
   const devs = byId(d), at = ptOf(d)
+  const devList = [...devs.values()]
   const alloc = ports(devs, d.links)
+  const poeFree = new Map<string, number | null>()
+  const getPoeFree = (id: string): number | null => {
+    if (poeFree.has(id)) return poeFree.get(id)!
+    const free = poeUsage(id, devList, d.links).free
+    poeFree.set(id, free)
+    return free
+  }
   const items: Uplink[] = [], skipped: UplinkPlan['skipped'] = []
   let noPortData = 0
   const noData = new Set<string>()
@@ -74,20 +85,29 @@ export function planUplinks(d: MapData, ids: string[]): UplinkPlan {
     if (own === null) { skipped.push({ id, reason: 'full' }); continue }
     // pasangan yang sudah tersambung (mis. nirkabel) ditolak addLinks, jadi bukan kandidat
     const peers = new Set(d.links.flatMap((l) => (l.a === id ? [l.b] : l.b === id ? [l.a] : [])))
-    let best: { c: DeviceProps; port: string | undefined; cost: number; other: number } | null = null
+    const draw = devicePoeDrawW(dev)
+    let best: { c: DeviceProps; port: string | undefined; kind: LinkKind; cost: number; other: number; poeShort: number; free: number | null } | null = null
     for (const c of devs.values()) {
       if (c.id === id || peers.has(c.id) || c.building !== dev.building || !want.includes(c.type)) continue
       const port = alloc.peek(c.id)
       if (port === null) continue // penuh; undefined = jumlah port belum diisi: tetap kandidat, tanpa label port
       const other = c.level === dev.level ? 0 : 1
       const cost = distM(at.get(id)!, at.get(c.id)!) + riseBetween(dev.building, dev.level, c.level)
-      // lantai sama dulu, lalu jarak (datar + naik lantai seperti panjang kabel), lalu id agar seri tetap stabil
-      if (!best || other < best.other || (other === best.other && (cost < best.cost || (cost === best.cost && c.id < best.c.id)))) best = { c, port, cost, other }
+      const kind: LinkKind = cost > FIBER_THRESHOLD_M ? 'fiber' : 'utp'
+      const free = kind === 'utp' && draw > 0 && c.type === 'switch' ? getPoeFree(c.id) : null
+      const poeShort = free !== null && free < draw ? 1 : 0
+      // PoE cukup dulu, lalu lantai sama, lalu jarak (datar + naik lantai seperti panjang kabel), lalu id agar seri tetap stabil
+      if (
+        !best
+        || poeShort < best.poeShort
+        || (poeShort === best.poeShort && (other < best.other || (other === best.other && (cost < best.cost || (cost === best.cost && c.id < best.c.id)))))
+      ) best = { c, port, kind, cost, other, poeShort, free }
     }
     if (!best) { skipped.push({ id, reason: 'none' }); continue }
     alloc.take(id, own); alloc.take(best.c.id, best.port)
+    if (best.kind === 'utp' && draw > 0 && best.free !== null) poeFree.set(best.c.id, Math.max(0, best.free - draw))
     if (best.port === undefined && !noData.has(best.c.id)) { noData.add(best.c.id); noPortData++ }
-    items.push({ a: id, b: best.c.id, kind: 'utp', ...(own ? { portA: own } : {}), ...(best.port ? { portB: best.port } : {}), meters: best.cost })
+    items.push({ a: id, b: best.c.id, kind: best.kind, ...(own ? { portA: own } : {}), ...(best.port ? { portB: best.port } : {}), meters: best.cost })
   }
   return { items, skipped, noPortData }
 }

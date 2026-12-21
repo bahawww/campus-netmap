@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
-import { angleDeg, bbox, center, flipPt, floorShape, inBuilding, inRing, nearestOnRing, orientStair, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
+import { angleDeg, bbox, center, fitsBuilding, flipPt, floorShape, inBuilding, inRing, isSimpleRing, nearestOnRing, orientStair, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
+import { useApPlanner } from './apPlanner'
 import { useDataStore, type NewDevice, type NewRoom } from './dataStore'
 import { undo, undoManager } from './collab'
 import { toast } from './toast'
@@ -20,11 +21,14 @@ export type Arrange = 'left' | 'cx' | 'right' | 'top' | 'cy' | 'bottom' | 'distH
 export type MarqueeMode = 'enclosed' | 'crossing'
 // Kabel di papan klip: ujung = indeks ke clipboard.devices
 export interface ClipLink { ai: number; bi: number; kind: LinkKind; portA?: string; portB?: string; via?: Pt[] }
+// Pintu di papan klip: room = indeks ke clipboard.rooms
+export interface ClipDoor { room: number; pt: Pt; width: number; open?: boolean; flip?: boolean; out?: boolean }
 
 interface EditorState {
   editing: boolean
   locked: boolean // pemulihan versi berjalan: mode edit tidak bisa dibuka sampai sync Yjs membawa hasilnya
   setLocked: (v: boolean) => void
+  setTwinMounted: (mounted: boolean) => void
   mode: Mode // rooms: edit lantai/ruangan/perangkat, building: edit denah gedung aktif (atau bentuk lantai aktif, lihat shape)
   shape: Shape
   setShape: (s: Shape) => void
@@ -55,7 +59,7 @@ interface EditorState {
   draft: Pt[] // titik yang sudah diklik saat menggambar
   cursor: Pt | null // posisi mouse untuk pratinjau
   guides: Guide[] // garis bantu (snap) yang sedang tampil
-  clipboard: { rooms: (NewRoom & { span?: [number, number] })[]; devices: NewDevice[]; links?: ClipLink[]; from?: { bid: string; level: number } } // span: lantai bawah/atas tangga relatif terhadap lantai salinan
+  clipboard: { rooms: (NewRoom & { span?: [number, number] })[]; devices: NewDevice[]; doors?: ClipDoor[]; links?: ClipLink[]; from?: { bid: string; level: number } } // span: lantai bawah/atas tangga relatif terhadap lantai salinan
   toolLock: boolean // alat gambar tetap aktif sesudah tiap bentuk (Q)
   toggleToolLock: () => void
   newBuilding: (outline: Pt[]) => void
@@ -143,12 +147,12 @@ const here = () => {
   const { buildingId, level } = useMapStore.getState()
   return { bid: buildingId, level }
 }
-const inHere = (f: { properties: { building: string; level: number } }) => {
-  const { bid, level } = here()
-  return f.properties.building === bid && f.properties.level === level
+const inHere = (f: { properties: { building: string; level: number } }, level?: number) => {
+  const h = here()
+  return f.properties.building === h.bid && f.properties.level === (level ?? h.level)
 }
-export const roomsHere = () => (useDataStore.getState().data?.rooms.features ?? []).filter(inHere)
-export const devicesHere = () => (useDataStore.getState().data?.devices.features ?? []).filter(inHere)
+export const roomsHere = (level?: number) => (useDataStore.getState().data?.rooms.features ?? []).filter((f) => inHere(f, level))
+export const devicesHere = (level?: number) => (useDataStore.getState().data?.devices.features ?? []).filter((f) => inHere(f, level))
 // Layer tersembunyi/terkunci (src/editorLayers.ts) tidak ikut pilih semua, Tab, dan kotak pilih
 const pickableHere = <T extends { properties: object }>(fs: T[]) => fs.filter((f) => isPickable(categoryOf(f)))
 
@@ -160,13 +164,13 @@ export const activeBuilding = () => useDataStore.getState().data?.buildings.find
 // Menggambar/mengubah denah gedung (bukan bentuk lantai): target = gedung lain
 const aimsBuildings = () => { const { mode, tool, shape } = useEditor.getState(); return shape !== 'floor' && (mode === 'building' || tool === 'brect' || tool === 'bpoly') }
 // Bentuk lantai di bawah lantai aktif (onion skin); undefined = tidak ada
-const belowRing = (b: NonNullable<ReturnType<typeof activeBuilding>>) => { const l = floorBelow(b, here().level); return l === undefined ? undefined : floorShape(b, l).outline }
-export const othersBoxes = (exclude: string[]): Box[] => {
+const belowRing = (b: NonNullable<ReturnType<typeof activeBuilding>>, level = here().level) => { const l = floorBelow(b, level); return l === undefined ? undefined : floorShape(b, l).outline }
+export const othersBoxes = (exclude: string[], level?: number): Box[] => {
   const data = useDataStore.getState().data
   if (aimsBuildings()) return (data?.buildings ?? []).filter((b) => !exclude.includes(b.id)).map((b) => bbox(b.outline))
   const b = activeBuilding()
-  const below = b && belowRing(b)
-  return [...(b ? [bbox(b.outline)] : []), ...(useEditor.getState().shape === 'floor' && below ? [bbox(below)] : []), ...roomsHere().filter((f) => !exclude.includes(f.properties.id)).map((f) => bbox(open(f.geometry.coordinates[0])))]
+  const below = b && belowRing(b, level)
+  return [...(b ? [bbox(b.outline)] : []), ...(useEditor.getState().shape === 'floor' && below ? [bbox(below)] : []), ...roomsHere(level).filter((f) => !exclude.includes(f.properties.id)).map((f) => bbox(open(f.geometry.coordinates[0])))]
 }
 
 // Penyedia target snap tambahan dari fitur lain (mis. onion skin lantai bawah): push saat aktif, splice saat berhenti.
@@ -175,12 +179,12 @@ export interface SnapProvider { boxes(): Box[]; points(): { p: Pt; label: string
 export const snapProviders: SnapProvider[] = []
 
 // Target panduan sejajar: kotak (othersBoxes) + perangkat lantai ini sebagai titik. Perangkat yang ikut bergerak (id terpilih, atau di dalam ruangan terpilih) bukan target.
-export const alignTargets = (exclude: string[]): Box[] => {
+export const alignTargets = (exclude: string[], level?: number): Box[] => {
   const extra = snapProviders.flatMap((s) => s.boxes())
-  if (aimsBuildings()) return [...othersBoxes(exclude), ...extra]
-  const moving = roomsHere().filter((f) => exclude.includes(f.properties.id)).map((f) => open(f.geometry.coordinates[0]))
-  const devs = devicesHere().filter((f) => !exclude.includes(f.properties.id) && !moving.some((r) => pointInRing(f.geometry.coordinates as Pt, r)))
-  return [...othersBoxes(exclude), ...devs.map((f) => pointBox(f.geometry.coordinates as Pt)), ...extra]
+  if (aimsBuildings()) return [...othersBoxes(exclude, level), ...extra]
+  const moving = roomsHere(level).filter((f) => exclude.includes(f.properties.id)).map((f) => open(f.geometry.coordinates[0]))
+  const devs = devicesHere(level).filter((f) => !exclude.includes(f.properties.id) && !moving.some((r) => pointInRing(f.geometry.coordinates as Pt, r)))
+  return [...othersBoxes(exclude, level), ...devs.map((f) => pointBox(f.geometry.coordinates as Pt)), ...extra]
 }
 
 // Tombol pengubah yang sedang ditekan (diisi listener global di EditorPanel)
@@ -190,7 +194,8 @@ const snapActive = () => useEditor.getState().snapOn && !mods.alt
 // Titik di sisi ruangan terdekat dari p (dalam jarak snap), untuk menaruh pintu
 export function doorTarget(p: Pt, zoom: number): { pt: Pt; room: string } | null {
   let best: { pt: Pt; room: string; d: number } | null = null
-  for (const f of roomsHere()) {
+  for (const f of pickableHere(roomsHere())) {
+    if (f.properties.locked || f.properties.kind === 'void') continue
     const e = nearestOnRing(p, open(f.geometry.coordinates[0]))
     if (!best || e.d < best.d) best = { pt: e.pt, room: f.properties.id, d: e.d }
   }
@@ -217,9 +222,9 @@ export function gridPt(p: Pt): Pt {
 }
 
 // Snap kotak: garis bantu ke ruangan lain dulu; sumbu yang tidak kena garis bantu ikut grid (sudut kiri-bawah kotak)
-export function snapMove(box: Box, exclude: string[], zoom: number) {
+export function snapMove(box: Box, exclude: string[], zoom: number, level?: number) {
   if (!snapActive()) return { dx: 0, dy: 0, guides: [] as Guide[] }
-  const s = snapBox(box, alignTargets(exclude), snapTol(zoom))
+  const s = snapBox(box, alignTargets(exclude, level), snapTol(zoom))
   let { dx, dy } = s
   const g = useEditor.getState().grid
   if (g) {
@@ -252,12 +257,13 @@ function osnapTargets(exclude: string[]) {
 // Snap titik: OSNAP (sudut/tengah/perangkat) didahulukan, lalu garis bantu sejajar, lalu grid
 // Magnet tembok: titik terdekat di sisi ruangan / denah gedung (lantai aktif) dalam toleransi tolDeg, digeser gapM ke sisi tempat kursor berada (gapM 0 = tepat di garis tembok)
 const WALL_GAP = 0 // m: kabel tepat segaris dengan tembok (tanpa jarak); perangkat memakai jarak sendiri
-export function wallSnap(p: Pt, tolDeg: number, gapM = WALL_GAP): { pt: Pt; a: Pt; b: Pt } | null {
-  const { bid, level } = here()
+export function wallSnap(p: Pt, tolDeg: number, gapM = WALL_GAP, level?: number): { pt: Pt; a: Pt; b: Pt } | null {
+  const h = here()
+  const bid = h.bid, lv = level ?? h.level
   const d = useDataStore.getState().data
   const bd = d?.buildings.find((b) => b.id === bid)
   if (!d || !bd) return null
-  const rings: Pt[][] = [floorShape(bd, level).outline, ...((bd.holes ?? []) as Pt[][]), ...d.rooms.features.filter((f) => f.properties.building === bid && f.properties.level === level).map((f) => open(f.geometry.coordinates[0]))]
+  const rings: Pt[][] = [floorShape(bd, lv).outline, ...((bd.holes ?? []) as Pt[][]), ...d.rooms.features.filter((f) => f.properties.building === bid && f.properties.level === lv).map((f) => open(f.geometry.coordinates[0]))]
   let best: ReturnType<typeof nearestOnRing> | null = null
   for (const r of rings) { const n = nearestOnRing(p, r); if (n.d <= tolDeg && (!best || n.d < best.d)) best = n }
   if (!best) return null
@@ -269,13 +275,13 @@ export function wallSnap(p: Pt, tolDeg: number, gapM = WALL_GAP): { pt: Pt; a: P
 }
 
 // Posisi perangkat: menempel ke tembok terdekat (magnet, 25 cm dari tembok), selain itu grid. Mengembalikan label/garis untuk HUD.
-export function devicePt(raw: Pt, zoom: number, exclude: string[] = []): { p: Pt; guides: Guide[]; label: string } {
+export function devicePt(raw: Pt, zoom: number, exclude: string[] = [], level?: number): { p: Pt; guides: Guide[]; label: string } {
   if (useEditor.getState().wallMagnet && snapActive()) {
-    const w = wallSnap(raw, snapTol(zoom) * 1.5, 0.25)
+    const w = wallSnap(raw, snapTol(zoom) * 1.5, 0.25, level)
     if (w) return { p: w.pt, guides: [{ kind: 'size', line: [w.a, w.b] }], label: 'Tembok' }
   }
   // Panduan sejajar dengan ruangan/perangkat lain (Alt = lewati); sumbu yang tidak kena ikut grid
-  const a = snapMove(pointBox(raw), exclude, zoom)
+  const a = snapMove(pointBox(raw), exclude, zoom, level)
   return { p: [raw[0] + a.dx, raw[1] + a.dy], guides: a.guides, label: a.guides.length ? 'Sejajar' : '' }
 }
 
@@ -365,6 +371,7 @@ let dupMemo: { ids: string[]; gc: Pt } | null = null
 const clipCenter = (c: EditorState['clipboard']) => center([...c.rooms.flatMap((r) => r.pts), ...c.devices.map((d) => d.pt)])
 
 let lockedFromEdit = false
+let twinMounted = true
 export const useEditor = create<EditorState>((set, get) => {
   const selRooms = () => roomsHere().filter((f) => get().selectedIds.includes(f.properties.id))
   const selDevices = () => devicesHere().filter((f) => get().selectedIds.includes(f.properties.id))
@@ -421,32 +428,53 @@ export const useEditor = create<EditorState>((set, get) => {
       dx = other ? target[0] - gc[0] + k / m.x : k / m.x
       dy = other ? target[1] - gc[1] - k / m.y : -k / m.y
     }
-    undoManager.stopCapturing() // ruangan + tangga + perangkat + kabel = satu undo
+    undoManager.stopCapturing() // ruangan + tangga + pintu + perangkat + kabel = satu undo
     const mv = (p: Pt) => translate([p], dx, dy)[0]
-    // tangga: jadi tangga baru dengan rentang lantai yang sama relatif terhadap lantai ini (dipotong ke lantai yang ada)
-    const stairs = clipboard.rooms.filter((c) => c.kind === 'stair')
+    const shape = b && floorShape(b, level)
     const lvls = floors.map((f) => f.level)
-    const ids = [
-      ...data.addRooms(bid, level, clipboard.rooms.filter((c) => c.kind !== 'stair').map((c) => ({ ...c, pts: translate(c.pts, dx, dy), name: `${c.name} (salin)` }))),
-      ...stairs.flatMap(({ span = [0, 0], name: _n, kind: _k, ...c }) => {
+    const roomIdOf: (string | undefined)[] = new Array(clipboard.rooms.length)
+    const ids: string[] = []
+    data.batch(() => {
+      const plainEntries = clipboard.rooms.flatMap((c, i) => (c.kind === 'stair' ? [] : [{ c, i, pts: translate(c.pts, dx, dy) }]))
+      const plainFit = plainEntries.filter((e) => isSimpleRing(e.pts) && (!shape || fitsBuilding(e.pts, shape)))
+      const plainIds = plainFit.length
+        ? data.addRooms(bid, level, plainFit.map(({ c, pts }) => ({ ...c, pts, name: `${c.name} (salin)` })))
+        : []
+      if (plainIds.length === plainFit.length) plainFit.forEach((e, k) => { roomIdOf[e.i] = plainIds[k] })
+      ids.push(...plainIds)
+      // tangga: jadi tangga baru dengan rentang lantai yang sama relatif terhadap lantai ini (dipotong ke lantai yang ada)
+      clipboard.rooms.forEach((raw, i) => {
+        if (raw.kind !== 'stair') return
+        const { span = [0, 0], name: _n, kind: _k, ...c } = raw
         const lo = Math.max(level + span[0], Math.min(...lvls)), hi = Math.min(level + span[1], Math.max(...lvls))
         const first = data.addStair(bid, lo, hi, { ...c, pts: translate(c.pts, dx, dy) })
         const sid = first && useDataStore.getState().data?.rooms.features.find((f) => f.properties.id === first)?.properties.stair
         const id = sid && useDataStore.getState().data?.rooms.features.find((f) => f.properties.stair === sid && f.properties.level === level)?.properties.id
-        return id ? [id] : []
-      }),
-    ]
-    const newDevs = clipboard.devices.map((c) => ({ ...c, pt: mv(c.pt), name: `${c.name} (salin)`, ip: undefined, room: undefined })) // IP baru: salinan tidak boleh bentrok dengan aslinya
-    const devIds = data.addDevices(bid, level, newDevs)
-    ids.push(...devIds)
-    // addDevices membuang yang di luar bentuk lantai tanpa jejak: susun ulang indeks → id dengan saringan yang sama
-    const shape = b && floorShape(b, level)
-    let j = 0
-    const idOf = newDevs.map((c) => (!shape || inBuilding(c.pt, shape) ? devIds[j++] : undefined))
-    data.addLinks((clipboard.links ?? []).flatMap((l) => {
-      const a = idOf[l.ai], z = idOf[l.bi]
-      return a && z ? [{ a, b: z, kind: l.kind, portA: l.portA, portB: l.portB, via: l.via?.map(mv) }] : []
-    }))
+        if (id) { roomIdOf[i] = id; ids.push(id) }
+      })
+      for (const door of clipboard.doors ?? []) {
+        const rid = roomIdOf[door.room]
+        if (!rid) continue
+        const did = data.addDoor(bid, level, rid, mv(door.pt), door.width)
+        if (did && (door.open !== undefined || door.flip !== undefined || door.out !== undefined)) {
+          data.updateDoor(did, {
+            ...(door.open !== undefined ? { open: door.open } : {}),
+            ...(door.flip !== undefined ? { flip: door.flip } : {}),
+            ...(door.out !== undefined ? { out: door.out } : {}),
+          })
+        }
+      }
+      const newDevs = clipboard.devices.map((c) => ({ ...c, pt: mv(c.pt), name: `${c.name} (salin)`, ip: undefined, room: undefined })) // IP baru: salinan tidak boleh bentrok dengan aslinya
+      const devIds = data.addDevices(bid, level, newDevs)
+      ids.push(...devIds)
+      // addDevices membuang yang di luar bentuk lantai tanpa jejak: susun ulang indeks → id dengan saringan yang sama
+      let j = 0
+      const idOf = newDevs.map((c) => (!shape || inBuilding(c.pt, shape) ? devIds[j++] : undefined))
+      data.addLinks((clipboard.links ?? []).flatMap((l) => {
+        const a = idOf[l.ai], z = idOf[l.bi]
+        return a && z ? [{ a, b: z, kind: l.kind, portA: l.portA, portB: l.portB, via: l.via?.map(mv) }] : []
+      }))
+    })
     const want = clipboard.rooms.length + clipboard.devices.length
     set({ tool: 'select', selectedIds: ids, notice: !ids.length ? 'Hasil tempel di luar denah gedung' : ids.length < want ? `${want - ids.length} dari ${want} item tidak muat di bentuk lantai ini dan dilewati` : '' })
     undoManager.stopCapturing()
@@ -458,8 +486,14 @@ export const useEditor = create<EditorState>((set, get) => {
     // Selesai/gagal memulihkan: kembali ke mode edit bila tadi sedang mengedit, supaya panel riwayat tidak hilang
     setLocked: (locked) => {
       if (locked) { lockedFromEdit = get().editing; set({ locked }); get().setEditing(false); return }
-      set({ locked }); if (lockedFromEdit) get().setEditing(true)
+      const restore = lockedFromEdit && twinMounted
       lockedFromEdit = false
+      set({ locked })
+      if (restore) get().setEditing(true)
+    },
+    setTwinMounted: (mounted) => {
+      twinMounted = mounted
+      if (!mounted) lockedFromEdit = false
     },
     mode: 'rooms',
     shape: 'building',
@@ -594,7 +628,10 @@ export const useEditor = create<EditorState>((set, get) => {
 
     setMode: (mode) => set({ holeMode: false, shape: 'building', mode, tool: 'select', selectedIds: [], multiTap: false, draft: [], cursor: null, guides: [], linkFrom: null, notice: '' }),
 
-    setEditing: (editing) => set((s) => editing && s.locked ? {} : ({ ...(s.gridAuto && s.grid === 1 ? { grid: 0 } : {}), gridAuto: false, holeMode: false, shape: 'building', help: false, editing, focus: false, mode: 'rooms', notice: '', tool: 'select', selectedIds: [], multiTap: false, draft: [], cursor: null, guides: [], linkFrom: null })),
+    setEditing: (editing) => {
+      if (!editing) useApPlanner.getState().setPreview(null)
+      set((s) => editing && s.locked ? {} : ({ ...(s.gridAuto && s.grid === 1 ? { grid: 0 } : {}), gridAuto: false, holeMode: false, shape: 'building', help: false, editing, focus: false, mode: 'rooms', notice: '', tool: 'select', selectedIds: [], multiTap: false, draft: [], cursor: null, guides: [], linkFrom: null }))
+    },
     setTool: (tool, deviceType) => set((s) => ({ holeMode: false, tool, notice: '', numInput: '', snapMark: null, snapLabel: '', mode: tool === 'brect' || tool === 'bpoly' ? 'building' : s.mode, deviceType: deviceType ?? s.deviceType, draft: [], cursor: null, guides: [], selectedIds: [], multiTap: false, linkFrom: null })),
     select: (selectedIds) => set(selectedIds.length ? { selectedIds } : { selectedIds, multiTap: false }), // pilihan kosong = mode pilih banyak mati
     setMultiTap: (multiTap) => set({ multiTap }),
@@ -625,7 +662,7 @@ export const useEditor = create<EditorState>((set, get) => {
       }
       if (!isBld && out && !inBuilding(p, floorShape(out, here().level))) return set({ notice: OUT })
       if (tool === 'door') {
-        const t = doorTarget(p, 30) // p sudah menempel di sisi (lihat aim di MapView); toleransi longgar
+        const t = doorTarget(p, 16) // p sudah menempel di sisi (lihat aim di MapView); toleransi longgar
         const id = t && data.addDoor(bid, level, t.room, t.pt, get().doorWidth)
         return set({ selectedIds: id ? [id] : [], notice: id ? '' : 'Klik di dekat sisi ruangan untuk menaruh pintu' })
       }
@@ -682,6 +719,12 @@ export const useEditor = create<EditorState>((set, get) => {
       const { draft, tool } = get()
       if (tool === 'stair' && draft.length === 1) return get().stairHere(draft[0]) // klik lalu Enter = tangga ukuran ideal
       if (draft.length < 3) return
+      if (!isSimpleRing(draft)) {
+        const msg = 'Poligon tidak boleh berpotongan sendiri'
+        toast.warning(msg)
+        set({ notice: msg })
+        return
+      }
       const { bid, level } = here()
       const data = useDataStore.getState()
       if (tool === 'bpoly') {
@@ -706,6 +749,16 @@ export const useEditor = create<EditorState>((set, get) => {
             })
           })(),
           devices: devices.map((f) => ({ type: f.properties.type, pt: f.geometry.coordinates as Pt, name: f.properties.name, ip: f.properties.ip, status: f.properties.status })),
+          doors: (() => {
+            const rx = new Map(rooms.map((f, i) => [f.properties.id, i]))
+            return (useDataStore.getState().data?.doors.features ?? []).flatMap((f) => {
+              if (!inHere(f)) return []
+              const room = rx.get(f.properties.room)
+              if (room === undefined) return []
+              const p = f.properties
+              return [{ room, pt: center(f.geometry.coordinates as Pt[]), width: p.width, ...(p.open !== undefined ? { open: p.open } : {}), ...(p.flip !== undefined ? { flip: p.flip } : {}), ...(p.out !== undefined ? { out: p.out } : {}) }]
+            })
+          })(),
           // kabel yang kedua ujungnya ikut tersalin (route/label tidak ikut: addLinks tidak memuatnya)
           links: (() => {
             const ix = new Map(devices.map((f, i) => [f.properties.id, i]))
@@ -825,8 +878,12 @@ export const useEditor = create<EditorState>((set, get) => {
       }
       const data = useDataStore.getState(), rs = items.filter((i) => !i.dev), ds = items.filter((i) => i.dev)
       undoManager.stopCapturing() // ruangan + perangkat = satu undo
-      if (rs.length) data.setPts(rs.map((i) => [i.id, translate(i.pts, d[i.id][0], d[i.id][1])]), (p, id) => [p[0] + d[id][0], p[1] + d[id][1]])
-      if (ds.length && !data.moveDevices(ds.map((i) => [i.id, [i.pts[0][0] + d[i.id][0], i.pts[0][1] + d[i.id][1]]]))) set({ notice: 'Perangkat tidak bisa keluar dari denah gedung' })
+      let movedOk = true
+      data.batch(() => {
+        if (rs.length) data.setPts(rs.map((i) => [i.id, translate(i.pts, d[i.id][0], d[i.id][1])]), (p, id) => [p[0] + d[id][0], p[1] + d[id][1]])
+        if (ds.length) movedOk = data.moveDevices(ds.map((i) => [i.id, [i.pts[0][0] + d[i.id][0], i.pts[0][1] + d[i.id][1]]]))
+      })
+      if (!movedOk) set({ notice: 'Perangkat tidak bisa keluar dari denah gedung' })
       undoManager.stopCapturing()
     },
 
