@@ -3,6 +3,7 @@ import { stubGlobal, unstubAllGlobals } from './helpers/jestCompat'
 // Akun saya → Token akses agen (mockup Profil): ringkasan + daftar selalu tampil, Buat token membuka dialog, token baru tampil sekali
 // dengan tombol salin, cabut lewat menu ⋯ lalu konfirmasi kedua.
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { press } from './ui/press'
 import { useToastStore } from '../src/toast'
 
 jest.mock('../src/live', () => ({ authed: (r: Response) => r }))
@@ -11,7 +12,7 @@ const res = (v: unknown, status = 200) => new Response(JSON.stringify(v), { stat
 const row = { id: 7, name: 'claude', prefix: 'nmt_abcdef', scope: 'write', created: Date.UTC(2026, 11, 1), expires: null, last_used: null }
 const buatToken = () => fireEvent.click(screen.getByRole('button', { name: 'Buat token' }))
 // Menu Radix dibuka lewat papan ketik (Enter pada pemicu), lalu item dipilih
-const openMenu = async (name: string) => { const t = await screen.findByRole('button', { name }); act(() => { t.focus(); fireEvent.keyDown(t, { key: 'Enter' }) }) }
+const openMenu = async (name: string) => { const t = await screen.findByRole('button', { name }); act(() => { press(t) }) }
 const RAW = `nmt_${'A'.repeat(43)}` // bukan token asli
 
 beforeEach(() => { useToastStore.setState({ items: [] }) })

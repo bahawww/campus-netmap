@@ -12,6 +12,8 @@ const GROUPED: SelectorItem[] = [
   { type: 'section', title: 'SB · Lantai 2', options: [{ value: 'ap10', label: 'AP 10' }, { value: 'rt3', label: 'Router 3' }] },
 ]
 
+import { press } from './ui/press'
+
 describe('Selector: placeholder untuk nilai di luar opsi', () => {
   it('value "" tanpa opsi "" menampilkan placeholder, bukan pemicu kosong', () => {
     render(<Selector label="Preset model" size="sm" value="" placeholder="pilih untuk mengisi otomatis..." onChange={() => {}} options={[{ value: '0', label: 'Cisco' }]} />)
@@ -23,14 +25,13 @@ describe('Selector: placeholder untuk nilai di luar opsi', () => {
   })
 })
 
-describe('Selector: grup bertajuk (Radix)', () => {
+describe('Selector: grup bertajuk (Base UI)', () => {
   it('tajuk grup tampil, grup berlabel, panah melintasi batas grup', async () => {
     const on = jest.fn()
     render(<Selector label="Tujuan" size="sm" value="ap1" onChange={on} options={GROUPED} />)
     const t = screen.getByRole('combobox', { name: 'Tujuan' })
     expect(t.textContent).toContain('AP 1')
-    t.focus()
-    fireEvent.keyDown(t, { key: 'Enter' })
+    press(t)
     const groups = await screen.findAllByRole('group')
     expect(groups.map((g) => g.getAttribute('aria-labelledby') && document.getElementById(g.getAttribute('aria-labelledby')!)?.textContent)).toEqual(['LTB · Lantai 1', 'SB · Lantai 2'])
     expect(within(groups[1]).getAllByRole('option').map((o) => o.textContent)).toEqual(['AP 10', 'Router 3'])

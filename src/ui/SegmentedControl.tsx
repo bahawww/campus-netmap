@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
-import * as TG from '@radix-ui/react-toggle-group'
+import { ToggleGroup } from '@base-ui/react/toggle-group'
+import { Toggle } from '@base-ui/react/toggle'
 import { cn } from './cn'
 import { FOCUS, HEIGHT, type ControlSize } from './control'
 
-type Ctx = { size: ControlSize; fill: boolean; groupDisabled: boolean }
-const SegCtx = createContext<Ctx>({ size: 'sm', fill: false, groupDisabled: false })
+type Ctx = { size: ControlSize; fill: boolean; groupDisabled: boolean; value: string }
+const SegCtx = createContext<Ctx>({ size: 'sm', fill: false, groupDisabled: false, value: '' })
 
 // Wadah abu padding 4, segmen = tinggi wadah - 8: sm 32/24, md 40/32, lg 48/40. Layar sentuh: wadah 44, segmen 36.
 const ITEM: Record<ControlSize, string> = {
@@ -85,21 +86,21 @@ export function SegmentedControl({ label, size, value, onChange, layout = 'hug',
   }, [])
 
   return (
-    <SegCtx.Provider value={{ size, fill: layout === 'fill', groupDisabled: !!isDisabled }}>
-      <TG.Root
+    <SegCtx.Provider value={{ size, fill: layout === 'fill', groupDisabled: !!isDisabled, value }}>
+      <ToggleGroup
         ref={rootRef}
-        type="single"
+        role="radiogroup"
         aria-label={label}
-        value={value}
-        // Radix mengirim '' saat segmen aktif diklik lagi; segmen selalu punya satu pilihan.
-        onValueChange={(v) => { if (v) onChange(v) }}
+        value={[value]}
+        // Base UI mengirim [] saat segmen aktif diklik lagi; segmen selalu punya satu pilihan.
+        onValueChange={(v) => { if (v[0]) onChange(v[0]) }}
         disabled={isDisabled}
         data-size={size}
         className={cn('relative isolate items-center rounded-pill bg-surface-subtle p-1', HEIGHT[size], layout === 'fill' ? 'flex w-full' : 'inline-flex', isDisabled && 'opacity-40', className)}
       >
         <span aria-hidden="true" data-seg-pill="" ref={pillRef} className="ui-glide-pill pointer-events-none absolute inset-1 -z-10 rounded-pill bg-action opacity-0" />
         {children}
-      </TG.Root>
+      </ToggleGroup>
     </SegCtx.Provider>
   )
 }
@@ -114,10 +115,14 @@ export function SegmentedControlItem({ value, label, icon, count, isLabelHidden,
   isDisabled?: boolean
   'aria-label'?: string
 }) {
-  const { size, fill, groupDisabled } = useContext(SegCtx)
+  const { size, fill, groupDisabled, value: current } = useContext(SegCtx)
+  const checked = current === value
   return (
-    <TG.Item
+    <Toggle
       value={value}
+      role="radio"
+      aria-checked={checked}
+      aria-pressed={undefined}
       disabled={isDisabled}
       aria-label={aria['aria-label'] ?? (isLabelHidden ? label : undefined)}
       className={cn(
@@ -133,6 +138,6 @@ export function SegmentedControlItem({ value, label, icon, count, isLabelHidden,
       {icon && <span className="inline-flex size-4 shrink-0 items-center justify-center">{icon}</span>}
       {!isLabelHidden && <span className="truncate py-1">{label}</span>}
       {count !== undefined && !isLabelHidden && <span className="shrink-0 font-body text-fg-subtle tabular-nums slashed-zero group-aria-checked:text-on-action/60">{count}</span>}
-    </TG.Item>
+    </Toggle>
   )
 }

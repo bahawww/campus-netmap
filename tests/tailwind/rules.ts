@@ -95,7 +95,7 @@ const THEME_SCALE: Record<string, Set<string>> = {
   radius: new Set(['badge', 'inset', 'control', 'panel', 'card', 'pill']),
 }
 
-const RUNTIME_VARS = /^--(?:sig|sev|radix|map)-|^--(?:i|pop-origin|tree-x|tree-w|fade-[lrtb]|rsv-label|lead|nm-toast-pad)$/
+const RUNTIME_VARS = /^--(?:sig|sev|radix|map)-|^--(?:transform-origin|anchor-width)$|^--(?:i|pop-origin|tree-x|tree-w|fade-[lrtb]|rsv-label|lead|nm-toast-pad)$/
 
 export const RULES: Rule[] = [
   {

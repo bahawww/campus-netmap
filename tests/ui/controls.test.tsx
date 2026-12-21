@@ -3,6 +3,7 @@ import './setup'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Button, CheckboxInput, FilterChip, IconButton, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem, Selector, StatusLabel, Switch, TextInput, ToggleButton } from '../../src/ui/index'
 import '../../src/ui/types.check'
+import { press } from './press'
 
 afterEach(cleanup)
 const icon = <svg data-testid="ic" />
@@ -367,8 +368,7 @@ describe('Selector', () => {
     const on = jest.fn()
     render(<Selector label="Lantai" size="sm" value="a" onChange={on} options={OPTS} />)
     const t = screen.getByRole('combobox')
-    t.focus()
-    fireEvent.keyDown(t, { key: 'Enter' })
+    press(t)
     const opts = await screen.findAllByRole('option')
     expect(opts.map((o) => o.textContent)).toEqual(['Bawaan', 'Alpha', 'Beta'])
     const sel = opts.find((o) => o.getAttribute('aria-selected') === 'true')!
@@ -382,9 +382,8 @@ describe('Selector', () => {
     const on = jest.fn()
     render(<Selector label="Mat" size="sm" value="a" onChange={on} options={OPTS} />)
     const t = screen.getByRole('combobox')
-    t.focus()
-    fireEvent.keyDown(t, { key: 'Enter' })
-    fireEvent.click(await screen.findByRole('option', { name: 'Bawaan' }))
+    press(t)
+    press(await screen.findByRole('option', { name: 'Bawaan' }))
     expect(on).toHaveBeenCalledWith('')
   })
   it('disabled dan status error', () => {

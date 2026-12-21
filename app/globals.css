@@ -681,13 +681,13 @@
 }
 @utility ui-motion {
   animation: ui-dialog-in 380ms var(--ease-spring) backwards;
-  &[data-state='closed'] { animation: ui-dialog-out 200ms var(--motion-ease-out) forwards; }
-  @media (prefers-reduced-motion: reduce) { animation: none; &[data-state='closed'] { animation: none; } }
+  &[data-ending-style] { animation: ui-dialog-out 200ms var(--motion-ease-out) forwards; }
+  @media (prefers-reduced-motion: reduce) { animation: none; &[data-ending-style] { animation: none; } }
 }
 @utility ui-scrim-motion {
   animation: fw-fade-in 280ms var(--motion-ease-out) backwards;
-  &[data-state='closed'] { animation: ui-out 200ms var(--motion-ease-out) forwards; }
-  @media (prefers-reduced-motion: reduce) { animation: none; &[data-state='closed'] { animation: none; } }
+  &[data-ending-style] { animation: ui-out 200ms var(--motion-ease-out) forwards; }
+  @media (prefers-reduced-motion: reduce) { animation: none; &[data-ending-style] { animation: none; } }
 }
 @utility ui-origin-motion {
   --menu-shift-x: 0px;
@@ -697,8 +697,8 @@
   &[data-side='left'] { --menu-shift-x: 6px; --menu-shift-y: 0px; }
   &[data-side='right'] { --menu-shift-x: -6px; --menu-shift-y: 0px; }
   animation: ui-menu-in 360ms var(--ease-spring) backwards;
-  &[data-state='closed'] { animation: ui-menu-out 200ms var(--motion-ease-out) forwards; }
-  @media (prefers-reduced-motion: reduce) { animation: none; &[data-state='closed'] { animation: none; } }
+  &[data-ending-style] { animation: ui-menu-out 200ms var(--motion-ease-out) forwards; }
+  @media (prefers-reduced-motion: reduce) { animation: none; &[data-ending-style] { animation: none; } }
 }
 @utility ui-tooltip-motion {
   --menu-shift-x: 0px;
@@ -708,13 +708,13 @@
   &[data-side='left'] { --menu-shift-x: 4px; --menu-shift-y: 0px; }
   &[data-side='right'] { --menu-shift-x: -4px; --menu-shift-y: 0px; }
   animation: ui-menu-in 260ms var(--ease-spring-crisp) backwards;
-  &[data-state='closed'] { animation: ui-menu-out 150ms var(--motion-ease-out) forwards; }
-  @media (prefers-reduced-motion: reduce) { animation: none; &[data-state='closed'] { animation: none; } }
+  &[data-ending-style] { animation: ui-menu-out 150ms var(--motion-ease-out) forwards; }
+  @media (prefers-reduced-motion: reduce) { animation: none; &[data-ending-style] { animation: none; } }
 }
 @utility ui-sheet-motion {
   animation: ui-sheet-in 460ms var(--ease-spring-soft) backwards;
-  &[data-state='closed'] { animation: ui-sheet-out 280ms var(--motion-ease-out) forwards; }
-  @media (prefers-reduced-motion: reduce) { animation: none; &[data-state='closed'] { animation: none; } }
+  &[data-ending-style] { animation: ui-sheet-out 280ms var(--motion-ease-out) forwards; }
+  @media (prefers-reduced-motion: reduce) { animation: none; &[data-ending-style] { animation: none; } }
 }
 @utility ui-search-field {
   transition-property: background-color, border-color, box-shadow, transform;
@@ -731,8 +731,8 @@
 @utility ui-search-dialog {
   transform-origin: top center;
   animation: ui-search-dialog-in 400ms var(--ease-spring) backwards;
-  &[data-state='closed'] { animation: ui-search-dialog-out 200ms var(--motion-ease-out) forwards; }
-  @media (prefers-reduced-motion: reduce) { animation: none; &[data-state='closed'] { animation: none; } }
+  &[data-ending-style] { animation: ui-search-dialog-out 200ms var(--motion-ease-out) forwards; }
+  @media (prefers-reduced-motion: reduce) { animation: none; &[data-ending-style] { animation: none; } }
 }
 @utility ui-pop-in {
   animation: ui-pop-in 280ms var(--ease-spring-crisp) backwards;
@@ -753,18 +753,18 @@
 @utility ui-item-hl {
   &[data-highlighted] { background-color: var(--color-surface-hover); }
 }
-@utility ui-trigger-open { &[data-state='open'] { background-color: var(--color-surface-hover); } }
+@utility ui-trigger-open { &[data-popup-open] { background-color: var(--color-surface-hover); } }
 @utility ui-raised { background-color: var(--color-surface-elevated); }
 @utility ui-scrim { background-color: var(--color-scrim); }
 @utility ui-toast-bottom {
   bottom: 1.5rem;
   @media (pointer: coarse) { bottom: 3.5rem; }
 }
-@utility ui-origin-popover { transform-origin: var(--radix-popover-content-transform-origin); }
-@utility ui-origin-menu { transform-origin: var(--radix-dropdown-menu-content-transform-origin); min-width: var(--radix-dropdown-menu-trigger-width); }
-@utility ui-origin-select { transform-origin: var(--radix-select-content-transform-origin); }
-@utility ui-origin-tooltip { transform-origin: var(--radix-tooltip-content-transform-origin); }
-@utility ui-w-select-trigger { width: var(--radix-select-trigger-width); }
+@utility ui-origin-popover { transform-origin: var(--transform-origin); }
+@utility ui-origin-menu { transform-origin: var(--transform-origin); min-width: var(--anchor-width); }
+@utility ui-origin-select { transform-origin: var(--transform-origin); }
+@utility ui-origin-tooltip { transform-origin: var(--transform-origin); }
+@utility ui-w-select-trigger { width: var(--anchor-width); }
 @utility ui-in {
   animation: fw-pop var(--motion-dur-pop) var(--motion-ease-out);
   @media (prefers-reduced-motion: reduce) { animation: none; }
@@ -787,5 +787,5 @@
 }
 
 @layer components {
-  .nm-sel-item[data-state="checked"] { background-color: var(--color-surface-active); font-weight: var(--font-weight-emphasis); }
+  .nm-sel-item[data-selected] { background-color: var(--color-surface-active); font-weight: var(--font-weight-emphasis); }
 }

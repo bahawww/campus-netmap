@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react'
-import * as RD from '@radix-ui/react-dialog'
+import { Dialog as RD } from '@base-ui/react/dialog'
 import { cn } from './cn'
 
 export interface DialogProps {
@@ -21,30 +21,30 @@ export interface DialogProps {
 export const SCRIM = 'fixed inset-0 z-modal ui-scrim ui-scrim-motion'
 
 /**
- * Fokus kembali ke elemen yang aktif saat dialog dibuka. Radix hanya mengembalikan fokus ke RD.Trigger,
+ * Fokus kembali ke elemen yang aktif saat dialog dibuka. Base UI hanya mengembalikan fokus ke pemicu,
  * dan dialog di sini dibuka tanpa Trigger (state dari pemanggil), jadi tanpa ini fokus jatuh ke body.
  */
 export function useReturnFocus() {
   const prev = useRef<HTMLElement | null>(null)
   return {
-    onOpenAutoFocus: () => { prev.current = document.activeElement instanceof HTMLElement ? document.activeElement : null },
-    onCloseAutoFocus: (e: Event) => {
+    initialFocus: () => { prev.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; return true },
+    finalFocus: () => {
       const el = prev.current
       prev.current = null
-      if (el?.isConnected) { e.preventDefault(); el.focus() }
+      return el?.isConnected ? el : true
     },
   }
 }
 
 // Dialog modal token B: lebar 480, kartu radius 16 bergaris hairline, bayangan 3, di atas scrim (tanpa kaca/blur).
-// Jebakan fokus, Esc, klik di luar, dan fokus kembali ke pemicu dari Radix.
+// Jebakan fokus, Esc, klik di luar, dan fokus kembali ke pemicu dari Base UI.
 export function Dialog({ label, isOpen, onOpenChange, width = 480, maxHeight, position = 'center', motionClassName = 'ui-motion', children, className }: DialogProps) {
   const focus = useReturnFocus()
   return (
-    <RD.Root open={isOpen} onOpenChange={onOpenChange}>
+    <RD.Root open={isOpen} onOpenChange={(o) => onOpenChange(o)}>
       <RD.Portal>
-        <RD.Overlay className={SCRIM} />
-        <RD.Content
+        <RD.Backdrop className={SCRIM} />
+        <RD.Popup
           {...focus}
           aria-label={label}
           aria-describedby={undefined}
@@ -53,7 +53,7 @@ export function Dialog({ label, isOpen, onOpenChange, width = 480, maxHeight, po
         >
           <RD.Title className="sr-only">{label}</RD.Title>
           {children}
-        </RD.Content>
+        </RD.Popup>
       </RD.Portal>
     </RD.Root>
   )
