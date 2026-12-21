@@ -58,7 +58,7 @@ export function Panel({
   const titleId = useId()
   return (
     <As id={id} aria-labelledby={As === 'section' ? titleId : undefined} className={cn(container && '@container', 'flex min-w-0 flex-col', className)}>
-      <Card padding={4} className="flex flex-col grow">
+      <Card padding={4} tilt className="flex flex-col grow">
         <div className="flex flex-col grow gap-3">
           <div className="flex flex-col gap-2 @md:flex-row @md:items-start @md:justify-between @md:gap-3">
             <div className="flex min-w-0 flex-col">

@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react'
 import * as TG from '@radix-ui/react-toggle-group'
 import { cn } from './cn'
 import { FOCUS, HEIGHT, type ControlSize } from './control'
@@ -24,9 +24,58 @@ export function SegmentedControl({ label, size, value, onChange, layout = 'hug',
   className?: string
   children: ReactNode
 }) {
+  const rootRef = useRef<HTMLDivElement>(null)
+  const pillRef = useRef<HTMLSpanElement>(null)
+
+  useLayoutEffect(() => {
+    const root = rootRef.current
+    const pill = pillRef.current
+    if (!root || !pill) return
+    let raf = 0
+    const place = (instant = false) => {
+      raf = 0
+      const sel = Array.from(root.children).find(
+        (el): el is HTMLElement => el instanceof HTMLElement && el.getAttribute('role') === 'radio' && el.getAttribute('aria-checked') === 'true',
+      )
+      const layerRect = pill.getBoundingClientRect()
+      const selRect = sel?.getBoundingClientRect()
+      if (!sel || !selRect || !layerRect.width || !selRect.width) {
+        pill.style.opacity = '0'
+        delete root.dataset.segReady
+        delete pill.dataset.glideAnim
+        return
+      }
+      if (instant) delete pill.dataset.glideAnim
+      const left = Math.max(0, selRect.left - layerRect.left)
+      const right = Math.max(0, layerRect.right - selRect.right)
+      pill.style.clipPath = `inset(0px ${right}px 0px ${left}px round var(--radius-pill))`
+      pill.style.opacity = '1'
+      if (root.dataset.segReady === undefined) {
+        root.dataset.segReady = ''
+        raf = requestAnimationFrame(() => {
+          raf = 0
+          pill.dataset.glideAnim = ''
+        })
+      } else if (instant) {
+        raf = requestAnimationFrame(() => {
+          raf = 0
+          pill.dataset.glideAnim = ''
+        })
+      }
+    }
+    place()
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => place(true)) : null
+    ro?.observe(root)
+    return () => {
+      ro?.disconnect()
+      if (raf) cancelAnimationFrame(raf)
+    }
+  }, [value, size, layout])
+
   return (
     <SegCtx.Provider value={{ size, fill: layout === 'fill', groupDisabled: !!isDisabled }}>
       <TG.Root
+        ref={rootRef}
         type="single"
         aria-label={label}
         value={value}
@@ -34,8 +83,9 @@ export function SegmentedControl({ label, size, value, onChange, layout = 'hug',
         onValueChange={(v) => { if (v) onChange(v) }}
         disabled={isDisabled}
         data-size={size}
-        className={cn('items-center rounded-pill bg-surface-subtle p-1', HEIGHT[size], layout === 'fill' ? 'flex w-full' : 'inline-flex', isDisabled && 'opacity-40', className)}
+        className={cn('relative isolate items-center rounded-pill bg-surface-subtle p-1', HEIGHT[size], layout === 'fill' ? 'flex w-full' : 'inline-flex', isDisabled && 'opacity-40', className)}
       >
+        <span aria-hidden="true" data-seg-pill="" ref={pillRef} className="ui-glide-pill pointer-events-none absolute inset-1 -z-10 rounded-pill bg-action opacity-0" />
         {children}
       </TG.Root>
     </SegCtx.Provider>

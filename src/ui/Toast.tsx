@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { CheckCircle2, CircleAlert, Info, TriangleAlert, X } from '../icons'
+import { useVelocityTilt } from '../formwork/spring'
 import { cn } from './cn'
 import { strings } from './i18n'
 import { useLayer } from './Layer'
@@ -34,6 +35,8 @@ export const useToast = () => useLayer().show
 
 function Item({ entry, onHide }: { entry: ToastEntry; onHide: (key: number) => void }) {
   const { opts, key } = entry
+  const cardRef = useRef<HTMLDivElement>(null)
+  useVelocityTilt(cardRef, { enabled: true, maxDeg: 3.5 })
   const auto = opts.isAutoHide !== false
   const ms = opts.autoHideDuration ?? 5000
   const hideRef = useRef(onHide)
@@ -48,7 +51,7 @@ function Item({ entry, onHide }: { entry: ToastEntry; onHide: (key: number) => v
   const ToneIcon = tone.icon
   return (
     <div data-toast-id={`toast-${key}`} className="pointer-events-auto enter">
-      <div data-type={type} role={type === 'error' ? 'alert' : 'status'} className="flex items-start gap-3 rounded-panel border border-line bg-surface py-3 pr-3 pl-4 text-caption text-fg shadow-popover">
+      <div ref={cardRef} data-type={type} role={type === 'error' ? 'alert' : 'status'} className="flex items-start gap-3 rounded-panel border border-line bg-surface py-3 pr-3 pl-4 text-caption text-fg shadow-popover ui-velocity-tilt">
         <span aria-hidden="true" className={cn('flex h-5 shrink-0 items-center', tone.color)}><ToneIcon width={ICON} height={ICON} className="shrink-0" /></span>
         <div className="min-w-0 flex-1 wrap-anywhere">{opts.body}</div>
         <div className="-my-1 flex h-7 coarse:h-11 shrink-0 items-center gap-2 coarse:-my-3">

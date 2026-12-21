@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { useVelocityTilt } from '../formwork/spring'
 import { Check, X } from '../icons'
 import { cn } from './cn'
 import { FOCUS } from './control'
@@ -29,11 +30,14 @@ export function FilterChip({ label, size, isSelected, onChange, count, icon, isD
   onRemove?: () => void
   className?: string
 }) {
+  const btnRef = useRef<HTMLButtonElement>(null)
+  useVelocityTilt(btnRef, { enabled: !isDisabled, maxDeg: 3.5 })
   const radio = role === 'radio'
   const lead = isSelected ? <Check aria-hidden="true" className="size-4 shrink-0" /> : icon
   return (
     <span className={cn('inline-flex shrink-0 items-center', isDisabled && 'opacity-40', className)}>
       <button
+        ref={btnRef}
         type="button"
         role={radio ? 'radio' : undefined}
         aria-checked={radio ? isSelected : undefined}
@@ -42,7 +46,7 @@ export function FilterChip({ label, size, isSelected, onChange, count, icon, isD
         onClick={() => onChange(radio ? true : !isSelected)}
         data-selected={isSelected ? '' : undefined}
         className={cn(
-          'inline-flex cursor-pointer items-center gap-2 rounded-pill border text-caption font-emphasis whitespace-nowrap select-none ctl-motion disabled:cursor-not-allowed',
+          'inline-flex cursor-pointer items-center gap-2 rounded-pill border text-caption font-emphasis whitespace-nowrap select-none ctl-motion ui-velocity-tilt ui-press disabled:cursor-not-allowed',
           SIZE[size],
           lead ? 'ps-2' : 'ps-3',
           onRemove ? 'pe-7' : 'pe-3',

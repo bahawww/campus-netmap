@@ -8,6 +8,7 @@ const RADIUS = ['rounded-none', 'rounded-inset', 'rounded-control'] as const
 export function Skeleton({ width, height, radius, className, index = 0 }: { width?: Dim; height?: Dim; radius?: number; index?: number; className?: string }) {
   return (
     <div
+      data-skeleton=""
       aria-hidden="true"
       className={cn('block bg-skeleton animate-skeleton motion-reduce:animate-none motion-reduce:opacity-25', RADIUS[radius ?? 3] ?? 'rounded-card', className)}
       style={{ width, height, animationDelay: `${1000 + index * 100}ms` }}

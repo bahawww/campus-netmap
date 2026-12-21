@@ -334,7 +334,7 @@ export default function Devices({ id }: { id?: string }) {
       placeholder={phone ? 'Cari hostname, IP, atau ruang' : 'Cari hostname'}
       value={q}
       onChange={setQ}
-      className={phone ? 'w-full' : 'w-40 min-w-0 xl:w-70'}
+      className={phone ? 'w-full' : 'w-40 min-w-0 ui-search-expand-w data-expanded:w-60 xl:w-70 xl:data-expanded:w-84'}
       controlClassName={phone ? 'pe-10' : undefined}
       onKeyDown={(e) => {
         if (e.key === 'ArrowDown') { e.preventDefault(); nav.focusList() }

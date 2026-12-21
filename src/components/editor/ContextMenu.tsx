@@ -199,6 +199,7 @@ interface ListProps {
   initial: number
   header?: ReactNode
   style: CSSProperties
+  side?: 'top' | 'bottom' | 'left' | 'right'
   openId?: string
   onRun: (a: MenuItem) => void
   onSub: (a: MenuItem, row: HTMLElement, byKey: boolean) => void
@@ -208,7 +209,7 @@ interface ListProps {
   isSub?: boolean
 }
 
-function List({ items, label, initial, header, style, openId, onRun, onSub, onHover, onBack, isSub }: ListProps) {
+function List({ items, label, initial, header, style, side = 'bottom', openId, onRun, onSub, onHover, onBack, isSub }: ListProps) {
   const ref = useRef<HTMLDivElement>(null)
   const live = items.flatMap((a, i) => (a.disabled ? [] : [i])) // navigasi panah melewati baris nonaktif
   const [idx, setIdx] = useState(initial)
@@ -225,7 +226,7 @@ function List({ items, label, initial, header, style, openId, onRun, onSub, onHo
     else if (items[idx] && (e.key === 'Enter' || e.key === ' ' || (e.key === 'ArrowRight' && items[idx]!.items))) { e.preventDefault(); run(items[idx]!, true) }
   }
   return (
-    <div ref={ref} role="menu" aria-label={label} tabIndex={-1} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} className="enter fixed z-modal w-max min-w-60 overflow-y-auto overscroll-contain rounded-card border border-line bg-surface p-1 shadow-popover outline-none" style={{ maxHeight: 'calc(100dvh - 8px)', maxWidth: 'calc(100vw - 8px)', ...style }}>
+    <div ref={ref} role="menu" aria-label={label} tabIndex={-1} data-side={side} onKeyDown={onKey} onContextMenu={(e) => e.preventDefault()} className="ui-origin-motion fixed z-modal w-max min-w-60 overflow-y-auto overscroll-contain rounded-card border border-line bg-surface p-1 shadow-popover outline-none" style={{ maxHeight: 'calc(100dvh - 8px)', maxWidth: 'calc(100vw - 8px)', ...style }}>
       {header}
       {items.map((a, i) => (
         // pointermove bergerak, bukan mouseenter: menu dari keyboard bisa muncul di bawah kursor diam dan mencuri fokus baris
@@ -260,8 +261,14 @@ function Menu({ at, kind, onClose }: { at: { x: number; y: number; key?: boolean
     const el = ref.current?.children[1] as HTMLElement | undefined
     if (!el || !sub) return
     const r = el.getBoundingClientRect()
-    el.style.left = `${fit(sub.parentRight + 2, r.width, window.innerWidth, r.width + sub.parentRight - sub.parentLeft + 4)}px`
-    el.style.top = `${fit(sub.rect.top - 5, r.height, window.innerHeight, r.height - sub.rect.height - 10)}px`
+    const left = fit(sub.parentRight + 2, r.width, window.innerWidth, r.width + sub.parentRight - sub.parentLeft + 4)
+    const top = fit(sub.rect.top - 5, r.height, window.innerHeight, r.height - sub.rect.height - 10)
+    el.style.left = `${left}px`
+    el.style.top = `${top}px`
+    const flipX = left < sub.parentLeft
+    const flipY = top < sub.rect.top - 5
+    el.dataset.side = flipX ? 'left' : 'right'
+    el.style.transformOrigin = `${flipX ? 'right' : 'left'} ${flipY ? 'bottom' : 'top'}`
   }, [sub])
   useEffect(() => {
     const out = (e: Event) => { if (!ref.current?.contains(e.target as Node)) onClose() }
@@ -289,7 +296,8 @@ function Menu({ at, kind, onClose }: { at: { x: number; y: number; key?: boolean
         label="Aksi editor"
         // dibuka mouse: fokus di wadah (tanpa cincin di baris pertama); dibuka keyboard: baris pertama
         initial={at.key ? rows.findIndex((a) => !a.disabled) : -1}
-        style={{ left: pos.x, top: pos.y }}
+        side={pos.y < at.y ? 'top' : 'bottom'}
+        style={{ left: pos.x, top: pos.y, transformOrigin: `${pos.x < at.x ? 'right' : 'left'} ${pos.y < at.y ? 'bottom' : 'top'}` }}
         openId={sub?.id}
         onRun={onRun}
         onSub={openSub}
@@ -303,7 +311,7 @@ function Menu({ at, kind, onClose }: { at: { x: number; y: number; key?: boolean
           </div>
         )}
       />
-      {open && <List key={open.id} isSub items={open.items!} label={open.label} initial={sub!.byKey ? open.items!.findIndex((a) => !a.disabled) : -1} style={{ left: sub!.parentRight + 2, top: sub!.rect.top }} onRun={onRun} onSub={() => {}} onHover={() => {}} onBack={closeSub} />}
+      {open && <List key={open.id} isSub side="right" items={open.items!} label={open.label} initial={sub!.byKey ? open.items!.findIndex((a) => !a.disabled) : -1} style={{ left: sub!.parentRight + 2, top: sub!.rect.top, transformOrigin: 'left top' }} onRun={onRun} onSub={() => {}} onHover={() => {}} onBack={closeSub} />}
     </div>
   )
 }

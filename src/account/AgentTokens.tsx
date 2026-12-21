@@ -152,7 +152,7 @@ export function AgentTokens({ viewer, children = stacked, createWidth }: { viewe
               </span>
               {confirm === tk.id ? (
                 <span role="group" aria-label={`Cabut token ${tk.name}?`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setConfirm(null) } }} className="flex shrink-0 gap-2">
-                  <Button size="sm" variant="destructive" label="Yakin cabut?" onClick={() => void revoke(tk)} />
+                  <Button size="sm" variant="destructive" label="Yakin cabut?" holdToConfirm onClick={() => void revoke(tk)} />
                   <Button size="sm" variant="ghost" label="Batal" onClick={() => setConfirm(null)} />
                 </span>
               ) : (

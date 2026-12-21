@@ -261,7 +261,7 @@ function TopSearch({ onOpen }: { onOpen: () => void }) {
       aria-label={`Cari halaman, perangkat, atau alarm (${SHORTCUT})`}
       aria-keyshortcuts={IS_APPLE ? 'Meta+K' : 'Control+K'}
       onClick={onOpen}
-      className={cn('mr-2 flex h-9 w-52 max-w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-pill border-0 bg-surface-subtle pr-2 pl-4 text-caption text-fg-subtle hover:text-fg coarse:h-11', COLORS, RING)}
+      className={cn('mr-2 flex h-9 w-52 max-w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-pill border-0 bg-surface-subtle pr-2 pl-4 text-caption text-fg-subtle hover:text-fg coarse:h-11 ui-search-field ui-press', COLORS, RING)}
     >
       <Search aria-hidden="true" className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate text-left">Cari…</span>
