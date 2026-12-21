@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
-import { prefersReducedMotion, springDurations, springEasings } from './formwork/motionTokens'
+import { easings, prefersReducedMotion, springDurations } from './formwork/motionTokens'
 import { ROUTES, resolveRoute } from './routes/table'
 
 // Router kecil dengan API tetap untuk seluruh aplikasi. Di Next, rute = halaman App Router (app/(shell)/**): ganti jalur
@@ -26,14 +26,33 @@ export function registerNextRouter(router: NextRouterLike) {
 }
 // Navigasi yang menunggu halaman baru ter-commit (bridge memanggil resolve di layout effect, sebelum paint)
 const same = (a: string, b: string) => { try { return decodeURIComponent(trim(a)) === decodeURIComponent(trim(b)) } catch { return trim(a) === trim(b) } }
-let pending: { path: string; resolve: () => void } | null = null
+const scrollTop = () => { if (typeof scrollTo === 'function') scrollTo(0, 0) }
+let pending: { path: string; commit: () => void; cancel: () => void } | null = null
 const COMMIT_TIMEOUT_MS = 3000 // pengaman: server lambat atau navigasi dibatalkan tidak boleh menggantung transisi
-function waitCommit(path: string): Promise<void> {
-  pending?.resolve()
+function waitCommit(path: string, onCommit?: () => void): Promise<void> {
+  pending?.cancel()
   return new Promise((res) => {
-    const finish = () => { clearTimeout(timer); if (pending?.resolve === finish) pending = null; res() }
-    const timer = setTimeout(finish, COMMIT_TIMEOUT_MS)
-    pending = { path, resolve: finish }
+    let settled = false
+    const entry = {
+      path,
+      commit: () => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        if (pending === entry) pending = null
+        onCommit?.()
+        res()
+      },
+      cancel: () => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        if (pending === entry) pending = null
+        res()
+      },
+    }
+    const timer = setTimeout(entry.cancel, COMMIT_TIMEOUT_MS)
+    pending = entry
   })
 }
 // React me-render pembaruan di dalam event popstate secara sinkron, jadi halaman Next bisa sudah ter-commit sebelum listener popstate
@@ -50,7 +69,7 @@ export function syncFromNext(pathname: string, search: string) {
     synced = { from: cur.path, event: currentEvent() }
     useRoute.setState({ path, search: s, navSeq: cur.navSeq + 1 })
   }
-  if (pending && same(pending.path, path)) pending.resolve()
+  if (pending && same(pending.path, path)) pending.commit()
 }
 
 if (typeof addEventListener === 'function') {
@@ -60,7 +79,7 @@ if (typeof addEventListener === 'function') {
       // Next memulihkan halaman dari riwayat dan bridge menyalin jalurnya; di sini hanya pudar setelah halaman baru ter-commit
       if (prefersReducedMotion()) return
       if (synced?.event === e) { if (isSectionChange(synced.from, to)) fadeIn(); return } // sudah ter-commit di event ini, belum dilukis
-      if (isSectionChange(useRoute.getState().path, to)) void waitCommit(to).then(fadeIn)
+      if (isSectionChange(useRoute.getState().path, to)) void waitCommit(to, fadeIn)
       return
     }
     const fade = isSectionChange(useRoute.getState().path, to)
@@ -86,15 +105,29 @@ export const isMapMorph = (fromPath: string, toPath: string) => section(fromPath
 // dan baru dulu; di mesin lemah potretnya saja ratusan milidetik, sebelum animasi pertama tampil.
 type Doc = Document & { startViewTransition?: (cb: () => void | Promise<void>) => ViewTransitionLike }
 const getDoc = () => (typeof document === 'undefined' ? null : (document as Doc))
+let pageEnterSeq = 0
+let pageEnterTimer: ReturnType<typeof setTimeout> | null = null
+
 function fadeIn() {
   const el = getDoc()?.querySelector<HTMLElement>('[data-vt-page]')
   if (!el || typeof el.animate !== 'function') return
   if (typeof el.getAnimations === 'function') for (const a of el.getAnimations()) a.cancel()
-  const y = getComputedStyle(el).getPropertyValue('--motion-page-enter-y').trim() || '8px'
-  el.animate(
-    [{ opacity: 0, transform: `translateY(${y})` }, { opacity: 1, transform: 'translateY(0px)' }],
-    { duration: springDurations.page, easing: springEasings.glide },
+  if (pageEnterTimer !== null) { clearTimeout(pageEnterTimer); pageEnterTimer = null }
+  const seq = ++pageEnterSeq
+  el.setAttribute('data-page-entering', '')
+  const clear = () => {
+    if (pageEnterSeq !== seq) return
+    if (pageEnterTimer !== null) { clearTimeout(pageEnterTimer); pageEnterTimer = null }
+    el.removeAttribute('data-page-entering')
+  }
+  const y = getComputedStyle(el).getPropertyValue('--motion-page-enter-y').trim() || '6px'
+  const anim = el.animate(
+    [{ opacity: 0.84, transform: `translateY(${y})` }, { opacity: 1, transform: 'translateY(0px)' }],
+    { duration: springDurations.page, easing: easings.out },
   )
+  pageEnterTimer = setTimeout(clear, springDurations.page + 80)
+  anim?.addEventListener?.('finish', clear, { once: true })
+  anim?.addEventListener?.('cancel', clear, { once: true })
 }
 // Nama `page` hanya di satu slot: selama commit Shell bisa sesaat punya dua [data-vt-page], dan nama ganda membatalkan transisi
 function nameSlots(doc: Doc, n: string) {
@@ -131,15 +164,15 @@ function withPageTransition(go: () => void, toPath: string) {
   morph(doc as Parameters<typeof morph>[0], () => flushSync(go))
 }
 // Versi Next: start() memanggil router.push/replace dan selesai setelah halaman baru ter-commit (atau batas waktu)
-function withNextTransition(start: () => Promise<void>, toPath: string) {
+function withNextTransition(start: (onCommit?: () => void) => Promise<void>, toPath: string) {
   const doc = getDoc()
-  if (!doc || prefersReducedMotion()) return void start()
+  if (!doc || prefersReducedMotion()) return void start(scrollTop)
   if (!doc.startViewTransition || !isMapMorph(useRoute.getState().path, toPath)) {
     running?.skipTransition()
-    void start().then(fadeIn)
+    void start(() => { scrollTop(); fadeIn() })
     return
   }
-  morph(doc as Parameters<typeof morph>[0], start)
+  morph(doc as Parameters<typeof morph>[0], () => start(scrollTop))
 }
 
 // Dua jalur rute bertanda detail yang sama (mis. /perangkat/a dan /perangkat/b); jalur tak dikenal atau bersegmen lebih: false
@@ -157,17 +190,17 @@ export function navigate(to: string, opts: { replace?: boolean; transition?: boo
   const target = router && typeof location !== 'undefined' ? new URL(to, location.href) : null
   if (router && target && !same(target.pathname, location.pathname)) {
     // Jalur berganti: halaman App Router baru lewat next/navigation; gulir ke atas setelah halaman baru ter-commit
-    const start = () => {
-      const done = waitCommit(target.pathname)
+    const start = (onCommit?: () => void) => {
+      const done = waitCommit(target.pathname, onCommit)
       // Detail di rute yang sama (/perangkat -> /perangkat/:id, J/K di panel terbelah): halaman dipasang di layout segmen dan
       // membaca usePathname(), sedangkan page.tsx detail kosong. History API asli (disinkronkan Next ke usePathname) cukup, tanpa
       // round trip RSC per id yang menahan tiap klik/J/K sejauh latensi ke server. Jalur lain tetap lewat router Next.
       if (sameDetailRoute(location.pathname, target.pathname)) history[opts.replace ? 'replaceState' : 'pushState'](null, '', to)
       else router[opts.replace ? 'replace' : 'push'](to, { scroll: false })
-      return done.then(() => scrollTo(0, 0))
+      return done
     }
     if (fade) withNextTransition(start, to)
-    else void start()
+    else void start(scrollTop)
     return
   }
   // Jalur sama (query/hash saja) atau tanpa Next: History API langsung, store dan navSeq naik seketika

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { prefersReducedMotion, springDurations, springEasings } from '../formwork/motionTokens'
+import { easings, prefersReducedMotion } from '../formwork/motionTokens'
 
 const hasSkeleton = (node: Node): node is HTMLElement =>
   node instanceof HTMLElement &&
@@ -60,10 +60,10 @@ function mountGhost(parent: HTMLElement, skeletons: HTMLElement[]) {
     return
   }
   const anim = host.animate(
-    [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.994)' }],
-    { duration: 340, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
+    [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.996)' }],
+    { duration: 280, easing: easings.out, fill: 'forwards' },
   )
-  const safety = setTimeout(remove, 460)
+  const safety = setTimeout(remove, 400)
   const done = () => { clearTimeout(safety); remove() }
   anim.addEventListener?.('finish', done, { once: true })
   anim.addEventListener?.('cancel', done, { once: true })
@@ -94,8 +94,10 @@ export function startSkeletonHandoff(root: Node): () => void {
     }
     for (const [target, { removed, added }] of batches) {
       if (!removed.length || !added.length) continue
+      if (target.closest('[data-page-entering]')) continue
       mountGhost(target, removed)
       for (const el of added) {
+        if (el.hasAttribute('data-handoff') || el.classList.contains('ui-handoff-in')) continue
         if (typeof el.animate !== 'function') continue
         const style = typeof getComputedStyle === 'function' ? getComputedStyle(el) : null
         if (style?.display === 'none') continue
@@ -103,7 +105,7 @@ export function startSkeletonHandoff(root: Node): () => void {
         const keyframes = hasVt
           ? [{ opacity: 0 }, { opacity: 1 }]
           : [{ opacity: 0, transform: 'translateY(4px) scale(0.996)' }, { opacity: 1, transform: 'none' }]
-        el.animate(keyframes, { duration: springDurations.soft, easing: springEasings.soft })
+        el.animate(keyframes, { duration: 280, easing: easings.out })
       }
     }
   })

@@ -1,5 +1,7 @@
 /** @jest-environment @happy-dom/jest-environment */
 import './ui/setup'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { useEffect, useRef, useState } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import {
@@ -16,8 +18,8 @@ import { Popup } from '../src/ui/popup'
 import { BottomNav, SubSwitch } from '../src/shell/BottomNav'
 import { SideNav, SideNavItem } from '../src/shell/frame'
 import { createSpring1D, createSpring2D } from '../src/formwork/spring'
-import { springEasings } from '../src/formwork/motionTokens'
-import { useRoute } from '../src/router'
+import { easings, springEasings } from '../src/formwork/motionTokens'
+import { navigate, registerNextRouter, syncFromNext, useRoute } from '../src/router'
 
 const origMatchMedia = window.matchMedia
 const origRaf = window.requestAnimationFrame
@@ -632,5 +634,132 @@ describe('Velocity tilt', () => {
   it('DashCard does not enable 3D velocity tilt', () => {
     const { container } = render(<DashCard title="Statistik"><p>Isi</p></DashCard>)
     expect(container.querySelector('.ui-velocity-tilt')).toBeNull()
+  })
+})
+
+describe('Blink-free page transitions', () => {
+  function mockAnimateWithEvents() {
+    const calls: {
+      el: Element
+      keyframes: Keyframe[] | PropertyIndexedKeyframes | null
+      options?: number | KeyframeAnimationOptions
+      emit: (type: string) => void
+    }[] = []
+    HTMLElement.prototype.animate = function (keyframes, options) {
+      const listeners = new Map<string, (() => void)[]>()
+      const emit = (type: string) => {
+        const list = listeners.get(type) ?? []
+        listeners.delete(type)
+        for (const fn of list) fn()
+      }
+      calls.push({ el: this, keyframes, options, emit })
+      return {
+        cancel: jest.fn(),
+        finish: jest.fn(),
+        addEventListener: (type: string, fn: () => void) => {
+          const list = listeners.get(type) ?? []
+          list.push(fn)
+          listeners.set(type, list)
+        },
+        removeEventListener: jest.fn(),
+      } as unknown as Animation
+    }
+    return calls
+  }
+
+  it('fadeIn runs synchronously inside syncFromNext, never starts at opacity 0, and clears data-page-entering', () => {
+    jest.useFakeTimers()
+    const anims = mockAnimateWithEvents()
+    const push = jest.fn()
+    const replace = jest.fn()
+    const unregister = registerNextRouter({ push, replace })
+    const page = document.createElement('div')
+    page.setAttribute('data-vt-page', '')
+    document.body.appendChild(page)
+    try {
+      useRoute.setState({ path: '/', search: '', navSeq: 0 })
+      navigate('/alarm')
+      expect(push).toHaveBeenCalledWith('/alarm', { scroll: false })
+      expect(anims).toHaveLength(0)
+
+      syncFromNext('/alarm', '')
+      expect(anims).toHaveLength(1)
+      expect(anims[0]!.el).toBe(page)
+      const frames = anims[0]!.keyframes as Keyframe[]
+      expect(Number(frames[0]!.opacity)).toBeGreaterThanOrEqual(0.75)
+      expect((anims[0]!.options as KeyframeAnimationOptions).easing).toBe(easings.out)
+      expect(page.hasAttribute('data-page-entering')).toBe(true)
+
+      anims[0]!.emit('finish')
+      expect(page.hasAttribute('data-page-entering')).toBe(false)
+
+      // Rapid superseded navigation cancels earlier pending commit callback
+      navigate('/laporan')
+      navigate('/perangkat')
+      syncFromNext('/laporan', '')
+      expect(anims).toHaveLength(1)
+      syncFromNext('/perangkat', '')
+      expect(anims).toHaveLength(2)
+      expect(page.hasAttribute('data-page-entering')).toBe(true)
+      act(() => { jest.advanceTimersByTime(400) })
+      expect(page.hasAttribute('data-page-entering')).toBe(false)
+    } finally {
+      unregister()
+      page.remove()
+      useRoute.setState({ path: '/', search: '', navSeq: 0 })
+    }
+  })
+
+  it('startSkeletonHandoff skips [data-page-entering] containers and skips double-fade on [data-handoff]', async () => {
+    const anims = mockAnimate()
+    const stop = startSkeletonHandoff(document.body)
+
+    const entering = document.createElement('div')
+    entering.setAttribute('data-vt-page', '')
+    entering.setAttribute('data-page-entering', '')
+    const hostA = document.createElement('div')
+    mockRect(hostA, { left: 0, top: 0, width: 120, height: 60 })
+    const skA = document.createElement('div')
+    skA.setAttribute('data-skeleton', '')
+    hostA.appendChild(skA)
+    entering.appendChild(hostA)
+    document.body.appendChild(entering)
+
+    const contentA = document.createElement('div')
+    contentA.textContent = 'baru'
+    hostA.replaceChild(contentA, skA)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(document.body.querySelector('[data-handoff-ghost]')).toBeNull()
+    expect(anims).toHaveLength(0)
+    entering.remove()
+
+    const hostB = document.createElement('div')
+    mockRect(hostB, { left: 0, top: 0, width: 120, height: 60 })
+    const skB = document.createElement('div')
+    skB.setAttribute('data-skeleton', '')
+    hostB.appendChild(skB)
+    document.body.appendChild(hostB)
+
+    const handoffEl = document.createElement('div')
+    handoffEl.setAttribute('data-handoff', '')
+    handoffEl.className = 'ui-handoff-in'
+    handoffEl.textContent = 'siap'
+    hostB.replaceChild(handoffEl, skB)
+
+    await waitFor(() => expect(document.body.querySelector('[data-handoff-ghost]')).toBeTruthy())
+    expect(anims.some((a) => a.el === handoffEl)).toBe(false)
+    for (const g of document.body.querySelectorAll('[data-handoff-ghost]')) g.remove()
+    hostB.remove()
+    stop()
+  })
+
+  it('globals.css enforces zero-gap View Transitions and suppresses nested fade-in during page enter', () => {
+    const css = readFileSync(join(__dirname, '..', 'app', 'globals.css'), 'utf8')
+    expect(css).toMatch(/::view-transition-new\(page\)\s*\{\s*animation:\s*fw-vt-in var\(--motion-dur-page\) var\(--motion-ease-out\) both;\s*\}/)
+    expect(css).toMatch(/::view-transition-new\(netmap-map\):only-child\s*\{\s*animation:\s*fw-vt-in var\(--motion-dur-page\) var\(--motion-ease-out\) both;\s*\}/)
+    expect(css).not.toMatch(/::view-transition-new\([^)]+\)[^{]*\{[^}]*50ms/)
+    expect(css).toMatch(/@keyframes fw-vt-out\s*\{\s*0%,\s*60%\s*\{\s*opacity:\s*1;\s*\}\s*100%\s*\{\s*opacity:\s*0;\s*\}\s*\}/)
+    expect(css).toMatch(/\[data-vt-page\]\[data-page-entering\]\s+\.fade-in[\s\S]*?animation:\s*none;/)
   })
 })

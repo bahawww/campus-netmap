@@ -193,9 +193,9 @@
     --motion-dur-base: 200ms;
     --motion-dur-spring: 440ms;
     --motion-dur-spring-fast: 380ms;
-    --motion-dur-handoff: 420ms;
+    --motion-dur-handoff: 280ms;
     --motion-dur-expand: 420ms;
-    --motion-dur-page: 420ms;
+    --motion-dur-page: 280ms;
     --motion-dur-page-out: 180ms;
     --motion-dur-menu-glide: 440ms;
     --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -214,7 +214,7 @@
     --menu-shift-y: -6px;
     --motion-stagger: 40ms;
     --motion-enter-y: 4px;
-    --motion-page-enter-y: 8px;
+    --motion-page-enter-y: 6px;
 
     --z-map-overlay: 10;
     --z-dock: 20;
@@ -521,18 +521,21 @@
 ::view-transition-group(root),
 ::view-transition-old(root),
 ::view-transition-new(root) { animation: none; }
-::view-transition-old(netmap-map):only-child { animation: fw-vt-out var(--motion-dur-page-out) var(--motion-ease-out) both; }
-::view-transition-new(netmap-map):only-child { animation: fw-vt-in var(--motion-dur-page) var(--ease-apple-glide) 50ms both; }
+::view-transition-old(netmap-map):only-child { animation: fw-vt-only-out var(--motion-dur-page-out) var(--motion-ease-out) both; }
+::view-transition-new(netmap-map):only-child { animation: fw-vt-in var(--motion-dur-page) var(--motion-ease-out) both; }
 ::view-transition-group(page) { animation: none; }
-::view-transition-old(page) { animation: fw-vt-out var(--motion-dur-page-out) var(--motion-ease-out) both; }
-::view-transition-new(page) { animation: fw-vt-in var(--motion-dur-page) var(--ease-apple-glide) 50ms both; }
-@keyframes fw-vt-out { to { opacity: 0; } }
+::view-transition-old(page) { animation: fw-vt-out var(--motion-dur-page) var(--motion-ease-out) both; }
+::view-transition-new(page) { animation: fw-vt-in var(--motion-dur-page) var(--motion-ease-out) both; }
+@keyframes fw-vt-only-out { to { opacity: 0; } }
+@keyframes fw-vt-out { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes fw-vt-in { from { opacity: 0; transform: translateY(var(--motion-page-enter-y)); } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none; }
 }
+[data-vt-page][data-page-entering] .fade-in,
+[data-vt-page][data-page-entering] .ui-handoff-in { animation: none; }
 @media screen {
   [data-glide-ready] [role=option][aria-selected=true] { background-color: transparent; }
   [data-seg-ready] > [role=radio][aria-checked=true] { background-color: transparent; }
@@ -638,7 +641,7 @@
   }
 }
 @utility ui-handoff-in {
-  animation: ui-handoff-in var(--motion-dur-handoff) var(--ease-spring-soft) backwards;
+  animation: ui-handoff-in var(--motion-dur-handoff) var(--motion-ease-out) backwards;
   @media (prefers-reduced-motion: reduce) { animation: none; }
 }
 @utility ui-progress-in {
