@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { List } from '../icons'
 import { Building2, Cable, Check, ChevronDown, ChevronRight, Map as MapIcon, PanelLeftClose, PencilRuler, Search, SlidersHorizontal, Wifi, X } from '../icons'
@@ -32,11 +32,6 @@ const ROW_32 = 'flex min-h-8 items-center gap-3 px-2 text-caption coarse:min-h-1
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server', ups: 'UPS', patch: 'Patch panel' }
 const TYPES = Object.keys(LABEL) as DeviceType[]
 
-type VlanFilterSlice = {
-  vlanFilter?: number | string | null
-  setVlanFilter?: (v: number | null) => void
-}
-
 function parseVlanVid(raw: number | string | null | undefined): number | null {
   if (typeof raw === 'number' && Number.isInteger(raw) && raw > 0) return raw
   if (typeof raw === 'string' && /^\d+$/.test(raw.trim())) {
@@ -46,19 +41,11 @@ function parseVlanVid(raw: number | string | null | undefined): number | null {
   return null
 }
 
-/** Akses defensif filter VLAN (vid numerik) dari useMapStore agar kompatibel sebelum dan sesudah penggabungan store. */
+/** Akses filter VLAN (vid numerik) dari useMapStore. */
 export function useVlanFilter(): [number | null, (vid: number | null) => void] {
-  const raw = useMapStore((s) => (s as unknown as VlanFilterSlice).vlanFilter)
-  const setter = useMapStore((s) => (s as unknown as VlanFilterSlice).setVlanFilter)
-  const value = parseVlanVid(raw)
-  const setValue = useCallback(
-    (vid: number | null) => {
-      if (typeof setter === 'function') setter(vid)
-      else useMapStore.setState({ vlanFilter: vid } as unknown as Partial<ReturnType<typeof useMapStore.getState>>)
-    },
-    [setter],
-  )
-  return [value, setValue]
+  const vlanFilter = useMapStore((s) => s.vlanFilter)
+  const setVlanFilter = useMapStore((s) => s.setVlanFilter)
+  return [vlanFilter, setVlanFilter]
 }
 
 type SearchHit = { kind: 'device'; d: DeviceProps } | { kind: 'room'; r: RoomProps }

@@ -92,7 +92,7 @@ export default function DiffLayer2d({
           const up = other.properties.level > me.properties.level
           features.push({
             type: 'Feature',
-            properties: { kind: 'riser', status: st, label: `${up ? '↑' : '↓'} ${other.properties.name}` },
+            properties: { kind: 'riser', status: st, label: `${up ? 'Naik' : 'Turun'} ${other.properties.name}` },
             geometry: { type: 'Point', coordinates: me.geometry.coordinates },
           })
         }
