@@ -1,8 +1,32 @@
 import { create } from 'zustand'
-import type { DeviceType } from './types'
+import type { Building, DeviceProps, DeviceType, Link } from './types'
 
 export type StatusFilter = 'all' | 'down'
 const FLASH_MS = 1500
+let lastFocus3dSeq = 0
+
+export function deviceMatchesVlan(p: Pick<DeviceProps, 'mgmtVlan' | 'portInfo'>, vid: number | null): boolean {
+  if (vid === null) return true
+  if (p.mgmtVlan === vid) return true
+  const target = String(vid)
+  for (const info of Object.values(p.portInfo ?? {})) {
+    const raw = info?.vlan?.trim()
+    if (!raw) continue
+    if (raw === target || raw.split(/[\s,/]+/).some((tok) => tok === target)) return true
+  }
+  return false
+}
+
+export function linkMatchesVlan(l: Pick<Link, 'vlans' | 'a' | 'b'>, vid: number | null, matchedDevIds?: ReadonlySet<string>): boolean {
+  if (vid === null) return true
+  if (l.vlans && l.vlans.length > 0) return l.vlans.includes(vid)
+  return !!matchedDevIds && matchedDevIds.has(l.a) && matchedDevIds.has(l.b)
+}
+
+export function buildingMatchesSite(b: Pick<Building, 'site'>, site: string | null): boolean {
+  if (site === null || site === '') return true
+  return (b.site?.trim() || '') === site.trim()
+}
 
 interface MapState {
   view: 'peta' | 'topologi'
@@ -13,6 +37,10 @@ interface MapState {
   statusFilter: StatusFilter
   setStatusFilter: (statusFilter: StatusFilter) => void
   toggleDownOnly: () => void
+  vlanFilter: number | null
+  setVlanFilter: (vid: number | null) => void
+  siteFilter: string | null
+  setSiteFilter: (site: string | null) => void
   searchFocusTick: number
   focusSearch: () => void
   showCoverage: boolean // heatmap sinyal WiFi dari AP di lantai aktif
@@ -37,6 +65,7 @@ interface MapState {
   flashRejected: (ids: string[]) => void
   focus3d: { id: string; seq: number } | null
   requestFocus3d: (id: string) => void
+  clearFocus3d: () => void
 }
 
 export const useMapStore = create<MapState>((set) => ({
@@ -48,6 +77,10 @@ export const useMapStore = create<MapState>((set) => ({
   statusFilter: 'all',
   setStatusFilter: (statusFilter) => set({ statusFilter }),
   toggleDownOnly: () => set((s) => ({ statusFilter: s.statusFilter === 'down' ? 'all' : 'down' })),
+  vlanFilter: null,
+  setVlanFilter: (vlanFilter) => set({ vlanFilter }),
+  siteFilter: null,
+  setSiteFilter: (siteFilter) => set({ siteFilter }),
   searchFocusTick: 0,
   focusSearch: () => set((s) => ({ inspecting: false, searchFocusTick: s.searchFocusTick + 1 })),
   showCoverage: false,
@@ -79,5 +112,9 @@ export const useMapStore = create<MapState>((set) => ({
     setTimeout(() => set((s) => (s.rejected === rejected ? { rejected: [] } : s)), FLASH_MS)
   },
   focus3d: null,
-  requestFocus3d: (id) => set((s) => ({ focus3d: { id, seq: (s.focus3d?.seq ?? 0) + 1 } })),
+  requestFocus3d: (id) => set((s) => {
+    lastFocus3dSeq = Math.max(lastFocus3dSeq, s.focus3d?.seq ?? 0) + 1
+    return { focus3d: { id, seq: lastFocus3dSeq } }
+  }),
+  clearFocus3d: () => set((s) => (s.focus3d === null ? s : { focus3d: null })),
 }))
