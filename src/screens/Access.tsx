@@ -32,10 +32,12 @@ import {
   Wrench,
   X,
 } from '../icons'
-import { BottomSheet, Button, Dialog, DropdownMenu, EmptyState, IconButton, SegmentedControl, SegmentedControlItem, Selector, StatusDot, Tab, TabList, TextInput } from '../ui'
+import { BottomSheet, Button, CheckboxInput, Dialog, DropdownMenu, EmptyState, IconButton, SegmentedControl, SegmentedControlItem, Selector, StatusDot, Tab, TabList, TextInput } from '../ui'
 import { useMe } from '../collab'
+import { useDataStore } from '../dataStore'
 import { authed } from '../live'
 import { csvCell } from '../report'
+import { AUDIT_ACTION, auditAction, auditKind, auditVerb, type AuditKind } from '../auditLabels'
 import { navigate, onLinkClick, useQueryState, useRoute, userPath } from '../router'
 import { useSplitNav } from '../splitNav'
 import { usePhone } from '../shell/phone'
@@ -68,6 +70,14 @@ interface AuditUser {
   disabled: number
   created: number
   last: number | null
+  allowedBuildings?: string[] | null
+}
+interface SiteSettings {
+  campusName: string
+  shortName: string
+  slaTarget: number
+  librenmsUrlTemplate?: string
+  backupUrlTemplate?: string
 }
 interface AuditEntry extends Record<string, unknown> {
   seq: number
@@ -93,60 +103,13 @@ type LogState =
 const PAGE_LIMIT = 200
 const DAY_MS = 86_400_000
 
-type AccessTab = 'pengguna' | 'peran' | 'log'
-const TABS: readonly AccessTab[] = ['pengguna', 'peran', 'log']
+type AccessTab = 'pengguna' | 'peran' | 'log' | 'pengaturan'
+const TABS: readonly AccessTab[] = ['pengguna', 'peran', 'log', 'pengaturan']
 
-// Rentang log (hari). Masa simpan log aktivitas = 1 tahun, jadi pilihan terpanjang = 365.
-type Range = '7' | '30' | '90' | '365'
-const RANGES: readonly Range[] = ['7', '30', '90', '365']
-const RANGE_LABEL: Record<Range, string> = { '7': '7 hari', '30': '30 hari', '90': '90 hari', '365': '1 tahun' }
-
-const ACTION: Record<string, string> = {
-  login: 'Masuk',
-  'login.gagal': 'Gagal masuk',
-  logout: 'Keluar',
-  'sandi.ganti': 'Ganti kata sandi',
-  'pengguna.tambah': 'Tambah pengguna',
-  'pengguna.peran': 'Ubah peran',
-  'pengguna.sandi': 'Reset kata sandi',
-  'pengguna.nonaktif': 'Nonaktifkan pengguna',
-  'pengguna.aktif': 'Aktifkan pengguna',
-  'pengguna.hapus': 'Hapus pengguna',
-  'versi.simpan': 'Simpan versi',
-  'versi.pulihkan': 'Pulihkan versi',
-  backup: 'Buat backup',
-  'backup.gagal': 'Backup gagal',
-  'alarm.ack': 'Konfirmasi alarm',
-  'alarm.catatan': 'Catat alarm',
-  'maintenance.buat': 'Jadwalkan pemeliharaan',
-  'maintenance.hapus': 'Hapus pemeliharaan',
-  'denah.unggah': 'Unggah denah',
-  'peta.edit': 'Edit peta',
-}
-
-// Kalimat log: "<aktor> <kata kerja> <target>". Aksi tanpa kata kerja memakai labelnya.
-const VERB: Record<string, string> = {
-  login: 'masuk',
-  'login.gagal': 'gagal masuk',
-  logout: 'keluar',
-  'sandi.ganti': 'mengganti kata sandinya',
-  'pengguna.tambah': 'menambah pengguna',
-  'pengguna.peran': 'mengubah peran',
-  'pengguna.sandi': 'mereset kata sandi',
-  'pengguna.nonaktif': 'menonaktifkan pengguna',
-  'pengguna.aktif': 'mengaktifkan pengguna',
-  'pengguna.hapus': 'menghapus pengguna',
-  'versi.simpan': 'menyimpan versi',
-  'versi.pulihkan': 'memulihkan versi',
-  backup: 'membuat backup',
-  'backup.gagal': 'gagal membuat backup',
-  'alarm.ack': 'mengonfirmasi alarm',
-  'alarm.catatan': 'mencatat alarm',
-  'maintenance.buat': 'menjadwalkan pemeliharaan',
-  'maintenance.hapus': 'menghapus pemeliharaan',
-  'denah.unggah': 'mengunggah denah',
-  'peta.edit': 'mengedit peta',
-}
+// Rentang log (hari). Masa simpan log aktivitas = 180 hari (server/audit.ts KEEP_DAYS = 180).
+type Range = '7' | '30' | '90' | '180'
+const RANGES: readonly Range[] = ['7', '30', '90', '180']
+const RANGE_LABEL: Record<Range, string> = { '7': '7 hari', '30': '30 hari', '90': '90 hari', '180': '180 hari' }
 
 // Chip filter desktop = jenis log (kolom Jenis, hi-fi 18 Des): Semua, Akses, Alarm, Peta, Backup. Kelompok lain (gagal, masuk
 // dan sandi, pengguna) tetap sah lewat URL ?aksi= dan pemilih jenis di ponsel; saat aktif tampil sebagai chip tambahan.
@@ -165,24 +128,15 @@ const CHIP_GROUPS: readonly string[] = ['semua', 'akses', 'alarm', 'peta', 'back
 // Pilihan filter aksi (Selector di layar sempit): kelompok dulu, lalu aksi spesifik
 const ACTION_OPTIONS = [
   ...ACTION_GROUPS.map((g) => ({ value: g.value, label: g.label })),
-  ...Object.entries(ACTION).map(([code, label]) => ({ value: code, label: `${label} (${code})` })),
+  ...Object.entries(AUDIT_ACTION).map(([code, label]) => ({ value: code, label: `${label} (${code})` })),
 ]
-
-type Kind = 'Akses' | 'Alarm' | 'Peta' | 'Backup' | 'Lainnya'
-function kindOf(action: string): Kind {
-  if (action.startsWith('login') || action === 'logout' || action.startsWith('sandi.') || action.startsWith('pengguna.')) return 'Akses'
-  if (action.startsWith('alarm.') || action.startsWith('maintenance.')) return 'Alarm'
-  if (action.startsWith('peta.') || action.startsWith('denah.') || action.startsWith('versi.')) return 'Peta'
-  if (action.startsWith('backup')) return 'Backup'
-  return 'Lainnya'
-}
 
 function fmtAuditTime(t: number, refDateStr: string) {
   return new Date(t).toDateString() === refDateStr ? time(t) : dateTime(t)
 }
 
 function actionMeta(action: string): { icon: typeof LogIn; label: string; isFail: boolean } {
-  const label = ACTION[action] ?? action
+  const label = auditAction(action)
   if (action === 'login.gagal' || action === 'backup.gagal') return { icon: AlertOctagon, label, isFail: true }
   if (action.startsWith('pengguna.')) return { icon: Users, label, isFail: false }
   if (action.startsWith('alarm.')) return { icon: AlertTriangle, label, isFail: false }
@@ -194,7 +148,7 @@ function actionMeta(action: string): { icon: typeof LogIn; label: string; isFail
 
 function matchesActionFilter(action: string, filter: string): boolean {
   if (!filter || filter === 'semua') return true
-  if (filter === 'akses') return kindOf(action) === 'Akses'
+  if (filter === 'akses') return auditKind(action) === 'Akses'
   if (filter === 'gagal') return action === 'login.gagal' || action === 'backup.gagal'
   if (filter === 'keamanan') return action === 'login' || action === 'login.gagal' || action === 'logout' || action === 'sandi.ganti'
   if (filter === 'pengguna') return action.startsWith('pengguna.')
@@ -238,9 +192,10 @@ function submitAdd(e: FormEvent<HTMLFormElement>, onDone: () => void, refresh: (
   runOptimistic({
     kind: 'tambah',
     target: 'pengguna',
+    domain: 'users',
     patch,
     send: async (k) => { const r = await postUser(body, k); setTimeout(refresh); return r }, // refresh setelah op ditandai terkirim
-    landed: (s: { users: { username: string }[] }) => s.users.some((u) => u.username === patch.username),
+    landed: (s: { users?: { username: string }[] }) => Array.isArray(s?.users) && s.users.some((u) => u.username === patch.username),
   })
   onDone()
 }
@@ -269,7 +224,7 @@ function RoleTag({ role, muted }: { role: Role; muted?: boolean }) {
 }
 
 // Tag jenis log (Akses, Alarm, ...): isian muted, radius 4, tinggi 20, 12/500
-function KindTag({ kind }: { kind: Kind }) {
+function KindTag({ kind }: { kind: AuditKind }) {
   return <span className="inline-flex h-5 shrink-0 items-center rounded-badge bg-surface-subtle px-2 text-caption font-emphasis text-fg-muted whitespace-nowrap">{kind}</span>
 }
 
@@ -381,17 +336,51 @@ function InfoBox({ children }: { children: ReactNode }) {
   )
 }
 
-type ManageDialog = 'peran' | 'sandi' | 'status' | 'hapus' | null
+const NO_BUILDINGS: readonly { id: string; name: string }[] = []
+type ManageDialog = 'peran' | 'sandi' | 'status' | 'hapus' | 'gedung' | null
 
-// Kelola satu pengguna: empat dialog (peran, sandi, status, hapus); tombol pembukanya ada di kop, kaki, dan menu detail.
+// Kelola satu pengguna: lima dialog (peran, gedung untuk editor, sandi, status, hapus).
 // Tiap dialog memegang satu form WebMCP; dirender sekali di detail pengguna, jadi tiap form ada paling banyak sekali di DOM.
-function UserManage({ u, self, dialog, setDialog, onDone }: { u: AuditUser; self: boolean; dialog: ManageDialog; setDialog: (d: ManageDialog) => void; onDone: () => void }) {
+function UserManage({ u, self, dialog, setDialog, onDone, onDeleted }: { u: AuditUser; self: boolean; dialog: ManageDialog; setDialog: (d: ManageDialog) => void; onDone: () => void; onDeleted: () => void }) {
   const phone = usePhone()
   const btn = phone ? 'lg' : 'md'
+  const buildings = useDataStore((s) => s.data?.buildings) ?? NO_BUILDINGS
   const [picked, setPicked] = useState<Role | null>(null)
+  const [pickedBuildings, setPickedBuildings] = useState<string[]>(() => u.allowedBuildings ?? [])
+  const [savingBuildings, setSavingBuildings] = useState(false)
+  useEffect(() => {
+    if (dialog === 'gedung') setPickedBuildings(u.allowedBuildings ?? [])
+  }, [dialog, u.allowedBuildings])
   const close = () => { setPicked(null); setDialog(null) }
   const closeDone = () => { close(); onDone() }
   const submit = (e: FormEvent<HTMLFormElement>) => submitUserForm(e, closeDone)
+  const submitDelete = (e: FormEvent<HTMLFormElement>) => submitUserForm(e, () => { close(); onDeleted() })
+  const toggleBuilding = (id: string, checked: boolean) => {
+    setPickedBuildings((prev) => (checked ? (prev.includes(id) ? prev : [...prev, id]) : prev.filter((x) => x !== id)))
+  }
+  const saveBuildings = async (e: FormEvent) => {
+    e.preventDefault()
+    if (savingBuildings) return
+    setSavingBuildings(true)
+    try {
+      const r = authed(await fetch('/api/users', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ op: 'allowedBuildings', id: u.id, allowedBuildings: pickedBuildings }),
+      }))
+      const j = (await r.json().catch(() => null)) as { ok?: boolean; message?: string; error?: string } | null
+      if (!r.ok || j?.ok === false) {
+        toast.error(j?.message ?? j?.error ?? `Gagal menyimpan akses gedung (HTTP ${r.status}).`)
+        return
+      }
+      toast.success(j?.message ?? 'Akses gedung diperbarui.')
+      closeDone()
+    } catch {
+      toast.error('Gagal menghubungi server.')
+    } finally {
+      setSavingBuildings(false)
+    }
+  }
   const [passErr, setPassErr] = useState<string>()
   // Sandi baru divalidasi dulu; salah isi tidak mengirim request
   const submitReset = (e: FormEvent<HTMLFormElement>) => {
@@ -411,9 +400,10 @@ function UserManage({ u, self, dialog, setDialog, onDone }: { u: AuditUser; self
     runOptimistic({
       kind: 'peran',
       target: 'pengguna',
+      domain: 'users',
       patch: { username, role },
       send: async (k) => { const r = await postUser({ op: 'role', id: String(id), role }, k); setTimeout(onDone); return r },
-      landed: (s: { users: { username: string; role: string }[] }) => s.users.some((x) => x.username === username && x.role === role),
+      landed: (s: { users?: { username: string; role: string }[] }) => Array.isArray(s?.users) && s.users.some((x) => x.username === username && x.role === role),
     })
     close()
   }
@@ -496,11 +486,40 @@ function UserManage({ u, self, dialog, setDialog, onDone }: { u: AuditUser; self
         isOpen={dialog === 'hapus'}
         onOpenChange={(o) => { if (!o) close() }}
       >
-        <form onSubmit={submit} className="flex flex-col gap-5" {...webmcpFormProps({ name: 'admin_delete_user', description: 'Permanently delete a user account.' })}>
+        <form onSubmit={submitDelete} className="flex flex-col gap-5" {...webmcpFormProps({ name: 'admin_delete_user', description: 'Permanently delete a user account.' })}>
           {hidden('delete')}
           <ModalFooter>
             <Button size={btn} variant="secondary" label="Batal" onClick={close} />
             <Button type="submit" size={btn} variant="destructive" label="Ya, hapus" isDisabled={self} />
+          </ModalFooter>
+        </form>
+      </Modal>
+
+      <Modal
+        label={`Akses gedung ${u.username}`}
+        title={`Akses gedung untuk ${who}`}
+        subtitle="Kosongkan semua centang agar editor bisa mengedit seluruh gedung kampus."
+        isOpen={dialog === 'gedung'}
+        onOpenChange={(o) => { if (!o) close() }}
+      >
+        <form onSubmit={(e) => void saveBuildings(e)} className="flex flex-col gap-5">
+          {buildings.length === 0 ? (
+            <p className="text-caption text-fg-muted">Belum ada gedung pada data peta.</p>
+          ) : (
+            <div className="flex max-h-64 flex-col gap-3 overflow-y-auto rounded-inset border border-line bg-surface-subtle p-3">
+              {buildings.map((b) => (
+                <CheckboxInput
+                  key={b.id}
+                  label={b.name.trim() || b.id}
+                  value={pickedBuildings.includes(b.id)}
+                  onChange={(on) => toggleBuilding(b.id, on)}
+                />
+              ))}
+            </div>
+          )}
+          <ModalFooter>
+            <Button size={btn} variant="secondary" label="Batal" onClick={close} />
+            <Button type="submit" size={btn} variant="primary" label="Simpan akses gedung" isLoading={savingBuildings} isDisabled={savingBuildings} />
           </ModalFooter>
         </form>
       </Modal>
@@ -598,7 +617,7 @@ export function AddUser({ onDone, onCancel, refresh }: { onDone: () => void; onC
 function Sentence({ x, names, actor = true }: { x: AuditEntry; names: Map<string, string>; actor?: boolean }) {
   const fail = x.action === 'login.gagal' || x.action === 'backup.gagal'
   const who = x.user ? (names.get(x.user) ?? x.user) : 'Sistem'
-  const verb = VERB[x.action] ?? (ACTION[x.action] ?? x.action).toLowerCase()
+  const verb = auditVerb(x.action)
   const target = x.target ? (names.get(x.target) ?? x.target) : null
   const head = actor ? null : verb.charAt(0).toUpperCase() + verb.slice(1)
   return (
@@ -627,10 +646,14 @@ const shortDate = (t: number) => dateTime(t, { day: 'numeric', month: 'short' })
 // Detail satu pengguna (hi-fi pengguna-d / pengguna-detail-m): kop (avatar 48, nama 20, peran · ringkas, Reset sandi + menu),
 // Akun (kisi 2 kolom di kartu lebar, baris label-nilai di kartu sempit), Aktivitas terbaru, kaki Nonaktifkan akun.
 // Sesi aktif tidak punya endpoint daftar; yang ada hanya waktu aktivitas terakhir dan jejak audit.
-function UserDetail({ u, self, now, log, names, onDone }: { u: AuditUser; self: boolean; now: number; log: LogState; names: Map<string, string>; onDone: () => void }) {
+function UserDetail({ u, self, now, log, names, onDone, onDeleted }: { u: AuditUser; self: boolean; now: number; log: LogState; names: Map<string, string>; onDone: () => void; onDeleted: () => void }) {
   const phone = usePhone()
+  const buildings = useDataStore((s) => s.data?.buildings) ?? NO_BUILDINGS
   const [dialog, setDialog] = useState<ManageDialog>(null)
   const open = (d: ManageDialog) => () => setDialog(d)
+  const buildingSummary = u.allowedBuildings?.length
+    ? u.allowedBuildings.map((bid) => buildings.find((b) => b.id === bid)?.name.trim() || bid).join(', ')
+    : 'Semua gedung'
   const mine = useMemo(() => (log.status === 'ready' ? log.items.filter((x) => x.user === u.username) : []), [log, u.username])
   const refDate = log.status === 'ready' ? new Date(log.at).toDateString() : ''
   const recent = mine.slice(0, 5)
@@ -723,6 +746,15 @@ function UserDetail({ u, self, now, log, names, onDone }: { u: AuditUser; self: 
               {facts.made?.user ? ` oleh ${phone ? firstName(names.get(facts.made.user) ?? facts.made.user) : (names.get(facts.made.user) ?? facts.made.user)}` : ''}
             </dd>
           </div>
+          {u.role === 'editor' && (
+            <div className={cn(cell, '@xl:col-span-2')}>
+              <dt className={dt}>Akses gedung</dt>
+              <dd className={cn(dd, 'flex-wrap gap-x-3')}>
+                <span className="wrap-anywhere">{buildingSummary}</span>
+                <span className="@xl:ml-auto"><TextLink size={phone ? 'body' : 'caption'} onClick={open('gedung')}>Ubah gedung</TextLink></span>
+              </dd>
+            </div>
+          )}
         </dl>
       </section>
 
@@ -774,7 +806,7 @@ function UserDetail({ u, self, now, log, names, onDone }: { u: AuditUser; self: 
         </div>
       )}
 
-      <UserManage u={u} self={self} dialog={dialog} setDialog={setDialog} onDone={onDone} />
+      <UserManage u={u} self={self} dialog={dialog} setDialog={setDialog} onDone={onDone} onDeleted={onDeleted} />
     </div>
   )
 }
@@ -787,7 +819,7 @@ function exportAuditCsv(rows: readonly AuditEntry[]) {
       new Date(x.t).toISOString(),
       x.user ?? 'sistem',
       x.action,
-      ACTION[x.action] ?? x.action,
+      auditAction(x.action),
       x.target ?? '',
       x.detail ?? '',
     ]
@@ -987,6 +1019,146 @@ const dayLabel = (t: number, ref: number) => {
   return d.getFullYear() === r.getFullYear() ? date : `${date} ${d.getFullYear()}`
 }
 
+function SiteSettingsPanel() {
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [form, setForm] = useState<SiteSettings>({
+    campusName: '',
+    shortName: '',
+    slaTarget: 99.5,
+    librenmsUrlTemplate: '',
+    backupUrlTemplate: '',
+  })
+  const [slaText, setSlaText] = useState('99.5')
+
+  const load = useCallback(() => {
+    setLoading(true)
+    setError(null)
+    void fetch('/api/site')
+      .then(authed)
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        const j = (await r.json()) as Partial<SiteSettings>
+        const next: SiteSettings = {
+          campusName: j.campusName ?? '',
+          shortName: j.shortName ?? '',
+          slaTarget: typeof j.slaTarget === 'number' ? j.slaTarget : 99.5,
+          librenmsUrlTemplate: j.librenmsUrlTemplate ?? '',
+          backupUrlTemplate: j.backupUrlTemplate ?? '',
+        }
+        setForm(next)
+        setSlaText(String(next.slaTarget))
+        setLoading(false)
+      })
+      .catch((e: Error) => {
+        setError(`Gagal memuat pengaturan situs (${e.message}).`)
+        setLoading(false)
+      })
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    const sla = Number(slaText.replace(',', '.'))
+    if (!Number.isFinite(sla) || sla <= 0 || sla > 100) {
+      toast.error('Target SLA harus berada di antara 0 dan 100.')
+      return
+    }
+    setSaving(true)
+    try {
+      const payload: SiteSettings = {
+        campusName: form.campusName.trim(),
+        shortName: form.shortName.trim(),
+        slaTarget: sla,
+        librenmsUrlTemplate: form.librenmsUrlTemplate?.trim() || '',
+        backupUrlTemplate: form.backupUrlTemplate?.trim() || '',
+      }
+      const r = authed(await fetch('/api/site', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      }))
+      const j = (await r.json().catch(() => null)) as { error?: string } | null
+      if (!r.ok) {
+        toast.error(j?.error ?? `Gagal menyimpan pengaturan situs (HTTP ${r.status}).`)
+        return
+      }
+      setForm(payload)
+      toast.success('Pengaturan situs disimpan.')
+    } catch {
+      toast.error('Server tidak merespons saat menyimpan pengaturan situs.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section aria-label="Pengaturan Situs & Kampus" className="max-w-180 rounded-card border border-line bg-surface p-6">
+      <div className="mb-5 flex flex-col gap-1">
+        <h2 className="text-body font-emphasis text-fg">Pengaturan Situs & Kampus</h2>
+        <p className="text-caption text-fg-muted">Identitas kampus, target SLA, dan template tautan eksternal pada halaman detail perangkat.</p>
+      </div>
+      {loading ? (
+        <ListSkeleton rows={4} label="Memuat pengaturan situs" />
+      ) : error ? (
+        <Notice
+          status="warning"
+          title="Pengaturan situs belum tersedia"
+          description={error}
+          action={<Button size="sm" variant="secondary" label="Coba lagi" onClick={load} />}
+        />
+      ) : (
+        <form onSubmit={(e) => void save(e)} className="flex flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TextInput
+              size="md"
+              label="Nama kampus"
+              value={form.campusName}
+              onChange={(v) => setForm((f) => ({ ...f, campusName: v }))}
+              placeholder="mis. Kampus Utama"
+            />
+            <TextInput
+              size="md"
+              label="Nama pendek"
+              value={form.shortName}
+              onChange={(v) => setForm((f) => ({ ...f, shortName: v }))}
+              placeholder="mis. Kampus"
+            />
+          </div>
+          <TextInput
+            size="md"
+            label="Target SLA (%)"
+            inputMode="decimal"
+            value={slaText}
+            onChange={setSlaText}
+            description="Contoh: 99.5"
+          />
+          <TextInput
+            size="md"
+            label="Template URL LibreNMS"
+            value={form.librenmsUrlTemplate ?? ''}
+            onChange={(v) => setForm((f) => ({ ...f, librenmsUrlTemplate: v }))}
+            placeholder="https://librenms.contoh.id/device/{librenms}"
+            description="Placeholder yang didukung: {ip}, {host}, {id}, {name}, {librenms}."
+          />
+          <TextInput
+            size="md"
+            label="Template URL backup konfigurasi"
+            value={form.backupUrlTemplate ?? ''}
+            onChange={(v) => setForm((f) => ({ ...f, backupUrlTemplate: v }))}
+            placeholder="https://oxidized.contoh.id/node/show/{name}"
+          />
+          <div className="flex justify-end pt-2">
+            <Button type="submit" size="md" variant="primary" label="Simpan pengaturan" isLoading={saving} isDisabled={saving} />
+          </div>
+        </form>
+      )}
+    </section>
+  )
+}
+
 export default function Access({ user }: { user?: string }) {
   const myUsername = useMe((s) => s.username)
   const [tab, setTab] = useQueryState<AccessTab>('tab', 'pengguna', TABS)
@@ -1016,7 +1188,7 @@ export default function Access({ user }: { user?: string }) {
     void fetchJson<{ users: AuditUser[]; failed: number }>('/api/audit/users').then((res) => {
       if (!live) return
       if (res.ok) {
-        observe(res.data) // op yang sudah termuat di daftar server dilepas dari overlay
+        observe(res.data, 'users') // op yang sudah termuat di daftar server dilepas dari overlay
         setUsersState({ status: 'ready', users: res.data.users, failed: res.data.failed, at: Date.now() })
       } else {
         setUsersState({ status: res.denied ? 'denied' : 'error' })
@@ -1027,17 +1199,19 @@ export default function Access({ user }: { user?: string }) {
     }
   }, [usersTick])
 
-  // Fetch terpisah 2: Log audit (/api/audit)
+  // Fetch terpisah 2: Log audit (/api/audit) dengan rentang from/to dari server
   useEffect(() => {
     let live = true
     setLogState({ status: 'loading' })
-    void fetchJson<AuditEntry[]>(`/api/audit?limit=${PAGE_LIMIT}`).then((res) => {
+    const to = Date.now()
+    const from = to - Number(hari) * DAY_MS
+    void fetchJson<AuditEntry[]>(`/api/audit?limit=${PAGE_LIMIT}&from=${from}&to=${to}`).then((res) => {
       if (!live) return
       if (res.ok) {
         setLogState({
           status: 'ready',
           items: res.data,
-          at: Date.now(),
+          at: to,
           hasMore: res.data.length >= PAGE_LIMIT,
           loadingMore: false,
         })
@@ -1048,16 +1222,19 @@ export default function Access({ user }: { user?: string }) {
     return () => {
       live = false
     }
-  }, [logTick])
+  }, [logTick, hari])
 
   const retryUsers = useCallback(() => setUsersTick((n) => n + 1), [])
   const retryLog = useCallback(() => setLogTick((n) => n + 1), [])
+  const refreshAll = useCallback(() => { retryUsers(); retryLog() }, [retryUsers, retryLog])
 
   const loadMoreLog = async () => {
     if (logState.status !== 'ready' || logState.loadingMore || !logState.hasMore || !logState.items.length) return
     const oldestSeq = logState.items[logState.items.length - 1].seq
+    const to = logState.at
+    const from = to - Number(hari) * DAY_MS
     setLogState((s) => (s.status === 'ready' ? { ...s, loadingMore: true } : s))
-    const res = await fetchJson<AuditEntry[]>(`/api/audit?limit=${PAGE_LIMIT}&before=${oldestSeq}`)
+    const res = await fetchJson<AuditEntry[]>(`/api/audit?limit=${PAGE_LIMIT}&from=${from}&to=${to}&before=${oldestSeq}`)
     if (!res.ok) {
       toast.error('Gagal memuat log audit lebih lama')
       setLogState((s) => (s.status === 'ready' ? { ...s, loadingMore: false } : s))
@@ -1133,7 +1310,7 @@ export default function Access({ user }: { user?: string }) {
       const actorName = x.user ?? 'sistem'
       if (aktor && actorName !== aktor) return false
       if (!q) return true
-      const label = (ACTION[x.action] ?? x.action).toLowerCase()
+      const label = auditAction(x.action).toLowerCase()
       return (
         actorName.toLowerCase().includes(q) ||
         (names.get(actorName) ?? '').toLowerCase().includes(q) ||
@@ -1315,7 +1492,7 @@ export default function Access({ user }: { user?: string }) {
   )
 
   const usersDetail = shownUser ? (
-    <UserDetail key={shownUser.username} u={shownUser} self={shownUser.username === myUsername} now={usersAt} log={logState} names={names} onDone={retryUsers} />
+    <UserDetail key={shownUser.username} u={shownUser} self={shownUser.username === myUsername} now={usersAt} log={logState} names={names} onDone={refreshAll} onDeleted={() => { refreshAll(); closeDetail() }} />
   ) : user ? (
     <div className="lg:p-6">
       {usersState.status === 'ready' ? (
@@ -1405,7 +1582,7 @@ export default function Access({ user }: { user?: string }) {
           <FilterChip key={g.value} selected={aksi === g.value} label={g.chip} count={g.value === 'semua' ? undefined : groupCount(g.value)} onClick={() => setAksi(g.value)} />
         ))}
         {!CHIP_GROUPS.includes(aksi) && (
-          <FilterChip selected label={ACTION_GROUPS.find((g) => g.value === aksi)?.chip ?? ACTION[aksi] ?? aksi} count={filteredLog.length} onClick={() => setAksi('semua')} />
+          <FilterChip selected label={ACTION_GROUPS.find((g) => g.value === aksi)?.chip ?? auditAction(aksi)} count={filteredLog.length} onClick={() => setAksi('semua')} />
         )}
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -1467,7 +1644,7 @@ export default function Access({ user }: { user?: string }) {
               }
               actions={hasAuditFilter
                 ? <Button size="sm" variant="secondary" label="Reset filter" onClick={resetAuditFilters} />
-                : hari !== '365' ? <Button size="sm" variant="secondary" label="Lihat 1 tahun" onClick={() => setHari('365')} /> : undefined}
+                : hari !== '180' ? <Button size="sm" variant="secondary" label="Lihat 180 hari" onClick={() => setHari('180')} /> : undefined}
             />
           </div>
         ) : (
@@ -1487,7 +1664,7 @@ export default function Access({ user }: { user?: string }) {
                   {d.items.map((x) => {
                     const open = openSeq === x.seq
                     const iso = new Date(x.t).toISOString()
-                    const kind = kindOf(x.action)
+                    const kind = auditKind(x.action)
                     const actorName = x.user ?? 'sistem'
                     return (
                       <li key={x.seq} className={cn('rule-b', open && 'bg-surface-active')}>
@@ -1511,7 +1688,7 @@ export default function Access({ user }: { user?: string }) {
                           <div id={`log-${x.seq}`} className={cn('pb-3', !phone && 'ml-24 pr-6')}>
                             <dl className="grid max-w-180 grid-cols-1 gap-x-4 gap-y-1 rounded-panel border border-line bg-surface px-4 py-3 text-caption sm:grid-cols-4">
                               <dt className="text-fg-muted">Aksi</dt>
-                              <dd className="text-fg sm:col-span-3">{ACTION[x.action] ?? x.action} <span className="text-fg-muted">({x.action})</span></dd>
+                              <dd className="text-fg sm:col-span-3">{auditAction(x.action)} <span className="text-fg-muted">({x.action})</span></dd>
                               <dt className="text-fg-muted">Aktor</dt>
                               <dd className="text-fg tabular-nums sm:col-span-3">{x.user ? `@${x.user}` : 'sistem'}</dd>
                               {x.target && <><dt className="text-fg-muted">Target</dt><dd className="wrap-break-word text-fg sm:col-span-3">{x.target}</dd></>}
@@ -1530,7 +1707,7 @@ export default function Access({ user }: { user?: string }) {
           </div>
         )}
         <div className={cn('flex flex-wrap items-center justify-between gap-3 text-caption text-fg-muted', phone ? 'py-4' : 'px-6 py-3')}>
-          <span className="tabular-nums">{filteredLog.length} kejadian dalam {RANGE_LABEL[hari]}, log aktivitas disimpan 1 tahun</span>
+          <span className="tabular-nums">{filteredLog.length} kejadian dalam {RANGE_LABEL[hari]}, log aktivitas disimpan 180 hari</span>
           {canLoadMore && <Button size="sm" variant="secondary" label="Muat log lebih lama" isLoading={logState.status === 'ready' && logState.loadingMore} onClick={() => void loadMoreLog()} />}
         </div>
       </>
@@ -1559,11 +1736,12 @@ export default function Access({ user }: { user?: string }) {
 
           {!bothDenied && (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="max-w-full overflow-x-auto rounded-pill bg-surface-subtle p-1 no-scrollbar phone:w-full">
+              <div data-chiprow className="max-w-full overflow-x-auto overscroll-x-contain rounded-pill bg-surface-subtle p-1 no-scrollbar phone:w-full">
                 <TabList value={tab} onChange={(v) => setTab(v as AccessTab)} role="tablist" className="w-max min-w-full">
                   <Tab value="pengguna" label="Pengguna" endContent={ready && !phone ? <span className="tabular-nums text-fg-muted">{users.length}</span> : undefined} />
                   <Tab value="peran" label="Peran" endContent={phone ? undefined : <span className="tabular-nums text-fg-muted">{ROLES.length}</span>} />
                   <Tab value="log" label="Log aktivitas" />
+                  <Tab value="pengaturan" label="Pengaturan" />
                 </TabList>
               </div>
               {tab === 'log' && !phone && exportButton}
@@ -1578,7 +1756,7 @@ export default function Access({ user }: { user?: string }) {
           isOpen={adding}
           onOpenChange={setAdding}
         >
-          <AddUser onDone={() => setAdding(false)} onCancel={() => setAdding(false)} refresh={retryUsers} />
+          <AddUser onDone={() => setAdding(false)} onCancel={() => setAdding(false)} refresh={refreshAll} />
         </Modal>
 
         {bothDenied ? (
@@ -1615,7 +1793,7 @@ export default function Access({ user }: { user?: string }) {
             {tab !== 'pengguna' && (
               <div
                 role="region"
-                aria-label={tab === 'peran' ? 'Peran dan izin' : 'Log aktivitas'}
+                aria-label={tab === 'peran' ? 'Peran dan izin' : tab === 'log' ? 'Log aktivitas' : 'Pengaturan situs'}
                 tabIndex={0}
                 className="min-h-0 flex-1 pt-4 nm-toast-pad lg:overflow-y-auto lg:pt-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive"
               >
@@ -1627,6 +1805,8 @@ export default function Access({ user }: { user?: string }) {
                       {logBody}
                     </section>
                   )}
+
+                  {tab === 'pengaturan' && <SiteSettingsPanel />}
                 </div>
               </div>
             )}

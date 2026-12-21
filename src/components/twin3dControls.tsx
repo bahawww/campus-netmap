@@ -3,7 +3,7 @@ import { useMapStore } from '../store'
 import { SlidersHorizontal, X } from '../icons'
 import { TelemetryControls } from './TelemetryControls'
 import { refocus } from './refocus'
-import { BOOKMARK_MAX, VIEW_MODES, type CamBookmark, type TwinViewState, type ViewMode } from './twin3d'
+import { BOOKMARK_MAX, VIEW_MODES, type CamBookmark, type TraceSel, type TwinViewState, type ViewMode } from './twin3d'
 import { DEFAULT_SECTION, type SectionAxis, type SectionState } from './twin3dSection'
 import { TwinViewBar } from './TwinViewBar'
 import { EXPLODE_MAX } from '../links'
@@ -26,7 +26,7 @@ const AXES: { key: SectionAxis; label: string; title: string }[] = [
 
 // Kontrol Digital Twin 3D: mode tampilan lantai, slider terurai, bidang potong X/Y/Z, penggaris 3D, bookmark kamera, putar 360.
 // Di desktop melayang di samping tombol 2D/3D; di mobile (<= 700px) terlipat menjadi pil ringkas dan membuka bottom sheet agar kanvas 3D lega.
-export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, onSave, onGo, onRemove, onCapture, orbiting, onOrbit, section = DEFAULT_SECTION, onSection, onResetSection, rulerActive, onRuler, tourActive = false, incidentCount = 0, onTour, mobileOffsetTop = false, defaultOpen, className, style }: {
+export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, onSave, onGo, onRemove, onCapture, orbiting, onOrbit, section = DEFAULT_SECTION, onSection, onResetSection, rulerActive, onRuler, tourActive = false, traceSel = null, incidentCount = 0, onTour, mobileOffsetTop = false, defaultOpen, className, style }: {
   mode: ViewMode; onMode: (m: ViewMode) => void
   explode: number; onExplode: (k: number) => void
   bookmarks: CamBookmark[]; onSave: () => void; onGo: (b: CamBookmark) => void; onRemove: (id: string) => void
@@ -34,7 +34,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
   orbiting: boolean; onOrbit: () => void
   section?: SectionState; onSection?: (s: SectionState) => void; onResetSection?: () => void
   rulerActive?: boolean; onRuler?: () => void
-  tourActive?: boolean; incidentCount?: number; onTour?: () => void
+  tourActive?: boolean; traceSel?: TraceSel | null; incidentCount?: number; onTour?: () => void
   mobileOffsetTop?: boolean
   defaultOpen?: boolean
   className?: string
@@ -67,16 +67,30 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return
-      if (section.active || rulerActive || useMapStore.getState().selectedId) return
+      if (section.active || rulerActive || tourActive || traceSel || useMapStore.getState().selectedId) return
       e.preventDefault()
       closeRef.current()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, section.active, rulerActive])
+  }, [open, section.active, rulerActive, tourActive, traceSel])
 
   const upd = (patch: Partial<SectionState>) => onSection?.({ ...section, ...patch })
   const updAxis = (ax: SectionAxis, patch: Partial<SectionState['x']>) => onSection?.({ ...section, [ax]: { ...section[ax], ...patch } })
+  const toggleBox = () => {
+    if (section.box) { upd({ box: false }); return }
+    const clampAxis = (r: SectionState['x']) => {
+      const max = Math.max(0.02, r.max)
+      return { ...r, max, min: Math.min(r.min, max - 0.02) }
+    }
+    onSection?.({
+      ...section,
+      box: true,
+      x: clampAxis(section.x),
+      y: clampAxis(section.y),
+      z: clampAxis(section.z),
+    })
+  }
   const hasActive = orbiting || section.active || !!rulerActive || tourActive || mode !== 'terurai'
   const handleGo = (b: CamBookmark) => {
     onGo(b)
@@ -96,7 +110,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
         className={cn(
           'text-caption font-emphasis rounded-pill border border-line bg-surface text-fg hover:bg-surface-subtle',
           'inline-flex h-8 coarse:min-h-11 cursor-pointer items-center gap-2 px-3 transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-interactive',
-          mobile ? cn('absolute z-6', mobileOffsetTop ? 'top-45 left-39' : 'top-3 left-3') : 'absolute z-2',
+          mobile ? cn('absolute z-6', mobileOffsetTop ? 'top-45 left-39' : 'top-16 phone:top-16 right-4') : 'absolute z-2',
           !mobile && className,
         )}
         style={mobile ? undefined : style}
@@ -139,7 +153,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
       <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
-          className={btn()}
+          className={btn(orbiting)}
           onClick={() => {
             onOrbit()
             if (mobile && !orbiting) setOpen(false)
@@ -191,7 +205,7 @@ export function Twin3dControls({ mode, onMode, explode, onExplode, bookmarks, on
       {section.active && onSection && (
         <div className="flex flex-col gap-1 border-t border-line pt-2" role="group" aria-label="Bidang potong 3D">
           <div className="flex items-center justify-between gap-1">
-            <button type="button" className={btn(section.box)} onClick={() => upd({ box: !section.box })} aria-pressed={section.box} title="Mode kotak potong (rentang min–maks)">Kotak</button>
+            <button type="button" className={btn(section.box)} onClick={toggleBox} aria-pressed={section.box} title="Mode kotak potong (rentang min–maks)">Kotak</button>
             <button type="button" className={btn()} onClick={onResetSection ?? (() => upd({ active: false }))} title="Matikan bidang potong (Esc)">Reset</button>
           </div>
           {AXES.map(({ key, label, title }) => {

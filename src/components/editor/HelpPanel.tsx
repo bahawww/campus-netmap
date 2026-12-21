@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ChevronRight, Search } from '../../icons'
 import { editorActions, type ActionGroup } from '../../editorActions'
 import { Button, EmptyState, SegmentedControl, SegmentedControlItem, Selector, TextInput, type SelectorOption } from '../../ui'
+import { EmptyFigure } from '../EmptyFigure'
 import { cn } from '../../ui/cn'
 
 type KeyItem = { keys: string[]; label: string; note?: string }
@@ -46,7 +47,7 @@ const FEATURES: FeatureItem[] = [
   { cat: 'gambar', title: 'Seret presisi', summary: 'Satu seretan = satu langkah undo; Esc saat menyeret = batal. Ketik jarak (3, 3x-2, 3a45) lalu lepas/Enter. Seret titik tengah sisi ruangan untuk mendorong dinding.' },
   { cat: 'gambar', title: 'Tahan alat & papan klip', summary: 'Q menahan alat gambar tetap aktif setelah tiap bentuk. Ctrl+X potong, Ctrl+Shift+V tempel di koordinat sama beserta kabel antar perangkat.' },
   { cat: 'gambar', title: 'Snap ala CAD', summary: 'Menempel ke sudut, tengah sisi, perangkat, garis sejajar, ukuran sama, dan grid. Dimensi tampil langsung dan bisa diketik pasti.' },
-  { cat: 'gambar', title: 'Stamp & larik', summary: 'Tab Alat > Stamp untuk memakai atau menyimpan templat, lalu G menaruhnya di kursor. Panel pilihan > "Ulangi (larik)" membuat N salinan berjarak tetap (atau AP tiap X m di koridor).' },
+  { cat: 'gambar', title: 'Stamp & larik', summary: 'Properti lantai > Isi lantai > Stamp untuk memakai atau menyimpan templat, lalu G menaruhnya di kursor. Panel pilihan > "Ulangi (larik)" membuat N salinan berjarak tetap (atau AP tiap X m di koridor).' },
   {
     cat: 'gambar',
     title: 'Tangga',
@@ -65,7 +66,7 @@ const FEATURES: FeatureItem[] = [
   // Lantai
   { cat: 'lantai', title: 'Alur lantai', summary: 'PageUp/PageDown ganti lantai; Alt+PageUp/PageDown memindahkan pilihan ke lantai atas/bawah. "Salin ke lantai…" menyalin ke beberapa lantai; "Bayangan lantai bawah" memberi patokan.' },
   { cat: 'lantai', title: 'Urutan & tinggi lantai', summary: 'Urutan lantai bisa ditukar naik/turun atau disisipkan di bawah (termasuk basement). Tinggi lantai (bawaan 3,5 m) dipakai untuk panjang kabel vertikal dan anak tangga.' },
-  { cat: 'lantai', title: 'Layer', summary: 'Tab Alat > Layer untuk menyembunyikan atau mengunci kategori (ruangan, koridor, tangga, void, pintu, perangkat, kabel, label, denah latar). Tersimpan lokal di browser.' },
+  { cat: 'lantai', title: 'Layer', summary: 'Lapisan untuk menyembunyikan atau mengunci kategori (ruangan, koridor, tangga, void, pintu, perangkat, kabel, label, denah latar). Tersimpan lokal di browser.' },
   { cat: 'lantai', title: 'Warna & kunci', summary: 'Warna gedung, lantai, dan ruangan bisa diubah atau direset ke bawaan. Kunci ruangan agar tidak tergeser tanpa sengaja.' },
   { cat: 'lantai', title: 'Edit 3D', summary: 'Seret perangkat di 3D dengan snap seperti 2D; lepas di pelat lantai lain untuk pindah lantai, Esc untuk batal. Klik pelat = pilih ruangan; klik kanan = menu aksi.' },
   {
@@ -106,8 +107,8 @@ const FEATURES: FeatureItem[] = [
   // Data
   { cat: 'data', title: 'Ubah massal & validasi', summary: 'Pilih ≥2 perangkat > "Ubah semua perangkat terpilih". Ruangan punya "Panjang sisi" untuk ketik ukuran tiap sisi, dan F2 untuk ganti nama cepat.' },
   { cat: 'data', title: 'Penomoran otomatis', summary: 'Pilih minimal 2 ruangan atau perangkat untuk penomoran massal dengan pola {n}, {nn}, {l}, {gedung}, pratinjau perubahan, cek bentrok, dan satu undo.' },
-  { cat: 'data', title: 'Periksa denah', summary: 'Tab Periksa mendaftar masalah di semua gedung (IP ganda, MAC salah, port penuh, perangkat di luar ruangan, ruangan tumpang tindih, tangga tak lengkap). Klik untuk membuka atau Perbaiki otomatis.' },
-  { cat: 'data', title: 'Cari', summary: 'Tab Cari menelusuri ruangan (nama, kode, fungsi) dan perangkat (nama, IP, MAC, model) di semua gedung. Klik hasil untuk langsung pindah ke lokasinya.' },
+  { cat: 'data', title: 'Periksa denah', summary: 'Periksa denah (melalui chip masalah di bilah atas, menu Otomatis > Periksa denah, atau bagian bawah Lapisan di ponsel) mendaftar masalah di semua gedung (IP ganda, MAC salah, port penuh, perangkat di luar ruangan, ruangan tumpang tindih, tangga tak lengkap). Klik untuk membuka atau Perbaiki otomatis.' },
+  { cat: 'data', title: 'Cari', summary: 'Kolom cari di Lapisan (/) menelusuri ruangan (nama, kode, fungsi) dan perangkat (nama, IP, MAC, model) di semua gedung. Klik hasil untuk langsung pindah ke lokasinya.' },
   { cat: 'data', title: 'Laporan', summary: 'Ekspor PDF denah per lantai beserta tabel, serta Excel inventaris perangkat dan kabel melalui panel kiri > Laporan.' },
   { cat: 'data', title: 'Ekspor & impor data', summary: 'Ekspor atau impor data format JSON dan CSV tersedia di bagian "Data" pada panel editor.' },
   { cat: 'data', title: 'Riwayat & versi', summary: 'Mencatat log perubahan, membuat snapshot otomatis tiap ±5 menit, menyimpan versi bernama, dan memulihkan data ke versi sebelumnya.' },
@@ -304,6 +305,7 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
           ) : (
             <EmptyState
               isCompact
+              icon={<EmptyFigure name="Query" label="Query: pencarian tanpa hasil" surface="var(--color-surface)" />}
               title="Tidak ditemukan"
               description={`Tidak ada bantuan atau pintasan yang cocok dengan "${query.trim()}".`}
               actions={<Button label="Hapus pencarian" variant="secondary" size="sm" onClick={() => setQuery('')} />}

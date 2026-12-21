@@ -8,7 +8,7 @@ import { cn } from '../ui/cn'
 import { FOCUS } from '../ui/control'
 import { alarmAction, isOpen, useAlarms } from '../alarms'
 import { ArrowLeft, ArrowRight, Bell, Check, CheckCircle2, MapPin, TriangleAlert, Wrench } from '../icons'
-import { markRead, needsAction, notifTitle, snooze, startNotifications, useNotifications, type Notif } from '../notifications'
+import { markRead, needsAction, notifTitle, snooze, useNotifications, type Notif } from '../notifications'
 import { onLinkClick } from '../router'
 import { affectedText, bellFocus, canAck, channelSummary, focusBell, isToday, openMap, shortTime, useNotifPage, useNow } from './notifUtil'
 import { useEditRail } from './editRail'
@@ -149,6 +149,7 @@ const LINK_H = 'h-8 coarse:h-11'
 function Panel({ phone, onNavigate, onClose }: { phone: boolean; onNavigate: () => void; onClose: () => void }) {
   const items = useNotifications((st) => st.items)
   const channels = useNotifications((st) => st.channels)
+  const quietNow = (channels as (typeof channels & { quietNow?: boolean }) | null)?.quietNow === true
   const active = useAlarms((st) => st.active)
   const now = useNow()
   const [tab, setTab] = useState<TabKey>('semua')
@@ -209,13 +210,15 @@ function Panel({ phone, onNavigate, onClose }: { phone: boolean; onNavigate: () 
           </a>
           {channels && (
             <button type="button" aria-expanded={help} aria-controls={helpId} onClick={() => setHelp((v) => !v)} className={cn(LINK, LINK_H, 'text-caption text-fg-subtle tabular-nums')}>
-              {channelSummary(channels)}
+              {quietNow ? (channels.quiet ? `${channelSummary(channels)} (aktif)` : 'Jam tenang aktif') : channelSummary(channels)}
             </button>
           )}
         </div>
         {channels && help && (
           <p id={helpId} className="m-0 pb-2 text-caption wrap-anywhere text-fg-muted">
-            Notifikasi hanya tampil di aplikasi. Jam tenang diatur admin server lewat NETMAP_QUIET_HOURS (mis. 22-06).
+            {quietNow
+              ? 'Notifikasi hanya tampil di aplikasi. Jam tenang sedang aktif, popup alarm kritis disembunyikan sementara. Atur lewat NETMAP_QUIET_HOURS (mis. 22-06).'
+              : 'Notifikasi hanya tampil di aplikasi. Jam tenang tidak sedang aktif; diatur admin server lewat NETMAP_QUIET_HOURS (mis. 22-06).'}
           </p>
         )}
       </div>
@@ -248,7 +251,6 @@ export function NotificationBell() {
   const items = useNotifications((st) => st.items)
   const unread = items.filter((n) => !n.read).length
   const bell = useRef<HTMLSpanElement>(null)
-  useEffect(() => startNotifications(), [])
   // Desktop: selama panel notifikasi terbuka toast alarm kritis disembunyikan (QA c3cc21c: toast menutupi kaki panel
   // "Lihat semua alarm"); panel memuat alarm yang sama dengan Akui. Ponsel memakai PhonePage.
   useEffect(() => { if (phone || !open) return; useNotifPage.setState({ open: true }); return () => useNotifPage.setState({ open: false }) }, [open, phone])

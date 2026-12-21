@@ -1,6 +1,7 @@
 import type { FeatureCollection, LineString, Point, Polygon } from 'geojson'
 
-export type DeviceType = 'router' | 'switch' | 'ap' | 'server'
+export type DeviceType = 'router' | 'switch' | 'ap' | 'server' | 'ups' | 'patch'
+export type DeviceVendor = 'generic' | 'mikrotik' | 'cisco' | 'librenms'
 export type WifiBand = '2.4' | '5' | '6'
 export type WallMaterial = 'drywall' | 'brick' | 'concrete' | 'glass'
 export type FacadeMode = 'auto' | 'glass' | 'none'
@@ -35,6 +36,7 @@ export interface Building {
   columns?: ColumnMode // kolom struktur 3D: 'auto' (sudut utama + bentang panjang, >= 2 lantai) | 'corners' | 'none'
   id: string
   name: string
+  site?: string
   center: [number, number]
   outline: [number, number][] // denah gedung = selubung semua lantai (ring terbuka); bentuk lantai (Floor.outline) dan ruangan harus di dalamnya
   holes?: [number, number][][] // halaman dalam (gedung donat): ring terbuka, bukan bagian gedung; ruangan/perangkat tidak boleh di sini
@@ -67,6 +69,11 @@ export interface DeviceProps {
   uPos?: number // posisi dasar rak dalam U (1..52)
   uHeight?: number // tinggi perangkat dalam U (1..10, bawaan 1)
   rackFace?: 'front' | 'rear' // sisi pemasangan rak (bawaan 'front')
+  vendor?: DeviceVendor
+  poweredBy?: string
+  mgmtVlan?: number
+  capacityVa?: number
+  runtimeMin?: number
 }
 
 export interface RoomProps {
@@ -107,6 +114,26 @@ export interface Link {
   portA?: string
   portB?: string
   label?: string
+  speedMbps?: number
+  mode?: 'access' | 'trunk'
+  vlans?: number[]
+}
+
+export interface VlanDef {
+  id: string
+  vid: number
+  name: string
+  cidr?: string
+  gateway?: string
+  color?: string
+  building?: string
+}
+
+export interface SiteConfig {
+  name: string
+  shortName: string
+  slaTarget?: number
+  externalLinks?: { web?: string; ssh?: string; configBackup?: string }
 }
 
 // Pintu: garis pendek di sisi ruangan induk (room = id ruangan); ikut bergerak bersama ruangannya

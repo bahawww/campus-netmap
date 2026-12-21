@@ -8,3 +8,13 @@ export function noteOfflineEdit(keys: string[]) {
 }
 
 export const resetOffline = () => useOffline.setState({ count: 0, keys: [] })
+
+const warnUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+let unloadBound = false
+useOffline.subscribe((s) => {
+  if (typeof window === 'undefined') return
+  const want = s.count > 0
+  if (want && !unloadBound) window.addEventListener('beforeunload', warnUnload)
+  if (!want && unloadBound) window.removeEventListener('beforeunload', warnUnload)
+  unloadBound = want
+})

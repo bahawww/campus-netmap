@@ -1,8 +1,11 @@
 import { Suspense, useEffect, type ReactNode } from 'react'
 import { startAlarms } from '../alarms'
+import { setSiteLabels } from '../labels'
 import { startLive } from '../live'
 import { useDataStore } from '../dataStore'
 import { startMetrics } from '../metrics/client'
+import { startNotifications } from '../notifications'
+import { registerOfflinePwa } from '../offlinePwa'
 import Shell, { ShellFrame } from '../shell/Shell'
 import { LayerProvider } from '../ui'
 import { PanelSkeleton } from '../components/Skeletons'
@@ -16,7 +19,13 @@ import { RouterBridge } from './RouterBridge'
 // mulai sekali; chrome (sidebar, topbar, palette, navbar bawah) tidak remount saat pindah halaman, halaman hanya mengganti isi.
 export default function AppRoot({ children }: { children: ReactNode }) {
   const phone = usePhone()
-  useEffect(() => { void useDataStore.getState().load(); startLive(); startMetrics(); startAlarms() }, [])
+  useEffect(() => {
+    registerOfflinePwa()
+    setSiteLabels(useDataStore.getState().data?.site)
+    const unsubSite = useDataStore.subscribe((s) => setSiteLabels(s.data?.site))
+    void useDataStore.getState().load(); startLive(); startMetrics(); startAlarms(); startNotifications()
+    return unsubSite
+  }, [])
   useEffect(() => {
     // Satu chunk per jeda idle agar tidak berebut dengan render halaman pertama
     const queue = PAGES.map((p) => p.preload)

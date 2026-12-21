@@ -6,11 +6,13 @@ import { open, type Pt } from '../geo'
 import { EXPLODE_DEFAULT, elevation, explodeFactor, floorH } from '../links'
 import type { MapPalette } from '../mapPalette'
 import { cableParts } from './cables3d'
-import { SLAB_H, WALL_FRAC } from './storeys3d'
+import { SLAB_H, WALL_FRAC, WALL_T } from './storeys3d'
 import { localFrame } from './twin3dGeom'
 import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
+import type { PlaneSpec } from './twin3dSection'
 
 export const DIFF_3D_LAYER_ID = 'diff-3d'
+export const DIFF_ROOM_OFFSET = WALL_T * 0.6
 
 export interface Diff3dInput {
   anchor: Pt
@@ -24,6 +26,7 @@ export interface Diff3dInput {
 export interface Diff3dLayer extends CustomLayerInterface {
   update: (input: Diff3dInput | null) => void
   setExplode: (k: number) => void
+  setSection: (planes: readonly PlaneSpec[]) => void
 }
 
 const VERT = `
@@ -31,10 +34,12 @@ attribute vec3 aExp;
 attribute float aDist;
 uniform float uF;
 varying float vDist;
+varying vec3 vLocalPos;
 void main() {
   vDist = aDist;
   vec3 p = position;
   p.z = aExp.x * uF + aExp.y + aExp.z * uF;
+  vLocalPos = p;
   gl_Position = projectionMatrix * vec4(p, 1.0);
 }`
 
@@ -42,8 +47,15 @@ const FRAG = `
 uniform vec3 uColor;
 uniform float uOpacity;
 uniform float uDash;
+uniform int uPlaneCount;
+uniform vec4 uPlanes[6];
 varying float vDist;
+varying vec3 vLocalPos;
 void main() {
+  for (int i = 0; i < 6; i++) {
+    if (i >= uPlaneCount) break;
+    if (dot(vLocalPos, uPlanes[i].xyz) + uPlanes[i].w < 0.0) discard;
+  }
   if (uDash > 0.0 && fract(vDist / uDash) > 0.55) discard;
   gl_FragColor = vec4(uColor, uOpacity);
 }`
@@ -71,10 +83,53 @@ function pushSeg(
   return d0 + len
 }
 
-function pushRoomWire(buf: SegBuf, ring: Pt[], toLocal: (p: Pt) => Pt, bid: string, level: number) {
+export function offsetRingOutward(pts: readonly Pt[], dist: number): Pt[] {
+  if (!dist || pts.length < 3) return pts.map((p) => [p[0], p[1]])
+  const ring = pts.length > 1 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1] ? pts.slice(0, -1) : pts
+  const n = ring.length
+  if (n < 3) return ring.map((p) => [p[0], p[1]])
+  let area2 = 0
+  for (let i = 0; i < n; i++) {
+    const a = ring[i], b = ring[(i + 1) % n]
+    area2 += a[0] * b[1] - b[0] * a[1]
+  }
+  if (Math.abs(area2) < 1e-9) return ring.map((p) => [p[0], p[1]])
+  const sign = area2 > 0 ? 1 : -1
+  const outNormal = (a: Pt, b: Pt): Pt | null => {
+    const dx = b[0] - a[0], dy = b[1] - a[1]
+    const len = Math.hypot(dx, dy)
+    if (len < 1e-9) return null
+    return [(sign * dy) / len, (-sign * dx) / len]
+  }
+  const out: Pt[] = []
+  for (let i = 0; i < n; i++) {
+    const prev = ring[(i - 1 + n) % n], cur = ring[i], next = ring[(i + 1) % n]
+    const nPrev = outNormal(prev, cur)
+    const nNext = outNormal(cur, next)
+    if (nPrev && nNext) {
+      const mx = nPrev[0] + nNext[0], my = nPrev[1] + nNext[1]
+      const mLen = Math.hypot(mx, my)
+      if (mLen < 1e-6) {
+        out.push([cur[0] + nNext[0] * dist, cur[1] + nNext[1] * dist])
+      } else {
+        const ux = mx / mLen, uy = my / mLen
+        const proj = ux * nNext[0] + uy * nNext[1]
+        const scale = proj > 0.25 ? Math.min(dist / proj, dist * 3) : dist * 3
+        out.push([cur[0] + ux * scale, cur[1] + uy * scale])
+      }
+    } else {
+      const nr = nNext ?? nPrev
+      out.push(nr ? [cur[0] + nr[0] * dist, cur[1] + nr[1] * dist] : [cur[0], cur[1]])
+    }
+  }
+  return out
+}
+
+function pushRoomWire(buf: SegBuf, ring: Pt[], toLocal: (p: Pt) => Pt, bid: string, level: number, outwardOffset = 0) {
   if (level < 0) return
-  const pts = ring.map(toLocal)
-  if (pts.length < 3) return
+  const rawPts = ring.map(toLocal)
+  if (rawPts.length < 3) return
+  const pts = outwardOffset > 0 ? offsetRingOutward(rawPts, outwardOffset) : rawPts
   const z0 = elevation(bid, level)
   const fh = floorH(bid, level) * WALL_FRAC
   const hasWall = fh > SLAB_H
@@ -120,6 +175,8 @@ export function createDiff3dLayer(pal: MapPalette, minZoom: number, id = DIFF_3D
   scene.add(group)
   const origin = new THREE.Matrix4()
   const uF = { value: explodeFactor(EXPLODE_DEFAULT) }
+  const uPlaneCount = { value: 0 }
+  const uPlanes = { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }
 
   const makeMat = (hex: string, dash: number, opacity: number) =>
     new THREE.ShaderMaterial({
@@ -132,6 +189,8 @@ export function createDiff3dLayer(pal: MapPalette, minZoom: number, id = DIFF_3D
         uColor: { value: rawColor(hex) },
         uOpacity: { value: opacity },
         uDash: { value: dash },
+        uPlaneCount,
+        uPlanes,
       },
     })
 
@@ -168,8 +227,8 @@ export function createDiff3dLayer(pal: MapPalette, minZoom: number, id = DIFF_3D
       const p = r.properties
       if (p.building !== buildingId || hidden(p.building, p.level)) continue
       const st = lookup.rooms.get(p.id)
-      if (st === 'added') pushRoomWire(added, open(r.geometry.coordinates[0] as Pt[]), toLocal, p.building, p.level)
-      else if (st === 'modified') pushRoomWire(modified, open(r.geometry.coordinates[0] as Pt[]), toLocal, p.building, p.level)
+      if (st === 'added') pushRoomWire(added, open(r.geometry.coordinates[0] as Pt[]), toLocal, p.building, p.level, DIFF_ROOM_OFFSET)
+      else if (st === 'modified') pushRoomWire(modified, open(r.geometry.coordinates[0] as Pt[]), toLocal, p.building, p.level, DIFF_ROOM_OFFSET)
     }
     for (const r of oldData.rooms.features) {
       const p = r.properties
@@ -265,6 +324,12 @@ export function createDiff3dLayer(pal: MapPalette, minZoom: number, id = DIFF_3D
     },
     setExplode(k) {
       uF.value = explodeFactor(k)
+      map?.triggerRepaint()
+    },
+    setSection(planes) {
+      const n = Math.min(planes.length, 6)
+      uPlaneCount.value = n
+      for (let i = 0; i < n; i++) uPlanes.value[i].set(planes[i].nx, planes[i].ny, planes[i].nz, planes[i].c)
       map?.triggerRepaint()
     },
   }

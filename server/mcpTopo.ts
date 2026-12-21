@@ -35,11 +35,14 @@ function liveStatusOf(d: unknown, live: Map<string, LiveEntry>): { status: 'up' 
   if (p.sim) return { status: p.status === 'down' ? 'down' : 'up', simulated: true }
   const e = live.get(id)
   if (e) return clean({ status: e.status, rttMs: e.rtt !== undefined ? r2(e.rtt) : undefined, since: e.since }) as { status: 'up' | 'down'; rttMs?: number; since?: number }
-  return { status: p.status === 'down' ? 'down' : p.status === 'up' ? 'up' : 'unknown' }
+  return { status: 'unknown' }
 }
 
 function buildTopoGraph(w: Work) {
-  const features = w.values('devices').map((d) => ({ properties: { id: S(props(d).id), type: S(props(d).type) } }))
+  const features = w.values('devices').map((d) => {
+    const p = props(d)
+    return { properties: { id: S(p.id), type: S(p.type), ...(p.poweredBy ? { poweredBy: S(p.poweredBy) } : {}) } }
+  })
   const links = (w.values('links') as Obj[]).map((l) => ({ id: S(l.id), a: S(l.a), b: S(l.b), kind: S(l.kind) }))
   const g = buildGraph({ features }, links, (l) => {
     const raw = w.get('links', l.id) as Obj | undefined
@@ -105,7 +108,7 @@ export function getCampusOverview(doc: Doc, opts: { role?: string; canWrite?: bo
   const buildings = w.values('buildings') as Building[]
   const devices = w.values('devices')
   const links = w.values('links') as Obj[]
-  const devByType: Record<string, number> = { router: 0, switch: 0, ap: 0, server: 0 }
+  const devByType: Record<string, number> = { router: 0, switch: 0, ap: 0, server: 0, ups: 0, patch: 0 }
   let online = 0, down = 0, unknown = 0
   for (const d of devices) {
     const t = S(props(d).type)
@@ -301,7 +304,7 @@ export function analyzeImpact(doc: Doc, opts: { devices?: string[]; links?: stri
   for (const lid of linkRefs) if (!w.get('links', lid)) throw new RefError(`Kabel "${lid}" tidak ditemukan`, [], 'Panggil get_links atau get_topology untuk melihat ID kabel.')
   const { g, features } = buildTopoGraph(w)
   const imp = impactOf(g, { features }, deadIds, linkRefs)
-  const affectedByType: Record<string, number> = { router: 0, switch: 0, ap: 0, server: 0 }
+  const affectedByType: Record<string, number> = { router: 0, switch: 0, ap: 0, server: 0, ups: 0, patch: 0 }
   const byBld = new Map<string, Obj[]>()
   const affectedList = imp.affected.map((id) => {
     const d = w.get('devices', id)!
@@ -332,14 +335,19 @@ export function analyzeImpact(doc: Doc, opts: { devices?: string[]; links?: stri
 export function getLiveStatus(doc: Doc, opts: { building?: string; status?: 'all' | 'down' | 'up'; includeAlarms?: boolean } = {}) {
   const w = new Work(doc), live = readLiveMap(), alarms = readActiveAlarms()
   const scopeB = opts.building ? resolveBuilding(w, opts.building) : null
-  const devs = (scopeB ? w.values('devices').filter((d) => props(d).building === scopeB.id) : w.values('devices'))
+  const allDevs = w.values('devices')
+  const devs = scopeB ? allDevs.filter((d) => props(d).building === scopeB.id) : allDevs
+  const scopedIds = new Set(devs.map((d) => S(props(d).id)))
   const filter = opts.status ?? 'all'
   let up = 0, down = 0, unknown = 0
-  const downIds: string[] = []
+  const campusDownIds: string[] = []
   const items: Obj[] = []
-  for (const d of devs) {
+  for (const d of allDevs) {
+    const id = S(props(d).id)
     const st = liveStatusOf(d, live)
-    if (st.status === 'up') up++; else if (st.status === 'down') { down++; downIds.push(S(props(d).id)) } else unknown++
+    if (st.status === 'down') campusDownIds.push(id)
+    if (!scopedIds.has(id)) continue
+    if (st.status === 'up') up++; else if (st.status === 'down') down++; else unknown++
     if (filter === 'all' || st.status === filter) {
       items.push(clean({
         ...deviceSummary(w, d, live),
@@ -348,28 +356,33 @@ export function getLiveStatus(doc: Doc, opts: { building?: string; status?: 'all
       }))
     }
   }
-  // Korelasi root cause atas perangkat yang sedang DOWN
+  // Korelasi root cause selalu dihitung pada seluruh perangkat DOWN kampus sebelum disaring per gedung
   const { g, features } = buildTopoGraph(w)
-  const rc = downIds.length ? rootCause(g, { features }, downIds) : { roots: [], parent: new Map<string, string>() }
+  const rc = campusDownIds.length ? rootCause(g, { features }, campusDownIds) : { roots: [], parent: new Map<string, string>() }
   const childrenByRoot = new Map<string, Obj[]>()
+  let cascadedDown = 0
   for (const [childId, rootId] of rc.parent) {
+    if (!scopedIds.has(childId)) continue
+    cascadedDown++
     const cd = w.get('devices', childId)
     if (cd) childrenByRoot.set(rootId, [...(childrenByRoot.get(rootId) ?? []), deviceSummary(w, cd, live)])
   }
-  const rootCauseGroups = rc.roots.map((rid) => {
+  const relevantRoots = rc.roots.filter((rid) => scopedIds.has(rid) || childrenByRoot.has(rid))
+  const localRootCount = rc.roots.filter((rid) => scopedIds.has(rid)).length
+  const rootCauseGroups = relevantRoots.map((rid) => {
     const rd = w.get('devices', rid)
     const kids = childrenByRoot.get(rid) ?? []
-    return {
+    return clean({
       root: rd ? deviceSummary(w, rd, live) : { id: rid },
+      externalRoot: scopeB && !scopedIds.has(rid) ? true : undefined,
       cascadedCount: kids.length,
       cascadedDevices: kids.slice(0, 30),
-    }
+    })
   })
-  const scopedIds = new Set(devs.map((d) => S(props(d).id)))
   const scopedAlarms = alarms.filter((a) => !scopeB || scopedIds.has(a.device))
   return clean({
     scope: scopeB ? { id: scopeB.id, name: S(scopeB.name).trim() } : 'campus',
-    summary: { total: devs.length, up, down, unknown, activeAlarms: scopedAlarms.length, rootCauses: rc.roots.length, cascadedDown: rc.parent.size },
+    summary: { total: devs.length, up, down, unknown, activeAlarms: scopedAlarms.length, rootCauses: localRootCount, cascadedDown },
     rootCauseGroups,
     ...(opts.includeAlarms !== false ? {
       alarms: scopedAlarms.slice(0, 50).map((a) => clean({

@@ -12,7 +12,7 @@ export const VIEW_ID_MAX = 80
 export const VIEW_LEVEL_MAX = 200
 export const VIEW_ZOOM_MIN = 1
 export const VIEW_ZOOM_MAX = 22
-export const VIEW_PITCH_MAX = 85
+export const VIEW_PITCH_MAX = 75
 
 export interface TwinViewState {
   bid: string

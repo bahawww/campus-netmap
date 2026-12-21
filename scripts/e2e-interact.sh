@@ -10,7 +10,7 @@
 # Menguji checkout/cabang lain (mis. worktree terpisah):
 #   TARGET_DIR=/path/ke/checkout scripts/e2e-interact.sh
 #
-# Memakai server sekali pakai yang sudah berjalan (WAJIB selain port 5173, 5174, 5175, 5176):
+# Memakai server sekali pakai yang sudah berjalan (WAJIB selain port 5173-5176 dan 3073-3075):
 #   GATE_CRED_FILE=/path/di/luar/repo BASE_URL=http://127.0.0.1:5177 scripts/e2e-interact.sh
 set -euo pipefail
 
@@ -44,8 +44,8 @@ url_port() {
 check_port() {
   local p="$1" label="$2"
   case "$p" in
-    5173|5174|5175|5176)
-      echo "GAGAL: $label memakai port $p (5173=prod, 5174=beta, 5175=alpha, 5176=f0 dilarang disentuh)" >&2
+    5173|5174|5175|5176|3073|3074|3075)
+      echo "GAGAL: $label memakai port $p (3073=prod, 3074=beta, 3075=alpha, 5173-5175=port lama, 5176=f0 dilarang disentuh)" >&2
       exit 1
       ;;
   esac
@@ -140,7 +140,7 @@ else
 
   step "mulai container sekali pakai $CONTAINER_NAME di 127.0.0.1:$E2E_PORT"
   CONTAINER_ID="$(docker run -d --name "$CONTAINER_NAME" --label "netmap.e2e.run=$$" --user "$(id -u):$(id -g)" -e HOME=/tmp \
-    -e NETMAP_DATA=/data -p "127.0.0.1:${E2E_PORT}:5173" -v "$DATA_DIR:/data" \
+    -e NETMAP_DATA=/data -p "127.0.0.1:${E2E_PORT}:3073" -v "$DATA_DIR:/data" \
     "$IMAGE_TAG")" || {
     # Container yang sudah terbentuk tapi gagal start hanya ditandai label run ini, jadi milik run lain aman.
     ids="$(docker ps -aq --filter "label=netmap.e2e.run=$$")"
@@ -153,7 +153,7 @@ else
   BASE_URL="http://127.0.0.1:${E2E_PORT}"
   ready=0
   for _ in $(seq 1 40); do
-    if docker exec "$CONTAINER_NAME" wget -qO- http://127.0.0.1:5173/healthz >/dev/null 2>&1; then
+    if docker exec "$CONTAINER_NAME" wget -qO- http://127.0.0.1:3073/healthz >/dev/null 2>&1; then
       ready=1
       break
     fi

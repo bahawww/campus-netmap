@@ -11,8 +11,8 @@ describe('TopBar bar (S8): tinggi, gap dan padding di grid 4px', () => {
     expect(s).toContain("'pointer-events-auto relative flex h-14 min-w-0 flex-1 items-center gap-2 pl-5'")
     expect(s).toContain("cn(BAR_DESK, title ? 'pr-0' : 'pr-6')")
   })
-  it('mobile: setinggi header (min 52px), gap 4px, padding 4/12px', () => {
-    expect(src('src/components/editor/TopBar.tsx')).toContain("'pointer-events-auto relative flex h-full min-h-13 min-w-0 flex-1 items-center gap-1 pr-3 pl-1'")
+  it('mobile: setinggi header (min 52px), gap 4px, padding 8/12px', () => {
+    expect(src('src/components/editor/TopBar.tsx')).toContain("'pointer-events-auto relative flex h-full min-h-13 min-w-0 flex-1 items-center gap-1 pr-3 pl-2'")
   })
 })
 

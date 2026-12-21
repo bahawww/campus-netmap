@@ -40,6 +40,8 @@ export function Tree({ label, nodes, selected, onActivate, onToggle, onEye, onLo
   }
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
+    const isArrow = e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowRight' || e.key === 'ArrowLeft'
+    if (isArrow) { e.stopPropagation(); e.nativeEvent?.stopPropagation?.() }
     const i = nodes.findIndex((n) => n.key === (e.target as HTMLElement).dataset.key)
     if (i < 0) return
     const n = nodes[i]

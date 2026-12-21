@@ -6,6 +6,7 @@ import { Suspense, lazy, useEffect, useMemo, useState, type CSSProperties, type 
 import { ArrowRight, CheckCircle2, MapPin, TriangleAlert } from '../icons'
 import { buildGraph, impactOf } from '../analysis'
 import { DataState } from '../components/DataState'
+import { Notice } from '../components/Notice'
 import { retryData, useDataStore } from '../dataStore'
 import { floorName } from '../dataUtil'
 import { enterDelay } from '../formwork/styles'
@@ -364,10 +365,19 @@ function HeaderMeta() {
 }
 
 export default function Overview() {
+  const metricsSource = useMetrics((s) => s.summary?.source)
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Ringkasan' }]}>
       <div className="mx-auto flex w-full max-w-360 flex-col gap-6 max-sm:gap-4">
         <PageHeader title="Ringkasan" subtitle={<HeaderMeta />} />
+
+        {metricsSource === 'dummy' && (
+          <Notice
+            status="info"
+            title="Data telemetri contoh (dummy)"
+            description="Metrik link backbone dan anomali pada ringkasan ini menggunakan data simulasi."
+          />
+        )}
 
         {/* Tidak ada banner error halaman; setiap kartu menampilkan error dan Coba lagi-nya sendiri lewat DataState */}
         <IncidentBanner />

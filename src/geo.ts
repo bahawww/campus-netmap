@@ -1,24 +1,52 @@
 import type { Position } from 'geojson'
+import {
+  type Pt,
+  M_PER_DEG_LAT,
+  M_PER_DEG_LNG,
+  mPerDeg,
+  bbox,
+  center,
+  distM,
+  pathM,
+  distToRing,
+  pointInRing,
+  inRing,
+  areaM2,
+  polysOverlap,
+  ringInRing,
+  simpleRing,
+  segsCross,
+} from '../shared/geo'
 
-export type Pt = [number, number]
+export {
+  type Pt,
+  M_PER_DEG_LAT,
+  M_PER_DEG_LNG,
+  mPerDeg,
+  bbox,
+  center,
+  distM,
+  pathM,
+  distToRing,
+  pointInRing,
+  inRing,
+  areaM2,
+  polysOverlap,
+  ringInRing,
+  simpleRing,
+}
 
-const M_PER_DEG_LAT = 110574
-const M_PER_DEG_LNG = 111320
+const DEDUP_EPS = 1e-12
+// Buang simpul berurutan yang identik (data lama GeoJSON kadang menggandakan titik penutup/sudut)
+export const dedupRing = (r: readonly Pt[]): Pt[] => r.filter((p, i) => {
+  const q = r[(i + 1) % r.length]
+  return Math.abs(p[0] - q[0]) > DEDUP_EPS || Math.abs(p[1] - q[1]) > DEDUP_EPS
+})
+export const isSimpleRing = (r: readonly Pt[]): boolean => simpleRing(dedupRing(r))
 
 // Ring GeoJSON ditutup (titik akhir = titik awal); editor bekerja dengan ring terbuka
 export const open = (ring: Position[]) => ring.slice(0, -1) as Pt[]
 export const close = (pts: Pt[]): Position[] => [...pts, pts[0]]
-
-export function bbox(pts: Pt[]) {
-  const xs = pts.map((p) => p[0])
-  const ys = pts.map((p) => p[1])
-  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
-}
-
-export function center(pts: Pt[]): Pt {
-  const b = bbox(pts)
-  return [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2]
-}
 
 // Ukuran dalam meter (pendekatan lokal, cukup untuk skala gedung)
 export function sizeM(pts: Pt[]) {
@@ -28,14 +56,6 @@ export function sizeM(pts: Pt[]) {
 }
 
 export const translate = (pts: Pt[], dx: number, dy: number): Pt[] => pts.map(([x, y]) => [x + dx, y + dy])
-
-// Luas poligon (m², rumus shoelace di koordinat meter lokal)
-export function areaM2(pts: Pt[]) {
-  const m = mPerDeg(pts[0][1])
-  let a = 0
-  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * m.x * q[1] * m.y - q[0] * m.x * p[1] * m.y }
-  return Math.abs(a) / 2
-}
 
 export function scaleAround(pts: Pt[], anchor: Pt, sx: number, sy: number): Pt[] {
   return pts.map(([x, y]) => [anchor[0] + (x - anchor[0]) * sx, anchor[1] + (y - anchor[1]) * sy])
@@ -54,20 +74,10 @@ export type Box = ReturnType<typeof bbox>
 export interface Guide { line: Pt[]; kind: 'align' | 'size'; label?: string } // label: teks jarak di tengah garis, mis. '1,50 m'
 
 export const pointBox = (p: Pt): Box => ({ minX: p[0], maxX: p[0], minY: p[1], maxY: p[1] })
-export const mPerDeg = (lat: number) => ({ x: M_PER_DEG_LNG * Math.cos((lat * Math.PI) / 180), y: M_PER_DEG_LAT })
 // Toleransi snap ~8 piksel layar, dalam derajat (tile MapLibre 512px)
 export const snapTol = (zoom: number) => (8 * 360) / (512 * 2 ** zoom)
 
 export { snapBox } from './guides'
-
-export function pointInRing(p: Pt, ring: Pt[]) {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j]
-    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
-}
 
 // Putar titik p mengelilingi c sebesar deg derajat (dihitung dalam meter supaya tidak melar)
 export function rotatePt(p: Pt, c: Pt, deg: number): Pt {
@@ -77,29 +87,10 @@ export function rotatePt(p: Pt, c: Pt, deg: number): Pt {
 }
 export const flipPt = (p: Pt, c: Pt, axis: 'h' | 'v'): Pt => (axis === 'h' ? [2 * c[0] - p[0], p[1]] : [p[0], 2 * c[1] - p[1]])
 
-export function distToRing(p: Pt, ring: Pt[]) {
-  let min = Infinity
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i], b = ring[(i + 1) % ring.length]
-    const dx = b[0] - a[0], dy = b[1] - a[1]
-    const t = dx || dy ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))) : 0
-    min = Math.min(min, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy))
-  }
-  return min
-}
-// Di dalam ring atau menempel di tepinya (toleransi ~2 cm)
-export const inRing = (p: Pt, ring: Pt[]) => pointInRing(p, ring) || distToRing(p, ring) < 2e-7
-
 export function rectAround(c: Pt, wM: number, hM: number): Pt[] {
   const m = mPerDeg(c[1]), dx = wM / 2 / m.x, dy = hM / 2 / m.y
   return rectRing([c[0] - dx, c[1] - dy], [c[0] + dx, c[1] + dy])
 }
-
-export const distM = (a: Pt, b: Pt) => {
-  const m = mPerDeg((a[1] + b[1]) / 2)
-  return Math.hypot((a[0] - b[0]) * m.x, (a[1] - b[1]) * m.y)
-}
-export const pathM = (pts: Pt[]) => pts.slice(1).reduce((s, p, i) => s + distM(pts[i], p), 0)
 
 // Rute siku bentuk Z: horizontal - vertikal - horizontal lewat tengah
 export function zRoute(a: Pt, b: Pt): Pt[] {
@@ -128,74 +119,7 @@ export function halfwayAlong(pts: Pt[]): Pt {
   return pts[pts.length - 1]
 }
 
-const orient = (a: Pt, b: Pt, c: Pt) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-const cross = (a: Pt, b: Pt, c: Pt, d: Pt) => orient(a, b, c) * orient(a, b, d) < 0 && orient(c, d, a) * orient(c, d, b) < 0
-
-// Dua poligon saling menimpa (sisi berpotongan, atau satu titik sudut di dalam yang lain). Bersentuhan di tepi tidak dihitung.
-export function polysOverlap(a: Pt[], b: Pt[]) {
-  const strictIn = (p: Pt, r: Pt[]) => pointInRing(p, r) && distToRing(p, r) > 2e-7
-  if (a.some((p) => strictIn(p, b)) || b.some((p) => strictIn(p, a))) return true
-  for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) if (cross(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length])) return true
-  const c = center(a)
-  const cb = center(b) // pusat bbox poligon cekung bisa di luar poligonnya sendiri: hanya bukti bila di dalam keduanya
-  if ((pointInRing(c, a) && strictIn(c, b)) || (pointInRing(cb, b) && strictIn(cb, a))) return true
-  // Poligon cekung berimpit (mis. U di atas U): semua sudut di tepi dan pusat bbox di luar. Uji titik sedikit ke dalam dari tengah tiap sisi
-  return inwardPts(a).some((p) => strictIn(p, b)) || inwardPts(b).some((p) => strictIn(p, a))
-}
-const EPS_SEG = 1e-12 // ~0,1 µm: toleransi pembulatan titik menyentuh ruas
-function segProj(p: Pt, a: Pt, b: Pt) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
-  return { t, d: Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy) }
-}
-// Cincin `inner` di dalam `outer` (menempel tepi boleh): sudut dan titik tengah setiap sub-ruas (dipecah di titik sudut `outer` yang disentuh) di dalam, dan tidak ada sisi yang saling silang.
-// Cek sudut dan satu titik tengah saja tidak cukup untuk `outer` cekung yang takiknya disentuh persis oleh satu sisi panjang `inner`.
-export function ringInRing(inner: Pt[], outer: Pt[]): boolean {
-  for (let i = 0; i < inner.length; i++) {
-    const p = inner[i], q = inner[(i + 1) % inner.length]
-    if (!inRing(p, outer)) return false
-    const ts = [0, 1]
-    for (let j = 0; j < outer.length; j++) {
-      const c = outer[j], d = outer[(j + 1) % outer.length]
-      if (cross(p, q, c, d)) return false
-      const s = segProj(c, p, q)
-      if (s.t > 0 && s.t < 1 && s.d <= 2e-7) ts.push(s.t)
-    }
-    ts.sort((a, b) => a - b)
-    for (let k = 0; k + 1 < ts.length; k++) {
-      if (ts[k + 1] - ts[k] <= EPS_SEG) continue
-      const m = (ts[k] + ts[k + 1]) / 2
-      if (!inRing([p[0] + (q[0] - p[0]) * m, p[1] + (q[1] - p[1]) * m], outer)) return false
-    }
-  }
-  return true
-}
-// Ring sederhana: minimal 3 titik, tanpa dua sisi tak-bersebelahan saling silang/sentuh, tanpa lipat balik 180° atau simpul berulang
-export function simpleRing(r: Pt[]): boolean {
-  const n = r.length
-  if (n < 3) return false
-  for (let i = 0; i < n; i++) {
-    const a = r[i], b = r[(i + 1) % n], c = r[(i + 2) % n]
-    if (segProj(c, a, b).d <= EPS_SEG || segProj(a, b, c).d <= EPS_SEG) return false
-    for (let j = i + 2; j < n; j++) {
-      if (i === 0 && j === n - 1) continue
-      const u = r[j], v = r[(j + 1) % n]
-      if (cross(a, b, u, v) || segProj(u, a, b).d <= EPS_SEG || segProj(v, a, b).d <= EPS_SEG || segProj(a, u, v).d <= EPS_SEG || segProj(b, u, v).d <= EPS_SEG) return false
-    }
-  }
-  return true
-}
-// Titik ~5 cm ke dalam dari tengah tiap sisi (arah dalam dari orientasi ring); dinding bersama tetap tidak dianggap tumpang tindih.
-// Titik yang jatuh di luar ring sendiri (bagian lebih tipis dari 5 cm) dibuang: bukan bukti tumpang tindih
-function inwardPts(r: Pt[]): Pt[] {
-  let s = 0
-  for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; s += p[0] * q[1] - q[0] * p[1] }
-  const sign = s > 0 ? 1 : -1, d = 5e-7
-  return r.flatMap((p, i) => {
-    const q = r[(i + 1) % r.length], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy)
-    return len ? [[(p[0] + q[0]) / 2 - (sign * dy * d) / len, (p[1] + q[1]) / 2 + (sign * dx * d) / len] as Pt] : []
-  }).filter((p) => pointInRing(p, r))
-}
+const cross = segsCross
 
 // Ortho ala CAD: arah dari `from` ke p dibulatkan ke kelipatan `step` derajat, panjang tetap
 export function orthoPt(from: Pt, p: Pt, step = 45): Pt {
@@ -598,7 +522,8 @@ export function floorShape(b: HoleyBuilding & { floors: { level: number; outline
   const o = b.floors.find((f) => f.level === level)?.outline
   return o && o.length >= 3 ? { outline: o, holes: b.holes } : { outline: b.outline, holes: b.holes }
 }
-export const fitsBuilding = (pts: Pt[], b: HoleyBuilding) => pts.every((p) => inBuilding(p, b)) && !(b.holes ?? []).some((h) => polysOverlap(pts, h))
+export const fitsBuilding = (pts: Pt[], b: HoleyBuilding) =>
+  ringInRing(pts, b.outline) && !(b.holes ?? []).some((h) => polysOverlap(pts, h))
 
 // Titik yang pasti di dalam gedung (bukan halaman dalam): pusat denah kalau cocok, kalau tidak titik grid 24x24 terdekat dari pusat
 export function pointInBuilding(b: HoleyBuilding): Pt | null {

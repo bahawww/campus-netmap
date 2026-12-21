@@ -2,7 +2,7 @@ import { center, fitsBuilding, floorShape, mPerDeg, open, stairRails, type Pt } 
 import { riseBetween } from './links'
 import { autoName, newStairId, stairIndex, stairName } from './stairs'
 import { STAIR, idealFootprint, stairLayout, type StairPref } from '../server/stairCalc.ts'
-import { newId, poly } from './dataUtil'
+import { newId, poly, syncDeviceRooms } from './dataUtil'
 import type { Data, DataState } from './dataStore'
 import type { Rooms } from './types'
 
@@ -135,26 +135,46 @@ export const stairOps = ({ get, edit }: Ctx) => ({
   },
 
   // Ubah rentang lantai: salinan dibuat untuk lantai baru, salinan di luar rentang dihapus (beserta pintunya). Nama bawaan ikut.
-  setStairRange: (sid: string, lo: number, hi: number) => {
+  // Mengembalikan false bila ditolak (terkunci, rentang kosong, atau jejak tidak muat di bentuk lantai) tanpa mutasi sebagian.
+  setStairRange: (sid: string, lo: number, hi: number): boolean => {
     const d0 = get().data
     const segs = d0 && stairIndex(d0.rooms.features).get(sid)
-    if (!d0 || !segs?.length || segs.some((f) => f.properties.locked)) return // tangga terkunci: salinan tidak boleh dihapus/diganti nama
+    if (!d0 || !segs?.length || segs.some((f) => f.properties.locked)) return false // tangga terkunci: salinan tidak boleh dihapus/diganti nama
     const bid = segs[0].properties.building
     const levels = span(d0, bid, lo, hi)
     const keep = segs.filter((f) => levels.includes(f.properties.level))
     const base = keep[0] ?? segs[0]
-    if (!levels.length) return
-    const name = autoName(base.properties.name) ? stairName(fnameOf(d0, bid), levels) : base.properties.name
+    if (!levels.length) return false
     const bd = d0.buildings.find((b) => b.id === bid) as { outline: Pt[]; holes?: Pt[][]; floors: { level: number; outline?: Pt[] }[] } | undefined
     const ring = open(base.geometry.coordinates[0])
-    if (bd && !levels.every((l) => fitsBuilding(ring, floorShape(bd, l)))) return // salinan baru harus muat di bentuk lantainya
-    const add: Room[] = levels.filter((l) => !keep.some((f) => f.properties.level === l)).map((l, i) => ({ ...base, properties: { ...base.properties, id: newId() + i, level: l } }))
-    const gone = new Set(segs.filter((f) => !keep.includes(f)).map((f) => f.properties.id))
-    edit((d) => ({
-      ...d,
-      rooms: { ...d.rooms, features: [...d.rooms.features.filter((f) => !gone.has(f.properties.id)).map((f) => (f.properties.stair === sid && f.properties.name !== name ? { ...f, properties: { ...f.properties, name } } : f)), ...add.map((f) => ({ ...f, properties: { ...f.properties, name } }))] },
-      doors: { ...d.doors, features: d.doors.features.filter((f) => !gone.has(f.properties.room)) },
-    }))
+    if (bd && !levels.every((l) => fitsBuilding(ring, floorShape(bd, l)))) return false // salinan baru harus muat di bentuk lantainya
+    let ok = false
+    edit((d) => {
+      const curSegs = stairIndex(d.rooms.features).get(sid)
+      if (!curSegs?.length || curSegs.some((f) => f.properties.locked)) return d
+      const curLevels = span(d, bid, lo, hi)
+      if (!curLevels.length) return d
+      const curKeep = curSegs.filter((f) => curLevels.includes(f.properties.level))
+      const curBase = curKeep[0] ?? curSegs[0]
+      const curBd = d.buildings.find((b) => b.id === bid) as { outline: Pt[]; holes?: Pt[][]; floors: { level: number; outline?: Pt[] }[] } | undefined
+      const curRing = open(curBase.geometry.coordinates[0])
+      if (curBd && !curLevels.every((l) => fitsBuilding(curRing, floorShape(curBd, l)))) return d
+      const name = autoName(curBase.properties.name) ? stairName(fnameOf(d, bid), curLevels) : curBase.properties.name
+      const add: Room[] = curLevels.filter((l) => !curKeep.some((f) => f.properties.level === l)).map((l, i) => ({ ...curBase, properties: { ...curBase.properties, id: newId() + i, level: l, name } }))
+      const gone = new Set(curSegs.filter((f) => !curKeep.includes(f)).map((f) => f.properties.id))
+      const renamed = curKeep.some((f) => f.properties.name !== name)
+      ok = true
+      if (!gone.size && !add.length && !renamed) return d
+      const nextRooms = [...d.rooms.features.filter((f) => !gone.has(f.properties.id)).map((f) => (f.properties.stair === sid && f.properties.name !== name ? { ...f, properties: { ...f.properties, name } } : f)), ...add]
+      const affected = new Set([...curLevels, ...curSegs.map((f) => f.properties.level)].map((l) => `${bid}:${l}`))
+      return {
+        ...d,
+        rooms: { ...d.rooms, features: nextRooms },
+        doors: { ...d.doors, features: d.doors.features.filter((f) => !gone.has(f.properties.room)) },
+        devices: syncDeviceRooms(d.devices, nextRooms, affected),
+      }
+    })
+    return ok
   },
 }) satisfies Pick<DataState, 'addStair' | 'setStairRange'>
 

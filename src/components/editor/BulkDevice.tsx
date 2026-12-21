@@ -5,6 +5,7 @@ import type { DeviceProps, DeviceType, WifiBand } from '../../types'
 import { StatusDot, Selector, SegmentedControl, SegmentedControlItem } from '../../ui'
 import { Router } from '../../icons'
 import { DEVICES } from '../editorConsts'
+import { TX_POWER_MAX, TX_POWER_MIN } from '../../serverFit'
 import { type EditorCtx } from './ctx'
 import { Fold, PropRow } from './kit'
 
@@ -19,7 +20,6 @@ const numIn = (lo: number, hi: number, whole = false) => (s: string): Parsed => 
   const n = Number(s)
   return Number.isFinite(n) && n >= lo && n <= hi && (!whole || Number.isInteger(n)) ? { v: n } : { err: `harus ${whole ? 'bilangan bulat ' : ''}${lo}–${hi}` }
 }
-const finite = (s: string): Parsed => (!s.trim() ? { v: undefined } : Number.isFinite(Number(s)) ? { v: Number(s) } : { err: 'harus angka' })
 
 // Nilai bersama semua perangkat sebagai teks; null = berbeda-beda
 function same(ps: DeviceProps[], get: (p: DeviceProps) => unknown): string | null {
@@ -48,6 +48,12 @@ function BulkField({ label, shown, type = 'text', parse, onCommit, onError }: { 
 // Ubah massal ≥2 perangkat terpilih; tiap simpan = satu updateDevices = satu langkah undo
 export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
   const [msg, setMsg] = useState('')
+  const scopeKey = `${ctx.building.id}|${ctx.level}|${ctx.selectedIds.join(',')}`
+  const [seenScope, setSeenScope] = useState(scopeKey)
+  if (scopeKey !== seenScope) {
+    setSeenScope(scopeKey)
+    setMsg('')
+  }
   const devs = ctx.devs.filter((f) => ctx.selectedIds.includes(f.properties.id)).map((f) => f.properties)
   if (devs.length < 2) return null
   const aps = devs.filter((p) => p.type === 'ap')
@@ -76,7 +82,7 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
         <PropRow label="Pita"><Selector label="Pita frekuensi" isLabelHidden size="sm" width="100%" placeholder={MIX} value={band === null ? undefined : band || 'def'} onChange={(v) => put({ band: (v === 'def' ? undefined : v) as WifiBand | undefined }, aps)} options={BANDS} /></PropRow>
         <div className="grid grid-cols-2 gap-x-2">
           <BulkField label="Kanal" type="number" shown={same(aps, (p) => p.channel)} parse={numIn(1, 233, true)} onCommit={(v) => put({ channel: v as number | undefined }, aps)} onError={setMsg} />
-          <BulkField label="Daya pancar (dBm)" type="number" shown={same(aps, (p) => p.txPower)} parse={finite} onCommit={(v) => put({ txPower: v as number | undefined }, aps)} onError={setMsg} />
+          <BulkField label="Daya pancar (dBm)" type="number" shown={same(aps, (p) => p.txPower)} parse={numIn(TX_POWER_MIN, TX_POWER_MAX)} onCommit={(v) => put({ txPower: v as number | undefined }, aps)} onError={setMsg} />
         </div>
       </>}
       {msg && <p className="text-caption font-emphasis text-status-danger" role="alert">{msg}</p>}

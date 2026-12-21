@@ -16,9 +16,9 @@ if (!port || !user || !pass) {
   console.error('e2e/serve.ts: E2E_PORT, E2E_USER, E2E_PASS wajib diisi (biasanya oleh playwright.config.ts)')
   process.exit(1)
 }
-// Port 5173-5177 dipakai prod/beta/alpha/f0/e2e lama: jangan pernah disentuh
-if (/^517[3-7]$/.test(port)) {
-  console.error(`e2e/serve.ts: menolak port ${port} (5173-5177 dipakai server sungguhan)`)
+// Port 5173-5177 dan 3073-3075 dipakai prod/beta/alpha/f0/e2e lama: jangan pernah disentuh
+if (/^(517[3-7]|307[3-5])$/.test(port)) {
+  console.error(`e2e/serve.ts: menolak port ${port} (5173-5177 dan 3073-3075 dipakai server sungguhan)`)
   process.exit(1)
 }
 if (!existsSync(join(root, '.next', 'BUILD_ID'))) {

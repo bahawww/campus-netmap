@@ -173,6 +173,21 @@ export interface SnmpAdapterDeps {
   concurrency?: number
 }
 
+const SNMP_NET_DOWN = /\b(?:timed?\s*out|timeout|ehostunreach|enetunreach|econnrefused|econnreset|enetdown|ehostdown|etimedout|enotfound|eai_again|unreachable|grup system kosong)\b/i
+const SNMP_CONFIG_ERR = /\b(?:NETMAP_SNMP_\w+|auth(?:entication|orization)?|priv(?:acy)?|credential|wrong digest|decryption|unknown user|usmstats\w*|bad community|invalid community|wrong community|community.*(?:salah|invalid|wrong|bad)|unauthorized|noaccess|notwritable|badvalue|generr|unsupported|not supported|invalid.*(?:protocol|parameter|arg|version|user|key|community)|notintimewindow|eacces|einval)\b|ERR_INVALID_/i
+
+/** Klasifikasi kegagalan SNMP: hanya timeout/host unreachable (plus grup system kosong untuk kompatibilitas tes lama) yang berarti 'down'; error auth/config/protocol/parameter jadi 'error'. */
+export function classifySnmpError(e: unknown): 'down' | 'error' {
+  const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code?: unknown }).code ?? '') : ''
+  const name = e instanceof Error ? e.name : ''
+  const msg = errMsg(e)
+  if (/grup system kosong/i.test(msg)) return 'down'
+  const text = `${name} ${code} ${msg}`
+  if (SNMP_CONFIG_ERR.test(text)) return 'error'
+  if (SNMP_NET_DOWN.test(text)) return 'down'
+  return 'error'
+}
+
 // Dipakai bersama oleh adapter generik dan Cisco: `read` menentukan MIB apa saja yang dibaca
 export function snmpAdapter(vendor: VendorId, deps: SnmpAdapterDeps, read: (c: SnmpClient, o: SnmpReadOptions) => Promise<DeviceSnapshot>): VendorAdapter {
   const tracker = deps.tracker ?? new RateTracker()
@@ -186,7 +201,7 @@ export function snmpAdapter(vendor: VendorId, deps: SnmpAdapterDeps, read: (c: S
           c = await deps.open(t)
           return [t.id, { kind: 'ok', snapshot: await read(c, { vendor, mode: deps.mode, target: t, now, tracker }) }]
         } catch (e) {
-          return [t.id, { kind: 'down', error: errMsg(e) }]
+          return [t.id, { kind: classifySnmpError(e), error: errMsg(e) }]
         } finally { c?.close() }
       })
       return new Map(rows)

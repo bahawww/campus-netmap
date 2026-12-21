@@ -1,5 +1,5 @@
 // Alarm kritis: toast melayang 5 detik (menjeda timer saat kursor/fokus di dalam kartu) dan muncul lagi untuk alarm kritis baru.
-// Desktop pojok kanan bawah (360); ponsel di atas, tepat di bawah header 52 (atau di slot Shell agar ikut alur).
+// Desktop pojok kanan bawah (360); ponsel melayang di atas tepat di bawah header 52 tanpa menggeser isi halaman.
 // Tidak merebut fokus; alarm teratas baru diumumkan ke pembaca layar.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
@@ -16,8 +16,6 @@ import { NotifMeta } from './NotificationBell'
 import { canAck, focusBell, openMap, toastTime, useNotifPage, useNow } from './notifUtil'
 import { usePhone } from './phone'
 
-// Slot toast ponsel di dalam banner (di bawah header 52); diisi Shell
-export const useCriticalSlot = create<{ el: HTMLElement | null }>(() => ({ el: null }))
 // Toast desktop melayang di pojok kanan bawah: halaman peta penuh menggeser dok bawahnya ke kiri selama toast tampil
 export const useCriticalFloat = create<{ on: boolean; h: number }>(() => ({ on: false, h: 0 }))
 
@@ -29,17 +27,17 @@ const no = () => false
 
 export function CriticalAlarm() {
   const items = useNotifications((st) => st.items)
+  const quietNow = useNotifications((st) => (st.channels as (typeof st.channels & { quietNow?: boolean }) | null)?.quietNow === true)
   const active = useAlarms((st) => st.active)
   const role = useMe((st) => st.role)
-  const editing = useEditRail((st) => st.on)
+  const editing = useEditRail((st) => st.on || st.phone)
   const notifPage = useNotifPage((st) => st.open)
   const phone = usePhone()
-  const slot = useCriticalSlot((st) => st.el)
-  const inFlow = phone && !!slot
   const now = useNow()
   const [said, setSaid] = useState('')
-  // Toast yang ditutup (X atau habis 5 detik) tetap tertutup untuk alarm itu; alarm kritis teratas yang baru memunculkannya lagi
-  const [dismissed, setDismissed] = useState<number | null>(null)
+  // Toast yang ditutup (X atau habis 5 detik) tetap tertutup untuk alarm-alarm itu; hanya alarm kritis baru yang memunculkannya lagi
+  const [dismissed, setDismissed] = useState<Set<number>>(() => new Set())
+  const dismiss = (id: number) => setDismissed((prev) => (prev.has(id) ? prev : new Set(prev).add(id)))
   const [paused, setPaused] = useState(false)
   const seen = useRef<number | null>(null)
   // Portal hanya di klien: snapshot server false, jadi HTML hidrasi sama dengan server
@@ -48,7 +46,7 @@ export function CriticalAlarm() {
   const list = role ? items.filter((n) => n.critical && needsAction(n, active)) : []
   const top = list[0]
   const ip = useDataStore((s) => (top?.device ? s.data?.devices.features.find((f) => f.properties.id === top.device)?.properties.ip : undefined))
-  const shown = !!top && !editing && !notifPage && mounted && top.id !== dismissed
+  const shown = !!top && !editing && !notifPage && !quietNow && mounted && !dismissed.has(top.id)
   const floating = shown && !phone
   useEffect(() => { useCriticalFloat.setState({ on: floating }); return () => useCriticalFloat.setState({ on: false, h: 0 }) }, [floating])
   // Tinggi toast melayang: Shell memberi ruang gulir di bawah isi halaman dan peta menaikkan kontrol kamera setinggi ini
@@ -67,7 +65,7 @@ export function CriticalAlarm() {
   useEffect(() => {
     if (!shown || !top || paused) return
     const id = top.id
-    const t = setTimeout(() => setDismissed(id), CRITICAL_AUTO_HIDE_MS)
+    const t = setTimeout(() => dismiss(id), CRITICAL_AUTO_HIDE_MS)
     return () => clearTimeout(t)
   }, [shown, top?.id, paused])
 
@@ -102,7 +100,7 @@ export function CriticalAlarm() {
       {status}
       {createPortal(
         <section
-          ref={inFlow ? undefined : setFloatEl}
+          ref={phone ? undefined : setFloatEl}
           data-critical
           aria-label={`Alarm kritis: ${notifTitle(top)}`}
           onMouseEnter={() => setPaused(true)}
@@ -115,10 +113,10 @@ export function CriticalAlarm() {
             }
           }}
           className={cn(
-            'overflow-hidden rounded-card border border-line bg-surface text-fg shadow-popover enter',
-            inFlow ? 'relative mx-3 my-2' : phone ? 'fixed z-toast inset-x-3 top-14' : 'fixed z-toast right-6 bottom-6 w-90',
+            'fixed z-toast overflow-hidden rounded-card border border-line bg-surface text-fg shadow-popover enter',
+            phone ? 'inset-x-3 top-14' : 'right-6 bottom-6 w-90',
           )}
-          style={phone && !inFlow ? { marginTop: 'env(safe-area-inset-top)' } : undefined}
+          style={phone ? { marginTop: 'env(safe-area-inset-top)' } : undefined}
         >
           <div className="flex flex-col gap-3 p-4">
             <div className="flex items-start gap-3">
@@ -139,19 +137,19 @@ export function CriticalAlarm() {
                   </div>
                   {!phone && n > 1 && <div className="mt-1 text-caption wrap-anywhere text-fg-subtle tabular-nums">Juga: {others}</div>}
                 </div>
-                <IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" className="size-4" />} className="-mt-1 -mr-2 shrink-0" onClick={() => setDismissed(top.id)} />
+                <IconButton size="sm" variant="ghost" label="Tutup" icon={<X aria-hidden="true" className="size-4" />} className="-mt-1 -mr-2 shrink-0" onClick={() => dismiss(top.id)} />
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {canAck() && top.alarm_id !== null && (
                 <Button size="sm" variant="primary" label="Akui" icon={<Check aria-hidden="true" className="size-4" />} onClick={() => { alarmAction(top.alarm_id!, 'ack'); markRead([top.id]) }} />
               )}
-              <Button size="sm" variant="secondary" label="Buka di peta" icon={<MapPin aria-hidden="true" className="size-4" />} onClick={() => { markRead([top.id]); setDismissed(top.id); openMap(top) }} />
+              <Button size="sm" variant="secondary" label="Buka di peta" icon={<MapPin aria-hidden="true" className="size-4" />} onClick={() => { markRead([top.id]); dismiss(top.id); openMap(top) }} />
               <Button size="sm" variant="ghost" label={phone ? 'Tunda 1 jam' : 'Tunda'} aria-label="Tunda 1 jam" tooltip={phone ? undefined : 'Tunda 1 jam'} className="ml-auto" onClick={() => snooze(top.id)} />
             </div>
           </div>
         </section>,
-        inFlow ? slot! : document.body,
+        document.body,
       )}
     </>
   )

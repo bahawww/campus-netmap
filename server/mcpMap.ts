@@ -5,132 +5,38 @@ import { KINDS, type Kind } from './kinds.ts'
 import { checkEntity } from './validate.ts'
 import { idealFootprint, stairLayout, stairNote, type StairLayout, type StairPref } from './stairCalc.ts'
 import { assembleStairs } from './stairMerge.ts'
+import {
+  M_PER_DEG_LAT,
+  areaM2,
+  bbox,
+  center as centerOf,
+  closeRing,
+  distM,
+  distToRing,
+  inRing,
+  interiorPoint,
+  mPerDeg,
+  openRing,
+  pointInRing,
+  polysOverlap,
+  ringInRing,
+  simpleRing,
+  type Pt,
+} from '../shared/geo.ts'
 
-// Logika peta untuk MCP (server/mcp.ts): baca peta dengan satuan eksplisit, dan rencanakan suntingan tanpa menyentuh dokumen.
-// Server tidak bisa meng-import src/geo.ts (impor tanpa ekstensi), jadi rumus geometri di sini disalin dari sana dan harus tetap sama:
-// koordinat GeoJSON [bujur, lintang] WGS84, meter lokal = pendekatan equirectangular (110574 m per derajat lintang).
-
-export type Pt = [number, number]
-export type Obj = Record<string, unknown>
-
-// ---- Geometri (sama dengan src/geo.ts)
-const M_PER_DEG_LAT = 110574
-const M_PER_DEG_LNG = 111320
-export const mPerDeg = (lat: number) => ({ x: M_PER_DEG_LNG * Math.cos((lat * Math.PI) / 180), y: M_PER_DEG_LAT })
-export function pointInRing(p: Pt, ring: Pt[]) {
-  let inside = false
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j]
-    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside
-  }
-  return inside
-}
-function distToRing(p: Pt, ring: Pt[]) {
-  let min = Infinity
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i], b = ring[(i + 1) % ring.length]
-    const dx = b[0] - a[0], dy = b[1] - a[1]
-    const t = dx || dy ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))) : 0
-    min = Math.min(min, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy))
-  }
-  return min
-}
-// Di dalam ring atau menempel di tepinya (toleransi ~2 cm), sama dengan inRing di src/geo.ts
-export const inRing = (p: Pt, ring: Pt[]) => pointInRing(p, ring) || distToRing(p, ring) < 2e-7
-// Ring GeoJSON ditutup (titik akhir = titik awal); di sini ring terbuka
-export const openRing = (ring: Pt[]) => (ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1] ? ring.slice(0, -1) : ring)
-const closeRing = (pts: Pt[]): Pt[] => [...pts, pts[0]]
-function bbox(pts: Pt[]) {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
-  for (const [x, y] of pts) { minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y) }
-  return { minX, minY, maxX, maxY }
-}
-function areaM2(pts: Pt[]) {
-  const m = mPerDeg(pts[0][1])
-  let a = 0
-  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; a += p[0] * m.x * q[1] * m.y - q[0] * m.x * p[1] * m.y }
-  return Math.abs(a) / 2
-}
-const distM = (a: Pt, b: Pt) => { const m = mPerDeg((a[1] + b[1]) / 2); return Math.hypot((a[0] - b[0]) * m.x, (a[1] - b[1]) * m.y) }
-// Titik di dalam poligon (bisa cekung): tengah bbox bila di dalam, kalau tidak titik grid yang paling jauh dari tepi
-function interiorPoint(ring: Pt[]): Pt {
-  const b = bbox(ring), c: Pt = [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2]
-  if (pointInRing(c, ring) && distToRing(c, ring) > 1e-6) return c
-  let best: Pt = c, bestD = -1
-  for (let i = 1; i < 20; i++) for (let j = 1; j < 20; j++) {
-    const p: Pt = [b.minX + ((b.maxX - b.minX) * i) / 20, b.minY + ((b.maxY - b.minY) * j) / 20]
-    if (!pointInRing(p, ring)) continue
-    const d = distToRing(p, ring)
-    if (d > bestD) { bestD = d; best = p }
-  }
-  return best
-}
-// polysOverlap, ringInRing, simpleRing: salinan src/geo.ts (aturan sama dengan editor)
-const orient = (a: Pt, b: Pt, c: Pt) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-const segCross = (a: Pt, b: Pt, c: Pt, d: Pt) => orient(a, b, c) * orient(a, b, d) < 0 && orient(c, d, a) * orient(c, d, b) < 0
-const EPS_SEG = 1e-12
-function segProj(p: Pt, a: Pt, b: Pt) {
+const segProj = (p: Pt, a: Pt, b: Pt) => {
   const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy
   const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0
   return { t, d: Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy) }
 }
-const centerOf = (pts: Pt[]): Pt => { const b = bbox(pts); return [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2] }
-function inwardPts(r: Pt[]): Pt[] {
-  let s = 0
-  for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; s += p[0] * q[1] - q[0] * p[1] }
-  const sign = s > 0 ? 1 : -1, d = 5e-7
-  return r.flatMap((p, i) => {
-    const q = r[(i + 1) % r.length], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy)
-    return len ? [[(p[0] + q[0]) / 2 - (sign * dy * d) / len, (p[1] + q[1]) / 2 + (sign * dx * d) / len] as Pt] : []
-  }).filter((p) => pointInRing(p, r))
-}
-/** Dua poligon saling menimpa (menempel di tepi tidak dihitung) */
-export function polysOverlap(a: Pt[], b: Pt[]) {
-  const strictIn = (p: Pt, r: Pt[]) => pointInRing(p, r) && distToRing(p, r) > 2e-7
-  if (a.some((p) => strictIn(p, b)) || b.some((p) => strictIn(p, a))) return true
-  for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) if (segCross(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length])) return true
-  const c = centerOf(a), cb = centerOf(b)
-  if ((pointInRing(c, a) && strictIn(c, b)) || (pointInRing(cb, b) && strictIn(cb, a))) return true
-  return inwardPts(a).some((p) => strictIn(p, b)) || inwardPts(b).some((p) => strictIn(p, a))
-}
-/** Cincin inner seluruhnya di dalam outer (menempel tepi boleh), juga untuk outer cekung */
-export function ringInRing(inner: Pt[], outer: Pt[]): boolean {
-  for (let i = 0; i < inner.length; i++) {
-    const p = inner[i], q = inner[(i + 1) % inner.length]
-    if (!inRing(p, outer)) return false
-    const ts = [0, 1]
-    for (let j = 0; j < outer.length; j++) {
-      const c = outer[j], d = outer[(j + 1) % outer.length]
-      // Silangan karena pembulatan koordinat (ujung sisi ~1 mm di luar tepi, atau sisi yang lewat tepat di titik sudut denah) bukan silangan sungguhan;
-      // titik sudut denah di atas sisi dicatat di ts, jadi potongan sisi di kedua sisinya tetap dicek di bawah
-      if (segCross(p, q, c, d) && segProj(p, c, d).d > 2e-7 && segProj(q, c, d).d > 2e-7 && segProj(c, p, q).d > 2e-7 && segProj(d, p, q).d > 2e-7) return false
-      const s = segProj(c, p, q)
-      if (s.t > 0 && s.t < 1 && s.d <= 2e-7) ts.push(s.t)
-    }
-    ts.sort((a, b) => a - b)
-    for (let k = 0; k + 1 < ts.length; k++) {
-      if (ts[k + 1] - ts[k] <= EPS_SEG) continue
-      const m = (ts[k] + ts[k + 1]) / 2
-      if (!inRing([p[0] + (q[0] - p[0]) * m, p[1] + (q[1] - p[1]) * m], outer)) return false
-    }
-  }
-  return true
-}
-/** Ring sederhana: tanpa sisi bersilang, tanpa titik ganda, tanpa lipat balik */
-export function simpleRing(r: Pt[]): boolean {
-  const n = r.length
-  if (n < 3) return false
-  for (let i = 0; i < n; i++) {
-    const a = r[i], b = r[(i + 1) % n], c = r[(i + 2) % n]
-    if (segProj(c, a, b).d <= EPS_SEG || segProj(a, b, c).d <= EPS_SEG) return false
-    for (let j = i + 2; j < n; j++) {
-      if (i === 0 && j === n - 1) continue
-      const u = r[j], v = r[(j + 1) % n]
-      if (segCross(a, b, u, v) || segProj(u, a, b).d <= EPS_SEG || segProj(v, a, b).d <= EPS_SEG || segProj(a, u, v).d <= EPS_SEG || segProj(b, u, v).d <= EPS_SEG) return false
-    }
-  }
-  return true
-}
+
+// Logika peta untuk MCP (server/mcp.ts): baca peta dengan satuan eksplisit, dan rencanakan suntingan tanpa menyentuh dokumen.
+// Geometri diimpor dari ../shared/geo.ts (sumber tunggal bersama klien dan validator server):
+// koordinat GeoJSON [bujur, lintang] WGS84, meter lokal = pendekatan equirectangular (110574 m per derajat lintang).
+
+export type { Pt }
+export type Obj = Record<string, unknown>
+export { inRing, mPerDeg, openRing, pointInRing, polysOverlap, ringInRing, simpleRing }
 
 const r8 = (n: number) => Math.round(n * 1e8) / 1e8 // ~1 mm
 export const r2 = (n: number) => Math.round(n * 100) / 100
@@ -302,7 +208,7 @@ const at = z.object({
   lngLat: lngLat.optional(),
   localM: localM.optional(),
 }).describe('Posisi perangkat. Isi room, lngLat, atau localM (boleh room + titik). Titik wajib di dalam poligon ruangan.')
-const devType = z.enum(['router', 'switch', 'ap', 'server'])
+const devType = z.enum(['router', 'switch', 'ap', 'server', 'ups', 'patch'])
 const rectM = z.object({
   x: z.number().describe('jarak tepi kiri dari origin localM gedung (m, ke timur)'),
   y: z.number().describe('jarak tepi bawah dari origin localM gedung (m, ke utara)'),
@@ -321,13 +227,32 @@ const devFields = {
   txPower: z.number().optional(),
   band: z.enum(['2.4', '5', '6']).optional(),
   channel: z.number().int().min(1).max(233).optional(),
+  rack: z.string().max(40).optional(),
+  uPos: z.number().int().min(1).max(52).optional(),
+  uHeight: z.number().int().min(1).max(10).optional(),
+  rackFace: z.enum(['front', 'rear']).optional(),
+  vendor: z.string().max(60).optional(),
+  librenms: z.string().max(200).optional(),
+  poweredBy: z.string().max(80).optional(),
+  mgmtVlan: z.number().int().min(1).max(4094).optional(),
+  capacityVa: z.number().min(0).max(1_000_000).optional(),
+  runtimeMin: z.number().min(0).max(10_080).optional(),
+}
+const linkFields = {
+  portA: z.string().max(40).optional(),
+  portB: z.string().max(40).optional(),
+  label: z.string().max(200).optional(),
+  route: z.enum(['straight', 'orth']).optional().describe('lurus (straight) atau siku otomatis (orth)'),
+  speedMbps: z.number().min(1).max(1_000_000).optional(),
+  mode: z.enum(['access', 'trunk', 'routed']).optional(),
+  vlans: z.array(z.number().int().min(1).max(4094)).max(4094).optional(),
 }
 export const OpSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('add_device'), name: z.string().min(1).max(200), type: devType, building: ref, level: levelRef, at, ...devFields }),
   z.object({ op: z.literal('move_device'), device: ref, at, building: ref.optional(), level: levelRef.optional() }),
   z.object({ op: z.literal('update_device'), device: ref, set: z.object({ type: devType.optional(), ...devFields }).strict() }),
   z.object({ op: z.literal('delete_device'), device: ref, withLinks: z.boolean().optional().describe('true = ikut hapus kabelnya. Tanpa ini perangkat berkabel ditolak') }),
-  z.object({ op: z.literal('add_link'), a: ref, b: ref, kind: z.enum(['utp', 'fiber', 'wireless']), portA: z.string().max(40).optional(), portB: z.string().max(40).optional(), label: z.string().max(200).optional(), route: z.enum(['straight', 'orth']).optional().describe('lurus (straight) atau siku otomatis (orth)') }),
+  z.object({ op: z.literal('add_link'), a: ref, b: ref, kind: z.enum(['utp', 'fiber', 'wireless']), ...linkFields }),
   z.object({
     op: z.literal('update_link'),
     link: ref.optional().describe('ID kabel'),
@@ -335,12 +260,9 @@ export const OpSchema = z.discriminatedUnion('op', [
     b: ref.optional().describe('perangkat ujung B (bila tanpa ID kabel)'),
     set: z.object({
       kind: z.enum(['utp', 'fiber', 'wireless']).optional(),
-      portA: z.string().max(40).optional(),
-      portB: z.string().max(40).optional(),
-      label: z.string().max(200).optional(),
-      route: z.enum(['straight', 'orth']).optional(),
+      ...linkFields,
     }).strict(),
-  }).describe('ubah jenis kabel, port, label, atau rute (straight/orth) pada kabel yang ada'),
+  }).describe('ubah jenis kabel, port, label, kecepatan, VLAN, atau rute (straight/orth) pada kabel yang ada'),
   z.object({ op: z.literal('delete_link'), link: ref.optional().describe('ID kabel'), a: ref.optional(), b: ref.optional() }),
   z.object({
     op: z.literal('add_room'), building: ref, level: levelRef, name: z.string().min(1).max(200),
@@ -423,7 +345,7 @@ export const MAX_OPS = 200
 // ID seperti src/uid.ts: awalan terbaca + waktu + acak (antar-klien tidak bertabrakan)
 let seq = 0
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}${(seq++ % 46656).toString(36).padStart(3, '0')}${randomBytes(6).toString('base64url').toLowerCase().replace(/[^a-z0-9]/g, '0').slice(0, 8)}`
-const PREFIX: Record<string, string> = { router: 'RT', switch: 'SW', ap: 'AP', server: 'SRV' }
+const PREFIX: Record<string, string> = { router: 'RT', switch: 'SW', ap: 'AP', server: 'SRV', ups: 'UPS', patch: 'PP' }
 function deviceId(w: Work, type: string) {
   const pre = PREFIX[type], ids = [...w.maps.devices.keys()]
   let n = 1
@@ -710,7 +632,7 @@ function applyOp(w: Work, op: Op, warn: (s: string) => void) {
       if (a.id === b.id) throw new RefError('Kabel ke perangkat itu sendiri')
       if (w.values('links').some((l) => isObj(l) && ((l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id)))) warn(`Sudah ada kabel antara ${S(a.name)} dan ${S(b.name)}; kabel kedua tetap ditambahkan`)
       const id = uid('l')
-      w.set('links', id, clean({ id, a: a.id, b: b.id, kind: op.kind, route: op.route ?? 'straight', portA: op.portA, portB: op.portB, label: op.label }))
+      w.set('links', id, clean({ id, a: a.id, b: b.id, kind: op.kind, route: op.route ?? 'straight', portA: op.portA, portB: op.portB, label: op.label, speedMbps: op.speedMbps, mode: op.mode, vlans: op.vlans }))
       return
     }
     case 'update_link': {
@@ -1171,7 +1093,7 @@ export function linkInfo(w: Work, l: Obj, from?: string) {
   const m = cableM(w, l)
   const crossFloor = !!a && !!b && (props(a).building !== props(b).building || props(a).level !== props(b).level)
   // lengthM = jalur mendatar di peta; cableM = panjang kabel seperti editor (ditambah naik/turun lantai), dipakai batas UTP 100 m
-  const base = clean({ id: S(l.id), kind: l.kind, portA: l.portA, portB: l.portB, label: l.label, lengthM: m ? r2(m.flat) : null, cableM: m ? r2(m.total) : null, lengthNote: crossFloor ? 'lengthM = jalur mendatar di peta; cableM = ditambah naik/turun lantai (antar gedung: turun ke lantai dasar di kedua ujung)' : undefined, crossFloor })
+  const base = clean({ id: S(l.id), kind: l.kind, portA: l.portA, portB: l.portB, label: l.label, speedMbps: l.speedMbps, mode: l.mode, vlans: l.vlans, lengthM: m ? r2(m.flat) : null, cableM: m ? r2(m.total) : null, lengthNote: crossFloor ? 'lengthM = jalur mendatar di peta; cableM = ditambah naik/turun lantai (antar gedung: turun ke lantai dasar di kedua ujung)' : undefined, crossFloor })
   if (from) {
     const mine = l.a === from ? 'a' : 'b'
     return { ...base, localPort: mine === 'a' ? l.portA : l.portB, peer: end(mine === 'a' ? l.b : l.a), peerPort: mine === 'a' ? l.portB : l.portA }
@@ -1247,6 +1169,58 @@ export function validateMap(doc: Doc, opts: { building?: string } = {}) {
     if (seenName.has(n)) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `nama sama dengan perangkat ${seenName.get(n)} (rujuk dengan ID)`, type: 'duplicate_name' }); else seenName.set(n, id)
   }
   warnings.push(...deviceLinkWarnings(w, new Set(w.maps.devices.keys()), new Set(w.maps.links.keys())))
+  // Pemeriksaan anggaran PoE (selaras dengan src/poe.ts: AP bawaan 15 W, hanya kabel UTP yang memberi daya)
+  const DEFAULT_AP_POE_W = 15
+  const poeDrawOf = (p: Obj) => (p.poeDrawW !== undefined && p.poeDrawW !== null ? Number(p.poeDrawW) : p.type === 'ap' ? DEFAULT_AP_POE_W : 0)
+  for (const d of w.values('devices')) {
+    const p = props(d), id = S(p.id)
+    if (p.poeBudgetW === undefined || p.poeBudgetW === null) continue
+    const budget = Number(p.poeBudgetW)
+    const peerIds = new Set<string>()
+    for (const l of w.values('links') as Obj[]) {
+      if (l.kind !== 'utp') continue
+      if (l.a === id && l.b !== id) peerIds.add(S(l.b))
+      else if (l.b === id && l.a !== id) peerIds.add(S(l.a))
+    }
+    let used = 0
+    for (const pid of peerIds) {
+      const peer = w.get('devices', pid)
+      if (peer) used += poeDrawOf(props(peer))
+    }
+    if (used > budget) warnings.push({ kind: 'devices', id, name: S(p.name), warning: `anggaran PoE terlampaui: ${used} W terpakai dari ${budget} W`, type: 'poe_overflow' })
+  }
+  // Pemeriksaan tumpang-tindih U dan kelebihan tinggi rak (selaras dengan src/rack.ts: bawaan 42U)
+  const DEFAULT_RACK_U = 42
+  const rackBuckets = new Map<string, { rack: string; items: { id: string; name: string; start: number; end: number; height: number; face: 'front' | 'rear' }[] }>()
+  for (const d of w.values('devices')) {
+    const p = props(d), rack = S(p.rack).trim()
+    if (!rack || !Number.isInteger(p.uPos) || Number(p.uPos) < 1) continue
+    const start = Number(p.uPos)
+    const height = Number.isInteger(p.uHeight) && Number(p.uHeight) >= 1 ? Number(p.uHeight) : 1
+    const end = start + height - 1
+    const face = p.rackFace === 'rear' ? 'rear' : 'front'
+    const rk = `${S(p.building)}|${rack.toLowerCase()}`
+    const bucket = rackBuckets.get(rk) ?? { rack, items: [] }
+    bucket.items.push({ id: S(p.id), name: S(p.name), start, end, height, face })
+    rackBuckets.set(rk, bucket)
+  }
+  for (const bkt of rackBuckets.values()) {
+    bkt.items.sort((a, c) => a.start - c.start || a.id.localeCompare(c.id))
+    for (const item of bkt.items) {
+      if (item.end > DEFAULT_RACK_U) warnings.push({ kind: 'devices', id: item.id, name: item.name, warning: `rak "${bkt.rack}": ${item.name} (${item.start}U, tinggi ${item.height}U sampai ${item.end}U) melebihi tinggi rak ${DEFAULT_RACK_U}U`, type: 'rack_overflow' })
+    }
+    for (let i = 0; i < bkt.items.length; i++) for (let j = i + 1; j < bkt.items.length; j++) {
+      const a = bkt.items[i], c = bkt.items[j]
+      if (a.face !== c.face) continue
+      const fromU = Math.max(a.start, c.start), toU = Math.min(a.end, c.end)
+      if (fromU <= toU) {
+        const [first, second] = a.id.localeCompare(c.id) <= 0 ? [a, c] : [c, a]
+        const span = fromU === toU ? `${fromU}U` : `${fromU}U-${toU}U`
+        const side = a.face === 'rear' ? 'belakang' : 'depan'
+        warnings.push({ kind: 'devices', id: first.id, name: first.name, warning: `rak "${bkt.rack}" (${side}): ${first.name} dan ${second.name} tumpang-tindih di ${span}`, type: 'rack_overlap' })
+      }
+    }
+  }
   const shown = only ? warnings.filter((x) => inBuilding(w, x.kind as Kind, S(x.id), w.get(x.kind as Kind, S(x.id)), only)) : warnings
   // ringkasan per jenis dihitung sebelum dipotong, supaya agen tahu apa saja yang ada walau daftar dipotong 200
   const summary: Record<string, number> = {}

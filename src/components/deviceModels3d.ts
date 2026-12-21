@@ -11,6 +11,8 @@ export const DEVICE_SIZE: Record<
   switch: { w: 0.44, d: 0.28, h: 0.045, mount: 'wall' },
   router: { w: 0.3, d: 0.2, h: 0.06, mount: 'floor' },
   server: { w: 0.2, d: 0.45, h: 0.45, mount: 'floor' },
+  ups: { w: 0.24, d: 0.42, h: 0.36, mount: 'floor' },
+  patch: { w: 0.44, d: 0.16, h: 0.044, mount: 'wall' },
 }
 
 type DeviceGeoMap = Record<DeviceType, { body: THREE.BufferGeometry; led: THREE.BufferGeometry }>
@@ -231,9 +233,29 @@ function buildServer(): { body: THREE.BufferGeometry; led: THREE.BufferGeometry 
   return { body: mergeParts(bodyParts), led: mergeParts(ledParts) }
 }
 
-let cached: DeviceGeoMap | null = null
+function buildUps(): { body: THREE.BufferGeometry; led: THREE.BufferGeometry } {
+  const bodyParts = [
+    box(0.24, 0.34, 0.42, 0, 0.18, 0, 0x2d333d),
+    box(0.22, 0.08, 0.012, 0, 0.29, 0.212, 0x1b2028),
+    box(0.2, 0.012, 0.4, 0, 0.006, 0, 0x1b2028),
+  ]
+  const ledParts = [box(0.08, 0.012, 0.004, 0, 0.29, 0.22)]
+  return { body: mergeParts(bodyParts), led: mergeParts(ledParts) }
+}
 
-// Kembalikan geometri ter-cache untuk keempat jenis perangkat
+function buildPatch(): { body: THREE.BufferGeometry; led: THREE.BufferGeometry } {
+  const bodyParts = [
+    box(0.44, 0.044, 0.16, 0, 0.022, 0, 0x3b424d),
+    box(0.4, 0.024, 0.008, 0, 0.022, 0.082, 0x22272f),
+  ]
+  const ledParts = [box(0.016, 0.006, 0.004, 0.19, 0.022, 0.087)]
+  return { body: mergeParts(bodyParts), led: mergeParts(ledParts) }
+}
+
+let cached: DeviceGeoMap | null = null
+let refCount = 0
+
+// Kembalikan geometri ter-cache untuk keenam jenis perangkat
 export function deviceGeometries(): DeviceGeoMap {
   if (!cached) {
     cached = {
@@ -241,7 +263,28 @@ export function deviceGeometries(): DeviceGeoMap {
       switch: buildSwitch(),
       router: buildRouter(),
       server: buildServer(),
+      ups: buildUps(),
+      patch: buildPatch(),
     }
   }
   return cached
+}
+
+// Tandai pemakaian geometri bersama oleh satu layer agar dispose tidak menghancurkan VBO milik layer lain
+export function retainDeviceGeometries(): DeviceGeoMap {
+  refCount++
+  return deviceGeometries()
+}
+
+// Lepas pemakaian; buang VBO dan kosongkan cache hanya saat tak ada lagi layer yang memakainya
+export function releaseDeviceGeometries(): void {
+  if (refCount > 0) refCount--
+  if (refCount === 0 && cached) {
+    const old = cached
+    cached = null
+    for (const key of Object.keys(old) as DeviceType[]) {
+      old[key].body.dispose()
+      old[key].led.dispose()
+    }
+  }
 }

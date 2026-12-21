@@ -53,7 +53,7 @@ Setiap tes jalan di project `desktop` (1440 x 900) dan `mobile` (375 x 812, `isM
 5. Tes editor mengecek dua hal: tampilan editor dan data di server. Data server dibaca lewat API versi (`POST /api/versions` lalu `GET /api/versions/:id/data`). Karena itu daftar versi di database tes berisi banyak versi `e2e-probe`. Ini normal.
 6. Klik di peta memakai koordinat `[lng, lat]`. Helper mengambil instance MapLibre dari pohon React, lalu `map.project()` memberi titik layar yang tepat. Kode produk tidak diubah untuk ini.
 
-Port 5173-5177 dipakai server sungguhan (prod, beta, alpha, dll). `e2e/serve.ts` menolak port itu.
+Port 5173-5177 dan 3073-3075 dipakai server sungguhan (prod, beta, alpha, dll). `e2e/serve.ts` menolak port itu.
 
 ### Menjalankan di laptop
 

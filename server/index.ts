@@ -1,6 +1,6 @@
 // Server mandiri (dev dan produksi): node server/index.ts
 // Menjalankan plugin server (server/plugins.ts) di atas node:http; permintaan yang tidak ditangani plugin diserahkan ke Next.js (dev: HMR, prod: .next).
-// Env: PORT (5173), HOST (0.0.0.0), NETMAP_DATA (./.netmap-data), NETMAP_USER/NETMAP_PASS (admin pertama), lihat docs/architecture.md.
+// Env: PORT (3073), HOST (0.0.0.0), NETMAP_DATA (./.netmap-data), NETMAP_USER/NETMAP_PASS (admin pertama), lihat docs/architecture.md.
 import { existsSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { resolve } from 'node:path'
@@ -12,7 +12,7 @@ import { compress } from './compress.ts'
 
 if (existsSync('.env.local')) process.loadEnvFile('.env.local')
 const root = process.cwd()
-const PORT = Number(process.env.PORT) || 5173, HOST = process.env.HOST || '0.0.0.0'
+const PORT = Number(process.env.PORT) || 3073, HOST = process.env.HOST || '0.0.0.0'
 
 // Middleware ala connect: use(fn) atau use('/awalan', fn); awalan dibuang dari req.url seperti connect
 import type { Handler as Fn, Next } from './host.ts'

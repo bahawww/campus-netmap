@@ -100,12 +100,27 @@ const BM_KEY = 'netmap.twin3d.cams'
 export function loadBookmarks(): CamBookmark[] {
   try {
     const v = JSON.parse(localStorage.getItem(BM_KEY) ?? '[]') as unknown
-    return Array.isArray(v) ? v.filter((x): x is CamBookmark => !!x && typeof x.id === 'string' && Array.isArray(x.center) && Number.isFinite(x.zoom)).slice(0, BOOKMARK_MAX) : []
+    return Array.isArray(v)
+      ? v.filter((x): x is CamBookmark =>
+          !!x
+          && typeof x.id === 'string'
+          && typeof x.name === 'string'
+          && Array.isArray(x.center)
+          && x.center.length === 2
+          && Number.isFinite(x.center[0])
+          && Number.isFinite(x.center[1])
+          && Number.isFinite(x.zoom)
+          && Number.isFinite(x.pitch)
+          && Number.isFinite(x.bearing)).slice(0, BOOKMARK_MAX)
+      : []
   } catch { return [] }
 }
 export function saveBookmarks(list: CamBookmark[]) { try { localStorage.setItem(BM_KEY, JSON.stringify(list.slice(0, BOOKMARK_MAX))) } catch { /* storage tidak tersedia: abaikan */ } }
 // Tambah di depan; melebihi batas → yang terlama dibuang
 export const addBookmark = (list: CamBookmark[], b: CamBookmark) => [b, ...list].slice(0, BOOKMARK_MAX)
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // ── Animasi tanpa React state per frame ─────────────────────────────────────
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
@@ -117,6 +132,7 @@ export function createTween(initial: number, apply: (v: number) => void, ms = 45
     stop,
     to(target: number) {
       stop()
+      if (prefersReducedMotion()) { cur = target; apply(target); return }
       const from = cur, t0 = performance.now()
       const step = (now: number) => {
         const t = Math.min(1, (now - t0) / ms)
@@ -176,6 +192,11 @@ export function buildIncidentStops(
 
 // Putar 360°: satu putaran penuh; berhenti saat pengguna menyentuh peta (pointer/roda/sentuh/tombol)
 export function startOrbit(map: { getBearing(): number; setBearing(b: number): unknown; getCanvasContainer(): HTMLElement }, onStop: () => void, ms = 14000) {
+  if (prefersReducedMotion()) {
+    let dead = false
+    queueMicrotask(() => { if (!dead) { dead = true; onStop() } })
+    return () => { dead = true }
+  }
   const el = map.getCanvasContainer(), b0 = map.getBearing(), t0 = performance.now()
   let raf = 0, dead = false
   const stop = () => {

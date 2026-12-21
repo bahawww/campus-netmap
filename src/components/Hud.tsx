@@ -292,11 +292,24 @@ export function SnapToggles({ compact }: { compact?: boolean }) {
   )
 }
 
+let snapBarEl: HTMLDivElement | null = null
+const snapBarListeners = new Set<() => void>()
+export const getSnapBarEl = () => snapBarEl
+export const subscribeSnapBar = (fn: () => void) => {
+  snapBarListeners.add(fn)
+  return () => { snapBarListeners.delete(fn) }
+}
+const setSnapBarRef = (el: HTMLDivElement | null) => {
+  if (snapBarEl === el) return
+  snapBarEl = el
+  snapBarListeners.forEach((fn) => fn())
+}
+
 // Bilah kanan bawah kanvas (desktop): bantu gambar | zoom | bantuan
 export function SnapBar({ className }: { className?: string }) {
   const ed = useEditor()
   return (
-    <div className={cn('pointer-events-auto flex h-10 items-center gap-1 rounded-pill border border-line bg-surface px-1 shadow-popover', className)}>
+    <div ref={setSnapBarRef} data-snapbar="" className={cn('pointer-events-auto flex h-10 items-center gap-1 rounded-pill border border-line bg-surface px-1 shadow-popover', className)}>
       <SnapToggles />
       <span aria-hidden className="mx-1 h-4 w-px bg-line" />
       <ZoomCtl />

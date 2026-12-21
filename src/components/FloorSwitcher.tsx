@@ -37,17 +37,17 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit, side, 
               : side === 'left'
                 ? 'top-1/2 left-4 max-h-7/10 -translate-y-1/2 rounded-pill'
                 : phone
-                  ? 'top-39 left-4 rounded-pill'
+                  ? 'top-17 left-4 rounded-pill'
                   : 'top-4 right-4 w-10 rounded-panel',
           )}
       style={
         inline
           ? undefined
           : mobileEdit
-            ? { top: 76, translate: 'none', maxHeight: 'max(calc(100% - 76px - 13rem), 5.75rem)' }
+            ? { top: 76, translate: 'none', maxHeight: 'min(calc(100% - 5.75rem), max(calc(100% - 76px - 13rem), 5.75rem))' }
             : right === undefined
               ? phone
-                ? { maxHeight: 'calc(100% - 13.75rem)' }
+                ? { maxHeight: 'min(calc(100% - 5.25rem), max(2.75rem, calc(100% - 7.5rem)))' }
                 : side === 'left'
                   ? undefined
                   : { maxHeight: 'max(calc(100% - 316px), 5.75rem)' }

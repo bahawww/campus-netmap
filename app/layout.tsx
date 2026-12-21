@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 // Tanpa metadata.title: halaman dinamis mengalirkan metadata setelah hidrasi dan menimpa document.title yang diset Shell per halaman.
 // Judul awal diset skrip kepala di bawah.
 export const metadata: Metadata = {
+  manifest: '/manifest.json',
   icons: {
     icon: [
       { url: '/favicon.svg?v=3', type: 'image/svg+xml' },

@@ -1,7 +1,7 @@
 import { TextInput, Selector } from '../../../ui'
 import { useDataStore } from '../../../dataStore'
 import { ArrowUpDown, DoorOpen, Footprints, Maximize2, RotateCw, Router as RouterIcon, Server, Waypoints, Wifi, Merge, type Icon } from '../../../icons'
-import { insideNear, pointInRing, resizeToM, translate, type Pt } from '../../../geo'
+import { areaM2, boxSizeM, center, insideNear, mPerDeg, pointInRing, translate, type Pt } from '../../../geo'
 import { num, pct, unit } from '../../../format'
 import { resolveStoredColor } from '../../../mapPalette'
 import { WALL_MAT_LABEL } from '../../../rf'
@@ -18,6 +18,7 @@ import { RotateFlip } from '../shared'
 import { SideLengths } from '../SideLengths'
 import ArraySection from '../ArraySection'
 import { FloorCopySection } from '../FloorCopySection'
+import { SaveStampForm } from '../StampsSection'
 import { Header } from './Header'
 import { RegRow } from './RegRow'
 import { ActionFoot } from './ActionFoot'
@@ -44,6 +45,34 @@ function growPts(pts: Pt[], p: Pick<RoomPropsT, 'shape' | 'ramp' | 'axis' | 'rev
   return want.lenM > d.lenM + 0.01 || want.widthM > d.widthM + 0.01 ? growStair(pts, p, want, fits, 0) : null
 }
 
+// Ubah ukuran sepanjang sumbu lokal ruangan (mengikuti sudut putar), titik tengah tetap
+function resizeLocalToM(pts: Pt[], w: number, h: number): Pt[] {
+  const cur = boxSizeM(pts)
+  if (cur.w <= 0 || cur.h <= 0 || w <= 0 || h <= 0) return pts
+  const c = center(pts)
+  const m = mPerDeg(c[1])
+  let th = 0
+  if (pts.length === 4) {
+    th = Math.atan2((pts[1][1] - pts[0][1]) * m.y, (pts[1][0] - pts[0][0]) * m.x)
+  } else {
+    let best = -1
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length]
+      const dx = (b[0] - a[0]) * m.x, dy = (b[1] - a[1]) * m.y
+      const l = Math.hypot(dx, dy)
+      if (l > best) { best = l; th = Math.atan2(dy, dx) }
+    }
+  }
+  const cos = Math.cos(th), sin = Math.sin(th)
+  const sx = w / cur.w, sy = h / cur.h
+  return pts.map(([x, y]) => {
+    const mx = (x - c[0]) * m.x, my = (y - c[1]) * m.y
+    const u = (mx * cos + my * sin) * sx
+    const v = (-mx * sin + my * cos) * sy
+    return [c[0] + (u * cos - v * sin) / m.x, c[1] + (u * sin + v * cos) / m.y] as Pt
+  })
+}
+
 export function RoomProps({ ctx }: { ctx: EditorCtx }) {
   const { data, updateRoom, setPts, setStairRange, ed, floors, room, pts, size, c, building } = ctx
   if (!room || !pts || !size || !c) return null
@@ -58,6 +87,12 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
   const nAp = inside.filter((f) => f.properties.type === 'ap').length
   const walled = rp.kind === 'room' || rp.kind === 'corridor'
   const pos = posM(pts, building.outline as Pt[])
+  const localSize = boxSizeM(pts)
+  const moveAxis = (axis: 'x' | 'y', v: number) => {
+    const next = moveToM(pts, building.outline as Pt[], axis, v)
+    const dx = next[0][0] - pts[0][0], dy = next[0][1] - pts[0][1]
+    setPts([[rp.id, next]], (p) => [p[0] + dx, p[1] + dy])
+  }
   const def = rp.kind === 'corridor' ? DEF.corridor : DEF.room
   const KindIcon = KINDS.find((k) => k[0] === rp.kind)?.[1] ?? Footprints
   return (
@@ -69,7 +104,7 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
         onName={rp.locked ? undefined : (v) => updateRoom(rp.id, { name: v })}
         rename
         nameLabel={isStair ? `Nama ${kindLabel.toLowerCase()}` : 'Nama ruangan'}
-        meta={joinMeta(kindLabel, fname(rp.level), `${num(size.w * size.h, 1)} m²`, nAp > 0 && `${nAp} AP`, rp.locked && 'terkunci')}
+        meta={joinMeta(kindLabel, fname(rp.level), `${num(areaM2(pts), 1)} m²`, nAp > 0 && `${nAp} AP`, rp.locked && 'terkunci')}
         onClose={() => ed.select([])}
       />
       <fieldset disabled={!!rp.locked} className="m-0 min-w-0 border-0 p-0" title={rp.locked ? 'Ruangan terkunci: buka kunci dulu (L)' : undefined}>
@@ -103,12 +138,12 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
             </PropSection>
           )
         })()}
-        <PropSection title="Ukuran & posisi" action="seret label untuk ubah">
+        <PropSection title="Ukuran & posisi" action={<span className="coarse:hidden">seret label untuk ubah</span>}>
           <div className="grid grid-cols-2 gap-2">
-            <NumScrub label="L" ariaLabel="Lebar (m)" value={size.w} step={0.5} min={0.5} digits={2} unit="m" onCommit={(v) => setPts([[rp.id, resizeToM(pts, v, size.h)]])} />
-            <NumScrub label="P" ariaLabel="Panjang (m)" value={size.h} step={0.5} min={0.5} digits={2} unit="m" onCommit={(v) => setPts([[rp.id, resizeToM(pts, size.w, v)]])} />
-            <NumScrub label="X" ariaLabel="Posisi X dari sisi barat denah (m)" value={pos.x} step={0.5} digits={2} unit="m" onCommit={(v) => setPts([[rp.id, moveToM(pts, building.outline as Pt[], 'x', v)]])} />
-            <NumScrub label="Y" ariaLabel="Posisi Y dari sisi selatan denah (m)" value={pos.y} step={0.5} digits={2} unit="m" onCommit={(v) => setPts([[rp.id, moveToM(pts, building.outline as Pt[], 'y', v)]])} />
+            <NumScrub label="L" ariaLabel="Lebar (m)" value={localSize.w} step={0.5} min={0.5} digits={2} unit="m" onCommit={(v) => setPts([[rp.id, resizeLocalToM(pts, v, localSize.h)]])} />
+            <NumScrub label="P" ariaLabel="Panjang (m)" value={localSize.h} step={0.5} min={0.5} digits={2} unit="m" onCommit={(v) => setPts([[rp.id, resizeLocalToM(pts, localSize.w, v)]])} />
+            <NumScrub label="X" ariaLabel="Posisi X dari sisi barat denah (m)" value={pos.x} step={0.5} digits={2} unit="m" onCommit={(v) => moveAxis('x', v)} />
+            <NumScrub label="Y" ariaLabel="Posisi Y dari sisi selatan denah (m)" value={pos.y} step={0.5} digits={2} unit="m" onCommit={(v) => moveAxis('y', v)} />
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div><NumScrub label="Sudut" ariaLabel="Putar (derajat)" value={0} step={1} unit="°" onCommit={(v) => { if (v) ed.rotate(v) }} /></div>
@@ -117,8 +152,8 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
         </PropSection>
         {!isStair && <div className={STACK}><SideLengths id={rp.id} pts={pts} locked={rp.locked} /></div>}
         <PropSection title="Koordinat" collapsible open={false}>
-          <PropRow label="Bujur"><NumScrub label="" ariaLabel="Bujur (tengah)" value={c[0]} digits={7} step={0.00001} onCommit={(v) => setPts([[rp.id, translate(pts, v - c[0], 0)]])} /></PropRow>
-          <PropRow label="Lintang"><NumScrub label="" ariaLabel="Lintang (tengah)" value={c[1]} digits={7} step={0.00001} onCommit={(v) => setPts([[rp.id, translate(pts, 0, v - c[1])]])} /></PropRow>
+          <PropRow label="Bujur"><NumScrub label="" ariaLabel="Bujur (tengah)" value={c[0]} digits={7} step={0.00001} onCommit={(v) => { const dx = v - c[0]; setPts([[rp.id, translate(pts, dx, 0)]], (p) => [p[0] + dx, p[1]]) }} /></PropRow>
+          <PropRow label="Lintang"><NumScrub label="" ariaLabel="Lintang (tengah)" value={c[1]} digits={7} step={0.00001} onCommit={(v) => { const dy = v - c[1]; setPts([[rp.id, translate(pts, 0, dy)]], (p) => [p[0], p[1] + dy]) }} /></PropRow>
         </PropSection>
         <PropSection title="Tampilan">
           <PropRow label="Warna"><Swatches label="Warna ruangan" colors={FLOOR_SWATCHES(def)} value={resolveStoredColor(rp.color) ?? def} onChange={(h) => updateRoom(rp.id, { color: swatchValue(h, def) })} /></PropRow>
@@ -152,6 +187,11 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
         <ArraySection ctx={ctx} />
         <FloorCopySection ctx={ctx} />
       </div>
+      {!isStair && (
+        <PropSection title="Simpan sebagai stamp">
+          <SaveStampForm ctx={ctx} />
+        </PropSection>
+      )}
       <PropSection title="Aksi">
         {!isStair && <RegRow id="room-split" />}
         <RegRow id="merge-rooms" label="Gabung dengan ruangan lain" icon={Merge} />

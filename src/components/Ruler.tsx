@@ -16,7 +16,7 @@ const ticks = (a: number, b: number, step: number) => {
 }
 
 // Penggaris mode fokus: skala dalam meter dari pojok kiri-bawah denah gedung, plus garis bidik mengikuti kursor
-export default function Ruler({ mapRef, outline }: { mapRef: RefObject<MapRef | null>; outline: Pt[] }) {
+export default function Ruler({ mapRef, outline, padLeft }: { mapRef: RefObject<MapRef | null>; outline: Pt[]; padLeft?: number }) {
   const [, setTick] = useState(0)
   const dark = useTheme((s) => s.dark)
   const p = usePointer((s) => s.p)
@@ -32,12 +32,15 @@ export default function Ruler({ mapRef, outline }: { mapRef: RefObject<MapRef | 
   }, [mapRef])
   if (!m) return null
 
+  const left = Math.max(0, padLeft ?? (typeof m.getPadding === 'function' ? m.getPadding().left ?? 0 : 0))
   const b = bbox(outline), k = mPerDeg((b.minY + b.maxY) / 2)
   const c = m.getContainer(), W = c.clientWidth, H = c.clientHeight
+  const topW = Math.max(0, W - left)
   const px = (x: number) => m.project([b.minX + x / k.x, b.minY]).x
+  const pxR = (x: number) => px(x) - left
   const py = (y: number) => m.project([b.minX, b.minY + y / k.y]).y
   const step = STEPS.find((s) => Math.abs(px(s) - px(0)) >= 60) ?? 500
-  const tl = m.unproject([0, 0]), br = m.unproject([W, H])
+  const tl = m.unproject([left, 0]), br = m.unproject([W, H])
   const xs = ticks((tl.lng - b.minX) * k.x, (br.lng - b.minX) * k.x, step)
   const ys = ticks((br.lat - b.minY) * k.y, (tl.lat - b.minY) * k.y, step)
   const xm = ticks((tl.lng - b.minX) * k.x, (br.lng - b.minX) * k.x, step / 5)
@@ -53,20 +56,20 @@ export default function Ruler({ mapRef, outline }: { mapRef: RefObject<MapRef | 
 
   return (
     <div className="pointer-events-none absolute inset-0 z-1 overflow-hidden">
-      <svg className="absolute top-0 left-0" width={W} height={R}>
-        <rect width={W} height={R} fill={bg} /><line x1="0" y1={R} x2={W} y2={R} stroke={bd} />
-        {xm.map((v) => <line key={`m${v}`} x1={px(v)} x2={px(v)} y1={R - 4} y2={R} stroke={pal.surface.subtle} />)}
-        {xs.map((v) => <g key={v}><line x1={px(v)} x2={px(v)} y1={R - 10} y2={R} stroke={tk} /><text x={px(v) + 3} y={10} fontSize="10" fill={tx}>{fmt(v)}</text></g>)}
-        {cp && <line x1={cp.x} x2={cp.x} y1="0" y2={R} stroke={sel} strokeWidth="2" />}
+      <svg className="absolute top-0" style={{ left }} width={topW} height={R}>
+        <rect width={topW} height={R} fill={bg} /><line x1="0" y1={R} x2={topW} y2={R} stroke={bd} />
+        {xm.map((v) => <line key={`m${v}`} x1={pxR(v)} x2={pxR(v)} y1={R - 4} y2={R} stroke={pal.surface.subtle} />)}
+        {xs.map((v) => <g key={v}><line x1={pxR(v)} x2={pxR(v)} y1={R - 10} y2={R} stroke={tk} /><text x={pxR(v) + 3} y={10} fontSize="10" fill={tx}>{fmt(v)}</text></g>)}
+        {cp && cp.x >= left && <line x1={cp.x - left} x2={cp.x - left} y1="0" y2={R} stroke={sel} strokeWidth="2" />}
       </svg>
-      <svg className="absolute top-0 left-0" width={R} height={H}>
+      <svg className="absolute top-0" style={{ left }} width={R} height={H}>
         <rect width={R} height={H} fill={bg} /><line x1={R} y1="0" x2={R} y2={H} stroke={bd} />
         {ym.map((v) => <line key={`m${v}`} y1={py(v)} y2={py(v)} x1={R - 4} x2={R} stroke={pal.surface.subtle} />)}
         {ys.map((v) => <g key={v}><line y1={py(v)} y2={py(v)} x1={R - 10} x2={R} stroke={tk} /><text transform={`translate(10 ${py(v) - 3}) rotate(-90)`} fontSize="10" fill={tx}>{fmt(v)}</text></g>)}
         {cp && <line y1={cp.y} y2={cp.y} x1="0" x2={R} stroke={sel} strokeWidth="2" />}
       </svg>
-      <div className="absolute top-0 left-0 h-5.5 w-5.5 border-r border-b border-line bg-surface-subtle text-center leading-5.5 text-fg-muted text-caption">m</div>
-      {cp && <><div className="absolute top-5.5 bottom-0 w-0 border-l border-dashed border-sig-select/60" style={{ left: cp.x }} /><div className="absolute right-0 left-5.5 h-0 border-t border-dashed border-sig-select/60" style={{ top: cp.y }} /></>}
+      <div className="absolute top-0 h-5.5 w-5.5 border-r border-b border-line bg-surface-subtle text-center leading-5.5 text-fg-muted text-caption" style={{ left }}>m</div>
+      {cp && <>{cp.x >= left + R && <div className="absolute top-5.5 bottom-0 w-0 border-l border-dashed border-sig-select/60" style={{ left: cp.x }} />}<div className="absolute right-0 h-0 border-t border-dashed border-sig-select/60" style={{ top: cp.y, left: left + R }} /></>}
     </div>
   )
 }

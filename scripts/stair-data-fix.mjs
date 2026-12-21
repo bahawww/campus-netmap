@@ -13,10 +13,10 @@
 //
 // Pakai (di dalam kontainer):  NETMAP_MCP_TOKEN=nmt_… node scripts/stair-data-fix.mjs --dry-run   (tidak menulis)
 //                              NETMAP_MCP_TOKEN=nmt_… node scripts/stair-data-fix.mjs             (tulis)
-// NETMAP_URL bawaan http://127.0.0.1:5173. Token juga dari NETMAP_TOKEN atau file NETMAP_MCP_TOKEN_FILE. Token tidak dicetak.
+// NETMAP_URL bawaan http://127.0.0.1:3073. Token juga dari NETMAP_TOKEN atau file NETMAP_MCP_TOKEN_FILE. Token tidak dicetak.
 // FLOOR_H (m, bawaan 3,5) dipakai untuk ukuran tangga. Exit 0 = beres, 1 = ada yang gagal, 2 = konfigurasi salah.
 import { readFileSync } from 'node:fs'
-const URL_ = (process.env.NETMAP_URL || 'http://127.0.0.1:5173').replace(/\/+$/, '')
+const URL_ = (process.env.NETMAP_URL || 'http://127.0.0.1:3073').replace(/\/+$/, '')
 const tokenFile = process.env.NETMAP_MCP_TOKEN_FILE
 const TOKEN = (process.env.NETMAP_MCP_TOKEN || process.env.NETMAP_TOKEN || (tokenFile ? readFileSync(tokenFile, 'utf8') : '')).trim()
 const APPLY = !process.argv.includes('--dry-run')

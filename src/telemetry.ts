@@ -29,7 +29,7 @@ export type DeviceTelemetryStatus = 'up' | 'warn' | 'down' | 'none'
 export type FloorHealthLabel = 'empty' | 'unknown' | 'up' | 'warn' | 'down'
 
 // Ambang degradasi (warn) dan batas normalisasi skala gradien
-export const WARN_LATENCY_MS = 10
+export const WARN_LATENCY_MS = 20
 export const WARN_LOSS_PCT = 0.25
 export const LATENCY_MAX_MS = 50
 export const LOSS_MAX_PCT = 5

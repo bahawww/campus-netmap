@@ -1,10 +1,10 @@
 import { create } from 'zustand'
-import type { Building, Doors, Floor, Link, LinkKind, DeviceProps, DeviceType, Devices, Rooms, RoomProps } from './types'
-import { bbox, center, distToRing, doorSeg, fitsBuilding, floorShape, inBuilding, inRing, unionPolys, polysOverlap, mPerDeg, ringInRing, nearestOnRing, open, pointInRing, rectAround, rectRing, type Pt } from './geo'
+import type { Building, Doors, Floor, FloorPlan, Link, LinkKind, DeviceProps, DeviceType, Devices, Rooms, RoomProps, SiteConfig, VlanDef } from './types'
+import { angleDeg, bbox, center, distToRing, doorSeg, fitsBuilding, floorShape, inBuilding, inRing, isSimpleRing, unionPolys, polysOverlap, mPerDeg, ringInRing, nearestOnRing, open, pointInRing, rectAround, rectRing, type Pt } from './geo'
 import { migrateStairs, needsStairMigration, newStairId, syncStairs } from './stairs'
 import { useMapStore } from './store'
 import { setFloorHeights } from './links'
-import { deviceId, freeIp, newId, poly, roomAt } from './dataUtil'
+import { deviceId, freeIp, newId, poly, roomAt, syncDeviceRooms } from './dataUtil'
 import { fixStairs, stairOps, type NewStair } from './dataStairs'
 import { floorOutlineError } from './dataFloor'
 import { splitOps, type SplitCut, type SplitResult } from './dataSplit'
@@ -12,7 +12,7 @@ import { fitServer } from './serverFit'
 import { bulkOps, type DevicePatch, type MoveItem, type MoveResult, type NewLink } from './dataBulk'
 import { cableGrid, routeOnGrid, type CableGrid } from './cableRoute'
 import { authed } from './live'
-import { LOCAL, SEED, logArr, maps, me, provider, undoManager, whenSynced, ydoc } from './collab'
+import { LOCAL, RESTORE_SEQ_KEY, SEED, logArr, maps, me, provider, siteMap, undoManager, vlansMap, whenSynced, ydoc } from './collab'
 import { uid } from './uid'
 import { VIEW_NAME_MAX, normalizeTwinView, type TwinView, type TwinViewState } from './twinView'
 
@@ -23,12 +23,14 @@ export interface Data {
   links: Link[]
   doors: Doors
   views?: TwinView[]
+  vlans?: VlanDef[]
+  site?: SiteConfig
 }
 type Room = Rooms['features'][number]
 type Device = Devices['features'][number]
-export interface NewDevice { type: DeviceType; pt: Pt; name?: string; ip?: string; status?: DeviceProps['status']; room?: string; txPower?: number }
-const PREFIX: Record<DeviceType, string> = { router: 'RT', switch: 'SW', ap: 'AP', server: 'SRV' }
-const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'AP', server: 'Server' }
+export interface NewDevice { type: DeviceType; pt: Pt; name?: string; ip?: string; status?: DeviceProps['status']; room?: string; txPower?: number; mgmtVlan?: number; vendor?: DeviceProps['vendor']; poweredBy?: string; capacityVa?: number; runtimeMin?: number }
+const PREFIX: Record<DeviceType, string> = { router: 'RT', switch: 'SW', ap: 'AP', server: 'SRV', ups: 'UPS', patch: 'PP' }
+const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'AP', server: 'Server', ups: 'UPS', patch: 'Patch panel' }
 export interface NewRoom { pts: Pt[]; kind?: RoomProps['kind']; name?: string; shape?: RoomProps['shape']; ramp?: boolean; axis?: boolean; rev?: boolean; stair?: string }
 
 export interface DataState {
@@ -52,8 +54,9 @@ export interface DataState {
   removeFloor: (bid: string, level: number) => void
   addRooms: (bid: string, level: number, items: NewRoom[]) => string[]
   // Tangga baru: satu jejak di setiap lantai dari `level` sampai `to` (lihat src/stairs.ts). Hasil = id salinan di lantai `level`.
+  batch: <T>(fn: () => T) => T // jalankan semua mutasi di dalam satu transaksi Yjs lokal, satu notifikasi Zustand, satu langkah undo
   addStair: (bid: string, level: number, to: number, item: NewStair) => string | null
-  setStairRange: (stair: string, lo: number, hi: number) => void // ubah lantai yang dilalui: salinan ditambah / dihapus
+  setStairRange: (stair: string, lo: number, hi: number) => boolean // ubah lantai yang dilalui: salinan ditambah / dihapus; false = ditolak tanpa mutasi sebagian
   // Gabung: ruangan (satu lantai, bentuk jadi gabungan, null kalau tidak bersambung), lantai (isi pindah ke lantai terendah yang dipilih), gedung (denah digabung, lantai selevel disatukan)
   mergeRooms: (ids: string[]) => string | null
   splitRooms: (cuts: SplitCut[]) => SplitResult[] // potong ruangan dengan garis a→b, banyak ruangan = satu undo
@@ -84,6 +87,10 @@ export interface DataState {
   updateDoor: (id: string, patch: Partial<Doors['features'][number]['properties']>) => void
   saveView: (name: string, state: TwinViewState) => string
   removeView: (id: string) => void
+  addVlan: (v: Omit<VlanDef, 'id'> & { id?: string }) => string | null
+  updateVlan: (id: string, patch: Partial<Omit<VlanDef, 'id'>>) => void
+  removeVlan: (id: string) => void
+  updateSite: (patch: Partial<SiteConfig>) => void
   importAll: (d: Data) => void
 }
 
@@ -92,10 +99,51 @@ const viewsAt = (views: TwinView[] | undefined, bid: string, to: (l: number) => 
   views?.map((v) => (v.bid === bid && to(v.level) !== v.level ? { ...v, level: to(v.level) } : v))
 
 const url = (f: string) => `/data/${f}`
-// Buang kabel yang salah satu ujungnya sudah tidak ada
+// Buang kabel yang salah satu ujungnya sudah tidak ada atau menunjuk ke dirinya sendiri
 const prune = (d: Data): Data => {
   const ids = new Set(d.devices.features.map((f) => f.properties.id))
-  return { ...d, links: d.links.filter((l) => ids.has(l.a) && ids.has(l.b)) }
+  return { ...d, links: d.links.filter((l) => l.a !== l.b && ids.has(l.a) && ids.has(l.b)) }
+}
+
+const readSiteFromMap = (): SiteConfig | undefined => {
+  if (!siteMap.size) return undefined
+  const out: Record<string, unknown> = {}
+  siteMap.forEach((v, k) => { if (k !== RESTORE_SEQ_KEY) out[k] = v })
+  return Object.keys(out).length ? (out as unknown as SiteConfig) : undefined
+}
+
+const vlanCidrFor = (vlans: VlanDef[] | undefined, bid: string, vid: number | undefined): string | undefined => {
+  if (vid === undefined || !vlans?.length) return undefined
+  const match = vlans.find((v) => (v.vid === vid || String(v.id) === String(vid)) && v.building === bid)
+    ?? vlans.find((v) => (v.vid === vid || String(v.id) === String(vid)) && !v.building)
+  return match?.cidr ?? (match as { subnet?: string } | undefined)?.subnet
+}
+
+const isValidVlan = (v: unknown): v is VlanDef =>
+  !!v && typeof v === 'object' && !Array.isArray(v)
+  && typeof (v as VlanDef).id === 'string' && (v as VlanDef).id.trim().length > 0
+  && Number.isInteger((v as VlanDef).vid) && (v as VlanDef).vid >= 1 && (v as VlanDef).vid <= 4094
+  && typeof (v as VlanDef).name === 'string'
+
+const transformPlan = (plan: FloorPlan, carry: (p: Pt) => Pt): FloorPlan => {
+  const p0 = plan.center as Pt
+  const m = mPerDeg(p0[1])
+  const p1: Pt = [p0[0] + 1 / m.x, p0[1]]
+  const q0 = carry(p0)
+  const q1 = carry(p1)
+  const dDeg = angleDeg(q0, q1) - angleDeg(p0, p1)
+  let rot = plan.rot - dDeg // plan.rot searah jarum jam; angleDeg berlawanan jarum jam
+  while (rot > 180) rot -= 360
+  while (rot < -180) rot += 360
+  const corners = plan.corners
+    ? (plan.corners.map((c) => carry(c as Pt)) as FloorPlan['corners'])
+    : undefined
+  return {
+    ...plan,
+    center: q0,
+    rot: Math.abs(dDeg) > 1e-6 ? rot : plan.rot,
+    ...(corners ? { corners } : {}),
+  }
 }
 
 // Susun Data dari dokumen bersama. Jenis yang tidak berubah di transaksi ini dipakai ulang (referensi sama),
@@ -110,6 +158,8 @@ const build = (changed?: { has: (t: never) => boolean }): Data => {
     links: ch(maps.links) ? [...maps.links.values()] as Link[] : built!.links,
     doors: ch(maps.doors) ? { type: 'FeatureCollection', features: [...maps.doors.values()] as Doors['features'] } : built!.doors,
     views: ch(maps.views) ? [...maps.views.values()] as TwinView[] : (built!.views ?? []),
+    vlans: ch(vlansMap) ? [...vlansMap.values()] as VlanDef[] : (built!.vlans ?? []),
+    site: ch(siteMap) ? readSiteFromMap() : built!.site,
   }
   return built
 }
@@ -127,6 +177,26 @@ function pushDiff<T>(m: (typeof maps)['rooms'], prev: T[], next: T[], key: (x: T
     if (old !== x) { m.set(k, fitServer(kind, x)); changes.push({ op: old === undefined ? 'tambah' : 'ubah', kind, name: name(x) }) }
   }
   before.forEach((x, k) => { if (!seen.has(k)) { m.delete(k); changes.push({ op: 'hapus', kind, name: name(x) }) } })
+}
+function pushDiffSite(prev: SiteConfig | undefined, next: SiteConfig | undefined) {
+  if (prev === next) return
+  const p = (prev ?? {}) as unknown as Record<string, unknown>
+  const n = (next ?? {}) as unknown as Record<string, unknown>
+  let touched = false
+  for (const [k, v] of Object.entries(n)) {
+    if (k === RESTORE_SEQ_KEY) continue
+    if (v === undefined) {
+      if (siteMap.has(k)) { siteMap.delete(k); touched = true }
+    } else if (p[k] !== v && JSON.stringify(siteMap.get(k)) !== JSON.stringify(v)) {
+      siteMap.set(k, v)
+      touched = true
+    }
+  }
+  for (const k of [...siteMap.keys()]) {
+    if (k === RESTORE_SEQ_KEY) continue
+    if (!(k in n) || n[k] === undefined) { siteMap.delete(k); touched = true }
+  }
+  if (touched) changes.push({ op: 'ubah', kind: 'situs', name: String(n.name ?? 'situs') })
 }
 // Ringkas kumpulan perubahan jadi baris log: satu baris per (aksi, jenis); nama kalau cuma satu
 function logChanges() {
@@ -180,31 +250,40 @@ function migrateDoc() {
 }
 
 let started = false
+let isEditorEditing = () => false
 
-// Bentuk ruangan berubah tanpa carry (dorong dinding, panjang sisi, seret titik): pintu di sisi yang bergeser
-// ditempel ulang ke sisi yang sama (indeks sisi tetap), lebar tetap. Pintu yang masih di sisinya tidak ditulis.
+// Bentuk ruangan berubah tanpa carry (dorong dinding, panjang sisi, seret titik, atau sinkron tangga): pintu di sisi yang bergeser
+// ditempel ulang ke sisi yang sama (indeks sisi tetap bila jumlah simpul sama, atau proyeksi ke sisi terdekat bila jumlah simpul berubah).
 function reseatDoors(d: { rooms: Rooms; doors: Doors }, m: Map<string, Pt[]>): Doors {
   const olds = new Map(d.rooms.features.filter((f) => m.has(f.properties.id)).map((f) => [f.properties.id, open(f.geometry.coordinates[0] as Pt[])]))
   let changed = false
   const features = d.doors.features.map((f) => {
     const old = olds.get(f.properties.room), next = m.get(f.properties.room)
-    if (!old || !next || old.length !== next.length) return f
+    if (!old || !next || next.length < 2) return f
     const [p, q] = f.geometry.coordinates as Pt[], c: Pt = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
-    const k = nearestOnRing(c, old).i, a = next[k], b = next[(k + 1) % next.length], e = nearestOnRing(c, [a, b])
+    let e: { pt: Pt; a: Pt; b: Pt; d: number }
+    if (old.length !== next.length) {
+      e = nearestOnRing(c, next)
+    } else {
+      const k = nearestOnRing(c, old).i, a = next[k], b = next[(k + 1) % next.length]
+      const proj = nearestOnRing(c, [a, b])
+      e = { pt: proj.pt, a, b, d: proj.d }
+    }
     if (e.d < 1e-10) return f // masih di sisinya (sisi tetap atau hanya memanjang/memendek searah)
     changed = true
-    return { ...f, geometry: { type: 'LineString' as const, coordinates: doorSeg(e.pt, a, b, f.properties.width) } }
+    return { ...f, geometry: { type: 'LineString' as const, coordinates: doorSeg(e.pt, e.a, e.b, f.properties.width) } }
   })
   return changed ? { ...d.doors, features } : d.doors
 }
 
+// State batch: mutasi di dalam batch() dikumpulkan di memori lalu ditulis sekali ke Yjs agar atomik dan satu langkah undo
+let batchDepth = 0
+let batchDraft: Data | null = null
+
 export const useDataStore = create<DataState>()((set, get) => {
-  const edit = (fn: (d: Data) => Data) => {
-    const d = get().data
-    if (!d) return
-    const f = fn(d)
-    if (f === d) return
-    const n = f.rooms === d.rooms ? f : { ...f, rooms: { ...f.rooms, features: syncStairs(d.rooms.features, f.rooms.features) } }
+  const ctxGet = (): DataState => (batchDepth > 0 && batchDraft ? { ...get(), data: batchDraft } : get())
+  const curData = (): Data | null => (batchDepth > 0 ? batchDraft : get().data)
+  const commitDiff = (d: Data, n: Data) => {
     ydoc.transact(() => {
       pushDiff(maps.buildings, d.buildings, n.buildings, (x) => x.id, 'gedung', (x) => x.name)
       pushDiff(maps.rooms, d.rooms.features, n.rooms.features, (x) => x.properties.id, 'ruangan', (x) => x.properties.name)
@@ -212,14 +291,63 @@ export const useDataStore = create<DataState>()((set, get) => {
       pushDiff(maps.links, d.links, n.links, (x) => x.id, 'kabel', (x) => x.label || x.id)
       pushDiff(maps.doors, d.doors.features, n.doors.features, (x) => x.properties.id, 'pintu', (x) => x.properties.id)
       pushDiff(maps.views, d.views ?? [], n.views ?? [], (x) => x.id, 'tampilan', (x) => x.name)
+      pushDiff(vlansMap, d.vlans ?? [], n.vlans ?? [], (x) => x.id, 'vlan', (x) => x.name)
+      pushDiffSite(d.site, n.site)
       logChanges()
     }, LOCAL)
+  }
+  const applyStairs = (d: Data, f: Data): Data => {
+    if (f.rooms === d.rooms) return f
+    const synced = syncStairs(d.rooms.features, f.rooms.features)
+    if (synced === f.rooms.features) return f
+    const stairMoved = new Map<string, Pt[]>()
+    for (let i = 0; i < synced.length; i++) {
+      if (synced[i] !== f.rooms.features[i] && synced[i].geometry !== f.rooms.features[i].geometry) {
+        stairMoved.set(synced[i].properties.id, open(synced[i].geometry.coordinates[0] as Pt[]))
+      }
+    }
+    const nextDoors = stairMoved.size ? reseatDoors({ rooms: d.rooms, doors: f.doors }, stairMoved) : f.doors
+    return { ...f, rooms: { ...f.rooms, features: synced }, doors: nextDoors }
+  }
+  const edit = (fn: (d: Data) => Data) => {
+    const d = curData()
+    if (!d) return
+    const f = fn(d)
+    if (f === d) return
+    const n = applyStairs(d, f)
+    if (batchDepth > 0) {
+      batchDraft = n
+      return
+    }
+    commitDiff(d, n)
   }
   const bld = (d: Data, id: string, fn: (b: Building) => Building) => d.buildings.map((b) => (b.id === id ? fn(b) : b))
 
   return {
     data: null,
     error: null,
+
+    batch: <T,>(fn: () => T): T => {
+      if (batchDepth > 0) return fn()
+      const start = get().data
+      batchDepth = 1
+      batchDraft = start
+      let result!: T
+      let finalDraft: Data | null = null
+      try {
+        result = fn()
+        finalDraft = batchDraft
+      } finally {
+        batchDepth = 0
+        batchDraft = null
+      }
+      if (start && finalDraft && finalDraft !== start) {
+        undoManager.stopCapturing()
+        commitDiff(start, finalDraft)
+        undoManager.stopCapturing()
+      }
+      return result
+    },
 
     // Sambung ke server, tunggu sinkron pertama. Dokumen kosong (server baru hidup) = disemai dari file di public/data.
     load: async () => {
@@ -248,20 +376,28 @@ export const useDataStore = create<DataState>()((set, get) => {
         return
       }
       migrateDoc()
+      try {
+        const mod = await import('./editorStore')
+        isEditorEditing = () => mod.useEditor.getState().editing
+      } catch {
+        /* abaikan bila editorStore tidak tersedia */
+      }
       // Setiap perubahan (lokal, orang lain, undo) lewat sini: dokumen bersama = sumber kebenaran
       ydoc.on('afterTransaction', (tr) => {
         if (!tr.changed.size) return
         if (tr.origin !== SEED && tr.changed.has(maps.rooms as unknown as Parameters<typeof tr.changed.has>[0])) queueMicrotask(migrateDoc)
-        if (![maps.buildings, maps.rooms, maps.devices, maps.links, maps.doors, maps.views].some((m) => tr.changed.has(m as never))) return // mis. hanya log
+        if (![maps.buildings, maps.rooms, maps.devices, maps.links, maps.doors, maps.views, vlansMap, siteMap].some((m) => tr.changed.has(m as never))) return // mis. hanya log
         const prev = built
         const data = build(tr.changed)
         if (data.buildings !== prev?.buildings) setFloorHeights(data.buildings)
         set({ data })
-        // Gedung/lantai yang sedang dibuka dihapus orang lain: pindah ke yang masih ada
+        // Gedung/lantai yang sedang dibuka dihapus orang lain: saat mengedit pindah ke gedung pertama yang tersisa bila ada
         const ms = useMapStore.getState()
         const cur = data.buildings.find((x) => x.id === ms.buildingId)
-        if (!cur && ms.buildingId) useMapStore.setState({ buildingId: '', level: 0 }) // gedung yang dibuka dihapus orang lain: kembali ke ringkasan
-        else if (cur && !cur.floors.some((f) => f.level === ms.level)) useMapStore.setState({ level: 0 })
+        if (!cur && ms.buildingId) {
+          const nextBid = isEditorEditing() && data.buildings[0] ? data.buildings[0].id : ''
+          useMapStore.setState({ buildingId: nextBid, level: 0 })
+        } else if (cur && !cur.floors.some((f) => f.level === ms.level)) useMapStore.setState({ level: 0 })
       })
       const data = build()
       setFloorHeights(data.buildings)
@@ -271,16 +407,17 @@ export const useDataStore = create<DataState>()((set, get) => {
     },
 
     addBuilding: (name, outline) => {
-      if (get().data?.buildings.some((b) => polysOverlap(b.outline as Pt[], outline))) return null
+      if (!isSimpleRing(outline) || curData()?.buildings.some((b) => polysOverlap(b.outline as Pt[], outline))) return null
       const id = newId()
       edit((d) => ({ ...d, buildings: [...d.buildings, { id, name: name.trim() || `Gedung ${d.buildings.length + 1}`, center: center(outline), outline, zoom: 19, floors: [{ level: 0, name: 'Lantai 1' }] }] }))
       return id
     },
 
     canPlace: (entries) => {
-      const d = get().data
+      const d = curData()
       if (!d) return false
       return entries.every(([id, pts]) => {
+        if (!isSimpleRing(pts)) return false
         const r = d.rooms.features.find((f) => f.properties.id === id)
         if (!r) return true
         if (r.properties.locked) return false
@@ -300,36 +437,51 @@ export const useDataStore = create<DataState>()((set, get) => {
       })
     },
 
-    // Ubah denah gedung. Dengan carry: seluruh isi gedung (semua lantai) ikut. Tanpa carry: isi harus tetap muat.
+    // Ubah denah gedung. Dengan carry: seluruh isi gedung (semua lantai, plan, dan via kabel internal) ikut. Tanpa carry: isi harus tetap muat.
     setOutline: (bid, pts, carry) => {
-      const d = get().data
-      if (!d) return false
+      const d = curData()
+      if (!d || !isSimpleRing(pts)) return false
       if (d.buildings.some((b) => b.id !== bid && polysOverlap(b.outline as Pt[], pts))) return false
       const mine = (f: { properties: { building: string } }) => f.properties.building === bid
       if (!carry) {
-        const holes = (d.buildings.find((b) => b.id === bid)?.holes ?? []) as Pt[][]
-        const fits = d.rooms.features.filter(mine).every((f) => open(f.geometry.coordinates[0]).every((p) => inRing(p, pts)))
+        const target = d.buildings.find((b) => b.id === bid)
+        const holes = (target?.holes ?? []) as Pt[][]
+        const fits = d.rooms.features.filter(mine).every((f) => ringInRing(open(f.geometry.coordinates[0]), pts))
           && d.devices.features.filter(mine).every((f) => inRing(f.geometry.coordinates as Pt, pts))
-          && holes.every((h) => h.every((p) => inRing(p, pts)))
-          && (d.buildings.find((b) => b.id === bid)?.floors ?? []).every((f) => !f.outline || ringInRing(f.outline as Pt[], pts))
+          && holes.every((h) => ringInRing(h, pts))
+          && (target?.floors ?? []).every((f) => !f.outline || ringInRing(f.outline as Pt[], pts))
         if (!fits) return false
       }
-      edit((x) => ({
-        ...x,
-        buildings: bld(x, bid, (b) => ({ ...b, outline: pts, center: center(pts), ...(carry && b.holes ? { holes: b.holes.map((h) => h.map((p) => carry(p as Pt))) } : {}), ...(carry ? { floors: b.floors.map((f) => (f.outline ? { ...f, outline: f.outline.map((p) => carry(p as Pt)) } : f)) } : {}) })),
-        rooms: carry ? { ...x.rooms, features: x.rooms.features.map((f) => (mine(f) ? { ...f, geometry: poly(open(f.geometry.coordinates[0]).map((p) => carry(p))) } : f)) } : x.rooms,
-        devices: carry ? { ...x.devices, features: x.devices.features.map((f) => (mine(f) ? { ...f, geometry: { type: 'Point', coordinates: carry(f.geometry.coordinates as Pt) } } : f)) } : x.devices,
-        doors: carry ? { ...x.doors, features: x.doors.features.map((f) => (mine(f) ? { ...f, geometry: { type: 'LineString', coordinates: (f.geometry.coordinates as Pt[]).map((p) => carry(p)) } } : f)) } : x.doors,
-      }))
+      edit((x) => {
+        const devBids = carry ? new Map(x.devices.features.map((f) => [f.properties.id, f.properties.building])) : null
+        return {
+          ...x,
+          buildings: bld(x, bid, (b) => ({
+            ...b,
+            outline: pts,
+            center: center(pts),
+            ...(carry && b.holes ? { holes: b.holes.map((h) => h.map((p) => carry(p as Pt))) } : {}),
+            ...(carry ? { floors: b.floors.map((f) => ({
+              ...f,
+              ...(f.outline ? { outline: f.outline.map((p) => carry(p as Pt)) } : {}),
+              ...(f.plan ? { plan: transformPlan(f.plan, carry) } : {}),
+            })) } : {}),
+          })),
+          rooms: carry ? { ...x.rooms, features: x.rooms.features.map((f) => (mine(f) ? { ...f, geometry: poly(open(f.geometry.coordinates[0]).map((p) => carry(p))) } : f)) } : x.rooms,
+          devices: carry ? { ...x.devices, features: x.devices.features.map((f) => (mine(f) ? { ...f, geometry: { type: 'Point', coordinates: carry(f.geometry.coordinates as Pt) } } : f)) } : x.devices,
+          doors: carry ? { ...x.doors, features: x.doors.features.map((f) => (mine(f) ? { ...f, geometry: { type: 'LineString', coordinates: (f.geometry.coordinates as Pt[]).map((p) => carry(p)) } } : f)) } : x.doors,
+          links: carry && devBids ? x.links.map((l) => (l.via?.length && devBids.get(l.a) === bid && devBids.get(l.b) === bid ? { ...l, via: l.via.map((p) => carry(p as Pt)) } : l)) : x.links,
+        }
+      })
       return true
     },
 
     addHole: (bid, ring) => {
-      const d = get().data
+      const d = curData()
       const b = d?.buildings.find((x) => x.id === bid)
-      if (!d || !b || ring.length < 3) return false
+      if (!d || !b || !isSimpleRing(ring)) return false
       const holes = (b.holes ?? []) as Pt[][]
-      const inside = ring.every((p) => inRing(p, b.outline as Pt[]))
+      const inside = ringInRing(ring, b.outline as Pt[])
       const clear = !holes.some((h) => polysOverlap(h, ring))
         && !d.rooms.features.some((f) => f.properties.building === bid && polysOverlap(open(f.geometry.coordinates[0]), ring))
         && !d.devices.features.some((f) => f.properties.building === bid && pointInRing(f.geometry.coordinates as Pt, ring))
@@ -355,7 +507,7 @@ export const useDataStore = create<DataState>()((set, get) => {
     // copyLevel: salin ruangan dari lantai itu ke lantai baru (perangkat tidak ikut). Salinan yang tidak muat di bentuk lantai baru dibuang.
     // Tangga yang disalin menyambung ke tangga asalnya kalau lantai baru bersebelahan dengan salinan tangga itu; tangga yang melintasi lantai sisipan ikut mendapat salinan (fixStairs).
     addFloor: (bid, name, copyLevel, at, shapeFrom) => {
-      const floors = get().data?.buildings.find((b) => b.id === bid)?.floors ?? []
+      const floors = curData()?.buildings.find((b) => b.id === bid)?.floors ?? []
       const top = floors.length ? Math.max(...floors.map((f) => f.level)) + 1 : 0
       const level = at === undefined || at >= top ? top : Math.max(0, at)
       const src = copyLevel === undefined ? undefined : copyLevel >= level ? copyLevel + 1 : copyLevel // lantai sumber ikut naik kalau di atas sisipan
@@ -393,7 +545,7 @@ export const useDataStore = create<DataState>()((set, get) => {
     },
 
     swapFloors: (bid, a, b) => {
-      const fl = get().data?.buildings.find((x) => x.id === bid)?.floors
+      const fl = curData()?.buildings.find((x) => x.id === bid)?.floors
       if (a === b || !fl?.some((f) => f.level === a) || !fl.some((f) => f.level === b)) return false
       const sw = (l: number) => (l === a ? b : l === b ? a : l)
       const mv = <T extends { properties: { building: string; level: number } }>(f: T): T => (f.properties.building === bid && (f.properties.level === a || f.properties.level === b) ? { ...f, properties: { ...f.properties, level: sw(f.properties.level) } } : f)
@@ -419,7 +571,7 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     // Hapus lantai beserta ruangan dan perangkatnya; lantai di atasnya turun satu level. Lantai terakhir / lantai yang tidak ada: tidak terjadi apa-apa.
     removeFloor: (bid, level) => {
-      const fl = get().data?.buildings.find((x) => x.id === bid)?.floors
+      const fl = curData()?.buildings.find((x) => x.id === bid)?.floors
       if (!fl || fl.length < 2 || !fl.some((f) => f.level === level)) return
       edit((d) => {
         const mine = (f: { properties: { building: string; level: number } }) => f.properties.building === bid
@@ -440,10 +592,11 @@ export const useDataStore = create<DataState>()((set, get) => {
     },
 
     addRooms: (bid, level, items) => {
-      const n = get().data?.rooms.features.filter((f) => f.properties.building === bid && f.properties.level === level).length ?? 0
-      const b0 = get().data?.buildings.find((b) => b.id === bid), bd = b0 && floorShape(b0, level)
+      const d0 = curData()
+      const n = d0?.rooms.features.filter((f) => f.properties.building === bid && f.properties.level === level).length ?? 0
+      const b0 = d0?.buildings.find((b) => b.id === bid), bd = b0 && floorShape(b0, level)
       if (b0 && !b0.floors.some((f) => f.level === level)) return [] // lantai harus ada di gedung
-      const fitting = bd ? items.filter((it) => fitsBuilding(it.pts, bd)) : items
+      const fitting = bd ? items.filter((it) => isSimpleRing(it.pts) && fitsBuilding(it.pts, bd)) : items.filter((it) => isSimpleRing(it.pts))
       if (!fitting.length) return []
       const added: Room[] = fitting.map((it, i) => ({
         type: 'Feature',
@@ -454,12 +607,12 @@ export const useDataStore = create<DataState>()((set, get) => {
       return added.map((f) => f.properties.id)
     },
 
-    ...stairOps({ get, edit }),
-    ...splitOps({ get, edit }),
-    ...bulkOps({ get, edit }),
+    ...stairOps({ get: ctxGet, edit }),
+    ...splitOps({ get: ctxGet, edit }),
+    ...bulkOps({ get: ctxGet, edit }),
 
     mergeRooms: (ids) => {
-      const d0 = get().data
+      const d0 = curData()
       if (!d0) return null
       const sel = d0.rooms.features.filter((f) => ids.includes(f.properties.id))
       if (sel.length < 2 || sel.some((f) => f.properties.locked || f.properties.kind === 'stair')) return null
@@ -488,7 +641,7 @@ export const useDataStore = create<DataState>()((set, get) => {
     },
 
     mergeFloors: (bid, levels) => {
-      const d0 = get().data
+      const d0 = curData()
       const b0 = d0?.buildings.find((x) => x.id === bid)
       const ls = [...new Set(levels)].filter((l) => b0?.floors.some((f) => f.level === l)).sort((a, c) => a - c)
       if (!d0 || !b0 || ls.length < 2) return null
@@ -499,19 +652,25 @@ export const useDataStore = create<DataState>()((set, get) => {
       // Bentuk lantai hasil gabungan: gabungan bentuk semua lantai yang disatukan; satu saja ikut denah gedung (atau gabungan tak bersambung) → ikut denah gedung
       const shapes = ls.map((l) => b0.floors.find((f) => f.level === l)?.outline as Pt[] | undefined)
       const merged = shapes.every((s): s is Pt[] => !!s) ? unionPolys(shapes) ?? undefined : undefined
-      edit((d) => fixStairs({
-        ...d,
-        buildings: bld(d, bid, (b) => ({ ...b, floors: b.floors.filter((f) => !gone.has(f.level)).map((f) => { const { outline: _o, ...rest } = f; return f.level === target ? { ...rest, level: map(f.level), ...(merged ? { outline: merged } : {}) } : { ...f, level: map(f.level) } }) })),
-        rooms: { ...d.rooms, features: d.rooms.features.map(lv) }, // salinan tangga yang jatuh di lantai yang sama dirapikan fixStairs (satu salinan, pintu dipindah)
-        devices: { ...d.devices, features: d.devices.features.map(lv) },
-        doors: { ...d.doors, features: d.doors.features.map(lv) },
-        views: viewsAt(d.views, bid, map),
-      }, bid) ?? d)
-      return map(target)
+      let ok = false
+      edit((d) => {
+        const next = fixStairs({
+          ...d,
+          buildings: bld(d, bid, (b) => ({ ...b, floors: b.floors.filter((f) => !gone.has(f.level)).map((f) => { const { outline: _o, ...rest } = f; return f.level === target ? { ...rest, level: map(f.level), ...(merged ? { outline: merged } : {}) } : { ...f, level: map(f.level) } }) })),
+          rooms: { ...d.rooms, features: d.rooms.features.map(lv) }, // salinan tangga yang jatuh di lantai yang sama dirapikan fixStairs (satu salinan, pintu dipindah)
+          devices: { ...d.devices, features: d.devices.features.map(lv) },
+          doors: { ...d.doors, features: d.doors.features.map(lv) },
+          views: viewsAt(d.views, bid, map),
+        }, bid)
+        if (!next) return d
+        ok = true
+        return next
+      })
+      return ok ? map(target) : null
     },
 
     mergeBuildings: (tid, oids) => {
-      const d0 = get().data
+      const d0 = curData()
       const t = d0?.buildings.find((b) => b.id === tid)
       const others = (d0?.buildings ?? []).filter((b) => b.id !== tid && oids.includes(b.id))
       if (!d0 || !t || !others.length) return false
@@ -550,48 +709,81 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     updateRoom: (id, patch) => {
       // ruangan terkunci tidak bisa diubah; hanya `locked` itu sendiri yang boleh diganti
-      if (get().data?.rooms.features.find((f) => f.properties.id === id)?.properties.locked && Object.keys(patch).some((k) => k !== 'locked')) return
+      if (curData()?.rooms.features.find((f) => f.properties.id === id)?.properties.locked && Object.keys(patch).some((k) => k !== 'locked')) return
       edit((d) => {
         const cur = d.rooms.features.find((f) => f.properties.id === id)?.properties
         // tangga → ruang/koridor/void: buang semua sifat tangga (salinan di lantai lain tetap jadi tangga); ruang → tangga: tangga satu lantai baru
         const unstair = cur?.kind === 'stair' && patch.kind !== undefined && patch.kind !== 'stair'
         const tostair = cur !== undefined && cur.kind !== 'stair' && patch.kind === 'stair'
         const clear = { stair: undefined, shape: undefined, ramp: undefined, axis: undefined, rev: undefined }
-        return { ...d, rooms: { ...d.rooms, features: d.rooms.features.map((f) => (f.properties.id === id ? { ...f, properties: { ...f.properties, ...(unstair ? clear : {}), ...(tostair ? { stair: newStairId() } : {}), ...patch } } : f)) } }
+        const nextRooms = d.rooms.features.map((f) => (f.properties.id === id ? { ...f, properties: { ...f.properties, ...(unstair ? clear : {}), ...(tostair ? { stair: newStairId() } : {}), ...patch } } : f))
+        const devices = cur && (patch.name !== undefined || patch.kind !== undefined)
+          ? syncDeviceRooms(d.devices, nextRooms, new Set([`${cur.building}:${cur.level}`]))
+          : d.devices
+        return { ...d, rooms: { ...d.rooms, features: nextRooms }, devices }
       })
     },
 
     setPts: (entries, carry) =>
       get().canPlace(entries) && edit((d) => {
         const m = new Map(entries)
-        const olds = carry ? d.rooms.features.filter((f) => m.has(f.properties.id)) : []
-        return {
-          ...d,
-          rooms: { ...d.rooms, features: d.rooms.features.map((f) => (m.has(f.properties.id) ? { ...f, geometry: poly(m.get(f.properties.id)!) } : f)) },
-          devices: carry ? { ...d.devices, features: d.devices.features.map((f) => {
+        const olds = d.rooms.features.filter((f) => m.has(f.properties.id))
+        const nextRooms = d.rooms.features.map((f) => (m.has(f.properties.id) ? { ...f, geometry: poly(m.get(f.properties.id)!) } : f))
+        const devices = carry
+          ? { ...d.devices, features: d.devices.features.map((f) => {
             const p = f.geometry.coordinates as Pt
             const r = olds.find((o) => o.properties.building === f.properties.building && o.properties.level === f.properties.level && pointInRing(p, open(o.geometry.coordinates[0])))
-            return r ? { ...f, geometry: { type: 'Point', coordinates: carry(p, r.properties.id) } } : f
-          }) } : d.devices,
+            return r ? { ...f, geometry: { type: 'Point' as const, coordinates: carry(p, r.properties.id) } } : f
+          }) }
+          : syncDeviceRooms(d.devices, nextRooms, new Set(olds.map((o) => `${o.properties.building}:${o.properties.level}`)))
+        return {
+          ...d,
+          rooms: { ...d.rooms, features: nextRooms },
+          devices,
           doors: carry ? { ...d.doors, features: d.doors.features.map((f) => (m.has(f.properties.room) ? { ...f, geometry: { type: 'LineString', coordinates: (f.geometry.coordinates as Pt[]).map((p) => carry(p, f.properties.room)) } } : f)) } : reseatDoors(d, m),
         }
       }),
 
     addDevices: (bid, level, items) => {
-      const used = new Set(get().data?.devices.features.map((f) => f.properties.id))
-      const rooms = get().data?.rooms.features ?? []
-      const ips = new Set(get().data?.devices.features.map((f) => f.properties.ip))
-      const b0 = get().data?.buildings.find((b) => b.id === bid), bd = b0 && floorShape(b0, level)
+      const d0 = curData()
+      const used = new Set(d0?.devices.features.map((f) => f.properties.id))
+      const rooms = d0?.rooms.features ?? []
+      const ips = new Set((d0?.devices.features ?? []).map((f) => f.properties.ip.trim()).filter(Boolean))
+      const vlans = d0?.vlans ?? ([...vlansMap.values()] as VlanDef[])
+      const b0 = d0?.buildings.find((b) => b.id === bid), bd = b0 && floorShape(b0, level)
       if (b0 && !b0.floors.some((f) => f.level === level)) return []
       const fitting = bd ? items.filter((it) => inBuilding(it.pt, bd)) : items
+      // catat IP eksplisit di batch ini terlebih dulu agar auto-IP tidak mencuri IP item berikutnya
+      for (const it of fitting) {
+        const explicit = it.ip?.trim()
+        if (explicit) ips.add(explicit)
+      }
       const added: Device[] = fitting.map((it) => {
         let n = 1
         while ([...used].some((u) => u === `${PREFIX[it.type]}-${n}` || u.startsWith(`${PREFIX[it.type]}-${n}-`))) n++
         const id = deviceId(PREFIX[it.type], n)
         used.add(id)
+        const explicit = it.ip?.trim()
+        const cidr = vlanCidrFor(vlans, bid, it.mgmtVlan)
+        const ip = explicit || freeIp(ips, level, cidr ? { cidr } : undefined)
         return {
           type: 'Feature',
-          properties: { id, building: bid, level, type: it.type, name: it.name ?? `${LABEL[it.type]} ${n}`, ip: it.ip ?? freeIp(ips, level), status: it.status ?? 'up', room: it.room ?? roomAt(rooms, bid, level, it.pt), ...(it.txPower !== undefined ? { txPower: it.txPower } : {}) },
+          properties: {
+            id,
+            building: bid,
+            level,
+            type: it.type,
+            name: it.name ?? `${LABEL[it.type]} ${n}`,
+            ip,
+            status: it.status ?? 'up',
+            room: it.room ?? roomAt(rooms, bid, level, it.pt),
+            ...(it.txPower !== undefined ? { txPower: it.txPower } : {}),
+            ...(it.mgmtVlan !== undefined ? { mgmtVlan: it.mgmtVlan } : {}),
+            ...(it.vendor !== undefined ? { vendor: it.vendor } : {}),
+            ...(it.poweredBy !== undefined ? { poweredBy: it.poweredBy } : {}),
+            ...(it.capacityVa !== undefined ? { capacityVa: it.capacityVa } : {}),
+            ...(it.runtimeMin !== undefined ? { runtimeMin: it.runtimeMin } : {}),
+          },
           geometry: { type: 'Point', coordinates: it.pt },
         }
       })
@@ -606,24 +798,33 @@ export const useDataStore = create<DataState>()((set, get) => {
       const patch = new Map<string, Partial<RoomProps>>()
       for (const e of entries) patch.set(e.id, { ...patch.get(e.id), [e.field]: e.value })
       const changed = (f: { properties: Partial<RoomProps> }, p: Partial<RoomProps>) => Object.keys(p).some((k) => f.properties[k as keyof RoomProps] !== p[k as keyof RoomProps])
-      edit((d) => ({
-        ...d,
-        rooms: { ...d.rooms, features: d.rooms.features.map((f) => {
+      edit((d) => {
+        const roomScope = new Set<string>()
+        const nextRooms = d.rooms.features.map((f) => {
           const p = patch.get(f.properties.id)
-          return p && !f.properties.locked && changed(f, p) ? { ...f, properties: { ...f.properties, ...p } } : f
-        }) },
-        devices: { ...d.devices, features: d.devices.features.map((f) => {
+          if (p && !f.properties.locked && changed(f, p)) {
+            if (p.name !== undefined && p.name !== f.properties.name) roomScope.add(`${f.properties.building}:${f.properties.level}`)
+            return { ...f, properties: { ...f.properties, ...p } }
+          }
+          return f
+        })
+        const renamedDevs = { ...d.devices, features: d.devices.features.map((f) => {
           const p = patch.get(f.properties.id)
           return p?.name !== undefined && p.name !== f.properties.name ? { ...f, properties: { ...f.properties, name: p.name } } : f
-        }) },
-      }))
+        }) }
+        return {
+          ...d,
+          rooms: { ...d.rooms, features: nextRooms },
+          devices: roomScope.size ? syncDeviceRooms(renamedDevs, nextRooms, roomScope) : renamedDevs,
+        }
+      })
     },
 
     // Pindah perangkat; nama ruang ikut diperbarui sesuai ruangan yang ditempati
     // Semua atau tidak sama sekali: kalau satu perangkat keluar gedung, seluruh gerakan ditolak (grup tidak boleh berubah bentuk)
     moveDevices: (entries) => {
       const m = new Map(entries)
-      const d0 = get().data
+      const d0 = curData()
       if (!d0 || entries.some(([id, p]) => { const f = d0.devices.features.find((x) => x.properties.id === id); const bdg = f && d0.buildings.find((b) => b.id === f.properties.building); return bdg && !inBuilding(p, floorShape(bdg, f.properties.level)) })) return false
       edit((d) => ({
         ...d,
@@ -637,18 +838,24 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     removeItems: (ids) =>
       edit((d) => {
-        const gone = new Set(d.rooms.features.filter((f) => !f.properties.locked && ids.includes(f.properties.id)).map((f) => f.properties.id))
+        const goneRooms = d.rooms.features.filter((f) => !f.properties.locked && ids.includes(f.properties.id))
+        const gone = new Set(goneRooms.map((f) => f.properties.id))
+        const nextRooms = d.rooms.features.filter((f) => !gone.has(f.properties.id))
+        const keptDevs = { ...d.devices, features: d.devices.features.filter((f) => !ids.includes(f.properties.id)) }
+        const devices = goneRooms.length
+          ? syncDeviceRooms(keptDevs, nextRooms, new Set(goneRooms.map((f) => `${f.properties.building}:${f.properties.level}`)))
+          : keptDevs
         return prune({
           ...d,
           links: d.links.filter((l) => !ids.includes(l.id)),
-          rooms: { ...d.rooms, features: d.rooms.features.filter((f) => !gone.has(f.properties.id)) },
-          devices: { ...d.devices, features: d.devices.features.filter((f) => !ids.includes(f.properties.id)) },
+          rooms: { ...d.rooms, features: nextRooms },
+          devices,
           doors: { ...d.doors, features: d.doors.features.filter((f) => !ids.includes(f.properties.id) && !gone.has(f.properties.room)) }, // pintu ikut hilang bersama ruangan induknya
         })
       }),
 
     addLink: (a, b, kind) => {
-      if (a === b || get().data?.links.some((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))) return null
+      if (a === b || curData()?.links.some((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a))) return null
       const id = uid('l')
       edit((d) => ({ ...d, links: [...d.links, { id, a, b, kind }] }))
       return id
@@ -717,7 +924,7 @@ export const useDataStore = create<DataState>()((set, get) => {
     updateBuilding: (id, patch) => edit((d) => ({ ...d, buildings: bld(d, id, (b) => ({ ...b, ...patch })) })),
 
     setFloorOutline: (bid, level, pts) => {
-      const d = get().data
+      const d = curData()
       const b = d?.buildings.find((x) => x.id === bid)
       if (!d || !b || !b.floors.some((f) => f.level === level)) return false
       if (pts && floorOutlineError(d, bid, level, pts)) return false // alasan: floorOutlineError (src/dataFloor.ts)
@@ -730,7 +937,7 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     // Pintu di titik terdekat pada sisi ruangan induk
     addDoor: (bid, level, roomId, pt, widthM) => {
-      const room = get().data?.rooms.features.find((f) => f.properties.id === roomId)
+      const room = curData()?.rooms.features.find((f) => f.properties.id === roomId)
       if (!room) return null
       const e = nearestOnRing(pt, open(room.geometry.coordinates[0]))
       const id = uid('d')
@@ -761,7 +968,7 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     saveView: (name, state) => {
       const id = uid('v')
-      const clean = name.trim().slice(0, VIEW_NAME_MAX) || `Preset ${(get().data?.views?.length ?? 0) + 1}`
+      const clean = name.trim().slice(0, VIEW_NAME_MAX) || `Preset ${(curData()?.views?.length ?? 0) + 1}`
       const norm = normalizeTwinView(state)
       edit((d) => ({ ...d, views: [...(d.views ?? []), { id, name: clean, ...norm }] }))
       return id
@@ -769,12 +976,107 @@ export const useDataStore = create<DataState>()((set, get) => {
 
     removeView: (id) => edit((d) => ({ ...d, views: (d.views ?? []).filter((v) => v.id !== id) })),
 
+    addVlan: (v) => {
+      const d0 = curData()
+      if (!d0 || !Number.isInteger(v.vid) || v.vid < 1 || v.vid > 4094) return null
+      const id = v.id?.trim() || String(v.vid)
+      const list = d0.vlans ?? []
+      if (list.some((x) => x.id === id || x.vid === v.vid)) return null
+      const next: VlanDef = { ...v, id, name: v.name.trim() || `VLAN ${v.vid}` }
+      edit((d) => ({ ...d, vlans: [...(d.vlans ?? []), next] }))
+      return id
+    },
+
+    updateVlan: (id, patch) => edit((d) => {
+      const list = d.vlans ?? []
+      const cur = list.find((x) => x.id === id)
+      if (!cur) return d
+      if (patch.vid !== undefined && (!Number.isInteger(patch.vid) || patch.vid < 1 || patch.vid > 4094 || list.some((x) => x.id !== id && x.vid === patch.vid))) return d
+      const next: VlanDef = { ...cur, ...patch, id: cur.id, ...(patch.name !== undefined ? { name: patch.name.trim() || cur.name } : {}) }
+      return { ...d, vlans: list.map((x) => (x.id === id ? next : x)) }
+    }),
+
+    removeVlan: (id) => edit((d) => {
+      const list = d.vlans ?? []
+      if (!list.some((x) => x.id === id)) return d
+      return { ...d, vlans: list.filter((x) => x.id !== id) }
+    }),
+
+    updateSite: (patch) => edit((d) => {
+      const next = { ...(d.site ?? {}) } as Record<string, unknown>
+      let changed = false
+      for (const [k, v] of Object.entries(patch)) {
+        if (k === RESTORE_SEQ_KEY) continue
+        if (v === undefined) {
+          if (k in next) { delete next[k]; changed = true }
+        } else if (next[k] !== v) {
+          next[k] = v
+          changed = true
+        }
+      }
+      if (!changed) return d
+      return { ...d, site: Object.keys(next).length ? (next as unknown as SiteConfig) : undefined }
+    }),
+
     importAll: (d) => edit(() => {
-      const base = normalize(d.buildings, d.rooms, d.devices, d.links ?? [], d.doors ?? { type: 'FeatureCollection', features: [] })
-      const bids = new Set(base.buildings.map((b) => b.id))
-      const views = (d.views ?? []).filter((v) => !v.bid || bids.has(v.bid))
-      return { ...base, views }
-    }), // lengkapi id/denah data lama
+      const rawRooms = d.rooms?.features ? { ...d.rooms, features: [...d.rooms.features] } : { type: 'FeatureCollection' as const, features: [] }
+      const rawDevices = d.devices?.features ? { ...d.devices, features: [...d.devices.features] } : { type: 'FeatureCollection' as const, features: [] }
+      const rawDoors = d.doors?.features ? { ...d.doors, features: [...d.doors.features] } : { type: 'FeatureCollection' as const, features: [] }
+      const base = normalize(d.buildings ?? [], rawRooms, rawDevices, [...(d.links ?? [])], rawDoors)
+      // Validasi klien: buang gedung/ruangan/lubang berpoligon tak sederhana dan rujukan yatim, lalu prune kabel
+      const seenBids = new Set<string>()
+      const buildings = base.buildings.filter((b) => {
+        if (!b || typeof b.id !== 'string' || !b.id || seenBids.has(b.id)) return false
+        if (!Array.isArray(b.floors) || !b.floors.length) return false
+        if (!Array.isArray(b.outline) || !isSimpleRing(b.outline as Pt[])) return false
+        seenBids.add(b.id)
+        return true
+      }).map((b) => ({
+        ...b,
+        ...(b.holes ? { holes: b.holes.filter((h) => Array.isArray(h) && isSimpleRing(h as Pt[])) } : {}),
+        floors: b.floors.map((f) => {
+          if (!f.outline) return f
+          if (Array.isArray(f.outline) && isSimpleRing(f.outline as Pt[]) && ringInRing(f.outline as Pt[], b.outline as Pt[])) return f
+          const { outline: _o, ...rest } = f
+          return rest
+        }),
+      }))
+      const floorSet = new Map(buildings.map((b) => [b.id, new Set(b.floors.map((f) => f.level))]))
+      const hasFloor = (bid: string, level: number) => floorSet.get(bid)?.has(level) ?? false
+      const rooms = base.rooms.features.filter((f) =>
+        !!f?.properties?.id
+        && hasFloor(f.properties.building, f.properties.level)
+        && Array.isArray(f.geometry?.coordinates?.[0])
+        && f.geometry.coordinates[0].length >= 4
+        && isSimpleRing(open(f.geometry.coordinates[0])))
+      const roomIds = new Set(rooms.map((f) => f.properties.id))
+      const devices = base.devices.features.filter((f) =>
+        !!f?.properties?.id
+        && hasFloor(f.properties.building, f.properties.level)
+        && Array.isArray(f.geometry?.coordinates)
+        && f.geometry.coordinates.length >= 2)
+      const doors = base.doors.features.filter((f) =>
+        !!f?.properties?.id
+        && roomIds.has(f.properties.room)
+        && hasFloor(f.properties.building, f.properties.level)
+        && Array.isArray(f.geometry?.coordinates)
+        && f.geometry.coordinates.length >= 2)
+      const views = (d.views ?? []).filter((v) => !v.bid || hasFloor(v.bid, v.level))
+      const vlans = (d.vlans ?? []).filter(isValidVlan)
+      const site = d.site && typeof d.site === 'object' && !Array.isArray(d.site)
+        ? (Object.fromEntries(Object.entries(d.site).filter(([k]) => k !== RESTORE_SEQ_KEY)) as unknown as SiteConfig)
+        : undefined
+      return prune({
+        buildings,
+        rooms: { type: 'FeatureCollection', features: rooms },
+        devices: { type: 'FeatureCollection', features: devices },
+        links: base.links,
+        doors: { type: 'FeatureCollection', features: doors },
+        views,
+        vlans,
+        site,
+      })
+    }), // lengkapi id/denah data lama, validasi klien, dan pangkas kabel yatim
   }
 })
 

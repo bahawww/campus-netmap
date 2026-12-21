@@ -29,7 +29,12 @@ export function resolveRoute(pathname: string): { name: RouteName; id?: string }
     const r = ROUTES[name]
     const d = detailSegment(pathname, r.base)
     if (!d || (d.raw !== undefined && !r.detail)) continue
-    return d.raw === undefined ? { name } : { name, id: decodeURIComponent(d.raw) }
+    if (d.raw === undefined) return { name }
+    try {
+      return { name, id: decodeURIComponent(d.raw) }
+    } catch {
+      return null
+    }
   }
   return null
 }

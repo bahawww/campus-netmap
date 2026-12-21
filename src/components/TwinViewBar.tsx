@@ -8,11 +8,31 @@ import { toast } from '../toast'
 // Tombol kecil: pil sekunder, sama dengan aksi Kontrol 3D di atasnya
 const BTN = 'h-ctl-sm rounded-pill px-3 text-fg bg-surface-subtle coarse:px-4 hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-interactive disabled:opacity-40 text-caption font-emphasis'
 
+function execCopyFallback(text: string): boolean {
+  if (typeof document === 'undefined') return false
+  const prev = document.activeElement as HTMLElement | null
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.setAttribute('readonly', '')
+  ta.style.position = 'fixed'
+  ta.style.opacity = '0'
+  document.body.appendChild(ta)
+  ta.select()
+  try {
+    return typeof document.execCommand === 'function' && document.execCommand('copy')
+  } catch {
+    return false
+  } finally {
+    ta.remove()
+    prev?.focus()
+  }
+}
+
 function copyText(text: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    return navigator.clipboard.writeText(text).then(() => true, () => false)
+    return navigator.clipboard.writeText(text).then(() => true, () => execCopyFallback(text))
   }
-  return Promise.resolve(false)
+  return Promise.resolve(execCopyFallback(text))
 }
 
 // Tombol "Salin tautan tampilan" + daftar & simpan preset tim (Y.Map views). Menyatu di panel kontrol 3D yang ada.
@@ -38,7 +58,11 @@ export function TwinViewBar({ onCapture, onGo }: {
     const nextSearch = mergeTwinViewQuery(typeof location === 'undefined' ? '' : location.search, snap)
     replaceSearch(nextSearch)
     const fullUrl = typeof location === 'undefined' ? nextSearch : `${location.origin}${location.pathname}${nextSearch}${location.hash}`
-    void copyText(fullUrl).then(() => {
+    void copyText(fullUrl).then((ok) => {
+      if (!ok) {
+        toast.error('Gagal menyalin tautan tampilan')
+        return
+      }
       setCopied(true)
       if (timer.current) clearTimeout(timer.current)
       timer.current = setTimeout(() => setCopied(false), 2000)

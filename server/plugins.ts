@@ -6,6 +6,7 @@ import { backup } from './backup.ts'
 import { collab } from './collab.ts'
 import { diagnostics } from './console.ts'
 import { mcp } from './mcp.ts'
+import { maintenance } from './maintenance.ts'
 import { monitor } from './monitor.ts'
 import { notifications } from './notifications.ts'
 import { plans } from './plans.ts'
@@ -20,4 +21,4 @@ import { vendors } from './vendors/index.ts'
 // mcp sebelum auth: /mcp memakai token Bearer sendiri (bukan cookie sesi), lihat server/mcp.ts. apiTokens sesudah auth (butuh sesi + cek Origin).
 // timeTravel sebelum monitor: /api/status/at harus ditangani sebelum prefiks /api/status milik monitor.
 // Dipakai oleh server/index.ts (dev dan produksi).
-export const serverPlugins = (env: { NETMAP_USER?: string; NETMAP_PASS?: string }): ServerPlugin[] => [mcp(), auth(env), apiTokens(), collab(), timeTravel(), monitor(), alarms(), notifications(), diagnostics(), sla(), metrics(), vendors(), versions(), plans(), backup(), auditLog()]
+export const serverPlugins = (env: { NETMAP_USER?: string; NETMAP_PASS?: string }): ServerPlugin[] => [mcp(), auth(env), apiTokens(), collab(), timeTravel(), monitor(), alarms(), maintenance(), notifications(), diagnostics(), sla(), metrics(), vendors(), versions(), plans(), backup(), auditLog()]

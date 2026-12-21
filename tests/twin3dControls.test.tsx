@@ -130,6 +130,8 @@ describe('Twin3dControls lipat desktop & bottom sheet mobile', () => {
     render(<Twin3dControls {...baseProps} />)
     const openBtn = screen.getByRole('button', { name: 'Kontrol 3D' })
     expect(openBtn.getAttribute('aria-expanded')).toBe('false')
+    expect(openBtn.className).toContain('top-16')
+    expect(openBtn.className).toContain('right-4')
     expect(screen.queryByRole('group', { name: 'Kontrol 3D' })).toBeNull()
 
     fireEvent.click(openBtn)

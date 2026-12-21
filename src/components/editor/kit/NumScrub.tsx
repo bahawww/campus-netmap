@@ -24,8 +24,12 @@ export interface NumScrubProps {
 }
 
 const mult = (e: { shiftKey: boolean; altKey: boolean }) => (e.shiftKey ? 10 : e.altKey ? 0.1 : 1)
-// "1.234,5" (id) atau "1234.5" → angka; NaN bila bukan angka
-const parse = (s: string) => Number((s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s).trim() || NaN)
+// "1.234,5" (id), "2.000" (ribuan id), atau "1234.5" → angka; NaN bila bukan angka
+export const parseNumScrub = (s: string) => {
+  const t = s.trim()
+  if (!t) return NaN
+  return Number((t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/\.(?=\d{3}(?:\D|$))/g, '')) || NaN)
+}
 
 export function NumScrub({ label, ariaLabel, value, onCommit, onPreview, step = 1, min = -Infinity, max = Infinity, digits = 0, unit, disabled }: NumScrubProps) {
   const id = useId()
@@ -64,16 +68,16 @@ export function NumScrub({ label, ariaLabel, value, onCommit, onPreview, step = 
   }
 
   const key = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') { e.preventDefault(); const d = draftRef.current; setD(null); if (d !== null) commit(parse(d)) }
+    if (e.key === 'Enter') { e.preventDefault(); const d = draftRef.current; setD(null); if (d !== null) commit(parseNumScrub(d)) }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setD(null); e.currentTarget.blur() }
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault()
-      const base = draftRef.current !== null && Number.isFinite(parse(draftRef.current)) ? parse(draftRef.current) : value
+      const base = draftRef.current !== null && Number.isFinite(parseNumScrub(draftRef.current)) ? parseNumScrub(draftRef.current) : value
       setD(null)
       commit(base + (e.key === 'ArrowUp' ? 1 : -1) * step * mult(e))
     }
   }
-  const blur = () => { const d = draftRef.current; setD(null); if (d !== null) commit(parse(d)) }
+  const blur = () => { const d = draftRef.current; setD(null); if (d !== null) commit(parseNumScrub(d)) }
 
   return (
     <div className={cn('flex h-8 coarse:h-11 min-w-0 items-center rounded-pill border border-line-strong bg-surface tabular-nums slashed-zero transition-colors duration-fast ease-out motion-reduce:transition-none hover:border-line-input focus-within:border-interactive focus-within:shadow-focus', disabled && 'border-transparent bg-surface-subtle text-fg-disabled')}>

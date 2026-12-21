@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Selector } from '../ui'
 import { useDataStore } from '../dataStore'
 import { useMapStore } from '../store'
@@ -10,6 +10,7 @@ import { SHAPES } from '../stairs'
 import { LINKS } from './editorConsts'
 import { EDIT_3D_TOOLS, useEdit3d } from './twin3dEdit'
 import { Dock, NumScrub, OptionSegment, StatusToggle, ToolButton, ToolGroup } from './editor/kit'
+import { getSnapBarEl, subscribeSnapBar } from './Hud'
 import { cn } from '../ui/cn'
 import './mapChrome.css'
 
@@ -73,7 +74,7 @@ function ToolOptions({ lockAction, bmode, mobile = false }: { lockAction?: Edito
       // opsi tidak dipadatkan sampai labelnya terpotong; baris bergulir di ponsel
       className={cn(mobile ? 'nm-tool-options nm-tool-options-m' : 'nm-tool-options',
         mobile ? 'flex w-full short:w-auto min-w-0 snap-x snap-proximity items-center gap-2 overflow-x-auto px-2 py-2 no-scrollbar short:max-w-11/20 border-line border-b short:border-b-0 short:border-l'
-          : cn('flex min-w-0 items-center gap-2', wide ? 'basis-full pt-2 border-line border-t phone:overflow-x-auto' : 'nm-tb-opt'))}
+          : cn('flex min-w-0 items-center gap-2', wide ? 'basis-full flex-wrap pt-2 border-line border-t phone:overflow-x-auto' : 'nm-tb-opt'))}
     >
       {body}
       {lock && lockAction && <StatusToggle label={lockAction.label} on={ed.toolLock} onChange={() => lockAction.run()} title={`${lockAction.hint ?? lockAction.label} (${lockAction.shortcut})`} />}
@@ -106,9 +107,36 @@ export default function Toolbar({ side = 'top', mobile = false }: { side?: 'top'
   const drawIds = ['door', 'stair', 'void', 'split']
   // strip mobile: gulir alat aktif ke tampilan saat berubah
   const scrollRef = useRef<HTMLDivElement>(null)
+  const barRef = useRef<HTMLDivElement>(null)
+  const snapEl = useSyncExternalStore(subscribeSnapBar, getSnapBarEl, () => null)
+  const [stackAboveSnap, setStackAboveSnap] = useState(false)
   useEffect(() => {
     if (mobile) scrollRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
   }, [ed.tool, mobile])
+  const stacked = !mobile && !!snapEl && stackAboveSnap
+  // Desktop: angkat Toolbar tepat di atas SnapBar (mb-12 = 40px SnapBar + 8px jeda) bila kotak horizontalnya saling bersinggungan
+  useLayoutEffect(() => {
+    const bar = barRef.current
+    if (mobile || !bar || !snapEl) return
+    const measure = () => {
+      const tb = bar.getBoundingClientRect()
+      const sb = snapEl.getBoundingClientRect()
+      if (tb.width === 0 || sb.width === 0) { setStackAboveSnap(false); return }
+      const gap = 8
+      setStackAboveSnap(tb.left < sb.right + gap && tb.right + gap > sb.left)
+    }
+    measure()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    ro?.observe(bar)
+    ro?.observe(snapEl)
+    const dockWrap = bar.parentElement?.parentElement
+    if (dockWrap) ro?.observe(dockWrap)
+    window.addEventListener('resize', measure)
+    return () => {
+      ro?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [mobile, snapEl, ed.tool, ed.mode, ed.shape, ed.deviceType, ed.linkKind, ed.stairKind, ed.stairTo, ed.stairRamp, ed.toolLock, in3d])
   const dock = (
     <Dock label="Alat gambar" className={mobile ? 'w-max min-w-full flex-nowrap' : 'min-w-0 flex-wrap phone:flex-nowrap'}>
       <ToolGroup>{btn('select')}</ToolGroup>
@@ -137,12 +165,15 @@ export default function Toolbar({ side = 'top', mobile = false }: { side?: 'top'
     )
   }
   return (
-    <div className="pointer-events-none flex w-full flex-col items-start @container">
-      <div className={cn(
-        'pointer-events-auto flex min-h-10 w-max phone:w-full max-w-full flex-wrap items-center gap-y-1 border border-line bg-surface p-1 text-fg shadow-popover phone:overflow-x-auto',
-        ed.tool === 'stair' ? 'rounded-card' : 'rounded-pill',
-        side === 'bottom' && 'nm-tb-bottom',
-      )}>
+    <div className={cn('pointer-events-none flex w-full flex-col items-start @container', stacked && 'mb-12')}>
+      <div
+        ref={barRef}
+        className={cn(
+          'pointer-events-auto flex min-h-10 w-max phone:w-full max-w-full flex-wrap items-center gap-y-1 border border-line bg-surface p-1 text-fg shadow-popover phone:overflow-x-auto',
+          ed.tool === 'stair' ? 'rounded-card' : 'rounded-pill',
+          side === 'bottom' && 'nm-tb-bottom',
+        )}
+      >
         {dock}
         <ToolOptions lockAction={lockAction} bmode={bmode} />
       </div>

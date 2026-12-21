@@ -31,18 +31,47 @@ export function biconnected(ids: string[], edges: TEdge[]) {
   let t = 0
   const stack: [string, string][] = []
   const blocks: [string, string][][] = []
-  const dfs = (u: string, parent: string | null) => {
-    disc.set(u, ++t); low.set(u, t)
-    for (const v of adj.get(u)!) {
-      if (v === parent) continue
+  type Frame = { u: string; parent: string | null; i: number; pendingChild: string | null }
+  for (const root of ids) {
+    if (disc.has(root)) continue
+    disc.set(root, ++t)
+    low.set(root, t)
+    const callStack: Frame[] = [{ u: root, parent: null, i: 0, pendingChild: null }]
+    while (callStack.length) {
+      const fr = callStack[callStack.length - 1]
+      if (fr.pendingChild !== null) {
+        const v = fr.pendingChild
+        fr.pendingChild = null
+        low.set(fr.u, Math.min(low.get(fr.u)!, low.get(v)!))
+        if (low.get(v)! >= disc.get(fr.u)!) {
+          const comp: [string, string][] = []
+          let e: [string, string]
+          do {
+            e = stack.pop()!
+            comp.push(e)
+          } while (!(e[0] === fr.u && e[1] === v))
+          blocks.push(comp)
+        }
+      }
+      const nbs = adj.get(fr.u)!
+      if (fr.i >= nbs.length) {
+        callStack.pop()
+        continue
+      }
+      const v = nbs[fr.i++]
+      if (v === fr.parent) continue
       if (!disc.has(v)) {
-        stack.push([u, v]); dfs(v, u)
-        low.set(u, Math.min(low.get(u)!, low.get(v)!))
-        if (low.get(v)! >= disc.get(u)!) { const comp: [string, string][] = []; let e: [string, string]; do { e = stack.pop()!; comp.push(e) } while (!(e[0] === u && e[1] === v)); blocks.push(comp) }
-      } else if (disc.get(v)! < disc.get(u)!) { stack.push([u, v]); low.set(u, Math.min(low.get(u)!, disc.get(v)!)) }
+        stack.push([fr.u, v])
+        disc.set(v, ++t)
+        low.set(v, t)
+        fr.pendingChild = v
+        callStack.push({ u: v, parent: fr.u, i: 0, pendingChild: null })
+      } else if (disc.get(v)! < disc.get(fr.u)!) {
+        stack.push([fr.u, v])
+        low.set(fr.u, Math.min(low.get(fr.u)!, disc.get(v)!))
+      }
     }
   }
-  for (const id of ids) if (!disc.has(id)) dfs(id, null)
   return { blocks, pairEdges, adj }
 }
 

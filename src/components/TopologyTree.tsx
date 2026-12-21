@@ -1,41 +1,50 @@
 // Topologi (pola UniFi, opsi B): panel kiri 288 (cari, sorot gedung, tampilan, perlu perhatian), kanvas pohon atas-bawah yang bisa
-// digeser dan di-zoom, kartu perangkat melayang 336 di kanan. Ponsel (mockup topo-light-390): segmen Peta | Topologi, kapsul gedung dan status, pohon berindentasi baris 48 (masalah dulu), lembar ringkas di bawah.
+// digeser dan di-zoom, kartu perangkat melayang 336 di kanan. Ponsel (< 700 px): segmen Peta | Topologi, kapsul gedung dan status, pohon berindentasi baris 48 (masalah dulu), lembar ringkas di bawah.
 // Status Terputus: perangkat di hilir perangkat mati (jalur ke atas lewat perangkat mati) tampil abu putus-putus, tidak dihitung mati.
-// Mode simulasi: klik perangkat atau kabel untuk menganggapnya mati. Jumlah klien tidak digambar: belum ada sumber datanya.
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { useCriticalFloat } from '../shell/CriticalAlarm'
+// Mode simulasi: klik perangkat atau kabel untuk menganggapnya mati.
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Background, BackgroundVariant, BaseEdge, EdgeLabelRenderer, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
+import { useCriticalFloat } from '../shell/CriticalAlarm'
+import { Background, BackgroundVariant, BaseEdge, EdgeLabelRenderer, Handle, MiniMap, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useAlarms } from '../alarms'
-import { buildGraph, impactOf, useAnalysis } from '../analysis'
+import { buildGraph, findSpof, impactOf, shortestPath, spofRisks, useAnalysis } from '../analysis'
 import type { Data } from '../dataStore'
 import { floorName } from '../dataUtil'
-import { Building2, Cable, ChevronDown, ChevronRight, CircleAlert, Copy, Focus, Gauge, Map as MapIcon, MapPin, Maximize2, Minus, Network, PanelLeftClose, PanelLeftOpen, Plus, Route, Scissors, Search, Wifi, X } from '../icons'
+import { Building2, Cable, ChevronDown, ChevronRight, CircleAlert, Copy, Download, Focus, Gauge, Layers, Map as MapIcon, MapPin, Maximize2, Minus, Network, PanelLeftClose, PanelLeftOpen, Plus, Route, Scissors, Search, Server, ShieldAlert, Wifi, X } from '../icons'
 import { refocus } from './refocus'
 import { pct, time, unit } from '../format'
 import { EmptyFigure } from './EmptyFigure'
 import { effStatus, fmtAgo, history, useLive, useLiveDevices, type HourStat } from '../live'
 import { useMetrics } from '../metrics/client'
-import { usePhone } from '../shell/phone'
+import { portNum } from '../ports'
+import { useMedia, usePhone } from '../shell/phone'
 import { useMapStore } from '../store'
 import { LINK_KIND_LABEL, STATUS_LABEL } from '../labels'
 import { buildTree, fold, linkSpeed, type Folded, type TreeNode } from '../topology/tree'
+import { tidy } from '../topology/tidy'
+import { LATENCY_MAX_MS, LOSS_MAX_PCT, WARN_LATENCY_MS, WARN_LOSS_PCT } from '../telemetry'
 import type { DeviceProps, Link } from '../types'
-import { navigate, useQueryState } from '../router'
+import { navigate, replaceSearch, useQueryState, writeQueryParam } from '../router'
 import { toast } from '../toast'
 import DeviceIcon from './DeviceIcon'
+import PortGrid from './PortGrid'
+import { LazyRackElevation } from './RackSection'
+import { useWarnIds } from './twinWarn'
 import { cn } from '../ui/cn'
-import { Button, DropdownMenu, IconButton, SegmentedControl, SegmentedControlItem, Switch, TextInput, EmptyState, StatusDot } from '../ui'
+import { Button, DropdownMenu, EmptyState, IconButton, SegmentedControl, SegmentedControlItem, Selector, StatusDot, Switch, TextInput } from '../ui'
 
 const KIND = LINK_KIND_LABEL
-const TYPE = { router: 'Router', switch: 'Switch', server: 'Server', ap: 'Access point' } as const
+const TYPE = { router: 'Router', switch: 'Switch', server: 'Server', ap: 'Access point', ups: 'UPS', patch: 'Patch panel' } as const
 // 'cut' = Terputus: jalur ke atas melewati perangkat mati. Status ketiga, tidak dihitung mati.
 type TreeTone = 'up' | 'warning' | 'down' | 'unknown' | 'cut'
+type TopoColorMode = 'status' | 'util' | 'latency'
+type HlKind = 'path' | 'impact'
 const CUT_LABEL = 'Terputus'
 const STATE: Record<TreeTone, string> = { up: STATUS_LABEL.up, warning: STATUS_LABEL.warning, down: STATUS_LABEL.down, unknown: STATUS_LABEL.unknown, cut: CUT_LABEL }
 const DOT: Record<Exclude<TreeTone, 'cut'>, 'success' | 'warning' | 'error' | 'neutral'> = { up: 'success', warning: 'warning', down: 'error', unknown: 'neutral' }
 const VIEW_OPTS = ['peta', 'topologi'] as const
+const SPOF_OPTS = ['0', '1'] as const
 const ALL = 'semua'
 
 // Ukuran kanvas (px): kotak ikon 48, kolom 96, sel 112, baris 152
@@ -50,6 +59,8 @@ const CARD_W = 336
 // Angka, IP, MAC: Inter tabular, nol bergaris
 const NUM = 'tabular-nums slashed-zero'
 
+const escXml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c]!)
+
 /** Cincin putus-putus abu: tanda status Terputus (12 px, di kisi 4). */
 export function CutRing({ className }: { className?: string }) {
   return (
@@ -63,13 +74,85 @@ function ToneMark({ tone, label }: { tone: TreeTone; label: string }) {
   return tone === 'cut' ? <span role="img" aria-label={label} className="inline-flex"><CutRing /></span> : <StatusDot variant={DOT[tone]} label={label} />
 }
 
+// Leaf terpisah agar pembaruan timestamp poll live tidak merender ulang seluruh kanvas topologi
+const SyncFooter = memo(function SyncFooter() {
+  const liveOk = useLive((l) => l.ok)
+  const liveAt = useLive((l) => l.at)
+  const enabled = useLive((l) => l.enabled)
+  const stale = useLive((l) => l.stale)
+  const variant = !enabled || !liveOk ? 'neutral' : stale ? 'warning' : 'success'
+  const dotLabel = !enabled ? 'Status ping dimatikan' : !liveOk ? 'Belum tersambung' : stale ? 'Data basi' : 'Tersambung'
+  const text = !enabled
+    ? 'Pemantauan langsung dimatikan'
+    : !liveOk
+      ? 'Data langsung belum tersambung'
+      : stale
+        ? `Data langsung basi${liveAt ? `, terakhir ${time(liveAt)}` : ''}`
+        : `Data langsung, tersinkron ${liveAt ? time(liveAt) : ''}`
+  return (
+    <p className={cn('m-0 flex flex-none items-center gap-2 px-4 py-3 rule-t text-caption text-fg-muted', NUM)}>
+      <StatusDot variant={variant} label={dotLabel} />
+      {text}
+    </p>
+  )
+})
+
+// ---- Pemetaan warna metrik ke token tema CSS (tanpa literal hex)
+type MetricTone = 'ok' | 'warn' | 'danger' | 'none'
+const METRIC_STROKE: Record<MetricTone, string> = {
+  ok: 'var(--color-status-ok)',
+  warn: 'var(--color-status-warn-dot)',
+  danger: 'var(--color-status-danger)',
+  none: 'var(--color-fg-subtle)',
+}
+const utilMetricTone = (u: number | null | undefined): MetricTone =>
+  u == null || !Number.isFinite(u) ? 'none' : u >= 80 ? 'danger' : u >= 50 ? 'warn' : 'ok'
+const latencyMetricTone = (lat: number | null | undefined, loss: number | null | undefined): MetricTone => {
+  const hasLat = lat != null && Number.isFinite(lat)
+  const hasLoss = loss != null && Number.isFinite(loss)
+  if (!hasLat && !hasLoss) return 'none'
+  if ((hasLat && lat >= LATENCY_MAX_MS) || (hasLoss && loss >= LOSS_MAX_PCT)) return 'danger'
+  if ((hasLat && lat >= WARN_LATENCY_MS) || (hasLoss && loss >= WARN_LOSS_PCT)) return 'warn'
+  return 'ok'
+}
+
 // ---- Simpul dan kabel kanvas
-interface DevData extends Record<string, unknown> { p: DeviceProps; tone: TreeTone; on: boolean; dim: boolean; gateway: boolean; sub: string; note?: string; noteTone?: 'error' | 'warning' | 'muted' }
+interface DevData extends Record<string, unknown> {
+  p: DeviceProps
+  tone: TreeTone
+  on: boolean
+  hlKind?: HlKind
+  spof?: boolean
+  metricTone?: MetricTone
+  dim: boolean
+  gateway: boolean
+  sub: string
+  note?: string
+  noteTone?: 'error' | 'warning' | 'muted'
+}
 interface FoldData extends Record<string, unknown> { building: string; title: string; summary: string; down: number }
 interface PillData extends Record<string, unknown> { parent: string; count: number }
 interface ZoneData extends Record<string, unknown> { name: string; ap: number; total: number }
 type WireState = 'ok' | 'warn' | 'down' | 'cut' | 'fold'
-interface WireData extends Record<string, unknown> { link?: string; sim?: boolean; extra?: boolean; label?: string; trunkLabel?: string; wireless?: boolean; fiber?: boolean; state: WireState; on?: boolean }
+interface WireData extends Record<string, unknown> {
+  link?: string
+  sim?: boolean
+  extra?: boolean
+  parallelIdx?: number
+  extraIdx?: number
+  clearY?: number
+  trunk?: number
+  labelShift?: number
+  label?: string
+  trunkLabel?: string
+  wireless?: boolean
+  fiber?: boolean
+  state: WireState
+  on?: boolean
+  hlKind?: HlKind
+  spof?: boolean
+  metricColor?: string
+}
 
 const NODE = 'flex flex-col items-center gap-1 w-24 p-0 bg-transparent border-0 cursor-pointer text-fg outline-none'
 const BOX_CLS = 'relative grid place-items-center rounded-panel border bg-surface outline-none group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-interactive'
@@ -82,19 +165,30 @@ const Ports = () => (
   <>
     <Handle type="target" position={Position.Top} isConnectable={false} className="opacity-0 pointer-events-none" />
     <Handle type="source" position={Position.Bottom} isConnectable={false} className="opacity-0 pointer-events-none" />
+    <Handle id="extra-in" type="target" position={Position.Bottom} isConnectable={false} className="opacity-0 pointer-events-none" />
   </>
 )
 
-function DeviceNode({ data: { p, tone, on, dim, gateway, sub, note, noteTone } }: NodeProps<Node<DevData>>) {
+function DeviceNode({ data: { p, tone, on, hlKind, spof, metricTone, dim, gateway, sub, note, noteTone } }: NodeProps<Node<DevData>>) {
   const { pick } = useContext(Act)
   const cut = tone === 'cut', down = tone === 'down'
+  const ringCls = hlKind === 'path'
+    ? 'ring-2 ring-brand ring-offset-4 ring-offset-canvas'
+    : hlKind === 'impact'
+      ? 'ring-2 ring-status-danger ring-offset-4 ring-offset-canvas'
+      : on
+        ? 'ring-2 ring-interactive ring-offset-4 ring-offset-canvas'
+        : spof
+          ? 'ring-2 ring-status-warn ring-offset-2 ring-offset-canvas'
+          : ''
+  const metricBorder = metricTone === 'danger' ? 'border-status-danger' : metricTone === 'warn' ? 'border-status-warn' : metricTone === 'ok' ? 'border-status-ok' : ''
   return (
     <>
       <Ports />
       {/* native: simpul topologi di kanvas React Flow, bukan tombol aksi biasa */}
-      <button type="button" data-dev={p.id} data-tone={tone} className={cn(NODE, 'group', dim && 'opacity-40')} aria-pressed={on} aria-label={`${p.name}, ${gateway ? 'Gateway' : TYPE[p.type]}, ${STATE[tone]}`} onClick={() => pick(p.id)}>
+      <button type="button" data-dev={p.id} data-tone={tone} data-spof={spof ? '1' : undefined} className={cn(NODE, 'group', dim && 'opacity-40')} aria-pressed={on || Boolean(hlKind)} aria-label={`${p.name}, ${gateway ? 'Gateway' : TYPE[p.type]}, ${STATE[tone]}`} onClick={() => pick(p.id)}>
         {/* Mockup: kotak 48 (Terputus 40, garis putus-putus), cincin pilihan 2 px berjarak 4 */}
-        <span className={cn(BOX_CLS, cut ? 'w-10 h-10 border-dashed border-line-strong' : 'w-12 h-12', down ? 'border-status-danger bg-status-danger-surface' : !cut && 'border-line-strong', on && 'ring-2 ring-interactive ring-offset-4 ring-offset-canvas')}>
+        <span className={cn(BOX_CLS, cut ? 'w-10 h-10 border-dashed border-line-strong' : 'w-12 h-12', down ? 'border-status-danger bg-status-danger-surface' : metricBorder ? metricBorder : !cut && 'border-line-strong', ringCls)}>
           <DeviceIcon type={p.type} label={false} className={cn(cut ? 'w-5 h-5' : 'w-6 h-6', down ? 'text-status-danger' : cut ? 'text-fg-subtle' : 'text-fg')} />
           {!cut && <StatusDot variant={DOT[tone]} label={STATE[tone]} className="absolute -top-1 -end-1 ring-2 ring-canvas" />}
         </span>
@@ -153,23 +247,66 @@ function ZoneNode({ data }: NodeProps<Node<ZoneData>>) {
 const WIRE_COLOR: Record<WireState, string> = { ok: 'var(--color-fg-subtle)', warn: 'var(--color-status-warn-dot)', down: 'var(--color-status-danger)', cut: 'var(--color-fg-subtle)', fold: 'var(--color-fg-subtle)' }
 const LABEL_CLS = cn('absolute top-0 left-0 inline-flex h-5 items-center px-2 rounded-pill border border-line bg-surface text-caption font-emphasis text-fg-muted whitespace-nowrap pointer-events-none', NUM)
 
+function computeWirePath(sourceX: number, sourceY: number, targetX: number, targetY: number, w: WireData): { path: string; hitPath: string; busY: number } {
+  if (w.extra) {
+    if (w.parallelIdx && w.parallelIdx > 0) {
+      const sideOffset = (w.parallelIdx % 2 === 1 ? 1 : -1) * (20 + Math.ceil(w.parallelIdx / 2) * 14)
+      const cx = (sourceX + targetX) / 2 + sideOffset
+      const path = `M ${sourceX} ${sourceY} C ${cx} ${sourceY + 18}, ${cx} ${targetY - 18}, ${targetX} ${targetY}`
+      return { path, hitPath: path, busY: (sourceY + targetY) / 2 }
+    }
+    const dip = Math.max(sourceY, targetY, w.clearY ?? 0) + 28 + (w.extraIdx ?? 0) * 18
+    const path = `M ${sourceX} ${sourceY} C ${sourceX} ${dip}, ${targetX} ${dip}, ${targetX} ${targetY}`
+    return { path, hitPath: path, busY: dip }
+  }
+  if (w.trunk !== undefined) {
+    const midY = sourceY + 24
+    const jogY = targetY - 12
+    const path = `M ${sourceX} ${sourceY} V ${midY} H ${w.trunk} V ${jogY} H ${targetX} V ${targetY}`
+    return { path, hitPath: `M ${w.trunk} ${jogY} H ${targetX} V ${targetY}`, busY: midY }
+  }
+  const busY = targetY - BUS
+  const path = `M ${sourceX} ${sourceY} V ${busY} H ${targetX} V ${targetY}`
+  return { path, hitPath: `M ${targetX} ${busY} V ${targetY}`, busY }
+}
+
 function Wire({ id, sourceX, sourceY, targetX, targetY, data }: EdgeProps<Edge<WireData>>) {
   const w = data!
-  // bus: turun dari induk, palang 24 px di atas anak, lalu turun ke anak. Jalur cadangan sedikit lebih tinggi agar tidak menimpa.
-  const bus = targetY - (w.extra ? BUS + 12 : BUS)
-  const path = `M ${sourceX} ${sourceY} V ${bus} H ${targetX} V ${targetY}`
-  // simulasi: area klik hanya ruas milik kabel ini sendiri (palang dipakai bersama saudaranya)
-  const hit = !w.sim || !w.link ? null : w.extra ? `M ${sourceX} ${bus} H ${targetX}` : `M ${targetX} ${bus} V ${targetY}`
-  const dashed = w.extra || w.wireless || w.state === 'down' || w.state === 'cut' || w.state === 'fold'
-  const color = w.on ? 'var(--color-interactive)' : w.state !== 'ok' ? WIRE_COLOR[w.state] : w.wireless ? 'var(--color-status-ok)' : w.fiber ? 'var(--color-interactive)' : WIRE_COLOR.ok
+  const { path, hitPath, busY } = computeWirePath(sourceX, sourceY, targetX, targetY, w)
+  const hit = !w.sim || !w.link ? null : hitPath
+  const dashed = w.extra || w.wireless || w.state === 'down' || w.state === 'cut' || w.state === 'fold' || w.hlKind === 'impact' || (w.spof && !w.on)
+  const color = w.hlKind === 'path'
+    ? 'var(--color-brand)'
+    : w.hlKind === 'impact'
+      ? 'var(--color-status-danger)'
+      : w.on
+        ? 'var(--color-brand)'
+        : w.state === 'down'
+          ? WIRE_COLOR.down
+          : w.state === 'cut' || w.state === 'fold'
+            ? WIRE_COLOR[w.state]
+            : w.spof
+              ? 'var(--color-status-warn-dot)'
+              : w.metricColor
+                ? w.metricColor
+                : w.state === 'warn'
+                  ? WIRE_COLOR.warn
+                  : w.wireless
+                    ? 'var(--color-status-ok)'
+                    : w.fiber
+                      ? 'var(--color-interactive)'
+                      : WIRE_COLOR.ok
+  const strokeWidth = w.hlKind === 'path' || w.on ? 3 : w.hlKind === 'impact' || w.spof ? 2.5 : w.state === 'down' || (w.fiber && w.state === 'ok') ? 2 : 1.25
+  const dash = !dashed ? undefined : w.state === 'cut' || w.state === 'fold' ? '3 4' : w.spof && !w.on && w.state !== 'down' ? '6 3' : '5 4'
+  const labelY = (w.trunk !== undefined ? targetY - 12 : targetY - BUS / 2) + (w.labelShift ?? 0)
   return (
     <>
-      <BaseEdge id={id} path={path} interactionWidth={0} style={{ stroke: color, strokeWidth: w.on ? 3 : w.state === 'down' || (w.fiber && w.state === 'ok') ? 2 : 1.25, strokeDasharray: !dashed ? undefined : w.state === 'cut' || w.state === 'fold' ? '3 4' : '5 4' }} />
+      <BaseEdge id={id} path={path} interactionWidth={0} style={{ stroke: color, strokeWidth, strokeDasharray: dash }} />
       {hit && <path d={hit} data-link={w.link} fill="none" stroke="transparent" strokeWidth={24} style={{ cursor: 'pointer' }} />}
       {(w.label || w.trunkLabel) && (
         <EdgeLabelRenderer>
-          {w.trunkLabel && <span className={LABEL_CLS} style={{ transform: `translate(-50%, -50%) translate(${sourceX}px, ${(sourceY + bus) / 2}px)` }}>{w.trunkLabel}</span>}
-          {w.label && <span className={LABEL_CLS} style={{ transform: `translate(-50%, -50%) translate(${targetX}px, ${targetY - BUS / 2}px)` }}>{w.label}</span>}
+          {w.trunkLabel && <span className={LABEL_CLS} style={{ transform: `translate(-50%, -50%) translate(${sourceX}px, ${(sourceY + busY) / 2}px)` }}>{w.trunkLabel}</span>}
+          {w.label && <span className={LABEL_CLS} style={{ transform: `translate(-50%, -50%) translate(${targetX}px, ${labelY}px)` }}>{w.label}</span>}
         </EdgeLabelRenderer>
       )}
     </>
@@ -181,13 +318,16 @@ const edgeTypes = { wire: Wire }
 
 // ---- Tata letak: anak berdampingan dalam satu baris di bawah induknya (pola UniFi)
 interface LNode { id: string; kids: LNode[] }
-interface Placed { x: number; y: number }
+interface Placed { x: number; y: number; trunk?: number }
 function rowLayout(roots: LNode[]): Map<string, Placed> {
   const at = new Map<string, Placed>()
-  const memo = new Map<LNode, number>()
+  const memo = new Map<string, number>()
   const width = (n: LNode): number => {
-    if (!memo.has(n)) memo.set(n, Math.max(CELL, n.kids.reduce((s, k) => s + width(k), 0)))
-    return memo.get(n)!
+    const cached = memo.get(n.id)
+    if (cached !== undefined) return cached
+    const w = Math.max(CELL, n.kids.reduce((s, k) => s + width(k), 0))
+    memo.set(n.id, w)
+    return w
   }
   const place = (n: LNode, left: number, y: number) => {
     const w = width(n)
@@ -200,15 +340,29 @@ function rowLayout(roots: LNode[]): Map<string, Placed> {
   return at
 }
 
-// Zoom awal tidak mengecil sampai tak terbaca: bila pohon lebih lebar, pusatkan simpul fokus dan sisanya digeser
+// Zoom awal tidak mengecil sampai tak terbaca: bila pohon lebih lebar, pusatkan simpul fokus dan sisanya digeser.
+// Math.min(top, ...) mengizinkan viewport bergeser naik saat simpul fokus berada jauh di bawah.
 function Camera({ at, focus, shape, box, inset }: { at: Map<string, Placed>; focus?: string; shape: string; box: React.RefObject<HTMLDivElement | null>; inset: number }) {
   const rf = useReactFlow()
   const ready = rf.viewportInitialized
+  const [sizeKey, setSizeKey] = useState('')
   const done = useRef('')
+
   useEffect(() => {
     const el = box.current
-    if (!ready || !el || !at.size || done.current === shape) return
-    done.current = shape
+    if (!el || typeof ResizeObserver !== 'function') return
+    const update = () => setSizeKey(`${el.clientWidth}x${el.clientHeight}`)
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [box])
+
+  const key = `${shape}|${inset}|${sizeKey}`
+  useEffect(() => {
+    const el = box.current
+    if (!ready || !el || !at.size || done.current === key) return
+    done.current = key
     const xs = [...at.values()].map((p) => p.x), ys = [...at.values()].map((p) => p.y)
     const left = Math.min(...xs) - NODE_W / 2, width = Math.max(...xs) + NODE_W / 2 - left, height = Math.max(...ys) + NODE_H
     const room = el.clientWidth - inset - 48
@@ -218,9 +372,9 @@ function Camera({ at, focus, shape, box, inset }: { at: Map<string, Placed>; foc
     // Baris teratas mulai di bawah chip kanvas (16 px jarak)
     const chips = el.querySelector<HTMLElement>('[data-topo-chips]')
     const top = chips ? chips.offsetTop + chips.offsetHeight + 16 : 24
-    const y = f && (f.y + NODE_H) * zoom > el.clientHeight - top - 72 ? Math.max(top, el.clientHeight / 2 - (f.y + BOX / 2) * zoom) : top
+    const y = f && (f.y + NODE_H) * zoom > el.clientHeight - top - 72 ? Math.min(top, el.clientHeight / 2 - (f.y + BOX / 2) * zoom) : top
     void rf.setViewport({ x: (el.clientWidth - inset) / 2 - cx * zoom, y, zoom })
-  }, [ready, shape, at, focus, box, inset, rf])
+  }, [ready, key, at, focus, box, inset, rf])
   return null
 }
 
@@ -293,10 +447,12 @@ function Latency({ rows, limit, down }: { rows: Hist | undefined; limit?: number
 
 // overlay: kontrol melayang milik halaman (alat Digital twin), dipasang di kanvas
 export default function TopologyTree({ data, overlay, panelWidth = 288, panelHidden = false, onClosePanel, onOpenPanel }: { data: Data; overlay?: ReactNode; panelWidth?: number; panelHidden?: boolean; onClosePanel?: () => void; onOpenPanel?: () => void }) {
-  const phone = usePhone()
+  // Selaras dengan @custom-variant phone (width < 700px); menjaga mock tests/topologyTerputus.test.tsx (usePhone + useMedia=false)
+  const phoneMq = usePhone()
+  const tabletOrUp = useMedia('(min-width: 700px)')
+  const phone = phoneMq && !tabletOrUp
+
   const live = useLiveDevices()
-  const liveOk = useLive((l) => l.ok)
-  const liveAt = useLive((l) => l.at)
   const metrics = useMetrics()
   const hl = useAnalysis((a) => a.hl)
   const sim = useAnalysis((a) => a.sim)
@@ -305,12 +461,23 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
   const alarms = useAlarms((a) => a.active)
   const setStoreView = useMapStore((m) => m.setView)
   const [, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
+  const [spofParam, setSpofParam] = useQueryState<'0' | '1'>('spof', '0', SPOF_OPTS)
+  const showSpof = spofParam === '1'
+
   const [query, setQuery] = useState('')
+  const [vlanFilter, setVlanFilter] = useState('')
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const [speedOn, setSpeedOn] = useState(true)
   const [kindOn, setKindOn] = useState(true)
   const [foldAp, setFoldAp] = useState(true)
+  const [showExtra, setShowExtra] = useState(false)
+  const [compact, setCompact] = useState(false)
+  const [showMiniMap, setShowMiniMap] = useState(false)
+  const [colorMode, setColorMode] = useState<TopoColorMode>('status')
   const [more, setMore] = useState<Set<string>>(new Set())
   const [showPorts, setShowPorts] = useState(false)
+  const [showRack, setShowRack] = useState(false)
+  const [traceTo, setTraceTo] = useState('')
   const [sheetFull, setSheetFull] = useState(false)
   const [jump, setJump] = useState(0) // naik saat perangkat dipilih dari panel: kamera menuju simpulnya
   const [rowOpen, setRowOpen] = useState<Record<string, boolean>>({}) // ponsel: buka/tutup cabang manual
@@ -318,205 +485,454 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
   const searchRef = useRef<HTMLInputElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
 
-  // Perangkat yang dipilih di tempat lain (peta, palette, tautan) juga terpilih di pohon
+  // Perangkat yang dipilih di tempat lain (peta, palette, tautan ?node=<id>) juga terpilih di pohon (termasuk ponsel)
   const picked = useMapStore((m) => m.selectedId)
-  const [sel, setSel] = useState<string | null>(phone ? null : picked) // ponsel: lembar detail tidak membuka sendiri saat masuk
+  const [sel, setSel] = useState<string | null>(picked)
   const [seen, setSeen] = useState(picked)
 
   const devices = useMemo(() => data.devices.features.map((f) => f.properties), [data.devices])
   const byId = useMemo(() => new Map(devices.map((p) => [p.id, p])), [devices])
+  const devNames = useMemo(() => Object.fromEntries(devices.map((p) => [p.id, p.name])), [devices])
+  const roomById = useMemo(() => new Map(data.rooms.features.map((r) => [r.properties.id, r.properties.name])), [data.rooms])
+  const buildingById = useMemo(() => new Map(data.buildings.map((b) => [b.id, b])), [data.buildings])
   const tree = useMemo(() => buildTree(devices, data.links), [devices, data.links])
   const graph = useMemo(() => buildGraph(data.devices, data.links), [data.devices, data.links])
   const health = useMemo(() => new Map((metrics.devices ?? []).map((m) => [m.id, m])), [metrics.devices])
-  const statusOf = (p: DeviceProps) => (simDevices.includes(p.id) ? 'down' : effStatus(p, live))
-  const downIds = devices.filter((p) => statusOf(p) === 'down').map((p) => p.id)
-  const cut = new Set(downIds.length || simLinks.length ? impactOf(graph, data.devices, downIds, simLinks).affected : [])
-  const toneOf = (p: DeviceProps): TreeTone => {
+  const linkMetricById = useMemo(() => new Map((metrics.links ?? []).map((m) => [m.id, m])), [metrics.links])
+  const warnSet = useWarnIds(devices)
+
+  const statusOf = useCallback((p: DeviceProps) => (simDevices.includes(p.id) ? 'down' : effStatus(p, live)), [simDevices, live])
+  const downIds = useMemo(() => devices.filter((p) => statusOf(p) === 'down').map((p) => p.id), [devices, statusOf])
+  const cut = useMemo(
+    () => new Set(downIds.length || simLinks.length ? impactOf(graph, data.devices, downIds, simLinks).affected : []),
+    [graph, data.devices, downIds, simLinks],
+  )
+  const toneOf = useCallback((p: DeviceProps): TreeTone => {
     const st = statusOf(p)
     if (st === 'down') return 'down'
     if (cut.has(p.id)) return 'cut'
-    return health.get(p.id)?.health === 'warning' ? 'warning' : st === 'up' ? 'up' : 'unknown'
-  }
-  const cutAp = [...cut].filter((id) => byId.get(id)?.type === 'ap').length
+    if (warnSet.has(p.id)) return 'warning'
+    return st === 'up' ? 'up' : 'unknown'
+  }, [statusOf, cut, warnSet])
+
+  const cutAp = useMemo(() => [...cut].filter((id) => byId.get(id)?.type === 'ap').length, [cut, byId])
   const cutOther = cut.size - cutAp
-  const warnIds = devices.filter((p) => toneOf(p) === 'warning').map((p) => p.id)
+  const warnIds = useMemo(() => devices.filter((p) => toneOf(p) === 'warning').map((p) => p.id), [devices, toneOf])
 
-  const building = (id: string) => data.buildings.find((b) => b.id === id)
-  const bName = (id: string) => building(id)?.name.trim() ?? id
-  const roomName = (p: DeviceProps) => data.rooms.features.find((r) => r.properties.id === p.room)?.properties.name
-  const where = (p: DeviceProps) => [bName(p.building), floorName(building(p.building), p.level), roomName(p)].filter(Boolean).join(', ')
+  const building = useCallback((id: string) => buildingById.get(id), [buildingById])
+  const bName = useCallback((id: string) => buildingById.get(id)?.name.trim() ?? id, [buildingById])
+  // Kembalikan p.room langsung; cari ID ruangan hanya bila p.room cocok dengan r.properties.id
+  const roomName = useCallback((p: DeviceProps) => (p.room ? roomById.get(p.room) ?? p.room : undefined), [roomById])
+  const where = useCallback((p: DeviceProps) => [bName(p.building), floorName(building(p.building), p.level), roomName(p)].filter(Boolean).join(', '), [bName, building, roomName])
 
-  // Sorot: null = semua gedung. Awal: gedung perangkat terpilih, kalau tidak ada semua gedung.
+  // Sorot: null = semua gedung. Hapus spot basi bila gedungnya dihapus.
   const [spot, setSpot] = useState<string | null>(() => (picked ? byId.get(picked)?.building ?? null : null))
   if (picked !== seen) {
     setSeen(picked)
     setSel(picked)
+    setTraceTo('')
+    setShowPorts(false)
+    setShowRack(false)
     const b = picked ? byId.get(picked)?.building : undefined
     if (spot && b) setSpot(b)
   }
+  const activeSpot = spot && buildingById.has(spot) ? spot : null
+
+  const vlanOptions = useMemo(() => {
+    const tags = new Set<string>()
+    for (const p of devices) {
+      for (const info of Object.values(p.portInfo ?? {})) {
+        const v = info?.vlan?.trim()
+        if (v) tags.add(v)
+      }
+    }
+    return [...tags].sort((a, b) => a.localeCompare(b, 'id', { numeric: true }))
+  }, [devices])
+  const activeVlan = vlanFilter && vlanOptions.includes(vlanFilter) ? vlanFilter : ''
 
   const kw = query.trim().toLowerCase()
-  const match = kw ? new Set(devices.filter((p) => `${p.name} ${p.ip} ${p.room} ${bName(p.building)}`.toLowerCase().includes(kw)).map((p) => p.id)) : null
-  const lit = new Set(hl?.devices ?? [])
-  const keep = (p: DeviceProps) => (match?.size ? match.has(p.id) : !spot || p.building === spot || p.id === sel || lit.has(p.id))
-  const { shown, folded } = fold(tree.roots, keep)
+  const match = useMemo(() => {
+    if (!kw && !activeVlan) return null
+    return new Set(
+      devices
+        .filter((p) => {
+          const textOk = !kw || `${p.name} ${p.ip} ${p.room} ${bName(p.building)}`.toLowerCase().includes(kw)
+          const vlanOk = !activeVlan || Object.values(p.portInfo ?? {}).some((info) => info?.vlan?.trim() === activeVlan)
+          return textOk && vlanOk
+        })
+        .map((p) => p.id),
+    )
+  }, [devices, kw, activeVlan, bName])
+  const noMatch = match !== null && match.size === 0
 
-  // induk tiap perangkat di pohon (jalur ke gateway)
-  const up = useMemo(() => {
+  const lit = useMemo(() => new Set(hl?.devices ?? []), [hl])
+  const keep = useCallback(
+    (p: DeviceProps) => (match ? match.has(p.id) : !activeSpot || p.building === activeSpot || p.id === sel || lit.has(p.id)),
+    [match, activeSpot, sel, lit],
+  )
+  const { shown, folded } = useMemo(() => fold(tree.roots, keep), [tree.roots, keep])
+
+  // Indeks pohon & induk tiap perangkat (jalur ke gateway)
+  const { up, treeById } = useMemo(() => {
     const parent = new Map<string, { id: string; link: Link }>()
-    const walk = (n: TreeNode) => n.kids.forEach((k) => { if (k.link) parent.set(k.p.id, { id: n.p.id, link: k.link }); walk(k) })
-    tree.roots.forEach(walk)
-    return parent
-  }, [tree])
-  // jumlah AP dan masalah di bawah tiap simpul (untuk subjudul simpul yang dilipat)
-  const below = new Map<string, { ap: number; down: DeviceProps[]; warn: DeviceProps[]; cut: number }>()
-  const tally = (n: TreeNode) => {
-    const t = { ap: 0, down: [] as DeviceProps[], warn: [] as DeviceProps[], cut: 0 }
-    for (const k of n.kids) {
-      const s = tally(k), tone = toneOf(k.p)
-      t.ap += s.ap + (k.p.type === 'ap' ? 1 : 0)
-      t.down.push(...(tone === 'down' ? [k.p] : []), ...s.down)
-      t.warn.push(...(tone === 'warning' ? [k.p] : []), ...s.warn)
-      t.cut += s.cut + (tone === 'cut' ? 1 : 0)
+    const nodesMap = new Map<string, TreeNode>()
+    const walk = (n: TreeNode) => {
+      nodesMap.set(n.p.id, n)
+      n.kids.forEach((k) => {
+        if (k.link) parent.set(k.p.id, { id: n.p.id, link: k.link })
+        walk(k)
+      })
     }
-    below.set(n.p.id, t)
-    return t
-  }
-  tree.roots.forEach(tally)
+    tree.roots.forEach(walk)
+    return { up: parent, treeById: nodesMap }
+  }, [tree])
 
-  // simulasi: warna mati/terputus yang bicara, bukan sorotan biru
-  const path = new Set<string>(sim ? [] : hl?.links ?? [])
-  for (let x = !sim && sel ? up.get(sel) : undefined; x; x = up.get(x.id)) path.add(x.link.id)
+  // SPOF dari findSpof + dampak/bridge non-leaf dari spofRisks
+  const spof = useMemo(() => {
+    if (!showSpof) return { devices: new Set<string>(), links: new Set<string>(), risks: new Map<string, number>() }
+    const raw = findSpof(graph)
+    const risks = spofRisks(graph, data.devices)
+    const riskMap = new Map<string, number>()
+    const linkSet = new Set<string>()
+    for (const r of risks) {
+      riskMap.set(`${r.kind}:${r.id}`, r.impact.affected.length)
+      if (r.kind === 'link') linkSet.add(r.id)
+    }
+    return { devices: new Set(raw.devices), links: linkSet, risks: riskMap }
+  }, [showSpof, graph, data.devices])
+
+  // Jumlah AP dan masalah di bawah tiap simpul (untuk subjudul simpul yang dilipat)
+  const below = useMemo(() => {
+    const map = new Map<string, { ap: number; down: DeviceProps[]; warn: DeviceProps[]; cut: number }>()
+    const tally = (n: TreeNode) => {
+      const t = { ap: 0, down: [] as DeviceProps[], warn: [] as DeviceProps[], cut: 0 }
+      for (const k of n.kids) {
+        const s = tally(k), tone = toneOf(k.p)
+        t.ap += s.ap + (k.p.type === 'ap' ? 1 : 0)
+        t.down.push(...(tone === 'down' ? [k.p] : []), ...s.down)
+        t.warn.push(...(tone === 'warning' ? [k.p] : []), ...s.warn)
+        t.cut += s.cut + (tone === 'cut' ? 1 : 0)
+      }
+      map.set(n.p.id, t)
+      return t
+    }
+    tree.roots.forEach(tally)
+    return map
+  }, [tree.roots, toneOf])
+
+  // Simulasi: warna mati/terputus yang bicara, bukan sorotan jalur
+  const path = useMemo(() => {
+    const s = new Set<string>(sim ? [] : hl?.links ?? [])
+    for (let x = !sim && sel ? up.get(sel) : undefined; x; x = up.get(x.id)) s.add(x.link.id)
+    return s
+  }, [sim, hl, sel, up])
+
+  const hlLinks = useMemo(() => new Set<string>(sim ? [] : hl?.links ?? []), [sim, hl])
+  const hlKind: HlKind | undefined = !sim && hl ? hl.kind : undefined
 
   // Cabang terbuka: jalur ke perangkat terpilih, sorotan, hasil cari, gedung yang disorot; tanpa pilihan, jalur ke perangkat mati
-  const openSet = new Set<string>(tree.roots.map((r) => r.p.id))
-  const openTo = (id: string, self = true) => { if (self) openSet.add(id); for (let x = up.get(id); x; x = up.get(x.id)) openSet.add(x.id) }
-  if (sel && byId.has(sel)) openTo(sel)
-  else downIds.forEach((id) => openTo(id))
-  lit.forEach((id) => openTo(id, false))
-  match?.forEach((id) => openTo(id, false))
-  if (spot) devices.forEach((p) => { if (p.building === spot) openTo(p.id) })
-  more.forEach((id) => openSet.add(id))
-  const isOpen = (id: string) => !foldAp || openSet.has(id)
-  const important = (p: DeviceProps) => p.id === sel || lit.has(p.id) || !!match?.has(p.id) || toneOf(p) !== 'up'
+  const openSet = useMemo(() => {
+    const s = new Set<string>(tree.roots.map((r) => r.p.id))
+    const openTo = (id: string, self = true) => {
+      if (self) s.add(id)
+      for (let x = up.get(id); x; x = up.get(x.id)) s.add(x.id)
+    }
+    if (sel && byId.has(sel)) openTo(sel)
+    else downIds.forEach((id) => openTo(id))
+    lit.forEach((id) => openTo(id, false))
+    match?.forEach((id) => openTo(id, false))
+    if (activeSpot) devices.forEach((p) => { if (p.building === activeSpot) openTo(p.id) })
+    more.forEach((id) => s.add(id))
+    return s
+  }, [tree.roots, up, sel, byId, downIds, lit, match, activeSpot, devices, more])
 
-  const subOf = (p: DeviceProps) => {
+  const isOpen = useCallback((id: string) => !foldAp || openSet.has(id), [foldAp, openSet])
+  const important = useCallback((p: DeviceProps) => p.id === sel || lit.has(p.id) || !!match?.has(p.id) || toneOf(p) !== 'up' || spof.devices.has(p.id), [sel, lit, match, toneOf, spof.devices])
+
+  const subOf = useCallback((p: DeviceProps) => {
     const b = below.get(p.id)
     return b?.ap ? `${bName(p.building)}, ${b.ap} AP` : p.type === 'ap' ? p.ip || roomName(p) || bName(p.building) : `${bName(p.building)}, ${p.ip || 'tanpa IP'}`
-  }
-  const noteOf = (p: DeviceProps, closed: boolean): Pick<DevData, 'note' | 'noteTone'> => {
-    // Mockup: perangkat Mati/Terputus tidak diberi baris catatan; kotak merah / putus-putus sudah menandainya (nama aksesibel memuat status)
+  }, [below, bName, roomName])
+
+  const noteOf = useCallback((p: DeviceProps, closed: boolean): Pick<DevData, 'note' | 'noteTone'> => {
     const tone = toneOf(p)
     if (tone === 'down' || tone === 'cut') return {}
+    if (showSpof && spof.devices.has(p.id)) {
+      const n = spof.risks.get(`device:${p.id}`)
+      return { note: n ? `SPOF (${n})` : 'SPOF', noteTone: 'warning' }
+    }
     const b = below.get(p.id)
     if (closed && b?.down.length) return { note: b.down.length === 1 ? `${b.down[0]!.name} mati` : `${b.down.length} mati`, noteTone: 'error' }
     if (tone === 'warning') return { note: STATUS_LABEL.warning, noteTone: 'warning' }
     if (closed && b?.warn.length) return { note: b.warn.length === 1 ? `${b.warn[0]!.name} peringatan` : `${b.warn.length} peringatan`, noteTone: 'warning' }
     return {}
-  }
-  const speedOf = (l: Link) => {
+  }, [toneOf, showSpof, spof, below])
+
+  const speedOf = useCallback((l: Link) => {
     const s = linkSpeed(l)
-    const load = metrics.links?.find((m) => m.id === l.id)
+    const load = linkMetricById.get(l.id)
     return [s, load ? pct(load.utilPct, 0) : null].filter(Boolean).join(', ') || null
-  }
+  }, [linkMetricById])
 
-  // ---- simpul dan kabel yang digambar (kanvas desktop)
-  const nodes: Node[] = []
-  const edges: Edge<WireData>[] = []
-  const layout: LNode[] = []
-  const lnodes = new Map<string, LNode>()
-  const wire = (from: string, to: string, d: WireData) => edges.push({ id: `${from}>${to}`, source: from, target: to, type: 'wire', data: { ...d, sim } })
-  const feeds = new Set(folded.map((f) => f.parent)) // perangkat yang menyuapi kartu lipatan tidak boleh ikut dilipat
-  const add = (n: TreeNode): LNode => {
-    const self: LNode = { id: n.p.id, kids: [] }
-    lnodes.set(n.p.id, self)
-    const opened = isOpen(n.p.id) || feeds.has(n.p.id)
-    const drawn = opened ? n.kids : []
-    nodes.push({ id: n.p.id, type: 'dev', position: { x: 0, y: 0 }, data: { p: n.p, tone: toneOf(n.p), on: !sim && (sel === n.p.id || lit.has(n.p.id)), dim: !!match && !match.has(n.p.id), gateway: n.p.id === tree.gateway, sub: subOf(n.p), ...noteOf(n.p, !opened && n.kids.length > 0) } satisfies DevData })
-    // AP sehat (daun) dilipat jadi satu kapsul, kecuali induknya sudah dibuka lewat kapsul itu
-    const hidden = foldAp && !more.has(n.p.id) ? drawn.filter((k) => k.p.type === 'ap' && !k.kids.length && !feeds.has(k.p.id) && !important(k.p)) : []
-    const visible = drawn.filter((k) => !hidden.includes(k))
-    const speeds = visible.map((k) => (k.link ? speedOf(k.link) : null))
-    const shared = speedOn && visible.length > 1 && speeds[0] && speeds.every((s) => s === speeds[0]) ? speeds[0] : null
-    visible.forEach((k, i) => {
-      self.kids.push(add(k))
-      const kTone = toneOf(k.p)
-      wire(n.p.id, k.p.id, {
-        link: k.link?.id,
-        state: kTone === 'down' || (k.link && simLinks.includes(k.link.id)) ? 'down' : kTone === 'cut' ? 'cut' : kTone === 'warning' ? 'warn' : 'ok',
-        wireless: k.link?.kind === 'wireless', fiber: kindOn && k.link?.kind === 'fiber', on: !!k.link && path.has(k.link.id),
-        trunkLabel: i === 0 && shared ? shared : undefined,
-        label: speedOn && !shared && speeds[i] ? speeds[i]! : undefined,
-      })
-    })
-    if (hidden.length) {
-      const id = `pill:${n.p.id}`
-      self.kids.push({ id, kids: [] })
-      nodes.push({ id, type: 'pill', position: { x: 0, y: 0 }, data: { parent: n.p.id, count: hidden.length } satisfies PillData })
-      wire(n.p.id, id, { state: 'ok' })
+  const devMetricTone = useCallback((p: DeviceProps): MetricTone | undefined => {
+    if (colorMode === 'status') return undefined
+    if (statusOf(p) === 'down') return 'danger'
+    if (colorMode === 'util') {
+      let maxUtil: number | null = null
+      for (const l of data.links) {
+        if (l.a !== p.id && l.b !== p.id) continue
+        const u = linkMetricById.get(l.id)?.utilPct
+        if (u != null && Number.isFinite(u) && (maxUtil === null || u > maxUtil)) maxUtil = u
+      }
+      return utilMetricTone(maxUtil)
     }
-    return self
-  }
-  shown.forEach((r) => layout.push(add(r)))
-  const foldSummary = (f: Folded) => {
-    const n = (type: string) => f.devices.filter((p) => p.type === type).length
-    return [['router', 'router'], ['switch', 'switch'], ['server', 'server'], ['ap', 'AP']].flatMap(([t, word]) => (n(t!) ? `${n(t!)} ${word}` : [])).join(', ')
-  }
-  for (const f of folded) {
-    const id = `fold:${f.parent ?? ''}/${f.building}`
-    const down = f.devices.filter((p) => statusOf(p) === 'down').length
-    nodes.push({ id, type: 'fold', position: { x: 0, y: 0 }, data: { building: f.building, title: bName(f.building), summary: foldSummary(f), down } satisfies FoldData })
-    const parent = f.parent ? lnodes.get(f.parent) : undefined
-    if (parent) { parent.kids.push({ id, kids: [] }); wire(f.parent!, id, { state: 'fold' }) }
-    else layout.push({ id, kids: [] })
-  }
-  const at = rowLayout(layout)
-  // jalur cadangan: digambar hanya bila disorot, menempel ke perangkat terpilih, atau simulasi (supaya bisa diputus)
-  for (const l of tree.extra) {
-    if (!at.has(l.a) || !at.has(l.b) || !(sim || path.has(l.id) || l.a === sel || l.b === sel)) continue
-    const [from, to] = at.get(l.a)!.y <= at.get(l.b)!.y ? [l.a, l.b] : [l.b, l.a]
-    edges.push({ id: `extra:${l.id}`, source: from, target: to, type: 'wire', data: { link: l.id, sim, state: simLinks.includes(l.id) ? 'down' : 'ok', extra: true, wireless: l.kind === 'wireless', on: path.has(l.id) } })
-  }
-  for (const node of nodes) {
-    const p = at.get(node.id)!
-    node.position = { x: p.x - NODE_W / 2, y: p.y }
-    node.style = { pointerEvents: 'all' }
-  }
-  // area dampak: perangkat mati yang terbuka dan punya perangkat terputus yang tampil di bawahnya
-  const kidsOf = new Map(layout.flatMap(function flat(n: LNode): [string, LNode][] { return [[n.id, n], ...n.kids.flatMap(flat)] }))
-  const downSet = new Set(downIds)
-  const underDown = (id: string) => { for (let x = up.get(id); x; x = up.get(x.id)) if (downSet.has(x.id)) return true; return false }
-  for (const id of downIds) {
-    const ln = kidsOf.get(id)
-    const self = at.get(id)
-    // Area bersarang (perangkat mati di bawah perangkat mati lain) tidak digambar: labelnya menumpuk di tepi bawah yang sama
-    if (!ln?.kids.length || !self || underDown(id)) continue
-    const xs: number[] = [self.x], ys: number[] = [self.y]
-    const walk = (n: LNode) => n.kids.forEach((k) => { const q = at.get(k.id); if (q) { xs.push(q.x); ys.push(q.y) } walk(k) })
-    walk(ln)
-    const hit = impactOf(graph, data.devices, [id]).affected
-    const left = Math.min(...xs) - CELL / 2 + 4, right = Math.max(...xs) + CELL / 2 - 4
-    nodes.unshift({ id: `zone:${id}`, type: 'zone', position: { x: left, y: self.y - 16 }, zIndex: -1, selectable: false, focusable: false, style: { width: right - left, height: Math.max(...ys) - self.y + NODE_H + 56, pointerEvents: 'none' }, data: { name: byId.get(id)!.name, ap: hit.filter((h) => byId.get(h)?.type === 'ap').length, total: hit.length } satisfies ZoneData })
-  }
+    const m = health.get(p.id)
+    const lat = m?.latencyMs ?? live[p.id]?.rtt ?? null
+    return latencyMetricTone(lat, m?.lossPct ?? null)
+  }, [colorMode, statusOf, data.links, linkMetricById, health, live])
 
-  const pick = (id: string) => {
+  const linkMetricColor = useCallback((l: Link): string | undefined => {
+    if (colorMode === 'status') return undefined
+    if (colorMode === 'util') return METRIC_STROKE[utilMetricTone(linkMetricById.get(l.id)?.utilPct)]
+    const ma = health.get(l.a), mb = health.get(l.b)
+    const latA = ma?.latencyMs ?? live[l.a]?.rtt ?? null
+    const latB = mb?.latencyMs ?? live[l.b]?.rtt ?? null
+    const tA = latencyMetricTone(latA, ma?.lossPct ?? null)
+    const tB = latencyMetricTone(latB, mb?.lossPct ?? null)
+    const rank: Record<MetricTone, number> = { danger: 3, warn: 2, ok: 1, none: 0 }
+    return METRIC_STROKE[rank[tA] >= rank[tB] ? tA : tB]
+  }, [colorMode, linkMetricById, health, live])
+
+  // ---- Simpul dan kabel yang digambar (kanvas desktop) - di-memoize
+  const { nodes, edges, at } = useMemo(() => {
+    const outNodes: Node[] = []
+    const outEdges: Edge<WireData>[] = []
+    const layout: LNode[] = []
+    const lnodes = new Map<string, LNode>()
+    const pairCount = new Map<string, number>()
+    const pKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
+
+    const wire = (from: string, to: string, d: WireData) => {
+      if (d.link) {
+        const k = pKey(from, to)
+        pairCount.set(k, (pairCount.get(k) ?? 0) + 1)
+      }
+      outEdges.push({ id: `${from}>${to}`, source: from, target: to, type: 'wire', data: { ...d, sim } })
+    }
+    const feeds = new Set(folded.map((f) => f.parent))
+    const foldSummary = (f: Folded) => {
+      const n = (type: string) => f.devices.filter((p) => p.type === type).length
+      return [['router', 'router'], ['switch', 'switch'], ['server', 'server'], ['ap', 'AP']].flatMap(([t, word]) => (n(t!) ? `${n(t!)} ${word}` : [])).join(', ')
+    }
+    const add = (n: TreeNode): LNode => {
+      const self: LNode = { id: n.p.id, kids: [] }
+      lnodes.set(n.p.id, self)
+      const opened = isOpen(n.p.id) || feeds.has(n.p.id)
+      const drawn = opened ? n.kids : []
+      const nodeHlKind = !sim && hl && lit.has(n.p.id) ? hl.kind : undefined
+      outNodes.push({
+        id: n.p.id,
+        type: 'dev',
+        position: { x: 0, y: 0 },
+        data: {
+          p: n.p,
+          tone: toneOf(n.p),
+          on: !sim && sel === n.p.id && !nodeHlKind,
+          hlKind: nodeHlKind,
+          spof: showSpof && spof.devices.has(n.p.id),
+          metricTone: devMetricTone(n.p),
+          dim: !!match && !match.has(n.p.id),
+          gateway: n.p.id === tree.gateway,
+          sub: subOf(n.p),
+          ...noteOf(n.p, !opened && n.kids.length > 0),
+        } satisfies DevData,
+      })
+      const hidden = foldAp && !more.has(n.p.id) ? drawn.filter((k) => k.p.type === 'ap' && !k.kids.length && !feeds.has(k.p.id) && !important(k.p)) : []
+      const visible = drawn.filter((k) => !hidden.includes(k))
+      const speeds = visible.map((k) => (k.link ? speedOf(k.link) : null))
+      const shared = speedOn && visible.length > 1 && speeds[0] && speeds.every((s) => s === speeds[0]) ? speeds[0] : null
+      const nonEmptyLabels = speeds.filter(Boolean).length
+      visible.forEach((k, i) => {
+        self.kids.push(add(k))
+        const kTone = toneOf(k.p)
+        const lid = k.link?.id
+        const inHl = !!lid && hlLinks.has(lid)
+        // Hindari tabrakan label saudara ketika beberapa saudara punya label masing-masing
+        const labelShift = speedOn && !shared && nonEmptyLabels > 1 && speeds[i] ? (i % 2 === 1 ? -12 : 4) : 0
+        wire(n.p.id, k.p.id, {
+          link: lid,
+          state: kTone === 'down' || (lid && simLinks.includes(lid)) ? 'down' : kTone === 'cut' ? 'cut' : kTone === 'warning' ? 'warn' : 'ok',
+          wireless: k.link?.kind === 'wireless',
+          fiber: kindOn && k.link?.kind === 'fiber',
+          on: !!lid && path.has(lid),
+          hlKind: inHl ? hlKind : undefined,
+          spof: showSpof && !!lid && spof.links.has(lid),
+          metricColor: k.link ? linkMetricColor(k.link) : undefined,
+          trunkLabel: i === 0 && shared ? shared : undefined,
+          label: speedOn && !shared && speeds[i] ? speeds[i]! : undefined,
+          labelShift,
+        })
+      })
+      if (hidden.length) {
+        const id = `pill:${n.p.id}`
+        self.kids.push({ id, kids: [] })
+        outNodes.push({ id, type: 'pill', position: { x: 0, y: 0 }, data: { parent: n.p.id, count: hidden.length } satisfies PillData })
+        wire(n.p.id, id, { state: 'ok' })
+      }
+      return self
+    }
+    shown.forEach((r) => layout.push(add(r)))
+    for (const f of folded) {
+      const id = `fold:${f.parent ?? ''}/${f.building}`
+      const down = f.devices.filter((p) => statusOf(p) === 'down').length
+      outNodes.push({ id, type: 'fold', position: { x: 0, y: 0 }, data: { building: f.building, title: bName(f.building), summary: foldSummary(f), down } satisfies FoldData })
+      const parent = f.parent ? lnodes.get(f.parent) : undefined
+      if (parent) { parent.kids.push({ id, kids: [] }); wire(f.parent!, id, { state: 'fold' }) }
+      else layout.push({ id, kids: [] })
+    }
+
+    const laid = compact ? tidy(layout) : rowLayout(layout)
+    // Tandai batang sisir dari tidy.ts pada kabel daun dua kolom
+    if (compact) {
+      for (const e of outEdges) {
+        const t = laid.get(e.target)
+        if (t?.trunk !== undefined && e.data) e.data.trunk = t.trunk
+      }
+    }
+
+    // Jalur cadangan / ring: rute busur bawah bebas tabrakan simpul atau lengkung samping untuk kabel paralel
+    let extraIdx = 0
+    for (const l of tree.extra) {
+      if (!laid.has(l.a) || !laid.has(l.b) || !(showExtra || sim || path.has(l.id) || l.a === sel || l.b === sel || (showSpof && spof.links.has(l.id)))) continue
+      const pa = laid.get(l.a)!, pb = laid.get(l.b)!
+      const [from, to] = pa.y <= pb.y ? [l.a, l.b] : [l.b, l.a]
+      const pf = laid.get(from)!, pt = laid.get(to)!
+      const pk = pKey(from, to)
+      const pIdx = pairCount.get(pk) ?? 0
+      pairCount.set(pk, pIdx + 1)
+      const parallel = pIdx > 0
+      const minX = Math.min(pf.x, pt.x) - NODE_W / 2
+      const maxX = Math.max(pf.x, pt.x) + NODE_W / 2
+      let clearY = Math.max(pf.y, pt.y) + NODE_H
+      if (!parallel) {
+        for (const p of laid.values()) {
+          if (p.x >= minX && p.x <= maxX) clearY = Math.max(clearY, p.y + NODE_H)
+        }
+      }
+      const toneA = toneOf(byId.get(l.a)!), toneB = toneOf(byId.get(l.b)!)
+      const isDown = simLinks.includes(l.id) || toneA === 'down' || toneB === 'down'
+      const isCut = !isDown && (toneA === 'cut' || toneB === 'cut')
+      const isWarn = !isDown && !isCut && (toneA === 'warning' || toneB === 'warning')
+      const extraState: WireState = isDown ? 'down' : isCut ? 'cut' : isWarn ? 'warn' : 'ok'
+      const inHl = hlLinks.has(l.id)
+      outEdges.push({
+        id: `extra:${l.id}`,
+        source: from,
+        target: to,
+        targetHandle: parallel ? undefined : 'extra-in',
+        type: 'wire',
+        data: {
+          link: l.id,
+          sim,
+          state: extraState,
+          extra: true,
+          parallelIdx: parallel ? pIdx : 0,
+          extraIdx: parallel ? 0 : extraIdx++,
+          clearY,
+          fiber: kindOn && l.kind === 'fiber',
+          wireless: l.kind === 'wireless',
+          on: path.has(l.id),
+          hlKind: inHl ? hlKind : undefined,
+          spof: showSpof && spof.links.has(l.id),
+          metricColor: linkMetricColor(l),
+          label: speedOn && showExtra ? speedOf(l) ?? undefined : undefined,
+        },
+      })
+    }
+
+    for (const node of outNodes) {
+      const p = laid.get(node.id)!
+      node.position = { x: p.x - NODE_W / 2, y: p.y }
+      node.style = { pointerEvents: 'all' }
+    }
+
+    // Area dampak: kotak pembatas hanya membungkus simpul `cut`, lewati bila tidak ada simpul terdampak
+    const kidsOf = new Map(layout.flatMap(function flat(n: LNode): [string, LNode][] { return [[n.id, n], ...n.kids.flatMap(flat)] }))
+    const downSet = new Set(downIds)
+    const underDown = (id: string) => { for (let x = up.get(id); x; x = up.get(x.id)) if (downSet.has(x.id)) return true; return false }
+    for (const id of downIds) {
+      const ln = kidsOf.get(id)
+      const self = laid.get(id)
+      if (!ln?.kids.length || !self || underDown(id)) continue
+      const xs: number[] = [self.x], ys: number[] = [self.y]
+      const shownCutIds: string[] = []
+      const walk = (n: LNode) => n.kids.forEach((k) => {
+        if (cut.has(k.id)) {
+          shownCutIds.push(k.id)
+          const q = laid.get(k.id)
+          if (q) { xs.push(q.x); ys.push(q.y) }
+        }
+        walk(k)
+      })
+      walk(ln)
+      const subHit: string[] = []
+      const collectSub = (tn: TreeNode) => tn.kids.forEach((k) => { if (cut.has(k.p.id)) subHit.push(k.p.id); collectSub(k) })
+      const rootTn = treeById.get(id)
+      if (rootTn) collectSub(rootTn)
+      const hit = subHit.length ? subHit : shownCutIds.filter((hid) => byId.has(hid))
+      if (!hit.length || !shownCutIds.length) continue
+      const left = Math.min(...xs) - CELL / 2 + 4, right = Math.max(...xs) + CELL / 2 - 4
+      outNodes.unshift({
+        id: `zone:${id}`,
+        type: 'zone',
+        position: { x: left, y: self.y - 16 },
+        zIndex: -1,
+        selectable: false,
+        focusable: false,
+        style: { width: right - left, height: Math.max(...ys) - self.y + NODE_H + 56, pointerEvents: 'none' },
+        data: { name: byId.get(id)!.name, ap: hit.filter((h) => byId.get(h)?.type === 'ap').length, total: hit.length } satisfies ZoneData,
+      })
+    }
+
+    return { nodes: outNodes, edges: outEdges, at: laid }
+  }, [
+    folded, isOpen, sim, hl, lit, toneOf, sel, showSpof, spof, devMetricTone, match, tree.gateway, tree.extra,
+    subOf, noteOf, foldAp, more, important, speedOn, speedOf, simLinks, kindOn, path, hlLinks, hlKind,
+    linkMetricColor, shown, statusOf, bName, compact, showExtra, byId, downIds, up, cut, treeById,
+  ])
+
+  const pick = useCallback((id: string) => {
     if (sim) return useAnalysis.getState().toggleSimDevice(id)
-    setSel((cur) => (cur === id ? null : id))
+    setSel((cur) => {
+      const next = cur === id ? null : id
+      if (next) {
+        const p = byId.get(next)
+        useMapStore.getState().select(next, p?.level, p?.building)
+      } else {
+        useMapStore.getState().select(null)
+      }
+      return next
+    })
+    setTraceTo('')
     setShowPorts(false)
+    setShowRack(false)
     setSheetFull(false)
-  }
-  // ponsel: seleksi di peta ikut dilepas, supaya memilih perangkat yang sama lagi membuka lembarnya
-  // Fokus kembali ke simpul yang membuka detail (kartu detail dilepas dari DOM)
-  const close = () => {
+  }, [sim, byId])
+
+  // Sinkronkan tutup detail dengan useMapStore.selectedId di desktop dan ponsel, lalu pulihkan fokus ke simpul asal
+  const close = useCallback(() => {
     const id = sel
     setSel(null)
+    setTraceTo('')
+    setShowPorts(false)
+    setShowRack(false)
     setSheetFull(false)
-    if (phone && picked === sel) useMapStore.getState().select(null)
+    if (useMapStore.getState().selectedId === id) useMapStore.getState().select(null)
     if (id) refocus(`[data-dev="${CSS.escape(id)}"]`)
-  }
+  }, [sel])
+
   const closeRef = useRef(close)
   useEffect(() => { closeRef.current = close })
-  // Escape menutup detail, sama dengan inspektor peta; berhenti di sini supaya pintasan Escape halaman tidak ikut jalan
   useEffect(() => {
     if (!sel) return
     const onKey = (e: KeyboardEvent) => {
@@ -528,33 +944,138 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [sel])
-  // Desktop: "/" memfokuskan kotak cari panel (petunjuk Kbd di kotak cari, seperti mockup). Ditangkap di document sebelum
-  // pintasan "/" halaman Digital twin (window) yang memfokuskan cari peta yang tersembunyi di tampilan topologi.
+
+  // Desktop: "/" memfokuskan kotak cari panel; membuka panel dulu bila sedang tersembunyi
   useEffect(() => {
     if (phone) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== '/' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
       const t = e.target as HTMLElement | null
-      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) || document.querySelector('dialog[open]')) return
+      if ((t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) || document.querySelector('dialog[open]')) return
       e.preventDefault()
       e.stopPropagation()
-      searchRef.current?.focus()
+      if (panelHidden && onOpenPanel) {
+        onOpenPanel()
+        setTimeout(() => searchRef.current?.focus(), 0)
+      } else {
+        searchRef.current?.focus()
+      }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [phone])
-  const act = { pick, open: (b: string) => { setQuery(''); setSpot(b) }, more: (id: string) => setMore((m) => new Set(m).add(id)) }
+  }, [phone, panelHidden, onOpenPanel])
+
+  const openBuilding = useCallback((b: string) => { setQuery(''); setSpot(b) }, [])
+  const expandMore = useCallback((id: string) => setMore((m) => new Set(m).add(id)), [])
+  const act = useMemo(() => ({ pick, open: openBuilding, more: expandMore }), [pick, openBuilding, expandMore])
+
   const goMap = (id: string) => {
     const p = byId.get(id)
     if (!p) return
     useMapStore.getState().select(p.id, p.level, p.building)
-    setViewParam('peta')
+    const curSearch = typeof location === 'undefined' ? '' : location.search
+    const nextSearch = writeQueryParam(writeQueryParam(curSearch, 'node', '', ''), 'view', 'peta', 'peta')
+    replaceSearch(nextSearch)
     setStoreView('peta')
   }
   const fullscreen = () => void (document.fullscreenElement ? document.exitFullscreen() : rootRef.current?.requestFullscreen?.())
 
+  // Ekspor seluruh diagram pohon ke SVG mandiri (selalu memanggil URL.revokeObjectURL)
+  const exportSvg = () => {
+    if (!at.size) return
+    const cs = rootRef.current ? getComputedStyle(rootRef.current) : null
+    const tok = (name: string, fallback: string) => cs?.getPropertyValue(name).trim() || fallback
+    const bg = tok('--color-canvas', 'white')
+    const surf = tok('--color-surface', 'white')
+    const fg = tok('--color-fg', 'black')
+    const muted = tok('--color-fg-muted', 'gray')
+    const line = tok('--color-line-strong', 'gray')
+    const danger = tok('--color-status-danger', 'red')
+    const warn = tok('--color-status-warn-dot', 'orange')
+    const ok = tok('--color-status-ok', 'green')
+    const brand = tok('--color-brand', 'blue')
+    const pad = 40
+    const pts = [...at.values()]
+    const minX = Math.min(...pts.map((p) => p.x)) - NODE_W / 2 - pad
+    const maxX = Math.max(...pts.map((p) => p.x)) + NODE_W / 2 + pad
+    const minY = Math.min(...pts.map((p) => p.y)) - pad
+    const maxY = Math.max(...pts.map((p) => p.y)) + NODE_H + pad + (tree.extra.length && showExtra ? 80 : 0)
+    const w = Math.max(120, Math.ceil(maxX - minX))
+    const h = Math.max(120, Math.ceil(maxY - minY))
+    const wireSvg = edges.map((e) => {
+      const ps = at.get(e.source), pt = at.get(e.target), d = e.data
+      if (!ps || !pt || !d) return ''
+      const sx = ps.x, sy = ps.y + BOX
+      const tx = pt.x, ty = d.extra && !(d.parallelIdx && d.parallelIdx > 0) ? pt.y + BOX : pt.y
+      const { path: pStr } = computeWirePath(sx, sy, tx, ty, d)
+      const stroke = d.hlKind === 'path' || d.on ? brand : d.hlKind === 'impact' || d.state === 'down' ? danger : d.spof ? warn : d.wireless ? ok : d.fiber ? fg : line
+      const dash = d.extra || d.wireless || d.state === 'down' || d.state === 'cut' || d.state === 'fold' ? ' stroke-dasharray="5 4"' : ''
+      return `<path d="${pStr}" fill="none" stroke="${stroke}" stroke-width="${d.on ? 3 : 1.5}"${dash} />`
+    }).join('')
+    const nodeSvg = nodes.map((n) => {
+      if (n.type === 'zone') {
+        return `<rect x="${n.position.x}" y="${n.position.y}" width="${n.style?.width ?? 0}" height="${n.style?.height ?? 0}" rx="16" fill="${danger}" fill-opacity="0.08" stroke="${danger}" stroke-opacity="0.3" />`
+      }
+      const p = at.get(n.id)
+      if (!p) return ''
+      if (n.type === 'dev') {
+        const d = n.data as DevData
+        const stroke = d.tone === 'down' || d.hlKind === 'impact' ? danger : d.hlKind === 'path' ? brand : d.spof ? warn : line
+        const dot = d.tone === 'down' ? danger : d.tone === 'warning' ? warn : d.tone === 'up' ? ok : muted
+        return `<g transform="translate(${p.x - 24},${p.y})"><rect width="48" height="48" rx="12" fill="${surf}" stroke="${stroke}" stroke-width="1.5" /><circle cx="44" cy="4" r="4" fill="${dot}" /><text x="24" y="66" text-anchor="middle" font-family="sans-serif" font-size="12" fill="${fg}">${escXml(d.p.name)}</text><text x="24" y="82" text-anchor="middle" font-family="sans-serif" font-size="11" fill="${muted}">${escXml(d.sub)}</text></g>`
+      }
+      if (n.type === 'fold') {
+        const d = n.data as FoldData
+        return `<g transform="translate(${p.x - 48},${p.y})"><rect width="96" height="64" rx="12" fill="${surf}" stroke="${line}" stroke-dasharray="4 3" /><text x="48" y="28" text-anchor="middle" font-family="sans-serif" font-size="12" fill="${fg}">${escXml(d.title)}</text><text x="48" y="46" text-anchor="middle" font-family="sans-serif" font-size="11" fill="${muted}">${escXml(d.summary)}</text></g>`
+      }
+      if (n.type === 'pill') {
+        const d = n.data as PillData
+        return `<g transform="translate(${p.x - 36},${p.y})"><rect width="72" height="28" rx="14" fill="${surf}" stroke="${line}" /><text x="36" y="18" text-anchor="middle" font-family="sans-serif" font-size="12" fill="${fg}">${d.count} AP</text></g>`
+      }
+      return ''
+    }).join('')
+    const svg = `<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${minX} ${minY} ${w} ${h}"><rect x="${minX}" y="${minY}" width="${w}" height="${h}" fill="${bg}" />${wireSvg}${nodeSvg}</svg>`
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    try {
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'topologi.svg'
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+
+  // Graf aktif untuk A-ke-B Path Trace (menghindari perangkat mati dan kabel yang diputus di simulasi)
+  const activeGraph = useMemo(() => {
+    if (!downIds.length && !simLinks.length) return graph
+    const downSet = new Set(downIds)
+    const cutSet = new Set(simLinks)
+    return buildGraph(
+      { ...data.devices, features: data.devices.features.filter((f) => !downSet.has(f.properties.id)) },
+      data.links.filter((l) => !cutSet.has(l.id) && !downSet.has(l.a) && !downSet.has(l.b)),
+    )
+  }, [graph, data.devices, data.links, downIds, simLinks])
+
   const selDev = sel && !sim ? byId.get(sel) : undefined
   const hist = useHistory(selDev?.id)
+  const trace = useMemo(
+    () => (selDev && traceTo && traceTo !== selDev.id ? shortestPath(activeGraph, selDev.id, traceTo) : null),
+    [selDev, traceTo, activeGraph],
+  )
+  const traceOptions = useMemo(
+    () =>
+      selDev
+        ? devices
+            .filter((p) => p.id !== selDev.id)
+            .sort((a, b) => a.name.localeCompare(b.name, 'id', { numeric: true }))
+            .map((p) => ({ value: p.id, label: `${p.name} (${bName(p.building)})` }))
+        : [],
+    [selDev, devices, bName],
+  )
 
   // ---- Kartu perangkat (desktop: melayang 336 di kanan; ponsel: lembar ringkas di bawah)
   const detail = selDev && (() => {
@@ -563,7 +1084,7 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
     const cables = data.links.filter((l) => l.a === selDev.id || l.b === selDev.id)
     const parent = up.get(selDev.id)
     const upDev = parent && byId.get(parent.id)
-    const load = parent && metrics.links?.find((l) => l.id === parent.link.id)
+    const load = parent && linkMetricById.get(parent.link.id)
     const impact = impactOf(graph, data.devices, [selDev.id])
     const affected = impact.affected.map((id) => byId.get(id)).filter((p): p is DeviceProps => !!p)
     const affAp = affected.filter((p) => p.type === 'ap').length
@@ -571,7 +1092,6 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
     const anomaly = metrics.anomalies?.find((a) => a.device === selDev.id)
     const lv = live[selDev.id]
     const downSince = lv?.since ?? alarm?.opened
-    // Penyebab Terputus: perangkat mati terdekat di jalur ke gateway
     let cause: DeviceProps | undefined
     for (let x = up.get(selDev.id); x && !cause; x = up.get(x.id)) if (statusOf(byId.get(x.id)!) === 'down') cause = byId.get(x.id)
     const statusTail = tone === 'down' && downSince ? `sejak ${time(downSince)}, ${fmtAgo(downSince)}`
@@ -580,6 +1100,7 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
     const channel = selDev.type === 'ap' ? (selDev.channel ? `${selDev.channel}${selDev.band ? `, ${selDev.band} GHz` : ''}` : '—') : null
     const upPort = parent && (parent.link.a === parent.id ? parent.link.portA : parent.link.portB)
     const uplink = parent && [upDev?.name, upPort ? `port ${upPort}` : null, KIND[parent.link.kind], linkSpeed(parent.link)].filter(Boolean).join(', ')
+    const rackName = selDev.rack?.trim() || ''
 
     const head = (
       <div className="flex items-start gap-3">
@@ -646,19 +1167,67 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
         {selDev.notes && row('Catatan', selDev.notes)}
       </dl>
     )
+    const pathTrace = (
+      <section aria-label="Lacak jalur A ke B" className="flex flex-col gap-2 border-t border-line pt-3">
+        <Selector
+          size="sm"
+          label="Lacak jalur ke"
+          placeholder="Pilih perangkat tujuan…"
+          value={traceTo || undefined}
+          onChange={setTraceTo}
+          options={traceOptions}
+        />
+        {traceTo && (trace ? (
+          <div className="flex items-center justify-between gap-2 rounded-inset border border-line bg-surface-subtle px-3 py-2 text-caption">
+            <span className={NUM}>
+              {trace.links.length} lompatan, {unit(trace.meters, 'm', 1)}
+            </span>
+            <Button
+              size="sm"
+              variant="secondary"
+              label="Sorot jalur"
+              onClick={() => useAnalysis.getState().set({ kind: 'path', devices: trace.nodes, links: trace.links, source: selDev.id })}
+            />
+          </div>
+        ) : (
+          <p className="m-0 text-caption text-fg-muted">Tidak ada jalur aktif ke perangkat tujuan.</p>
+        ))}
+      </section>
+    )
     const ports = (
       <section aria-label="Port" className="flex flex-col gap-1">
         <Button size="sm" variant="ghost" label={showPorts ? 'Sembunyikan port' : `Lihat port (${cables.length}${selDev.ports ? ` dari ${selDev.ports}` : ''})`} icon={showPorts ? <ChevronDown aria-hidden="true" size={16} /> : <ChevronRight aria-hidden="true" size={16} />} className="self-start" aria-expanded={showPorts} onClick={() => setShowPorts((v) => !v)} />
-        {showPorts && (cables.length ? (
-          <ul className="m-0 p-0 list-none">
-            {cables.map((l) => {
-              const mine = l.a === selDev.id ? l.portA : l.portB
-              const other = byId.get(l.a === selDev.id ? l.b : l.a)
-              const vlan = mine ? selDev.portInfo?.[mine]?.vlan : undefined
-              return <li key={l.id} className="flex justify-between gap-3 py-2 border-b border-line last:border-b-0 text-body wrap-anywhere"><span>{mine ? `${mine} ke ` : ''}{other?.name ?? '?'}</span><span className={cn('text-caption text-fg-muted', NUM)}>{[KIND[l.kind], vlan && `VLAN ${vlan}`].filter(Boolean).join(', ')}</span></li>
-            })}
-          </ul>
-        ) : <p className="m-0 text-caption text-fg-muted">Belum ada kabel di perangkat ini.</p>)}
+        {showPorts && (
+          <div className="flex flex-col gap-2">
+            {cables.length ? (
+              <ul className="m-0 p-0 list-none">
+                {cables.map((l) => {
+                  const mine = l.a === selDev.id ? l.portA : l.portB
+                  const other = byId.get(l.a === selDev.id ? l.b : l.a)
+                  const pn = portNum(mine)
+                  const vlan = mine ? (selDev.portInfo?.[mine]?.vlan ?? (pn !== null ? selDev.portInfo?.[String(pn)]?.vlan : undefined)) : undefined
+                  return <li key={l.id} className="flex justify-between gap-3 py-2 border-b border-line last:border-b-0 text-body wrap-anywhere"><span>{mine ? `${mine} ke ` : ''}{other?.name ?? '?'}</span><span className={cn('text-caption text-fg-muted', NUM)}>{[KIND[l.kind], vlan && `VLAN ${vlan}`].filter(Boolean).join(', ')}</span></li>
+                })}
+              </ul>
+            ) : <p className="m-0 text-caption text-fg-muted">Belum ada kabel di perangkat ini.</p>}
+            <PortGrid dev={selDev} links={data.links} names={devNames} devices={devices} />
+          </div>
+        )}
+      </section>
+    )
+    const rackSection = rackName && (
+      <section aria-label="Elevasi rak" className="flex flex-col gap-1">
+        <Button size="sm" variant="ghost" label={showRack ? 'Sembunyikan rak' : `Lihat rak (${rackName})`} icon={showRack ? <ChevronDown aria-hidden="true" size={16} /> : <Server aria-hidden="true" size={16} />} className="self-start" aria-expanded={showRack} onClick={() => setShowRack((v) => !v)} />
+        {showRack && (
+          <LazyRackElevation
+            building={selDev.building}
+            rack={rackName}
+            devices={devices}
+            links={data.links}
+            selectedId={selDev.id}
+            onSelect={(d) => pick(d.id)}
+          />
+        )}
       </section>
     )
     const ack = alarm && alarm.ack_by && (
@@ -691,7 +1260,9 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
           {affectedList}
           {factList}
           <Latency rows={hist} limit={metrics.summary?.latencyTarget} down={dead} />
+          {pathTrace}
           {ports}
+          {rackSection}
           {ack}
         </div>
       </>
@@ -746,12 +1317,12 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
   )
   const buildings = data.buildings.filter((b) => devices.some((p) => p.building === b.id))
   const ROW_BTN = 'flex w-full min-h-8 coarse:min-h-11 items-center gap-2 px-2 rounded-inset border-0 text-start text-caption text-fg cursor-pointer outline-none transition-colors duration-fast ease-out hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive'
-  const sectionTitle = (t: string, _first = false) => <h2 className="sr-only">{t}</h2>
+  const sectionTitle = (t: string) => <h2 className="sr-only">{t}</h2>
   const spotList = (
     <nav aria-label="Sorot gedung" className="-mx-2 flex flex-col">
-      {sectionTitle('Sorot gedung', true)}
+      {sectionTitle('Sorot gedung')}
       {/* native: baris daftar panel (pilihan tunggal), bukan tombol aksi */}
-      <button type="button" className={cn(ROW_BTN, !spot && 'bg-surface-active font-emphasis')} aria-current={!spot || undefined} onClick={() => setSpot(null)}>
+      <button type="button" className={cn(ROW_BTN, !activeSpot && 'bg-surface-active font-emphasis')} aria-current={!activeSpot || undefined} onClick={() => setSpot(null)}>
         <MapIcon aria-hidden="true" size={16} className="size-4 shrink-0 text-fg-subtle" />
         <span className="flex-1 truncate">Semua gedung</span>
         <span className={cn('text-caption text-fg-subtle', NUM)}>{devices.length}</span>
@@ -762,7 +1333,7 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
         const wn = mine.filter((p) => toneOf(p) === 'warning').length
         return (
           // native: baris daftar panel (pilihan tunggal), bukan tombol aksi
-          <button key={b.id} type="button" className={cn(ROW_BTN, 'ps-8', spot === b.id && 'bg-surface-active font-emphasis')} aria-current={spot === b.id || undefined} onClick={() => { setQuery(''); setSpot(b.id) }}>
+          <button key={b.id} type="button" className={cn(ROW_BTN, 'ps-8', activeSpot === b.id && 'bg-surface-active font-emphasis')} aria-current={activeSpot === b.id || undefined} onClick={() => { setQuery(''); setSpot(b.id) }}>
             <Building2 aria-hidden="true" size={16} className="size-4 shrink-0 text-fg-subtle" />
             <span className="flex-1 truncate">{b.name.trim()}</span>
             <span className={cn('text-caption', NUM, dn ? 'text-status-danger' : wn ? 'text-status-warn' : 'text-fg-subtle')}>{dn ? `${dn} mati` : wn ? `${wn} peringatan` : mine.length}</span>
@@ -773,12 +1344,38 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
   )
   const toggleRow = (icon: ReactNode, sw: ReactNode) => <div className="flex min-h-8 coarse:min-h-11 items-center gap-2 px-2">{icon}{sw}</div>
   const toggles = (
-    <section aria-label="Tampilan" className="-mx-2 flex flex-col pt-3">
+    <section aria-label="Tampilan" className="-mx-2 flex flex-col gap-2 pt-3">
       {sectionTitle('Tampilan')}
+      <div className="px-2 flex flex-col gap-2">
+        <SegmentedControl label="Mode warna" size="sm" layout="fill" value={colorMode} onChange={(v) => setColorMode(v as TopoColorMode)}>
+          <SegmentedControlItem value="status" label="Status" />
+          <SegmentedControlItem value="util" label="Utilisasi" />
+          <SegmentedControlItem value="latency" label="Latency" />
+        </SegmentedControl>
+        {vlanOptions.length > 0 && (
+          <Selector
+            label="Filter VLAN"
+            size="sm"
+            value={activeVlan || ALL}
+            onChange={(v) => setVlanFilter(v === ALL ? '' : v)}
+            options={[
+              { value: ALL, label: 'Semua VLAN' },
+              ...vlanOptions.map((v) => ({ value: v, label: `VLAN ${v}` })),
+            ]}
+          />
+        )}
+      </div>
       <div className="flex flex-col">
         {toggleRow(<Gauge aria-hidden="true" size={16} className="size-4 shrink-0 text-fg-subtle" />, <Switch size="sm" label="Kecepatan tautan" value={speedOn} onChange={setSpeedOn} className="flex-1 flex-row-reverse justify-between" />)}
         {toggleRow(<Cable aria-hidden="true" size={16} className="size-4 shrink-0 text-fg-subtle" />, <Switch size="sm" label="Jenis kabel" value={kindOn} onChange={setKindOn} className="flex-1 flex-row-reverse justify-between" />)}
         {toggleRow(<Wifi aria-hidden="true" size={16} className="size-4 shrink-0 text-fg-subtle" />, <Switch size="sm" label="Lipat access point" value={foldAp} onChange={(v) => { setFoldAp(v); setMore(new Set()) }} className="flex-1 flex-row-reverse justify-between" />)}
+        {toggleRow(<Route aria-hidden="true" size={16} className="size-4 shrink-0 text-fg-subtle" />, <Switch size="sm" label="Jalur cadangan" value={showExtra} onChange={setShowExtra} className="flex-1 flex-row-reverse justify-between" />)}
+        {toggleRow(<ShieldAlert aria-hidden="true" size={16} className="size-4 shrink-0 text-fg-subtle" />, <Switch size="sm" label="Sorot SPOF" value={showSpof} onChange={(v) => setSpofParam(v ? '1' : '0')} className="flex-1 flex-row-reverse justify-between" />)}
+        {toggleRow(<Layers aria-hidden="true" size={16} className="size-4 shrink-0 text-fg-subtle" />, <Switch size="sm" label="Layout kompak" value={compact} onChange={setCompact} className="flex-1 flex-row-reverse justify-between" />)}
+        {toggleRow(<MapIcon aria-hidden="true" size={16} className="size-4 shrink-0 text-fg-subtle" />, <Switch size="sm" label="Peta mini" value={showMiniMap} onChange={setShowMiniMap} className="flex-1 flex-row-reverse justify-between" />)}
+      </div>
+      <div className="px-2">
+        <Button size="sm" variant="secondary" width="100%" label="Ekspor SVG" icon={<Download aria-hidden="true" size={16} />} isDisabled={!at.size} onClick={exportSvg} />
       </div>
     </section>
   )
@@ -799,19 +1396,13 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
       {sectionTitle('Perlu perhatian')}
       {attention.map(({ p, tone, meta }) => (
         // native: baris daftar panel (memilih perangkat), bukan tombol aksi
-        <button key={p.id} type="button" className={cn(ROW_BTN, sel === p.id && 'bg-surface-active')} aria-current={sel === p.id || undefined} onClick={() => { if (!sim) { setSel(p.id); setShowPorts(false); setJump((j) => j + 1) } }}>
+        <button key={p.id} type="button" className={cn(ROW_BTN, sel === p.id && 'bg-surface-active')} aria-current={sel === p.id || undefined} onClick={() => { if (!sim) { setSel(p.id); useMapStore.getState().select(p.id, p.level, p.building); setShowPorts(false); setShowRack(false); setJump((j) => j + 1) } }}>
           <StatusDot variant={DOT[tone as 'down' | 'warning']} label={STATE[tone]} />
           <span className="flex-1 truncate">{p.name}</span>
           <span className={cn('truncate text-caption text-fg-subtle', NUM)}>{meta}</span>
         </button>
       ))}
     </section>
-  )
-  const sync = (
-    <p className={cn('m-0 flex flex-none items-center gap-2 px-4 py-3 rule-t text-caption text-fg-muted', NUM)}>
-      <StatusDot variant={liveOk ? 'success' : 'neutral'} label={liveOk ? 'Tersambung' : 'Belum tersambung'} />
-      {liveOk ? `Data langsung, tersinkron ${liveAt ? time(liveAt) : ''}` : 'Data langsung belum tersambung'}
-    </p>
   )
   const search = (
     <TextInput ref={searchRef} type="search" size={phone ? 'md' : 'sm'} label="Cari perangkat di topologi" isLabelHidden placeholder="Cari perangkat, IP, gedung" startIcon={<Search aria-hidden="true" size={16} />} shortcut={phone ? undefined : '/'} value={query} onChange={setQuery} hasClear />
@@ -830,7 +1421,10 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
       {kindOn && legendLine('Fiber', 'border-t-2 border-interactive')}
       {legendLine(kindOn ? 'UTP' : 'Kabel', 'border-t border-fg-subtle')}
       {wireless && legendLine('Nirkabel', 'border-t border-dashed border-status-ok')}
-      {(downIds.length > 0 || simLinks.length > 0) && legendLine('Putus', 'border-t-2 border-dashed border-status-danger')}
+      {showExtra && legendLine('Cadangan', 'border-t border-dashed border-fg-subtle')}
+      {showSpof && legendLine('SPOF', 'border-t-2 border-dashed border-status-warn')}
+      {hlKind === 'path' && legendLine('Jalur', 'border-t-2 border-brand')}
+      {(downIds.length > 0 || simLinks.length > 0 || hlKind === 'impact') && legendLine('Putus', 'border-t-2 border-dashed border-status-danger')}
     </div>
   )
 
@@ -838,7 +1432,6 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
   const severity = (n: TreeNode) => { const t = toneOf(n.p), b = below.get(n.p.id); return t === 'down' || b?.down.length ? 3 : t === 'cut' || b?.cut ? 2 : t === 'warning' || b?.warn.length ? 1 : 0 }
   const foldsOf = new Map<string, Folded[]>()
   for (const f of folded) foldsOf.set(f.parent ?? '', [...(foldsOf.get(f.parent ?? '') ?? []), f])
-  // Garis pohon ponsel mengikuti kabel (mockup): fiber aksen tebal, UTP abu, Terputus abu putus-putus, kabel mati merah putus-putus
   type Line = 'fiber' | 'utp' | 'air' | 'cut' | 'down'
   const lineOf = (n: TreeNode): Line => {
     const t = toneOf(n.p)
@@ -848,7 +1441,6 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
   }
   const V: Record<Line, string> = { fiber: 'border-s-2 border-interactive', utp: 'border-s border-fg-subtle', air: 'border-s border-dashed border-status-ok', cut: 'border-s border-dashed border-fg-subtle', down: 'border-s-2 border-dashed border-status-danger' }
   const H: Record<Line, string> = { fiber: 'border-t-2 border-interactive', utp: 'border-t border-fg-subtle', air: 'border-t border-dashed border-status-ok', cut: 'border-t border-dashed border-fg-subtle', down: 'border-t-2 border-dashed border-status-danger' }
-  // guides[d]: garis tegak yang lewat di kedalaman d menuju saudara berikutnya (null = tidak ada)
   type PRow = { key: string; depth: number; guides: (Line | null)[]; line: Line; next: Line | null } & ({ n: TreeNode } | { f: Folded })
   const prows: PRow[] = []
   const rowExpanded = (id: string) => rowOpen[id] ?? openSet.has(id)
@@ -868,72 +1460,121 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
     roots.forEach((r, i) => flat(r, 0, [], i < roots.length - 1 || rootFolds.length ? 'utp' : null))
     for (const f of rootFolds) prows.push({ key: `fold:/${f.building}`, f, depth: 0, guides: [], line: 'utp', next: null })
   }
-  const INDENT = 24, PAD = 16, MID = 18 // ikon 36: tengah 18
+  const INDENT = 24, PAD = 16, MID = 18
   const phoneTree = (
-    <ul aria-label="Pohon topologi" className="m-0 p-0 pb-16 list-none">
-      {prows.map((r) => {
-        const x = (d: number) => PAD + d * INDENT + MID
-        const lines = (
-          <>
-            {r.guides.slice(1).map((g, i) => g && <span key={i} aria-hidden="true" className={cn('absolute top-0 bottom-0 w-0', V[g])} style={{ left: x(i) }} />)}
-            {r.depth > 0 && <span aria-hidden="true" className={cn('absolute top-0 h-1/2 w-0', V[r.line])} style={{ left: x(r.depth - 1) }} />}
-            {r.depth > 0 && r.next && <span aria-hidden="true" className={cn('absolute top-1/2 bottom-0 w-0', V[r.next])} style={{ left: x(r.depth - 1) }} />}
-            {r.depth > 0 && <span aria-hidden="true" className={cn('absolute top-1/2 h-0', H[r.line])} style={{ left: x(r.depth - 1), width: INDENT - MID }} />}
-          </>
-        )
-        const pad = { paddingInlineStart: PAD + r.depth * INDENT }
-        if ('f' in r) {
-          const down = r.f.devices.filter((p) => statusOf(p) === 'down').length
+    <div className={sim ? 'pb-44' : 'pb-16'}>
+      <ul aria-label="Pohon topologi" className="m-0 p-0 list-none">
+        {prows.map((r) => {
+          const x = (d: number) => PAD + d * INDENT + MID
+          const lines = (
+            <>
+              {r.guides.slice(1).map((g, i) => g && <span key={i} aria-hidden="true" className={cn('absolute top-0 bottom-0 w-0', V[g])} style={{ left: x(i) }} />)}
+              {r.depth > 0 && <span aria-hidden="true" className={cn('absolute top-0 h-1/2 w-0', V[r.line])} style={{ left: x(r.depth - 1) }} />}
+              {r.depth > 0 && r.next && <span aria-hidden="true" className={cn('absolute top-1/2 bottom-0 w-0', V[r.next])} style={{ left: x(r.depth - 1) }} />}
+              {r.depth > 0 && <span aria-hidden="true" className={cn('absolute top-1/2 h-0', H[r.line])} style={{ left: x(r.depth - 1), width: INDENT - MID }} />}
+            </>
+          )
+          const pad = { paddingInlineStart: PAD + r.depth * INDENT }
+          if ('f' in r) {
+            const down = r.f.devices.filter((p) => statusOf(p) === 'down').length
+            return (
+              <li key={r.key} className="relative flex items-center">
+                {lines}
+                {/* native: baris pohon (gedung terlipat), bukan tombol aksi */}
+                <button type="button" className="flex flex-1 min-h-12 items-center gap-3 py-1 pe-4 border-0 bg-transparent text-start text-fg cursor-pointer outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive" style={pad} aria-label={`Sorot ${bName(r.f.building)}: ${r.f.devices.length} perangkat`} onClick={() => act.open(r.f.building)}>
+                  <span className="grid place-items-center w-9 h-9 shrink-0 rounded-panel border border-dashed border-line-strong bg-surface"><Building2 aria-hidden="true" size={16} className="size-4 shrink-0 text-fg-subtle" /></span>
+                  <span className="flex flex-col flex-1 min-w-0"><span className="truncate text-body font-emphasis">{bName(r.f.building)}</span><span className={cn('truncate text-caption text-fg-muted', NUM)}>{r.f.devices.length} perangkat</span></span>
+                  {down > 0 && <span className={cn('text-caption text-status-danger', NUM)}>{down} mati</span>}
+                </button>
+              </li>
+            )
+          }
+          const p = r.n.p, tone = toneOf(p), b = below.get(p.id)
+          const nodeHlKind = !sim && hl && lit.has(p.id) ? hl.kind : undefined
+          const on = !sim && (sel === p.id || lit.has(p.id))
+          const isSpof = showSpof && spof.devices.has(p.id)
+          const right = tone === 'down' ? <span className="text-caption text-status-danger">{STATUS_LABEL.down}</span>
+            : tone === 'cut' ? <span className="text-caption text-fg-subtle">{CUT_LABEL}</span>
+              : b?.down.length ? <span className={cn('text-caption text-status-danger', NUM)}>{b.down.length} mati</span>
+                : b?.warn.length ? <span className={cn('text-caption text-status-warn', NUM)}>{b.warn.length} peringatan</span>
+                  : isSpof ? <span className="text-caption text-status-warn">SPOF</span>
+                    : speedOn && r.n.link && speedOf(r.n.link) ? <span className={cn('text-caption text-fg-muted', NUM)}>{speedOf(r.n.link)}</span> : null
+          const sub = tone === 'down' && live[p.id]?.since ? `${roomName(p) ?? bName(p.building)}, sejak ${time(live[p.id]!.since)}` : subOf(p)
+          const linkCut = !!r.n.link && simLinks.includes(r.n.link.id)
           return (
-            <li key={r.key} className="relative flex items-center">
+            <li key={r.key} className={cn('relative flex items-center', on && 'bg-surface-selected', match && !match.has(p.id) && 'opacity-40')}>
               {lines}
-              {/* native: baris pohon (gedung terlipat), bukan tombol aksi */}
-              <button type="button" className="flex flex-1 min-h-12 items-center gap-3 py-1 pe-4 border-0 bg-transparent text-start text-fg cursor-pointer outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive" style={pad} aria-label={`Sorot ${bName(r.f.building)}: ${foldSummary(r.f)}`} onClick={() => act.open(r.f.building)}>
-                <span className="grid place-items-center w-9 h-9 shrink-0 rounded-panel border border-dashed border-line-strong bg-surface"><Building2 aria-hidden="true" size={16} className="size-4 shrink-0 text-fg-subtle" /></span>
-                <span className="flex flex-col flex-1 min-w-0"><span className="truncate text-body font-emphasis">{bName(r.f.building)}</span><span className={cn('truncate text-caption text-fg-muted', NUM)}>{foldSummary(r.f)}</span></span>
-                {down > 0 && <span className={cn('text-caption text-status-danger', NUM)}>{down} mati</span>}
+              {/* native: baris pohon topologi (memilih perangkat), bukan tombol aksi biasa */}
+              <button type="button" data-dev={p.id} data-tone={tone} className="group flex flex-1 min-w-0 min-h-12 items-center gap-3 py-1 pe-3 border-0 bg-transparent text-start text-fg cursor-pointer outline-none" style={pad} aria-pressed={on} aria-label={`${p.name}, ${p.id === tree.gateway ? 'Gateway' : TYPE[p.type]}, ${STATE[tone]}`} onClick={() => pick(p.id)}>
+                <span className={cn('relative grid place-items-center w-9 h-9 shrink-0 rounded-panel border bg-surface group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-interactive', tone === 'down' ? 'border-status-danger bg-status-danger-surface' : tone === 'cut' ? 'border-dashed border-line-strong' : 'border-line-strong', nodeHlKind === 'path' ? 'ring-2 ring-brand ring-offset-2 ring-offset-canvas' : nodeHlKind === 'impact' ? 'ring-2 ring-status-danger ring-offset-2 ring-offset-canvas' : on && 'ring-2 ring-interactive ring-offset-2 ring-offset-canvas')}>
+                  <DeviceIcon type={p.type} label={false} className={cn('w-5 h-5', tone === 'down' ? 'text-status-danger' : tone === 'cut' ? 'text-fg-subtle' : 'text-fg')} />
+                  {tone !== 'cut' && <StatusDot variant={DOT[tone]} label={STATE[tone]} className="absolute -top-1 -end-1 ring-2 ring-canvas" />}
+                </span>
+                <span className="flex flex-col flex-1 min-w-0"><span className={cn('truncate text-body font-emphasis', tone === 'cut' && 'text-fg-muted')}>{p.name}</span><span className={cn('truncate text-caption text-fg-muted', NUM)}>{sub}</span></span>
+                {right}
               </button>
+              {sim && r.n.link && <IconButton size="md" variant="ghost" data-link={r.n.link.id} aria-pressed={linkCut} label={linkCut ? `Sambungkan lagi kabel ke ${p.name}` : `Putuskan kabel ke ${p.name}`} icon={<Scissors aria-hidden="true" size={16} />} onClick={() => useAnalysis.getState().toggleSimLink(r.n.link!.id)} />}
+              {r.n.kids.length > 0
+                ? <IconButton size="sm" variant="ghost" className="me-2" label={rowExpanded(p.id) ? `Tutup cabang ${p.name}` : `Buka cabang ${p.name}`} aria-expanded={rowExpanded(p.id)} icon={rowExpanded(p.id) ? <ChevronDown aria-hidden="true" size={16} /> : <ChevronRight aria-hidden="true" size={16} />} onClick={() => setRowOpen((o) => ({ ...o, [p.id]: !rowExpanded(p.id) }))} />
+                : <span aria-hidden="true" className="w-8 coarse:w-11 me-2 shrink-0" />}
             </li>
           )
-        }
-        const p = r.n.p, tone = toneOf(p), b = below.get(p.id)
-        const on = !sim && (sel === p.id || lit.has(p.id))
-        const right = tone === 'down' ? <span className="text-caption text-status-danger">{STATUS_LABEL.down}</span>
-          : tone === 'cut' ? <span className="text-caption text-fg-subtle">{CUT_LABEL}</span>
-            : b?.down.length ? <span className={cn('text-caption text-status-danger', NUM)}>{b.down.length} mati</span>
-              : b?.warn.length ? <span className={cn('text-caption text-status-warn', NUM)}>{b.warn.length} peringatan</span>
-                : speedOn && r.n.link && speedOf(r.n.link) ? <span className={cn('text-caption text-fg-muted', NUM)}>{speedOf(r.n.link)}</span> : null
-        const sub = tone === 'down' && live[p.id]?.since ? `${roomName(p) ?? bName(p.building)}, sejak ${time(live[p.id]!.since)}` : subOf(p)
-        const linkCut = !!r.n.link && simLinks.includes(r.n.link.id)
-        return (
-          <li key={r.key} className={cn('relative flex items-center', on && 'bg-surface-selected', match && !match.has(p.id) && 'opacity-40')}>
-            {lines}
-            {/* native: baris pohon topologi (memilih perangkat), bukan tombol aksi biasa */}
-            <button type="button" data-dev={p.id} data-tone={tone} className="group flex flex-1 min-w-0 min-h-12 items-center gap-3 py-1 pe-3 border-0 bg-transparent text-start text-fg cursor-pointer outline-none" style={pad} aria-pressed={on} aria-label={`${p.name}, ${p.id === tree.gateway ? 'Gateway' : TYPE[p.type]}, ${STATE[tone]}`} onClick={() => pick(p.id)}>
-              <span className={cn('relative grid place-items-center w-9 h-9 shrink-0 rounded-panel border bg-surface group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-interactive', tone === 'down' ? 'border-status-danger bg-status-danger-surface' : tone === 'cut' ? 'border-dashed border-line-strong' : 'border-line-strong', on && 'ring-2 ring-interactive ring-offset-2 ring-offset-canvas')}>
-                <DeviceIcon type={p.type} label={false} className={cn('w-5 h-5', tone === 'down' ? 'text-status-danger' : tone === 'cut' ? 'text-fg-subtle' : 'text-fg')} />
-                {tone !== 'cut' && <StatusDot variant={DOT[tone]} label={STATE[tone]} className="absolute -top-1 -end-1 ring-2 ring-canvas" />}
-              </span>
-              <span className="flex flex-col flex-1 min-w-0"><span className={cn('truncate text-body font-emphasis', tone === 'cut' && 'text-fg-muted')}>{p.name}</span><span className={cn('truncate text-caption text-fg-muted', NUM)}>{sub}</span></span>
-              {right}
-            </button>
-            {sim && r.n.link && <IconButton size="md" variant="ghost" data-link={r.n.link.id} aria-pressed={linkCut} label={linkCut ? `Sambungkan lagi kabel ke ${p.name}` : `Putuskan kabel ke ${p.name}`} icon={<Scissors aria-hidden="true" size={16} />} onClick={() => useAnalysis.getState().toggleSimLink(r.n.link!.id)} />}
-            {r.n.kids.length > 0
-              ? <IconButton size="sm" variant="ghost" className="me-2" label={rowExpanded(p.id) ? `Tutup cabang ${p.name}` : `Buka cabang ${p.name}`} aria-expanded={rowExpanded(p.id)} icon={rowExpanded(p.id) ? <ChevronDown aria-hidden="true" size={16} /> : <ChevronRight aria-hidden="true" size={16} />} onClick={() => setRowOpen((o) => ({ ...o, [p.id]: !rowExpanded(p.id) }))} />
-              : <span aria-hidden="true" className="w-8 coarse:w-11 me-2 shrink-0" />}
-          </li>
-        )
-      })}
-    </ul>
+        })}
+      </ul>
+      {(showExtra || sim) && tree.extra.length > 0 && (
+        <section aria-label="Jalur cadangan" className="mt-2 border-t border-line px-4 pt-3">
+          <div className="mb-2 flex items-center justify-between text-caption font-emphasis text-fg-muted">
+            <span>Jalur cadangan</span>
+            <span className={NUM}>{tree.extra.length} kabel</span>
+          </div>
+          <ul className="m-0 p-0 list-none">
+            {tree.extra.map((l) => {
+              const a = byId.get(l.a), b = byId.get(l.b)
+              if (!a || !b) return null
+              const linkCut = simLinks.includes(l.id)
+              const tA = toneOf(a), tB = toneOf(b)
+              const down = linkCut || tA === 'down' || tB === 'down'
+              return (
+                <li key={l.id} className="flex min-h-11 items-center gap-2 border-b border-line py-1 last:border-b-0 text-caption">
+                  <span className={cn('inline-block h-0 w-4 shrink-0 border-t border-dashed', down ? 'border-status-danger' : l.kind === 'fiber' ? 'border-interactive' : 'border-fg-subtle')} aria-hidden="true" />
+                  <span className="flex-1 truncate text-fg">{a.name} ke {b.name}</span>
+                  <span className={cn('shrink-0 text-caption', down ? 'text-status-danger' : 'text-fg-muted')}>{down ? 'Putus' : KIND[l.kind]}</span>
+                  {sim && <IconButton size="md" variant="ghost" data-link={l.id} aria-pressed={linkCut} label={linkCut ? `Sambungkan lagi jalur ${a.name} ke ${b.name}` : `Putuskan jalur ${a.name} ke ${b.name}`} icon={<Scissors aria-hidden="true" size={16} />} onClick={() => useAnalysis.getState().toggleSimLink(l.id)} />}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+    </div>
   )
 
-  const empty = <div className="absolute inset-0 grid place-items-center p-6 text-center text-fg-muted"><EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada topologi" />} title="Belum ada perangkat" description="Tambahkan perangkat di mode edit untuk menggambar topologi." /></div>
+  const empty = (
+    <div className="absolute inset-0 grid place-items-center p-6 text-center text-fg-muted">
+      <EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada topologi" />} title="Belum ada perangkat" description="Tambahkan perangkat di mode edit untuk menggambar topologi." />
+    </div>
+  )
+  const emptySearch = (
+    <div className="absolute inset-0 grid place-items-center p-6 text-center text-fg-muted">
+      <EmptyState
+        isCompact
+        icon={<EmptyFigure name="Sieve" label="Sieve: filter tanpa hasil" />}
+        title="Tidak ada perangkat yang cocok"
+        description="Ubah kata kunci pencarian atau hapus filter aktif."
+        actions={<Button size="sm" variant="secondary" label="Hapus filter" onClick={() => { setQuery(''); setVlanFilter('') }} />}
+      />
+    </div>
+  )
+
+  const topoKey = `${devices.length}:${data.links.length}`
+  const moreKey = [...more].sort().join(',')
+  const hlKey = hl ? `${hl.kind}:${hl.devices.join(',')}:${hl.links.join(',')}` : ''
+  const cameraShape = `${activeSpot}|${kw}|${activeVlan}|${sel}|${moreKey}|${hlKey}|${foldAp}|${compact}|${showExtra}|${showSpof}|${topoKey}|${jump}`
 
   if (phone) {
-    // Mockup topo-light-390: segmen Peta | Topologi selebar layar, lalu kapsul gedung (menu) dan kapsul status, keterangan "Masalah dulu"
     const spotItems = [
-      { id: ALL, label: 'Semua gedung', isSelected: !spot, endContent: <span className={NUM}>{devices.length}</span>, onClick: () => { setQuery(''); setSpot(null) } },
-      ...buildings.map((b) => ({ id: b.id, label: b.name.trim(), isSelected: spot === b.id, endContent: <span className={NUM}>{devices.filter((p) => p.building === b.id).length}</span>, onClick: () => { setQuery(''); setSpot(b.id) } })),
+      { id: ALL, label: 'Semua gedung', isSelected: !activeSpot, endContent: <span className={NUM}>{devices.length}</span>, onClick: () => { setQuery(''); setSpot(null) } },
+      ...buildings.map((b) => ({ id: b.id, label: b.name.trim(), isSelected: activeSpot === b.id, endContent: <span className={NUM}>{devices.filter((p) => p.building === b.id).length}</span>, onClick: () => { setQuery(''); setSpot(b.id) } })),
     ]
     const phoneFacts = facts.split(', ').slice(1).join(', ')
     return (
@@ -944,7 +1585,31 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
             <SegmentedControlItem value="topologi" label="Topologi" icon={<Network aria-hidden="true" size={16} className="size-4 shrink-0" />} />
           </SegmentedControl>
           <div className="flex flex-wrap items-center gap-2">
-            <DropdownMenu hasChevron button={{ size: 'sm', variant: 'secondary', label: 'Sorot gedung', icon: <MapIcon aria-hidden="true" size={16} className="size-4 shrink-0 text-fg-subtle" />, children: spot ? bName(spot) : 'Semua gedung' }} items={spotItems} />
+            <DropdownMenu hasChevron button={{ size: 'sm', variant: 'secondary', label: 'Sorot gedung', icon: <MapIcon aria-hidden="true" size={16} className="size-4 shrink-0 text-fg-subtle" />, children: activeSpot ? bName(activeSpot) : 'Semua gedung' }} items={spotItems} />
+            <IconButton
+              size="sm"
+              variant="secondary"
+              label={mobileSearchOpen ? 'Tutup pencarian' : 'Cari perangkat'}
+              tooltip="Cari perangkat"
+              aria-pressed={mobileSearchOpen || Boolean(kw)}
+              icon={<Search aria-hidden="true" size={16} />}
+              onClick={() => {
+                setMobileSearchOpen((v) => {
+                  const next = !v
+                  if (next) setTimeout(() => searchRef.current?.focus(), 0)
+                  return next
+                })
+              }}
+            />
+            {tree.extra.length > 0 && (
+              <Button
+                size="sm"
+                variant="secondary"
+                label="Jalur cadangan"
+                aria-pressed={showExtra}
+                onClick={() => setShowExtra((v) => !v)}
+              />
+            )}
             {phoneFacts && (
               <span className={cn('inline-flex h-8 coarse:h-11 items-center gap-2 px-3 rounded-pill border border-line bg-surface text-caption text-fg-muted whitespace-nowrap', NUM)} role="status">
                 {downIds.length > 0 && <StatusDot variant="error" label={STATUS_LABEL.down} />}
@@ -952,12 +1617,12 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
               </span>
             )}
           </div>
-          {kw && search}
+          {(mobileSearchOpen || kw) && search}
           {clearHl}
           <div className="flex justify-between text-caption font-emphasis text-fg-muted"><span>Masalah dulu</span><span className={cn('text-fg-subtle', NUM)}>{devices.length} perangkat</span></div>
         </div>
-        <div ref={boxRef} className="relative flex-1 min-h-0 overflow-y-auto border-t border-line" style={detail ? { paddingBlockEnd: sheetFull ? 0 : 200 } : undefined}>
-          {!devices.length ? empty : phoneTree}
+        <div ref={boxRef} className={cn('relative flex-1 min-h-0 overflow-y-auto border-t border-line', sim && 'pb-44')} style={detail ? { paddingBlockEnd: sheetFull ? 0 : 200 } : undefined}>
+          {!devices.length ? empty : noMatch ? emptySearch : phoneTree}
           {overlay}
         </div>
         {detail && (
@@ -996,16 +1661,26 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
             {toggles}
             {attentionList}
           </div>
-          {sync}
+          <SyncFooter />
         </aside>
       )}
       <div ref={boxRef} className="relative flex-1 min-w-0 bg-surface-subtle">
-        {!devices.length ? empty : (
+        {!devices.length ? empty : noMatch ? emptySearch : (
           <Act.Provider value={act}>
             <ReactFlowProvider>
-              <ReactFlow aria-label="Pohon topologi" nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false} minZoom={0.05} maxZoom={1.8} zoomOnDoubleClick={false} onlyRenderVisibleElements={nodes.length > 200} proOptions={{ hideAttribution: true }} onPaneClick={() => setSel(null)} onEdgeClick={sim ? (_, e) => { const id = (e.data as WireData).link; if (id) useAnalysis.getState().toggleSimLink(id) } : undefined}>
+              <ReactFlow aria-label="Pohon topologi" nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false} minZoom={0.05} maxZoom={1.8} zoomOnDoubleClick={false} onlyRenderVisibleElements={nodes.length > 200} proOptions={{ hideAttribution: true }} onPaneClick={close} onEdgeClick={sim ? (_, e) => { const id = (e.data as WireData).link; if (id) useAnalysis.getState().toggleSimLink(id) } : undefined}>
                 <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="var(--color-line-strong)" />
-                <Camera at={at} inset={detail ? CARD_W + 24 : 0} focus={(sel && at.has(sel) ? sel : undefined) ?? [...(match ?? [])].find((id) => at.has(id)) ?? downIds.find((id) => at.has(id)) ?? shown[0]?.p.id} shape={`${spot}|${kw}|${seen}|${foldAp}|${jump}`} box={boxRef} />
+                {showMiniMap && (
+                  <MiniMap
+                    pannable
+                    zoomable
+                    nodeColor="var(--color-line-strong)"
+                    maskColor="var(--color-surface-subtle)"
+                    className="rounded-panel border border-line bg-surface"
+                    style={{ right: detail ? CARD_W + 72 : 68, bottom: 16 }}
+                  />
+                )}
+                <Camera at={at} inset={detail ? CARD_W + 24 : 0} focus={(sel && at.has(sel) ? sel : undefined) ?? [...(match ?? [])].find((id) => at.has(id)) ?? downIds.find((id) => at.has(id)) ?? shown[0]?.p.id} shape={cameraShape} box={boxRef} />
                 <ZoomButtons className={detail ? 'end-90' : 'end-4'} onFull={fullscreen} />
               </ReactFlow>
             </ReactFlowProvider>
@@ -1019,8 +1694,8 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
           )}
           <span className={cn(chipCls, 'font-emphasis text-fg')}>
             <MapIcon aria-hidden="true" size={16} className="size-4 shrink-0 text-fg-subtle" />
-            {spot ? `Sorot: ${bName(spot)}` : 'Semua gedung'}
-            {spot && <IconButton label="Hapus sorotan gedung" size="sm" variant="ghost" icon={<X aria-hidden="true" size={16} />} className="-me-2" onClick={() => setSpot(null)} />}
+            {activeSpot ? `Sorot: ${bName(activeSpot)}` : 'Semua gedung'}
+            {activeSpot && <IconButton label="Hapus sorotan gedung" size="sm" variant="ghost" icon={<X aria-hidden="true" size={16} />} className="-me-2" onClick={() => setSpot(null)} />}
           </span>
           <span className={cn(chipCls, 'text-fg-muted', NUM)} role="status">{facts}{folded.length > 0 && `, ${new Set(folded.map((f) => f.building)).size} gedung dilipat`}</span>
           {clearHl}
@@ -1036,4 +1711,3 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
     </div>
   )
 }
-

@@ -4,7 +4,8 @@ import type { Data } from '../dataStore'
 import { buildGraph, impactOf, shortestPath, useAnalysis } from '../analysis'
 import { canEdit, useMe } from '../collab'
 import { linkMeta } from '../links'
-import { effStatus, fmtAgo, history, useLive, useLiveFull, type HourStat } from '../live'
+import { effStatus, fmtAgo, history, useLive, useLiveFull, useReplay, type HourStat } from '../live'
+import { deviceTelemetryStatus, useTelemetry } from '../telemetry'
 import { useMapStore } from '../store'
 import type { DeviceProps, DeviceType } from '../types'
 import { ListRow, Meta } from './Row'
@@ -20,11 +21,11 @@ import { DeviceStatus } from './DeviceStatus'
 import { toast } from '../toast'
 import { floorLabel as floorLabelOf, floorName } from '../dataUtil'
 import { devicePath, onLinkClick } from '../router'
-import { pct, time, unit } from '../format'
+import { dateTime, pct, time, unit } from '../format'
 import { LINK_KIND_LABEL } from '../labels'
 import { cn } from '../ui/cn'
 
-const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server' }
+const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server', ups: 'UPS', patch: 'Patch panel' }
 
 interface DeviceDetailProps {
   device: DeviceProps
@@ -37,7 +38,11 @@ interface DeviceDetailProps {
 
 export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEditor, compact = false }: DeviceDetailProps) {
   const live = useLiveFull()
-  const enabled = useLive((s) => s.enabled)
+  const tel = useTelemetry()
+  const replayOn = useReplay((s) => s.on && s.t !== null)
+  const replayAt = useReplay((s) => s.t)
+  const simOn = useAnalysis((s) => s.sim)
+  const enabled = useLive((s) => s.enabled) && !replayOn
   const role = useMe((s) => s.role)
   const select = useMapStore((s) => s.select)
   const requestFocus3d = useMapStore((s) => s.requestFocus3d)
@@ -74,6 +79,8 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   const locationText = `${building?.name ?? device.building}, ${floorName(building, device.level)}${device.room ? `, ${device.room}` : ''}`
 
   const st = effStatus(device, live)
+  const telSt = deviceTelemetryStatus(device, live, tel)
+  const statusTone = telSt === 'warn' ? 'warning' : telSt === 'none' ? 'unknown' : telSt
   const liveEntry = device.sim ? undefined : live[device.id]
   const names = useMemo(() => Object.fromEntries(data.devices.features.map((f) => [f.properties.id, f.properties.name])), [data.devices])
 
@@ -122,16 +129,18 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   const editable = canEdit(role) && !!onEdit
 
   const syncAt = useLive((s) => s.at)
-  const statusNote = device.sim
-    ? '(simulasi)'
-    : liveEntry
-      ? [liveEntry.status === 'up' && liveEntry.rtt !== undefined && unit(liveEntry.rtt, 'ms', 1), liveEntry.status === 'down' && `sejak ${fmtAgo(liveEntry.since)}`, syncAt && `dicek ${fmtAgo(syncAt)} lalu`].filter(Boolean).join(', ')
-      : 'belum ada hasil ping'
+  const statusNote = replayOn && replayAt !== null
+    ? `Putar ulang: ${dateTime(replayAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}`
+    : device.sim
+      ? '(simulasi)'
+      : liveEntry
+        ? [liveEntry.status === 'up' && liveEntry.rtt !== undefined && unit(liveEntry.rtt, 'ms', 1), liveEntry.status === 'down' && `sejak ${fmtAgo(liveEntry.since)}`, syncAt && `dicek ${fmtAgo(syncAt)} lalu`].filter(Boolean).join(', ')
+        : 'belum ada hasil ping'
   const vitals = useVitals(device.id, enabled)
   const focus3d = () => { requestFocus3d(device.id); refocus('[aria-label="Tampilan gedung 3D"]', '[aria-label="Kontrol 3D"]') }
   const editHere = () => { onEdit!(device.id) }
-  const pathBtn = <ToggleButton className="w-full aria-pressed:bg-surface-selected aria-pressed:text-interactive" label="Jalur" tooltip="Jalur kabel dari perangkat ini" isPressed={pathOpen} size={compact ? 'md' : 'sm'} icon={<Route aria-hidden="true" size={16} className="shrink-0" />} onPressedChange={togglePath} />
-  const impactBtn = <Button label="Dampak" tooltip="Cek dampak bila perangkat ini mati" variant="secondary" size={compact ? 'md' : 'sm'} className="w-full" icon={<CircleAlert aria-hidden="true" size={16} className="shrink-0" />} onClick={runImpact} />
+  const pathBtn = <ToggleButton className="w-full aria-pressed:bg-surface-selected aria-pressed:text-interactive" label="Jalur" tooltip={simOn ? 'Nonaktifkan mode simulasi dulu' : 'Jalur kabel dari perangkat ini'} isDisabled={simOn} isPressed={pathOpen} size={compact ? 'md' : 'sm'} icon={<Route aria-hidden="true" size={16} className="shrink-0" />} onPressedChange={togglePath} />
+  const impactBtn = <Button label="Dampak" tooltip={simOn ? 'Nonaktifkan mode simulasi dulu' : 'Cek dampak bila perangkat ini mati'} isDisabled={simOn} variant="secondary" size={compact ? 'md' : 'sm'} className="w-full" icon={<CircleAlert aria-hidden="true" size={16} className="shrink-0" />} onClick={runImpact} />
 
   return (
     <div className="text-body">
@@ -160,7 +169,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         <div className="flex flex-wrap items-center gap-2 px-4 pt-3 tabular-nums text-caption">
           {st === 'none'
             ? <DeviceStatus tone="unknown" label="Tidak dipantau" />
-            : <DeviceStatus tone={st} className={cn('font-emphasis', st === 'up' ? 'text-status-ok' : st === 'down' ? 'text-status-danger' : undefined)} />}
+            : <DeviceStatus tone={statusTone} className={cn('font-emphasis', statusTone === 'up' ? 'text-status-ok' : statusTone === 'down' ? 'text-status-danger' : statusTone === 'warning' ? 'text-status-warn' : undefined)} />}
           <span className="text-fg-muted">{statusNote}</span>
         </div>
       </section>
@@ -287,7 +296,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
       <div className="px-2 pb-2 rule-t">
         <Fold icon={Cable} label={`Port dan koneksi (${neighbors.length})`}>
           <div className="flex flex-col gap-3 px-2 pb-2">
-            {canEdit(role) && (
+            {canEdit(role) && !replayOn && (
               <section aria-label="Simulasi status">
                 <div className="text-caption font-emphasis text-fg-muted">Simulasi status</div>
                 <StatusSwitch dev={device} />

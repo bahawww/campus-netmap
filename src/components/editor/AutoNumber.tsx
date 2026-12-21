@@ -42,6 +42,12 @@ export default function AutoNumber({ ctx }: { ctx: EditorCtx }) {
   const eff: Target = hasRooms ? target : 'name'
   const selDevs = devs.filter((f) => selectedIds.includes(f.properties.id))
   const allAp = !hasRooms && selDevs.length > 0 && selDevs.every((f) => f.properties.type === 'ap')
+  const selKind = hasRooms ? 'room' : allAp ? 'ap' : 'device'
+  const [seenKind, setSeenKind] = useState(selKind)
+  if (selKind !== seenKind) {
+    setSeenKind(selKind)
+    setPat(null)
+  }
   const defPat = eff === 'code' ? '{gedung}.{l}{nn}' : allAp ? 'AP-{l}-{nn}' : 'Ruang {n}'
   const pattern = pat ?? defPat
 

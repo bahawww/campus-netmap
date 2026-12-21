@@ -7,6 +7,7 @@ import { EXPLODE_DEFAULT, deviceCube, elevation, explodeFactor } from '../links'
 import type { St } from '../live'
 import type { MapPalette } from '../mapPalette'
 import { SLAB_H } from './storeys3d'
+import type { PlaneSpec } from './twin3dSection'
 
 export const LABELS_3D_LAYER_ID = 'labels-3d'
 export const LABEL_MIN_ZOOM = 18.5
@@ -40,7 +41,7 @@ export interface Card3d {
   off: number
   name: string
   type: string
-  status: 'up' | 'down' | 'none'
+  status: 'up' | 'down' | 'warn' | 'none'
   ip: string
   floor: string
 }
@@ -78,6 +79,7 @@ export interface Labels3dLayer extends CustomLayerInterface {
   setExplode: (k: number) => void
   setCard: (card: Card3d | null) => void
   setRulerLabel: (r: RulerLabel3d | null) => void
+  setSection?: (planes: readonly PlaneSpec[] | null, anchor?: Pt | null) => void
 }
 
 // Posisi label tepat di atas kubus perangkat; lantai basement (level < 0) dilewati sama seperti deviceCube
@@ -153,26 +155,35 @@ export function buildLabels3d(items: readonly Label3dSource[], pal: MapPalette, 
   return [...out, ...rl].sort((a, b) => a.rank - b.rank) // sort stabil: urutan masuk dipertahankan dalam satu prioritas
 }
 
-const makeLabelEl = (l: Label3d): HTMLDivElement => {
-  const el = document.createElement('div')
+const applyLabelStyle = (el: HTMLDivElement, l: Label3d) => {
   el.textContent = l.text
   el.style.fontFamily = 'var(--font-sans, -apple-system, BlinkMacSystemFont, "Inter Variable", system-ui, sans-serif)'
   el.style.fontSize = l.room ? '10px' : '11px'
   el.style.fontWeight = l.room ? '600' : '700'
-  if (l.dim) el.style.opacity = '0.55'
+  el.style.opacity = l.dim ? '0.55' : ''
   el.style.lineHeight = '1.2'
   el.style.whiteSpace = 'nowrap'
   el.style.userSelect = 'none'
   el.style.pointerEvents = 'none'
   el.style.color = l.color
   el.style.textShadow = `0 0 3px ${l.halo}, -1px -1px 0 ${l.halo}, 1px -1px 0 ${l.halo}, -1px 1px 0 ${l.halo}, 1px 1px 0 ${l.halo}`
+}
+
+const makeLabelEl = (l: Label3d): HTMLDivElement => {
+  const el = document.createElement('div')
+  applyLabelStyle(el, l)
   return el
 }
 
-const STATUS_ID: Record<Card3d['status'], string> = { up: STATUS_LABEL.up, down: STATUS_LABEL.down, none: STATUS_LABEL.unknown }
+const labelKeyOf = (l: Label3d) =>
+  l.id ? `d:${l.id}` : `r:${l.room ? 1 : 0}:${l.text}:${l.pos[0].toFixed(6)},${l.pos[1].toFixed(6)}:${l.z0}`
+
+const labelSigOf = (l: Label3d) => `${l.text}|${l.color}|${l.halo}|${l.room ? 1 : 0}|${l.dim ? 1 : 0}`
+
+const STATUS_ID: Record<Card3d['status'], string> = { up: STATUS_LABEL.up, warn: STATUS_LABEL.warning, down: STATUS_LABEL.down, none: STATUS_LABEL.unknown }
 // DOM polos tanpa React: kelas Tailwind sebagai string (dipindai dari src/); bentuk kartu = permukaan padat chrome peta
 const CARD_BOX = 'absolute bottom-3 left-1/2 w-max max-w-56 -translate-x-1/2 rounded-card border border-line bg-surface px-3 py-2 font-sans text-caption text-fg shadow-popover'
-const CARD_STATUS: Record<Card3d['status'], string> = { up: 'text-status-ok', down: 'text-status-danger', none: 'text-fg-muted' }
+const CARD_STATUS: Record<Card3d['status'], string> = { up: 'text-status-ok', warn: 'text-status-warn', down: 'text-status-danger', none: 'text-fg-muted' }
 const RULER_BOX = '-translate-1/2 rounded-pill border border-line bg-surface px-2 py-1 tabular-nums text-caption whitespace-nowrap text-fg shadow-popover'
 // Gaya kartu = permukaan padat chrome peta (FLOAT di mapFloat.ts); semua teks lewat textContent
 const makeCardEl = (c: Card3d): HTMLDivElement => {
@@ -215,8 +226,25 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
   let zScale = 0
   let card: { obj: CSS2DObject; z0: number; off: number } | null = null
   let ruler: { obj: CSS2DObject; z0: number; off: number } | null = null
+  let sectionPlanes: readonly PlaneSpec[] = []
+  let secAnchor: [number, number] | null = null
+  let secScale = 0
+  const labelMap = new Map<string, { obj: CSS2DObject; el: HTMLDivElement; sig: string }>()
+  let orderedLabelObjs: CSS2DObject[] = []
   const placed: Box[] = []
   const zOf = (z0: number, off: number) => (z0 * explodeFactor(k) + off) * zScale
+  const insideSection = (obj: CSS2DObject) => {
+    if (!sectionPlanes.length) return true
+    const ax = secAnchor ? secAnchor[0] : originXY[0]
+    const ay = secAnchor ? secAnchor[1] : originXY[1]
+    const sc = secAnchor ? secScale : zScale
+    if (!sc) return true
+    const lx = (originXY[0] + obj.position.x - ax) / sc
+    const ly = (ay - (originXY[1] + obj.position.y)) / sc
+    const lz = (obj.userData.z0 as number) * explodeFactor(k) + (obj.userData.off as number)
+    for (const p of sectionPlanes) if (p.nx * lx + p.ny * ly + p.nz * lz + p.c < -1e-4) return false
+    return true
+  }
 
   const syncSize = () => {
     if (!renderer || !map) return
@@ -231,28 +259,70 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
   }
 
   const clearLabels = () => {
+    for (const entry of labelMap.values()) { group.remove(entry.obj); entry.el.remove() }
+    labelMap.clear()
+    orderedLabelObjs = []
     group.clear()
     card = null
     ruler = null
     renderer?.domElement.replaceChildren()
   }
 
-  const rebuild = (labels: Label3d[]) => {
-    clearLabels()
-    if (!labels.length) return
-    // Koordinat relatif ke titik asal lokal supaya posisi float32 tidak bergetar di zoom dekat
-    const first = labels[0].pos
-    const o = MercatorCoordinate.fromLngLat([first[0], first[1]], 0)
-    origin.makeTranslation(o.x, o.y, 0)
-    originXY = [o.x, o.y]
-    zScale = o.meterInMercatorCoordinateUnits()
-    for (const l of labels) {
-      const mc = MercatorCoordinate.fromLngLat([l.pos[0], l.pos[1]], 0)
-      const obj = new CSS2DObject(makeLabelEl(l))
-      obj.position.set(mc.x - o.x, mc.y - o.y, zOf(l.z0, l.off))
-      obj.userData = { id: l.id, z0: l.z0, off: l.off, w: l.text.length * (l.room ? ROOM_CHAR_W : LABEL_CHAR_W), h: l.room ? ROOM_BOX_H : LABEL_BOX_H }
-      group.add(obj)
+  const reconcile = (labels: Label3d[]) => {
+    if (!labels.length) {
+      for (const entry of labelMap.values()) { group.remove(entry.obj); entry.el.remove() }
+      labelMap.clear()
+      orderedLabelObjs = []
+      return
     }
+    // Koordinat relatif ke titik asal lokal supaya posisi float32 tidak bergetar di zoom dekat
+    if (!zScale) {
+      const first = labels[0].pos
+      const o = MercatorCoordinate.fromLngLat([first[0], first[1]], 0)
+      origin.makeTranslation(o.x, o.y, 0)
+      originXY = [o.x, o.y]
+      zScale = o.meterInMercatorCoordinateUnits()
+    }
+    const seen = new Map<string, number>()
+    const keep = new Set<string>()
+    const nextOrder: CSS2DObject[] = []
+    for (const l of labels) {
+      const base = labelKeyOf(l)
+      const n = seen.get(base) ?? 0
+      seen.set(base, n + 1)
+      const key = n ? `${base}#${n}` : base
+      keep.add(key)
+      const sig = labelSigOf(l)
+      const mc = MercatorCoordinate.fromLngLat([l.pos[0], l.pos[1]], 0)
+      const w = l.text.length * (l.room ? ROOM_CHAR_W : LABEL_CHAR_W)
+      const h = l.room ? ROOM_BOX_H : LABEL_BOX_H
+      const existing = labelMap.get(key)
+      if (existing) {
+        if (existing.sig !== sig) {
+          applyLabelStyle(existing.el, l)
+          existing.sig = sig
+        }
+        existing.obj.position.set(mc.x - originXY[0], mc.y - originXY[1], zOf(l.z0, l.off))
+        existing.obj.userData = { id: l.id, z0: l.z0, off: l.off, w, h }
+        nextOrder.push(existing.obj)
+      } else {
+        const el = makeLabelEl(l)
+        const obj = new CSS2DObject(el)
+        obj.position.set(mc.x - originXY[0], mc.y - originXY[1], zOf(l.z0, l.off))
+        obj.userData = { id: l.id, z0: l.z0, off: l.off, w, h }
+        group.add(obj)
+        labelMap.set(key, { obj, el, sig })
+        nextOrder.push(obj)
+      }
+    }
+    for (const [key, entry] of labelMap) {
+      if (!keep.has(key)) {
+        group.remove(entry.obj)
+        entry.el.remove()
+        labelMap.delete(key)
+      }
+    }
+    orderedLabelObjs = nextOrder
   }
 
   return {
@@ -283,7 +353,9 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
         })
         ro.observe(m.getCanvas())
       }
-      rebuild(pending)
+      reconcile(pending)
+      if (cardSrc) this.setCard(cardSrc)
+      if (rulerSrc) this.setRulerLabel(rulerSrc)
     },
     render(_gl, args) {
       if (!renderer || !map) return
@@ -296,28 +368,31 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
       renderer.domElement.style.display = ''
       camera.projectionMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(origin)
       placed.length = 0
-      // Prioritas 0: kartu hover menempati kotaknya lebih dulu, label lain yang menabraknya disembunyikan
+      // Prioritas 0: kartu hover & label ukur menempati kotaknya lebih dulu, label lain yang menabraknya disembunyikan
       if (card) {
         tmpVec.copy(card.obj.position).applyMatrix4(camera.projectionMatrix)
-        card.obj.visible = isLabelVisible(LABEL_MIN_ZOOM, tmpVec.x, tmpVec.y, tmpVec.z)
+        card.obj.visible = isLabelVisible(LABEL_MIN_ZOOM, tmpVec.x, tmpVec.y, tmpVec.z) && insideSection(card.obj)
         if (card.obj.visible) placed.push(cardBox((tmpVec.x * 0.5 + 0.5) * lastW, (0.5 - tmpVec.y * 0.5) * lastH))
       }
-      if (ruler) {
+      if (ruler && rulerSrc) {
         tmpVec.copy(ruler.obj.position).applyMatrix4(camera.projectionMatrix)
-        ruler.obj.visible = isLabelVisible(LABEL_MIN_ZOOM, tmpVec.x, tmpVec.y, tmpVec.z)
+        ruler.obj.visible = isLabelVisible(LABEL_MIN_ZOOM, tmpVec.x, tmpVec.y, tmpVec.z) && insideSection(ruler.obj)
+        if (ruler.obj.visible) placed.push(labelBox((tmpVec.x * 0.5 + 0.5) * lastW, (0.5 - tmpVec.y * 0.5) * lastH, rulerSrc.text.length * LABEL_CHAR_W + 16, LABEL_BOX_H + 8))
       }
-      // group.children sudah berurutan prioritas (lihat buildLabels3d); yang menabrak label sebelumnya disembunyikan
-      for (const child of group.children) {
-        if (child === card?.obj || child === ruler?.obj) continue
+      // orderedLabelObjs berurutan prioritas (lihat buildLabels3d); yang menabrak label sebelumnya atau di luar potongan disembunyikan
+      for (const child of orderedLabelObjs) {
         if (cardSrc?.id && child.userData.id === cardSrc.id) { child.visible = false; continue }
         tmpVec.copy(child.position).applyMatrix4(camera.projectionMatrix)
-        child.visible = isLabelVisible(zoom, tmpVec.x, tmpVec.y, tmpVec.z)
+        child.visible = isLabelVisible(zoom, tmpVec.x, tmpVec.y, tmpVec.z) && insideSection(child)
         if (!child.visible) continue
         const b = labelBox((tmpVec.x * 0.5 + 0.5) * lastW, (0.5 - tmpVec.y * 0.5) * lastH, child.userData.w as number, child.userData.h as number)
         child.visible = !placed.some((p) => overlaps(p, b))
         if (child.visible) placed.push(b)
       }
       renderer.render(scene, camera)
+      // CSS2DRenderer menulis ulang z-index tiap frame menurut kedalaman NDC; tegaskan kembali agar kartu & ukur tetap di atas
+      if (card) card.obj.element.style.zIndex = '5'
+      if (ruler) ruler.obj.element.style.zIndex = '6'
     },
     onRemove() {
       clearLabels()
@@ -327,6 +402,7 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
       renderer?.domElement.remove()
       renderer = null
       map = null
+      zScale = 0
       lastW = 0
       lastH = 0
     },
@@ -373,13 +449,22 @@ export function createLabels3dLayer(id = LABELS_3D_LAYER_ID): Labels3dLayer {
       }
       map?.triggerRepaint()
     },
+    setSection(planes, anchor = null) {
+      sectionPlanes = planes ? [...planes] : []
+      if (anchor) {
+        const mc = MercatorCoordinate.fromLngLat(anchor, 0)
+        secAnchor = [mc.x, mc.y]
+        secScale = mc.meterInMercatorCoordinateUnits()
+      } else {
+        secAnchor = null
+        secScale = 0
+      }
+      map?.triggerRepaint()
+    },
     update(labels) {
       pending = labels
       if (renderer) {
-        zScale = 0
-        rebuild(labels)
-        if (cardSrc) this.setCard(cardSrc)
-        if (rulerSrc) this.setRulerLabel(rulerSrc)
+        reconcile(labels)
         if (!labels.length && !cardSrc && !rulerSrc) renderer.domElement.style.display = 'none'
       }
       map?.triggerRepaint()

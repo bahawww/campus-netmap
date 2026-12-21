@@ -146,7 +146,9 @@ describe('twin3d pick', () => {
     // lantai 0 tersembunyi + lantai 1 hantu → pelat hantu
     expect(pickTwin(down(e[0], e[1]), [], polys, (lv) => (lv === 1 ? 2 : 3), f)).toEqual({ kind: 'ghost', level: 1, at: [e[0], e[1]] })
     const dev = { id: 'd', level: 0, box: new THREE.Box3(new THREE.Vector3(e[0] - 1, e[1] - 1, 0), new THREE.Vector3(e[0] + 1, e[1] + 1, 3)) }
-    expect(pickTwin(down(e[0], e[1]), [dev], polys, () => 0, f)).toEqual({ kind: 'device', id: 'd', level: 0 })
+    // pelat pekat lantai 1 menutupi perangkat lantai 0; saat lantai 1 hantu, perangkat lantai 0 terpilih
+    expect(pickTwin(down(e[0], e[1]), [dev], polys, () => 0, f)).toEqual({ kind: 'slab', level: 1, at: [e[0], e[1]] })
+    expect(pickTwin(down(e[0], e[1]), [dev], polys, (lv) => (lv === 1 ? 2 : 1), f)).toEqual({ kind: 'device', id: 'd', level: 0 })
     expect(pickTwin(down(e[0] + 50, e[1]), [dev], polys, () => 0, f)).toBeNull()
   })
   it('review v4: pelat lantai atas menutupi tangga lantai bawah; anak tangga menang saat sejajar pelatnya', () => {
