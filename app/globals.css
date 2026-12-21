@@ -195,7 +195,11 @@
     --motion-dur-spring-fast: 380ms;
     --motion-dur-handoff: 420ms;
     --motion-dur-expand: 420ms;
+    --motion-dur-page: 420ms;
+    --motion-dur-page-out: 180ms;
+    --motion-dur-menu-glide: 440ms;
     --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-apple-glide: cubic-bezier(0.28, 0.11, 0.32, 1);
     --ease-spring: linear(0, 0.069 7.1%, 0.222 14.3%, 0.391 21.4%, 0.555 28.6%, 0.688 35.7%, 0.795 42.9%, 0.872 50%, 0.926 57.1%, 0.963 64.3%, 0.985 71.4%, 0.999 78.6%, 1.005 85.7%, 1.008 92.9%, 1);
     --ease-spring-crisp: linear(0, 0.081 7.1%, 0.239 14.3%, 0.418 21.4%, 0.575 28.6%, 0.708 35.7%, 0.805 42.9%, 0.878 50%, 0.928 57.1%, 0.96 64.3%, 0.98 71.4%, 0.992 78.6%, 0.999 85.7%, 1.002 92.9%, 1);
     --ease-spring-soft: linear(0, 0.08 7.1%, 0.237 14.3%, 0.405 21.4%, 0.549 28.6%, 0.671 35.7%, 0.765 42.9%, 0.835 50%, 0.886 57.1%, 0.922 64.3%, 0.947 71.4%, 0.964 78.6%, 0.976 85.7%, 0.984 92.9%, 1);
@@ -210,6 +214,7 @@
     --menu-shift-y: -6px;
     --motion-stagger: 40ms;
     --motion-enter-y: 4px;
+    --motion-page-enter-y: 8px;
 
     --z-map-overlay: 10;
     --z-dock: 20;
@@ -505,8 +510,8 @@
 
 /* ---- View Transitions ---- */
 ::view-transition-group(netmap-map) {
-  animation-duration: var(--motion-dur-base);
-  animation-timing-function: var(--motion-ease-out);
+  animation-duration: var(--motion-dur-menu-glide);
+  animation-timing-function: var(--ease-apple-glide);
 }
 [data-vt-bottomnav][data-vt-on] { background-color: var(--material-solid); backdrop-filter: none; }
 ::view-transition-group(bottomnav) { z-index: 1; animation: none; }
@@ -516,13 +521,13 @@
 ::view-transition-group(root),
 ::view-transition-old(root),
 ::view-transition-new(root) { animation: none; }
-::view-transition-old(netmap-map):only-child { animation: fw-vt-out var(--motion-dur-fast) var(--motion-ease-out) both; }
-::view-transition-new(netmap-map):only-child { animation: fw-vt-in var(--motion-dur-base) var(--motion-ease-out) 40ms both; }
+::view-transition-old(netmap-map):only-child { animation: fw-vt-out var(--motion-dur-page-out) var(--motion-ease-out) both; }
+::view-transition-new(netmap-map):only-child { animation: fw-vt-in var(--motion-dur-page) var(--ease-apple-glide) 50ms both; }
 ::view-transition-group(page) { animation: none; }
-::view-transition-old(page) { animation: fw-vt-out var(--motion-dur-fast) var(--motion-ease-out) both; }
-::view-transition-new(page) { animation: fw-vt-in var(--motion-dur-base) var(--motion-ease-out) 40ms both; }
+::view-transition-old(page) { animation: fw-vt-out var(--motion-dur-page-out) var(--motion-ease-out) both; }
+::view-transition-new(page) { animation: fw-vt-in var(--motion-dur-page) var(--ease-apple-glide) 50ms both; }
 @keyframes fw-vt-out { to { opacity: 0; } }
-@keyframes fw-vt-in { from { opacity: 0; transform: translateY(var(--motion-enter-y)); } }
+@keyframes fw-vt-in { from { opacity: 0; transform: translateY(var(--motion-page-enter-y)); } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
@@ -534,6 +539,8 @@
   [data-nav-glide-ready] .nm-nav-ind { background-color: transparent; }
   [data-sub-ready] [aria-current=page] { background-color: transparent; }
   [data-floor-ready] [aria-pressed=true] { background-color: transparent; }
+  [data-sidenav-ready] [aria-current=page],
+  [data-sidenav-ready] [aria-current=page]:hover { background-color: transparent; }
   .peer:active:enabled + [data-switch-track] [data-switch-knob] { scale: 1.18 0.93; }
   @media (prefers-reduced-motion: reduce) {
     .peer:active:enabled + [data-switch-track] [data-switch-knob] { scale: none; }
@@ -613,8 +620,8 @@
 @utility ui-glide-pill {
   &[data-glide-anim] {
     transition-property: clip-path, background-color, opacity;
-    transition-duration: 400ms, 220ms, 180ms;
-    transition-timing-function: var(--ease-spring-crisp), var(--motion-ease-out), var(--motion-ease-out);
+    transition-duration: var(--motion-dur-menu-glide), 220ms, 180ms;
+    transition-timing-function: var(--ease-apple-glide), var(--motion-ease-out), var(--motion-ease-out);
   }
   @media (prefers-reduced-motion: reduce) {
     &[data-glide-anim] { transition: none; }
@@ -622,9 +629,9 @@
 }
 @utility ui-nav-pill {
   &[data-glide-anim] {
-    transition-property: transform, width, opacity;
-    transition-duration: 400ms, 400ms, 200ms;
-    transition-timing-function: var(--ease-spring-crisp), var(--ease-spring-crisp), var(--motion-ease-out);
+    transition-property: transform, width, height, opacity;
+    transition-duration: var(--motion-dur-menu-glide), var(--motion-dur-menu-glide), var(--motion-dur-menu-glide), 200ms;
+    transition-timing-function: var(--ease-apple-glide), var(--ease-apple-glide), var(--ease-apple-glide), var(--motion-ease-out);
   }
   @media (prefers-reduced-motion: reduce) {
     &[data-glide-anim] { transition: none; }

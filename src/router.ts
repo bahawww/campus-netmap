@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
-import { durations, easings, prefersReducedMotion } from './formwork/motionTokens'
+import { prefersReducedMotion, springDurations, springEasings } from './formwork/motionTokens'
 import { ROUTES, resolveRoute } from './routes/table'
 
 // Router kecil dengan API tetap untuk seluruh aplikasi. Di Next, rute = halaman App Router (app/(shell)/**): ganti jalur
@@ -88,8 +88,13 @@ type Doc = Document & { startViewTransition?: (cb: () => void | Promise<void>) =
 const getDoc = () => (typeof document === 'undefined' ? null : (document as Doc))
 function fadeIn() {
   const el = getDoc()?.querySelector<HTMLElement>('[data-vt-page]')
-  const y = (el && getComputedStyle(el).getPropertyValue('--motion-enter-y').trim()) || '4px'
-  el?.animate([{ opacity: 0, transform: `translateY(${y})` }, { opacity: 1, transform: 'none' }], { duration: parseFloat(durations.base), easing: easings.out })
+  if (!el || typeof el.animate !== 'function') return
+  if (typeof el.getAnimations === 'function') for (const a of el.getAnimations()) a.cancel()
+  const y = getComputedStyle(el).getPropertyValue('--motion-page-enter-y').trim() || '8px'
+  el.animate(
+    [{ opacity: 0, transform: `translateY(${y})` }, { opacity: 1, transform: 'translateY(0px)' }],
+    { duration: springDurations.page, easing: springEasings.glide },
+  )
 }
 // Nama `page` hanya di satu slot: selama commit Shell bisa sesaat punya dua [data-vt-page], dan nama ganda membatalkan transisi
 function nameSlots(doc: Doc, n: string) {

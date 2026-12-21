@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useMapStore } from '../store'
 import type { Floor } from '../types'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
@@ -17,47 +17,59 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit, side, 
   const deskRail = inline || (!phone && !mobileEdit && side !== 'left')
   const listRef = useRef<HTMLDivElement>(null)
   const pillRef = useRef<HTMLSpanElement>(null)
+  const rafRef = useRef(0)
+  const placeRef = useRef<(instant?: boolean) => void>(() => {})
 
-  useLayoutEffect(() => {
+  placeRef.current = (instant = false) => {
     const list = listRef.current
     const pill = pillRef.current
     if (!list || !pill) return
-    let raf = 0
-    const place = (instant = false) => {
-      raf = 0
-      const sel = list.querySelector<HTMLElement>('[aria-pressed="true"]')
-      if (!sel || !sel.offsetHeight) {
-        pill.style.opacity = '0'
-        delete list.dataset.floorReady
-        delete pill.dataset.glideAnim
-        return
-      }
-      if (instant) delete pill.dataset.glideAnim
-      pill.style.width = `${sel.offsetWidth}px`
-      pill.style.height = `${sel.offsetHeight}px`
-      pill.style.transform = `translate3d(${sel.offsetLeft}px, ${sel.offsetTop}px, 0)`
-      pill.style.opacity = '1'
-      if (list.dataset.floorReady === undefined) {
-        list.dataset.floorReady = ''
-        raf = requestAnimationFrame(() => {
-          raf = 0
-          pill.dataset.glideAnim = ''
-        })
-      } else if (instant) {
-        raf = requestAnimationFrame(() => {
-          raf = 0
-          pill.dataset.glideAnim = ''
-        })
-      }
+    const sel = list.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!sel || !sel.offsetHeight) {
+      pill.style.opacity = '0'
+      delete list.dataset.floorReady
+      delete pill.dataset.glideAnim
+      return
     }
-    place()
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => place(true)) : null
-    ro?.observe(list)
-    return () => {
-      ro?.disconnect()
-      if (raf) cancelAnimationFrame(raf)
+    if (instant) delete pill.dataset.glideAnim
+    pill.style.width = `${sel.offsetWidth}px`
+    pill.style.height = `${sel.offsetHeight}px`
+    pill.style.transform = `translate3d(${sel.offsetLeft}px, ${sel.offsetTop}px, 0)`
+    pill.style.opacity = '1'
+    if (list.dataset.floorReady === undefined || instant) {
+      list.dataset.floorReady = ''
+      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = 0
+        pill.dataset.glideAnim = ''
+      })
     }
+  }
+
+  useLayoutEffect(() => {
+    placeRef.current(false)
   }, [level, floors.length, deskRail])
+
+  useEffect(() => {
+    const list = listRef.current
+    if (!list || typeof ResizeObserver !== 'function') return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current) }
+    let lastW = list.getBoundingClientRect().width
+    let lastH = list.getBoundingClientRect().height
+    const ro = new ResizeObserver((entries) => {
+      const r = entries[0]?.contentRect
+      const w = r ? r.width : list.getBoundingClientRect().width
+      const h = r ? r.height : list.getBoundingClientRect().height
+      if (Math.abs(w - lastW) < 0.5 && Math.abs(h - lastH) < 0.5) return
+      lastW = w
+      lastH = h
+      placeRef.current(true)
+    })
+    ro.observe(list)
+    return () => {
+      ro.disconnect()
+      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+    }
+  }, [])
 
   return (
     <form

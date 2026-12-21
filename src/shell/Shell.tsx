@@ -807,6 +807,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
               <SideNav
                 width={railed ? SIDE_RAIL : SIDE_OPEN}
                 collapsible={{ isCollapsed: railed }}
+                activeKey={`${path}|${onTopo ? 'topologi' : ''}|${railed ? '1' : '0'}`}
                 head={<SidebarHead railed={railed} disabled={editing} onToggle={toggleRail} />}
                 foot={<SidebarFoot railed={railed} />}
               >

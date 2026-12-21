@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import * as TG from '@radix-ui/react-toggle-group'
 import { cn } from './cn'
 import { FOCUS, HEIGHT, type ControlSize } from './control'
@@ -26,51 +26,63 @@ export function SegmentedControl({ label, size, value, onChange, layout = 'hug',
 }) {
   const rootRef = useRef<HTMLDivElement>(null)
   const pillRef = useRef<HTMLSpanElement>(null)
+  const rafRef = useRef(0)
+  const placeRef = useRef<(instant?: boolean) => void>(() => {})
 
-  useLayoutEffect(() => {
+  placeRef.current = (instant = false) => {
     const root = rootRef.current
     const pill = pillRef.current
     if (!root || !pill) return
-    let raf = 0
-    const place = (instant = false) => {
-      raf = 0
-      const sel = Array.from(root.children).find(
-        (el): el is HTMLElement => el instanceof HTMLElement && el.getAttribute('role') === 'radio' && el.getAttribute('aria-checked') === 'true',
-      )
-      const layerRect = pill.getBoundingClientRect()
-      const selRect = sel?.getBoundingClientRect()
-      if (!sel || !selRect || !layerRect.width || !selRect.width) {
-        pill.style.opacity = '0'
-        delete root.dataset.segReady
-        delete pill.dataset.glideAnim
-        return
-      }
-      if (instant) delete pill.dataset.glideAnim
-      const left = Math.max(0, selRect.left - layerRect.left)
-      const right = Math.max(0, layerRect.right - selRect.right)
-      pill.style.clipPath = `inset(0px ${right}px 0px ${left}px round var(--radius-pill))`
-      pill.style.opacity = '1'
-      if (root.dataset.segReady === undefined) {
-        root.dataset.segReady = ''
-        raf = requestAnimationFrame(() => {
-          raf = 0
-          pill.dataset.glideAnim = ''
-        })
-      } else if (instant) {
-        raf = requestAnimationFrame(() => {
-          raf = 0
-          pill.dataset.glideAnim = ''
-        })
-      }
+    const sel = Array.from(root.children).find(
+      (el): el is HTMLElement => el instanceof HTMLElement && el.getAttribute('role') === 'radio' && el.getAttribute('aria-checked') === 'true',
+    )
+    const layerRect = pill.getBoundingClientRect()
+    const selRect = sel?.getBoundingClientRect()
+    if (!sel || !selRect || !layerRect.width || !selRect.width) {
+      pill.style.opacity = '0'
+      delete root.dataset.segReady
+      delete pill.dataset.glideAnim
+      return
     }
-    place()
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => place(true)) : null
-    ro?.observe(root)
-    return () => {
-      ro?.disconnect()
-      if (raf) cancelAnimationFrame(raf)
+    if (instant) delete pill.dataset.glideAnim
+    const left = Math.max(0, selRect.left - layerRect.left)
+    const right = Math.max(0, layerRect.right - selRect.right)
+    pill.style.clipPath = `inset(0px ${right}px 0px ${left}px round var(--radius-pill))`
+    pill.style.opacity = '1'
+    if (root.dataset.segReady === undefined || instant) {
+      root.dataset.segReady = ''
+      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = 0
+        pill.dataset.glideAnim = ''
+      })
     }
+  }
+
+  useLayoutEffect(() => {
+    placeRef.current(false)
   }, [value, size, layout])
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root || typeof ResizeObserver !== 'function') return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current) }
+    let lastW = root.getBoundingClientRect().width
+    let lastH = root.getBoundingClientRect().height
+    const ro = new ResizeObserver((entries) => {
+      const r = entries[0]?.contentRect
+      const w = r ? r.width : root.getBoundingClientRect().width
+      const h = r ? r.height : root.getBoundingClientRect().height
+      if (Math.abs(w - lastW) < 0.5 && Math.abs(h - lastH) < 0.5) return
+      lastW = w
+      lastH = h
+      placeRef.current(true)
+    })
+    ro.observe(root)
+    return () => {
+      ro.disconnect()
+      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+    }
+  }, [])
 
   return (
     <SegCtx.Provider value={{ size, fill: layout === 'fill', groupDisabled: !!isDisabled }}>

@@ -14,6 +14,7 @@ import { startSkeletonHandoff, useSkeletonHandoff } from '../src/components/Skel
 import { DashCard } from '../src/screens/dashUi'
 import { Popup } from '../src/ui/popup'
 import { BottomNav, SubSwitch } from '../src/shell/BottomNav'
+import { SideNav, SideNavItem } from '../src/shell/frame'
 import { createSpring1D, createSpring2D } from '../src/formwork/spring'
 import { springEasings } from '../src/formwork/motionTokens'
 import { useRoute } from '../src/router'
@@ -292,7 +293,7 @@ describe('Tap pill glide', () => {
       </TabList>,
     )
     await waitFor(() => expect(anims.length).toBeGreaterThanOrEqual(1))
-    expect((anims[0]!.options as KeyframeAnimationOptions).easing).toBe(springEasings.crisp)
+    expect((anims[0]!.options as KeyframeAnimationOptions).easing).toBe(springEasings.glide)
     stop()
   })
 
@@ -301,6 +302,89 @@ describe('Tap pill glide', () => {
     const { container } = render(<><BottomNav /><SubSwitch /></>)
     expect(container.querySelector('[data-nav-pill]')).toBeTruthy()
     expect(container.querySelector('[data-sub-pill]')).toBeTruthy()
+  })
+
+  it('SideNav glides [data-sidenav-pill] without dropping data-glide-anim on activeKey switch', () => {
+    const clock = createFakeClock()
+    const { container, rerender } = render(
+      <SideNav width={240} collapsible={{ isCollapsed: false }} activeKey="/">
+        <SideNavItem href="/" label="Ringkasan" icon={<span />} isSelected />
+        <SideNavItem href="/alarm" label="Alarm" icon={<span />} />
+      </SideNav>,
+    )
+    const pill = container.querySelector('[data-sidenav-pill]') as HTMLElement
+    const box = pill.parentElement as HTMLElement
+    const links = box.getElementsByTagName('a')
+    mockRect(box, { left: 0, top: 0, width: 240, height: 400 })
+    mockRect(links[0]!, { left: 8, top: 0, width: 224, height: 36 })
+    mockRect(links[1]!, { left: 8, top: 40, width: 224, height: 36 })
+
+    rerender(
+      <SideNav width={240} collapsible={{ isCollapsed: false }} activeKey="/alarm">
+        <SideNavItem href="/" label="Ringkasan" icon={<span />} />
+        <SideNavItem href="/alarm" label="Alarm" icon={<span />} isSelected />
+      </SideNav>,
+    )
+    clock.step(16)
+    expect(pill.hasAttribute('data-glide-anim')).toBe(true)
+    expect(pill.style.transform).toContain('40px')
+
+    rerender(
+      <SideNav width={240} collapsible={{ isCollapsed: false }} activeKey="/">
+        <SideNavItem href="/" label="Ringkasan" icon={<span />} isSelected />
+        <SideNavItem href="/alarm" label="Alarm" icon={<span />} />
+      </SideNav>,
+    )
+    expect(pill.hasAttribute('data-glide-anim')).toBe(true)
+    expect(pill.style.transform).toContain('0px')
+  })
+
+  it('SegmentedControl ignores unchanged-size ResizeObserver callbacks so data-glide-anim stays intact', () => {
+    const clock = createFakeClock()
+    const origRO = globalThis.ResizeObserver
+    let roCb: ResizeObserverCallback | null = null
+    globalThis.ResizeObserver = class {
+      constructor(cb: ResizeObserverCallback) { roCb = cb }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver
+    try {
+      const { container, rerender } = render(
+        <SegmentedControl label="Mode" size="sm" value="a" onChange={() => {}}>
+          <SegmentedControlItem value="a" label="Satu" />
+          <SegmentedControlItem value="b" label="Dua" />
+        </SegmentedControl>,
+      )
+      const root = container.querySelector('[role="radiogroup"]') as HTMLElement
+      const pill = container.querySelector('[data-seg-pill]') as HTMLElement
+      const radios = container.querySelectorAll('[role="radio"]')
+      mockRect(root, { left: 0, top: 0, width: 200, height: 32 })
+      mockRect(pill, { left: 4, top: 4, width: 192, height: 24 })
+      mockRect(radios[0]!, { left: 4, top: 4, width: 96, height: 24 })
+      mockRect(radios[1]!, { left: 100, top: 4, width: 96, height: 24 })
+
+      rerender(
+        <SegmentedControl label="Mode" size="sm" value="b" onChange={() => {}}>
+          <SegmentedControlItem value="a" label="Satu" />
+          <SegmentedControlItem value="b" label="Dua" />
+        </SegmentedControl>,
+      )
+      clock.step(16)
+      expect(pill.hasAttribute('data-glide-anim')).toBe(true)
+      act(() => {
+        roCb?.([{ contentRect: { width: 0, height: 0 } } as ResizeObserverEntry], {} as ResizeObserver)
+      })
+      expect(pill.hasAttribute('data-glide-anim')).toBe(true)
+      act(() => {
+        roCb?.([{ contentRect: { width: 240, height: 32 } } as ResizeObserverEntry], {} as ResizeObserver)
+      })
+      expect(pill.hasAttribute('data-glide-anim')).toBe(false)
+      clock.step(16)
+      expect(pill.hasAttribute('data-glide-anim')).toBe(true)
+    } finally {
+      globalThis.ResizeObserver = origRO
+    }
   })
 })
 

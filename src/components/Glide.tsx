@@ -34,7 +34,7 @@ export function startTabGlide(root: Node): () => void {
       if (typeof from.getAnimations === 'function') for (const anim of from.getAnimations()) anim.cancel()
       const b = to.getBoundingClientRect()
       if (!a.width || !b.width) continue
-      const timing = { duration: springDurations.crisp, easing: springEasings.crisp }
+      const timing = { duration: springDurations.glide, easing: springEasings.glide }
       const isPill = list.dataset.variant !== 'underline'
       if (isPill) {
         to.animate(
