@@ -83,8 +83,8 @@ Variabel lingkungan:
 | `NETMAP_TELEGRAM_TOKEN`, `NETMAP_TELEGRAM_CHAT` | Notifikasi UP/DOWN (opsional) |
 | `NETMAP_ESCALATE_MIN` | Alarm open yang belum di-ack dikirim ulang tiap N menit, maks 3 kali (bawaan 15, 0 = mati) |
 | `NETMAP_TELEGRAM_ESCALATE_CHAT` | Chat Telegram khusus eskalasi (opsional; kosong = chat biasa) |
-| `NETMAP_SYSLOG_PORT` | Penerima syslog UDP untuk menu Log, mis. `5514` (bawaan mati; 1024-65535). Hanya pesan dari IP perangkat terdaftar yang disimpan; di Docker port itu harus dipublikasikan sebagai UDP |
-| `NETMAP_QUIET_HOURS` | Jam tenang Telegram, mis. `22-06`: pesan pulih tidak dikirim, pengingat eskalasi ditunda, DOWN baru tetap dikirim (kosong = mati) |
+| `NETMAP_WEBHOOK_URL`, `NETMAP_WEBHOOK_SECRET` | Webhook alert keluar (JSON + tanda tangan HMAC-SHA256 `X-Netmap-Signature`) |
+| `NETMAP_QUIET_HOURS` | Jam tenang notifikasi, mis. `22-06`: diteruskan ke `alertOut.ts` dan `quietNow` pada `/api/notifications` (kosong = mati) |
 | `NETMAP_TZ` | Zona waktu jam tenang dan teks notifikasi (bawaan `Asia/Jakarta`) |
 | `NETMAP_LIBRENMS_URL`, `NETMAP_LIBRENMS_TOKEN` | Sumber status dari LibreNMS (API v0). Diisi = mode LibreNMS, mengalahkan probe dan ping |
 | `NETMAP_LIBRENMS_PUBLIC_URL` | Alamat LibreNMS untuk tautan di browser (bawaan = `NETMAP_LIBRENMS_URL`) |
@@ -114,10 +114,14 @@ server/            kode server (Node 22, TypeScript dijalankan langsung)
   validate.ts      validasi entitas per transaksi dari klien
   monitor.ts       status perangkat (probe/ping), riwayat RTT, Telegram
   vendors/         adapter multi-vendor (SNMP generik, MikroTik REST, Cisco, LibreNMS, mock), lihat docs/multivendor.md
+  metrics/         penyedia metrik (vendorMetricsProvider dari VendorHub + iface_hourly, fallback dummyProvider)
+  alertOut.ts      pengirim notifikasi keluar (Webhook HMAC, Telegram, jam tenang, eskalasi alarm akar)
+  maintenance.ts   jendela pemeliharaan (meredam alert keluar dan mengecualikan penalti SLA)
   versions.ts      snapshot data + /api/versions
-  plans.ts         gambar denah latar /api/plans
-  backup.ts        backup harian VACUUM INTO
+  plans.ts         gambar denah latar /api/plans + gcUnusedPlans
+  backup.ts        backup harian VACUUM INTO lewat worker_threads (server/backupWorker.ts)
   cli.ts           export / import / user / backup
+shared/            modul murni zero-DOM lintas server dan klien (geo.ts, ports.ts, links.ts)
 scripts/probe.mjs  probe untuk mesin di LAN kampus
 tests/             jest: modul murni, validator, integrasi server, penjaga desain (tests/tailwind/)
 e2e/               Playwright: alur login, twin, editor, ponsel (docs/testing.md)
@@ -163,8 +167,10 @@ Semua entitas disimpan sebagai objek JSON dengan `id`. Tipe lengkap ada di `src/
 | **Building** | `{ id, name, outline, center, zoom, floors[], color? }` | `outline` = denah gedung (ring tertutup tidak diulang). Semua isi harus berada di dalamnya. |
 | **Floor** | `{ level, name, color? }` | `level` angka internal (0 = lantai dasar), `name` label untuk pengguna. |
 | **Room** (GeoJSON Polygon) | `kind: room \| corridor \| stair \| void` | `stair`: `toLevel`, `links[]`, `flat` (bordes), `ramp`. `void` = bukaan tanpa lantai, dilubangkan dari pelat lantai. |
-| **Device** (GeoJSON Point) | `type: router \| switch \| ap \| server` | `ip`, `status` (manual), `ports`, `portInfo{vlan,note}`, `txPower` (AP). |
-| **Link** | `{ a, b, kind: utp\|fiber\|wireless, via[], route, portA, portB, label }` | `a`/`b` = id perangkat; boleh lintas lantai dan lintas gedung. |
+| **Device** (GeoJSON Point) | `type: router \| switch \| ap \| server \| ups \| patch` | `ip`, `status` (manual), `ports`, `portInfo{vlan,note}`, `txPower`, `vendor`, `poweredBy`, `mgmtVlan`, `rack`, `uPos`, `uHeight`, `capacityVa`, `runtimeMin`. |
+| **Link** | `{ a, b, kind: utp\|fiber\|wireless, via[], route, portA, portB, label, speedMbps?, mode?, vlans? }` | `a`/`b` = id perangkat; boleh lintas lantai dan lintas gedung. |
+| **VlanDef** | `{ id, vid, name, cidr?, gateway?, color?, building? }` | Tersimpan di `Y.Map('vlans')` untuk IPAM lite, pemeriksaan subnet, dan filter overlay VLAN. |
+| **SiteConfig** | `{ name, shortName, slaTarget?, externalLinks? }` | Metadata situs dan template tautan eksternal (dikelola admin di `/akses`). |
 | **Door** (GeoJSON LineString) | `{ room, width, open, flip, out }` | Menempel di sisi ruangan induk. |
 
 Aturan penting:
@@ -177,7 +183,7 @@ Aturan penting:
 
 Sumber kebenaran adalah satu `Y.Doc` bernama `netmap`:
 
-- Satu `Y.Map` per jenis (`buildings`, `rooms`, `devices`, `links`, `doors`), isinya `id → objek JSON`.
+- Satu `Y.Map` per jenis (`buildings`, `rooms`, `devices`, `links`, `doors`, `views`, `vlans`, `site`), isinya `id` ke objek JSON.
 - Satu `Y.Array` `log` untuk riwayat perubahan.
 
 Alur baca/tulis di klien (`src/dataStore.ts`):
@@ -276,7 +282,9 @@ Snap ke titik/sisi/garis bantu/grid, ortho 45°, ketik ukuran saat menggambar, m
 - **`topology/tree.ts`, `topology/tidy.ts`**: pohon dari gateway (router yang menghubungkan paling banyak gedung lain), gedung di luar sorotan dilipat, kabel di luar pohon disimpan sebagai jalur cadangan; `tidy` menghitung posisi (AP dua kolom). Fungsi murni.
 - **`topology/classify.ts`**: deteksi pola topologi dari graf lengkap (termasuk AP), fungsi murni dan deterministik. Ring (dari `findRings` di `topology/rings.ts`), mesh (blok biconnected ≥ 4 simpul yang bukan siklus; full bila semua pasangan tersambung), star (hub dengan ≥ 3 ujung berderajat 1), bus (rantai ≥ 4 router/switch/server yang simpul tengahnya hanya punya 2 tetangga jaringan; AP yang menggantung tidak memutus rantai), tree (komponen tanpa siklus dengan ≥ 2 hub), point-to-point (komponen 2 perangkat). Ringkasan: satu jenis = nama jenis itu, lebih dari satu = "Hybrid (…)"; star yang seluruhnya di dalam tree dianggap bagian tree. `patternHealth` generik: semua UP = Normal, semua DOWN = Mati, anggota UP masih tersambung lewat kabel pola = berkurang, terpecah = terpisah/terputus. Toolbar Topologi menampilkan satu chip per jenis (klik: semua → satu per satu → selesai) dan penanda peran di kartu perangkat. Uji: `tests/classify.test.ts`.
 - **`coverage.ts`**: model log-distance, RSSI = Tx − 40 − 30·log10(d) − (jumlah tembok × redaman). Tembok = sisi ruangan tanpa duplikat. Grid maksimal sekitar 3000 sel. Hasil di-cache per argumen. Ini perkiraan, bukan hasil ukur.
-- **`report.ts`**: PDF (denah vektor per lantai + tabel perangkat dan kabel), Excel (sheet Perangkat dan Kabel), dan label QR A4 (3 × 8) yang membuka `/d/<id>` (dialihkan ke `/digital-twin?node=<id>`).
+- **`report.ts`**: PDF (denah vektor per lantai + tabel perangkat dan kabel), Excel (sheet Perangkat dan Kabel), serta CSV riwayat alarm (termasuk `alarm.note`).
+- **PWA offline read-only**: `public/manifest.json`, `public/sw.js`, dan `src/offlinePwa.ts` menyimpan aset statis dan kerangka halaman secara network-first agar teknisi di ruang MDF/basement tetap dapat membuka snapshot peta terakhir dari IndexedDB.
+- **Discovery L2 & metrik vendor**: `server/vendors/` disambungkan ke `server/metrics/vendors.ts` (`vendorMetricsProvider`) dan tabel SQLite `iface_hourly`; bila mode vendor tidak aktif, API menandai `source: 'dummy'` agar UI menampilkan pemberitahuan data simulasi.
 
 ## 10. Keamanan
 
@@ -291,9 +299,9 @@ Snap ke titik/sisi/garis bantu/grid, ortho 45°, ketik ukuran saat menggambar, m
 ## 11. Batasan dan keputusan yang disengaja
 
 - **Satu proses, satu instance.** Cukup untuk satu kampus.
-- **Status live bergantung jangkauan.** Mode server hanya benar bila server menjangkau IP perangkat. Untuk kampus, pasang probe di LAN. Status kabel hanya turunan dari status kedua ujungnya. SNMP/LLDP belum ada.
-- **SQLite, bukan server database.** Satu file, backup harian, tanpa layanan tambahan.
-- **Satu dokumen bersama.** Belum ada izin per gedung.
+- **Status live bergantung jangkauan.** Mode server hanya benar bila server menjangkau IP perangkat. Untuk kampus, pasang `scripts/probe.mjs` v2 di LAN (mendukung `NETMAP_PROBE_ID`, relay diagnostik read-only `NETMAP_PROBE_CONSOLE=1`, dan dorong snapshot vendor). Adapter SNMP/Cisco/MikroTik/LibreNMS ada di `server/vendors/`.
+- **SQLite, bukan server database.** Satu file, backup harian `VACUUM INTO` lewat `worker_threads` agar event loop tidak tertahan.
+- **Satu dokumen bersama dengan izin per gedung opsional.** Admin dapat membatasi editor ke daftar `allowedBuildings` pada `users.allowed_buildings`.
 - **Basemap dari jaringan.** Tile dan style OpenFreeMap diambil dari internet; bila gagal, dipakai fallback raster OSM.
 
 ## 12. Perintah umum
