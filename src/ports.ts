@@ -6,6 +6,11 @@ import type { DeviceProps, Link } from './types'
 // Kabel berlabel port dihitung per label unik (portKey); kabel tanpa label dihitung satu port per kabel.
 export interface PortUse { total: number | null; used: number; free: number | null; pct: number | null; over: boolean; loose: number }
 
+export const portNum = (s?: string): number | null => {
+  const m = /(\d+)\s*$/.exec(s ?? '')
+  return m ? Number(m[1]) : null
+}
+
 export function portUsage(dev: Pick<DeviceProps, 'id' | 'ports'>, links: Link[]): PortUse {
   const keys = new Set<string>()
   let loose = 0
@@ -15,7 +20,7 @@ export function portUsage(dev: Pick<DeviceProps, 'id' | 'ports'>, links: Link[])
     if (k) keys.add(k); else loose++
   }
   const used = keys.size + loose
-  const total = dev.ports && dev.ports > 0 ? dev.ports : null // 0 atau kosong = data port belum diisi
+  const total = dev.ports !== undefined && Number.isFinite(dev.ports) && dev.ports > 0 ? dev.ports : null // <= 0 atau kosong = data port belum diisi
   return { total, used, loose, free: total === null ? null : Math.max(0, total - used), pct: total === null ? null : (used / total) * 100, over: total !== null && used > total }
 }
 

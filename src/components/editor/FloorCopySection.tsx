@@ -7,9 +7,16 @@ import { Fold, SwitchRow } from './kit'
 
 // Salin pilihan (ruangan + perangkat lantai ini) ke beberapa lantai sekaligus, posisi sama. Tertutup bawaan.
 export function FloorCopySection({ ctx }: { ctx: EditorCtx }) {
-  const { floors, level, sel, devs, selectedIds } = ctx
+  const { building, floors, level, sel, devs, selectedIds } = ctx
   const [want, setWant] = useState<number[]>([])
   const [msg, setMsg] = useState('')
+  const scopeKey = `${building?.id ?? ''}|${level}|${selectedIds.join(',')}`
+  const [seenScope, setSeenScope] = useState(scopeKey)
+  if (scopeKey !== seenScope) {
+    setSeenScope(scopeKey)
+    setWant([])
+    setMsg('')
+  }
   const n = sel.length + devs.filter((f) => selectedIds.includes(f.properties.id)).length
   const others = floors.filter((f) => f.level !== level)
   if (!n || !others.length) return null

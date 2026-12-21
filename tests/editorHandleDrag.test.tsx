@@ -94,7 +94,7 @@ describe('Esc saat menyeret handle = batal (invarian 40)', () => {
     act(() => useEditor.setState({ selectedIds: ['r1'] }))
     const before = ring('r1'), steps = undoManager.undoStack.length
     const v = handle('Seret: ubah bentuk')
-    act(() => { v.onDragStart!(); v.onDrag!({ lngLat: { lng: 0.0004, lat: 0.0004 } }); flushFrame() })
+    act(() => { v.onDragStart!(); v.onDrag!({ lngLat: { lng: 0.0004, lat: 0.0011 } }); flushFrame() })
     expect(ring('r1')).not.toEqual(before)
     let reached = false
     const l = () => { reached = true }
@@ -105,7 +105,7 @@ describe('Esc saat menyeret handle = batal (invarian 40)', () => {
     expect(ring('r1')).toEqual(before)
     expect(undoManager.captureTimeout).toBe(500)
     expect(useEditor.getState().selectedIds).toEqual(['r1'])
-    act(() => { v.onDrag!({ lngLat: { lng: 0.0003, lat: 0.0003 } }); flushFrame(); v.onDragEnd!() })
+    act(() => { v.onDrag!({ lngLat: { lng: 0.0003, lat: 0.00105 } }); flushFrame(); v.onDragEnd!() })
     expect(ring('r1')).toEqual(before)
     expect(undoManager.undoStack.length).toBe(steps)
   })
@@ -114,8 +114,8 @@ describe('Esc saat menyeret handle = batal (invarian 40)', () => {
     act(() => useEditor.setState({ selectedIds: ['r1'] }))
     const steps = undoManager.undoStack.length
     const v = handle('Seret: ubah bentuk')
-    act(() => { v.onDragStart!(); v.onDrag!({ lngLat: { lng: 0.0004, lat: 0.0004 } }); flushFrame() })
-    act(() => { v.onDrag!({ lngLat: { lng: 0.00035, lat: 0.00035 } }); flushFrame(); v.onDragEnd!() })
+    act(() => { v.onDragStart!(); v.onDrag!({ lngLat: { lng: 0.0004, lat: 0.0011 } }); flushFrame() })
+    act(() => { v.onDrag!({ lngLat: { lng: 0.00035, lat: 0.00105 } }); flushFrame(); v.onDragEnd!() })
     expect(undoManager.undoStack.length).toBe(steps + 1)
   })
 })

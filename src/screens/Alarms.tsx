@@ -1,31 +1,253 @@
 // Alarm dan Riwayat: daftar + detail (AlarmSplit, /alarm/:id).
 // Bilah alat: segmen tampilan, filter tingkat (Kritis/Peringatan), gedung, dan cari; filter status ada di kepala daftar. Semua di URL.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { fetchAlarms, refreshAlarms, useAlarms, type Alarm } from '../alarms'
 import { useDataStore } from '../dataStore'
 import { canEdit, useMe } from '../collab'
+import { authed } from '../live'
 import { navigate, onLinkClick, useQueryState, useRoute, writeQueryParam } from '../router'
-import { ArrowRight, Check, CheckCircle2, MapPin, Search, SlidersHorizontal } from '../icons'
+import { ArrowRight, Check, CheckCircle2, MapPin, Plus, Search, SlidersHorizontal, Trash } from '../icons'
 import Shell from '../shell/Shell'
 import { PageHeader } from '../components/PageHeader'
 import { ListSkeleton } from '../components/SplitPane'
 import { DataState } from '../components/DataState'
+import { Notice } from '../components/Notice'
 import { AlarmSplit } from './AlarmSplit'
 import { alarmCounts, matchesTriage, type TriageFilter } from '../alarmCounts'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { alarmKindLabel } from '../labels'
-import { time } from '../format'
-import { Button, Card, DropdownMenu, EmptyState, IconButton, SegmentedControl, SegmentedControlItem, Skeleton, TextInput } from '../ui'
+import { dateTime, time } from '../format'
+import { toast } from '../toast'
+import { Button, Card, DateTimeInput, DropdownMenu, EmptyState, IconButton, SegmentedControl, SegmentedControlItem, Selector, Skeleton, StatusLabel, TextInput, type ISODateTimeString } from '../ui'
 import { cn } from '../ui/cn'
 import { FRAME, LEVELS, LINK, alarmTitle, dur, levelOf, recoveryStats, shortDur, useDevicePlaces, zone, type AlarmLevel } from './alarmFormat'
 import { LevelChip } from './alarmParts'
 import { useWide } from '../splitNav'
 
-type AlarmTab = 'aktif' | 'riwayat'
+type AlarmTab = 'aktif' | 'riwayat' | 'pemeliharaan'
 
-const TABS: readonly AlarmTab[] = ['aktif', 'riwayat']
+const TABS: readonly AlarmTab[] = ['aktif', 'riwayat', 'pemeliharaan']
 const TRIAGE_FILTERS: readonly TriageFilter[] = ['semua', 'open', 'ack']
-const TAB_LABEL: Record<AlarmTab, string> = { aktif: 'Aktif', riwayat: 'Riwayat' }
+const TAB_LABEL: Record<AlarmTab, string> = { aktif: 'Aktif', riwayat: 'Riwayat', pemeliharaan: 'Pemeliharaan' }
+
+type MaintScope = 'all' | 'building' | 'device'
+interface MaintenanceWindow {
+  id: number
+  title: string
+  scope: MaintScope
+  target?: string | null
+  targetId?: string | null
+  start?: number
+  starts_at?: number
+  end?: number
+  ends_at?: number
+  created_by?: string | null
+}
+const toLocalInput = (ms: number): ISODateTimeString => {
+  const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000)
+  return d.toISOString().slice(0, 16) as ISODateTimeString
+}
+const parseLocalInput = (s: ISODateTimeString | undefined): number | null => {
+  if (!s) return null
+  const t = new Date(s).getTime()
+  return Number.isFinite(t) ? t : null
+}
+
+function MaintenancePanel({ edit }: { edit: boolean }) {
+  const data = useDataStore((s) => s.data)
+  const [items, setItems] = useState<MaintenanceWindow[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [title, setTitle] = useState('')
+  const [scope, setScope] = useState<MaintScope>('all')
+  const [target, setTarget] = useState('')
+  const [startAt, setStartAt] = useState<ISODateTimeString | undefined>(() => toLocalInput(Date.now()))
+  const [endAt, setEndAt] = useState<ISODateTimeString | undefined>(() => toLocalInput(Date.now() + 2 * 3_600_000))
+  const [submitting, setSubmitting] = useState(false)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
+
+  const load = useCallback(() => {
+    setLoading(true)
+    setError(null)
+    void fetch('/api/maintenance')
+      .then(authed)
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        const j = (await r.json()) as MaintenanceWindow[] | { windows?: MaintenanceWindow[] }
+        const list = Array.isArray(j) ? j : Array.isArray(j?.windows) ? j.windows : []
+        setItems(list)
+        setLoading(false)
+      })
+      .catch((e: Error) => {
+        setError(`Gagal memuat jadwal pemeliharaan (${e.message}).`)
+        setLoading(false)
+      })
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  const buildings = data?.buildings ?? []
+  const devices = useMemo(() => (data?.devices.features ?? []).map((f) => f.properties).sort((a, b) => a.name.localeCompare(b.name, 'id')), [data])
+  const bName = (id: string) => buildings.find((b) => b.id === id)?.name.trim() ?? id
+  const dName = (id: string) => devices.find((d) => d.id === id)?.name ?? id
+
+  const scopeLabel = (w: MaintenanceWindow) => {
+    const t = w.target ?? w.targetId ?? ''
+    if (w.scope === 'all') return 'Seluruh kampus'
+    if (w.scope === 'building') return `Gedung: ${bName(t)}`
+    return `Perangkat: ${dName(t)}`
+  }
+
+  const create = async (e: FormEvent) => {
+    e.preventDefault()
+    const cleanTitle = title.trim()
+    const start = parseLocalInput(startAt)
+    const end = parseLocalInput(endAt)
+    if (!cleanTitle) { toast.error('Judul pemeliharaan wajib diisi.'); return }
+    if (start === null || end === null || end <= start) { toast.error('Waktu selesai harus setelah waktu mulai.'); return }
+    if (scope !== 'all' && !target) { toast.error(scope === 'building' ? 'Pilih gedung terlebih dahulu.' : 'Pilih perangkat terlebih dahulu.'); return }
+    setSubmitting(true)
+    try {
+      const r = authed(await fetch('/api/maintenance', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: cleanTitle, scope, target: scope === 'all' ? null : target, start, end }),
+      }))
+      const j = (await r.json().catch(() => null)) as { error?: string } | null
+      if (!r.ok) { toast.error(j?.error ?? `Gagal menambah jadwal (HTTP ${r.status}).`); return }
+      toast.success('Jadwal pemeliharaan ditambahkan.')
+      setTitle('')
+      setTarget('')
+      load()
+    } catch {
+      toast.error('Server tidak merespons saat menyimpan jadwal.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const remove = async (id: number) => {
+    setDeletingId(id)
+    try {
+      const r = authed(await fetch(`/api/maintenance/${id}`, { method: 'DELETE' }))
+      if (!r.ok) { toast.error(`Gagal menghapus jadwal (HTTP ${r.status}).`); return }
+      toast.success('Jadwal pemeliharaan dihapus.')
+      load()
+    } catch {
+      toast.error('Server tidak merespons saat menghapus jadwal.')
+    } finally {
+      setDeletingId(null)
+    }
+  }
+
+  const now = Date.now()
+  return (
+    <div className="flex flex-col gap-4 lg:h-full lg:flex-row">
+      {edit && (
+        <Card padding={0} className={cn('flex flex-col lg:w-100 lg:flex-none', FRAME)}>
+          <form onSubmit={(e) => void create(e)} className="flex flex-col gap-4 p-5">
+            <div>
+              <h2 className="text-body font-emphasis text-fg">Jadwalkan pemeliharaan</h2>
+              <p className="mt-1 text-caption text-fg-muted">Alarm selama jendela pemeliharaan ditandai terencana pada laporan SLA.</p>
+            </div>
+            <TextInput size="md" label="Judul" isRequired placeholder="mis. Upgrade firmware switch inti" value={title} onChange={setTitle} />
+            <div className="flex flex-col gap-2">
+              <span className="text-caption font-emphasis text-fg">Cakupan</span>
+              <SegmentedControl label="Cakupan pemeliharaan" size="sm" layout="fill" value={scope} onChange={(v) => { setScope(v as MaintScope); setTarget('') }}>
+                <SegmentedControlItem value="all" label="Semua" />
+                <SegmentedControlItem value="building" label="Gedung" />
+                <SegmentedControlItem value="device" label="Perangkat" />
+              </SegmentedControl>
+            </div>
+            {scope === 'building' && (
+              <Selector
+                size="md"
+                label="Gedung"
+                isRequired
+                placeholder="Pilih gedung"
+                value={target || undefined}
+                onChange={(v) => setTarget(v ?? '')}
+                options={buildings.map((b) => ({ value: b.id, label: b.name.trim() || b.id }))}
+              />
+            )}
+            {scope === 'device' && (
+              <Selector
+                size="md"
+                label="Perangkat"
+                isRequired
+                hasSearch
+                placeholder="Pilih perangkat"
+                value={target || undefined}
+                onChange={(v) => setTarget(v ?? '')}
+                options={devices.map((d) => ({ value: d.id, label: `${d.name} (${bName(d.building)})` }))}
+              />
+            )}
+            <DateTimeInput size="md" label="Mulai" isRequired value={startAt} onChange={setStartAt} />
+            <DateTimeInput size="md" label="Selesai" isRequired value={endAt} onChange={setEndAt} />
+            <Button type="submit" size="md" variant="primary" label="Tambah jadwal" icon={<Plus aria-hidden="true" size={16} className="shrink-0" />} isLoading={submitting} isDisabled={submitting} />
+          </form>
+        </Card>
+      )}
+      <Card padding={0} className={cn('flex min-h-0 min-w-0 flex-1 flex-col', FRAME)}>
+        <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line px-5 text-caption text-fg-muted">
+          <span className="font-emphasis text-fg">Jendela pemeliharaan</span>
+          <span className="tabular-nums">{loading ? '…' : `${items.length} jadwal`}</span>
+        </div>
+        <div className="p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          {loading ? (
+            <ListSkeleton rows={3} label="Memuat jadwal pemeliharaan" />
+          ) : error ? (
+            <Notice status="warning" title="Jadwal pemeliharaan tidak dapat dimuat" description={error} action={<Button size="sm" variant="secondary" label="Coba lagi" onClick={load} />} />
+          ) : items.length === 0 ? (
+            <EmptyState
+              isCompact
+              icon={<EmptyFigure name="Cabinet" label="Cabinet: belum ada jadwal pemeliharaan" />}
+              title="Belum ada jadwal pemeliharaan"
+              description={edit ? 'Tambahkan jendela pemeliharaan agar pekerjaan terencana tidak mengaburkan laporan gangguan.' : 'Belum ada pemeliharaan terjadwal saat ini.'}
+            />
+          ) : (
+            <ul aria-label="Daftar jadwal pemeliharaan" className="nm-divide-rule flex flex-col">
+              {items.map((w) => {
+                const s = w.start ?? w.starts_at ?? 0
+                const e = w.end ?? w.ends_at ?? 0
+                const activeNow = s <= now && e >= now
+                const upcoming = s > now
+                return (
+                  <li key={w.id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-body font-emphasis text-fg wrap-anywhere">{w.title}</span>
+                        <StatusLabel
+                          variant={activeNow ? 'warning' : upcoming ? 'info' : 'neutral'}
+                          label={activeNow ? 'Berlangsung' : upcoming ? 'Terjadwal' : 'Selesai'}
+                        />
+                      </div>
+                      <span className="text-caption text-fg-muted">{scopeLabel(w)}</span>
+                      <span className="text-caption text-fg-subtle tabular-nums">
+                        {s ? dateTime(s) : '-'} sampai {e ? dateTime(e) : '-'}{w.created_by ? `, oleh ${w.created_by}` : ''}
+                      </span>
+                    </div>
+                    {edit && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        label="Hapus"
+                        icon={<Trash aria-hidden="true" size={16} className="shrink-0" />}
+                        isLoading={deletingId === w.id}
+                        isDisabled={deletingId !== null}
+                        onClick={() => void remove(w.id)}
+                      />
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      </Card>
+    </div>
+  )
+}
 
 type LevelFilter = 'semua' | AlarmLevel
 const LEVEL_FILTERS: readonly LevelFilter[] = ['semua', ...LEVELS]
@@ -310,38 +532,43 @@ export default function Alarms({ id }: { id?: string }) {
             <SegmentedControl label="Tampilan alarm" size={wide ? 'md' : 'sm'} value={tab} onChange={(v) => onTab(v as AlarmTab)} className="tabular-nums">
               <SegmentedControlItem value="aktif" label="Aktif" count={activeLoading ? undefined : activeRoots.length} aria-label={TAB_LABEL.aktif} />
               <SegmentedControlItem value="riwayat" label="Riwayat" count={doneLoading || !wide ? undefined : shownRoots(done)} aria-label={TAB_LABEL.riwayat} />
+              <SegmentedControlItem value="pemeliharaan" label="Pemeliharaan" aria-label={TAB_LABEL.pemeliharaan} />
             </SegmentedControl>
-            <div role="group" aria-label="Filter alarm" className={cn('flex flex-wrap items-center gap-2 phone:basis-full lg:ml-4', calm && 'phone:hidden')}>
-              {LEVELS.map((l) => (
-                <LevelChip key={l} level={l} count={levelCount(l)} pressed={level === l} onPressedChange={(on) => setLevel(on ? l : 'semua')} />
-              ))}
-              <DropdownMenu
-                hasChevron
-                button={{ size: 'sm', variant: 'secondary', label: buildingName ? `Gedung: ${buildingName}` : 'Filter gedung', children: buildingName ?? 'Gedung' }}
-                items={[
-                  { id: '', label: 'Semua gedung', endContent: !gedung ? <Check aria-hidden="true" className="size-4 shrink-0 text-interactive" /> : undefined, onClick: () => setGedung('') },
-                  { type: 'divider' },
-                  ...(buildings ?? []).map((b) => ({ id: b.id, label: b.name.trim() || b.id, endContent: gedung === b.id ? <Check aria-hidden="true" className="size-4 shrink-0 text-interactive" /> : undefined, onClick: () => setGedung(b.id) })),
-                ]}
-              />
-              {tab === 'aktif' && <span className="lg:hidden">{statusMenu}</span>}
-            </div>
+            {tab !== 'pemeliharaan' && (
+              <div role="group" aria-label="Filter alarm" className={cn('flex flex-wrap items-center gap-2 phone:basis-full lg:ml-4', calm && 'phone:hidden')}>
+                {LEVELS.map((l) => (
+                  <LevelChip key={l} level={l} count={levelCount(l)} pressed={level === l} onPressedChange={(on) => setLevel(on ? l : 'semua')} />
+                ))}
+                <DropdownMenu
+                  hasChevron
+                  button={{ size: 'sm', variant: 'secondary', label: buildingName ? `Gedung: ${buildingName}` : 'Filter gedung', children: buildingName ?? 'Gedung' }}
+                  items={[
+                    { id: '', label: 'Semua gedung', endContent: !gedung ? <Check aria-hidden="true" className="size-4 shrink-0 text-interactive" /> : undefined, onClick: () => setGedung('') },
+                    { type: 'divider' },
+                    ...(buildings ?? []).map((b) => ({ id: b.id, label: b.name.trim() || b.id, endContent: gedung === b.id ? <Check aria-hidden="true" className="size-4 shrink-0 text-interactive" /> : undefined, onClick: () => setGedung(b.id) })),
+                  ]}
+                />
+                {tab === 'aktif' && <span className="lg:hidden">{statusMenu}</span>}
+              </div>
+            )}
             <span className="flex-1 max-lg:hidden" />
-            <TextInput
-              ref={searchRef}
-              size="md"
-              type="search"
-              label={tab === 'riwayat' ? 'Cari riwayat alarm' : 'Cari alarm'}
-              isLabelHidden
-              startIcon={<Search aria-hidden="true" size={16} />}
-              hasClear
-              shortcut="/"
-              aria-keyshortcuts="/"
-              value={q}
-              onChange={(v) => setQ(v)}
-              placeholder="Cari perangkat, gedung, nomor"
-              className={cn('w-full lg:w-75', !q && 'phone:hidden')}
-            />
+            {tab !== 'pemeliharaan' && (
+              <TextInput
+                ref={searchRef}
+                size="md"
+                type="search"
+                label={tab === 'riwayat' ? 'Cari riwayat alarm' : 'Cari alarm'}
+                isLabelHidden
+                startIcon={<Search aria-hidden="true" size={16} />}
+                hasClear
+                shortcut="/"
+                aria-keyshortcuts="/"
+                value={q}
+                onChange={(v) => setQ(v)}
+                placeholder="Cari perangkat, gedung, nomor"
+                className={cn('w-full lg:w-75', !q && 'phone:hidden')}
+              />
+            )}
           </div>
         </div>
 
@@ -401,6 +628,8 @@ export default function Alarms({ id }: { id?: string }) {
               empty={listEmpty}
             />
           )}
+
+          {tab === 'pemeliharaan' && <MaintenancePanel edit={edit} />}
         </section>
       </div>
     </Shell>

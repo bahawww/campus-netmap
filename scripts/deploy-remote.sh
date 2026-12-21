@@ -10,7 +10,7 @@
 #   1 SUMBER     build-on-vps | registry
 #   2 SHA        commit 40 karakter yang dideploy
 #   3 CONTAINER  nama container, mis. campus-netmap-alpha
-#   4 PORT       port host yang dipetakan ke 5173 di container, mis. 5175
+#   4 PORT       port host yang dipetakan ke 3073 di container, mis. 3075
 #   5 APP_DIR    folder clone repo di VPS (dipakai build-on-vps), mis. /opt/campus-netmap
 #   6 DATA_DIR   folder data (volume /data), mis. /opt/campus-netmap-formwork-data
 #   7 IMAGE_REF  (hanya registry) image lengkap, mis. ghcr.io/<pemilik>/campus-netmap:sha-<sha>
@@ -117,7 +117,7 @@ if [ -n "$OLD_IMAGE" ]; then
 fi
 
 # ---- 5. Jalankan container baru (konfigurasi sama dengan deploy manual sebelumnya)
-RUN_ARGS=(-d --name "$C" --restart unless-stopped -p "$PORT:5173" -v "$DATA_DIR:/data" --network bridge
+RUN_ARGS=(-d --name "$C" --restart unless-stopped -p "$PORT:3073" -v "$DATA_DIR:/data" --network bridge
   --log-driver json-file --log-opt max-size=10m --log-opt max-file=3)
 [ "$ENV_FILE" != - ] && RUN_ARGS+=(--env-file "$ENV_FILE")
 log "Jalankan $C dari $IMAGE"

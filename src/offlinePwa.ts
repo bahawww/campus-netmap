@@ -1,0 +1,16 @@
+// Pendaftaran Service Worker hanya di lingkungan produksi browser agar tidak mengganggu dev/test.
+let registered = false
+
+export function registerOfflinePwa(): void {
+  if (registered) return
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
+  if (env && env.NODE_ENV !== 'production') return
+  if (!('serviceWorker' in navigator)) return
+  registered = true
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
+      // Abaikan bila browser menolak SW (mis. HTTP non-localhost)
+    })
+  })
+}

@@ -19,11 +19,20 @@ import {
   type RackFace,
 } from '../rack'
 import type { DeviceProps, Devices, RoomProps } from '../types'
+import { useMapStore } from '../store'
 import { EmptyState, SegmentedControl, SegmentedControlItem, TextInput } from '../ui'
 import type { RackElevationProps } from './RackElevation'
 import { EmptyFigure } from './EmptyFigure'
 
 const RackElevation = lazy(() => import('./RackElevation'))
+
+function selectAcrossFloors(onSelectDevice: (d: DeviceProps) => void) {
+  return (d: DeviceProps) => {
+    const store = useMapStore.getState()
+    if (store.level !== d.level) store.setLevel(d.level)
+    onSelectDevice(d)
+  }
+}
 
 export function LazyRackElevation(props: RackElevationProps) {
   return (
@@ -171,7 +180,7 @@ export function DeviceRackEditor({
               devices={allProps}
               links={data.links}
               selectedId={p.id}
-              onSelect={onSelectDevice}
+              onSelect={selectAcrossFloors(onSelectDevice)}
             />
           </div>
         )}
@@ -200,13 +209,17 @@ export function RoomRackSection({
     [data.devices, room.building, room.level, pts],
   )
   const roomRacks = useMemo(() => groupRacks(roomDevs), [roomDevs])
+  const buildingRacks = useMemo(
+    () => roomRacks.map((r) => findRackGroup(allProps, room.building, r.rack, DEFAULT_RACK_U)).filter((g): g is NonNullable<typeof g> => g !== null),
+    [allProps, room.building, roomRacks],
+  )
   const serverRoom = isServerRoom(room)
   const [chosen, setChosen] = useState<string>('')
 
   if (!serverRoom && roomRacks.length === 0) return null
 
   const activeRack = roomRacks.find((r) => r.key === chosen) ?? roomRacks[0] ?? null
-  const hasErr = roomRacks.some((r) => r.overlaps.length > 0 || r.overflows.length > 0)
+  const hasErr = buildingRacks.some((r) => r.overlaps.length > 0 || r.overflows.length > 0)
 
   return (
     <details className="group mt-2 text-caption" open>
@@ -231,7 +244,7 @@ export function RoomRackSection({
                 rack={activeRack.rack}
                 devices={allProps}
                 links={data.links}
-                onSelect={onSelectDevice}
+                onSelect={selectAcrossFloors(onSelectDevice)}
               />
             )}
           </>

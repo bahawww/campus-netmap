@@ -60,7 +60,7 @@ claude
 
 Klien MCP lain bisa dipakai bila klien itu mendukung Streamable HTTP dan header `Authorization` sendiri. Server ini belum mendukung OAuth.
 
-Saat dev (`npm run dev`), alamatnya `http://localhost:5173/mcp`.
+Saat dev (`npm run dev`), alamatnya `http://localhost:3073/mcp`.
 
 ## Sistem koordinat dan satuan
 

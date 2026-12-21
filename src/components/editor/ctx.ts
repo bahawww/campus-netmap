@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useMapStore } from '../../store'
 import { useDataStore } from '../../dataStore'
-import { LOCAL, setPresence, undoManager, useFollow, usePeerList, useSync, useUndo, ydoc } from '../../collab'
+import { setPresence, useFollow, usePeerList, useSync, useUndo } from '../../collab'
 import { useEditor, useEditorStable } from '../../editorStore'
 import { linkMeta, linkScope } from '../../links'
 import { findIssues, useIssues } from '../../checks'
@@ -39,12 +39,26 @@ export function useEditorCtx() {
   const wantRename = useRenameFocus((s) => s.want)
   useEffect(() => { if (wantNumber || wantRename) setShowData(false) }, [wantNumber, wantRename])
 
-  // Pindah gedung/lantai: buang pilihan yang tidak ada di lantai baru (pilihan yang dibuat bersamaan dengan pindah lantai tetap)
+  // Pindah gedung/lantai: bersihkan status gabung lantai/gedung dan buang pilihan yang tidak ada di lantai baru
   useEffect(() => {
+    setMergeMsg('')
+    setMergeFl([])
+    setMergeBl([])
     const d = useDataStore.getState().data, ids = useEditor.getState().selectedIds
     if (!d || !ids.length) return
     const here = (f: { properties: { id: string; building: string; level: number } }) => ids.includes(f.properties.id) && f.properties.building === buildingId && f.properties.level === level
-    const keep = [...d.rooms.features.filter(here), ...d.devices.features.filter(here), ...d.doors.features.filter(here)].map((f) => f.properties.id)
+    const devMap = new Map(d.devices.features.map((f) => [f.properties.id, f.properties]))
+    const linkHere = (l: (typeof d.links)[number]) => {
+      if (!ids.includes(l.id)) return false
+      const a = devMap.get(l.a), b = devMap.get(l.b)
+      return (a?.building === buildingId && a?.level === level) || (b?.building === buildingId && b?.level === level)
+    }
+    const keep = [
+      ...d.rooms.features.filter(here).map((f) => f.properties.id),
+      ...d.devices.features.filter(here).map((f) => f.properties.id),
+      ...d.doors.features.filter(here).map((f) => f.properties.id),
+      ...d.links.filter(linkHere).map((l) => l.id),
+    ]
     if (keep.length !== ids.length) select(keep)
   }, [level, buildingId, select])
   // Pemeriksaan denah cukup berat (cek tumpang tindih tiap pasang ruangan): dihitung setelah data diam 400 ms, bukan di setiap frame seret
@@ -56,33 +70,6 @@ export function useEditorCtx() {
   useEffect(() => { if (wantAp) { setShowData(false); useEditor.getState().select([]) } }, [wantAp])
 
   useEditorShortcuts()
-
-  useEffect(() => {
-    // Tahan penutupan tab hanya bila ada perubahan lokal yang belum tersinkron ke server (bukan sekadar canUndo saat online & tersinkron)
-    let hasUnsynced = false
-    const clearWhenSynced = () => {
-      const st = useSync.getState()
-      if (st.status === 'online' && st.synced) hasUnsynced = false
-    }
-    const onUpdate = (_u: Uint8Array, origin: unknown) => {
-      if (origin === LOCAL || origin === undoManager) {
-        const st = useSync.getState()
-        if (st.status !== 'online' || !st.synced) hasUnsynced = true
-      }
-    }
-    const unsub = useSync.subscribe(clearWhenSynced)
-    ydoc.on('update', onUpdate)
-    const warn = (e: BeforeUnloadEvent) => {
-      const st = useSync.getState()
-      if (hasUnsynced && (st.status !== 'online' || !st.synced)) e.preventDefault()
-    }
-    window.addEventListener('beforeunload', warn)
-    return () => {
-      unsub()
-      ydoc.off('update', onUpdate)
-      window.removeEventListener('beforeunload', warn)
-    }
-  }, [])
 
   // Kabari kolaborator: gedung/lantai yang sedang dibuka dan item yang dipilih
   useEffect(() => { setPresence({ sel: selectedIds, bid: buildingId, level }) }, [selectedIds, buildingId, level])
@@ -98,7 +85,10 @@ export function useEditorCtx() {
   const lenOf = (l: (typeof data.links)[number]) => { const a = devF(l.a), b = devF(l.b); return a && b ? linkMeta(l, a, b).meters : 0 }
   const scopeOf = (l: (typeof data.links)[number]) => { const a = devF(l.a), b = devF(l.b); return a && b ? linkScope(a, b) : 'floor' }
   const SCOPE = { floor: '', 'cross-floor': 'antar lantai', backbone: 'backbone antar gedung' } as const
-  const crossLinks = data.links.filter((l) => scopeOf(l) !== 'floor' && [l.a, l.b].some((i) => devF(i)?.properties.building === building.id))
+  const crossLinks = data.links.filter((l) => scopeOf(l) !== 'floor' && [l.a, l.b].some((i) => {
+    const p = devF(i)?.properties
+    return p?.building === building.id && p?.level === level
+  }))
   const floorLabel = (f: { properties: { building: string; level: number } }) => floorLabelOf(data.buildings, f.properties)
   const floorLinks = data.links.filter((l) => devs.some((d) => d.properties.id === l.a) && devs.some((d) => d.properties.id === l.b))
   const totals = data.links.reduce<Record<string, number>>((t, l) => ({ ...t, [l.kind]: (t[l.kind] ?? 0) + lenOf(l) }), {})
@@ -124,4 +114,4 @@ export function useEditorCtx() {
   const bmode = ed.mode === 'building'
   return { buildingId, level, setLevel, setBuilding, data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange, setFloorOutline, ed, tool, setTool, selectedIds, select, setEditing, draft, past, sync, synced, peers, following, newFloor, setNewFloor, mergeFl, setMergeFl, mergeBl, setMergeBl, mergeMsg, setMergeMsg, copyFloor, setCopyFloor, sameShape, setSameShape, mergeMode, setMergeMode, showData, setShowData, query, setQuery, insertAt, setInsertAt, building, floors, rooms, sel, devs, lenOf, scopeOf, SCOPE, crossLinks, floorLabel, floorLinks, totals, link, devName, dev, floorDoors, door, room, pts, size, c, goTo, bsize, bmode }
 }
-export type EditorCtx = NonNullable<ReturnType<typeof useEditorCtx>>
+export type EditorCtx = NonNullable<ReturnType<typeof useEditorCtx>> & { onCloseFloor?: () => void }

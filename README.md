@@ -127,7 +127,7 @@ For detailed data models, CRDT conflict rules, and plugin boundaries, see [docs/
    npm run dev
    ```
 
-4. Open `http://localhost:5173` and sign in. On first startup with an empty database, the server seeds sample campus buildings, rooms, devices, and links from `public/data/`.
+4. Open `http://localhost:3073` and sign in. On first startup with an empty database, the server seeds sample campus buildings, rooms, devices, and links from `public/data/`.
 
 ### Production Deployment (Docker)
 
@@ -139,7 +139,7 @@ docker run -d \
   --name campus-netmap \
   --restart unless-stopped \
   --memory 512m \
-  -p 5173:5173 \
+  -p 3073:3073 \
   --env-file .env.local \
   -v /path/to/netmap-data:/data \
   campus-netmap
@@ -161,7 +161,7 @@ Regenerate placeholder sample data with `node scripts/gen-sample-data.mjs`. For 
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `PORT`, `HOST` | `5173`, `0.0.0.0` | HTTP server bind address |
+| `PORT`, `HOST` | `3073`, `0.0.0.0` | HTTP server bind address |
 | `NETMAP_DATA` | `./.netmap-data` (`/data` in Docker) | Persistent directory for `netmap.db`, floorplan images (`plans/`), and daily backups (`backup/`) |
 | `NETMAP_USER`, `NETMAP_PASS` | — | Initial admin credentials (used only on first boot when `users` is empty) |
 | `NETMAP_TRUST_PROXY` | — | Enable trusting `X-Forwarded-For` / `X-Forwarded-Proto` behind a reverse proxy |

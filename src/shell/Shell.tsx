@@ -42,7 +42,7 @@ import { useEditorBarHost } from '../components/editor/editorHost'
 import { useMedia, usePhone } from './phone'
 import { NotificationBell } from './NotificationBell'
 import { BottomNav, isActive, subGroupFor } from './BottomNav'
-import { CriticalAlarm, useCriticalFloat, useCriticalSlot } from './CriticalAlarm'
+import { CriticalAlarm, useCriticalFloat } from './CriticalAlarm'
 import CommandPalette from '../components/CommandPalette'
 
 interface NavItem {
@@ -218,13 +218,12 @@ function SidebarHead({ railed, disabled, onToggle }: { railed: boolean; disabled
   )
 }
 
-// Ponsel: logo 24 di kiri bilah atas (x 16, mockup ringkasan-light-390); ketuk = Ringkasan. Target sentuh 44 lewat nm-hit.
-// Nama produk untuk pembaca layar (mockup: logo saja).
+// Ponsel: logo 24 + nama produk di kiri bilah atas; ketuk = Ringkasan. Target sentuh 44 lewat nm-hit.
 function PhoneBrand() {
   return (
-    <a href="/" onClick={spa} aria-label={`${PRODUCT_NAME}, ke Ringkasan`} className={cn('nm-hit -ml-2 box-border inline-flex size-10 items-center justify-center rounded-pill text-brand no-underline', RING)}>
-      <LogoMark className="size-6 shrink-0" />
-      <span className="sr-only">{PRODUCT_NAME}</span>
+    <a href="/" onClick={spa} aria-label={`${PRODUCT_NAME}, ke Ringkasan`} className={cn('nm-hit -ml-2 box-border inline-flex h-10 min-w-0 items-center gap-2 rounded-pill px-2 text-fg no-underline', RING)}>
+      <LogoMark className="size-6 shrink-0 text-brand" />
+      <span className="min-w-0 truncate text-body font-emphasis">{PRODUCT_NAME}</span>
     </a>
   )
 }
@@ -597,7 +596,7 @@ export function PhoneBack({ label, href, onBack, actions }: PhoneBackProps) {
 // topbar, dan palette tetap terpasang saat pindah halaman (dulu dibongkar dan dibangun ulang tiap rute: ~60 ms removeChild + render).
 // Tanpa ShellFrame (halaman dirender sendiri, mis. di tes) Shell membungkus dirinya dengan frame.
 // actions: desktop (>= lg) dirender DI DALAM topbar 56, kanan kapsul cari sebelum lonceng (mockup twin-light-1440).
-// phoneHeader: kiri bilah atas ponsel; bawaan 'title' untuk peta penuh (bleed true), 'logo' untuk halaman lain.
+// phoneHeader: kiri bilah atas ponsel; bawaan 'logo' untuk semua halaman (termasuk peta penuh & topologi), 'title' bila dipilih eksplisit.
 // phoneBack: ponsel, bilah kembali menggantikan header aplikasi (lihat PhoneBack).
 export default function Shell({ crumbs, actions, mobileActions, children, bleed, phoneHeader, phoneBack }: {
   crumbs: Crumb[]; actions?: ReactNode; mobileActions?: ReactNode; children: ReactNode; bleed?: Bleed; phoneHeader?: PhoneHeader; phoneBack?: PhoneBackProps
@@ -681,7 +680,6 @@ export function ShellFrame({ children }: { children: ReactNode }) {
     if (pad === '0px') delete document.documentElement.dataset.toastFloat
     else document.documentElement.dataset.toastFloat = ''
   }, [phone, toastH])
-  const setCriticalSlot = (el: HTMLElement | null) => { if (useCriticalSlot.getState().el !== el) useCriticalSlot.setState({ el }) }
   const setPhoneHost = (el: HTMLElement | null) => { if (useEditorBarHost.getState().phone !== el) useEditorBarHost.setState({ phone: el }) }
   const tiny = useMedia('(max-width: 359.98px)')
   // Ponsel sempit: aksi halaman (mis. Tambah perangkat) menggantikan tombol cari di bilah atas (mockup perangkat list-light-390);
@@ -741,8 +739,8 @@ export function ShellFrame({ children }: { children: ReactNode }) {
         ? [{ label: CAMPUS.short, href: path === '/' ? undefined : '/' }, ...normalizedCrumbs]
         : []
   const displayLast = baseCrumbs.length - 1
-  // Ponsel: judul halaman di kiri bilah atas bila halaman memilihnya (bawaan peta penuh), selain itu logo
-  const phoneTitle = (phoneHeader ?? (bleed === true ? 'title' : 'logo')) === 'title' ? (title ?? page) : undefined
+  // Ponsel: logo + Campus NetMap di kiri bilah atas (termasuk peta penuh & topologi); judul hanya bila phoneHeader="title"
+  const phoneTitle = phoneHeader === 'title' ? (title ?? page) : undefined
   // Ponsel, halaman detail: bilah kembali menggantikan logo, cari, lonceng, dan avatar (keputusan 19 Des). Editor ponsel menang.
   const phoneBackBar = phone && !phoneEditBar && back ? back : null
   const pageContext = baseCrumbs.length > 0
@@ -764,10 +762,9 @@ export function ShellFrame({ children }: { children: ReactNode }) {
           <AppShell
             mobile={phone}
             onScrolledChange={phone ? undefined : setScrolled}
-            // Ponsel: slot toast alarm kritis di bawah header 52 (mockup notif-toast-light-390), ikut alur sehingga tidak menutupi isi
-            bannerExtra={phone ? <div ref={setCriticalSlot} data-critical-slot className="empty:hidden" /> : undefined}
             // Desktop: toast melayang kanan bawah; area gulir (main dan panel terbelah bertanda nm-toast-pad) mendapat ruang di
             // ujung setinggi toast + 48, jadi isi terbawah (Pusat ekspor, Nonaktifkan akun, Kirim) bisa digulir keluar dari bawahnya
+            mainScroll={bleed !== true}
             mainClassName={bleed ? undefined : 'nm-toast-pad'}
             topNav={(
               <TopNav
@@ -777,7 +774,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
                 // Desktop: pekat satu warna dengan latar (sidebar dan main sama), padding kiri 20 di peta penuh ber-rail, 32 di halaman lain.
                 // Ponsel: vibrancy (isi bergulir di bawah bilah); judul halaman memberi garis rambut bawah seperti mockup twin-light-390.
                 tall={phoneEditBar}
-                className={phone ? cn(phoneEditBar ? 'bg-canvas border-b border-line' : cn('nm-material', tiny ? 'pr-2 pl-3' : 'px-4', (phoneTitle || phoneBackBar) && 'border-b border-line')) : cn('bg-canvas', deskEditBar ? 'pl-0' : 'pl-8 lg:pl-10')}
+                className={phone ? cn(phoneEditBar ? 'bg-canvas border-b border-line' : cn('nm-material', tiny ? 'pr-2 pl-3' : 'px-4', (bleed === true || phoneTitle || phoneBackBar) && 'border-b border-line')) : cn('bg-canvas', deskEditBar ? 'pl-0' : 'pl-8 lg:pl-10')}
                 style={phone ? (phoneEditBar ? { height: 'calc(60px + env(safe-area-inset-top))', minHeight: 'calc(60px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' } : { height: 'calc(52px + env(safe-area-inset-top))', minHeight: 'calc(52px + env(safe-area-inset-top))', paddingTop: 'env(safe-area-inset-top)' }) : undefined}
                 heading={phone ? (phoneEditBar ? <div ref={setPhoneHost} data-editor-bar="phone" className="flex min-w-0 flex-1 items-center" /> : phoneBackBar ? <PhoneBackLink label={phoneBackBar.label} href={phoneBackBar.href} fn={backFn} /> : phoneTitle ? <PhoneTitle text={phoneTitle} /> : <PhoneBrand />) : undefined}
                 fillStart={deskEditBar}

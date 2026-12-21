@@ -46,9 +46,11 @@ for (const path of ['/', '/alarm', '/alarm?tab=riwayat', '/akses', '/akses?tab=l
     test.skip(test.info().project.name !== 'desktop', 'ponsel: toast ikut alur, tidak melayang (mobileFit)')
     await critical(page)
     await page.goto(path)
-    await page.waitForLoadState('networkidle')
     const card = page.locator('[data-critical]')
     await expect(card).toBeVisible({ timeout: 15_000 })
+    // Tahan toast selama prefetch latar selesai supaya timer auto-hide 5 detik tidak menutupnya sebelum networkidle
+    await card.hover()
+    await page.waitForLoadState('networkidle')
     // ResizeObserver mengisi tinggi toast; tunggu dua frame supaya ruang gulir dan kontrol peta sudah bergeser
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
     expect(await page.evaluate(unreachable)).toEqual([])

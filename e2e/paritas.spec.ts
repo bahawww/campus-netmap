@@ -85,9 +85,9 @@ test.describe('peta (desktop)', () => {
     await expect(list).toBeVisible()
     const groups = list.getByRole('group')
     expect(await groups.count()).toBeGreaterThan(1)
-    await expect(groups.first()).toHaveAccessibleName(/·/) // "Gedung · Lantai"
+    await expect(groups.first()).toHaveAccessibleName(/,/) // "Gedung, Lantai"
     // nama perangkat tanpa awalan lantai (lantai ada di tajuk grup)
-    await expect(groups.first().getByRole('option').first()).not.toContainText('·')
+    await expect(groups.first().getByRole('option').first()).not.toContainText('Lantai')
     // panel tidak keluar dari layar
     const vw = page.viewportSize()!.width
     const panel = (await list.locator('xpath=../..').boundingBox())!

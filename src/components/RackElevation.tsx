@@ -46,7 +46,7 @@ function assignLanes(slots: RackSlot[]): PlacedLane[] {
 const LED_CLS = {
   up: 'bg-status-ok',
   down: 'bg-status-danger',
-  none: 'bg-surface-subtle',
+  none: 'bg-line-strong',
 } as const
 
 const LED_LABEL = {

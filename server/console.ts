@@ -8,15 +8,19 @@ import { body, json } from './http.ts'
 import { db } from './db.ts'
 import { readTopo } from './metrics/index.ts'
 import type { Topo, TopoDevice } from './metrics/provider.ts'
+import { enqueueProbeJob, hasActiveConsoleProbe, type ProbeJobKind } from './monitor.ts'
 
-// Konsol tahap 1: diagnosis BACA SAJA dari server Campus NetMap ke IP perangkat. Tidak ada shell dan tidak ada input bebas:
+// Konsol tahap 1: diagnosis BACA SAJA ke IP perangkat. Tidak ada shell dan tidak ada input bebas:
 // klien hanya memilih id perintah, argumen dibentuk di sini dari data peta, dan exec memakai argv (tanpa shell).
+// Dalam mode probe dengan probe konsol aktif, ping/tracepath/tcp diteruskan ke antrean job probe.
 // Hanya admin; setiap jalankan masuk log audit sebelum perintahnya dimulai.
 const PORTS = [22, 23, 80, 443]
 const MAX_OUT = 8000
 const TIMEOUT = 25_000
+const PROBE_FALLBACK_NOTE = 'Dijalankan dari server; server mungkin tidak dapat menjangkau LAN internal kampus.'
 
-interface Command { id: string; label: string; line: string; run: () => Promise<{ ok: boolean; output: string }> }
+interface ProbeSpec { kind: ProbeJobKind; target: string; ports?: number[] }
+interface Command { id: string; label: string; line: string; probe?: ProbeSpec; run: () => Promise<{ ok: boolean; output: string }> }
 
 const exec = (file: string, args: string[]) => new Promise<{ ok: boolean; output: string }>((done) => {
   execFile(file, args, { timeout: TIMEOUT, maxBuffer: 64 * 1024 }, (err, out, errOut) => {
@@ -49,14 +53,15 @@ export function uplink(id: string, topo: Pick<Topo, 'devices' | 'links'>): TopoD
 function commandsFor(dev: TopoDevice, topo: Topo): Command[] {
   const ip = dev.ip
   if (!isIP(ip)) return []
-  const run = (id: string, label: string, file: string, args: string[]): Command => ({ id, label, line: [file, ...args].join(' '), run: () => exec(file, args) })
+  const run = (id: string, label: string, file: string, args: string[], probe?: ProbeSpec): Command => ({ id, label, line: [file, ...args].join(' '), probe, run: () => exec(file, args) })
   const up = uplink(dev.id, topo)
   return [
-    run('ping', 'Ping perangkat', 'ping', ['-c', '4', '-W', '2', ip]),
-    ...(up && isIP(up.ip) ? [run('ping-uplink', `Ping uplink (${up.name})`, 'ping', ['-c', '4', '-W', '2', up.ip])] : []),
-    run('traceroute', 'Traceroute ke perangkat', 'tracepath', ['-n', '-m', '12', ip]), // tracepath: tanpa raw socket, jalan sebagai user node
+    run('ping', 'Ping perangkat', 'ping', ['-c', '4', '-W', '2', ip], { kind: 'ping', target: ip }),
+    ...(up && isIP(up.ip) ? [run('ping-uplink', `Ping uplink (${up.name})`, 'ping', ['-c', '4', '-W', '2', up.ip], { kind: 'ping', target: up.ip })] : []),
+    run('traceroute', 'Traceroute ke perangkat', 'tracepath', ['-n', '-m', '12', ip], { kind: 'tracepath', target: ip }), // tracepath: tanpa raw socket, jalan sebagai user node
     {
       id: 'ports', label: 'Cek port manajemen', line: `cek TCP ${PORTS.join(',')} ${ip}`,
+      probe: { kind: 'tcp', target: ip, ports: [...PORTS] },
       run: async () => ({ ok: true, output: (await Promise.all(PORTS.map((p) => port(ip, p)))).join('\n') }),
     },
     {
@@ -66,11 +71,18 @@ function commandsFor(dev: TopoDevice, topo: Topo): Command[] {
   ]
 }
 
+const defaultSource = (): 'probe' | 'server' => {
+  const vendorActive = process.env.NETMAP_MONITOR_SOURCE === 'vendors' && (process.env.NETMAP_VENDOR_MODE === 'live' || process.env.NETMAP_VENDOR_MODE === 'mock')
+  const lnmsActive = !!(process.env.NETMAP_LIBRENMS_URL && process.env.NETMAP_LIBRENMS_TOKEN)
+  const probeActive = !vendorActive && !lnmsActive && (process.env.NETMAP_PROBE_TOKEN ?? '').length >= 16
+  return probeActive ? 'probe' : 'server'
+}
+
 const history = (device: string) => db.prepare("SELECT t, user, detail FROM audit WHERE action = 'konsol.jalankan' AND target = ? ORDER BY seq DESC LIMIT 8").all(device)
 
 const running = new Set<string>()
 
-// GET /api/console/<id perangkat> → perintah dan riwayat · POST /api/console/<id> {command} → keluaran. Admin saja.
+// GET /api/console/<id perangkat> -> perintah dan riwayat · POST /api/console/<id> {command, source?} -> keluaran. Admin saja.
 export function diagnostics(): ServerPlugin {
   return {
     name: 'netmap-console',
@@ -84,7 +96,9 @@ export function diagnostics(): ServerPlugin {
         const dev = topo.devices.find((d) => d.id === id)
         if (!dev) return json(res, 404, { error: 'perangkat tidak ada' })
         const commands = commandsFor(dev, topo)
-        if (req.method === 'GET') return json(res, 200, { ip: dev.ip, commands: commands.map(({ id, label, line }) => ({ id, label, line })), history: history(id) })
+        if (req.method === 'GET') {
+          return json(res, 200, { ip: dev.ip, commands: commands.map(({ id, label, line }) => ({ id, label, line })), history: history(id), probeActive: hasActiveConsoleProbe() })
+        }
         if (req.method !== 'POST') return json(res, 405, { error: 'method' })
         const b = await body(req)
         const cmd = commands.find((c) => c.id === b?.command)
@@ -94,8 +108,19 @@ export function diagnostics(): ServerPlugin {
         try {
           audit(user, 'konsol.jalankan', id, cmd.line)
           const start = Date.now()
+          const source = b?.source === 'probe' || b?.source === 'server' ? b.source : defaultSource()
+          if (source === 'probe' && cmd.probe && hasActiveConsoleProbe()) {
+            const r = await enqueueProbeJob({ ...cmd.probe, timeoutMs: TIMEOUT })
+            return json(res, 200, { ok: r.ok, output: r.output, line: cmd.line, ms: r.ms || Date.now() - start, via: 'probe' })
+          }
           const r = await cmd.run()
-          json(res, 200, { ...r, line: cmd.line, ms: Date.now() - start })
+          return json(res, 200, {
+            ...r,
+            line: cmd.line,
+            ms: Date.now() - start,
+            via: 'server',
+            ...(source === 'probe' ? { note: PROBE_FALLBACK_NOTE } : {}),
+          })
         } finally { running.delete(user!.username) }
       })
     },

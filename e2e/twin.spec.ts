@@ -94,12 +94,12 @@ test('pil "Kontrol 3D" berubah latar saat disorot', async ({ page }) => {
   await page.mouse.move(0, 0)
   const bg = () => pill.evaluate((e) => getComputedStyle(e).backgroundColor)
   const idle = await bg()
-  // Mockup putaran 2: pil diam berlatar surface, saat disorot berlatar background-muted
+  // Token @theme saat ini: pil diam berlatar surface, saat disorot berlatar surface-subtle
   const token = (v: string) => pill.evaluate((e, v) => { const p = document.createElement('i'); p.style.backgroundColor = `var(${v})`; e.parentElement!.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c }, v)
-  const surface = await token('--color-background-surface')
-  const muted = await token('--color-background-muted')
+  const surface = await token('--color-surface')
+  const subtle = await token('--color-surface-subtle')
   expect(idle).toBe(surface)
   // Pil bisa bergeser setelah peta dimuat (posisi kontrol dari padding): sorot ulang di tiap poll supaya penunjuk tetap di atasnya
-  await expect.poll(async () => { await pill.hover(); return bg() }).toBe(muted)
-  expect(muted).not.toBe(idle)
+  await expect.poll(async () => { await pill.hover(); return bg() }).toBe(subtle)
+  expect(subtle).not.toBe(idle)
 })

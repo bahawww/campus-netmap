@@ -6,7 +6,7 @@ import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const FORBIDDEN_PORTS = new Set(['5173', '5174', '5175', '5176', '5177'])
+const FORBIDDEN_PORTS = new Set(['5173', '5174', '5175', '5176', '5177', '3073', '3074', '3075'])
 const { BASE_URL, GATE_USER, GATE_PASS, TARGET_USER, PWD_USER, PWD_PASS, OUT } = process.env
 if (!BASE_URL || !GATE_USER || !GATE_PASS || !TARGET_USER || !PWD_USER || !PWD_PASS) throw new Error('BASE_URL, GATE_USER, GATE_PASS, TARGET_USER, PWD_USER, PWD_PASS wajib diisi')
 const port = new URL(BASE_URL).port

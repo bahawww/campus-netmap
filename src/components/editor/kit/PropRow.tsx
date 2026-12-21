@@ -46,8 +46,8 @@ export function PropSection({ title, children, action, collapsible, open = true 
   }
   return (
     <section aria-labelledby={id} className="border-b border-line px-4 py-3">
-      <h3 className="mb-2 flex items-center justify-between gap-2">
-        <span id={id} className="text-caption font-emphasis text-fg-subtle">{title}</span>
+      <h3 className={cn(action ? 'mb-2 flex items-center justify-end gap-2' : 'sr-only')}>
+        <span id={id} className="sr-only">{title}</span>
         {action && <span className="flex items-center gap-1 font-body text-fg-muted text-caption">{action}</span>}
       </h3>
       <div className="flex flex-col gap-2">{children}</div>

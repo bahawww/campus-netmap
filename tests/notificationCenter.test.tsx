@@ -5,7 +5,7 @@ import { stubGlobal } from './helpers/jestCompat'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
 const { NotificationBell } = require('../src/shell/NotificationBell')
-const { CriticalAlarm, useCriticalSlot, useCriticalFloat } = require('../src/shell/CriticalAlarm')
+const { CriticalAlarm, useCriticalFloat } = require('../src/shell/CriticalAlarm')
 const { shortTime, toastTime, channelSummary, focusBell } = require('../src/shell/notifUtil')
 const { useNotifications } = require('../src/notifications')
 const { useAlarms } = require('../src/alarms')
@@ -195,8 +195,29 @@ describe('toast alarm kritis', () => {
     expect(within(t).getByRole('button', { name: 'Buka di peta' }).getAttribute('data-variant')).toBe('secondary')
     expect(within(t).getByRole('button', { name: 'Tunda 1 jam' })).toBeTruthy()
     expect(within(t).queryByText(/Telegram/)).toBeNull()
-    expect(within(t).getByText('tampil sampai diakui')).toBeTruthy()
+    expect(within(t).queryByText('tampil sampai diakui')).toBeNull()
     expect(screen.getByRole('status').textContent).toBe('Alarm kritis: SW-1: Mati')
+  })
+
+  it('menutup sendiri setelah 5 detik dan menjeda timer saat kursor di atasnya', async () => {
+    phoneMQ(false)
+    jest.useFakeTimers()
+    try {
+      render(<CriticalAlarm />)
+      expect(toast()).not.toBeNull()
+      // Hover menjeda auto-hide
+      fireEvent.mouseEnter(toast()!)
+      act(() => { jest.advanceTimersByTime(6000) })
+      expect(toast()).not.toBeNull()
+      // Mouse leave memulai ulang timer 5 detik
+      fireEvent.mouseLeave(toast()!)
+      act(() => { jest.advanceTimersByTime(4999) })
+      expect(toast()).not.toBeNull()
+      act(() => { jest.advanceTimersByTime(1) })
+      expect(toast()).toBeNull()
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('ponsel (mockup notif-toast-light-390): toast di atas, tepat di bawah header 52, Tunda 1 jam di kaki', async () => {
@@ -210,20 +231,15 @@ describe('toast alarm kritis', () => {
     expect(within(t).queryByText('tampil sampai diakui')).toBeNull()
   })
 
-  it('ponsel dengan slot Shell: toast ikut alur di slot (tidak melayang, tidak menutupi kontrol)', async () => {
+  it('ponsel: toast melayang di atas konten (fixed top-14 di body, tidak mengambil ruang alur)', async () => {
     phoneMQ(true)
-    const slot = document.createElement('div')
-    document.body.append(slot)
-    act(() => useCriticalSlot.setState({ el: slot }))
     render(<CriticalAlarm />)
     await waitFor(() => expect(toast()).not.toBeNull())
     const t = toast()!
-    expect(slot.contains(t)).toBe(true)
-    expect(t.className).not.toMatch(/\bfixed\b/)
-    expect(t.className).not.toContain('top-14')
+    expect(t.parentElement).toBe(document.body)
+    expect(t.className).toMatch(/\bfixed\b/)
+    expect(t.className).toContain('top-14')
     expect(useCriticalFloat.getState().on).toBe(false)
-    act(() => useCriticalSlot.setState({ el: null }))
-    slot.remove()
   })
   it('ponsel: halaman Notifikasi terbuka menyembunyikan toast (mockup notif-list-light-390); Kembali memunculkannya lagi', async () => {
     phoneMQ(true)

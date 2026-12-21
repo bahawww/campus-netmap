@@ -263,7 +263,7 @@ describe('Avatar', () => {
 
 describe('Text, Heading, Card', () => {
   it('Text: tipe, warna, bobot, angka tabular', () => {
-    const { container } = render(<Text type="supporting" color="secondary" weight="semibold" hasTabularNumbers>x</Text>)
+    const { container } = render(<Text type="supporting" color="secondary" weight="emphasis" hasTabularNumbers>x</Text>)
     const c = (container.firstElementChild as HTMLElement).className
     for (const k of ['text-caption', 'text-fg-muted', 'font-emphasis', 'tabular-nums']) expect(c).toContain(k)
     expect((container.firstElementChild as HTMLElement).tagName).toBe('SPAN')

@@ -16,7 +16,7 @@ if (!process.env.E2E_BUILT && process.env.E2E_SKIP_BUILD !== '1') {
 process.env.E2E_BUILT = '1'
 
 const CI = !!process.env.CI
-// Port 5173-5177 dipakai server sungguhan; e2e/serve.ts juga menolaknya.
+// Port 5173-5177 dan 3073-3075 dipakai server sungguhan; e2e/serve.ts juga menolaknya.
 const PORTS = { desktop: Number(process.env.E2E_PORT_DESKTOP) || 5191, mobile: Number(process.env.E2E_PORT_MOBILE) || 5192 }
 const base = (p: number) => `http://127.0.0.1:${p}`
 

@@ -4,25 +4,37 @@ import { db } from '../db.ts'
 import { capture } from '../doc.ts'
 import type { Range } from '../../src/metrics/types.ts'
 import { dummyProvider } from './dummy.ts'
-import { snmpProvider } from './snmp.ts'
+import { vendorMetricsProvider } from './vendors.ts'
 import type { LiveStatus, MetricsInput, MetricsProvider, Topo } from './provider.ts'
 
-// /api/metrics/*: metrik dashboard dari satu MetricsProvider. Sumber dipilih lewat env METRICS_SOURCE (bawaan: dummy).
+// /api/metrics/* dan /api/twin/*: metrik dashboard dari satu MetricsProvider.
+// Pakai vendorMetricsProvider bila NETMAP_VENDOR_MODE=live|mock atau METRICS_SOURCE=vendors, selain itu dummyProvider.
 // Gerbang login (server/auth.ts) sudah melindungi semua /api sebelum plugin ini.
 // Hanya import type dari src/: image produksi tidak menyalin src/ (Node membuang import type saat jalan)
 const RANGES: readonly Range[] = ['1h', '24h', '7d']
-const PROVIDERS: Record<string, MetricsProvider | null> = { dummy: dummyProvider, snmp: snmpProvider }
+const PROVIDERS: Record<'dummy' | 'vendors', MetricsProvider> = { dummy: dummyProvider, vendors: vendorMetricsProvider }
 
-type Feature = { properties: { id: string; name?: string; type?: string; ip?: string; building?: string; level?: number; room?: string; sim?: boolean; status?: 'up' | 'down' } }
+export function resolveMetricsSource(source = process.env.METRICS_SOURCE, vendorMode = process.env.NETMAP_VENDOR_MODE): 'vendors' | 'dummy' {
+  if (source === 'vendors' || vendorMode === 'live' || vendorMode === 'mock') return 'vendors'
+  return 'dummy'
+}
+
+type Feature = { properties: { id: string; name?: string; type?: string; ip?: string; building?: string; level?: number; room?: string; sim?: boolean; status?: 'up' | 'down'; poweredBy?: string } }
 type Bld = { id: string; name?: string; floors?: { level: number; name: string }[] }
-type Lnk = { id: string; a: string; b: string; kind?: string }
+type Lnk = { id: string; a: string; b: string; kind?: string; speedMbps?: number }
 
 export function readTopo(): Topo {
   const d = capture()
   return {
     buildings: (d.buildings as Bld[]).map((b) => ({ id: b.id, name: b.name ?? b.id, floors: b.floors ?? [] })),
-    devices: (d.devices as Feature[]).map(({ properties: p }) => ({ id: p.id, name: p.name ?? p.id, type: p.type ?? 'switch', ip: p.ip ?? '', building: p.building ?? '', level: p.level ?? 0, room: p.room ?? '', sim: p.sim, status: p.status })),
-    links: (d.links as Lnk[]).map((l) => ({ id: l.id, a: l.a, b: l.b, kind: l.kind })),
+    devices: (d.devices as Feature[]).map(({ properties: p }) => ({
+      id: p.id, name: p.name ?? p.id, type: p.type ?? 'switch', ip: p.ip ?? '', building: p.building ?? '', level: p.level ?? 0, room: p.room ?? '', sim: p.sim, status: p.status,
+      ...(p.poweredBy ? { poweredBy: p.poweredBy } : {}),
+    })),
+    links: (d.links as Lnk[]).map((l) => ({
+      id: l.id, a: l.a, b: l.b, kind: l.kind,
+      ...(l.speedMbps !== undefined ? { speedMbps: l.speedMbps } : {}),
+    })),
   }
 }
 
@@ -46,18 +58,21 @@ export function metrics(source = process.env.METRICS_SOURCE || 'dummy'): ServerP
   return {
     name: 'netmap-metrics',
     install(host) {
-      const provider = PROVIDERS[source]
-      if (!provider) host.config.logger.warn(`netmap: METRICS_SOURCE=${source} belum tersedia, /api/metrics membalas 503`)
+      const activeSource = resolveMetricsSource(source, process.env.NETMAP_VENDOR_MODE)
+      const provider = PROVIDERS[activeSource]
       // Jalur utama /api/twin: ad-blocker (EasyPrivacy) memblokir URL berisi /metrics sebagai pelacak, fetch gagal di browser.
       // /api/metrics tetap dilayani sebagai alias.
       const handler: Handler = (req, res, next) => {
         if (req.method !== 'GET') return next()
-        if (!provider) return json(res, 503, { error: `Sumber metrik "${source}" belum tersedia` })
         const url = new URL(req.url ?? '/', 'http://x')
-        // Status live server hanya dipakai bila METRICS_USE_LIVE=1; bawaan: status ikut sumber metrik (dummy untuk showcase)
-        const input: MetricsInput = { topo: readTopo(), live: process.env.METRICS_USE_LIVE === '1' ? readLive() : {}, now: Date.now() }
+        // Status live server hanya dipakai bila METRICS_USE_LIVE=1 atau sumber vendors
+        const input: MetricsInput = {
+          topo: readTopo(),
+          live: process.env.METRICS_USE_LIVE === '1' || activeSource === 'vendors' ? readLive() : {},
+          now: Date.now(),
+        }
         const path = url.pathname.replace(/\/$/, '')
-        if (path === '/summary') return json(res, 200, provider.summary(input))
+        if (path === '/summary') return json(res, 200, { ...provider.summary(input), source: activeSource })
         if (path === '/devices') return json(res, 200, provider.devices(input))
         if (path === '/links') return json(res, 200, provider.links(input))
         if (path === '/events') return json(res, 200, provider.events(input))
@@ -69,8 +84,10 @@ export function metrics(source = process.env.METRICS_SOURCE || 'dummy'): ServerP
         }
         const m = /^\/devices\/([^/]+)$/.exec(path)
         if (m) {
-          const d = provider.device(input, decodeURIComponent(m[1]))
-          return d ? json(res, 200, d) : json(res, 404, { error: 'Perangkat tidak ditemukan' })
+          let id = ''
+          try { id = decodeURIComponent(m[1]) } catch { return json(res, 400, { error: 'URL tidak valid' }) }
+          const d = provider.device(input, id)
+          return d ? json(res, 200, { ...d, source: activeSource }) : json(res, 404, { error: 'Perangkat tidak ditemukan' })
         }
         next()
       }

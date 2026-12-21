@@ -85,7 +85,7 @@ export function collab(): ServerPlugin {
           doc.on('update', onUpdate)
           const recheck = setInterval(() => {
             const now = userOf(req)
-            if (!now || now.id !== user.id || now.role !== user.role) ws.close(4401, 'sesi berakhir')
+            if (!now || now.id !== user.id || now.role !== user.role || JSON.stringify(now.allowedBuildings ?? null) !== JSON.stringify(user.allowedBuildings ?? null)) ws.close(4401, 'sesi berakhir')
           }, RECHECK_MS)
           recheck.unref?.()
           ws.on('close', () => {

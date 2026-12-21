@@ -3,11 +3,15 @@
 // Tata letak mengikuti mockup hi-fi Pemantauan (token B): bilah filter, pita KPI 5 angka, grafik + daftar, garis waktu gedung.
 import { useMedia } from '../shell/phone'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Building2, Download, ExternalLink } from '../icons'
+import { Building2, Download, ExternalLink, Plus, RefreshCw } from '../icons'
 import { retryData, useDataStore, type Data } from '../dataStore'
 import { buildGraph, impactOf } from '../analysis'
+import { canEdit, useMe } from '../collab'
+import { floorShape, type Pt } from '../geo'
+import { interiorPoint } from './DeviceForm'
 import {
   SOURCE_NAME,
+  authed,
   countStatus,
   effStatus,
   fmtAgo,
@@ -54,7 +58,7 @@ const PATTERNS_SHOWN = 8 // pola bermasalah lebih dulu; pola normal sisanya di b
 const ATTENTION_SHOWN = 5 // terburuk dulu; sisanya di Perangkat
 const ALL = 'semua'
 
-const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 2 }
+const TIER: Record<DeviceType, number> = { router: 0, switch: 1, server: 1, ap: 2, ups: 1, patch: 2 }
 
 const TONE_DOT: Record<Tone, 'success' | 'warning' | 'error' | 'neutral'> = { up: 'success', warning: 'warning', down: 'error', unknown: 'neutral', neutral: 'neutral' }
 const HEALTH_TONE: Record<Health, { tone: Tone; label: string }> = {
@@ -96,6 +100,26 @@ const availOf = (h: readonly HourPoint[]) => {
   return t.n ? t.up / t.n : null
 }
 
+const RANGE_TEXT = { '1h': '1 jam terakhir', '24h': '24 jam terakhir', '7d': '7 hari terakhir' } as const
+const RANGE_SHORT = { '1h': '1 jam', '24h': '24 jam', '7d': '7 hari' } as const
+
+interface VendorNotOnMap {
+  device: string
+  localPort: string
+  remotePort?: string
+  remote: string
+  remoteDevice: string | null
+  remoteIp?: string | null
+  protocol: string
+}
+interface VendorTopology {
+  enabled?: boolean
+  at: number | null
+  confirmed: { a: string; b: string }[]
+  missingInNetwork: { a: string; b: string }[]
+  notOnMap: VendorNotOnMap[]
+}
+
 function Monitoring({ data }: { data: Data }) {
   const live = useLiveDevices()
   const source = useLive((s) => s.source)
@@ -103,12 +127,18 @@ function Monitoring({ data }: { data: Data }) {
   const seen = useLive((s) => s.seen)
   const liveAt = useLive((s) => s.at)
   const metricDevs = useMetrics((s) => s.devices)
+  const metricsSource = useMetrics((s) => s.summary?.source)
   const latencyTarget = useMetrics((s) => s.summary?.latencyTarget)
   const range = useMetrics((s) => s.range)
   const tput = useMetrics((s) => s.throughput[range])
+  const editor = canEdit(useMe((s) => s.role))
 
   const [stats, setStats] = useState<Nms | null>(null)
   const [lnms, setLnms] = useState<Lnms | null>(null)
+  const [vTopo, setVTopo] = useState<VendorTopology | null>(null)
+  const [vTopoStatus, setVTopoStatus] = useState<'loading' | 'off' | 'error' | 'ready'>('loading')
+  const [addedLinks, setAddedLinks] = useState<Record<string, boolean>>({})
+  const [importedDevs, setImportedDevs] = useState<Record<string, boolean>>({})
   const [nmsErr, setNmsErr] = useState(false)
   const [lnmsErr, setLnmsErr] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -128,6 +158,23 @@ function Monitoring({ data }: { data: Data }) {
       (x) => { if (active) { setLnms(x); setLnmsErr(false) } },
       () => { if (active) setLnmsErr(true) },
     )
+    fetch('/api/vendors/topology')
+      .then(authed)
+      .then(async (r) => {
+        if (!active) return
+        if (!r.ok) { setVTopoStatus('error'); setVTopo(null); return }
+        const j = (await r.json()) as VendorTopology
+        if (!active) return
+        if (j?.enabled === false) { setVTopoStatus('off'); setVTopo(null); return }
+        setVTopo({
+          at: j.at ?? null,
+          confirmed: Array.isArray(j.confirmed) ? j.confirmed : [],
+          missingInNetwork: Array.isArray(j.missingInNetwork) ? j.missingInNetwork : [],
+          notOnMap: Array.isArray(j.notOnMap) ? j.notOnMap : [],
+        })
+        setVTopoStatus('ready')
+      })
+      .catch(() => { if (active) { setVTopoStatus('error'); setVTopo(null) } })
     return () => { active = false }
   }, [])
 
@@ -167,11 +214,16 @@ function Monitoring({ data }: { data: Data }) {
     return { counts: c, impactEach: each, downDevices: sorted }
   }, [scoped, live, graph, devFc])
 
-  // Deret per jam: total kampus dari server, atau jumlah deret perangkat gedung terpilih
-  const hours = useMemo(
+  // Deret per jam: total kampus dari server, atau jumlah deret perangkat gedung terpilih (jendela 1h mengambil 2 titik terakhir)
+  const baseHours = useMemo(
     () => (!stats ? [] : bld === ALL ? stats.hours : sumHours(stats, scoped.map((d) => d.id), stats.hours)),
     [stats, bld, scoped],
   )
+  const hours = useMemo(
+    () => (range === '1h' ? baseHours.slice(-2) : baseHours),
+    [baseHours, range],
+  )
+  const hourWindowLabel = range === '1h' ? '1 jam' : '24 jam'
   const rtts = hours.filter((h) => h.avg !== null && h.n > 0)
   const rttN = rtts.reduce((s, h) => s + h.n, 0)
   const avgRtt = rttN ? rtts.reduce((s, h) => s + h.avg! * h.n, 0) / rttN : null
@@ -240,17 +292,21 @@ function Monitoring({ data }: { data: Data }) {
   const disconnected = downDevices.reduce((s, d) => s + (impactEach.get(d.id) ?? 0), 0)
   const warnCount = attention.filter((a) => a.level !== 'down').length
 
+  const scopedLinks = useMemo(
+    () => (bld === ALL ? links : links.filter((l) => scopedIds.has(l.a) && scopedIds.has(l.b))),
+    [bld, links, scopedIds],
+  )
   const cls = useMemo(
-    () => classifyTopology(devs.map((d) => ({ id: d.id, name: d.name, tier: TIER[d.type] })), links.map((l) => ({ id: l.id, a: l.a, b: l.b }))),
-    [devs, links],
+    () => classifyTopology(scoped.map((d) => ({ id: d.id, name: d.name, tier: TIER[d.type] })), scopedLinks.map((l) => ({ id: l.id, a: l.a, b: l.b }))),
+    [scoped, scopedLinks],
   )
   const nameOf = (id: string) => devs.find((d) => d.id === id)?.name ?? id
   const patterns = useMemo(
     () =>
       cls.patterns
-        .map((p) => ({ p, h: patternHealth(p, links, (id) => { const d = devs.find((x) => x.id === id); return d ? stOf(d) : 'none' }) }))
+        .map((p) => ({ p, h: patternHealth(p, scopedLinks, (id) => { const d = devs.find((x) => x.id === id); return d ? stOf(d) : 'none' }) }))
         .sort((a, b) => ['down', 'split', 'degraded', 'unknown', 'ok'].indexOf(a.h.health) - ['down', 'split', 'degraded', 'unknown', 'ok'].indexOf(b.h.health)),
-    [cls.patterns, links, devs, stOf],
+    [cls.patterns, scopedLinks, devs, stOf],
   )
   const shownPatterns = allPatterns ? patterns : patterns.slice(0, PATTERNS_SHOWN)
   const describe = (p: Pattern) =>
@@ -284,8 +340,20 @@ function Monitoring({ data }: { data: Data }) {
           ? 'Data LibreNMS sudah lama (server gagal menyegarkan).'
           : null
 
-  // Ping gagal per jam (persen): deret "paket hilang" untuk grafik bertumpuk dan sparkline KPI
+  // Ping gagal per jam (persen): deret "paket hilang" untuk grafik bertumpuk, sparkline, dan KPI live
   const lossSeries = useMemo(() => hours.map((h) => (h.n ? Math.round(((h.n - h.up) / h.n) * 1000) / 10 : null)), [hours])
+  const liveLoss = useMemo(() => {
+    const n = hours.reduce((s, h) => s + h.n, 0)
+    if (!n) return null
+    const fail = hours.reduce((s, h) => s + Math.max(0, h.n - h.up), 0)
+    const peak = hours.reduce<{ val: number; t: number } | null>((best, h) => {
+      if (!h.n) return best
+      const p = ((h.n - h.up) / h.n) * 100
+      return !best || p > best.val ? { val: p, t: h.t } : best
+    }, null)
+    return { pct: (fail / n) * 100, fail, n, peak }
+  }, [hours])
+  const useLiveLoss = metricsSource !== 'dummy' && liveLoss !== null
   // Perangkat merespons per jam (dalam cakupan gedung): tren KPI "Perangkat terpantau"
   const respSeries = useMemo(() => {
     if (!stats) return []
@@ -300,7 +368,7 @@ function Monitoring({ data }: { data: Data }) {
   const kpis: BandKpi[] = [
     {
       id: 'avail',
-      label: 'Ketersediaan 24 jam',
+      label: `Ketersediaan ${hourWindowLabel}`,
       short: 'Ketersediaan',
       value: stats ? pctNum(avail24) : NONE,
       unit: stats && avail24 !== null ? '%' : undefined,
@@ -323,13 +391,21 @@ function Monitoring({ data }: { data: Data }) {
     {
       id: 'loss',
       label: 'Paket hilang',
-      value: loss ? num(loss.avg, 1) : NONE,
-      unit: loss ? '%' : undefined,
+      value: useLiveLoss ? num(liveLoss.pct, 1) : loss ? num(loss.avg, 1) : NONE,
+      unit: useLiveLoss || loss ? '%' : undefined,
       spark: lossSeries.filter((v): v is number => v !== null),
       sparkLabel: 'Tren ping gagal per jam',
-      note: loss ? (loss.top.lossPct! > 0 ? `Tertinggi ${pct(loss.top.lossPct!, 1)} di ${loss.top.name}` : `Rata-rata ${num(loss.n)} perangkat`) : 'Belum ada data metrik',
-      shortNote: loss && loss.top.lossPct! > 0 ? `Tertinggi ${pct(loss.top.lossPct!, 1)}` : undefined,
-      tone: loss && loss.top.lossPct! > 0 ? 'warning' : undefined,
+      note: useLiveLoss
+        ? (liveLoss.peak && liveLoss.peak.val > 0
+            ? `Puncak ${pct(liveLoss.peak.val, 1)} pukul ${hhmm(liveLoss.peak.t)} (${num(liveLoss.fail)}/${num(liveLoss.n)} gagal)`
+            : `Dari ${num(liveLoss.n)} sampel ping ${hourWindowLabel}`)
+        : loss
+          ? (loss.top.lossPct! > 0 ? `Tertinggi ${pct(loss.top.lossPct!, 1)} di ${loss.top.name}` : `Rata-rata ${num(loss.n)} perangkat`)
+          : 'Belum ada data metrik',
+      shortNote: useLiveLoss
+        ? (liveLoss.peak && liveLoss.peak.val > 0 ? `Puncak ${pct(liveLoss.peak.val, 1)}` : 'Tanpa gagal')
+        : loss && loss.top.lossPct! > 0 ? `Tertinggi ${pct(loss.top.lossPct!, 1)}` : undefined,
+      tone: useLiveLoss ? (liveLoss.pct > 0 ? 'warning' : undefined) : loss && loss.top.lossPct! > 0 ? 'warning' : undefined,
     },
     {
       id: 'uplink',
@@ -386,14 +462,82 @@ function Monitoring({ data }: { data: Data }) {
   )
   const ticks = narrow ? timelineTicks.filter((_, i, arr) => i === 0 || i === arr.length - 1 || i === Math.round((arr.length - 1) / 3) || i === Math.round(((arr.length - 1) * 2) / 3)) : timelineTicks
 
+  const linkKeyOf = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
+  const existingPairs = useMemo(() => new Set(links.map((l) => linkKeyOf(l.a, l.b))), [links])
+  const scopedNotOnMap = useMemo(
+    () => (vTopo?.notOnMap ?? []).filter((n) => bld === ALL || scopedIds.has(n.device) || (n.remoteDevice !== null && scopedIds.has(n.remoteDevice))),
+    [vTopo, bld, scopedIds],
+  )
+  const scopedMissing = useMemo(
+    () => (vTopo?.missingInNetwork ?? []).filter((m) => bld === ALL || scopedIds.has(m.a) || scopedIds.has(m.b)),
+    [vTopo, bld, scopedIds],
+  )
+  const addLinkToMap = (item: VendorNotOnMap) => {
+    if (!item.remoteDevice || item.remoteDevice === item.device) return
+    const k = linkKeyOf(item.device, item.remoteDevice)
+    if (existingPairs.has(k)) {
+      toast.info('Kabel tersebut sudah ada di peta.')
+      return
+    }
+    const store = useDataStore.getState()
+    const created = store.addLinks([{
+      a: item.device,
+      b: item.remoteDevice,
+      kind: 'utp',
+      portA: item.localPort || undefined,
+      portB: item.remotePort || undefined,
+    }])
+    if (created.length) {
+      if (item.protocol) store.updateLink(created[0], { label: `Discovery ${item.protocol}` })
+      setAddedLinks((m) => ({ ...m, [k]: true }))
+      toast.success(`Kabel ${nameOf(item.device)} ke ${nameOf(item.remoteDevice)} ditambahkan ke peta.`)
+    } else {
+      toast.error('Gagal menambahkan kabel ke peta.')
+    }
+  }
+  const importDiscoveredDevice = (opts: { key: string; name: string; ip?: string | null; model?: string | null; librenms?: string; anchorDeviceId?: string; localPort?: string; remotePort?: string }) => {
+    const anchor = opts.anchorDeviceId ? devFc.features.find((f) => f.properties.id === opts.anchorDeviceId) : undefined
+    const targetBld = (anchor ? data.buildings.find((b) => b.id === anchor.properties.building) : undefined)
+      ?? (bld !== ALL ? data.buildings.find((b) => b.id === bld) : undefined)
+      ?? data.buildings[0]
+    if (!targetBld) { toast.error('Belum ada gedung di peta untuk menempatkan perangkat.'); return }
+    const level = anchor ? anchor.properties.level : (targetBld.floors[0]?.level ?? 0)
+    const shape = floorShape(targetBld, level)
+    const pt = interiorPoint(shape.outline as Pt[], shape)
+    if (!pt) { toast.error(`Tidak menemukan titik dalam denah ${targetBld.name}.`); return }
+    const store = useDataStore.getState()
+    const ids = store.addDevices(targetBld.id, level, [{
+      type: 'switch',
+      pt,
+      name: opts.name,
+      ip: (opts.ip ?? '').trim(),
+    }])
+    if (!ids.length) { toast.error('Gagal mengimpor perangkat ke peta.'); return }
+    store.updateDevice(ids[0], {
+      ...(opts.model ? { model: opts.model } : {}),
+      ...(opts.librenms ? { librenms: opts.librenms } : {}),
+    })
+    if (opts.anchorDeviceId) {
+      store.addLinks([{
+        a: opts.anchorDeviceId,
+        b: ids[0],
+        kind: 'utp',
+        portA: opts.localPort || undefined,
+        portB: opts.remotePort || undefined,
+      }])
+    }
+    setImportedDevs((m) => ({ ...m, [opts.key]: true }))
+    toast.success(`Perangkat ${opts.name} diimpor ke ${targetBld.name}.`)
+  }
+
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]} >
       <div className="mx-auto flex w-full max-w-360 flex-col gap-4 text-body text-fg sm:gap-6">
         <PageHeader
           title="Pemantauan"
           subtitle={narrow
-            ? `${CAMPUS.short}, ${num(devs.length)} perangkat, 24 jam`
-            : `${CAMPUS.short}, ${num(data.buildings.length)} gedung, ${num(devs.length)} perangkat, 24 jam terakhir`}
+            ? `${CAMPUS.short}, ${num(devs.length)} perangkat, ${RANGE_SHORT[range]}`
+            : `${CAMPUS.short}, ${num(data.buildings.length)} gedung, ${num(scoped.length)} perangkat, ${RANGE_TEXT[range]}`}
           stack
         />
         {/* Bentuk atas sama dengan Laporan (QA 23d57a7: kepala 128 vs 76 membuat sub-menu melompat): kepala hanya judul +
@@ -427,6 +571,14 @@ function Monitoring({ data }: { data: Data }) {
           </div>
         )}
 
+        {metricsSource === 'dummy' && (
+          <Notice
+            status="info"
+            title="Data telemetri contoh (dummy)"
+            description="Metrik trafik, latensi detail, dan link backbone sedang menggunakan data simulasi."
+          />
+        )}
+
         <KpiBand items={kpis} label="Ringkasan telemetri" />
 
         {/* Desktop: grafik (lebar sisa) + Perlu perhatian (400), lalu garis waktu gedung selebar penuh; celah 16.
@@ -436,7 +588,7 @@ function Monitoring({ data }: { data: Data }) {
             flat
             className="order-3 w-full xl:order-1 xl:w-auto xl:flex-1"
             title="Latensi dan paket hilang"
-            subtitle={`Ping ke ${num(scoped.length)} perangkat${bld === ALL ? '' : ` di ${bLabel}`}, per jam`}
+            subtitle={`Ping ke ${num(scoped.length)} perangkat${bld === ALL ? '' : ` di ${bLabel}`}, ${range === '1h' ? 'jendela 1 jam terbaru' : 'per jam (24 jam)'}`}
             bodyClassName="gap-4 px-6 pb-5 max-sm:px-0"
             footer={narrow ? undefined : (
               <>
@@ -594,7 +746,7 @@ function Monitoring({ data }: { data: Data }) {
         <DashCard
           flat
           title="Pola topologi"
-          subtitle={cls.overall}
+          subtitle={bld === ALL ? cls.overall : `${bLabel}: ${cls.overall}`}
           action={<Text type="supporting" color="secondary" hasTabularNumbers><Ticker value={patterns.length} /> pola</Text>}
           bodyClassName="px-6 pb-5 max-sm:px-0"
           footer={
@@ -625,7 +777,7 @@ function Monitoring({ data }: { data: Data }) {
                   idKey={({ p }) => p.id}
                   density="compact"
                   columns={[
-                    { key: 'pola', header: 'Pola', renderCell: ({ p }) => <Text type="body" weight="semibold">{KIND_NAME[p.kind]}</Text> },
+                    { key: 'pola', header: 'Pola', renderCell: ({ p }) => <Text type="body" weight="emphasis">{KIND_NAME[p.kind]}</Text> },
                     { key: 'anggota', header: 'Anggota', renderCell: ({ p }) => <span className="block overflow-hidden text-ellipsis whitespace-nowrap text-caption text-fg-muted" title={describe(p)}>{describe(p)}</span> },
                     {
                       key: 'kesehatan',
@@ -656,6 +808,164 @@ function Monitoring({ data }: { data: Data }) {
                 </GroupList>
               </div>
             </>
+          )}
+        </DashCard>
+
+        {/* Discovery & Sinkronisasi L2 (VendorHub + LibreNMS) */}
+        <DashCard
+          flat
+          title="Discovery & Sinkronisasi L2"
+          subtitle={
+            vTopoStatus === 'ready' && vTopo?.at
+              ? `Perbandingan kabel peta terhadap neighbor LLDP/CDP/MNDP, dicek ${time(vTopo.at)}`
+              : 'Bandingkan kabel pada peta dengan neighbor L2 dan perangkat belum terdaftar'
+          }
+          bodyClassName="px-6 pb-5 max-sm:px-0"
+          action={
+            <Button
+              size="sm"
+              variant="secondary"
+              label="Muat ulang"
+              icon={<RefreshCw aria-hidden="true" size={16} className="shrink-0" />}
+              onClick={() => { loadTelemetry() }}
+            />
+          }
+        >
+          {vTopoStatus === 'loading' ? (
+            <Skeleton width="100%" height={88} radius={3} />
+          ) : vTopoStatus === 'off' && !L?.unmatchedLnms.length ? (
+            <EmptyState
+              isCompact
+              icon={<EmptyFigure name="Dish" label="Dish: discovery L2 belum aktif" />}
+              title="Discovery L2 belum aktif"
+              description="Aktifkan NETMAP_VENDOR_MODE atau integrasi LibreNMS pada server untuk mendeteksi neighbor LLDP/CDP/MNDP."
+            />
+          ) : vTopoStatus === 'error' && !L?.unmatchedLnms.length ? (
+            <EmptyState
+              isCompact
+              icon={<EmptyFigure name="Dish" label="Dish: discovery L2 gagal dimuat" />}
+              title="Data discovery L2 tidak tersedia"
+              description="Endpoint /api/vendors/topology tidak merespons atau belum diaktifkan di server ini."
+            />
+          ) : scopedNotOnMap.length === 0 && scopedMissing.length === 0 && !(L?.unmatchedLnms.length) ? (
+            <EmptyState
+              isCompact
+              icon={<EmptyFigure name="Patch" label="Patch: topologi L2 sesuai peta" />}
+              title="Topologi L2 sesuai dengan peta"
+              description={vTopo ? `${num(vTopo.confirmed.length)} kabel terkonfirmasi tanpa perbedaan.` : 'Belum ada temuan perbedaan dari discovery.'}
+            />
+          ) : (
+            <div className="flex flex-col gap-5">
+              {scopedNotOnMap.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <h3 className="text-caption font-emphasis text-fg">Belum ada di peta ({num(scopedNotOnMap.length)})</h3>
+                  <ul className="nm-divide-rule flex flex-col">
+                    {scopedNotOnMap.map((item, idx) => {
+                      const pairKey = item.remoteDevice ? linkKeyOf(item.device, item.remoteDevice) : ''
+                      const alreadyMapped = !!(item.remoteDevice && (existingPairs.has(pairKey) || addedLinks[pairKey]))
+                      const impKey = `l2:${item.device}:${item.localPort}:${item.remote}`
+                      const imported = !!importedDevs[impKey]
+                      return (
+                        <li key={`${item.device}-${item.localPort}-${item.remote}-${idx}`} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                          <div className="flex min-w-0 flex-1 flex-col gap-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <StatusText tone="warning" label="notOnMap" />
+                              <span className="text-body font-emphasis text-fg">
+                                {nameOf(item.device)} ({item.localPort || '?'}) ke {item.remoteDevice ? nameOf(item.remoteDevice) : item.remote}{item.remotePort ? ` (${item.remotePort})` : ''}
+                              </span>
+                            </div>
+                            <span className="text-caption text-fg-muted">
+                              Protokol {item.protocol}{item.remoteIp ? `, IP ${item.remoteIp}` : ''}{item.remoteDevice ? '' : ', perangkat belum ada di peta'}
+                            </span>
+                          </div>
+                          {editor && (
+                            item.remoteDevice ? (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                label={alreadyMapped ? 'Sudah di peta' : 'Tambahkan ke peta'}
+                                icon={<Plus aria-hidden="true" size={16} className="shrink-0" />}
+                                isDisabled={alreadyMapped}
+                                onClick={() => addLinkToMap(item)}
+                              />
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                label={imported ? 'Diimpor' : 'Impor perangkat'}
+                                icon={<Plus aria-hidden="true" size={16} className="shrink-0" />}
+                                isDisabled={imported}
+                                onClick={() => importDiscoveredDevice({
+                                  key: impKey,
+                                  name: item.remote,
+                                  ip: item.remoteIp,
+                                  anchorDeviceId: item.device,
+                                  localPort: item.localPort,
+                                  remotePort: item.remotePort,
+                                })}
+                              />
+                            )
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )}
+
+              {scopedMissing.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <h3 className="text-caption font-emphasis text-fg">Tidak terlihat di jaringan ({num(scopedMissing.length)})</h3>
+                  <ul className="nm-divide-rule flex flex-col">
+                    {scopedMissing.map((m, idx) => (
+                      <li key={`${m.a}-${m.b}-${idx}`} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
+                          <StatusText tone="down" label="missingInNetwork" />
+                          <span className="text-body text-fg">{nameOf(m.a)} ke {nameOf(m.b)}</span>
+                        </div>
+                        <span className="text-caption text-fg-muted">Kabel ada di peta, tidak muncul di LLDP/CDP/MNDP</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {L && L.unmatchedLnms.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  <h3 className="text-caption font-emphasis text-fg">Perangkat LibreNMS belum di peta ({num(L.unmatchedLnms.length)})</h3>
+                  <ul className="nm-divide-rule flex flex-col">
+                    {L.unmatchedLnms.map((d) => {
+                      const impKey = `lnms:${d.device_id}`
+                      const imported = !!importedDevs[impKey]
+                      return (
+                        <li key={d.device_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                          <div className="flex min-w-0 flex-1 flex-col">
+                            <span className="text-body font-emphasis text-fg wrap-anywhere">{d.sysName || d.hostname}</span>
+                            <span className="text-caption text-fg-muted tabular-nums slashed-zero">{[d.ip ?? NONE, d.hardware ?? ''].filter(Boolean).join(', ')}</span>
+                          </div>
+                          {editor && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              label={imported ? 'Diimpor' : 'Impor perangkat'}
+                              icon={<Plus aria-hidden="true" size={16} className="shrink-0" />}
+                              isDisabled={imported}
+                              onClick={() => importDiscoveredDevice({
+                                key: impKey,
+                                name: d.sysName || d.hostname,
+                                ip: d.ip,
+                                model: d.hardware,
+                                librenms: String(d.device_id),
+                              })}
+                            />
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )}
+            </div>
           )}
         </DashCard>
 

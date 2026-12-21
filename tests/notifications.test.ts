@@ -35,7 +35,7 @@ describe('notifikasi', () => {
     A.onStatus('sw1', 'SW-1', 'down', NOW + 1) // tidak dobel
     A.onStatus('ap1', 'AP-1', 'down', NOW + 2)
     expect(list(ani)).toMatchObject([
-      { kind: 'alarm', title: 'AP-1 mati', critical: false, read: false, state: 'open', where: 'LTT · LTT.I' },
+      { kind: 'alarm', title: 'AP-1 mati', critical: false, read: false, state: 'open', where: 'LTT, LTT.I' },
       { kind: 'alarm', title: 'SW-1 mati', critical: true, affected: 0 },
     ])
   })

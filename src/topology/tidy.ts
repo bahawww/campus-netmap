@@ -6,10 +6,15 @@ export const CELL = 128, NODE_W = 112, NODE_H = 100, ROW = 156, LEAF_ROW = 126
 
 export function tidy(roots: LNode[]): Map<string, Placed> {
   const at = new Map<string, Placed>()
+  const memo = new Map<string, number>()
   const split = (n: LNode) => ({ branches: n.kids.filter((k) => k.kids.length), leaves: n.kids.filter((k) => !k.kids.length) })
   const width = (n: LNode): number => {
+    const cached = memo.get(n.id)
+    if (cached !== undefined) return cached
     const { branches, leaves } = split(n)
-    return Math.max(CELL, branches.reduce((s, k) => s + width(k), 0) + Math.min(2, leaves.length) * CELL)
+    const w = Math.max(CELL, branches.reduce((s, k) => s + width(k), 0) + Math.min(2, leaves.length) * CELL)
+    memo.set(n.id, w)
+    return w
   }
   const place = (n: LNode, left: number, y: number) => {
     const w = width(n)

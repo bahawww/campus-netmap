@@ -18,19 +18,27 @@ beforeEach(() => { useToastStore.setState({ items: [] }) })
 afterEach(() => { cleanup(); unstubAllGlobals() })
 
 describe('Akun: ganti kata sandi optimistic', () => {
-  it('form tertutup dan toast sukses langsung tampil, request belum selesai', () => {
-    stubGlobal('fetch', jest.fn(() => new Promise(() => {})))
-    render(<Account />)
+  it('menunggu balasan server: Ganti nonaktif, toast sukses baru tampil setelah 200', async () => {
+    let resolveReq: (r: Response) => void = () => {}
+    stubGlobal('fetch', jest.fn(() => new Promise<Response>((res) => { resolveReq = res })))
+    const { container } = render(<Account />)
     openPw()
     fill('Kata sandi sekarang', 'lama-sekali')
     fill('Kata sandi baru', 'baru-sekali')
     fill('Ulangi kata sandi baru', 'baru-sekali')
     submit()
-    // dialog tertutup; form tetap terpasang tersembunyi (tool WebMCP) dan isiannya bersih
+    const ganti = container.querySelector('[data-pending="pending"] button') as HTMLButtonElement
+    expect(ganti).not.toBeNull()
+    expect(ganti.disabled).toBe(true)
+    expect(ganti.getAttribute('aria-busy')).toBe('true')
+    expect(useToastStore.getState().items).toEqual([])
+    await act(async () => {
+      resolveReq(new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } }))
+    })
+    await waitFor(() => expect(useToastStore.getState().items.map((t) => t.message)).toEqual(['Kata sandi diganti']))
     const old = screen.getByLabelText('Kata sandi sekarang', { selector: 'input' }) as HTMLInputElement
     expect(old.closest('[hidden]')).not.toBeNull()
     expect(old.value).toBe('')
-    expect(useToastStore.getState().items.map((t) => t.message)).toEqual(['Kata sandi diganti'])
   })
 
   it('gagal (sandi lama salah): form terbuka lagi, isian tetap, error di field lama, fokus ke sandi lama', async () => {

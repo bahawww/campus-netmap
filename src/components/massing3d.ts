@@ -16,7 +16,7 @@ export interface MassBuilding { id: string; mass: StoreyFeature; floorZ0: number
 export interface Massing3dLayer extends CustomLayerInterface {
   setBuildings: (list: MassBuilding[]) => void
   setStatus: (health: ReadonlyMap<string, MassHealth>, selId: string | null) => void
-  setExplode: (k: number) => void
+  setExplode: (k: number, instant?: boolean) => void
 }
 
 export const FADE_Z = 0.8 // rentang zoom pudar silang massing terpilih → twin detail di atas lodZoom
@@ -32,7 +32,10 @@ export function selAlpha(zoom: number, lodZoom: number): number {
 const LIGHT = new THREE.Vector2(-0.45, 0.89) // arah cahaya horizontal (lokal: +y utara)
 export function shadeMass(g: THREE.BufferGeometry, ranges: { start: number; count: number; body: THREE.Color; roof: THREE.Color }[]): void {
   const nrm = g.getAttribute('normal'), meta = g.getAttribute('aMeta'), n = nrm.count
-  const col = new Float32Array(n * 3), c = new THREE.Color()
+  const existing = g.getAttribute('color') as THREE.BufferAttribute | undefined
+  const reuse = existing && existing.itemSize === 3 && existing.count === n && existing.array instanceof Float32Array
+  const col = reuse ? (existing.array as Float32Array) : new Float32Array(n * 3)
+  const c = new THREE.Color()
   for (const r of ranges) for (let i = r.start; i < r.start + r.count; i++) {
     const nz = nrm.getZ(i), top = meta.getY(i) > 0.5
     if (nz > 0.9) c.copy(r.roof)
@@ -40,7 +43,8 @@ export function shadeMass(g: THREE.BufferGeometry, ranges: { start: number; coun
     else c.copy(r.body).multiplyScalar((top ? 1 : 0.72) + 0.08 * (nrm.getX(i) * LIGHT.x + nrm.getY(i) * LIGHT.y))
     col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b
   }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  if (reuse) existing.needsUpdate = true
+  else g.setAttribute('color', new THREE.BufferAttribute(col, 3))
 }
 
 const ring = (ft: StoreyFeature, toLocal: ToLocal): Pt[] => {
@@ -99,7 +103,10 @@ export function createMassing3dLayer(pal: MapPalette, dark: boolean, lodZoom: nu
   let renderer: THREE.WebGLRenderer | null = null, gl0: WebGLRenderingContext | WebGL2RenderingContext | null = null, map: MaplibreMap | null = null
   let list: MassBuilding[] = [], health: ReadonlyMap<string, MassHealth> = new Map(), selId: string | null = null, builtSel: string | null | undefined
   let toLocal: ToLocal | null = null
+  let currentK = EXPLODE_DEFAULT, targetK = EXPLODE_DEFAULT, lastFrameMs = 0
+  const tmpBody = new THREE.Color(), tmpRoof = new THREE.Color()
   const ranges = { rest: [] as { id: string; start: number; count: number }[], sel: [] as { id: string; start: number; count: number }[] }
+  const reducedMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   const clear = () => {
     for (const s of [sets.rest, sets.sel]) { for (const o of s.g.children) (o as THREE.Mesh).geometry.dispose(); s.g.clear() }
@@ -107,9 +114,12 @@ export function createMassing3dLayer(pal: MapPalette, dark: boolean, lodZoom: nu
     shadowG.clear()
   }
   const colorOf = (bid: string, isSel: boolean) => {
-    const body = new THREE.Color(isSel ? b.massSel : b.mass), h = health.get(bid)
-    const roof = h === 'down' ? new THREE.Color(pal.bld.outlineDown) : h === 'warn' ? new THREE.Color(pal.bld.outlineWarn) : body.clone().multiplyScalar(1.12)
-    return { body, roof }
+    tmpBody.set(isSel ? b.massSel : b.mass)
+    const h = health.get(bid)
+    if (h === 'down') tmpRoof.set(pal.bld.outlineDown)
+    else if (h === 'warn') tmpRoof.set(pal.bld.outlineWarn)
+    else tmpRoof.copy(tmpBody).multiplyScalar(1.12)
+    return { body: tmpBody.clone(), roof: tmpRoof.clone() }
   }
   const recolor = () => {
     for (const k of ['rest', 'sel'] as const) {
@@ -186,12 +196,35 @@ export function createMassing3dLayer(pal: MapPalette, dark: boolean, lodZoom: nu
     },
     render(gl, args) {
       if (!renderer || !map || !toLocal) return
+      let animating = false
+      if (Math.abs(targetK - currentK) > 1e-4) {
+        if (reducedMotion()) {
+          currentK = targetK
+          lastFrameMs = 0
+        } else {
+          const now = performance.now()
+          const dt = lastFrameMs > 0 ? Math.min(0.1, Math.max(0, (now - lastFrameMs) / 1000)) : 1 / 60
+          lastFrameMs = now
+          const alpha = 1 - Math.exp(-dt * 12)
+          currentK += (targetK - currentK) * alpha
+          if (Math.abs(targetK - currentK) <= 1e-3) {
+            currentK = targetK
+            lastFrameMs = 0
+          } else {
+            animating = true
+          }
+        }
+        uF.value = explodeFactor(currentK)
+      } else {
+        lastFrameMs = 0
+      }
       setAlpha('rest', selId ? NEIGHBOR_ALPHA : 1)
       setAlpha('sel', selAlpha(map.getZoom(), lodZoom))
       shadowMat.opacity = selId ? baseShadow * NEIGHBOR_SHADOW_SCALE : baseShadow
       camera.projectionMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(origin)
       beginFrame(renderer, gl)
       renderer.render(scene, camera)
+      if (animating && !(typeof document !== 'undefined' && document.hidden)) map.triggerRepaint()
     },
     onRemove() {
       clear()
@@ -211,8 +244,13 @@ export function createMassing3dLayer(pal: MapPalette, dark: boolean, lodZoom: nu
       if (renderer) { if (sel !== builtSel) build(); else recolor() }
       map?.triggerRepaint()
     },
-    setExplode(k) {
-      uF.value = explodeFactor(k)
+    setExplode(k, instant = false) {
+      targetK = k
+      if (instant || !renderer || reducedMotion() || Math.abs(targetK - currentK) <= 1e-4) {
+        currentK = k
+        lastFrameMs = 0
+        uF.value = explodeFactor(k)
+      }
       map?.triggerRepaint()
     },
   }

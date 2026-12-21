@@ -6,6 +6,7 @@ import { close, linkPath, type Pt } from '../geo'
 import type { MapPalette } from '../mapPalette'
 
 const FLOOR_ZOOM = 17.5
+const BACKBONE_ZOOM = 15
 
 interface DiffLayer2dProps {
   curData: Data
@@ -78,28 +79,37 @@ export default function DiffLayer2d({
 
     const curDevById = new Map(curData.devices.features.map((f) => [f.properties.id, f]))
     const oldDevById = new Map(oldData.devices.features.map((f) => [f.properties.id, f]))
-    for (const l of curData.links) {
-      const st = lookup.links.get(l.id)
-      if (st !== 'added' && st !== 'modified') continue
-      const a = curDevById.get(l.a), b = curDevById.get(l.b)
-      if (!a || !b || (!onFloor(a.properties) && !onFloor(b.properties))) continue
-      if (a.properties.building === b.properties.building && a.properties.level !== b.properties.level) continue
+    const pushDiffLink = (
+      l: Data['links'][number],
+      byId: Map<string, Data['devices']['features'][number]>,
+      st: DiffStatus,
+    ) => {
+      const a = byId.get(l.a), b = byId.get(l.b)
+      if (!a || !b || (!onFloor(a.properties) && !onFloor(b.properties))) return
+      if (a.properties.building === b.properties.building && a.properties.level !== b.properties.level) {
+        for (const [me, other] of [[a, b], [b, a]] as const) {
+          if (!onFloor(me.properties)) continue
+          const up = other.properties.level > me.properties.level
+          features.push({
+            type: 'Feature',
+            properties: { kind: 'riser', status: st, label: `${up ? 'Naik' : 'Turun'} ${other.properties.name}` },
+            geometry: { type: 'Point', coordinates: me.geometry.coordinates },
+          })
+        }
+        return
+      }
       features.push({
         type: 'Feature',
-        properties: { kind: 'link', status: st },
+        properties: { kind: 'link', status: st, bb: a.properties.building !== b.properties.building },
         geometry: { type: 'LineString', coordinates: linkPath(l, a.geometry.coordinates as Pt, b.geometry.coordinates as Pt) },
       })
     }
+    for (const l of curData.links) {
+      const st = lookup.links.get(l.id)
+      if (st === 'added' || st === 'modified') pushDiffLink(l, curDevById, st)
+    }
     for (const l of oldData.links) {
-      if (lookup.links.get(l.id) !== 'removed') continue
-      const a = oldDevById.get(l.a), b = oldDevById.get(l.b)
-      if (!a || !b || (!onFloor(a.properties) && !onFloor(b.properties))) continue
-      if (a.properties.building === b.properties.building && a.properties.level !== b.properties.level) continue
-      features.push({
-        type: 'Feature',
-        properties: { kind: 'link', status: 'removed' },
-        geometry: { type: 'LineString', coordinates: linkPath(l, a.geometry.coordinates as Pt, b.geometry.coordinates as Pt) },
-      })
+      if (lookup.links.get(l.id) === 'removed') pushDiffLink(l, oldDevById, 'removed')
     }
 
     for (const d of curData.devices.features) {
@@ -205,10 +215,33 @@ export default function DiffLayer2d({
         }}
       />
       <Layer
+        id="diff-link-bb-line"
+        type="line"
+        minzoom={BACKBONE_ZOOM}
+        filter={['all', ['==', ['get', 'kind'], 'link'], ['==', ['get', 'bb'], true], ['!=', ['get', 'status'], 'removed']]}
+        paint={{
+          'line-color': ['match', ['get', 'status'], 'added', pal.diff.added, pal.diff.modified],
+          'line-width': 4.5,
+          'line-opacity': 0.9,
+        }}
+      />
+      <Layer
+        id="diff-link-bb-removed"
+        type="line"
+        minzoom={BACKBONE_ZOOM}
+        filter={['all', ['==', ['get', 'kind'], 'link'], ['==', ['get', 'bb'], true], ['==', ['get', 'status'], 'removed']]}
+        paint={{
+          'line-color': pal.diff.removed,
+          'line-width': 4,
+          'line-dasharray': [3, 2],
+          'line-opacity': 0.9,
+        }}
+      />
+      <Layer
         id="diff-link-line"
         type="line"
         minzoom={FLOOR_ZOOM}
-        filter={['all', ['==', ['get', 'kind'], 'link'], ['!=', ['get', 'status'], 'removed']]}
+        filter={['all', ['==', ['get', 'kind'], 'link'], ['!=', ['get', 'bb'], true], ['!=', ['get', 'status'], 'removed']]}
         paint={{
           'line-color': ['match', ['get', 'status'], 'added', pal.diff.added, pal.diff.modified],
           'line-width': 4,
@@ -219,12 +252,56 @@ export default function DiffLayer2d({
         id="diff-link-removed"
         type="line"
         minzoom={FLOOR_ZOOM}
-        filter={['all', ['==', ['get', 'kind'], 'link'], ['==', ['get', 'status'], 'removed']]}
+        filter={['all', ['==', ['get', 'kind'], 'link'], ['!=', ['get', 'bb'], true], ['==', ['get', 'status'], 'removed']]}
         paint={{
           'line-color': pal.diff.removed,
           'line-width': 3.5,
           'line-dasharray': [3, 2],
           'line-opacity': 0.9,
+        }}
+      />
+      <Layer
+        id="diff-riser-ring"
+        type="circle"
+        minzoom={FLOOR_ZOOM}
+        filter={['all', ['==', ['get', 'kind'], 'riser'], ['!=', ['get', 'status'], 'removed']]}
+        paint={{
+          'circle-radius': 13,
+          'circle-color': ['match', ['get', 'status'], 'added', pal.diff.addedFill, pal.diff.modifiedFill],
+          'circle-opacity': 0.35,
+          'circle-stroke-width': 2.5,
+          'circle-stroke-color': ['match', ['get', 'status'], 'added', pal.diff.added, pal.diff.modified],
+        }}
+      />
+      <Layer
+        id="diff-riser-removed"
+        type="circle"
+        minzoom={FLOOR_ZOOM}
+        filter={['all', ['==', ['get', 'kind'], 'riser'], ['==', ['get', 'status'], 'removed']]}
+        paint={{
+          'circle-radius': 13,
+          'circle-color': pal.diff.removedFill,
+          'circle-opacity': 0.55,
+          'circle-stroke-width': 2.5,
+          'circle-stroke-color': pal.diff.removed,
+        }}
+      />
+      <Layer
+        id="diff-riser-label"
+        type="symbol"
+        minzoom={18}
+        filter={['==', ['get', 'kind'], 'riser']}
+        layout={{
+          'text-field': ['get', 'label'],
+          'text-size': 10,
+          'text-anchor': 'left',
+          'text-offset': [1.6, -1.1],
+          'text-font': ['PlusJakartaSans-Bold'],
+        }}
+        paint={{
+          'text-color': ['match', ['get', 'status'], 'added', pal.diff.added, 'modified', pal.diff.modified, pal.diff.removed],
+          'text-halo-color': pal.room.halo,
+          'text-halo-width': 1.5,
         }}
       />
       <Layer

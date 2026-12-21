@@ -38,7 +38,7 @@ test('toast alarm kritis: utuh, di dalam layar, tidak menutupi navigasi', async 
   const card = page.locator('[data-critical]')
   await expect(card).toBeVisible({ timeout: 15_000 })
   await expect(card.getByRole('button', { name: 'Tunda 1 jam' })).toBeVisible()
-  await expect(card).toContainText('GKT · Lantai 8 · 8 perangkat ikut terputus')
+  await expect(card).toContainText('GKT · Lantai 8, 8 perangkat ikut terputus')
   const box = await page.evaluate(() => {
     const el = document.querySelector('[data-critical]') as HTMLElement
     const r = el.getBoundingClientRect()

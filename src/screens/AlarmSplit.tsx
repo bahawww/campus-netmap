@@ -1,9 +1,11 @@
 // Alarm sebagai daftar + detail. Desktop (lg+): dua kartu, daftar 400 px kiri dan detail kanan, masing-masing bergulir sendiri.
 // Di bawah lg daftar dan detail bergantian (detail menggantikan daftar, aksi menempel di bawah). Seleksi hidup di URL: /alarm/:id.
 // Alarm turunan (anak, berstatus Terputus) digabung ke penyebabnya: ringkasan di baris induk, dibuka saat induk atau anaknya terpilih.
-import { useEffect, useLayoutEffect, useMemo, useRef, type MouseEvent, type ReactNode } from 'react'
-import { ArrowRight, Check, ChevronDown, ChevronRight, MapPin, MoreHorizontal, Network } from '../icons'
-import { alarmAction, type Alarm } from '../alarms'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { ArrowRight, Check, ChevronDown, ChevronRight, MapPin, MoreHorizontal, Network, SquareTerminal } from '../icons'
+import { alarmAction, refreshAlarms, type Alarm } from '../alarms'
+import { useMe } from '../collab'
+import { authed } from '../live'
 import { usePending } from '../pending'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
@@ -16,7 +18,7 @@ import { PhoneBack } from '../shell/Shell'
 import { useSplitNav, useWide } from '../splitNav'
 import { alarmStatusTone, orderAlarms } from '../alarmView'
 import { alarmKindLabel } from '../labels'
-import { Button, Card, DropdownMenu, EmptyState, Heading, StatusDot, type MenuItem, type StatusDotVariant } from '../ui'
+import { Button, Card, DropdownMenu, EmptyState, Heading, StatusDot, TextInput, type MenuItem, type StatusDotVariant } from '../ui'
 import { cn } from '../ui/cn'
 import { FRAME, LINK, alarmTitle, dayOrTime, dur, isKid, kidNoun, levelOf, shortDur, stamp, useDevicePlaces, when, whenZ, type DevicePlace } from './alarmFormat'
 import { DisconnectedRing, LevelTag } from './alarmParts'
@@ -102,7 +104,7 @@ function AlarmRow({ a, kids, now, selectedId, expanded, last, tabbableId, hrefOf
                 className={cn('flex min-h-7 items-center gap-2 rounded-control px-2 text-caption coarse:min-h-11', FOCUS_RING, k.id === selectedId ? 'bg-surface-selected' : 'hover:bg-surface-subtle')}
               >
                 <DisconnectedRing />
-                <span className="text-fg">{k.name || k.device}</span>
+                <span className="shrink-0 tabular-nums text-fg">{k.name || k.device}</span>
                 <span className="min-w-0 truncate text-fg-subtle">{placeOf(k.device).device?.room}</span>
                 <span className="ml-auto shrink-0 text-caption text-fg-subtle">{k.state === 'resolved' ? 'Pulih' : 'Terputus'}</span>
               </a>
@@ -152,8 +154,10 @@ function Fact({ at, label, value, none }: { at: keyof typeof FACT_CELL; label: s
   )
 }
 
+type AlarmExt = Alarm & { note?: string | null; note_by?: string | null; note_at?: number | null }
+
 function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onBack }: {
-  alarm: Alarm
+  alarm: AlarmExt
   all: readonly Alarm[]
   edit: boolean
   now: number
@@ -163,8 +167,21 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onBack
   onBack: () => void
 }) {
   const data = useDataStore((s) => s.data)
+  const admin = useMe((s) => s.role) === 'admin'
   const pend = usePending((s) => s.ops.find((o) => o.target === `alarm:${a.id}`))
   const root = useRef<HTMLDivElement>(null)
+  const [noteInput, setNoteInput] = useState('')
+  const [savingNote, setSavingNote] = useState(false)
+  const [savedNote, setSavedNote] = useState<string | null>(a.note ?? null)
+  const [savedNoteBy, setSavedNoteBy] = useState<string | null>(a.note_by ?? null)
+  const [savedNoteAt, setSavedNoteAt] = useState<number | null>(a.note_at ?? null)
+
+  useEffect(() => {
+    setSavedNote(a.note ?? null)
+    setSavedNoteBy(a.note_by ?? null)
+    setSavedNoteAt(a.note_at ?? null)
+    setNoteInput('')
+  }, [a.id, a.note, a.note_by, a.note_at])
 
   const name = a.name || a.device
   const kids = useMemo(() => all.filter((x) => isKid(x, a)), [all, a])
@@ -196,9 +213,40 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onBack
     // Tombol Akui hilang sesudah diakui: fokus pindah ke aksi berikutnya, bukan <body>
     requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[data-actions] button')?.focus())
   }
+  const openDiagnosis = () => navigate(`${devicePath(a.device)}?tab=konsol`)
+  const submitNote = async (e: FormEvent) => {
+    e.preventDefault()
+    const note = noteInput.trim()
+    if (!note || savingNote) return
+    setSavingNote(true)
+    try {
+      const r = authed(await fetch(`/api/alarms/${a.id}/note`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ note }),
+      }))
+      const j = (await r.json().catch(() => null)) as { note?: string | null; note_by?: string | null; note_at?: number | null; error?: string } | null
+      if (!r.ok) {
+        toast.error(j?.error ? `Gagal menyimpan catatan: ${j.error}` : `Gagal menyimpan catatan (HTTP ${r.status}).`)
+        return
+      }
+      setSavedNote(j?.note ?? note)
+      setSavedNoteBy(j?.note_by ?? null)
+      setSavedNoteAt(j?.note_at ?? Date.now())
+      setNoteInput('')
+      toast.success('Catatan alarm disimpan.')
+      void refreshAlarms()
+      onDone()
+    } catch {
+      toast.error('Server tidak merespons saat menyimpan catatan.')
+    } finally {
+      setSavingNote(false)
+    }
+  }
 
   const more: MenuItem[] = [
     { id: 'device', label: 'Buka perangkat', onClick: () => navigate(devicePath(a.device)) },
+    ...(admin ? [{ id: 'diagnosis', label: 'Diagnosis', onClick: openDiagnosis }] : []),
   ]
   // Desktop: kapsul bergaris di samping Akui; HP: tombol polos di kepala detail (mockup)
   const moreMenu = (variant: 'secondary' | 'ghost') => (
@@ -226,7 +274,6 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onBack
       : { key: 'now', label: `Masih berjalan ${dur(now - a.opened)}`, tone: 'neutral' },
   ]
 
-  const stampCol = steps.every((s) => s.at === undefined || stamp(s.at, now).length <= 8) ? '4rem' : '5.5rem'
   const cause = parent ?? (kids.length > 0 ? a : undefined)
   const causePlace = cause ? placeOf(cause.device) : p
   const impactTitle = kids.length || parent ? 'Terdampak' : 'Perangkat'
@@ -242,10 +289,11 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onBack
 
       <div className="flex flex-col gap-4 py-4 @2xl:flex-row @2xl:items-start @2xl:gap-6 lg:px-6 lg:py-5">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2 text-caption text-fg-subtle tabular-nums">
-            {a.parent ? <span className="inline-flex items-center gap-1"><DisconnectedRing />Terputus</span> : <LevelTag level={level} />}
-            <span>#{a.id}</span>
-            <span aria-hidden="true" className="pe-1 text-fg-muted">,</span>
+          <div className="flex min-h-5 flex-wrap items-center gap-2 text-caption text-fg-subtle tabular-nums">
+            {a.parent
+              ? <span className="inline-flex h-5 items-center gap-1 rounded-badge bg-surface-subtle px-2 text-caption font-emphasis text-fg-muted"><DisconnectedRing />Terputus</span>
+              : <LevelTag level={level} />}
+            <span>#{a.id},</span>
             <span className="lg:hidden">{dur(span)}</span>
             <span className="max-lg:hidden">{p.place || alarmKindLabel(a.kind)}</span>
           </div>
@@ -253,6 +301,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onBack
           <p className="mt-1 text-body text-fg-muted wrap-break-word"><span className="lg:hidden">{p.place ? `${p.place}. ` : ''}</span>{describe}</p>
         </div>
         <div data-actions className="flex shrink-0 items-center gap-2 max-lg:hidden">
+          {admin && <Button size="md" variant="secondary" label="Diagnosis" icon={<SquareTerminal aria-hidden="true" className="size-4 shrink-0" />} onClick={openDiagnosis} />}
           <Button size="md" variant="secondary" label="Lihat di twin" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onClick={toTwin} />
           {canAck && <Button size="md" variant="primary" label="Akui" icon={<Check aria-hidden="true" className="size-4 shrink-0" />} onClick={ackNow} />}
           {moreMenu('secondary')}
@@ -281,22 +330,59 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onBack
             <h3 className="flex h-6 items-center text-body font-emphasis text-fg">Garis waktu</h3>
             <ol className="mt-2 flex flex-col">
               {steps.map((s, i) => (
-                // Kolom jam 64 (mockup) bila semua cap hari ini ("14.50.57"); 88 bila ada cap bertanggal ("18 Des 14.51")
-                <li key={s.key} className="grid gap-x-2 py-1" style={{ gridTemplateColumns: `${stampCol} 1rem minmax(0,1fr)` }}>
+                // Kolom jam tetap 6rem (96 px) agar titik & teks garis waktu tidak bergeser antar alarm hari ini vs tanggal lama
+                <li key={s.key} className="grid gap-x-2 py-1" style={{ gridTemplateColumns: '6rem 1rem minmax(0,1fr)' }}>
                   {s.at !== undefined
-                    ? <time dateTime={new Date(s.at).toISOString()} className="text-caption text-fg-subtle tabular-nums slashed-zero whitespace-nowrap">{stamp(s.at, now)}</time>
+                    ? <time dateTime={new Date(s.at).toISOString()} className="text-caption leading-5 text-fg-subtle tabular-nums slashed-zero whitespace-nowrap">{stamp(s.at, now)}</time>
                     : <span aria-hidden="true" />}
                   {/* Rel garis rambut dari titik ke titik berikutnya; langkah terakhir tanpa rel */}
                   <span className={cn('relative flex justify-center', i < steps.length - 1 && 'after:absolute after:top-3 after:-bottom-4 after:left-1/2 after:w-px after:bg-line')}>
                     <span className="relative z-1 flex h-5 items-center"><StatusDot variant={s.tone} label={s.label} /></span>
                   </span>
-                  <span className="text-caption text-fg">
+                  <span className="text-caption leading-5 text-fg">
                     <span className={cn(s.strong && 'font-emphasis')}>{s.label}</span>
-                    {s.src && <span className="text-caption text-fg-subtle">, {s.src}</span>}
+                    {s.src && <span className="text-caption leading-5 text-fg-subtle">, {s.src}</span>}
                   </span>
                 </li>
               ))}
             </ol>
+          </section>
+          <section aria-label="Catatan resolusi dan handover" className="min-w-0 flex flex-col gap-3">
+            <h3 className="flex h-6 items-center text-body font-emphasis text-fg">Catatan resolusi / handover</h3>
+            {savedNote ? (
+              <div className="rounded-panel border border-line bg-surface-subtle px-4 py-3 text-body text-fg">
+                <p className="m-0 wrap-anywhere">{savedNote}</p>
+                {(savedNoteBy || savedNoteAt) && (
+                  <p className="m-0 mt-1 text-caption text-fg-muted tabular-nums">
+                    {[savedNoteBy ? `Oleh ${savedNoteBy}` : '', savedNoteAt ? whenZ(savedNoteAt, now) : ''].filter(Boolean).join(', ')}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="m-0 text-caption text-fg-muted">Belum ada catatan handover atau resolusi.</p>
+            )}
+            {edit && (
+              <form onSubmit={(e) => void submitNote(e)} className="flex flex-wrap items-end gap-2">
+                <div className="min-w-0 flex-1 basis-56">
+                  <TextInput
+                    size="sm"
+                    label="Catatan handover"
+                    isLabelHidden
+                    placeholder="Tulis catatan resolusi atau handover shift"
+                    value={noteInput}
+                    onChange={setNoteInput}
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="secondary"
+                  label="Simpan catatan"
+                  isLoading={savingNote}
+                  isDisabled={!noteInput.trim() || savingNote}
+                />
+              </form>
+            )}
           </section>
         </div>
         <section aria-label={impactTitle} className="min-w-0 @2xl:border-l @2xl:border-line @2xl:px-5 @2xl:py-4">
@@ -309,7 +395,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onBack
               className={selfCause ? 'max-lg:hidden' : undefined}
               lead={<Network aria-hidden="true" className="size-4" />}
               title={cause ? cause.name || cause.device : name}
-              sub={[causePlace.device?.ip, causePlace.device?.room].filter(Boolean).join(', ')}
+              sub={[causePlace.device?.room, causePlace.device?.ip].filter(Boolean).join(', ')}
               trail={cause ? 'Penyebab' : alarmStatusTone(a).label}
               href={parent ? `/alarm/${parent.id}${search}` : devicePath(a.device)}
             />
@@ -335,10 +421,11 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onBack
         </section>
       </div>
 
-      {/* HP: aksi menempel di bawah, dua tombol sama lebar */}
-      <div className="sticky bottom-0 z-10 grid grid-cols-2 gap-2 border-t border-line bg-canvas py-3 lg:hidden">
-        <Button size="md" variant="secondary" label="Lihat di twin" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onClick={toTwin} className={cn('w-full', !canAck && 'col-span-2')} />
-        {canAck && <Button size="md" variant="primary" label="Akui" icon={<Check aria-hidden="true" className="size-4 shrink-0" />} onClick={ackNow} className="w-full" />}
+      {/* HP: aksi menempel di bawah */}
+      <div className="sticky bottom-0 z-10 flex flex-wrap gap-2 border-t border-line bg-canvas py-3 lg:hidden">
+        {admin && <Button size="md" variant="secondary" label="Diagnosis" icon={<SquareTerminal aria-hidden="true" className="size-4 shrink-0" />} onClick={openDiagnosis} className="flex-1" />}
+        <Button size="md" variant="secondary" label="Lihat di twin" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onClick={toTwin} className="flex-1" />
+        {canAck && <Button size="md" variant="primary" label="Akui" icon={<Check aria-hidden="true" className="size-4 shrink-0" />} onClick={ackNow} className="flex-1" />}
       </div>
     </div>
   )
@@ -440,7 +527,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
         <section aria-label="Daftar alarm" className="flex min-h-0 flex-1 flex-col">
           {/* HP (mockup 390): tanpa kepala dan kaki kartu; daftar mulai dengan garis rambut di bawah baris chip */}
           <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line pr-2 pl-5 text-caption text-fg-muted max-lg:hidden">{listHeader}</div>
-          <div ref={scrollRef} className="relative border-line max-lg:border-t lg:min-h-0 lg:flex-1 nm-toast-pad lg:overflow-y-auto lg:overscroll-contain">{list}</div>
+          <div ref={scrollRef} className="relative border-line max-lg:border-t lg:min-h-0 lg:flex-1 nm-toast-pad lg:overflow-y-auto lg:overscroll-contain scroll-stable">{list}</div>
           {listFooter && <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-line px-5 text-caption text-fg-muted tabular-nums max-lg:hidden">{listFooter}</div>}
         </section>
       </Card>
@@ -449,7 +536,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
           ref={detailRef}
           tabIndex={-1}
           aria-label="Detail alarm"
-          className="relative flex min-h-0 flex-1 flex-col focus:outline-none nm-toast-pad lg:overflow-y-auto lg:overscroll-contain"
+          className="relative flex min-h-0 flex-1 flex-col focus:outline-none nm-toast-pad lg:overflow-y-auto lg:overscroll-contain scroll-stable"
         >
           {selected ? (
             <AlarmDetail key={selected.id} alarm={selected} all={all} edit={edit} now={now} search={search} placeOf={placeOf} onDone={onDone} onBack={onClose} />

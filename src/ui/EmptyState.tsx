@@ -18,7 +18,7 @@ export function EmptyState({ icon, title, description, isCompact, actions, class
         ? <div className="text-fg-subtle">{icon}</div>
         : <div aria-hidden="true" className="mb-4 flex size-12 items-center justify-center rounded-full bg-surface-subtle text-fg-muted">{icon}</div>)}
       <div className="flex w-full flex-col items-center gap-1">
-        <p className={cn('font-emphasis text-fg', isCompact ? 'text-body' : 'text-body')}>{title}</p>
+        <p className="text-body font-emphasis text-fg">{title}</p>
         {description && <p className={cn('text-fg-muted', isCompact ? 'max-w-90 text-caption' : 'max-w-70 text-caption')}>{description}</p>}
       </div>
       {actions && <div className={cn('flex flex-wrap items-center justify-center gap-2', isCompact ? 'mt-1' : 'mt-4')}>{actions}</div>}

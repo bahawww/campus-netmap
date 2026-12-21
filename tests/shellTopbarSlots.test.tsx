@@ -53,12 +53,13 @@ describe('desktop: Shell actions di topbar', () => {
 })
 
 describe('ponsel: judul atau logo di bilah atas', () => {
-  it('peta penuh (bleed) memakai judul halaman dari remah; logo tidak ada', () => {
+  it('peta penuh (bleed) memakai logo + Campus NetMap di bilah atas ponsel', () => {
     phone()
     render(<Shell crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Digital twin' }]} bleed>isi</Shell>)
     const banner = screen.getByRole('banner')
-    expect(within(banner).getByText('Digital twin')).toBeTruthy()
-    expect(within(banner).queryByRole('link', { name: /ke Ringkasan/ })).toBeNull()
+    const brand = within(banner).getByRole('link', { name: 'Campus NetMap, ke Ringkasan' })
+    expect(brand).toBeTruthy()
+    expect(brand.textContent).toContain('Campus NetMap')
     expect(within(banner).getByRole('button', { name: /^Cari cepat/ })).toBeTruthy()
   })
   it('halaman biasa memakai logo; phoneHeader="title" memaksa judul', () => {
@@ -143,7 +144,7 @@ describe('ponsel: bilah kembali di detail', () => {
     expect(within(banner).queryByRole('button', { name: /^Cari cepat/ })).toBeNull()
     expect(within(banner).queryByRole('button', { name: /^Notifikasi/ })).toBeNull()
     expect(within(banner).queryByRole('button', { name: /^Menu akun/ })).toBeNull()
-    expect(document.querySelector('[data-critical-slot]')).toBeTruthy()
+    expect(document.querySelector('[data-critical-slot]')).toBeNull()
     expect(screen.getByRole('navigation', { name: 'Navigasi utama ponsel' })).toBeTruthy()
     // tinggi header tetap 52 (+ safe area)
     expect((banner.querySelector('nav[aria-label="Navigasi utama"]') as HTMLElement | null)?.style.height ?? (banner as HTMLElement).style.height).toContain('52px')

@@ -49,6 +49,9 @@ const MIGRATIONS = [
    CREATE INDEX logs_t ON logs (t);`,
   // Fitur syslog dihapus: buang tabel logs bila ada
   `DROP TABLE IF EXISTS logs;`,
+  // Agregat trafik antarmuka per jam dan pembatasan gedung per pengguna
+  `CREATE TABLE IF NOT EXISTS iface_hourly (device TEXT NOT NULL, iface TEXT NOT NULL, hour INTEGER NOT NULL, n INTEGER NOT NULL, in_bps_sum REAL NOT NULL, out_bps_sum REAL NOT NULL, err_sum INTEGER NOT NULL, cpu_sum REAL, mem_sum REAL, PRIMARY KEY (device, iface, hour));
+   ALTER TABLE users ADD COLUMN allowed_buildings TEXT;`,
 ]
 
 // Satu koneksi per proses, juga saat modul server dimuat ulang (globalThis tetap)

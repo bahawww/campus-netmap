@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useEditRail } from '../shell/editRail'
 import '../editorPalette'
 import { createPortal } from 'react-dom'
@@ -12,6 +12,8 @@ import Lapisan from './editor/Lapisan'
 import Properti from './editor/Properti'
 import { useAddFloor } from '../addFloorActions'
 import { useApPlannerOpen } from '../apPlannerActions'
+import { useAutoNumberOpen } from '../autoNumberActions'
+import { useRenameFocus } from '../inspActions'
 import { EditorBar, IssueChip, PhoneBar } from './editor/TopBar'
 import { useEditorBarHost } from './editor/editorHost'
 import { HintPill, SnapBar, SnapToggles } from './Hud'
@@ -35,6 +37,12 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
   const { ed, showData, setShowData } = ctx
   // Bantuan / Data & riwayat dibuka dari menu ⋮ atau palette: tampil di tab Lainnya
   useEffect(() => { if (ed.help || showData) setTab('lainnya') }, [ed.help, showData, setTab])
+  // Aksi Properti (F2 ganti nama, penomoran otomatis, tambah lantai, rencana AP): buka tab Properti otomatis
+  const wantRename = useRenameFocus((s) => s.want)
+  const wantNumber = useAutoNumberOpen((s) => s.want)
+  const wantFloor = useAddFloor((s) => s.want)
+  const wantAp = useApPlannerOpen((s) => s.want)
+  useEffect(() => { if (wantRename || wantNumber || wantFloor || wantAp) setTab('properti') }, [wantRename, wantNumber, wantFloor, wantAp, setTab])
   // Pindah DARI Lainnya: tutup bantuan/data supaya tab lain tidak tertimpa (bukan saat pasang pertama)
   const prevTab = useRef(tab)
   useEffect(() => {
@@ -53,9 +61,9 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
     <>
       {phoneHost ? createPortal(bar, phoneHost) : <div className="relative z-7 order-first flex-none border-b border-line bg-surface text-fg">{bar}</div>}
       {topHost && createPortal(
-        <div className="pointer-events-none flex items-start justify-between gap-2">
+        <div className="pointer-events-none flex items-center justify-between gap-2">
           <IssueChip ctx={ctx} mobile />
-          <div className="pointer-events-auto rounded-pill border border-line bg-surface p-1 shadow-popover"><SnapToggles compact /></div>
+          <div className="pointer-events-auto overflow-hidden rounded-pill border border-line bg-surface shadow-popover"><SnapToggles compact /></div>
         </div>,
         topHost,
       )}
@@ -108,18 +116,18 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
             <span aria-hidden="true" className="h-1 w-9 rounded-pill bg-line-strong" />
           </button>
         </div>
-        <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4', tab === 'properti' ? 'px-0' : 'px-4')}>{body}</div>
+        <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4', (tab === 'properti' || ed.help) ? 'px-0' : 'px-4')}>{body}</div>
       </section>
     </>
   )
 }
 
 // Isi kolom kanan: bantuan > data & riwayat > properti (Properti juga menangani mode gedung)
-function RightBody({ ctx }: { ctx: EditorCtx }) {
+function RightBody({ ctx, onFloorClose }: { ctx: EditorCtx; onFloorClose?: () => void }) {
   const { ed, showData } = ctx
   if (ed.help) return <HelpPanel onClose={() => ed.setHelp(false)} />
   if (showData) return <DataPanel ctx={ctx} />
-  return <Properti ctx={ctx} />
+  return <Properti ctx={onFloorClose ? { ...ctx, onCloseFloor: onFloorClose } : ctx} />
 }
 
 // Cangkang editor. Desktop: bilah atas 56 px, Lapisan 288 px menempel kiri (sama dengan padLeft peta), pil petunjuk kiri atas,
@@ -138,8 +146,33 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
   const [floorOpen, setFloorOpen] = useState(false)
   const wantFloor = useAddFloor((s) => s.want)
   const wantAp = useApPlannerOpen((s) => s.want)
+  const closeFloor = useCallback(() => {
+    setFloorOpen(false)
+    useAddFloor.getState().clear()
+    useApPlannerOpen.getState().clear()
+  }, [])
   // Permintaan dari dok/palette membuka panel lantai dan tetap terbuka setelah permintaannya dikonsumsi
   useEffect(() => { if (wantFloor || wantAp) setFloorOpen(true) }, [wantFloor, wantAp])
+  // Reset panel lantai saat `]` atau Esc ditekan
+  const prevPropsHidden = useRef(propsHidden)
+  useEffect(() => {
+    if (prevPropsHidden.current !== propsHidden) {
+      prevPropsHidden.current = propsHidden
+      if (propsHidden) setFloorOpen(false)
+    }
+  }, [propsHidden])
+  useEffect(() => {
+    if (!floorOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return
+      const t = e.target as HTMLElement | null
+      const editable = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
+      if (e.key === ']' && !editable && !e.ctrlKey && !e.metaKey && !e.altKey) closeFloor()
+      else if (e.key === 'Escape' && !editable && !t?.closest('[role="dialog"]')) closeFloor()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [floorOpen, closeFloor])
   // Properti hanya untuk pilihan; setelan lantai dibuka lewat "Lantai" atau aksi yang membutuhkannya (menang atas `]`)
   const showRight = !!ctx && (ctx.ed.help || ctx.showData || floorOpen || !!wantFloor || !!wantAp || (!propsHidden && (ctx.selectedIds.length > 0 || ctx.bmode)))
   useEffect(() => { useEditRail.setState({ right: showRight }) }, [showRight]) // rail lantai dan kontrol peta ikut bergeser
@@ -196,8 +229,8 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
         // Kartu kanan 336 px di kiri rail kamera/lantai (16 tepi + 40 rail + 12 jarak = 68 px); berhenti di atas bilah bantu gambar
         <div className={cn('pointer-events-none absolute right-17 bottom-18 z-6 flex w-84 flex-col', inTop)}>
           {/* Properti punya kepala & bagian ber-padding sendiri; tombol lepas pilihan ada di kepalanya */}
-          <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={cn(CARD, 'pointer-events-auto relative min-h-0 overflow-y-auto', (ctx.ed.help || ctx.showData) && 'p-4')}>
-            <RightBody ctx={ctx} />
+          <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={cn(CARD, 'pointer-events-auto relative min-h-0 overflow-y-auto', ctx.showData && 'p-4')}>
+            <RightBody ctx={ctx} onFloorClose={closeFloor} />
           </section>
         </div>
       )}
