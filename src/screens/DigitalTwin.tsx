@@ -760,15 +760,16 @@ function TwinBody() {
       useEditor.getState().setTwinMounted(false)
     }
   }, [])
+  // tautan langsung ?view=topologi: anggap baru berubah dari 'peta' supaya store mengikuti URL, bukan URL ditimpa store
+  const prevViewParamRef = useRef<'peta' | 'topologi'>(viewParam === 'topologi' ? 'peta' : viewParam)
   // Keluar dari halaman Digital twin: matikan mode edit, reset tampilan ke 'peta', bersihkan editAutoPick & mode follow
   useEffect(() => () => {
     if (useEditor.getState().editing) useEditor.getState().setEditing(false)
     editAutoPick = null
     follow(null)
+    prevViewParamRef.current = 'peta'
     if (useMapStore.getState().view !== 'peta') useMapStore.getState().setView('peta')
   }, [])
-  // tautan langsung ?view=topologi: anggap baru berubah dari 'peta' supaya store mengikuti URL, bukan URL ditimpa store
-  const prevViewParamRef = useRef<'peta' | 'topologi'>(viewParam === 'topologi' ? 'peta' : viewParam)
   const prevEditingRef = useRef(editing)
   useEffect(() => {
     const justEnteredEdit = editing && !prevEditingRef.current

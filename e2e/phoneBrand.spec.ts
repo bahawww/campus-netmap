@@ -16,7 +16,7 @@ for (const [path, name] of PAGES) {
     // Tidak ada teks nama halaman di bilah atas; nama halaman tetap di h1 dan judul tab
     await expect(brand.locator('..')).toHaveText('Campus NetMap')
     await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(name)
-    await expect(page).toHaveTitle(path === '/' ? /Ringkasan · Campus NetMap|Campus NetMap/ : new RegExp(`${name} · Campus NetMap`))
+    await expect(page).toHaveTitle(path === '/' ? /Ringkasan - Campus NetMap|Campus NetMap/ : new RegExp(`${name} - Campus NetMap`))
     // Isi bilah atas tidak meluber di 320 px
     await page.setViewportSize({ width: 320, height: 700 })
     const over = await page.evaluate(() => {

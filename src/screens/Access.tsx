@@ -1736,7 +1736,7 @@ export default function Access({ user }: { user?: string }) {
 
           {!bothDenied && (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="max-w-full overflow-x-auto rounded-pill bg-surface-subtle p-1 no-scrollbar phone:w-full">
+              <div data-chiprow className="max-w-full overflow-x-auto overscroll-x-contain rounded-pill bg-surface-subtle p-1 no-scrollbar phone:w-full">
                 <TabList value={tab} onChange={(v) => setTab(v as AccessTab)} role="tablist" className="w-max min-w-full">
                   <Tab value="pengguna" label="Pengguna" endContent={ready && !phone ? <span className="tabular-nums text-fg-muted">{users.length}</span> : undefined} />
                   <Tab value="peran" label="Peran" endContent={phone ? undefined : <span className="tabular-nums text-fg-muted">{ROLES.length}</span>} />

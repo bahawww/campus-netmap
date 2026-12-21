@@ -76,6 +76,21 @@ function isValidPt(p: unknown): p is Pt {
   return Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])
 }
 
+/** Ekspresi MapLibre fill-opacity gedung; 'zoom' selalu di level teratas agar valid di MapLibre. */
+export function bldFillOpacityExpr(overview: boolean): ExpressionSpecification {
+  return overview
+    ? ['case', ['boolean', ['get', 'siteDim'], false], 0.18, 0.85]
+    : [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        17,
+        ['case', ['boolean', ['get', 'siteDim'], false], 0.18, 0.9],
+        18.5,
+        ['case', ['boolean', ['get', 'siteDim'], false], 0.18, 0.4],
+      ]
+}
+
 /** Menghitung batas gerak peta dinamis yang membungkus seluruh gedung dengan margin meter aman. */
 export function computeMaxBounds(
   buildings: readonly Pick<Building, 'outline' | 'center'>[],
@@ -1751,7 +1766,7 @@ export default function MapView({
         </>
       )}
       <Source id="buildings" type="geojson" data={buildingsData}>
-        <Layer id="bld-fill" type="fill" maxzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'color']], D(['to-color', ['get', 'color']]), ['match', ['get', 'health'], 'warn', pal.bld.fillWarn, 'down', pal.bld.fillDown, 'unknown', pal.bld.fillUnknown, pal.bld.fill]], 'fill-opacity': ['case', ['boolean', ['get', 'siteDim'], false], 0.18, overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4]] }} />
+        <Layer id="bld-fill" type="fill" maxzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'color']], D(['to-color', ['get', 'color']]), ['match', ['get', 'health'], 'warn', pal.bld.fillWarn, 'down', pal.bld.fillDown, 'unknown', pal.bld.fillUnknown, pal.bld.fill]], 'fill-opacity': bldFillOpacityExpr(overview) }} />
         <Layer id="bld-fill-hatch" type="fill" maxzoom={FLOOR_ZOOM} filter={focusOn ? ['all', ['==', ['get', 'sel'], true], ['in', ['get', 'health'], ['literal', ['down', 'unknown']]]] : ['in', ['get', 'health'], ['literal', ['down', 'unknown']]]} paint={{ 'fill-pattern': ['match', ['get', 'health'], 'down', 'hatch-down', 'hatch-unknown'] }} />
       </Source>
       <Source id="void-base" type="geojson" data={buildingsData}>
@@ -1762,7 +1777,7 @@ export default function MapView({
         <Layer id="below-line" type="line" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} paint={{ 'line-color': pal.room.corridorLine, 'line-width': 1, 'line-opacity': 0.5 }} />
       </Source>
       <Source id="floors" type="geojson" data={floorsData}>
-        <Layer id="bld-fill-near" type="fill" minzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'color']], D(['to-color', ['get', 'color']]), ['match', ['get', 'health'], 'warn', pal.bld.fillWarn, 'down', pal.bld.fillDown, 'unknown', pal.bld.fillUnknown, pal.bld.fill]], 'fill-opacity': show3d ? 0 : ['case', ['boolean', ['get', 'siteDim'], false], 0.18, overview ? 0.85 : ['interpolate', ['linear'], ['zoom'], 17, 0.9, 18.5, 0.4]] }} />
+        <Layer id="bld-fill-near" type="fill" minzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'color']], D(['to-color', ['get', 'color']]), ['match', ['get', 'health'], 'warn', pal.bld.fillWarn, 'down', pal.bld.fillDown, 'unknown', pal.bld.fillUnknown, pal.bld.fill]], 'fill-opacity': show3d ? 0 : bldFillOpacityExpr(overview) }} />
         <Layer id="bld-fill-near-hatch" type="fill" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} filter={focusOn ? ['all', ['==', ['get', 'sel'], true], ['==', ['get', 'health'], 'down']] : ['==', ['get', 'health'], 'down']} paint={{ 'fill-pattern': 'hatch-down' }} />
         <Layer id="floor-fill" type="fill" minzoom={FLOOR_ZOOM} layout={{ visibility: show3d ? 'none' : 'visible' }} filter={['==', ['get', 'sel'], true]} paint={{ 'fill-color': ['case', ['to-boolean', ['get', 'floorColor']], D(['to-color', ['get', 'floorColor']]), pal.floor.fill], 'fill-opacity': 1 }} />
       </Source>

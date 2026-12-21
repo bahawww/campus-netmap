@@ -1,6 +1,6 @@
 /** @jest-environment @happy-dom/jest-environment */
 import fc from 'fast-check'
-import { computeMaxBounds } from '../../src/components/MapView'
+import { bldFillOpacityExpr, computeMaxBounds } from '../../src/components/MapView'
 import type { Pt } from '../../src/geo'
 
 const ptArb = fc.tuple(
@@ -79,5 +79,24 @@ describe('computeMaxBounds', () => {
       expect(b.center[1]).toBeGreaterThanOrEqual(s)
       expect(b.center[1]).toBeLessThanOrEqual(n)
     }
+  })
+})
+
+function hasNestedZoom(expr: unknown, depth = 0): boolean {
+  if (!Array.isArray(expr)) return false
+  if (expr[0] === 'zoom' && depth > 1) return true
+  return expr.some((item) => hasNestedZoom(item, depth + 1))
+}
+
+describe('bldFillOpacityExpr', () => {
+  it('menaruh ekspresi zoom hanya di level teratas interpolate agar valid di MapLibre', () => {
+    const indoor = bldFillOpacityExpr(false)
+    expect(Array.isArray(indoor)).toBe(true)
+    expect(indoor[0]).toBe('interpolate')
+    expect((indoor as unknown[])[2]).toEqual(['zoom'])
+    expect(hasNestedZoom(indoor)).toBe(false)
+
+    const overview = bldFillOpacityExpr(true)
+    expect(JSON.stringify(overview)).not.toContain('"zoom"')
   })
 })
