@@ -789,3 +789,10 @@
 @layer components {
   .nm-sel-item[data-selected] { background-color: var(--color-surface-active); font-weight: var(--font-weight-emphasis); }
 }
+
+@utility ui-accordion-panel {
+  height: var(--accordion-panel-height);
+  transition: height var(--motion-dur-base) var(--motion-ease-out);
+  &[data-ending-style], &[data-starting-style] { height: 0; }
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+}
