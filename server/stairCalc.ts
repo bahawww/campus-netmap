@@ -52,9 +52,11 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x))
 const split2 = (n: number): [number, number] => (n <= 1 ? [Math.max(n, 1), 0] : [Math.ceil(n / 2), Math.floor(n / 2)])
 
 function build(shape: StairShape, lenM: number, widthM: number, rise: number, ramp: boolean, wellM?: number): StairLayout {
-  const L = Math.max(lenM, 0.01), W = Math.max(widthM, 0.01)
-  const n = ramp ? 0 : riserCount(rise)
-  const r = n ? rise / n : 0
+  const L = Number.isFinite(lenM) ? Math.max(lenM, 0.01) : 0.01
+  const W = Number.isFinite(widthM) ? Math.max(widthM, 0.01) : 0.01
+  const H = Number.isFinite(rise) && rise > 0 ? rise : 0
+  const n = ramp ? 0 : riserCount(H)
+  const r = n ? H / n : 0
   const flights: Flight[] = [], landings: Landing[] = []
   const T = (m: number) => m / L // meter sepanjang jejak → pecahan
   let g = 0, laneM = W, needLen = 0, needW = 0
@@ -66,10 +68,10 @@ function build(shape: StairShape, lenM: number, widthM: number, rise: number, ra
     const dMin = clamp(wl, STAIR.LANDING_MIN, STAIR.LANDING_MAX)
     const tr = Math.max(n1 - 1, 1)
     if (ramp) {
-      const run = Math.max(L - dMin, 0.01)
-      flights.push({ tA: 0, tB: T(run), w0: 0, w1: lane, risers: 0, zA: 0, zB: rise / 2 }, { tA: T(run), tB: 0, w0: 1 - lane, w1: 1, risers: 0, zA: rise / 2, zB: rise })
-      landings.push({ t0: T(run), t1: 1, w0: 0, w1: 1, z: rise / 2, kind: 'mid' })
-      needLen = (rise / 2) / STAIR.RAMP_MAX + dMin
+      const run = L > dMin + 0.02 ? L - dMin : Math.max(L * 0.5, 0.005)
+      flights.push({ tA: 0, tB: T(run), w0: 0, w1: lane, risers: 0, zA: 0, zB: H / 2 }, { tA: T(run), tB: 0, w0: 1 - lane, w1: 1, risers: 0, zA: H / 2, zB: H })
+      if (L - run > 1e-6) landings.push({ t0: T(run), t1: 1, w0: 0, w1: 1, z: H / 2, kind: 'mid' })
+      needLen = (H / 2) / STAIR.RAMP_MAX + dMin
     } else {
       g = Math.min((L - dMin) / tr, STAIR.G_MAX)
       if (g <= 0) g = L / (tr + 1) // jejak sangat pendek: tetap berbentuk, bordes menyempit
@@ -77,8 +79,8 @@ function build(shape: StairShape, lenM: number, widthM: number, rise: number, ra
       flights.push({ tA: 0, tB: T(run1), w0: 0, w1: lane, risers: n1, zA: 0, zB: n1 * r })
       landings.push({ t0: T(run1), t1: 1, w0: 0, w1: 1, z: n1 * r, kind: 'mid' })
       if (n2 > 0) {
-        flights.push({ tA: T(run1), tB: T(run1 - run2), w0: 1 - lane, w1: 1, risers: n2, zA: n1 * r, zB: rise })
-        if (run1 - run2 > 0.02) landings.push({ t0: 0, t1: T(run1 - run2), w0: 1 - lane, w1: 1, z: rise, kind: 'top' })
+        flights.push({ tA: T(run1), tB: T(run1 - run2), w0: 1 - lane, w1: 1, risers: n2, zA: n1 * r, zB: H })
+        if (run1 - run2 > 0.02) landings.push({ t0: 0, t1: T(run1 - run2), w0: 1 - lane, w1: 1, z: H, kind: 'top' })
       }
       needLen = (n1 - 1) * STAIR.G_IDEAL + Math.max(STAIR.LANE_OK, STAIR.LANDING_MIN)
     }
@@ -86,10 +88,10 @@ function build(shape: StairShape, lenM: number, widthM: number, rise: number, ra
   } else if (shape === 'landing') {
     const dMin = clamp(W, STAIR.LANDING_MIN, 1.2)
     if (ramp) {
-      const run = Math.max((L - dMin) / 2, 0.01)
-      flights.push({ tA: 0, tB: T(run), w0: 0, w1: 1, risers: 0, zA: 0, zB: rise / 2 }, { tA: T(L - run), tB: 1, w0: 0, w1: 1, risers: 0, zA: rise / 2, zB: rise })
-      landings.push({ t0: T(run), t1: T(L - run), w0: 0, w1: 1, z: rise / 2, kind: 'mid' })
-      needLen = rise / STAIR.RAMP_MAX + dMin
+      const run = L > dMin + 0.02 ? (L - dMin) / 2 : L * 0.4
+      flights.push({ tA: 0, tB: T(run), w0: 0, w1: 1, risers: 0, zA: 0, zB: H / 2 }, { tA: T(L - run), tB: 1, w0: 0, w1: 1, risers: 0, zA: H / 2, zB: H })
+      if (L - 2 * run > 1e-6) landings.push({ t0: T(run), t1: T(L - run), w0: 0, w1: 1, z: H / 2, kind: 'mid' })
+      needLen = H / STAIR.RAMP_MAX + dMin
     } else {
       const [n1, n2] = split2(n)
       const tr = Math.max(n1 - 1 + Math.max(n2 - 1, 0), 1)
@@ -99,31 +101,32 @@ function build(shape: StairShape, lenM: number, widthM: number, rise: number, ra
       const d = clamp(L - run1 - run2, 0, Math.max(dMin, 2)), top = L - run1 - d - run2
       flights.push({ tA: 0, tB: T(run1), w0: 0, w1: 1, risers: n1, zA: 0, zB: n1 * r })
       landings.push({ t0: T(run1), t1: T(run1 + d), w0: 0, w1: 1, z: n1 * r, kind: 'mid' })
-      if (n2 > 0) flights.push({ tA: T(run1 + d), tB: T(run1 + d + run2), w0: 0, w1: 1, risers: n2, zA: n1 * r, zB: rise })
-      if (top > 0.02) landings.push({ t0: T(L - top), t1: 1, w0: 0, w1: 1, z: rise, kind: 'top' })
+      if (n2 > 0) flights.push({ tA: T(run1 + d), tB: T(run1 + d + run2), w0: 0, w1: 1, risers: n2, zA: n1 * r, zB: H })
+      if (top > 0.02) landings.push({ t0: T(L - top), t1: 1, w0: 0, w1: 1, z: H, kind: 'top' })
       needLen = (n1 - 1 + Math.max(n2 - 1, 0)) * STAIR.G_IDEAL + Math.max(dMin, STAIR.LANE_OK)
     }
     needW = STAIR.LANE_OK
   } else {
     if (ramp) {
-      flights.push({ tA: 0, tB: 1, w0: 0, w1: 1, risers: 0, zA: 0, zB: rise })
-      needLen = rise / STAIR.RAMP_MAX
+      flights.push({ tA: 0, tB: 1, w0: 0, w1: 1, risers: 0, zA: 0, zB: H })
+      needLen = H / STAIR.RAMP_MAX
     } else {
       const tr = Math.max(n - 1, 1)
       g = Math.min(L / tr, STAIR.G_MAX)
       const run = (n - 1) * g
-      flights.push({ tA: 0, tB: T(run), w0: 0, w1: 1, risers: Math.max(n, 1), zA: 0, zB: rise })
-      if (L - run > 0.02) landings.push({ t0: T(run), t1: 1, w0: 0, w1: 1, z: rise, kind: 'top' })
+      flights.push({ tA: 0, tB: T(run), w0: 0, w1: 1, risers: Math.max(n, 1), zA: 0, zB: H })
+      if (L - run > 0.02) landings.push({ t0: T(run), t1: 1, w0: 0, w1: 1, z: H, kind: 'top' })
       needLen = (n - 1) * STAIR.G_IDEAL
     }
     needW = STAIR.LANE_OK
   }
-  const slope = ramp ? rise / Math.max(...flights.map((f) => Math.abs(f.tB - f.tA) * L), 0.01) * (flights.length > 1 ? 0.5 : 1) : g > 0 ? r / g : 0
+  const maxRun = flights.reduce((m, f) => Math.max(m, Math.abs(f.tB - f.tA) * L), 0)
+  const slope = ramp ? (maxRun > 1e-6 ? (H / maxRun) * (flights.length > 1 ? 0.5 : 1) : 0) : g > 0 ? r / g : 0
   const fit: StairFit = ramp
     ? slope <= STAIR.RAMP_MAX + 1e-9 ? 'ok' : slope <= 1 / 8 ? 'compact' : 'tight'
     : g >= STAIR.G_OK - 1e-9 && laneM >= STAIR.LANE_MIN - 1e-9 && Math.max(...flights.map((f) => f.risers)) <= STAIR.FLIGHT_MAX ? 'ok'
       : g >= STAIR.G_TIGHT - 1e-9 && laneM >= 0.7 ? 'compact' : 'tight'
-  return { shape, pref: shape, ramp, rise, lenM: L, widthM: W, laneM, risers: n, riser: r, tread: g, flights, landings, fit, need: { lenM: Math.max(needLen, 0), widthM: needW }, slope }
+  return { shape, pref: shape, ramp, rise: H, lenM: L, widthM: W, laneM, risers: n, riser: r, tread: g, flights, landings, fit, need: { lenM: Math.max(needLen, 0), widthM: needW }, slope }
 }
 
 // Nilai kenyamanan (makin kecil makin baik): injakan < 30 cm, lajur < 1 m, lajur > 16 tanjakan tanpa bordes

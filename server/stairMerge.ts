@@ -86,7 +86,8 @@ export function assembleStairs(pieces: StairPieceIn[], rise: (building: string, 
       const q = pr.map(uv)
       const pb = { u0: Math.min(...q.map((x) => x[0])), u1: Math.max(...q.map((x) => x[0])), v0: Math.min(...q.map((x) => x[1])), v1: Math.max(...q.map((x) => x[1])) }
       const touch = pb.u0 <= len + GAP && pb.u1 >= -GAP && pb.v0 <= wid + GAP && pb.v1 >= -GAP
-      const aligned = areaM2(q) >= 0.8 * (pb.u1 - pb.u0) * (pb.v1 - pb.v0)
+      const pBoxA = (pb.u1 - pb.u0) * (pb.v1 - pb.v0)
+      const aligned = pBoxA > 1e-6 && areaM2(q) >= 0.8 * pBoxA
       if (!touch || !aligned) continue
       took.push(s)
       box.u0 = Math.min(box.u0, pb.u0); box.u1 = Math.max(box.u1, pb.u1); box.v0 = Math.min(box.v0, pb.v0); box.v1 = Math.max(box.v1, pb.v1)
@@ -172,7 +173,8 @@ function assembleCores(groups: Map<string, StairPieceIn[]>, levelsOf: (g: StairP
     const boxes: B[] = []
     for (const g of list) {
       const q = g.ring.map(uv), b = { u0: Math.min(...q.map((x) => x[0])), u1: Math.max(...q.map((x) => x[0])), v0: Math.min(...q.map((x) => x[1])), v1: Math.max(...q.map((x) => x[1])) }
-      if (areaM2(q) < 0.9 * (b.u1 - b.u0) * (b.v1 - b.v0)) continue // tidak sejajar bingkai
+      const bArea = (b.u1 - b.u0) * (b.v1 - b.v0)
+      if (b.u1 - b.u0 <= 1e-6 || b.v1 - b.v0 <= 1e-6 || !(bArea > 1e-6) || areaM2(q) < 0.9 * bArea) continue // tidak sejajar bingkai atau luas nol
       boxes.push({ ...g, ...b, ramp: !!g.base.ramp })
     }
     // komponen yang saling menempel
@@ -187,13 +189,15 @@ function assembleCores(groups: Map<string, StairPieceIn[]>, levelsOf: (g: StairP
       if (lands.length < 1 || flights.length < 2 || ps.length > 6) continue
       const U = { u0: Math.min(...ps.map((b) => b.u0)), u1: Math.max(...ps.map((b) => b.u1)), v0: Math.min(...ps.map((b) => b.v0)), v1: Math.max(...ps.map((b) => b.v1)) }
       const du = U.u1 - U.u0, dv = U.v1 - U.v0
+      if (!(du > 1e-6 && dv > 1e-6)) continue
       if (ps.reduce((s, b) => s + (b.u1 - b.u0) * (b.v1 - b.v0), 0) < 0.7 * du * dv) continue
       // bordes di ujung mana: titik berat bordes paling jauh dari tengah, dinormalkan ke setengah ukuran
       const la = lands.reduce((s, b) => s + (b.u1 - b.u0) * (b.v1 - b.v0), 0)
+      if (!(la > 1e-9)) continue
       const cu = lands.reduce((s, b) => s + ((b.u0 + b.u1) / 2) * (b.u1 - b.u0) * (b.v1 - b.v0), 0) / la
       const cv = lands.reduce((s, b) => s + ((b.v0 + b.v1) / 2) * (b.u1 - b.u0) * (b.v1 - b.v0), 0) / la
       const ou = (cu - (U.u0 + U.u1) / 2) / (du / 2), ov = (cv - (U.v0 + U.v1) / 2) / (dv / 2)
-      if (Math.max(Math.abs(ou), Math.abs(ov)) < 0.3) continue // bordes di tengah: bukan pola U ini
+      if (!Number.isFinite(ou) || !Number.isFinite(ov) || Math.max(Math.abs(ou), Math.abs(ov)) < 0.3) continue // bordes di tengah: bukan pola U ini
       const alongU = Math.abs(ou) >= Math.abs(ov)
       // koordinat t (sepanjang lari, bordes di ujung atas) dan s (melintang)
       const T = (b: { u0: number; u1: number; v0: number; v1: number }) => (alongU ? [b.u0, b.u1] : [b.v0, b.v1])
@@ -260,7 +264,7 @@ function assemblePairs(groups: Map<string, StairPieceIn[]>, levelsOf: (g: StairP
       if (B === A || used.has(B.sid) || B.base.building !== A.base.building || B.lv[0] !== A.lv[1]) continue
       const q = B.ring.map(uv), bb = { u0: Math.min(...q.map((x) => x[0])), u1: Math.max(...q.map((x) => x[0])), v0: Math.min(...q.map((x) => x[1])), v1: Math.max(...q.map((x) => x[1])) }
       const bl = bb.u1 - bb.u0, bw = bb.v1 - bb.v0
-      if (areaM2(q) < 0.9 * bl * bw || bw < 0.6) continue // tidak sejajar
+      if (!(bl > 1e-6 && bw >= 0.6) || areaM2(q) < 0.9 * bl * bw) continue // tidak sejajar atau luas nol
       const ov = Math.min(len, bb.u1) - Math.max(0, bb.u0)
       if (ov < 0.8 * Math.max(len, bl)) continue // panjang & letak lajur harus hampir sama
       const side = bb.v0 >= wid - 0.05 ? 1 : bb.v1 <= 0.05 ? -1 : 0 // B di sisi mana (melintang) dari A

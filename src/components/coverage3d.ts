@@ -24,16 +24,16 @@ function hexRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
-function rssiColor(rssi: number, stops: readonly [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]]): [number, number, number] {
+export function rssiColor(rssi: number, stops: readonly [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]]): [number, number, number] {
   const lerp = (a: readonly [number, number, number], b: readonly [number, number, number], t: number): [number, number, number] => [
     Math.round(a[0] + (b[0] - a[0]) * t),
     Math.round(a[1] + (b[1] - a[1]) * t),
     Math.round(a[2] + (b[2] - a[2]) * t),
   ]
-  if (rssi >= -55) return [stops[0][0], stops[0][1], stops[0][2]]
-  if (rssi >= -65) return lerp(stops[0], stops[1], (-55 - rssi) / 10)
-  if (rssi >= -72.5) return lerp(stops[1], stops[2], (-65 - rssi) / 7.5)
-  if (rssi >= -82.5) return lerp(stops[2], stops[3], (-72.5 - rssi) / 10)
+  if (rssi >= -60) return [stops[0][0], stops[0][1], stops[0][2]]
+  if (rssi >= -70) return lerp(stops[0], stops[1], (-60 - rssi) / 10)
+  if (rssi >= -75) return lerp(stops[1], stops[2], (-70 - rssi) / 5)
+  if (rssi >= -85) return lerp(stops[2], stops[3], (-75 - rssi) / 10)
   return [stops[3][0], stops[3][1], stops[3][2]]
 }
 
