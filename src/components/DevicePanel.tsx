@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { List } from '../icons'
 import { Building2, Cable, Check, ChevronDown, ChevronRight, Map as MapIcon, PanelLeftClose, PencilRuler, Search, SlidersHorizontal, Wifi, X } from '../icons'
 import type { Data } from '../dataStore'
 import { canEdit, useMe } from '../collab'
-import { countStatus, effStatus, fmtAgo, useLive, useLiveDevices } from '../live'
-import { time } from '../format'
+import { countStatus, effStatus, fmtAgo, useLive, useLiveDevices, useReplay } from '../live'
+import { dateTime, time } from '../format'
 import { useAnalysis } from '../analysis'
 import { useMapStore } from '../store'
 import DeviceDetail from './DeviceDetail'
@@ -13,7 +13,7 @@ import { MapDisplay } from './Insights'
 import DeviceIcon from './DeviceIcon'
 import type { Building, DeviceProps, DeviceType, Devices, RoomProps } from '../types'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
-import { Button, EmptyState, IconButton, Popover, Switch, TextInput } from '../ui'
+import { Button, EmptyState, IconButton, Popover, Selector, Switch, TextInput } from '../ui'
 import { EmptyFigure } from './EmptyFigure'
 import { DeviceStatus } from './DeviceStatus'
 import { floorLabel, floorName as floorNameOf } from '../dataUtil'
@@ -31,6 +31,35 @@ const ROW_32 = 'flex min-h-8 items-center gap-3 px-2 text-caption coarse:min-h-1
 
 const LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server', ups: 'UPS', patch: 'Patch panel' }
 const TYPES = Object.keys(LABEL) as DeviceType[]
+
+type VlanFilterSlice = {
+  vlanFilter?: number | string | null
+  setVlanFilter?: (v: number | null) => void
+}
+
+function parseVlanVid(raw: number | string | null | undefined): number | null {
+  if (typeof raw === 'number' && Number.isInteger(raw) && raw > 0) return raw
+  if (typeof raw === 'string' && /^\d+$/.test(raw.trim())) {
+    const n = Number(raw.trim())
+    if (Number.isInteger(n) && n > 0) return n
+  }
+  return null
+}
+
+/** Akses defensif filter VLAN (vid numerik) dari useMapStore agar kompatibel sebelum dan sesudah penggabungan store. */
+export function useVlanFilter(): [number | null, (vid: number | null) => void] {
+  const raw = useMapStore((s) => (s as unknown as VlanFilterSlice).vlanFilter)
+  const setter = useMapStore((s) => (s as unknown as VlanFilterSlice).setVlanFilter)
+  const value = parseVlanVid(raw)
+  const setValue = useCallback(
+    (vid: number | null) => {
+      if (typeof setter === 'function') setter(vid)
+      else useMapStore.setState({ vlanFilter: vid } as unknown as Partial<ReturnType<typeof useMapStore.getState>>)
+    },
+    [setter],
+  )
+  return [value, setValue]
+}
 
 type SearchHit = { kind: 'device'; d: DeviceProps } | { kind: 'room'; r: RoomProps }
 
@@ -115,6 +144,29 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
   const source = useLive((s) => s.source)
   const seen = useLive((s) => s.seen)
   const syncAt = useLive((s) => s.at)
+  const replayOn = useReplay((s) => s.on)
+  const replayT = useReplay((s) => (s.on ? s.t : null))
+  const [vlanFilter, setVlanFilter] = useVlanFilter()
+  const vlans = useMemo(() => [...(data.vlans ?? [])].sort((a, b) => a.vid - b.vid), [data.vlans])
+  const vlanLinkDevs = useMemo(() => {
+    if (vlanFilter === null) return null
+    const ids = new Set<string>()
+    for (const l of data.links) {
+      if (l.vlans?.includes(vlanFilter)) {
+        ids.add(l.a)
+        ids.add(l.b)
+      }
+    }
+    return ids
+  }, [data.links, vlanFilter])
+  const matchesVlan = useMemo(() => {
+    if (vlanFilter === null) return () => true
+    const tag = String(vlanFilter)
+    return (d: DeviceProps) =>
+      d.mgmtVlan === vlanFilter ||
+      !!vlanLinkDevs?.has(d.id) ||
+      Object.values(d.portInfo ?? {}).some((info) => info?.vlan?.trim() === tag)
+  }, [vlanFilter, vlanLinkDevs])
   const hl = useAnalysis((s) => s.hl)
   const setHl = useAnalysis((s) => s.set)
   const role = useMe((s) => s.role)
@@ -174,8 +226,8 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
 
   const overviewDownList = useMemo(() => {
     if (q || !overview) return []
-    return allProps.filter((d) => types[d.type] && effStatus(d, live) === 'down')
-  }, [q, overview, allProps, types, live])
+    return allProps.filter((d) => types[d.type] && effStatus(d, live) === 'down' && matchesVlan(d))
+  }, [q, overview, allProps, types, live, matchesVlan])
 
   // Perlu perhatian: perangkat mati lalu peringatan di seluruh kampus (tidak ikut gedung aktif)
   const attention = useMemo(() => [
@@ -185,8 +237,10 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
 
   const list = useMemo(() => {
     const base = q ? searchMatchedAll : floorDevicesAll
-    return base.filter((d) => types[d.type] && (statusFilter === 'all' || effStatus(d, live) === 'down'))
-  }, [q, searchMatchedAll, floorDevicesAll, types, statusFilter, live])
+    return base.filter((d) => types[d.type] && (statusFilter === 'all' || effStatus(d, live) === 'down') && matchesVlan(d))
+  }, [q, searchMatchedAll, floorDevicesAll, types, statusFilter, live, matchesVlan])
+
+  const visibleList = useMemo(() => (showAll ? list : list.slice(0, 100)), [list, showAll])
 
   // Lantai aktif benar-benar kosong (bukan tersaring): pesan kosong ditaruh di pohon, di bawah chip lantai
   const floorEmpty = !overview && !q && floorDevicesAll.length === 0
@@ -199,8 +253,8 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
 
   const searchHits: SearchHit[] = useMemo(() => {
     if (!q) return []
-    return [...list.map((d) => ({ kind: 'device' as const, d })), ...rooms.map((r) => ({ kind: 'room' as const, r }))]
-  }, [q, list, rooms])
+    return [...visibleList.map((d) => ({ kind: 'device' as const, d })), ...rooms.map((r) => ({ kind: 'room' as const, r }))]
+  }, [q, visibleList, rooms])
 
   const clampedIdx = searchHits.length ? Math.min(activeIdx, searchHits.length - 1) : -1
 
@@ -231,10 +285,16 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
       </div>
     ) : null
   ) : (
-    // Desktop: kaki panel = keadaan sumber data dan waktu sinkron terakhir
+    // Desktop: kaki panel = keadaan sumber data dan waktu sinkron terakhir (atau mode putar ulang)
     <div className="flex flex-none items-center gap-2 px-4 py-3 rule-t text-caption text-fg-muted">
-      <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', liveOk ? 'bg-status-ok-dot' : enabled ? 'bg-status-warn-dot' : 'bg-line-strong')} />
-      <span className="min-w-0 truncate tabular-nums">{!enabled ? 'Status ping dimatikan' : liveOk ? 'Data langsung' : 'Data tertunda'}{syncAt ? `, tersinkron ${time(syncAt)}` : ''}</span>
+      <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', replayOn ? 'bg-interactive' : liveOk ? 'bg-status-ok-dot' : enabled ? 'bg-status-warn-dot' : 'bg-line-strong')} />
+      <span className="min-w-0 truncate tabular-nums">
+        {replayOn
+          ? replayT !== null
+            ? `Mode putar ulang, ${dateTime(replayT, { dateStyle: 'medium', timeStyle: 'short' })}`
+            : 'Mode putar ulang, memuat riwayat'
+          : `${!enabled ? 'Status ping dimatikan' : liveOk ? 'Data langsung' : 'Data tertunda'}${syncAt ? `, tersinkron ${time(syncAt)}` : ''}`}
+      </span>
     </div>
   )
 
@@ -487,9 +547,11 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                     <>
                       {list.length > 0 && (
                         <>
-                          <p className="mb-2 text-caption leading-relaxed text-fg-muted tabular-nums">Perangkat ({list.length})</p>
+                          <p className="mb-2 text-caption leading-relaxed text-fg-muted tabular-nums">
+                            {visibleList.length < list.length ? `Perangkat (${visibleList.length} dari ${list.length})` : `Perangkat (${list.length})`}
+                          </p>
                           <div className="flex flex-col gap-1">
-                            {(showAll ? list : list.slice(0, 100)).map((d, i) => {
+                            {visibleList.map((d, i) => {
                               const extra = extraMatch(d, q)
                               const kbdActive = i === clampedIdx
                               return (
@@ -522,7 +584,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                           <p className="mt-4 mb-2 text-caption leading-relaxed text-fg-muted tabular-nums">Ruangan ({rooms.length})</p>
                           <div>
                             {rooms.map((r, j) => {
-                              const hitIdx = list.length + j
+                              const hitIdx = visibleList.length + j
                               const kbdActive = hitIdx === clampedIdx
                               return (
                                 <button
@@ -691,7 +753,28 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                         )}
                         {view !== 'peta' ? (
                           <p className="px-2 text-caption text-fg-muted">Lapisan peta aktif di tampilan Peta.</p>
-                        ) : <LayerToggles />}
+                        ) : (
+                          <>
+                            <LayerToggles />
+                            {overview && (
+                              <p className="mt-1 px-2 text-caption text-fg-muted">Pilih gedung untuk melihat heatmap Wi-Fi per lantai.</p>
+                            )}
+                          </>
+                        )}
+                        {vlans.length > 0 && (
+                          <div className="mt-3 border-t border-line px-2 pt-3">
+                            <Selector
+                              label="Filter VLAN"
+                              size="sm"
+                              value={vlanFilter === null ? '' : String(vlanFilter)}
+                              onChange={(v) => setVlanFilter(parseVlanVid(v))}
+                              options={[
+                                { value: '', label: 'Semua VLAN' },
+                                ...vlans.map((v) => ({ value: String(v.vid), label: `VLAN ${v.vid}, ${v.name}` })),
+                              ]}
+                            />
+                          </div>
+                        )}
                         {overview && (
                           <div role="group" aria-label="Jenis perangkat di peta" className="mt-3 border-t border-line px-2 pt-3">
                             <div className="flex flex-wrap gap-2">
@@ -746,11 +829,11 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                               icon={<EmptyFigure name="Elevator" label="Elevator: lantai ini kosong" surface="var(--color-canvas)" wideOnly />}
                               title="Tidak ada perangkat di lantai ini"
                               description="Tidak ada perangkat yang cocok dengan filter di lantai ini."
-                              actions={<Button label="Tampilkan semua" variant="secondary" size="sm" onClick={() => { setStatusFilter('all'); TYPES.forEach((t) => { if (!types[t]) toggleType(t) }) }} />}
+                              actions={<Button label="Tampilkan semua" variant="secondary" size="sm" onClick={() => { setStatusFilter('all'); setVlanFilter(null); TYPES.forEach((t) => { if (!types[t]) toggleType(t) }) }} />}
                             />
                           ) : (
                             <div className="-mx-2">
-                              {(showAll ? list : list.slice(0, 100)).map((d) => (
+                              {visibleList.map((d) => (
                                 <DeviceRow key={d.id} d={d} selected={d.id === selectedId} down={isDown(d)} name={d.name} line2={<><span className="tabular-nums slashed-zero">{d.ip || '—'}</span>{d.room ? `, ${d.room}` : ''}</>} onSelect={() => select(d.id, d.level, d.building)} />
                               ))}
                               {!showAll && list.length > 100 && (

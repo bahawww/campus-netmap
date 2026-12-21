@@ -1,11 +1,11 @@
 import { createPortal } from 'react-dom'
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Building2, ChevronDown, ChevronRight, ChevronUp, Eye, FlaskConical, History, Layers, Map as MapIcon, MoreHorizontal, Network, PanelLeftOpen, PencilRuler } from '../icons'
+import { Building2, Check, ChevronDown, ChevronRight, ChevronUp, Copy, Eye, FlaskConical, History, Layers, Map as MapIcon, MoreHorizontal, Network, PanelLeftOpen, PencilRuler, Tag } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { countStatus, effStatus, useLiveDevices, useReplay } from '../live'
 import { canEdit, follow, useFollow, useMe, usePeerList } from '../collab'
-import DevicePanel, { LayerToggles } from '../components/DevicePanel'
+import DevicePanel, { LayerToggles, useVlanFilter } from '../components/DevicePanel'
 import DeviceDetail from '../components/DeviceDetail'
 import DiffBar from '../components/DiffBar'
 import ReplayBar from '../components/ReplayBar'
@@ -27,8 +27,10 @@ import { useCriticalFloat } from '../shell/CriticalAlarm'
 import { useMedia, usePhone } from '../shell/phone'
 import MobileNav from '../components/editor/MobileNav'
 import { useMobileEdit } from '../components/editor/mobileTab'
-import { devicePath, navigate, useQueryState, useRoute } from '../router'
-import { decodeTwinView, type TwinViewState } from '../twinView'
+import { devicePath, navigate, replaceSearch, useQueryState, useRoute } from '../router'
+import { decodeTwinView, mergeTwinViewQuery, type TwinViewState } from '../twinView'
+import { useColorMode } from '../telemetry'
+import { toast } from '../toast'
 import { TWIN_FOCUS, refocus } from '../components/refocus'
 import { cn } from '../ui/cn'
 import { useWarnIds } from '../components/twinWarn'
@@ -62,8 +64,9 @@ const Toolbar = lazy(() => loadEditor().then(([, m]) => m))
 const Hud = lazy(() => loadEditor().then(([, , m]) => m))
 const SelectionBar = lazy(() => loadEditor().then(([, , , m]) => m))
 
-const SIDE_MIN = 256, SIDE_DEFAULT = 288 // panel gedung, lantai, dan lapisan 288 px (token B)
-const sideMax = () => Math.max(SIDE_MIN, Math.floor(window.innerWidth * 0.7))
+export const SIDE_MIN = 256, SIDE_DEFAULT = 288 // panel gedung, lantai, dan lapisan 288 px (token B)
+export const sideMax = (vw = typeof window === 'undefined' ? 1440 : window.innerWidth) => Math.max(SIDE_MIN, Math.floor(vw * 0.7))
+export const clampSideWidth = (w: number, vw = typeof window === 'undefined' ? 1440 : window.innerWidth) => Math.min(sideMax(vw), Math.max(SIDE_MIN, w))
 const lsGet = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* abaikan */ } }
 // Peta (MapLibre) perlu tahu kontainernya berubah ukuran
@@ -74,13 +77,23 @@ const NEXT_SHEET: Record<SheetSnap, SheetSnap> = { peek: 'half', half: 'full', f
 
 // Sidebar: lebar bisa diseret (grip di tepi kanan), bisa disembunyikan menjadi rail; di ponsel menjadi bottom sheet 3-snap
 function useSidebar() {
-  const [width, setWidth] = useState(() => Math.min(sideMax(), Math.max(SIDE_MIN, Number(lsGet('twin.side.w')) || SIDE_DEFAULT)))
+  const [width, setWidth] = useState(() => clampSideWidth(Number(lsGet('twin.side.w')) || SIDE_DEFAULT))
   const [hidden, setHidden] = useState(() => lsGet('side.hidden') === '1')
   // Ponsel: peta jadi pusat layar, panel mulai sebagai strip ringkas (peek); memilih gedung atau mencari membukanya ke setengah
   const [sheet, setSheet] = useState<SheetSnap>('peek')
   const [dragH, setDragH] = useState<number | null>(null)
-  useEffect(() => { if (window.innerWidth > 700) lsSet('twin.side.w', String(width)) }, [width])
+  useEffect(() => { if (window.innerWidth >= 700) lsSet('twin.side.w', String(width)) }, [width])
   useEffect(() => { lsSet('side.hidden', hidden ? '1' : '0'); refitMap() }, [hidden])
+  useEffect(() => {
+    const onResize = () => {
+      setWidth((w) => {
+        const next = clampSideWidth(w, window.innerWidth)
+        return next === w ? w : next
+      })
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   const cycleSheet = useCallback(() => {
     setSheet((s) => NEXT_SHEET[s])
@@ -91,8 +104,14 @@ function useSidebar() {
     const el = e.currentTarget
     el.setPointerCapture(e.pointerId)
     const x0 = e.clientX, w0 = width
-    const move = (ev: PointerEvent) => { setWidth(Math.round(Math.min(sideMax(), Math.max(SIDE_MIN, w0 + ev.clientX - x0)))); refitMap() }
-    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); refitMap() }
+    const move = (ev: PointerEvent) => { setWidth(Math.round(clampSideWidth(w0 + ev.clientX - x0))); refitMap() }
+    const up = () => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', up)
+      try { if (el.hasPointerCapture?.(e.pointerId)) el.releasePointerCapture(e.pointerId) } catch { /* abaikan */ }
+      refitMap()
+    }
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
   }
 
@@ -113,10 +132,19 @@ function useSidebar() {
       latestH = clamp(h0 + dy)
       setDragH(latestH)
     }
-    const up = () => {
+    const cleanup = () => {
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)
-      el.removeEventListener('pointercancel', up)
+      el.removeEventListener('pointercancel', cancel)
+      try { if (el.hasPointerCapture?.(e.pointerId)) el.releasePointerCapture(e.pointerId) } catch { /* abaikan */ }
+    }
+    const cancel = () => {
+      cleanup()
+      setDragH(null)
+      refitMap()
+    }
+    const up = () => {
+      cleanup()
       if (!moved) cycleSheet()
       else {
         const vh = window.innerHeight || 800
@@ -127,19 +155,20 @@ function useSidebar() {
     }
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
-    el.addEventListener('pointercancel', up)
+    el.addEventListener('pointercancel', cancel)
   }
 
   const sheetHeightCss = dragH !== null ? `${dragH}px` : sheet === 'peek' ? '56px' : sheet === 'half' ? '56%' : '85%'
   // Grip bisa dipakai dari keyboard: panah kiri/kanan mengubah lebar 16 px
-  const resizeBy = (d: number) => { setWidth((w) => Math.min(sideMax(), Math.max(SIDE_MIN, w + d))); requestAnimationFrame(refitMap) }
-  return { width, hidden, setHidden, sheet, setSheet, cycleSheet, sheetHeightCss, startDrag, startSheetDrag, resizeBy, reset: () => setWidth(SIDE_DEFAULT) }
+  const resizeBy = (d: number) => { setWidth((w) => clampSideWidth(w + d)); requestAnimationFrame(refitMap) }
+  return { width, hidden, setHidden, sheet, setSheet, cycleSheet, sheetHeightCss, startDrag, startSheetDrag, resizeBy, reset: () => setWidth(clampSideWidth(SIDE_DEFAULT)) }
 }
 
-// Ponsel (<= 700px): peta di atas, panel jadi bottom sheet di bawah. Urutan DOM mengikuti urutan visual supaya Tab tidak melompat.
+// Ponsel (< 700px): peta di atas, panel jadi bottom sheet di bawah. Urutan DOM mengikuti urutan visual supaya Tab tidak melompat.
 // Mode edit memakai EDIT_MQ: ponsel miring (layar pendek + jari) dan tablet tegak (jari, <= 900 px) juga dapat tata letak ponsel, bukan dua kolom desktop.
-const VIEW_MQ = '(max-width: 700px)'
-const EDIT_MQ = '(max-width: 700px), (pointer: coarse) and (max-width: 900px), (pointer: coarse) and (max-height: 500px)'
+export const VIEW_MQ = '(max-width: 699.98px)'
+export const TABLET_MQ = '(min-width: 700px) and (max-width: 1023.98px)'
+const EDIT_MQ = '(max-width: 699.98px), (pointer: coarse) and (max-width: 900px), (pointer: coarse) and (max-height: 500px)'
 function useMobile(q = VIEW_MQ) {
   // dibaca sinkron: saat query berganti (masuk/keluar edit) render pertama sudah memakai hasil query baru
   const sub = useCallback((cb: () => void) => { const mq = window.matchMedia(q); mq.addEventListener('change', cb); return () => mq.removeEventListener('change', cb) }, [q])
@@ -226,6 +255,87 @@ const exitReplay = () => useReplay.setState({ on: false, t: null, devices: {} })
 // Keluar dari bilah putar ulang / simulasi (tombol atau Escape): fokus kembali ke sakelar header, di ponsel ke menu "..."
 export const leaveReplay = () => { exitReplay(); refocus(TWIN_FOCUS.replay, TWIN_FOCUS.more) }
 const exitSim = () => { useAnalysis.getState().setSim(false); refocus(TWIN_FOCUS.sim, TWIN_FOCUS.more) }
+// Salin URL tampilan 2D aktif ke clipboard (status gedung, lantai, lapisan, warna)
+function copyViewFallback(text: string): boolean {
+  if (typeof document === 'undefined') return false
+  const prev = document.activeElement as HTMLElement | null
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.setAttribute('readonly', '')
+  ta.style.position = 'fixed'
+  ta.style.opacity = '0'
+  document.body.appendChild(ta)
+  ta.select()
+  try {
+    return typeof document.execCommand === 'function' && document.execCommand('copy')
+  } catch {
+    return false
+  } finally {
+    ta.remove()
+    prev?.focus()
+  }
+}
+
+export function copyTwinViewLink(): Promise<boolean> {
+  const ms = useMapStore.getState()
+  const snap: Partial<TwinViewState> = {
+    bid: ms.buildingId,
+    level: ms.buildingId ? ms.level : 0,
+    is3d: false,
+    showCoverage: ms.showCoverage,
+    showLinks: ms.showLinks,
+    colorMode: useColorMode.getState().mode,
+  }
+  const nextSearch = mergeTwinViewQuery(typeof location === 'undefined' ? '' : location.search, snap)
+  replaceSearch(nextSearch)
+  const fullUrl = typeof location === 'undefined' ? nextSearch : `${location.origin}${location.pathname}${nextSearch}${location.hash}`
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    return navigator.clipboard.writeText(fullUrl).then(() => true, () => copyViewFallback(fullUrl))
+  }
+  return Promise.resolve(copyViewFallback(fullUrl))
+}
+
+/** Tentukan apakah tombol keyboard di Digital twin harus diabaikan (Escape tetap boleh dari input range). */
+export function shouldIgnoreTwinKey(target: EventTarget | null, key: string): boolean {
+  if (target instanceof HTMLInputElement) {
+    return target.type === 'range' ? key !== 'Escape' : true
+  }
+  if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true
+  if (target instanceof HTMLElement && target.isContentEditable) return true
+  return false
+}
+
+/** Escape di Peta hanya mengonsumsi pilihan bila tampilan aktif bukan Topologi (pilihan Peta tersembunyi tidak boleh menelan Escape Topologi). */
+export function shouldPetaConsumeEscape(view: 'peta' | 'topologi', inspecting: boolean, selectedId: string | null): boolean {
+  return view !== 'topologi' && (inspecting || !!selectedId)
+}
+
+/** Terapkan TwinViewState lengkap dari navigasi / popstate; URL ringkasan membersihkan buildingId & selectedId. */
+export function applyTwinViewState(tv: Partial<TwinViewState>, node: string | null, data: Data): void {
+  const ms = useMapStore.getState()
+  if (tv.showCoverage !== undefined && ms.showCoverage !== tv.showCoverage) ms.setCoverage(tv.showCoverage)
+  if (tv.showLinks !== undefined && ms.showLinks !== tv.showLinks) ms.toggleView('showLinks')
+  if (tv.colorMode !== undefined) useColorMode.getState().setMode(tv.colorMode)
+  const targetNode = node ?? (tv.traceSel?.kind === 'dev' ? tv.traceSel.id : null)
+  const p = targetNode ? data.devices.features.find((f) => f.properties.id === targetNode)?.properties : undefined
+  if (p) {
+    ms.select(p.id, p.level, p.building)
+    return
+  }
+  if (tv.bid && data.buildings.some((x) => x.id === tv.bid)) {
+    if (tv.bid !== ms.buildingId) ms.setBuilding(tv.bid)
+    const bld = data.buildings.find((x) => x.id === tv.bid)
+    if (tv.level !== undefined && bld?.floors.some((f) => f.level === tv.level)) {
+      if (useMapStore.getState().level !== tv.level) useMapStore.getState().setLevel(tv.level)
+    } else if (useMapStore.getState().selectedId || useMapStore.getState().inspecting) {
+      useMapStore.getState().select(null)
+    }
+    return
+  }
+  if (useMapStore.getState().buildingId) useMapStore.getState().setBuilding('')
+  if (useMapStore.getState().selectedId || useMapStore.getState().inspecting) useMapStore.getState().select(null)
+}
+
 // Menu overflow mobile (< lg): pindahkan Putar ulang & Simulasi (dan ganti tampilan di < sm) ke popover agar header 390px lega tanpa scroll horizontal.
 function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; float?: boolean }) {
   const [open, setOpen] = useState(false)
@@ -239,16 +349,20 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
   const editing = useEditor((s) => s.editing)
   const [viewParam, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
   const setView = useMapStore((s) => s.setView)
+  const data = useDataStore((s) => s.data)
+  const vlans = useMemo(() => [...(data?.vlans ?? [])].sort((a, b) => a.vid - b.vid), [data?.vlans])
+  const [vlanFilter, setVlanFilter] = useVlanFilter()
   const ready = useMapReady()
 
   useEffect(() => {
     if (!open) return
-    const onDown = (e: MouseEvent) => {
+    const dismiss = () => setOpen(false)
+    const onDown = (e: PointerEvent) => {
       const t = e.target as Node
       if (!wrapRef.current?.contains(t) && !menuRef.current?.contains(t)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog[open]')) return
+      if (document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]')) return
       if (e.key === 'Escape') {
         e.preventDefault()
         e.stopPropagation()
@@ -256,11 +370,15 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
         triggerRef.current?.focus()
       }
     }
-    document.addEventListener('mousedown', onDown)
+    document.addEventListener('pointerdown', onDown)
     document.addEventListener('keydown', onKey)
+    window.addEventListener('resize', dismiss)
+    window.addEventListener('scroll', dismiss, { capture: true, passive: true })
     return () => {
-      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('pointerdown', onDown)
       document.removeEventListener('keydown', onKey)
+      window.removeEventListener('resize', dismiss)
+      window.removeEventListener('scroll', dismiss, true)
     }
   }, [open])
 
@@ -268,13 +386,13 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
 
   const toggleReplay = () => {
     if (replayOn) exitReplay()
-    else { useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) }
+    else { useDiffStore.getState().exit(); useAnalysis.getState().setSim(false); useReplay.setState({ on: true }) }
     setOpen(false)
     triggerRef.current?.focus()
   }
 
   const toggleSim = () => {
-    if (!sim) exitReplay()
+    if (!sim) { useDiffStore.getState().exit(); exitReplay() }
     setSim(!sim)
     setOpen(false)
     triggerRef.current?.focus()
@@ -285,6 +403,21 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
     if (next === 'topologi') void loadTopology()
     setViewParam(next)
     setView(next)
+    setOpen(false)
+    triggerRef.current?.focus()
+  }
+
+  const onCopyView = () => {
+    setOpen(false)
+    triggerRef.current?.focus()
+    void copyTwinViewLink().then((ok) => {
+      if (ok) toast.success('Tautan tampilan disalin')
+      else toast.error('Gagal menyalin tautan tampilan')
+    })
+  }
+
+  const pickVlan = (vid: number | null) => {
+    setVlanFilter(vid)
     setOpen(false)
     triggerRef.current?.focus()
   }
@@ -309,7 +442,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
         ref={triggerRef}
         type="button"
         data-twin="more"
-        aria-label={sim || replayOn ? 'Aksi peta lainnya (aktif)' : 'Aksi peta lainnya'}
+        aria-label={sim || replayOn || vlanFilter !== null ? 'Aksi peta lainnya (aktif)' : 'Aksi peta lainnya'}
         aria-describedby={ready ? undefined : 'twin-not-ready'}
         title={ready ? 'Aksi peta lainnya' : NOT_READY_TIP}
         aria-haspopup="menu"
@@ -321,7 +454,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
           if (r) setAt(phone ? { top: Math.max(8, Math.min(r.top, window.innerHeight - 248)), right: window.innerWidth - r.left + 8 } : { top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) })
           setOpen((v) => !v)
         }}
-        className={menuCls(phone ? 'phone' : float ? 'float' : 'plain', sim || replayOn)}
+        className={menuCls(phone ? 'phone' : float ? 'float' : 'plain', sim || replayOn || vlanFilter !== null)}
       >
         <MoreHorizontal aria-hidden="true" size={20} className="w-5 h-5 shrink-0" />
       </button>
@@ -333,7 +466,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
           aria-label="Aksi peta lainnya"
           onKeyDown={onMenuKey}
           style={{ top: at.top, right: at.right }}
-          className="enter bg-surface border border-line shadow-popover text-fg fixed z-60 flex w-52 flex-col gap-1 rounded-panel p-1"
+          className="enter bg-surface border border-line shadow-popover text-fg fixed z-40 flex max-h-96 w-52 flex-col gap-1 overflow-y-auto rounded-panel p-1"
         >
           {!phone && <button
             type="button"
@@ -368,6 +501,48 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
             <span className="flex-1">Simulasi</span>
             {sim && <span className="text-caption">Aktif</span>}
           </button>
+          {viewParam !== 'topologi' && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={onCopyView}
+              className={itemCls(false)}
+            >
+              <Copy aria-hidden="true" className="w-4 h-4 shrink-0" />
+              <span className="flex-1">Salin tautan tampilan</span>
+            </button>
+          )}
+          {vlans.length > 0 && (
+            <div role="group" aria-label="Filter VLAN" className="mt-1 flex flex-col gap-1 border-t border-line pt-1">
+              <span className="flex items-center gap-2 px-3 py-1 text-caption text-fg-muted">
+                <Tag aria-hidden="true" className="size-3 shrink-0" />
+                Filter VLAN
+              </span>
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={vlanFilter === null}
+                onClick={() => pickVlan(null)}
+                className={itemCls(vlanFilter === null && 'accent')}
+              >
+                <span className="flex-1 truncate">Semua VLAN</span>
+                {vlanFilter === null && <Check aria-hidden="true" className="size-4 shrink-0" />}
+              </button>
+              {vlans.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={vlanFilter === v.vid}
+                  onClick={() => pickVlan(v.vid)}
+                  className={itemCls(vlanFilter === v.vid && 'accent')}
+                >
+                  <span className="flex-1 truncate tabular-nums">VLAN {v.vid}, {v.name}</span>
+                  {vlanFilter === v.vid && <Check aria-hidden="true" className="size-4 shrink-0" />}
+                </button>
+              ))}
+            </div>
+          )}
         </div>,
         document.body,
       )}
@@ -500,6 +675,7 @@ function TwinBody() {
   const data = useDataStore((s) => s.data), error = useDataStore((s) => s.error)
   const editing = useEditor((s) => s.editing), setEditing = useEditor((s) => s.setEditing)
   const mobile = useMobile(editing ? EDIT_MQ : VIEW_MQ)
+  const tablet = useMedia(TABLET_MQ)
   const shortScreen = useMedia('(max-height: 500px)')
   const edTab = useMobileEdit((s) => s.tab)
   // Ponsel: memilih alat gambar menutup lembar supaya peta lega; keluar edit = kembali ke tab Alat
@@ -524,6 +700,19 @@ function TwinBody() {
   const selectedId = useMapStore((s) => s.selectedId)
   const help = useEditor((s) => s.help)
   const { setHidden: setSideHidden, setSheet: setSideSheet } = side
+  // Tampilkan kembali detail perangkat bila pengguna memilih perangkat baru saat inspektor sedang disembunyikan
+  const prevSelectedIdRef = useRef<string | null>(selectedId)
+  useEffect(() => {
+    if (selectedId && selectedId !== prevSelectedIdRef.current) setInspHidden(false)
+    prevSelectedIdRef.current = selectedId
+  }, [selectedId])
+  // Tablet 700..1023px: tutup sidebar otomatis saat panel detail perangkat terbuka agar peta tetap lega
+  const tabletDetail = tablet && !editing && inspecting && !!selectedId
+  const prevTabletDetailRef = useRef(false)
+  useEffect(() => {
+    if (tabletDetail && !prevTabletDetailRef.current) setSideHidden(true)
+    prevTabletDetailRef.current = tabletDetail
+  }, [tabletDetail, setSideHidden])
   // Bantuan editor tampil di panel samping: buka panel/sheet bila sedang tersembunyi
   useEffect(() => { if (!help) return; setSideHidden(false); setSideSheet((s) => (s === 'peek' ? 'half' : s)) }, [help, setSideHidden, setSideSheet])
   // Sidebar aplikasi jadi rail ikon selama mengedit di desktop; pilihan tersimpan pengguna tidak disentuh
@@ -564,8 +753,20 @@ function TwinBody() {
     const id = idle(() => { void loadTopology() })
     return () => { (window.cancelIdleCallback ?? window.clearTimeout)(id) }
   }, [ready])
-  // Keluar dari halaman Digital twin: matikan mode edit supaya tidak menyangkut saat kembali (mis. ke Topologi)
-  useEffect(() => () => { if (useEditor.getState().editing) useEditor.getState().setEditing(false) }, [])
+  // Tandai halaman Digital twin terpasang untuk restore lock editor
+  useEffect(() => {
+    useEditor.getState().setTwinMounted(true)
+    return () => {
+      useEditor.getState().setTwinMounted(false)
+    }
+  }, [])
+  // Keluar dari halaman Digital twin: matikan mode edit, reset tampilan ke 'peta', bersihkan editAutoPick & mode follow
+  useEffect(() => () => {
+    if (useEditor.getState().editing) useEditor.getState().setEditing(false)
+    editAutoPick = null
+    follow(null)
+    if (useMapStore.getState().view !== 'peta') useMapStore.getState().setView('peta')
+  }, [])
   // tautan langsung ?view=topologi: anggap baru berubah dari 'peta' supaya store mengikuti URL, bukan URL ditimpa store
   const prevViewParamRef = useRef<'peta' | 'topologi'>(viewParam === 'topologi' ? 'peta' : viewParam)
   const prevEditingRef = useRef(editing)
@@ -599,6 +800,21 @@ function TwinBody() {
   const replay = useReplay((s) => s.on)
   const diffActive = useDiffStore((s) => !!s.active)
   const restoreLocked = useEditor((s) => s.locked) // terkunci = pemulihan tertunda; berubah bersamaan keluar mode edit, jadi tidak menambah render
+  const prevModesRef = useRef({ replay, sim, diffActive })
+  useEffect(() => {
+    const prev = prevModesRef.current
+    prevModesRef.current = { replay, sim, diffActive }
+    if (diffActive && !prev.diffActive) {
+      if (useReplay.getState().on) exitReplay()
+      if (useAnalysis.getState().sim) useAnalysis.getState().setSim(false)
+    } else if (replay && !prev.replay) {
+      if (useDiffStore.getState().active) useDiffStore.getState().exit()
+      if (useAnalysis.getState().sim) useAnalysis.getState().setSim(false)
+    } else if (sim && !prev.sim) {
+      if (useDiffStore.getState().active) useDiffStore.getState().exit()
+      if (useReplay.getState().on) exitReplay()
+    }
+  }, [diffActive, replay, sim])
   useEffect(() => { if (editing || view === 'topologi') exitReplay() }, [editing, view])
   useEffect(() => exitReplay, [])
   useEffect(() => () => useDiffStore.getState().exit(), [])
@@ -633,8 +849,7 @@ function TwinBody() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target
-      if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLElement && t.isContentEditable)) return
+      if (shouldIgnoreTwinKey(e.target, e.key)) return
       const mod = e.ctrlKey || e.metaKey
       if (mod && !e.altKey && e.key === '\\') {
         e.preventDefault()
@@ -649,7 +864,15 @@ function TwinBody() {
         if (e.key === 'Escape') {
           const st = useMapStore.getState()
           if (e.defaultPrevented) return
-          if (st.inspecting || st.selectedId) {
+          if (document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]')) return
+          if (st.view === 'topologi') {
+            if (useAnalysis.getState().sim) {
+              e.preventDefault()
+              exitSim()
+            }
+            return
+          }
+          if (shouldPetaConsumeEscape(st.view, st.inspecting, st.selectedId)) {
             e.preventDefault()
             const id = st.selectedId
             st.select(null)
@@ -681,27 +904,17 @@ function TwinBody() {
   const navSeq = useRoute((s) => s.navSeq)
   const [initialTwin] = useState(() => decodeTwinView(search))
   const [camera] = useState(() => cameraFrom(initialTwin))
-  const lastTargetRef = useRef<string | null>(null)
+  const lastNavSeqRef = useRef<number | null>(null)
   useEffect(() => {
     if (!ready) return
+    if (lastNavSeqRef.current === navSeq) return
+    lastNavSeqRef.current = navSeq
+    const d = useDataStore.getState().data
+    if (!d) return
     const q = new URLSearchParams(search)
     const node = q.get('node')
     const tv = decodeTwinView(search)
-    const targetKey = `${navSeq}|${node ?? ''}|${tv.bid ?? ''}|${tv.level ?? ''}|${tv.showCoverage ?? ''}|${tv.showLinks ?? ''}`
-    if (lastTargetRef.current === targetKey) return
-    lastTargetRef.current = targetKey
-    const ms = useMapStore.getState()
-    if (tv.showCoverage !== undefined && ms.showCoverage !== tv.showCoverage) ms.setCoverage(tv.showCoverage)
-    if (tv.showLinks !== undefined && ms.showLinks !== tv.showLinks) ms.toggleView('showLinks')
-    const p = node ? useDataStore.getState().data?.devices.features.find((f) => f.properties.id === node)?.properties : undefined
-    if (p) ms.select(p.id, p.level, p.building)
-    else {
-      if (tv.bid && tv.bid !== ms.buildingId && useDataStore.getState().data?.buildings.some((x) => x.id === tv.bid)) ms.setBuilding(tv.bid)
-      if (tv.level !== undefined && useMapStore.getState().buildingId) {
-        const bld = useDataStore.getState().data?.buildings.find((x) => x.id === useMapStore.getState().buildingId)
-        if (bld?.floors.some((f) => f.level === tv.level)) useMapStore.getState().setLevel(tv.level)
-      }
-    }
+    applyTwinViewState(tv, node, d)
   }, [ready, search, navSeq])
 
   const enterEdit = () => {
@@ -758,6 +971,7 @@ function TwinBody() {
   }
 
   const enterEditDevice = (deviceId: string) => {
+    editAutoPick = null
     const f = data.devices.features.find((x) => x.properties.id === deviceId)
     if (f) {
       const ms = useMapStore.getState()
@@ -775,7 +989,7 @@ function TwinBody() {
   }
 
   const openDetailFromMap = () => {
-    side.setHidden(false)
+    if (!tablet) side.setHidden(false)
     side.setSheet((s) => (s === 'peek' ? 'half' : s))
     setInspHidden(false)
     openInspector()
@@ -879,8 +1093,13 @@ function TwinBody() {
   const floorRail = !mobile && !topo && !sheetFull && activeFloors && (editing || activeFloors.length > 1)
     ? <FloorSwitcher inline floors={activeFloors} />
     : undefined
-  const showFollow = followId !== null && !!followed
+  const showFollow = !topo && followId !== null && !!followed
   const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
+  const dockLeft = topo
+    ? (!mobile && !side.hidden ? side.width : 0)
+    : edDesk && edFocus && !!buildingId && padLeft === 0
+      ? 24
+      : padLeft
 
   const mainEl = (
     <div key="main" ref={mainRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
@@ -898,7 +1117,7 @@ function TwinBody() {
         </div>
       )}
       {topo && (
-        <div className="absolute top-0 bottom-0 right-0 z-5" style={{ left: padLeft }}>
+        <div className="absolute top-0 bottom-0 right-0" style={{ left: padLeft }}>
           <Suspense fallback={<div className="absolute inset-0 bg-canvas p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
             <Topology data={data} panelWidth={side.width} panelHidden={side.hidden} onClosePanel={() => { side.setHidden(true); refocus(TWIN_FOCUS.panelOpen) }} onOpenPanel={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} />
           </Suspense>
@@ -917,7 +1136,7 @@ function TwinBody() {
             !editing && 'phone:bottom-4 phone:pr-17 phone:pl-14',
             toastFloat && !mobile && !editing && 'pr-106',
           )}
-          style={{ left: edDesk && edFocus && !!buildingId && padLeft === 0 ? 24 : padLeft, right: edDesk ? padRight : 0 }}
+          style={{ left: dockLeft, right: edDesk ? padRight : 0 }}
         >
           {showFollow && (
             <div className="enter text-body pointer-events-auto flex max-w-full flex-wrap items-center gap-3 rounded-card bg-action px-4 py-2 text-on-action shadow-popover">
@@ -953,11 +1172,23 @@ function TwinBody() {
       )}
       {!mobile && !editing && !topo && (
         <>
-          {/* Kiri atas peta: tombol Panel (bila tersembunyi), breadcrumb lokasi, dan ringkasan; mengikuti panel kiri melayang */}
+          {/* Kiri atas peta: tombol Panel (bila tersembunyi), breadcrumb lokasi, ringkasan, dan tombol pulihkan detail bila disembunyikan */}
           <div className="pointer-events-none absolute top-4 z-6 flex min-w-0 items-center gap-2" style={{ left: padLeft + 16, right: inspVisible ? padRight : 68 }}>
             {side.hidden && <span data-twin="panel-open" className={cn('nm-map-tools', 'relative inline-flex pointer-events-auto')}><Button label="Panel" variant="secondary" size="sm" className="h-8 rounded-pill border border-line bg-surface" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} /></span>}
             <LocationPill name={activeBuilding?.name ?? 'Semua gedung'} floor={activeFloor?.name.trim()} />
             <SummaryPill total={inView.total} down={inView.down} warn={inView.warn} />
+            {inspHidden && inspecting && selectedDevice && (
+              <span data-twin="inspector-open" className="pointer-events-auto ml-auto inline-flex shrink-0">
+                <Button
+                  label="Detail perangkat"
+                  variant="secondary"
+                  size="sm"
+                  className="h-8 rounded-pill border border-line bg-surface"
+                  tooltip="Tampilkan detail perangkat (])"
+                  onClick={() => setInspHidden(false)}
+                />
+              </span>
+            )}
           </div>
           {/* Kartu detail perangkat melayang 336 px di kiri rail kanan (sejajar dengan Properti di mode edit) */}
           <div className={cn('pointer-events-none absolute top-4 right-17 bottom-4 z-6 w-84 flex-col', !inspHidden && 'flex', inspHidden && 'hidden')}>
