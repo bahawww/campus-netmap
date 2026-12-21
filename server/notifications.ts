@@ -87,7 +87,13 @@ export function notifications(): ServerPlugin {
         const path = (req.url ?? '/').split('?')[0]
         const user = reqUser(req)
         if (!can(user, 'viewer')) return json(res, 403, { error: 'Masuk dulu' })
-        if (req.method === 'GET' && path === '/') return json(res, 200, { items: listNotifications(user!, readTopo()), channels: channels() })
+        if (req.method === 'GET' && path === '/') {
+          return json(res, 200, {
+            items: listNotifications(user!, readTopo()),
+            channels: channels(),
+            quietNow: isQuiet(process.env.NETMAP_QUIET_HOURS, new Date(), process.env.NETMAP_TZ || 'Asia/Jakarta'),
+          })
+        }
         if (req.method !== 'POST') return json(res, 404, { error: 'url' })
         const s = /^\/(\d{1,15})\/snooze$/.exec(path)
         if (s) { snooze(user!.id, Number(s[1]), Date.now() + 3_600_000); return json(res, 200, { ok: true }) }
