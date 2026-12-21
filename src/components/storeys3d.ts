@@ -8,7 +8,7 @@ export const SLAB_H = 0.3 // m tebal pelat lantai
 // Puncak dinding = pecahan tinggi lantai (offTop 0, fh = WALL_FRAC·H): selalu di bawah alas pelat berikut untuk semua H > 0 dan faktor terurai f > 0
 export const WALL_FRAC = 0.72
 const MIN_WALL_H = 0.15
-const WALL_T = 0.18 // m tebal dinding ruangan
+export const WALL_T = 0.18 // m tebal dinding ruangan
 const GLASS_WALL_T = 0.08 // m tebal dinding ruangan bermaterial kaca
 const JAMB_W = 0.07 // m lebar kusen pintu kiri/kanan
 const JAMB_T = WALL_T + 0.05 // m tebal kusen lebih menonjol dari dinding ruangan
@@ -170,6 +170,7 @@ function stairStepFeatures(bid: string, r: Rooms['features'][number], it: StairI
   const push = (kind: 'step' | 'rail', q: StairPart, odd?: boolean) => {
     const hb = ground ? Math.max(q.hb, 0) : q.hb
     if (q.ht - hb <= 1e-6) return
+    if (!(Math.abs(q.t1 - q.t0) > 1e-6 && Math.abs(q.w1 - q.w0) > 1e-6)) return
     out.push({ type: 'Feature', properties: { id: bid, level: L, kind, z0: zL + hb, off: SLAB_H, offTop: SLAB_H, fh: q.ht - hb, ...(odd === undefined ? {} : { odd }) }, geometry: quad(q) })
   }
   // panel pagar sepanjang [t0, t1] di sisi w (masuk ke arah `into` = +1 / −1)
@@ -207,6 +208,7 @@ function stairStepFeatures(bid: string, r: Rooms['features'][number], it: StairI
   for (const { l } of g.landings) {
     const q: StairPart = { t0: l.t0, t1: l.t1, w0: l.w0, w1: l.w1, hb: l.z - LANDING_T, ht: l.z }
     if (l.kind === 'top') {
+      if (!(Math.abs(q.t1 - q.t0) > 1e-6 && Math.abs(q.w1 - q.w0) > 1e-6)) continue
       // rata lantai atas: setebal & sejajar pelat lantai atas di semua f (alas elevation(above)·f, puncak + SLAB_H)
       out.push({ type: 'Feature', properties: { id: bid, level: L, kind: 'step', z0: zL + l.z, off: 0, offTop: SLAB_H, fh: 0 }, geometry: quad(q) })
       continue
@@ -495,20 +497,58 @@ export function buildStoreys3d(buildings: Building[], rooms: Rooms, doors?: Door
           slabPieces.push({ outer: piece.outer, courtyards, voidHoles })
         }
       }
+      const topVoidSlabs = f.level === topLv ? slabPieces.map((sp) => ({ ...sp })) : []
       // Lubang tangga: jejak tangga yang datang dari lantai bawah (salinan ber-`below`, lantai bawahnya digambar) dilubangi dari pelat ini,
-      // supaya injakan teratas & pelat bordes rata-lantai tidak menembus pelat. Hanya bila jejak utuh di dalam satu potongan pelat
-      // dan tidak bertumpuk/menempel halaman, void, atau lubang tangga lain (lubang menempel = segitiga rusak di ExtrudeGeometry).
+      // supaya injakan teratas & pelat bordes rata-lantai tidak menembus pelat. Tangga yang menyentuh/memotong dinding luar dipahat dengan
+      // subtractPolys sama seperti void tepi; tangga dalam tetap menjadi stairHoles bila tidak bertumpuk lubang lain.
+      const fStairHoles: Pt[][] = []
       for (const s of bStairs) {
         if (s.properties.level !== f.level) continue
         const si = sInfo.get(s.properties.id), below = si?.below
         if (below === undefined || below < 0 || si?.absorbed) continue
         const hr = stairFootprint(s, si).ring
-        if (hr.length < 3) continue
-        const sp = slabPieces.find((x) => !ringNearRingM(hr, x.outer, 0.02))
-        if (!sp) continue
-        const others = [...sp.courtyards, ...sp.voidHoles, ...(sp.stairHoles ?? [])]
-        if (others.some((o) => polysOverlap(hr, o) || hr.some((p) => distToRingM(p, o) < 0.02) || o.some((p) => distToRingM(p, hr) < 0.02))) continue
-        ;(sp.stairHoles ??= []).push(hr)
+        if (hr.length >= 3) fStairHoles.push(hr)
+      }
+      if (fStairHoles.length) {
+        const nextSlabs: SlabPiece[] = []
+        for (const sp of slabPieces) {
+          const boundaryStairs: Pt[][] = []
+          const interiorStairs: Pt[][] = []
+          for (const hr of fStairHoles) {
+            const touchesOuter = ringNearRingM(hr, sp.outer, 0.15)
+            const inOuterCount = hr.filter((pt) => pointInRing(pt, sp.outer)).length
+            const crossesOuter = inOuterCount > 0 && inOuterCount < hr.length
+            const overlapsOuter = touchesOuter || crossesOuter
+            if (overlapsOuter) {
+              if (sp.courtyards.some((c) => c.every((pt) => pointInRing(pt, hr)))) continue
+              boundaryStairs.push(hr)
+            } else if (inOuterCount === hr.length) {
+              interiorStairs.push(hr)
+            }
+          }
+          let pieceList: SlabPiece[] = [sp]
+          if (boundaryStairs.length) {
+            const carved = subtractPolys(sp.outer, boundaryStairs, 0.15)
+            if (carved.length) {
+              pieceList = carved.map((piece) => ({
+                outer: piece.outer,
+                courtyards: sp.courtyards.filter((h) => h.every((pt) => pointInRing(pt, piece.outer))),
+                voidHoles: sp.voidHoles.filter((v) => v.every((pt) => pointInRing(pt, piece.outer))),
+                stairHoles: [...piece.holes, ...(sp.stairHoles ?? []).filter((s) => s.every((pt) => pointInRing(pt, piece.outer)))],
+              }))
+            }
+          }
+          for (const piece of pieceList) {
+            for (const hr of interiorStairs) {
+              if (!hr.every((pt) => pointInRing(pt, piece.outer))) continue
+              const others = [...piece.courtyards, ...piece.voidHoles, ...(piece.stairHoles ?? [])]
+              if (others.some((o) => polysOverlap(hr, o) || hr.some((p) => distToRingM(p, o) < 0.02) || o.some((p) => distToRingM(p, hr) < 0.02))) continue
+              ;(piece.stairHoles ??= []).push(hr)
+            }
+            nextSlabs.push(piece)
+          }
+        }
+        slabPieces.splice(0, slabPieces.length, ...nextSlabs)
       }
       for (const sp of slabPieces) {
         out.push({
@@ -516,8 +556,8 @@ export function buildStoreys3d(buildings: Building[], rooms: Rooms, doors?: Door
           properties: { id: b.id, level: f.level, kind: 'slab', z0, off: 0, offTop: SLAB_H, fh: 0, edgeRings: 1 + sp.courtyards.length },
           geometry: { type: 'Polygon', coordinates: [close(sp.outer), ...sp.courtyards.map(close), ...sp.voidHoles.map(close), ...(sp.stairHoles ?? []).map(close)] },
         })
-        if (f.level === topLv) topSlabs.push(sp)
       }
+      if (f.level === topLv) topSlabs.push(...topVoidSlabs)
       if (useCols) out.push(...columnFeatures(b.id, f.level, z0, H, colMode === 'corners' ? 'corners' : 'auto', baseColPts, f.outline as Pt[] | undefined, slabPieces, prevSlabs, doorSegs, fStairRings))
       if (useFacade) {
         const solidWallSegs = bRooms
