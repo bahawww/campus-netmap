@@ -1,5 +1,5 @@
 import type { Data, DataState } from './dataStore'
-import { roomAt, poly } from './dataUtil'
+import { roomAt, poly, syncDeviceRooms } from './dataUtil'
 import { center, fitsBuilding, floorShape, inBuilding, open, translate, type Pt } from './geo'
 import type { DeviceProps, Link, LinkKind } from './types'
 import { uid } from './uid'
@@ -39,6 +39,16 @@ export function moveToLevelData(d: Data, items: MoveItem[], level: number): Move
   }
   if (!roomTo.size && !devTo.size) return { data: d, moved, skipped }
   const nextRooms = d.rooms.features.map((f) => { const t = roomTo.get(f.properties.id); return t ? { ...f, geometry: poly(t.ring), properties: { ...f.properties, level } } : f })
+  const movedDevs = devTo.size ? { ...d.devices, features: d.devices.features.map((f) => {
+    const p = devTo.get(f.properties.id)
+    return p ? { ...f, geometry: { type: 'Point' as const, coordinates: p }, properties: { ...f.properties, level, room: roomAt(nextRooms, f.properties.building, level, p) } } : f
+  }) } : d.devices
+  // bila ruangan berpindah, hitung ulang nama ruangan untuk perangkat diam di lantai asal maupun tujuan
+  const roomScope = roomTo.size ? new Set<string>([
+    `${bid}:${level}`,
+    ...d.rooms.features.filter((f) => roomTo.has(f.properties.id)).map((f) => `${bid}:${f.properties.level}`),
+  ]) : null
+  const nextDevices = roomScope ? syncDeviceRooms(movedDevs, nextRooms, roomScope) : movedDevs
   const data: Data = {
     ...d,
     rooms: roomTo.size ? { ...d.rooms, features: nextRooms } : d.rooms,
@@ -46,11 +56,7 @@ export function moveToLevelData(d: Data, items: MoveItem[], level: number): Move
       const t = roomTo.get(f.properties.room)
       return t ? { ...f, geometry: { ...f.geometry, coordinates: translate(f.geometry.coordinates as Pt[], t.dx, t.dy) }, properties: { ...f.properties, level } } : f
     }) } : d.doors,
-    // nama ruang dihitung dari ruangan sesudah pindah (ruangan yang ikut pindah tetap memuat perangkatnya)
-    devices: devTo.size ? { ...d.devices, features: d.devices.features.map((f) => {
-      const p = devTo.get(f.properties.id)
-      return p ? { ...f, geometry: { type: 'Point' as const, coordinates: p }, properties: { ...f.properties, level, room: roomAt(nextRooms, f.properties.building, level, p) } } : f
-    }) } : d.devices,
+    devices: nextDevices,
   }
   return { data, moved, skipped }
 }

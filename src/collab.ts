@@ -18,6 +18,9 @@ export const maps = {
   doors: ydoc.getMap<unknown>('doors'),
   views: ydoc.getMap<unknown>('views'),
 }
+export const vlansMap = ydoc.getMap<unknown>('vlans')
+export const siteMap = ydoc.getMap<unknown>('site')
+export const RESTORE_SEQ_KEY = '_restoreSeq'
 
 // Log perubahan (siapa mengubah apa, kapan): Y.Array bersama, tidak ikut undo
 // by + k hanya ada di entri penolakan server: username pengirim dan entitas yang direvert
@@ -46,7 +49,7 @@ const canUndoDelete = (item: Y.Item): boolean => {
   return true
 }
 
-export const undoManager = new Y.UndoManager(Object.values(maps), {
+export const undoManager = new Y.UndoManager([...Object.values(maps), vlansMap, siteMap], {
   trackedOrigins: new Set([LOCAL]),
   captureTimeout: 500,
   deleteFilter: canUndoDelete,
@@ -68,12 +71,26 @@ export const provider = new WebsocketProvider(`${location.protocol === 'https:' 
 export const useSync = create<{ status: 'connecting' | 'online' | 'offline'; synced: boolean }>(() => ({ status: 'connecting', synced: false }))
 provider.on('status', (e: { status: string }) => useSync.setState({ status: e.status === 'connected' ? 'online' : e.status === 'connecting' ? 'connecting' : 'offline' }))
 provider.on('sync', (synced: boolean) => { useSync.setState({ synced }); if (synced) resetOffline() })
-// Edit lokal yang terjadi saat tidak online: dihitung untuk ConnectionStatus dan garis putus di peta (origin undoManager = undo lokal)
+// Edit lokal yang terjadi saat belum tersinkron: dihitung untuk ConnectionStatus dan garis putus di peta (origin undoManager = undo lokal)
+const trackedMaps = [...Object.values(maps), vlansMap, siteMap]
 ydoc.on('afterTransaction', (tr: Y.Transaction) => {
-  if ((tr.origin !== LOCAL && tr.origin !== undoManager) || useSync.getState().status === 'online') return
+  const st = useSync.getState()
+  if ((tr.origin !== LOCAL && tr.origin !== undoManager) || (st.synced && st.status === 'online')) return
   const keys: string[] = []
-  for (const [t, subs] of tr.changed) if (Object.values(maps).some((m) => m === (t as unknown))) subs.forEach((k) => { if (k) keys.push(k) })
+  for (const [t, subs] of tr.changed) if (trackedMaps.some((m) => m === (t as unknown))) subs.forEach((k) => { if (k) keys.push(k) })
   noteOfflineEdit(keys)
+})
+// Deteksi RESTORE jarak jauh dari server/doc.ts (_restoreSeq naik di map site) lalu bersihkan riwayat undo semua klien
+let lastRestoreSeq = Number(siteMap.get(RESTORE_SEQ_KEY) ?? 0) || 0
+siteMap.observe(() => {
+  const seq = Number(siteMap.get(RESTORE_SEQ_KEY) ?? 0)
+  if (!Number.isFinite(seq) || seq < 0) return
+  if (seq > lastRestoreSeq) {
+    lastRestoreSeq = seq
+    undoManager.clear()
+  } else if (seq < lastRestoreSeq) {
+    lastRestoreSeq = seq
+  }
 })
 
 // Kehadiran (awareness): siapa yang online, kursor, dan pilihan masing-masing
