@@ -1417,13 +1417,36 @@ export default function MapView({
         {floorRail}
       </div>
     )}
-    {/* Kontrol kamera mode edit ponsel: satu grup padat (rumah + kompas) dan tombol 3D terpisah */}
-    {!hosted && !viewDesk && !edDeskRail && <div role="group" aria-label="Kontrol kamera" style={ctlAt(0)} className={cn('nm-material', FLOAT, 'absolute z-2 flex items-center overflow-hidden p-0', mobileEdit ? 'top-19 right-auto left-3 flex-row' : cn('flex-col right-3 phone:right-4', focusOn ? 'top-9 phone:top-auto' : 'top-3 phone:top-auto', can3d ? 'phone:bottom-17' : 'phone:bottom-4'))}>
+    {/* Kontrol kamera mode edit ponsel: rail vertikal rapi di kanan di bawah pil Snap/Grid, menyisakan kiri atas lega */}
+    {!hosted && !viewDesk && !edDeskRail && mobileEdit && (
+      <div className="pointer-events-none absolute top-17 right-3 z-2 flex flex-col items-end gap-2">
+        <div role="group" aria-label="Kontrol kamera" className={cn('nm-material', FLOAT, 'pointer-events-auto flex flex-col items-center overflow-hidden p-0')}>
+          {/* native: tombol bulat kontrol peta (ukuran dan permukaan sendiri), bukan tombol aksi form */}
+          <button type="button" aria-label="Kembali ke kampus Polines" title="Kembali ke kampus" className="grid place-items-center p-0 border-0 cursor-pointer w-10 h-10 text-fg bg-transparent transition-colors duration-fast ease-out coarse:w-11 coarse:h-11 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-interactive focus-visible:-outline-offset-3" onClick={goHome}>
+            <House aria-hidden="true" size={20} className="shrink-0" />
+          </button>
+          <span aria-hidden="true" className="mx-2 h-px self-stretch bg-line" />
+          <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className="grid place-items-center p-0 border-0 cursor-pointer w-10 h-10 text-fg bg-transparent transition-colors duration-fast ease-out coarse:w-11 coarse:h-11 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-interactive focus-visible:-outline-offset-3" onClick={goNorth}>
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
+              <path d="M12 3 15 12H9Z" fill={pal.sig.down} />
+              <path d="M12 21 9 12h6Z" fill="currentColor" opacity="0.35" />
+            </svg>
+          </button>
+        </div>
+        {can3d && (
+          /* native: sakelar bulat 2D/3D, satu keluarga dengan grup kontrol kamera */
+          <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} className={cn(CTL_BTN, 'pointer-events-auto text-body font-emphasis', is3d ? 'rounded-pill border border-line shadow-popover bg-surface hover:bg-surface-subtle text-interactive' : cn('nm-material nm-float-hover', FLOAT_PILL))} onClick={toggle3d}>
+            {is3d ? '2D' : '3D'}
+          </button>
+        )}
+      </div>
+    )}
+    {!hosted && !viewDesk && !edDeskRail && !mobileEdit && <div role="group" aria-label="Kontrol kamera" style={ctlAt(0)} className={cn('nm-material', FLOAT, 'absolute z-2 flex flex-col items-center overflow-hidden p-0 right-3 phone:right-4', focusOn ? 'top-9 phone:top-auto' : 'top-3 phone:top-auto', can3d ? 'phone:bottom-17' : 'phone:bottom-4')}>
       {/* native: tombol bulat kontrol peta (ukuran dan permukaan sendiri), bukan tombol aksi form */}
       <button type="button" aria-label="Kembali ke kampus Polines" title="Kembali ke kampus" className="grid place-items-center p-0 border-0 cursor-pointer w-10 h-10 text-fg bg-transparent transition-colors duration-fast ease-out coarse:w-11 coarse:h-11 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-interactive focus-visible:-outline-offset-3" onClick={goHome}>
         <House aria-hidden="true" size={20} className="shrink-0" />
       </button>
-      <span aria-hidden="true" className={cn('self-stretch bg-line', !mobileEdit && 'h-px mx-2', mobileEdit && 'h-auto w-px mx-0 my-2')} />
+      <span aria-hidden="true" className="mx-2 h-px self-stretch bg-line" />
       <button type="button" aria-label="Putar peta ke utara" title="Putar ke utara" className="grid place-items-center p-0 border-0 cursor-pointer w-10 h-10 text-fg bg-transparent transition-colors duration-fast ease-out coarse:w-11 coarse:h-11 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-interactive focus-visible:-outline-offset-3" onClick={goNorth}>
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style={{ transform: `rotate(${-bearing}deg)`, transition: 'transform 0.1s' }}>
           <path d="M12 3 15 12H9Z" fill={pal.sig.down} />
@@ -1431,8 +1454,8 @@ export default function MapView({
         </svg>
       </button>
     </div>}
-    {can3d && !hosted && !viewDesk && !edDeskRail && (
-      <span style={ctlAt(92)} className={cn('absolute z-2', mobileEdit ? 'top-19 right-auto left-27' : cn('right-3 phone:right-4 phone:bottom-4', focusOn ? 'top-32 phone:top-auto' : 'top-26 phone:top-auto'))}>
+    {can3d && !hosted && !viewDesk && !edDeskRail && !mobileEdit && (
+      <span style={ctlAt(92)} className={cn('absolute z-2 right-3 phone:right-4 phone:bottom-4', focusOn ? 'top-32 phone:top-auto' : 'top-26 phone:top-auto')}>
         {/* native: sakelar bulat 2D/3D, satu keluarga dengan grup kontrol kamera */}
         <button type="button" aria-pressed={is3d} aria-label="Tampilan gedung 3D" title={is3d ? 'Tampilan 2D' : 'Tampilan gedung 3D'} className={cn(CTL_BTN, 'text-body font-emphasis', is3d ? 'rounded-pill border border-line shadow-popover bg-surface hover:bg-surface-subtle text-interactive' : cn('nm-material nm-float-hover', FLOAT_PILL))} onClick={toggle3d}>
           {is3d ? '2D' : '3D'}

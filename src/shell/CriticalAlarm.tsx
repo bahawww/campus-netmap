@@ -1,5 +1,5 @@
 // Alarm kritis: toast melayang 5 detik (menjeda timer saat kursor/fokus di dalam kartu) dan muncul lagi untuk alarm kritis baru.
-// Desktop pojok kanan bawah (360); ponsel di atas, tepat di bawah header 52 (atau di slot Shell agar ikut alur).
+// Desktop pojok kanan bawah (360); ponsel melayang di atas tepat di bawah header 52 tanpa menggeser isi halaman.
 // Tidak merebut fokus; alarm teratas baru diumumkan ke pembaca layar.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
@@ -16,8 +16,6 @@ import { NotifMeta } from './NotificationBell'
 import { canAck, focusBell, openMap, toastTime, useNotifPage, useNow } from './notifUtil'
 import { usePhone } from './phone'
 
-// Slot toast ponsel di dalam banner (di bawah header 52); diisi Shell
-export const useCriticalSlot = create<{ el: HTMLElement | null }>(() => ({ el: null }))
 // Toast desktop melayang di pojok kanan bawah: halaman peta penuh menggeser dok bawahnya ke kiri selama toast tampil
 export const useCriticalFloat = create<{ on: boolean; h: number }>(() => ({ on: false, h: 0 }))
 
@@ -34,8 +32,6 @@ export function CriticalAlarm() {
   const editing = useEditRail((st) => st.on)
   const notifPage = useNotifPage((st) => st.open)
   const phone = usePhone()
-  const slot = useCriticalSlot((st) => st.el)
-  const inFlow = phone && !!slot
   const now = useNow()
   const [said, setSaid] = useState('')
   // Toast yang ditutup (X atau habis 5 detik) tetap tertutup untuk alarm itu; alarm kritis teratas yang baru memunculkannya lagi
@@ -102,7 +98,7 @@ export function CriticalAlarm() {
       {status}
       {createPortal(
         <section
-          ref={inFlow ? undefined : setFloatEl}
+          ref={phone ? undefined : setFloatEl}
           data-critical
           aria-label={`Alarm kritis: ${notifTitle(top)}`}
           onMouseEnter={() => setPaused(true)}
@@ -115,10 +111,10 @@ export function CriticalAlarm() {
             }
           }}
           className={cn(
-            'overflow-hidden rounded-card border border-line bg-surface text-fg shadow-popover enter',
-            inFlow ? 'relative mx-3 my-2' : phone ? 'fixed z-toast inset-x-3 top-14' : 'fixed z-toast right-6 bottom-6 w-90',
+            'fixed z-toast overflow-hidden rounded-card border border-line bg-surface text-fg shadow-popover enter',
+            phone ? 'inset-x-3 top-14' : 'right-6 bottom-6 w-90',
           )}
-          style={phone && !inFlow ? { marginTop: 'env(safe-area-inset-top)' } : undefined}
+          style={phone ? { marginTop: 'env(safe-area-inset-top)' } : undefined}
         >
           <div className="flex flex-col gap-3 p-4">
             <div className="flex items-start gap-3">
@@ -151,7 +147,7 @@ export function CriticalAlarm() {
             </div>
           </div>
         </section>,
-        inFlow ? slot! : document.body,
+        document.body,
       )}
     </>
   )

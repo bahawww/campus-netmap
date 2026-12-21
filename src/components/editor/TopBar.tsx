@@ -222,7 +222,7 @@ function useExit(ctx: EditorCtx) {
 // Tag "Draf": sesi ini punya perubahan yang belum ditutup dengan Selesai edit
 const Draft = () => <span className="inline-flex h-6 shrink-0 items-center rounded-inset bg-status-warn-surface px-2 text-caption font-emphasis text-status-warn">Draf</span>
 const BAR_DESK = 'pointer-events-auto relative flex h-14 min-w-0 flex-1 items-center gap-2 pl-5' // 56 px, gap 8, kiri 20; isi selebar slot sehingga Batal/Selesai rata kanan
-const BAR_PHONE = 'pointer-events-auto relative flex h-full min-h-13 min-w-0 flex-1 items-center gap-1 pr-3 pl-1' // setinggi header (mockup 60), target 40 px
+const BAR_PHONE = 'pointer-events-auto relative flex h-full min-h-13 min-w-0 flex-1 items-center gap-1 pr-3 pl-2' // setinggi header (mockup 60), target 44 px di sentuh
 const VSep = () => <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-line" />
 
 // Bilah atas editor desktop (56 px): judul, gedung·lantai, Draf, status simpan | urungkan/ulangi, Riwayat, kolaborator
@@ -256,7 +256,7 @@ export function EditorBar({ ctx, title, onFloor }: { ctx: EditorCtx; title?: boo
   )
 }
 
-// Bilah atas editor ponsel (60 px): kembali (Batal), gedung·lantai dengan Draf · status simpan, urungkan/ulangi, Selesai tinta. Target ≥ 40 px.
+// Bilah atas editor ponsel (60 px): kembali (Batal), gedung·lantai dengan Draf · status simpan, urungkan/ulangi, Selesai tinta. Target ≥ 44 px di sentuh.
 export function PhoneBar({ ctx }: { ctx: EditorCtx }) {
   const canUndo = useUndo((s) => s.canUndo)
   const canRedo = useUndo((s) => s.canRedo)
@@ -264,17 +264,17 @@ export function PhoneBar({ ctx }: { ctx: EditorCtx }) {
   const { cancel, dialog } = useExit(ctx)
   return (
     <div className={BAR_PHONE}>
-      <IconButton label="Batal" variant="ghost" size="md" icon={<ArrowLeft aria-hidden="true" size={20} className="shrink-0" />} onClick={cancel} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <IconButton label="Batal" variant="ghost" size="sm" icon={<ArrowLeft aria-hidden="true" size={20} className="shrink-0" />} onClick={cancel} />
+      <div className="flex min-w-0 flex-1 flex-col justify-center pb-1">
         <BuildingFloor compact />
-        <span className="-mt-1 flex min-w-0 items-center gap-1 text-caption text-fg-muted">
+        <span className="-mt-2 flex min-w-0 items-center gap-1 text-caption leading-none text-fg-muted">
           {past && <><span className="shrink-0 font-emphasis text-status-warn">Draf</span><span aria-hidden="true" className="pe-1 text-fg-muted">,</span></>}
           <SyncLine ctx={ctx} compact lower={past} />
         </span>
       </div>
-      <IconButton label="Urungkan" variant="ghost" size="md" isDisabled={!canUndo} icon={<Undo2 aria-hidden="true" size={20} className="shrink-0" />} onClick={() => undo()} />
-      <IconButton label="Ulangi" variant="ghost" size="md" isDisabled={!canRedo} icon={<Redo2 aria-hidden="true" size={20} className="shrink-0" />} onClick={() => redo()} />
-      <span data-editor-done className="contents"><Button variant="primary" size="md" label="Selesai" icon={<Check aria-hidden="true" size={16} className="shrink-0" />} className="ml-1 shrink-0" onClick={() => setEditing(false)} /></span>
+      <IconButton label="Urungkan" variant="ghost" size="sm" isDisabled={!canUndo} icon={<Undo2 aria-hidden="true" size={18} className="shrink-0" />} onClick={() => undo()} />
+      <IconButton label="Ulangi" variant="ghost" size="sm" isDisabled={!canRedo} icon={<Redo2 aria-hidden="true" size={18} className="shrink-0" />} onClick={() => redo()} />
+      <span data-editor-done className="contents"><Button variant="primary" size="sm" label="Selesai" icon={<Check aria-hidden="true" size={16} className="shrink-0" />} className="ml-1 shrink-0" onClick={() => setEditing(false)} /></span>
       {dialog('right-3')}
     </div>
   )

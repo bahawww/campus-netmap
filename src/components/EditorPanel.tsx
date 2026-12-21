@@ -53,9 +53,9 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
     <>
       {phoneHost ? createPortal(bar, phoneHost) : <div className="relative z-7 order-first flex-none border-b border-line bg-surface text-fg">{bar}</div>}
       {topHost && createPortal(
-        <div className="pointer-events-none flex items-start justify-between gap-2">
+        <div className="pointer-events-none flex items-center justify-between gap-2">
           <IssueChip ctx={ctx} mobile />
-          <div className="pointer-events-auto rounded-pill border border-line bg-surface p-1 shadow-popover"><SnapToggles compact /></div>
+          <div className="pointer-events-auto overflow-hidden rounded-pill border border-line bg-surface shadow-popover"><SnapToggles compact /></div>
         </div>,
         topHost,
       )}
