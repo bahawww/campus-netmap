@@ -22,8 +22,12 @@ export interface RulerMeasure {
 // Offset vertikal nyata (m) di atas dasar lantai `level`
 export const rulerOffset = (p: Pick<RulerPt3d, 'off' | 'fh'>) => p.off + (p.fh ?? 0)
 
-// Ketinggian nyata (m) dari lantai dasar (f = 1), memakai floor heights aktual gedung
-export const rulerRealZ = (building: string, p: { level: number; offset: number }) => elevation(building, p.level) + p.offset
+// Ketinggian nyata (m) dari lantai dasar (f = 1). Memakai p.z0 + p.off + p.fh bila tersedia agar anak tangga & bordes atas tepat.
+export const rulerRealZ = (building: string, p: { level: number; offset?: number; z0?: number; off?: number; fh?: number }) => {
+  const base = p.z0 !== undefined ? p.z0 : elevation(building, p.level)
+  const delta = p.off !== undefined ? p.off + (p.fh ?? 0) : (p.offset ?? 0)
+  return base + delta
+}
 
 // Ketinggian tampilan 3D (m) pada faktor terurai k (mengikuti rumus BASE/TOP shader)
 export const rulerRenderZ = (p: RulerPt3d, k = EXPLODE_DEFAULT) => {
@@ -34,8 +38,8 @@ export const rulerRenderZ = (p: RulerPt3d, k = EXPLODE_DEFAULT) => {
 // Jarak titik-ke-titik 3D: Δxy (horizontal mPerDeg), Δz (beda tinggi nyata antar lantai), dan total 3D.
 // Tidak bergantung pada faktor terurai k: lantai yang direnggangkan tetap melaporkan tinggi bangunan sebenarnya.
 export function measureRuler3d(
-  a: { pt: Pt; level: number; offset: number },
-  b: { pt: Pt; level: number; offset: number },
+  a: { pt: Pt; level: number; offset?: number; z0?: number; off?: number; fh?: number },
+  b: { pt: Pt; level: number; offset?: number; z0?: number; off?: number; fh?: number },
   building: string,
 ): RulerMeasure {
   const m = mPerDeg((a.pt[1] + b.pt[1]) / 2)
@@ -47,8 +51,8 @@ export function measureRuler3d(
 // Titik tengah segmen ukur untuk penempatan label CSS2D (ikut faktor terurai f lewat z0 & off)
 export function rulerLabelAnchor(a: RulerPt3d, b: RulerPt3d, building: string): { pt: Pt; z0: number; off: number; text: string } {
   const m = measureRuler3d(
-    { pt: a.pt, level: a.level, offset: rulerOffset(a) },
-    { pt: b.pt, level: b.level, offset: rulerOffset(b) },
+    { pt: a.pt, level: a.level, z0: a.z0, off: a.off, fh: a.fh, offset: rulerOffset(a) },
+    { pt: b.pt, level: b.level, z0: b.z0, off: b.off, fh: b.fh, offset: rulerOffset(b) },
     building,
   )
   return {

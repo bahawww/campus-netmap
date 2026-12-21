@@ -11,10 +11,10 @@ import { EXPLODE_DEFAULT, explodeFactor } from '../links'
 import type { MapPalette } from '../mapPalette'
 import { useMapStore } from '../store'
 import type { DeviceType } from '../types'
-import { DEVICE_SIZE, deviceGeometries } from './deviceModels3d'
+import { DEVICE_SIZE, releaseDeviceGeometries, retainDeviceGeometries, type deviceGeometries } from './deviceModels3d'
 import { SLAB_H, type StoreyFeature } from './storeys3d'
 import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
-import { A_COLUMN, A_DOOR, A_EDGE, A_ROOF, A_SLAB, A_STEP, A_WALL, A_WALL_EDGE, EXPLODE_GLSL, depthFogRange, roomFloorGeometry, softDisc, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, localInto, pickPolys, pickTwin, pickTwinAt, prismGeometry, slabLevelOnRay, pxPerMeter, slabTopSegments, writeLine, zAt, type PickPoly, type ToLocal, type TwinDevice, type TwinHit, type TwinRoomFloor } from './twin3dGeom'
+import { A_COLUMN, A_DOOR, A_EDGE, A_ROOF, A_SLAB, A_STEP, A_WALL, A_WALL_EDGE, EXPLODE_GLSL, ROOM_ALPHA, depthFogRange, roomFloorGeometryWithSpans, softDisc, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, localInto, pickPolys, pickTwin, pickTwinAt, prismGeometry, slabLevelOnRay, pxPerMeter, slabTopSegments, writeLine, zAt, type PickPoly, type RoomFloorSpan, type RoomHealth, type ToLocal, type TwinDevice, type TwinHit, type TwinRoomFloor } from './twin3dGeom'
 export { A_COLUMN, A_DOOR, A_EDGE, A_ROOF, A_SLAB, A_STEP, A_WALL, A_WALL_EDGE }
 import { DEFAULT_SECTION, buildPlanes, clipRayToPlanes, computeSectionBounds, sectionGuideSegments, type PlaneSpec, type SectionBounds, type SectionState } from './twin3dSection'
 import { rulerRenderZ, type RulerPt3d } from './twin3dRuler'
@@ -231,6 +231,7 @@ const reducedMotion = () => typeof window !== 'undefined' && typeof window.match
 
 export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: number, id = TWIN_3D_LAYER_ID): Twin3dLayer {
   const camera = new THREE.Camera()
+  camera.matrixAutoUpdate = false
   const scene = new THREE.Scene()
   const keyLight = new THREE.DirectionalLight(0xffffff, dark ? 0.85 : 1.1)
   keyLight.position.set(-40, 60, 80)
@@ -336,6 +337,8 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
   }
   const bodyMat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1, side: THREE.DoubleSide, vertexColors: true }) // warna per bagian dari deviceModels3d × instanceColor
   const ledMat = new THREE.MeshBasicMaterial({ toneMapped: false }) // warna putih bawaan × instanceColor
+  const bodyGhostMat = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1, side: THREE.DoubleSide, vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false })
+  const ledGhostMat = new THREE.MeshBasicMaterial({ toneMapped: false, transparent: true, opacity: 0.35, depthWrite: false })
   const guideBuf = new Float32Array(24 * 3)
   const guideGeo = new THREE.BufferGeometry()
   const guideAttr = new THREE.BufferAttribute(guideBuf, 3)
@@ -368,6 +371,14 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
   const softTex = softDisc()
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, alphaMap: softTex, opacity: dark ? 0.5 : 0.32 })
   const haloMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, alphaMap: softTex, toneMapped: false, opacity: dark ? 0.6 : 0.4, blending: dark ? THREE.AdditiveBlending : THREE.NormalBlending })
+  haloMat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aAlpha;\nvarying float vAlpha;\n')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpha = aAlpha;')
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vAlpha;\n')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vAlpha;')
+  }
   const rippleMat = new THREE.ShaderMaterial({
     vertexShader: RIPPLE_VERT,
     fragmentShader: RIPPLE_FRAG,
@@ -385,6 +396,12 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
   const rulerDotGeo = new THREE.SphereGeometry(0.14, 12, 8)
   const rulerDotMat = new THREE.MeshBasicMaterial({ color: pal.sig.select, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false })
   const rulerLineMat = new LineMaterial({ color: pal.sig.select, linewidth: 2.5, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false })
+  rulerLineMat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace(
+      'vec4 clipEnd = projectionMatrix * end;',
+      'vec4 clipEnd = projectionMatrix * end;\nif (clipStart.w <= 0.0 && clipEnd.w <= 0.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }\nfloat nearW = 1e-4 * max(clipStart.w, clipEnd.w);\nif (clipStart.w < nearW) clipStart = mix(clipStart, clipEnd, (nearW - clipStart.w) / (clipEnd.w - clipStart.w));\nelse if (clipEnd.w < nearW) clipEnd = mix(clipEnd, clipStart, (nearW - clipEnd.w) / (clipStart.w - clipEnd.w));',
+    )
+  }
   const rulerDots = [new THREE.Mesh(rulerDotGeo, rulerDotMat), new THREE.Mesh(rulerDotGeo, rulerDotMat)]
   const rulerLineGeo = new LineSegmentsGeometry().setPositions([0, 0, 0, 0, 0, 0])
   const rulerLine = new LineSegments2(rulerLineGeo, rulerLineMat)
@@ -402,20 +419,32 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
   let bldBounds: SectionBounds | null = null
   let planeSpecs: PlaneSpec[] = []
   let threePlanes: THREE.Plane[] = []
-  let polys: PickPoly[] = [], devs: TwinDevice[] = [], floors = new Map<number, FloorState>(), rulerPts: RulerPt3d[] | null = null
+  let polys: PickPoly[] = [], devs: TwinDevice[] = [], floors = new Map<number, FloorState>(), prevFloors = new Map<number, FloorState>(), prevCurLv = -1, rulerPts: RulerPt3d[] | null = null
   let shadowMesh: THREE.InstancedMesh | null = null, haloMesh: THREE.InstancedMesh | null = null, rippleMesh: THREE.InstancedMesh | null = null
+  let haloGeo: THREE.BufferGeometry | null = null
   let impactMap: ReadonlyMap<string, number> | null = null
   let impactKey = ''
   let shadowDirty = true
   let pendingBld: { storeys: StoreyFeature[]; anchor: Pt | null } = { storeys: [], anchor: null }
   let pendingRooms: TwinRoomFloor[] = []
+  let roomShape = '', roomSpans: RoomFloorSpan[] = [], roomMesh: THREE.Mesh | null = null
+  const roomColMap: Record<RoomHealth, THREE.Color> = {
+    up: new THREE.Color(roomColors.up),
+    warn: new THREE.Color(roomColors.warn),
+    down: new THREE.Color(roomColors.down),
+    unknown: new THREE.Color(roomColors.unknown),
+  }
   let devKey = '' // zoom + f terakhir saat matriks perangkat dihitung
   let devShape = '' // id|tipe|lantai|titik: sama = cukup ganti warna (polling status), beda = bangun ulang instance
+  let prevDevTierKey = ''
   let boxes: { key: string; list: { id: string; level: number; z0: number; box: ReturnType<typeof deviceBox> }[] } = { key: '', list: [] }
   let hoverId: string | null = null
   let dragPreview: DragPreview3d | null = null
   const _col = new THREE.Color(), _m = new THREE.Matrix4(), _sc = new THREE.Matrix4()
-  const _vA = new THREE.Vector3(), _vDir = new THREE.Vector3(), _camA = new THREE.Vector3(), _camB = new THREE.Vector3(), _ray = new THREE.Ray()
+  const _vA = new THREE.Vector3(), _vDir = new THREE.Vector3(), _camA = new THREE.Vector3(), _camB = new THREE.Vector3(), _camPos = new THREE.Vector4(), _ray = new THREE.Ray()
+  const deviceShapeOf = (list: TwinDevice[]) => list.map((d) => `${d.id}|${d.type}|${d.level}|${d.pt[0]},${d.pt[1]}|${d.z0}|${d.ceil}`).join(';')
+  const devTierKeyOf = (list: TwinDevice[]) => list.map((d) => { const t = floors.get(d.level)?.tier ?? 0; return t === 3 ? 'h' : t === 2 ? 'g' : 's' }).join('')
+  const roomShapeOf = (list: TwinRoomFloor[]) => list.map((r) => `${r.level}|${r.z0}|${r.ring.map(([x, y]) => `${x},${y}`).join(':')}`).join(';')
 
   const disposeGroup = (g: THREE.Group) => {
     const seen = new Set<THREE.BufferGeometry>()
@@ -441,7 +470,7 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       }
     }
     const cp = threePlanes.length ? threePlanes : null
-    for (const x of [...Object.values(mats).map((v) => v.m), depthMat, groundShadowMat, roomMat, fat, bodyMat, ledMat, shadowMat, haloMat, rulerDotMat, rulerLineMat, outSet.mat, hoverSet.mat]) x.clippingPlanes = cp
+    for (const x of [...Object.values(mats).map((v) => v.m), depthMat, groundShadowMat, roomMat, fat, bodyMat, ledMat, bodyGhostMat, ledGhostMat, shadowMat, haloMat, rulerDotMat, rulerLineMat, outSet.mat, hoverSet.mat]) x.clippingPlanes = cp
     const rn = Math.min(planeSpecs.length, 6)
     rippleMat.uniforms.uPlaneCount.value = rn
     const rArr = rippleMat.uniforms.uPlanes.value as THREE.Vector4[]
@@ -516,16 +545,52 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
     map?.triggerRepaint()
   }
 
-  const buildRoomFloors = () => {
+  const recolorRoomFloors = () => {
+    if (!roomMesh || roomSpans.length !== pendingRooms.length) return false
+    const colAttr = roomMesh.geometry.getAttribute('color') as THREE.BufferAttribute | undefined
+    const alphaAttr = roomMesh.geometry.getAttribute('aAlpha') as THREE.BufferAttribute | undefined
+    if (!colAttr || !alphaAttr) return false
+    const colArr = colAttr.array as Float32Array
+    const alphaArr = alphaAttr.array as Float32Array
+    for (let i = 0; i < pendingRooms.length; i++) {
+      const span = roomSpans[i]
+      if (!span.count) continue
+      const h = pendingRooms[i].health
+      const c = roomColMap[h], a = ROOM_ALPHA[h]
+      for (let v = span.start; v < span.start + span.count; v++) {
+        colArr[v * 3] = c.r; colArr[v * 3 + 1] = c.g; colArr[v * 3 + 2] = c.b
+        alphaArr[v] = a
+      }
+    }
+    colAttr.needsUpdate = true
+    alphaAttr.needsUpdate = true
+    return true
+  }
+
+  const buildRoomFloors = (allowRecolor = false) => {
+    const nextShape = toLocal && pendingRooms.length ? roomShapeOf(pendingRooms) : ''
+    if (allowRecolor && nextShape && nextShape === roomShape && recolorRoomFloors()) return
     disposeGroup(roomGroup)
+    roomMesh = null
+    roomShape = ''
+    roomSpans = []
     if (!toLocal || !pendingRooms.length) return
-    const g = roomFloorGeometry(pendingRooms, toLocal, roomColors)
-    if (g) add(roomGroup, new THREE.Mesh(g, roomMat), 1.2)
+    const res = roomFloorGeometryWithSpans(pendingRooms, toLocal, roomColors)
+    if (res) {
+      roomMesh = new THREE.Mesh(res.geometry, roomMat)
+      roomSpans = res.spans
+      roomShape = nextShape
+      add(roomGroup, roomMesh, 1.2)
+    }
   }
 
   const buildBuilding = () => {
+    hasMatrix = false
     disposeGroup(bld)
     disposeGroup(roomGroup)
+    roomMesh = null
+    roomShape = ''
+    roomSpans = []
     polys = []
     const { storeys, anchor } = pendingBld
     if (!anchor || !storeys.length) { toLocal = null; toLngLat = null; toInto = null; applySection(); updateRuler(); updateOutline(); return }
@@ -592,36 +657,55 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
   }
 
   const buildDevices = () => {
-    for (const o of devGroup.children) (o as THREE.InstancedMesh).dispose() // buang buffer instance saja; geometri model `geos` dibagi, dibuang di onRemove
+    for (const o of devGroup.children) (o as THREE.InstancedMesh).dispose() // buang buffer instance saja; geometri model `geos` dibagi, dilepas di onRemove
     devGroup.clear()
     shadowMesh?.dispose()
     shadowGroup.clear()
     shadowMesh = null
     haloMesh?.dispose()
+    haloGeo?.dispose()
+    haloGeo = null
     haloGroup.clear()
     haloMesh = null
     if (rippleMesh) { rippleMesh.geometry.dispose(); rippleMesh.dispose(); rippleGroup.clear(); rippleMesh = null }
+    prevDevTierKey = devTierKeyOf(devs)
     if (!geos) return
-    const byType = new Map<DeviceType, TwinDevice[]>()
-    for (const d of devs) byType.set(d.type, [...(byType.get(d.type) ?? []), d])
+    const byBucket = new Map<string, { type: DeviceType; ghost: boolean; list: TwinDevice[] }>()
+    const visible: TwinDevice[] = []
+    for (const d of devs) {
+      const tr = floors.get(d.level)?.tier ?? 0
+      if (tr === 3) continue
+      visible.push(d)
+      const ghost = tr === 2
+      const bk = `${d.type}:${ghost ? 'g' : 's'}`
+      const cur = byBucket.get(bk)
+      if (cur) cur.list.push(d)
+      else byBucket.set(bk, { type: d.type, ghost, list: [d] })
+    }
     const c = new THREE.Color()
-    for (const [type, list] of byType) {
-      const body = new THREE.InstancedMesh(geos[type].body, bodyMat, list.length), led = new THREE.InstancedMesh(geos[type].led, ledMat, list.length)
+    for (const { type, ghost, list } of byBucket.values()) {
+      const body = new THREE.InstancedMesh(geos[type].body, ghost ? bodyGhostMat : bodyMat, list.length)
+      const led = new THREE.InstancedMesh(geos[type].led, ghost ? ledGhostMat : ledMat, list.length)
       list.forEach((d, i) => { body.setColorAt(i, c.set(d.body)); led.setColorAt(i, c.set(d.led)) })
       body.userData.list = list
-      add(devGroup, body, 0)
-      add(devGroup, led, 0)
+      const ord = ghost ? 3.45 : 0
+      add(devGroup, body, ord)
+      add(devGroup, led, ord)
     }
-    const groundDevs = devs.filter((d) => DEVICE_SIZE[d.type].mount !== 'ceiling')
+    const groundDevs = visible.filter((d) => DEVICE_SIZE[d.type].mount !== 'ceiling' && (floors.get(d.level)?.tier ?? 0) < 2)
     if (groundDevs.length) {
       shadowMesh = new THREE.InstancedMesh(shadowGeo, shadowMat, groundDevs.length)
       shadowMesh.userData.list = groundDevs
       add(shadowGroup, shadowMesh, 1.5)
     }
-    if (devs.length) {
-      haloMesh = new THREE.InstancedMesh(shadowGeo, haloMat, devs.length)
-      haloMesh.userData.list = devs
-      devs.forEach((d, i) => haloMesh!.setColorAt(i, c.set(d.led)))
+    if (visible.length) {
+      haloGeo = shadowGeo.clone()
+      const alphas = new Float32Array(visible.length)
+      visible.forEach((d, i) => { alphas[i] = (floors.get(d.level)?.tier ?? 0) === 2 ? 0.3 : 1 })
+      haloGeo.setAttribute('aAlpha', new THREE.InstancedBufferAttribute(alphas, 1))
+      haloMesh = new THREE.InstancedMesh(haloGeo, haloMat, visible.length)
+      haloMesh.userData.list = visible
+      visible.forEach((d, i) => haloMesh!.setColorAt(i, c.set(d.led)))
       add(haloGroup, haloMesh, 1.5)
     }
     buildRipple()
@@ -650,6 +734,22 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       list.forEach((d, i) => haloMesh!.setColorAt(i, _col.set(d.led)))
       if (haloMesh.instanceColor) haloMesh.instanceColor.needsUpdate = true
     }
+  }
+  const updateHoverBox = () => {
+    if (!map || !toLocal || !hoverId) { hoverSet.show(0); return }
+    const d = devs.find((x) => x.id === hoverId)
+    if (!d || (dragPreview && dragPreview.ids.includes(d.id)) || (floors.get(d.level)?.tier ?? 0) === 3) { hoverSet.show(0); return }
+    const zoom = map.getZoom(), f = explodeFactor(k), ppm = pxPerMeter(zoom, mercPerM)
+    const { x, y, z, s } = deviceXform(d, toLocal, f, ppm), { w, d: dp, h } = DEVICE_SIZE[d.type]
+    // Kotak garis tepi perangkat yang disorot (12 ruas), sedikit lebih besar dari bodinya
+    const pw = (w * s) / 2 + 0.03, pd = (dp * s) / 2 + 0.03, z1 = z - 0.02, z2 = z + h * s + 0.02
+    const xs = [x - pw, x + pw], ys = [y - pd, y + pd]
+    const hb = hoverSet.buf
+    let o = 0
+    const seg = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => { hb[o++] = ax; hb[o++] = ay; hb[o++] = az; hb[o++] = bx; hb[o++] = by; hb[o++] = bz }
+    for (const zz of [z1, z2]) { seg(xs[0], ys[0], zz, xs[1], ys[0], zz); seg(xs[1], ys[0], zz, xs[1], ys[1], zz); seg(xs[1], ys[1], zz, xs[0], ys[1], zz); seg(xs[0], ys[1], zz, xs[0], ys[0], zz) }
+    for (const xx of xs) for (const yy of ys) seg(xx, yy, z1, xx, yy, z2)
+    hoverSet.show(12)
   }
   const ROT = new THREE.Matrix4().makeRotationX(Math.PI / 2) // model +Y ke atas → lokal +Z
   const placeDevices = () => {
@@ -688,8 +788,6 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       })
       shadowMesh.instanceMatrix.needsUpdate = true
     }
-    let hovered = false
-    const hb = hoverSet.buf
     if (haloMesh) {
       const list = haloMesh.userData.list as TwinDevice[]
       list.forEach((d, i) => {
@@ -704,15 +802,6 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
         const r = Math.max(w, dp) * s * (mount === 'ceiling' ? 0.85 : 1)
         _m.makeTranslation(x, y, mount === 'ceiling' ? z + h * s + 0.004 : z0 * f + SLAB_H + 0.008).multiply(_sc.makeScale(r, r, 1))
         haloMesh!.setMatrixAt(i, _m)
-        if (d.id !== hoverId || idx >= 0) return
-        // Kotak garis tepi perangkat yang disorot (12 ruas), sedikit lebih besar dari bodinya
-        const pw = (w * s) / 2 + 0.03, pd = (dp * s) / 2 + 0.03, z1 = z - 0.02, z2 = z + h * s + 0.02
-        const xs = [x - pw, x + pw], ys = [y - pd, y + pd]
-        let o = 0
-        const seg = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => { hb[o++] = ax; hb[o++] = ay; hb[o++] = az; hb[o++] = bx; hb[o++] = by; hb[o++] = bz }
-        for (const zz of [z1, z2]) { seg(xs[0], ys[0], zz, xs[1], ys[0], zz); seg(xs[1], ys[0], zz, xs[1], ys[1], zz); seg(xs[1], ys[1], zz, xs[0], ys[1], zz); seg(xs[0], ys[1], zz, xs[0], ys[0], zz) }
-        for (const xx of xs) for (const yy of ys) seg(xx, yy, z1, xx, yy, z2)
-        hovered = true
       })
       haloMesh.instanceMatrix.needsUpdate = true
     }
@@ -732,7 +821,7 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       })
       rippleMesh.instanceMatrix.needsUpdate = true
     }
-    hoverSet.show(hovered ? 12 : 0)
+    updateHoverBox()
   }
   const writeFloors = () => {
     const lv = shared.uLv.value
@@ -750,9 +839,10 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       map = m
       gl0 = gl
       renderer = acquireRenderer(m.getCanvas(), gl)
-      geos = deviceGeometries()
+      geos = retainDeviceGeometries()
       buildBuilding()
       buildDevices()
+      devShape = deviceShapeOf(devs)
       unsubs = [
         useEditor.subscribe((s, p) => { if (s.selectedIds !== p.selectedIds || s.editing !== p.editing) updateOutline() }),
         useDataStore.subscribe((s, p) => { if (s.data !== p.data) updateOutline() }),
@@ -761,7 +851,8 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
     },
     render(gl, args) {
       if (!renderer || !map || !toLocal || map.getZoom() < minZoom) return
-      if (!envRT) { // cahaya prosedural RoomEnvironment+PMREM, dibuat sekali di dalam render (state GL dibereskan MapLibre sesudahnya)
+      beginFrame(renderer, gl)
+      if (!envRT) { // cahaya prosedural RoomEnvironment+PMREM, dibuat sekali di dalam render setelah resetState
         const pmrem = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment()
         envRT = pmrem.fromScene(room, 0.04)
         room.dispose()
@@ -771,7 +862,6 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
         scene.environmentIntensity = dark ? 0.55 : 0.82
       }
       lastMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(origin)
-      camera.projectionMatrix.copy(lastMatrix)
       inv.copy(lastMatrix).invert()
       _camA.set(0, 0, -1).applyMatrix4(inv)
       _camB.set(0, 0, 1).applyMatrix4(inv)
@@ -780,6 +870,23 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
         facadeMat.uniforms.uViewDir.value.copy(_camA)
         glassWallMat.uniforms.uViewDir.value.copy(_camA)
       }
+      // Turunkan posisi kamera ruang lokal dari invers MVP agar respons spekular/Fresnel/IBL PBR akurat
+      _camPos.set(0, 0, 1, 0).applyMatrix4(inv)
+      const cx = Math.abs(_camPos.w) > 1e-9 ? _camPos.x / _camPos.w : NaN
+      const cy = Math.abs(_camPos.w) > 1e-9 ? _camPos.y / _camPos.w : NaN
+      const cz = Math.abs(_camPos.w) > 1e-9 ? _camPos.z / _camPos.w : NaN
+      if (Number.isFinite(cx) && Number.isFinite(cy) && Number.isFinite(cz) && Math.hypot(cx, cy, cz) < 1e5) {
+        camera.position.set(cx, cy, cz)
+        camera.matrixWorld.makeTranslation(cx, cy, cz)
+        camera.matrixWorldInverse.makeTranslation(-cx, -cy, -cz)
+        camera.projectionMatrix.copy(lastMatrix).multiply(camera.matrixWorld)
+      } else {
+        camera.position.set(0, 0, 0)
+        camera.matrixWorld.identity()
+        camera.matrixWorldInverse.identity()
+        camera.projectionMatrix.copy(lastMatrix)
+      }
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
       depthFogRange(bldBounds, lastMatrix, shared.uFog.value)
       hasMatrix = true
       placeDevices()
@@ -789,7 +896,6 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       fat.linewidth = LINE_PX * (window.devicePixelRatio || 1)
       rulerLineMat.resolution.set(gl.drawingBufferWidth, gl.drawingBufferHeight)
       rulerLineMat.linewidth = 2.5 * (window.devicePixelRatio || 1)
-      beginFrame(renderer, gl)
       if (shadowDirty && bldBounds) {
         updateShadowBounds()
         renderer.shadowMap.needsUpdate = true
@@ -803,21 +909,22 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       unsubs = []
       disposeGroup(bld)
       disposeGroup(roomGroup)
+      roomMesh = null; roomShape = ''; roomSpans = []
       for (const o of devGroup.children) (o as THREE.InstancedMesh).dispose()
       devGroup.clear()
       shadowMesh?.dispose(); shadowGroup.clear(); shadowMesh = null
-      haloMesh?.dispose(); haloGroup.clear(); haloMesh = null
+      haloMesh?.dispose(); haloGeo?.dispose(); haloGeo = null; haloGroup.clear(); haloMesh = null
       if (rippleMesh) { rippleMesh.geometry.dispose(); rippleMesh.dispose(); rippleGroup.clear(); rippleMesh = null }
       rulerLineGeo.dispose(); rulerDotGeo.dispose(); shadowGeo.dispose(); groundShadowGeo.dispose()
       keyLight.dispose(); fillLight.dispose()
-      for (const g of Object.values(geos ?? {})) { g.body.dispose(); g.led.dispose() }
-      for (const x of [...Object.values(mats).map((v) => v.m), depthMat, facadeMat, glassWallMat, groundShadowMat, roomMat, fat, bodyMat, ledMat, guideMat, shadowMat, haloMat, rippleMat, rulerDotMat, rulerLineMat]) x.dispose()
+      if (geos) releaseDeviceGeometries()
+      for (const x of [...Object.values(mats).map((v) => v.m), depthMat, facadeMat, glassWallMat, groundShadowMat, roomMat, fat, bodyMat, ledMat, bodyGhostMat, ledGhostMat, guideMat, shadowMat, haloMat, rippleMat, rulerDotMat, rulerLineMat]) x.dispose()
       softTex.dispose()
       guideGeo.dispose()
       for (const x of [editSet, outSet, hoverSet]) { x.geo.dispose(); x.mat.dispose() }
       envRT?.dispose()
       if (gl0) releaseRenderer(gl0)
-      renderer = null; map = null; envRT = null; scene.environment = null; devShape = ''; geos = null; gl0 = null; hasMatrix = false
+      renderer = null; map = null; envRT = null; scene.environment = null; devShape = ''; prevDevTierKey = ''; prevFloors = new Map(); prevCurLv = -1; geos = null; gl0 = null; hasMatrix = false
     },
     setBuilding(storeys, anchor) {
       pendingBld = { storeys, anchor }
@@ -826,22 +933,43 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
     },
     setRoomFloors(list) {
       pendingRooms = list
-      if (renderer) buildRoomFloors()
+      if (renderer) buildRoomFloors(true)
       map?.triggerRepaint()
     },
     setDevices(list) {
       devs = list
-      const shape = list.map((d) => `${d.id}|${d.type}|${d.level}|${d.pt[0]},${d.pt[1]}|${d.z0}|${d.ceil}`).join(';')
-      if (renderer && shape === devShape) recolor()
+      const shape = deviceShapeOf(list)
+      const tierKey = devTierKeyOf(list)
+      if (renderer && shape === devShape && tierKey === prevDevTierKey) recolor()
       else if (renderer) { buildDevices(); devShape = shape }
       map?.triggerRepaint()
     },
     setFloors(cur, fl) {
-      floors = fl
+      let anyChanged = cur !== prevCurLv || fl.size !== prevFloors.size
+      let visChanged = false
+      const next = new Map<number, FloorState>()
+      for (const [lv, s] of fl) {
+        const copy = { tier: s.tier, health: s.health }
+        next.set(lv, copy)
+        const prev = prevFloors.get(lv)
+        if (!prev || prev.tier !== copy.tier || prev.health !== copy.health) anyChanged = true
+        if (((prev?.tier ?? 0) > 1.5) !== (copy.tier > 1.5)) visChanged = true
+      }
+      for (const [lv, prev] of prevFloors) {
+        if (!next.has(lv)) {
+          anyChanged = true
+          if (prev.tier > 1.5) visChanged = true
+        }
+      }
+      if (!anyChanged) return
+      prevFloors = next
+      prevCurLv = cur
+      floors = next
       shared.uCurLv.value = cur
       writeFloors()
       updateOutline()
-      shadowDirty = true
+      if (renderer && devTierKeyOf(devs) !== prevDevTierKey) buildDevices()
+      if (visChanged) shadowDirty = true
     },
     setExplode(nk) {
       k = nk
@@ -871,7 +999,7 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
     setHoverId(id) {
       if (id === hoverId) return
       hoverId = id
-      devKey = '' // kotak sorot dihitung di placeDevices
+      if (renderer) updateHoverBox()
       map?.triggerRepaint()
     },
     setDragPreview(preview) {
