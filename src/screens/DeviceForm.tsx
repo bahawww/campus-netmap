@@ -411,7 +411,7 @@ export function DeviceForm({ mode, device, phone, onClose, onSaved }: {
     confirmDelete ? (
       <span className="flex flex-wrap items-center gap-2">
         <span className="text-caption text-fg">Hapus {device?.name}?</span>
-        <Button size="md" variant="destructive" label="Hapus" onClick={remove} />
+        <Button size="md" variant="destructive" label="Hapus" holdToConfirm onClick={remove} />
         <Button size="md" variant="ghost" label="Batal" onClick={() => setConfirmDelete(false)} />
       </span>
     ) : (

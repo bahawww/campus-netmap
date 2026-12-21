@@ -4,7 +4,7 @@ import { cn } from './cn'
 import { type ControlSize } from './control'
 import { CLEAR_BTN, FIELD_INPUT, FIELD_SKIN, Field, SEARCH_STATE, fieldSize, fieldState, type FieldStatus } from './formField'
 import { Popup } from './popup'
-import { MENU_CAPTION, MENU_ROW, MENU_SEPARATOR, MOTION, OFFSET, PANEL } from './Popover'
+import { MENU_CAPTION, MENU_ROW, MENU_SEPARATOR, OFFSET, ORIGIN_MOTION, PANEL } from './Popover'
 import { Check, ChevronDown, Search, X } from '../icons'
 
 export type SelectorOption = { value: string; label: string; isDisabled?: boolean }
@@ -60,7 +60,7 @@ function triggerClasses(size: ControlSize, variant: 'input' | 'ghost' | 'filter'
       : cn('border-transparent font-emphasis', disabled ? 'cursor-not-allowed text-fg-disabled' : 'hover:bg-surface-subtle', focus),
   )
 }
-const CHEVRON = 'size-4 shrink-0 text-fg-subtle transition-transform motion-reduce:transition-none'
+const CHEVRON = 'size-4 shrink-0 text-fg-subtle transition-transform duration-base ease-out motion-reduce:transition-none'
 const OPTION = cn(MENU_ROW, 'justify-between')
 
 export function Selector(p: SelectorProps) {
@@ -89,7 +89,7 @@ export function Selector(p: SelectorProps) {
               <RS.Icon><ChevronDown aria-hidden="true" className={cn(CHEVRON, 'group-aria-expanded:rotate-180')} /></RS.Icon>
             </RS.Trigger>
             <RS.Portal>
-              <RS.Content position="popper" align="start" sideOffset={OFFSET} collisionPadding={8} className={cn('z-popover max-h-72 min-w-60 overflow-hidden ui-w-select-trigger', PANEL, MOTION)}>
+              <RS.Content position="popper" align="start" sideOffset={OFFSET} collisionPadding={8} className={cn('z-popover max-h-72 min-w-60 overflow-hidden ui-origin-select ui-w-select-trigger', PANEL, ORIGIN_MOTION)}>
                 <RS.Viewport>
                   {options.map((x, gi) => (isSection(x)
                     ? <RS.Group key={`${gi}:${x.title}`}>{gi > 0 && <RS.Separator className={MENU_SEPARATOR} />}<RS.Label className={MENU_CAPTION}>{x.title}</RS.Label>{x.options.map(item)}</RS.Group>

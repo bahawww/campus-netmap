@@ -59,7 +59,7 @@ export function CommandPalette<I extends SearchableItem>({ isOpen, onOpenChange,
   return (
     <Ctx.Provider value={ctx}>
       <Ids.Provider value={{ list: listId, option: optionId }}>
-        <Dialog label={label} isOpen={isOpen} onOpenChange={onOpenChange} width={width} maxHeight={maxHeight} position="top">
+        <Dialog label={label} isOpen={isOpen} onOpenChange={onOpenChange} width={width} maxHeight={maxHeight} position="top" motionClassName="ui-search-dialog">
           <div data-command-palette="" className="flex min-h-0 flex-1 flex-col">
             <div className="shrink-0 border-b border-line">{input ?? <CommandPaletteInput />}</div>
             <div id={listId} role="listbox" aria-label={strings.paletteList} className="min-h-0 flex-1 flex flex-col gap-1 overflow-y-auto p-2 text-body">

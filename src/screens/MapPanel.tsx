@@ -16,6 +16,7 @@ import { MAP } from '../mapPalette'
 import { STATE_LABEL, countsText, type BState, type BuildingStatus } from '../overview'
 import { useOverview } from '../overviewHooks'
 import { enterDelay } from '../formwork/styles'
+import { useVelocityTilt } from '../formwork/spring'
 import { navigate, onLinkClick } from '../router'
 import { useTheme } from '../theme'
 import { cn } from '../ui/cn'
@@ -77,6 +78,32 @@ function MapSkeleton() {
       <Skeleton width="100%" height="100%" />
       <span className="sr-only">Memuat peta kampus…</span>
     </div>
+  )
+}
+
+function BuildingChip({ b, onHover }: { b: BuildingStatus; onHover: (id: string | null) => void }) {
+  const ref = useRef<HTMLAnchorElement>(null)
+  useVelocityTilt(ref, { enabled: true, maxDeg: 3 })
+  return (
+    <a
+      ref={ref}
+      href={twinPath(b.id)}
+      aria-label={`${b.name}: ${STATE_LABEL[b.state]}, ${countsText(b)}. Buka di digital twin`}
+      onClick={(e) => onLinkClick(e, { transition: true })}
+      onMouseEnter={() => onHover(b.id)}
+      onMouseLeave={() => onHover(null)}
+      onFocus={() => onHover(b.id)}
+      onBlur={() => onHover(null)}
+      className={cn(
+        'flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-inset border px-3 text-caption no-underline coarse:h-11',
+        'transition-colors duration-fast ease-out ui-velocity-tilt ui-press focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive',
+        CHIP[b.state],
+      )}
+    >
+      <StatusDot variant={DOT[b.state]} label={STATE_LABEL[b.state]} />
+      <span className={cn('min-w-0 truncate font-emphasis', CHIP_NAME[b.state])}>{b.name}</span>
+      <span className="ms-auto shrink-0 whitespace-nowrap text-fg-muted tabular-nums slashed-zero">{chipCount(b)}</span>
+    </a>
   )
 }
 
@@ -425,24 +452,7 @@ export default function MapPanel({ className }: { className?: string }) {
                   className={cn('min-w-0', i >= firstEmpty && 'enter')}
                   style={i >= firstEmpty ? enterDelay(Math.min(i - firstEmpty, 8)) : undefined}
                 >
-                  <a
-                    href={twinPath(b.id)}
-                    aria-label={`${b.name}: ${STATE_LABEL[b.state]}, ${countsText(b)}. Buka di digital twin`}
-                    onClick={(e) => onLinkClick(e, { transition: true })}
-                    onMouseEnter={() => setListHot(b.id)}
-                    onMouseLeave={() => setListHot(null)}
-                    onFocus={() => setListHot(b.id)}
-                    onBlur={() => setListHot(null)}
-                    className={cn(
-                      'flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-inset border px-3 text-caption no-underline coarse:h-11',
-                      'transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive',
-                      CHIP[b.state],
-                    )}
-                  >
-                    <StatusDot variant={DOT[b.state]} label={STATE_LABEL[b.state]} />
-                    <span className={cn('min-w-0 truncate font-emphasis', CHIP_NAME[b.state])}>{b.name}</span>
-                    <span className="ms-auto shrink-0 whitespace-nowrap text-fg-muted tabular-nums slashed-zero">{chipCount(b)}</span>
-                  </a>
+                  <BuildingChip b={b} onHover={setListHot} />
                 </li>
               ))}
             </ul>

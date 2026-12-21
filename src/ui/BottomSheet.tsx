@@ -19,8 +19,12 @@ const DISMISS_PX = 96
 export function BottomSheet({ label, isOpen, onOpenChange, height, children, className }: BottomSheetProps) {
   const [dy, setDy] = useState(0)
   const y0 = useRef<number | null>(null)
+  const lastY = useRef(0)
+  const lastT = useRef(0)
+  const vy = useRef(0)
   const [dragging, setDragging] = useState(false)
   const focus = useReturnFocus()
+  const now = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now())
   return (
     <RD.Root open={isOpen} onOpenChange={onOpenChange}>
       <RD.Portal>
@@ -29,7 +33,12 @@ export function BottomSheet({ label, isOpen, onOpenChange, height, children, cla
           {...focus}
           aria-label={label}
           aria-describedby={undefined}
-          style={{ height, maxHeight: 'var(--sheet-max)', transform: dy ? `translateY(${dy}px)` : undefined, transition: dragging ? 'none' : undefined }}
+          style={{
+            height,
+            maxHeight: 'var(--sheet-max)',
+            transform: dy ? `translateY(${dy}px)` : undefined,
+            transition: dragging ? 'none' : 'transform var(--motion-dur-spring) var(--ease-spring)',
+          }}
           className={cn('fixed inset-x-0 bottom-0 z-modal flex flex-col overflow-hidden rounded-t-card border border-b-0 border-line bg-surface text-fg shadow-modal outline-none ui-sheet-motion', className)}
         >
           <RD.Title className="sr-only">{label}</RD.Title>
@@ -37,10 +46,35 @@ export function BottomSheet({ label, isOpen, onOpenChange, height, children, cla
           <div
             aria-hidden="true"
             className="absolute inset-x-0 top-0 flex h-6 touch-none justify-center pt-2"
-            onPointerDown={(e) => { y0.current = e.clientY; setDragging(true); e.currentTarget.setPointerCapture(e.pointerId) }}
-            onPointerMove={(e) => { if (y0.current !== null) setDy(Math.max(0, e.clientY - y0.current)) }}
-            onPointerUp={() => { const d = dy; y0.current = null; setDragging(false); setDy(0); if (d > DISMISS_PX) onOpenChange(false) }}
-            onPointerCancel={() => { y0.current = null; setDragging(false); setDy(0) }}
+            onPointerDown={(e) => {
+              y0.current = e.clientY
+              lastY.current = e.clientY
+              lastT.current = now()
+              vy.current = 0
+              setDragging(true)
+              e.currentTarget.setPointerCapture(e.pointerId)
+            }}
+            onPointerMove={(e) => {
+              if (y0.current === null) return
+              const t = now()
+              const dt = t - lastT.current
+              if (dt >= 8) {
+                vy.current = (e.clientY - lastY.current) / dt
+                lastY.current = e.clientY
+                lastT.current = t
+              }
+              setDy(Math.max(0, e.clientY - y0.current))
+            }}
+            onPointerUp={() => {
+              const d = dy
+              const v = vy.current
+              y0.current = null
+              vy.current = 0
+              setDragging(false)
+              setDy(0)
+              if (d > DISMISS_PX || (d > 24 && v > 0.55)) onOpenChange(false)
+            }}
+            onPointerCancel={() => { y0.current = null; vy.current = 0; setDragging(false); setDy(0) }}
           >
             <div className="h-1 w-9 rounded-full bg-line-strong" />
           </div>

@@ -4,7 +4,7 @@
 // dan indikator lama disembunyikan selama luncuran.
 // Satu pengamat untuk seluruh aplikasi (App.tsx), jadi halaman tidak perlu membungkus TabList.
 import { useEffect } from 'react'
-import { durations, easings, prefersReducedMotion } from '../formwork/motionTokens'
+import { prefersReducedMotion, springDurations, springEasings } from '../formwork/motionTokens'
 
 const TAB = 'tab'
 const LIST = '[role="tablist"]'
@@ -21,22 +21,32 @@ export function startTabGlide(root: Node): () => void {
       if (el.getAttribute?.('role') !== TAB) continue
       const on = el.hasAttribute('data-selected')
       if (on && r.oldValue === null) gained.push(el)
-      else if (!on && r.oldValue !== null) lost.push(el)
+      else if (!on && (r.oldValue !== null || el.getAttribute('aria-selected') === 'false')) lost.push(el)
     }
     for (const toTab of gained) {
-      const list = toTab.closest(LIST)
+      const list = toTab.closest<HTMLElement>(LIST)
       const fromTab = lost.find((l) => l.closest(LIST) === list)
       const to = indicator(toTab)
       const from = fromTab && indicator(fromTab)
       if (!list || !to || !from || typeof to.animate !== 'function') continue
       const a = from.getBoundingClientRect()
+      if (typeof to.getAnimations === 'function') for (const anim of to.getAnimations()) anim.cancel()
+      if (typeof from.getAnimations === 'function') for (const anim of from.getAnimations()) anim.cancel()
       const b = to.getBoundingClientRect()
       if (!a.width || !b.width) continue
-      const timing = { duration: parseInt(durations.glide), easing: easings.out }
-      to.animate(
-        { transform: [`translateX(${a.left - b.left}px) scaleX(${a.width / b.width})`, 'none'], transformOrigin: ['left', 'left'], opacity: [1, 1] },
-        timing,
-      )
+      const timing = { duration: springDurations.glide, easing: springEasings.glide }
+      const isPill = list.dataset.variant !== 'underline'
+      if (isPill) {
+        to.animate(
+          { transform: [`translateX(${a.left - b.left}px)`, 'translateX(0px)'], width: [`${a.width}px`, `${b.width}px`], right: ['auto', 'auto'], opacity: [1, 1] },
+          timing,
+        )
+      } else {
+        to.animate(
+          { transform: [`translateX(${a.left - b.left}px) scaleX(${a.width / b.width})`, 'none'], transformOrigin: ['left', 'left'], opacity: [1, 1] },
+          timing,
+        )
+      }
       from.animate({ opacity: [0, 0] }, timing)
     }
   })

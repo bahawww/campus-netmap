@@ -1,4 +1,6 @@
-import type { ComponentPropsWithRef, ElementType, MouseEvent, ReactElement, ReactNode } from 'react'
+import { useEffect, useRef, type ComponentPropsWithRef, type CSSProperties, type ElementType, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref } from 'react'
+import { prefersReducedMotion } from '../formwork/motionTokens'
+import { mergeRefs, useHoldToConfirm, useMagnetic } from '../formwork/spring'
 import { cn } from './cn'
 import { buttonClasses, SPINNER_CLASS, type ButtonVariant, type ControlSize } from './control'
 import { Tooltip } from './Tooltip'
@@ -24,6 +26,12 @@ type Own = {
   tooltip?: string
   /** CSS width, mis. "100%". */
   width?: string | number
+  /** Tarikan magnet lembut pada pointer halus (bawaan true). */
+  magnetic?: boolean
+  /** Tahan untuk konfirmasi pada klik pointer (true = 650 ms, atau angka ms). */
+  holdToConfirm?: boolean | number
+  /** Kemajuan 0..100 pada bilah halus di bawah tombol. */
+  progress?: number
   /** Kelas tambahan pemanggil. */
   className?: string
   /** Elemen/komponen tautan (mis. RouterLink) saat `href` diberikan. */
@@ -34,8 +42,8 @@ export type ButtonProps = Own & Omit<ComponentPropsWithRef<'button'>, keyof Own 
 
 /** Pemuat 16 px, garis 2. `inline`: menggantikan ikon depan; tanpa itu menimpa tengah tombol. */
 export const Spinner = ({ inline }: { inline?: boolean }) => (
-  <svg aria-hidden="true" viewBox="0 0 16 16" className={inline ? 'size-4 shrink-0 animate-spin motion-reduce:animate-none' : SPINNER_CLASS}>
-    <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray="33 11" />
+  <svg aria-hidden="true" viewBox="0 0 16 16" className={inline ? 'size-4 shrink-0 animate-spin ui-progress-in motion-reduce:animate-none' : cn(SPINNER_CLASS, 'ui-progress-in')}>
+    <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray="33 11" className="ui-spinner-arc" />
   </svg>
 )
 
@@ -53,10 +61,63 @@ function Indicator({ indicator, size }: { indicator: ButtonIndicator; size: Cont
   )
 }
 
-export function Button({ label, variant, size, icon, endContent, isDisabled, isLoading, isIconOnly, indicator, tooltip, width, className, as, href, style, onClick, ...rest }: ButtonProps) {
+export function Button({ label, variant, size, icon, endContent, isDisabled, isLoading, isIconOnly, indicator, tooltip, width, magnetic = true, holdToConfirm = false, progress, className, as, href, style, onClick, ref, onPointerDown, onPointerUp, onPointerLeave, onPointerCancel, ...rest }: ButtonProps) {
   const off = !!isDisabled || !!isLoading
   const hasIcon = !!icon
   const hasEnd = !isIconOnly && !!endContent
+  const elRef = useRef<HTMLElement>(null)
+  const wasLoadingRef = useRef(!!isLoading)
+  const clampedProgress = progress === undefined ? undefined : Math.min(100, Math.max(0, progress))
+  const showProgressBar = !!isLoading || clampedProgress !== undefined
+  const clipOverflow = !!(holdToConfirm || (showProgressBar && !(isIconOnly && indicator)))
+
+  useMagnetic(elRef, {
+    enabled: magnetic !== false && !off,
+    maxX: width === '100%' ? 2 : isIconOnly ? 3.5 : 3,
+    maxY: width === '100%' ? 1.5 : isIconOnly ? 3.5 : 2,
+  })
+
+  const holdDuration = typeof holdToConfirm === 'number' ? holdToConfirm : 800
+  const hold = useHoldToConfirm(elRef, {
+    enabled: !!holdToConfirm,
+    durationMs: holdDuration,
+    disabled: off,
+    onComplete: () => {
+      const el = elRef.current
+      if (!el) return
+      if (onClick) {
+        onClick({
+          currentTarget: el,
+          target: el,
+          preventDefault() {},
+          stopPropagation() {},
+          nativeEvent: new window.MouseEvent('click', { bubbles: true, cancelable: true }),
+        } as unknown as MouseEvent<HTMLButtonElement>)
+      } else if (rest.type === 'submit' && el instanceof HTMLButtonElement && el.form) {
+        el.form.requestSubmit(el)
+      }
+    },
+  })
+
+  useEffect(() => {
+    const prev = wasLoadingRef.current
+    wasLoadingRef.current = !!isLoading
+    if (!prev || isLoading || prefersReducedMotion()) return
+    const el = elRef.current
+    if (!el) return
+    const kids = Array.from(el.children)
+    const anims: Animation[] = []
+    for (const child of kids) {
+      if (!(child instanceof HTMLElement) || typeof child.animate !== 'function') continue
+      if (child.className.includes('absolute')) continue
+      anims.push(child.animate(
+        { opacity: [0, 1], transform: ['translateY(2px) scale(0.96)', 'none'] },
+        { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      ))
+    }
+    return () => { for (const a of anims) a.cancel() }
+  }, [isLoading])
+
   // Memuat: dengan ikon depan, pemuat menggantikan ikon dan label tetap terbaca. Tanpa ikon (atau tombol ikon), isi tetap ada
   // (lebar tidak berubah) tapi tak terlihat, dan pemuat menimpa tengahnya.
   const spinIcon = !!isLoading && hasIcon && !isIconOnly
@@ -71,16 +132,56 @@ export function Button({ label, variant, size, icon, endContent, isDisabled, isL
       {isIconOnly && indicator && <Indicator indicator={indicator} size={size} />}
     </>
   )
+  const mergedStyle: CSSProperties | undefined = width === undefined && clampedProgress === undefined
+    ? style
+    : {
+      ...style,
+      ...(width !== undefined ? { width } : null),
+      ...(clampedProgress !== undefined ? { '--btn-progress': String(clampedProgress / 100) } as CSSProperties : null),
+    }
   const shared = {
-    className: buttonClasses({ size, variant, iconOnly: isIconOnly, leadIcon: hasIcon, trailIcon: hasEnd, linkDisabled: href !== undefined && !!isDisabled, className }),
-    style: width === undefined ? style : { ...style, width },
+    ref: mergeRefs(elRef, ref as Ref<HTMLElement> | undefined),
+    className: buttonClasses({
+      size,
+      variant,
+      iconOnly: isIconOnly,
+      leadIcon: hasIcon,
+      trailIcon: hasEnd,
+      linkDisabled: href !== undefined && !!isDisabled,
+      className: cn(
+        'ui-magnetic',
+        holdToConfirm ? 'ui-hold-confirm' : 'ui-press',
+        showProgressBar && 'ui-btn-progress',
+        clipOverflow && 'overflow-hidden',
+        className,
+      ),
+    }),
+    style: mergedStyle,
     // data-variant/data-size: kontrak dengan aturan .nm-panel-foot di tokens.css (tarik tombol ghost ke tepi isi kaki kartu)
     'data-variant': variant,
     'data-size': size,
+    'data-loading': isLoading ? '' : undefined,
+    'data-progress': clampedProgress !== undefined ? '' : undefined,
     // Label pendek yang terlihat boleh diberi nama aksesibel lebih lengkap lewat aria-label (mis. "Tunda" = "Tunda 1 jam")
     'aria-label': isIconOnly ? label : (rest as { 'aria-label'?: string })['aria-label'],
     'aria-busy': isLoading || undefined,
-    onClick: isLoading ? (e: MouseEvent) => e.preventDefault() : onClick,
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      onPointerDown?.(e as PointerEvent<HTMLButtonElement>)
+      hold.onPointerDown(e)
+    },
+    onPointerUp: (e: PointerEvent<HTMLElement>) => {
+      onPointerUp?.(e as PointerEvent<HTMLButtonElement>)
+      hold.onPointerUp()
+    },
+    onPointerLeave: (e: PointerEvent<HTMLElement>) => {
+      onPointerLeave?.(e as PointerEvent<HTMLButtonElement>)
+      hold.onPointerLeave()
+    },
+    onPointerCancel: (e: PointerEvent<HTMLElement>) => {
+      onPointerCancel?.(e as PointerEvent<HTMLButtonElement>)
+      hold.onPointerCancel()
+    },
+    onClick: isLoading ? (e: MouseEvent) => e.preventDefault() : hold.wrapClick(onClick as ((e: MouseEvent<HTMLElement>) => void) | undefined),
   }
   let el: ReactNode
   if (href !== undefined) {

@@ -3,7 +3,7 @@ import * as DM from '@radix-ui/react-dropdown-menu'
 import { Check, ChevronDown } from '../icons'
 import { buttonClasses, type ButtonVariant, type ControlSize } from './control'
 import { cn } from './cn'
-import { MENU_CAPTION, MENU_ROW, MENU_SEPARATOR, MOTION, OFFSET, PANEL, type Alignment } from './Popover'
+import { MENU_CAPTION, MENU_ROW, MENU_SEPARATOR, OFFSET, ORIGIN_MOTION, PANEL, type Alignment } from './Popover'
 
 // Ikon 16 px menyusut bila dibiarkan: className shrink-0 dipasang di tiap pemakaian (ukuran lewat konstanta)
 const ICON = 16
@@ -51,11 +51,11 @@ export function DropdownMenu({ button, items, hasChevron, alignment = 'start', t
           {typeof (button.children ?? button.label) === 'string'
             ? <span className="min-w-0 truncate py-1 text-left">{button.children ?? button.label}</span>
             : button.children}
-          {hasChevron && <ChevronDown aria-hidden="true" size={ICON} className="shrink-0 text-fg-subtle transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none" />}
+          {hasChevron && <ChevronDown aria-hidden="true" size={ICON} className="shrink-0 text-fg-subtle transition-transform duration-base ease-out group-aria-expanded:rotate-180 motion-reduce:transition-none" />}
         </button>}
       </DM.Trigger>
       <DM.Portal>
-        <DM.Content aria-label={button.label} align={alignment} sideOffset={OFFSET} collisionPadding={16} style={width === undefined ? undefined : { width }} className={cn('z-popover flex max-h-75 w-60 flex-col overflow-y-auto outline-none ui-origin-menu', PANEL, MOTION)}>
+        <DM.Content aria-label={button.label} align={alignment} sideOffset={OFFSET} collisionPadding={16} style={width === undefined ? undefined : { width }} className={cn('z-popover flex max-h-75 w-60 flex-col overflow-y-auto outline-none ui-origin-menu', PANEL, ORIGIN_MOTION)}>
           {header !== undefined && <><div className="px-3 pt-2 pb-2">{header}</div><DM.Separator className={MENU_SEPARATOR} /></>}
           {items.map((it, i) => {
             if (it.type === 'divider') return <DM.Separator key={`d${i}`} className={MENU_SEPARATOR} />

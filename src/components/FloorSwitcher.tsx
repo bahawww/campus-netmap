@@ -1,3 +1,4 @@
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useMapStore } from '../store'
 import type { Floor } from '../types'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
@@ -14,6 +15,62 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit, side, 
   const setLevel = useMapStore((s) => s.setLevel)
   const phone = usePhone()
   const deskRail = inline || (!phone && !mobileEdit && side !== 'left')
+  const listRef = useRef<HTMLDivElement>(null)
+  const pillRef = useRef<HTMLSpanElement>(null)
+  const rafRef = useRef(0)
+  const placeRef = useRef<(instant?: boolean) => void>(() => {})
+
+  placeRef.current = (instant = false) => {
+    const list = listRef.current
+    const pill = pillRef.current
+    if (!list || !pill) return
+    const sel = list.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!sel || !sel.offsetHeight) {
+      pill.style.opacity = '0'
+      delete list.dataset.floorReady
+      delete pill.dataset.glideAnim
+      return
+    }
+    if (instant) delete pill.dataset.glideAnim
+    pill.style.width = `${sel.offsetWidth}px`
+    pill.style.height = `${sel.offsetHeight}px`
+    pill.style.transform = `translate3d(${sel.offsetLeft}px, ${sel.offsetTop}px, 0)`
+    pill.style.opacity = '1'
+    if (list.dataset.floorReady === undefined || instant) {
+      list.dataset.floorReady = ''
+      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = 0
+        pill.dataset.glideAnim = ''
+      })
+    }
+  }
+
+  useLayoutEffect(() => {
+    placeRef.current(false)
+  }, [level, floors.length, deskRail])
+
+  useEffect(() => {
+    const list = listRef.current
+    if (!list || typeof ResizeObserver !== 'function') return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current) }
+    let lastW = list.getBoundingClientRect().width
+    let lastH = list.getBoundingClientRect().height
+    const ro = new ResizeObserver((entries) => {
+      const r = entries[0]?.contentRect
+      const w = r ? r.width : list.getBoundingClientRect().width
+      const h = r ? r.height : list.getBoundingClientRect().height
+      if (Math.abs(w - lastW) < 0.5 && Math.abs(h - lastH) < 0.5) return
+      lastW = w
+      lastH = h
+      placeRef.current(true)
+    })
+    ro.observe(list)
+    return () => {
+      ro.disconnect()
+      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+    }
+  }, [])
+
   return (
     <form
       onSubmit={(e) => {
@@ -70,7 +127,8 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit, side, 
           </option>
         ))}
       </select>
-      <div className={cn('flex min-h-0 flex-col overflow-y-auto', deskRail ? 'divide-y divide-line' : 'gap-1 p-1')}>
+      <div ref={listRef} className={cn('relative isolate flex min-h-0 flex-col overflow-y-auto', deskRail ? 'divide-y divide-line' : 'gap-1 p-1')}>
+      <span aria-hidden="true" data-floor-pill="" ref={pillRef} className={cn('ui-nav-pill pointer-events-none absolute top-0 left-0 -z-10 bg-action opacity-0', !deskRail && 'rounded-pill')} />
       {/* native: ubin lantai (segmen bergaya, aria-pressed) */}
       {[...floors].reverse().map((f) => (
         <button
@@ -80,7 +138,7 @@ export default function FloorSwitcher({ floors, right, below, mobileEdit, side, 
           aria-pressed={f.level === level}
           className={cn(
             deskRail ? 'w-full h-9 coarse:h-11 focus-visible:-outline-offset-2' : 'w-9 h-9 rounded-pill coarse:w-11 coarse:h-11 focus-visible:outline-offset-2',
-            'shrink-0 cursor-pointer tabular-nums transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-interactive text-caption font-emphasis',
+            'shrink-0 cursor-pointer tabular-nums transition-colors duration-fast ease-out ui-press focus-visible:outline-2 focus-visible:outline-interactive text-caption font-emphasis',
             f.level === level ? 'bg-action text-on-action hover:bg-action-hover' : 'bg-transparent text-fg-muted hover:text-fg hover:bg-surface-subtle active:bg-surface-active',
           )}
           onClick={() => setLevel(f.level)}

@@ -10,6 +10,7 @@ import Shell, { ShellFrame } from '../shell/Shell'
 import { LayerProvider } from '../ui'
 import { PanelSkeleton } from '../components/Skeletons'
 import { useTabGlide } from '../components/Glide'
+import { useSkeletonHandoff } from '../components/SkeletonHandoff'
 import { MAX_VISIBLE, Toaster } from '../toast'
 import { usePhone } from '../shell/phone'
 import { PAGES } from './screens'
@@ -36,6 +37,7 @@ export default function AppRoot({ children }: { children: ReactNode }) {
     return () => { queue.length = 0; if (typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(id); else window.clearTimeout(id) }
   }, [])
   useTabGlide() // M3: garis bawah tab meluncur di semua halaman
+  useSkeletonHandoff() // transisi halus dari skeleton ke konten asli
   const fallback = <Shell crumbs={[{ label: 'Jaringan kampus' }]}><PanelSkeleton /></Shell>
   // Ponsel: toast di atas navbar bawah, supaya toast alarm yang menetap tidak menutupi navigasi
   // Toast sekali untuk semua halaman, di luar Suspense supaya tetap ada saat chunk dimuat
