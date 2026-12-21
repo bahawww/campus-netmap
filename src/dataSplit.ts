@@ -1,5 +1,5 @@
-import { distToRing, fitsBuilding, floorShape, open, pointInRing, type Pt } from './geo'
-import { newId, poly } from './dataUtil'
+import { distToRing, fitsBuilding, floorShape, open, type Pt } from './geo'
+import { newId, poly, syncDeviceRooms } from './dataUtil'
 import { splitPolygon } from './split'
 import type { Data, DataState } from './dataStore'
 import type { Rooms } from './types'
@@ -49,23 +49,23 @@ export const splitOps = ({ get, edit }: Ctx) => ({
       out.push({ id: c.id, ok: true, ids: pieces.map((p) => p.properties.id) })
     }
     if (!done.size) return out
-    edit((d) => ({
-      ...d,
-      rooms: { ...d.rooms, features: d.rooms.features.flatMap((f) => done.get(f.properties.id)?.pieces ?? [f]) },
-      doors: { ...d.doors, features: d.doors.features.map((dr) => {
-        const s = done.get(dr.properties.room)
-        if (!s) return dr
-        const [a, b] = dr.geometry.coordinates as Pt[]
-        const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
-        const best = s.pieces.reduce((m, p) => (distToRing(mid, open(p.geometry.coordinates[0])) < distToRing(mid, open(m.geometry.coordinates[0])) ? p : m))
-        return best.properties.id === dr.properties.room ? dr : { ...dr, properties: { ...dr.properties, room: best.properties.id } }
-      }) },
-      devices: { ...d.devices, features: d.devices.features.map((dv) => {
-        const s = [...done.values()].find((x) => x.f.properties.building === dv.properties.building && x.f.properties.level === dv.properties.level && x.f.properties.name === dv.properties.room)
-        const hit = s?.pieces.find((p) => pointInRing(dv.geometry.coordinates as Pt, open(p.geometry.coordinates[0])))
-        return hit && hit.properties.name !== dv.properties.room ? { ...dv, properties: { ...dv.properties, room: hit.properties.name } } : dv
-      }) },
-    }))
+    edit((d) => {
+      const nextRooms = d.rooms.features.flatMap((f) => done.get(f.properties.id)?.pieces ?? [f])
+      const affected = new Set([...done.values()].map((x) => `${x.f.properties.building}:${x.f.properties.level}`))
+      return {
+        ...d,
+        rooms: { ...d.rooms, features: nextRooms },
+        doors: { ...d.doors, features: d.doors.features.map((dr) => {
+          const s = done.get(dr.properties.room)
+          if (!s) return dr
+          const [a, b] = dr.geometry.coordinates as Pt[]
+          const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+          const best = s.pieces.reduce((m, p) => (distToRing(mid, open(p.geometry.coordinates[0])) < distToRing(mid, open(m.geometry.coordinates[0])) ? p : m))
+          return best.properties.id === dr.properties.room ? dr : { ...dr, properties: { ...dr.properties, room: best.properties.id } }
+        }) },
+        devices: syncDeviceRooms(d.devices, nextRooms, affected),
+      }
+    })
     return out
   },
 
