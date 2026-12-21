@@ -1,7 +1,17 @@
 {
   "name": "campus-netmap",
+  "description": "Self-hosted, real-time 2D/3D indoor network digital twin, collaborative CAD floorplan editor, and campus NMS",
+  "license": "MIT",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bahawww/campus-netmap.git"
+  },
+  "homepage": "https://github.com/bahawww/campus-netmap#readme",
+  "bugs": {
+    "url": "https://github.com/bahawww/campus-netmap/issues"
+  },
   "type": "module",
   "scripts": {
     "dev": "node server/index.ts",
