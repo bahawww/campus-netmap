@@ -217,6 +217,30 @@ describe('DigitalTwin navigation, unmount cleanup, and mutual exclusion', () => 
     expect(screen.queryByText('Menonton')).toBeNull()
   })
 
+  it('mempertahankan ?view=topologi di bawah StrictMode saat store sudah topologi (reproduksi stale closure cleanup)', () => {
+    const loc = globalThis.location as { search: string }
+    const origSearch = loc.search
+    loc.search = '?view=topologi'
+    const replaceSpy = jest.spyOn(history, 'replaceState').mockImplementation((_s, _t, url) => {
+      if (typeof url === 'string') {
+        const idx = url.indexOf('?')
+        loc.search = idx === -1 ? '' : url.slice(idx)
+      }
+    })
+    try {
+      useMapStore.setState({ view: 'topologi' })
+      useRoute.setState({ path: '/digital-twin', search: '?view=topologi', navSeq: 1 })
+      render(<StrictMode><DigitalTwin /></StrictMode>)
+      expect(useMapStore.getState().view).toBe('topologi')
+      expect(useRoute.getState().search).toBe('?view=topologi')
+      expect(loc.search).toBe('?view=topologi')
+      expect(replaceSpy).not.toHaveBeenCalled()
+    } finally {
+      replaceSpy.mockRestore()
+      loc.search = origSearch
+    }
+  })
+
   it('mempertahankan ?view=topologi di bawah StrictMode (simulasi cleanup Suspense)', () => {
     const loc = globalThis.location as { search: string }
     const origSearch = loc.search

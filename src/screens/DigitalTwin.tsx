@@ -774,25 +774,26 @@ function TwinBody() {
   useEffect(() => {
     const justEnteredEdit = editing && !prevEditingRef.current
     prevEditingRef.current = editing
+    const liveView = useMapStore.getState().view
     if (editing) {
       // Pengguna pindah ke menu Topologi (/digital-twin?view=topologi) saat sedang mengedit: keluar mode edit lalu tampilkan Topologi
       if (!justEnteredEdit && prevViewParamRef.current !== viewParam && viewParam === 'topologi') {
         prevViewParamRef.current = 'topologi'
         setEditing(false)
-        if (view !== 'topologi') setView('topologi')
+        if (liveView !== 'topologi') setView('topologi')
         return
       }
       prevViewParamRef.current = 'peta'
-      if (view !== 'peta') setView('peta')
+      if (liveView !== 'peta') setView('peta')
       if (viewParam !== 'peta') setViewParam('peta')
       return
     }
     if (prevViewParamRef.current !== viewParam) {
       prevViewParamRef.current = viewParam
-      if (view !== viewParam) setView(viewParam)
-    } else if (view !== viewParam) {
-      prevViewParamRef.current = view
-      setViewParam(view)
+      if (liveView !== viewParam) setView(viewParam)
+    } else if (liveView !== viewParam) {
+      prevViewParamRef.current = liveView
+      setViewParam(liveView)
     }
   }, [editing, setEditing, setView, setViewParam, view, viewParam])
   const sim = useAnalysis((s) => s.sim)
