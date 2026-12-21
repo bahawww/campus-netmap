@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { AlertTriangle, ArrowRight, ChevronRight, CornerDownRight, Magnet, MoveHorizontal, Route } from '../icons'
 import { useDataStore } from '../dataStore'
 import { useEditorStable, wallSnap } from '../editorStore'
-import type { DeviceType, LinkKind, WifiBand } from '../types'
+import type { DeviceType, DeviceVendor, LinkKind, WifiBand } from '../types'
+import { clampTxPower, TX_POWER_MAX, TX_POWER_MIN } from '../serverFit'
 import { BAND_CHANNELS } from '../rf'
 import { DEVICES, LINKS, PRESETS } from './editorConsts'
 import { linkMeta, linkScope } from '../links'
@@ -50,6 +51,61 @@ function CheckedField({ label, name, param, placeholder, value, valid, msg, onCo
   )
 }
 
+const DEVICE_OPTIONS: { value: DeviceType; label: string }[] = [
+  ...DEVICES.map((d) => ({ value: d.id, label: d.label })),
+  { value: 'ups', label: 'UPS' },
+  { value: 'patch', label: 'Patch panel' },
+]
+const VENDOR_OPTIONS: { value: string; label: string }[] = [
+  { value: '', label: 'Bawaan' },
+  { value: 'generic', label: 'Generik' },
+  { value: 'mikrotik', label: 'MikroTik' },
+  { value: 'cisco', label: 'Cisco' },
+  { value: 'librenms', label: 'LibreNMS' },
+]
+const LINK_MODE_OPTIONS = [
+  { value: '', label: 'Tidak diatur' },
+  { value: 'access', label: 'Access' },
+  { value: 'trunk', label: 'Trunk' },
+]
+
+function parseVlans(raw: string): { ok: true; value: number[] | undefined } | { ok: false } {
+  const trimmed = raw.trim()
+  if (!trimmed) return { ok: true, value: undefined }
+  const parts = trimmed.split(',').map((s) => s.trim())
+  const out: number[] = []
+  const seen = new Set<number>()
+  for (const part of parts) {
+    if (!/^\d+$/.test(part)) return { ok: false }
+    const n = Number(part)
+    if (!Number.isInteger(n) || n < 1 || n > 4094) return { ok: false }
+    if (!seen.has(n)) { seen.add(n); out.push(n) }
+  }
+  return { ok: true, value: out }
+}
+
+function VlansField({ value, onCommit }: { value: number[] | undefined; onCommit: (v: number[] | undefined) => void }) {
+  const canonical = value?.length ? value.join(', ') : ''
+  const [txt, setTxt] = useState(canonical)
+  const [seen, setSeen] = useState(canonical)
+  if (canonical !== seen) { setSeen(canonical); setTxt(canonical) }
+  const parsed = parseVlans(txt)
+  return (
+    <TextInput
+      label="VLAN"
+      size="sm"
+      placeholder="mis. 10, 20"
+      value={txt}
+      status={!parsed.ok ? { type: 'error', message: 'Daftar VLAN 1–4094 dipisah koma (mis. 10, 20)' } : undefined}
+      onChange={(v) => {
+        setTxt(v)
+        const next = parseVlans(v)
+        if (next.ok) onCommit(next.value)
+      }}
+    />
+  )
+}
+
 const okIp = (v: string) => !v.trim() || isIPv4(v)
 const okMac = (v: string) => !v.trim() || isMac(v)
 
@@ -77,6 +133,31 @@ export function LinkInspector({ link }: { link: Link }) {
         <TextInput label={`Port ${devName(link.a)}`} size="sm" value={link.portA ?? ''} placeholder="ether1" onChange={(v) => updateLink(link.id, { portA: v })} />
         <TextInput label={`Port ${devName(link.b)}`} size="sm" value={link.portB ?? ''} placeholder="ether2" onChange={(v) => updateLink(link.id, { portB: v })} />
       </div>
+      <div className="grid grid-cols-2 gap-2">
+        <TextInput
+          label="Kecepatan (Mbps)"
+          size="sm"
+          type="number"
+          min="1"
+          max="1000000"
+          step="1"
+          placeholder="mis. 1000"
+          value={link.speedMbps === undefined ? '' : String(link.speedMbps)}
+          onChange={(v) => {
+            if (v === '') return updateLink(link.id, { speedMbps: undefined })
+            const n = Math.round(Number(v))
+            if (Number.isInteger(n) && n >= 1 && n <= 1_000_000) updateLink(link.id, { speedMbps: n })
+          }}
+        />
+        <Selector
+          label="Mode"
+          size="sm"
+          value={link.mode ?? ''}
+          onChange={(v) => updateLink(link.id, { mode: (v || undefined) as Link['mode'] })}
+          options={LINK_MODE_OPTIONS}
+        />
+      </div>
+      <VlansField key={`vlans-${link.id}`} value={link.vlans} onCommit={(vlans) => updateLink(link.id, { vlans })} />
       {scopeOf(link) !== 'floor' && (() => { const a = devF(link.a), b = devF(link.b), m = a && b ? linkMeta(link, a, b) : null; return m && <p className={HINT}><span className="font-emphasis text-fg">Kabel {SCOPE[scopeOf(link)]}</span>: {unit(m.flat, 'm', 1)} mendatar + {unit(m.rise, 'm', 1)} vertikal ({scopeOf(link) === 'backbone' ? 'turun ke lantai dasar di kedua ujung' : '3,5 m per lantai'}). {devF(link.a) && floorLabel(devF(link.a)!)} dan {devF(link.b) && floorLabel(devF(link.b)!)}</p> })()}
       <p className={HINT}>Panjang jalur: <span className="font-emphasis text-fg">{unit(lenOf(link), 'm', 1)}</span> ({(link.via?.length ?? 0)} belokan manual{link.route === 'orth' ? ', rute siku otomatis' : ''}). Seret titik di kabel untuk membelok.</p>
       <div className="border-t border-line pt-3">
@@ -143,8 +224,8 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
           autoSubmit: false,
         })}
       >
-        <input type="hidden" name="type" value={dev.properties.type} {...webmcpParamProps('Device type: router, switch, ap, or server.')} />
-        <Selector label="Jenis" size="sm" value={dev.properties.type} onChange={(v) => updateDevice(dev.properties.id, { type: v as DeviceType })} options={DEVICES.map((d) => ({ value: d.id, label: d.label }))} />
+        <input type="hidden" name="type" value={dev.properties.type} {...webmcpParamProps('Device type: router, switch, ap, server, ups, or patch.')} />
+        <Selector label="Jenis" size="sm" value={dev.properties.type} onChange={(v) => updateDevice(dev.properties.id, { type: v as DeviceType })} options={DEVICE_OPTIONS} />
         <div className="flex flex-col gap-2">
           <span className="text-caption font-emphasis text-fg">Status (simulasi)</span>
           <StatusSwitch dev={dev.properties} className="" />
@@ -158,7 +239,20 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
             {dup.length > 0 && <p className={ERR}>IP sama dengan {dup.map((f) => f.properties.name).join(', ')}</p>}
             <CheckedField key={`mac-${dev.properties.id}`} label="MAC" name="mac" param={webmcpParamProps('MAC address (AA:BB:CC:DD:EE:FF).')} value={dev.properties.mac ?? ''} placeholder="AA:BB:CC:DD:EE:FF" valid={okMac} msg="Format MAC: 6 pasang heksa, mis. AA:BB:CC:DD:EE:FF" onCommit={(v) => updateDevice(dev.properties.id, { mac: v.trim() || undefined })} />
             {dev.properties.type === 'ap' && <>
-              <TextInput label="Daya pancar (dBm)" size="sm" type="number" min="0" max="36" placeholder="20" value={dev.properties.txPower === undefined ? '' : String(dev.properties.txPower)} onChange={(v) => updateDevice(dev.properties.id, { txPower: v === '' ? undefined : Number(v) })} />
+              <TextInput
+                label="Daya pancar (dBm)"
+                size="sm"
+                type="number"
+                min={String(TX_POWER_MIN)}
+                max={String(TX_POWER_MAX)}
+                placeholder="20"
+                value={dev.properties.txPower === undefined ? '' : String(dev.properties.txPower)}
+                onChange={(v) => {
+                  if (v === '') return updateDevice(dev.properties.id, { txPower: undefined })
+                  const n = Number(v)
+                  if (Number.isFinite(n)) updateDevice(dev.properties.id, { txPower: clampTxPower(n) })
+                }}
+              />
               <Selector label="Pita frekuensi" size="sm" value={dev.properties.band ?? ''} onChange={(v) => updateDevice(dev.properties.id, { band: (v || undefined) as WifiBand | undefined })}
                 options={[{ value: '', label: 'Bawaan (2,4 GHz)' }, { value: '2.4', label: '2,4 GHz' }, { value: '5', label: '5 GHz' }, { value: '6', label: '6 GHz' }]} />
               <TextInput label="Kanal" size="sm" type="number" min="1" max="233" step="1" list="wifi-channels" placeholder="otomatis" value={dev.properties.channel === undefined ? '' : String(dev.properties.channel)} onChange={(v) => {
@@ -169,6 +263,42 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
               <datalist id="wifi-channels">{BAND_CHANNELS[dev.properties.band ?? '2.4'].map((c) => <option key={c} value={c} />)}</datalist>
             </>}
             <TextInput label="Daya PoE (W)" size="sm" type="number" min="0" max="100" placeholder={String(defaultPoeDrawW(dev.properties.type))} value={dev.properties.poeDrawW === undefined ? '' : String(dev.properties.poeDrawW)} onChange={(v) => updateDevice(dev.properties.id, { poeDrawW: v === '' ? undefined : Math.max(0, Math.min(100, Number(v))) })} />
+            <Selector
+              label="Vendor"
+              size="sm"
+              value={dev.properties.vendor ?? ''}
+              onChange={(v) => updateDevice(dev.properties.id, { vendor: (v || undefined) as DeviceVendor | undefined })}
+              options={VENDOR_OPTIONS}
+            />
+            <Selector
+              label="Sumber daya (powered by)"
+              size="sm"
+              value={dev.properties.poweredBy ?? ''}
+              hasSearch
+              onChange={(v) => updateDevice(dev.properties.id, { poweredBy: v || undefined })}
+              options={[
+                { value: '', label: 'Tidak ada' },
+                ...data.devices.features
+                  .filter((f) => f.properties.id !== dev.properties.id)
+                  .sort((a, b) => Number(b.properties.type === 'ups') - Number(a.properties.type === 'ups') || a.properties.name.localeCompare(b.properties.name))
+                  .map((f) => ({ value: f.properties.id, label: f.properties.name })),
+              ]}
+            />
+            <TextInput
+              label="VLAN manajemen"
+              size="sm"
+              type="number"
+              min="1"
+              max="4094"
+              step="1"
+              placeholder="mis. 10"
+              value={dev.properties.mgmtVlan === undefined ? '' : String(dev.properties.mgmtVlan)}
+              onChange={(v) => {
+                if (v === '') return updateDevice(dev.properties.id, { mgmtVlan: undefined })
+                const n = Math.round(Number(v))
+                if (Number.isInteger(n) && n >= 1 && n <= 4094) updateDevice(dev.properties.id, { mgmtVlan: n })
+              }}
+            />
           </>
         })()}
         <details className="group border-t border-line pt-2 text-caption">

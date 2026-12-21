@@ -11,10 +11,12 @@ import { type EditorCtx } from './ctx'
 
 const csv = (rows: (string | number)[][]) => rows.map((r) => r.map(csvCell).join(',')).join('\n') // csvCell: netralkan = + - @ (rumus Excel)
 const download = (name: string, text: string, type: string) => {
+  const url = URL.createObjectURL(new Blob([text], { type }))
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([text], { type }))
+  a.href = url
   a.download = name
   a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 5000)
 }
 export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
   const { setBuilding, data, importAll, setShowData, lenOf, devName } = ctx
@@ -28,10 +30,7 @@ export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
       <h2 className="text-caption mt-5 mb-2 font-emphasis text-fg">Ekspor &amp; impor</h2>
       <div className="my-2 flex flex-wrap gap-2">
         <Button className="min-w-0 flex-1 coarse:min-h-11" label="Ekspor JSON" variant="secondary" size="sm" onClick={() => {
-          const a = document.createElement('a')
-          a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }))
-          a.download = 'netmap-export.json'
-          a.click()
+          download('netmap-export.json', JSON.stringify(data, null, 1), 'application/json')
         }} />
         <Button className="min-w-0 flex-1 coarse:min-h-11" label="Ekspor CSV" variant="secondary" size="sm" onClick={() => {
           const bn = (id: string) => data.buildings.find((b) => b.id === id)
