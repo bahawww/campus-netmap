@@ -21,18 +21,24 @@ interface DiffStore {
 }
 
 // Mode banding versi: murni tampilan lokal (tidak pernah menulis ke dokumen Yjs).
-export const useDiffStore = create<DiffStore>((set) => ({
+let compareSeq = 0
+export const useDiffStore = create<DiffStore>((set, get) => ({
   active: null,
   loadingId: null,
   error: null,
   compare: async (version) => {
+    const mine = ++compareSeq
     set({ loadingId: version.id, error: null })
     const snap = await prefetchVersion(version.id)
+    if (compareSeq !== mine || get().loadingId !== version.id) return false
     if (snap) set({ active: { version, oldData: snapshotToData(snap.data) }, loadingId: null, error: null })
     else set({ loadingId: null, error: 'Gagal memuat snapshot versi' })
     return !!snap
   },
-  exit: () => set({ active: null, loadingId: null, error: null }),
+  exit: () => {
+    compareSeq++
+    set({ active: null, loadingId: null, error: null })
+  },
 }))
 
 // Daftar versi di server; disegarkan setelah tiap aksi versi dan diteruskan ke observe (landed)
@@ -40,7 +46,7 @@ export const useVersions = create<{ list: VersionInfo[] | null }>(() => ({ list:
 export async function refreshVersions(): Promise<VersionInfo[]> {
   const list = await api.versions()
   useVersions.setState({ list })
-  observe(list)
+  observe(list, 'versions')
   return list
 }
 
@@ -77,21 +83,26 @@ export function saveVersion(label: string) {
   const before = new Set((useVersions.getState().list ?? []).map((v) => v.id))
   const counts = countsOf(useDataStore.getState().data) ?? {}
   runOptimistic<SavePatch, unknown>({
+    domain: 'versions',
     kind: SAVE_KIND, target: 'versi', patch: { label, counts },
     send: async (k) => { const r = await api.save(label, k); if (r.ok) later(); return r },
     landed: (s) => Array.isArray(s) && (s as VersionInfo[]).some((v) => v.label === label && !before.has(v.id)),
   })
 }
 
+let docEpoch = 0
+
 // Kembalikan: pratinjau isi versi (baca-saja, lewat mode banding) dan kunci editor sampai sync Yjs membawa hasilnya.
 export function restoreVersion(v: VersionInfo) {
   const before = new Set((useVersions.getState().list ?? []).map((x) => x.id))
+  const startEpoch = docEpoch
   runOptimistic<RestorePatch, unknown>({
+    domain: 'versions',
     kind: RESTORE_KIND, target: v.id, patch: { version: v },
     send: async (k) => { const r = await api.restore(v.id, k); if (r.ok) { clearUndo(); later() } return r },
     landed: (s) => {
       const snap = done.get(v.id)
-      const docOk = !!snap && sameCounts(snapshotToData(snap.data), useDataStore.getState().data)
+      const docOk = docEpoch > startEpoch && (!snap || sameCounts(snapshotToData(snap.data), useDataStore.getState().data))
       const undoOk = Array.isArray(s) && (s as VersionInfo[]).some((x) => x.label === UNDO_LABEL && !before.has(x.id))
       if (!docOk && !undoOk) return false
       toast.success('Data dikembalikan', { action: { label: 'Urungkan', onClick: () => void undoRestore() } })
@@ -102,10 +113,14 @@ export function restoreVersion(v: VersionInfo) {
 
 // Urungkan: kembalikan ke versi "Sebelum dikembalikan" yang paling baru
 export async function undoRestore() {
-  const list = await refreshVersions()
-  const v = list.filter((x) => x.label === UNDO_LABEL).sort((a, b) => b.t - a.t)[0]
-  if (v) restoreVersion(v)
-  else toast.error('Versi sebelum pengembalian tidak ditemukan')
+  try {
+    const list = await refreshVersions()
+    const v = list.filter((x) => x.label === UNDO_LABEL).sort((a, b) => b.t - a.t)[0]
+    if (v) restoreVersion(v)
+    else toast.error('Versi sebelum pengembalian tidak ditemukan')
+  } catch (e) {
+    toast.error(e instanceof Error && e.message ? `Gagal memuat versi: ${e.message}` : 'Gagal memuat versi')
+  }
 }
 
 // Dipanggil tiap op 2xx: tunggu sampai acked di-set (setelah send kembali) sebelum observe, supaya op tidak terlewat
@@ -155,6 +170,7 @@ usePending.subscribe((s) => {
   if (restore && !ed.locked) lockFor(restore)
   if (!restore && ed.locked) unlock()
   for (const o of s.ops) {
+    if (o.kind !== SAVE_KIND && o.kind !== RESTORE_KIND) continue
     if (o.status !== 'failed' || failedToasts.has(o.id)) continue
     failedToasts.add(o.id)
     toast.error(o.error ?? 'Gagal menyimpan perubahan', { action: { label: 'Coba lagi', onClick: o.retry } })
@@ -162,5 +178,11 @@ usePending.subscribe((s) => {
   for (const id of failedToasts) if (!s.ops.some((o) => o.id === id && o.status === 'failed')) failedToasts.delete(id)
 })
 
-// Sync Yjs membawa hasil restore: observe dipanggil dengan data dokumen terbaru (landed memeriksa jumlah entitas)
-useDataStore.subscribe(() => observe(null))
+// Sync Yjs membawa hasil restore: naikkan epoch dokumen lalu beri tahu domain 'doc' (dan re-cek restore bila sedang pending)
+useDataStore.subscribe(() => {
+  docEpoch++
+  observe(null, 'doc')
+  if (usePending.getState().ops.some((o) => o.kind === RESTORE_KIND && o.status === 'pending')) {
+    observe(useVersions.getState().list, 'versions')
+  }
+})

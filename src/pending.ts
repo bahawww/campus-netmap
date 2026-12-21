@@ -7,6 +7,7 @@ export interface PendingOp<P = unknown> {
   id: string // juga Idempotency-Key: retry memakai id yang sama supaya server tidak menulis dua kali
   kind: string
   target: string
+  domain?: string
   patch: P
   status: 'pending' | 'failed' // pending = terkirim atau antre, belum termuat di state server
   error?: string
@@ -18,13 +19,14 @@ export interface PendingOp<P = unknown> {
 export interface RunOptions<P, S> {
   kind: string
   target: string
+  domain?: string
   patch: P
   send: (idemKey: string) => Promise<Response>
   landed: (serverState: S) => boolean
 }
 
 const TIMEOUT = 60_000
-interface Runner { send: (k: string) => Promise<Response>; landed: (s: unknown) => boolean; acked: boolean; timer?: ReturnType<typeof setTimeout> }
+interface Runner { domain?: string; send: (k: string) => Promise<Response>; landed: (s: unknown) => boolean; acked: boolean; timer?: ReturnType<typeof setTimeout> }
 // Fungsi tidak masuk store (tidak serial); dipisah supaya store tetap berisi data murni
 const runners = new Map<string, Runner>()
 
@@ -37,10 +39,10 @@ const drop = (id: string) => {
   usePending.setState((s) => ({ ops: s.ops.filter((o) => o.id !== id) }))
 }
 
-export function runOptimistic<P, S>({ kind, target, patch, send, landed }: RunOptions<P, S>): string {
+export function runOptimistic<P, S>({ kind, target, domain, patch, send, landed }: RunOptions<P, S>): string {
   const id = uid('op')
-  runners.set(id, { send, landed: landed as Runner['landed'], acked: false })
-  const op: PendingOp<P> = { id, kind, target, patch, status: 'pending', at: Date.now(), sent: false, retry: () => retry(id) }
+  runners.set(id, { domain, send, landed: landed as Runner['landed'], acked: false })
+  const op: PendingOp<P> = { id, kind, target, ...(domain !== undefined ? { domain } : {}), patch, status: 'pending', at: Date.now(), sent: false, retry: () => retry(id) }
   usePending.setState((s) => ({ ops: [...s.ops, op as PendingOp] }))
   void flush()
   return id
@@ -60,7 +62,7 @@ async function flush() {
   if (flushing) return
   flushing = true
   try {
-    while (useSync.getState().status === 'online' && !offline()) {
+    while (!offline()) {
       const op = next()
       if (!op) break
       await sendOne(op)
@@ -96,11 +98,17 @@ async function errorText(res: Response) {
   try { const j = JSON.parse(t) as { message?: string; error?: string }; return j.message ?? j.error ?? (t || res.statusText) } catch { return t || res.statusText || `HTTP ${res.status}` }
 }
 
-// Dipanggil setiap poll dengan state server terbaru: op 2xx yang perubahannya sudah termuat dilepas
-export function observe(serverState: unknown) {
+// Dipanggil setiap poll dengan state server terbaru: op 2xx yang domain-nya cocok dan perubahannya sudah termuat dilepas
+export function observe(serverState: unknown, domain?: string) {
   for (const op of usePending.getState().ops) {
     const r = runners.get(op.id)
-    if (r?.acked && op.status === 'pending' && r.landed(serverState)) drop(op.id)
+    if (!r?.acked || op.status !== 'pending') continue
+    if (r.domain !== domain) continue
+    try {
+      if (r.landed(serverState)) drop(op.id)
+    } catch {
+      // Abaikan error callback agar op lain tetap dievaluasi
+    }
   }
 }
 

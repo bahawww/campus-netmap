@@ -119,15 +119,43 @@ const makeFallbackStyle = (dark: boolean): StyleSpecification => {
 
 // Basemap vektor OpenFreeMap: semua label dibuang (nama jalan, nama bangunan, POI, ikon, label lain) dan bangunan 3D dibuang
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty'
+const STYLE_TIMEOUT_MS = 4_000
 const KEEP_LABELS: string[] = [] // semua nama jalan disembunyikan; isi id layer (mis. 'highway-name-major') untuk menampilkan lagi
+let cachedRawStyle: StyleSpecification | null = null
 export function useBaseStyle(dark: boolean) {
-  const [raw, setRaw] = useState<StyleSpecification | null>(null)
+  const [raw, setRaw] = useState<StyleSpecification | null>(() => cachedRawStyle)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
-    fetch(STYLE_URL)
-      .then((r) => r.json() as Promise<StyleSpecification>)
-      .then(setRaw)
-      .catch(() => setFailed(true))
+    if (cachedRawStyle) {
+      setRaw(cachedRawStyle)
+      setFailed(false)
+      return
+    }
+    let active = true
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), STYLE_TIMEOUT_MS)
+    fetch(STYLE_URL, { signal: ctrl.signal })
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        const j = (await r.json()) as Partial<StyleSpecification> | null
+        if (!j || !Array.isArray(j.layers)) throw new Error('Style basemap tidak valid')
+        return j as StyleSpecification
+      })
+      .then((style) => {
+        cachedRawStyle = style
+        if (active) setRaw(style)
+      })
+      .catch(() => {
+        if (active) setFailed(true)
+      })
+      .finally(() => {
+        clearTimeout(timer)
+      })
+    return () => {
+      active = false
+      clearTimeout(timer)
+      ctrl.abort()
+    }
   }, [])
   // Bangunan 3D (fill-extrusion) dibuang; bangunan 2D dipertahankan di semua zoom (aslinya hanya sampai zoom 14)
   return useMemo(() => {

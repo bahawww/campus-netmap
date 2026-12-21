@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { bbox, mPerDeg, type Pt } from './geo'
+import { authed } from './live'
 import type { FloorPlan } from './types'
 
 // Denah latar: gambar denah (hasil scan/ekspor CAD) dipasang di bawah gambar ruangan untuk dijiplak.
@@ -67,7 +68,7 @@ export async function uploadPlan(file: File): Promise<{ file: string; ratio: num
   const blob = (q: string, quality?: number) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('Gagal mengubah gambar'))), q, quality))
   let b = await blob('image/png')
   if (b.size > 8 * 1024 * 1024) b = await blob('image/jpeg', 0.85)
-  const res = await fetch('/api/plans', { method: 'POST', body: b, headers: { 'content-type': b.type } })
+  const res = authed(await fetch('/api/plans', { method: 'POST', body: b, headers: { 'content-type': b.type } }))
   if (!res.ok) throw new Error(`Unggah gagal (${res.status})`)
   const { id } = (await res.json()) as { id: string }
   return { file: id, ratio: c.height / c.width }
