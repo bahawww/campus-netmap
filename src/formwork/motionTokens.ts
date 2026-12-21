@@ -19,7 +19,7 @@ export const springDurations = {
   crisp: 400,
   snappy: 420,
   soft: 440,
-  page: 280,
+  page: 240,
   glide: 440,
   hold: 800,
 } as const;

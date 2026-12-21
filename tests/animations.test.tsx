@@ -686,7 +686,9 @@ describe('Blink-free page transitions', () => {
       expect(anims).toHaveLength(1)
       expect(anims[0]!.el).toBe(page)
       const frames = anims[0]!.keyframes as Keyframe[]
-      expect(Number(frames[0]!.opacity)).toBeGreaterThanOrEqual(0.75)
+      expect(Number(frames[0]!.opacity)).toBeGreaterThanOrEqual(0.8)
+      expect(frames[0]!.transform).toBeUndefined()
+      expect(frames[1]!.transform).toBeUndefined()
       expect((anims[0]!.options as KeyframeAnimationOptions).easing).toBe(easings.out)
       expect(page.hasAttribute('data-page-entering')).toBe(true)
 
@@ -760,6 +762,7 @@ describe('Blink-free page transitions', () => {
     expect(css).toMatch(/::view-transition-new\(netmap-map\):only-child\s*\{\s*animation:\s*fw-vt-in var\(--motion-dur-page\) var\(--motion-ease-out\) both;\s*\}/)
     expect(css).not.toMatch(/::view-transition-new\([^)]+\)[^{]*\{[^}]*50ms/)
     expect(css).toMatch(/@keyframes fw-vt-out\s*\{\s*0%,\s*60%\s*\{\s*opacity:\s*1;\s*\}\s*100%\s*\{\s*opacity:\s*0;\s*\}\s*\}/)
+    expect(css).toMatch(/@keyframes fw-vt-in\s*\{\s*from\s*\{\s*opacity:\s*0;\s*\}\s*\}/)
     expect(css).toMatch(/\[data-vt-page\]\[data-page-entering\]\s+\.fade-in[\s\S]*?animation:\s*none;/)
   })
 })

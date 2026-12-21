@@ -120,9 +120,8 @@ function fadeIn() {
     if (pageEnterTimer !== null) { clearTimeout(pageEnterTimer); pageEnterTimer = null }
     el.removeAttribute('data-page-entering')
   }
-  const y = getComputedStyle(el).getPropertyValue('--motion-page-enter-y').trim() || '6px'
   const anim = el.animate(
-    [{ opacity: 0.84, transform: `translateY(${y})` }, { opacity: 1, transform: 'translateY(0px)' }],
+    [{ opacity: 0.86 }, { opacity: 1 }],
     { duration: springDurations.page, easing: easings.out },
   )
   pageEnterTimer = setTimeout(clear, springDurations.page + 80)
