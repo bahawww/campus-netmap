@@ -115,9 +115,11 @@ export function checkMetaEntity(kind: 'vlans' | 'site', key: string, v: V): stri
   if (size > MAX_JSON) return 'terlalu besar'
   if (kind === 'vlans') {
     if (!isObj(v)) return 'bukan objek'
-    if (!vlanId(v.id) || String(v.id) !== key) return 'id VLAN harus 1..4094 dan sama dengan kunci'
+    const okNew = id(v.id) && String(v.id) === key && vlanId(v.vid)
+    const okLegacy = vlanId(v.id) && String(v.id) === key && v.vid === undefined
+    if (!okNew && !okLegacy) return 'id/vid VLAN harus valid (vid 1..4094) dan id sama dengan kunci'
     if (!str(v.name, 80) || !(v.name as string).trim().length) return 'nama VLAN tidak valid'
-    if (!opt(v.color, color) || !opt(v.subnet, (x) => str(x, 64)) || !opt(v.gateway, (x) => str(x, 64)) || !opt(v.notes, (x) => str(x, 500))) return 'properti VLAN tidak valid'
+    if (!opt(v.color, color) || !opt(v.cidr, (x) => str(x, 64)) || !opt(v.subnet, (x) => str(x, 64)) || !opt(v.gateway, (x) => str(x, 64)) || !opt(v.building, (x) => str(x, 80)) || !opt(v.notes, (x) => str(x, 500))) return 'properti VLAN tidak valid'
     return null
   }
   if (key === 'name') return str(v, 120) && (v as string).trim().length > 0 ? null : 'nama situs tidak valid'

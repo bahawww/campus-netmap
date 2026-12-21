@@ -20,15 +20,15 @@ describe('invarian baru', () => {
     expect(cases).toBe((1 + 3 + 9 + 27 + 81) * 8)
   })
 
-  // Invarian 26 (freeIp): untuk setiap level 0..199 dan setiap jumlah host terpakai k di 10..254 (prefiks terpakai),
-  // hasil sah dan belum dipakai selama k < 245; tepat pada k = 245 (subnet penuh) hasilnya .254 yang sudah dipakai.
-  it('freeIp: IPv4 sah & belum dipakai ⇔ host 10..254 belum penuh (prefiks terpakai, exhaustif atas level 0..199)', () => {
+  // Invarian 26 (freeIp): untuk setiap level 0..199 dan setiap jumlah host terpakai k di 10..254,
+  // hasil selalu IPv4 sah dan belum dipakai (rollover ke oktet ketiga saat subnet penuh).
+  it('freeIp: selalu IPv4 sah dan tidak bertabrakan termasuk saat subnet host 10..254 penuh', () => {
     for (let level = 0; level < 200; level++) {
       for (const k of [0, 1, 100, 243, 244, 245]) {
         const used = new Set(Array.from({ length: k }, (_, i) => `10.0.${level + 1}.${10 + i}`))
         const ip = freeIp(new Set(used), level)
         expect(isIPv4(ip)).toBe(true)
-        expect(used.has(ip)).toBe(k >= 245)
+        expect(used.has(ip)).toBe(false)
       }
     }
   })
