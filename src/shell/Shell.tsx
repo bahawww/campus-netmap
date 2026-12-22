@@ -41,7 +41,7 @@ import { useEditRail } from './editRail'
 import { useEditorBarHost } from '../components/editor/editorHost'
 import { useMedia, usePhone } from './phone'
 import { NotificationBell } from './NotificationBell'
-import { BottomNav, isActive, subGroupFor } from './BottomNav'
+import { BottomNav, isActive } from './BottomNav'
 import { CriticalAlarm, useCriticalFloat } from './CriticalAlarm'
 import CommandPalette from '../components/CommandPalette'
 
@@ -637,7 +637,6 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   // Wadah gulir bertahan antarhalaman: pindah seksi mulai dari atas, atau dari posisi terakhir lewat menu dan Back; item dalam seksi yang sama tidak
   const path = useRoute((r) => r.path)
   const navRoute = useNavRoute() // pil sidebar meluncur sejak klik, tidak menunggu halaman
-  const sub = !!subGroupFor(path) // rute gabungan: sub-menu ponsel di atas isi
   const slot = useRef<HTMLDivElement>(null)
   const prevPath = useRef(path)
   useLayoutEffect(() => {
@@ -825,9 +824,9 @@ export function ShellFrame({ children }: { children: ReactNode }) {
           >
             {/* Peta penuh dan panel terbelah: isi mengisi area main tanpa padding. Halaman lain: kotak luar maks 1520 (isi 1440 + padding 40/sisi); ponsel judul 4 px di bawah bilah (.ptitle) */}
             {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
-            <div ref={slot} data-vt-page className={cn('min-h-0 min-w-0', sub && 'max-lg:flex max-lg:flex-col', fillTop && 'flex flex-col', bleed ? 'h-full print:h-auto print:p-0' : 'mx-auto w-full max-w-380 px-split pt-1 pb-12 sm:pt-4 lg:px-10 lg:pt-8 print:h-auto print:p-0')}>
-              {/* Pembungkus flex: di ponsel saat ada sub-menu; di desktop untuk halaman penuh supaya peta mengisi sisa tinggi */}
-              <FrameCtx.Provider value={frame}><div className={fillTop ? 'relative min-h-0 flex-1' : sub ? 'min-h-0 flex-1 lg:contents' : 'contents'}>{children}</div></FrameCtx.Provider>
+            <div ref={slot} data-vt-page className={cn('min-h-0 min-w-0', fillTop && 'flex flex-col', bleed ? 'h-full print:h-auto print:p-0' : 'mx-auto w-full max-w-380 px-split pt-1 pb-12 sm:pt-4 lg:px-10 lg:pt-8 print:h-auto print:p-0')}>
+              {/* Pembungkus flex: di desktop untuk halaman penuh supaya peta mengisi sisa tinggi */}
+              <FrameCtx.Provider value={frame}><div className={fillTop ? 'relative min-h-0 flex-1' : 'contents'}>{children}</div></FrameCtx.Provider>
             </div>
           </AppShell>
         </div>

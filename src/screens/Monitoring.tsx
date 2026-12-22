@@ -33,7 +33,6 @@ import { floorName } from '../dataUtil'
 import { AreaChart } from '../formwork/AreaChart'
 import { Sparkline } from '../formwork/Sparkline'
 import { PageHeader } from '../components/PageHeader'
-import { SubSwitch } from '../shell/BottomNav'
 import { RangeControl, TrafficSection } from './NetworkPressure'
 import { MonitoringSkeleton } from '../components/Skeletons'
 import { ErrorState } from '../components/ErrorState'
@@ -549,12 +548,7 @@ function Monitoring({ data }: { data: Data }) {
           subtitle={narrow
             ? `${CAMPUS.short}, ${num(devs.length)} perangkat, ${RANGE_SHORT[range]}`
             : `${CAMPUS.short}, ${num(data.buildings.length)} gedung, ${num(scoped.length)} perangkat, ${RANGE_TEXT[range]}`}
-          stack
         />
-        {/* Bentuk atas sama dengan Laporan (QA 23d57a7: kepala 128 vs 76 membuat sub-menu melompat): kepala hanya judul +
-            subjudul, sub-menu tepat di bawahnya, baris kontrol ponsel turun di bawah sub-menu. min-h-11 = tinggi sub-menu, yang baru
-            dirender satu lukisan setelah halaman (menunggu jalur di store): tanpa itu isi di bawahnya turun 44 px */}
-        <div className="block min-h-11 lg:hidden"><SubSwitch /></div>
         {narrow && phoneFilters}
 
         {/* Satu bilah filter (mockup): gedung dan rentang di kiri, status data dan ekspor di kanan. Ponsel: hanya status data */}
@@ -1116,16 +1110,14 @@ export default function MonitoringPage() {
 
   if (data) return <Monitoring data={data} />
   // H18: judul halaman tetap tampil selama memuat; blok data memakai DataState (batas 10 dtk, Coba lagi).
-  // Ponsel: baris kontrol kepala dicadangkan (40/44) supaya kepala dan sub-menu tidak bergeser saat data tiba.
+  // Ponsel: baris kontrol kepala dicadangkan (40/44) supaya isi tidak bergeser saat data tiba.
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]}>
       <div className="mx-auto flex w-full max-w-360 flex-col gap-4 text-body text-fg sm:gap-6">
         <PageHeader
           title="Pemantauan"
           subtitle={`${CAMPUS.short}, 24 jam terakhir`}
-          stack
         />
-        <div className="block min-h-11 lg:hidden"><SubSwitch /></div>
         {narrow && <span aria-hidden="true" className="block h-10 w-full rounded-pill bg-skeleton coarse:h-11" />}
         <DataState
           label="data perangkat"

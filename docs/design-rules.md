@@ -65,8 +65,9 @@ Aturan yang bisa dicek mesin dijaga oleh `tests/tailwind/rules.ts` (`tests/tailw
 | `detail-open` / `detail-close` | Buka/tutup detail | Desktop: panel meluncur dari kanan, tabel menyesuaikan lebar. Ponsel: layar didorong dari kanan, kembali = kebalikannya |
 | `view` | Ganti tampilan di jalur yang sama | Bersilang-pudar |
 
-- Navbar bawah dan sub-menu ponsel: isi berganti seketika tanpa View Transition, seperti tab aplikasi. Kapsul penanda tumbuh di tempatnya, tidak meluncur antar tab.
+- Navbar bawah ponsel: isi berganti seketika tanpa View Transition, seperti tab aplikasi. Kapsul penanda tumbuh di tempatnya, tidak meluncur antar tab.
 - Klik menu memulihkan tampilan terakhir halaman itu: periode, filter, urutan, gulir, dan sudut peta (`src/menuMemory.ts`). Param baru yang merupakan pilihan tampilan didaftarkan di `KEEP`. Mengetuk menu yang sedang aktif menggulir ke atas.
+- Ponsel: Laporan, Alarm, dan Akses dibuka dari lembar avatar, bukan dari halaman lain. Kredit peta ada di popover Lapisan, bukan tombol di atas peta.
 - Ponsel: tidak ada strip menetap di antara peta dan navbar bawah. Lembar panel tertutup penuh sampai dibuka.
 - Hanya `opacity`, `transform`, dan `clip-path` yang dianimasikan. Lebar, tinggi, dan posisi tata letak tidak di-tween.
 - Opacity halaman tidak pernah turun lalu naik: yang lama tetap pekat sampai yang baru menutupinya.

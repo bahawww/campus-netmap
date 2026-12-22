@@ -126,7 +126,7 @@ describe('ponsel: navigasi tetap seperti sebelumnya', () => {
     fireEvent.click(link)
     expect(useRoute.getState().path).toBe('/alarm')
   })
-  it('BottomNav dan SubSwitch tidak disentuh oleh perubahan ini', () => {
+  it('BottomNav tidak disentuh oleh perubahan ini', () => {
     const src = read('src/shell/BottomNav.tsx')
     expect(src).toContain("{ href: '/', label: 'Ringkasan'")
     expect(src).not.toContain('TwinNav')

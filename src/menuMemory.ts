@@ -12,12 +12,9 @@ const KEEP: Record<string, readonly string[]> = {
   '/akses': ['tab', 'aksi', 'aktor', 'cari', 'hari'],
 }
 const TWIN = '/digital-twin'
-// Satu tab navbar ponsel, dua halaman: tab membuka halaman yang terakhir dilihat
-const GROUPS: Record<string, readonly string[]> = { '/pemantauan': ['/pemantauan', '/laporan'] }
 
 const views = new Map<string, string>()
 const scrolls = new Map<string, number>()
-const lastInGroup = new Map<string, string>()
 let twinSnapshot: (() => string) | null = null
 
 const baseOf = (path: string) => `/${path.split('/')[1] ?? ''}`
@@ -31,7 +28,6 @@ export function registerTwinSnapshot(fn: () => string) {
 /** Catat tampilan yang akan ditinggalkan. Query kosong ikut dicatat: kembali ke bawaan juga sebuah pilihan. */
 export function rememberView(path: string, search: string, scrollTop: number) {
   const base = baseOf(path)
-  for (const [tab, pages] of Object.entries(GROUPS)) if (pages.includes(base)) lastInGroup.set(tab, base)
   if (base === TWIN) {
     if (twinSnapshot) views.set(base, twinSnapshot())
   } else {
@@ -45,17 +41,15 @@ export function rememberView(path: string, search: string, scrollTop: number) {
 
 export const savedScroll = (path: string) => scrolls.get(path) ?? 0
 
-/** Alamat tujuan satu klik menu. tab: item navbar ponsel (memulihkan sub-halaman dan Peta/Topologi); sidebar punya item sendiri untuk itu. */
-export function menuHref(href: string, fromPath: string, tab = false): string {
+/** Alamat tujuan satu klik menu. tab: item navbar ponsel (memulihkan Peta/Topologi); sidebar punya item sendiri untuk itu. */
+export function menuHref(href: string, tab = false): string {
   if (/[?#]/.test(href)) return href
-  const pages = tab ? GROUPS[href] : undefined
-  const target = pages && !pages.includes(baseOf(fromPath)) ? lastInGroup.get(href) ?? href : href
-  const search = views.get(target) ?? ''
-  if (target !== TWIN || tab) return target + search
+  const search = views.get(href) ?? ''
+  if (href !== TWIN || tab) return href + search
   const q = new URLSearchParams(search)
   q.delete('view')
   const qs = q.toString()
-  return qs ? `${target}?${qs}` : target
+  return qs ? `${href}?${qs}` : href
 }
 
 const kept = new Map<string, unknown>()
@@ -73,4 +67,4 @@ export function useKept<T>(key: string, initial: T): [T, (next: T | ((cur: T) =>
 }
 
 /** Hanya untuk tes. */
-export function forgetMenus() { views.clear(); scrolls.clear(); lastInGroup.clear(); kept.clear() }
+export function forgetMenus() { views.clear(); scrolls.clear(); kept.clear() }

@@ -236,7 +236,7 @@ export const onLinkClick = (e: React.MouseEvent<HTMLElement>, opts?: { transitio
   navigate(e.currentTarget.getAttribute('href') ?? '/', opts)
 }
 
-type MenuOpts = { tab?: boolean; sub?: boolean; transition?: boolean } // sub: pilihan Pemantauan | Laporan, mulai dari atas supaya pilihannya tetap di tempat
+type MenuOpts = { tab?: boolean; transition?: boolean }
 /** Buka halaman lewat menu: tampilan terakhirnya dipulihkan (menuMemory). Menu halaman yang sedang tampil menggulir ke atas tanpa
  *  mengubah filter; di Digital twin kembali ke seluruh kampus. tab = navbar ponsel: isi berganti seketika seperti tab aplikasi. */
 export function openMenu(href: string, opts: MenuOpts = {}) {
@@ -247,7 +247,7 @@ export function openMenu(href: string, opts: MenuOpts = {}) {
     else mainEl()?.scrollTo?.({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
     return
   }
-  navigate(menuHref(href, path, opts.tab), { transition: opts.tab ? false : opts.transition, restore: !opts.sub })
+  navigate(menuHref(href, opts.tab), { transition: opts.tab ? false : opts.transition, restore: true })
 }
 const plainClick = (e: React.MouseEvent<HTMLElement>) => !(e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
 export const onMenuClick = (e: React.MouseEvent<HTMLElement>, opts?: MenuOpts) => {
