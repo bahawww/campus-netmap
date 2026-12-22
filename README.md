@@ -18,11 +18,23 @@
 
 Universities, hospitals, and multi-building IT teams typically split physical network documentation across static spreadsheets, disconnected CAD drawings, and proprietary vendor-locked NMS suites. **Campus NetMap** provides an open-source, self-hosted alternative that unifies interactive 2D/3D indoor floorplans, real-time CRDT collaboration, deterministic topology and single-point-of-failure (SPOF) analysis, live network monitoring, and reporting in a **single standalone Node.js + SQLite process** (~30–40 MB RAM in Docker, with zero external database dependencies).
 
-| Indoor Network Map (Light) | Indoor Network Map (Dark) |
+![3D digital twin of a building with devices placed by floor](docs/screenshots/readme/twin-3d.png)
+
+| Floorplan (light) | Floorplan (dark) |
 | :---: | :---: |
-| ![Indoor Map Light](docs/screenshots/after/map-1366.png) | ![Indoor Map Dark](docs/screenshots/after/map-dark-1366.png) |
-| **Deterministic Topology & Pattern Health** | **Live Monitoring, Availability & Impact Triage** |
-| ![Topology View](docs/screenshots/after/topology-1366.png) | ![Monitoring Dashboard](docs/screenshots/after/monitoring-1366.png) |
+| ![2D floorplan in light theme](docs/screenshots/readme/map-light.png) | ![2D floorplan in dark theme](docs/screenshots/readme/map-dark.png) |
+| **Overview dashboard** | **Network topology** |
+| ![Overview with availability, latency and items needing attention](docs/screenshots/readme/overview.png) | ![Topology tree from router to switches to access points](docs/screenshots/readme/topology.png) |
+
+### On the phone
+
+<p align="center">
+  <img src="docs/screenshots/readme/mobile-overview.png" width="30%" alt="Overview on a phone">
+  <img src="docs/screenshots/readme/mobile-topology.png" width="30%" alt="Topology list on a phone">
+  <img src="docs/screenshots/readme/mobile-devices.png" width="30%" alt="Device list on a phone">
+</p>
+
+<sub>Screenshots use generated demo data. The interface is in Indonesian.</sub>
 
 ---
 
@@ -32,8 +44,10 @@ Universities, hospitals, and multi-building IT teams typically split physical ne
   Interactive vector floorplans ([MapLibre GL JS](https://maplibre.org/)) paired with a 3D architectural renderer ([Three.js](https://threejs.org/)) featuring extruded rooms and corridors, multi-floor stairs, vertical cable risers, rack elevations, log-distance Wi-Fi RSSI coverage estimation, visual version diffs, and historical status replay (time travel).
 - **Real-Time Collaborative CAD Editor (Desktop & Mobile)**
   Multi-user floorplan editing powered by [Yjs](https://yjs.dev/) CRDTs over WebSocket with live presence cursors, per-user undo/redo, vertex/edge/grid snapping, 45° ortho mode, wall-magnet snapping, cross-floor copy/paste, and a touch-friendly mobile bottom-navbar editor.
+- **Clean, Mobile-Ready Interface**
+  Light and dark themes, bottom navigation on phones, smooth page and panel transitions, and an installable web app with a basemap served by the app itself and a read-oriented offline mode for places without signal.
 - **Deterministic Graph & Topology Engine**
-  Pure-function network graph analysis ([Graphology](https://graphology.github.io/)) with bidirectional Dijkstra shortest-path routing, blast-radius and SPOF impact calculation, automatic topology pattern classification (`Ring`, `Mesh`, `Star`, `Bus`, `Tree`, `Hybrid`) with live health scoring, and a custom orthogonal layout engine verified by property-based tests.
+  Pure-function network graph analysis ([Graphology](https://graphology.github.io/)) with bidirectional Dijkstra shortest-path routing, blast-radius and SPOF impact calculation, automatic topology pattern classification (`Ring`, `Mesh`, `Star`, `Bus`, `Tree`, `Hybrid`) with live health scoring, and a custom orthogonal layout engine.
 - **Live Monitoring, SLA & Alert Escalation**
   Supports three monitoring modes out of the box:
   - **LibreNMS API v0** (`server/librenms.ts`) for live device status, active alerts, and port telemetry
@@ -43,7 +57,7 @@ Universities, hospitals, and multi-building IT teams typically split physical ne
 - **Declarative WebMCP & Streamable HTTP MCP**
   Ships with role-gated declarative WebMCP tool schemas (`src/webmcp.ts`, [docs/webmcp-report.md](docs/webmcp-report.md)) for browser agents alongside a Streamable HTTP MCP server (`/mcp`, [docs/mcp.md](docs/mcp.md)) and multi-vendor SNMP/Cisco/MikroTik adapter hub ([docs/multivendor.md](docs/multivendor.md)).
 - **Versioning, Audit Trail & Exports**
-  Automatic and manual gzipped map snapshots with atomic admin restore, full audit logs, vector floorplan PDF exports, Excel device/cable inventories, and printable A4 QR asset labels deep-linking to `/d/<device-id>`.
+  Automatic and manual gzipped map snapshots with atomic admin restore, full audit logs, vector floorplan PDF exports, and Excel device/cable inventories.
 
 ---
 
@@ -84,13 +98,13 @@ flowchart LR
 
 | Layer | Technology |
 | --- | --- |
-| Frontend UI | React 19, Next.js 16 (App Router, Turbopack), TypeScript 6, Zustand, Tailwind CSS 4, Base UI primitives (`src/ui/`), Lucide icons |
+| Frontend UI | React 19, Next.js 16 (App Router, Turbopack), TypeScript 6, Zustand, Tailwind CSS 4, Base UI primitives (`src/ui/`), Tabler icons |
 | 2D / 3D & Diagrams | MapLibre GL JS (`react-map-gl`), Three.js, `@xyflow/react`, Recharts |
 | Collaboration | Yjs (CRDT) + `y-websocket` with fail-closed server-side validation |
 | Backend & Storage | Node.js 22 (`node:http`, `node:sqlite`), custom server plugin host (`server/plugins.ts`) |
-| Graph & Analysis | `graphology`, `graphology-shortest-path`, custom pure geometry (`src/geo.ts`) & layout (`src/topology/layout.ts`) |
-| Exports | `jspdf`, `jspdf-autotable`, `write-excel-file`, `uqr` (lazy-loaded) |
-| Testing & Linting | Jest (`next/jest`), Playwright E2E, Testing Library, `fast-check`, property-based topology checker, `oxlint` |
+| Graph & Analysis | `graphology`, `graphology-shortest-path`, custom pure geometry (`src/geo.ts`) & layout (`src/topology/tidy.ts`) |
+| Exports | `jspdf`, `jspdf-autotable`, `write-excel-file` (lazy-loaded) |
+| Testing & Linting | Jest (`next/jest`), Playwright E2E, Testing Library, `fast-check`, `oxlint` |
 
 For detailed data models, CRDT conflict rules, and plugin boundaries, see [docs/architecture.md](docs/architecture.md).
 
@@ -218,7 +232,7 @@ Every pull request and push to `main` or `beta` is gated by [.github/workflows/c
 | --- | --- |
 | `npm run typecheck` | Strict TypeScript checks across frontend (`tsconfig.app.json`) and server (`tsconfig.node.json`) |
 | `npm run lint` | Fast static linting with `oxlint` |
-| `npm test` | Jest unit, validator, hygiene, and server integration test suites + randomized property-based topology checks (`scripts/check-topology.mts`) |
+| `npm test` | Jest unit, validator, hygiene, and server integration test suites |
 | `npm run test:e2e` | Multi-viewport Playwright E2E suite |
 | `npm run build` | Production `next build` verification |
 
@@ -228,7 +242,7 @@ Every pull request and push to `main` or `beta` is gated by [.github/workflows/c
 
 Campus NetMap follows a structured three-branch promotion pipeline with pull request reviews and CI checks at every stage:
 
-- **`alpha`** — active feature integration (currently incubating Streamable HTTP MCP server `/mcp`, multi-vendor SNMP/Cisco/MikroTik telemetry adapters, and multi-viewport Playwright E2E coverage).
+- **`alpha`** — active feature integration.
 - **`beta`** — staging and soak-testing branch promoted from `alpha` via PR.
 - **`main`** — stable production branch promoted from `beta` via PR, keeping existing campus map databases intact.
 
@@ -238,7 +252,7 @@ See [CHANGELOG.md](CHANGELOG.md) for milestone history and upcoming changes.
 
 ## Documentation
 
-> Note: Several internal design notes in `docs/` are authored in Indonesian and are being progressively translated.
+> Some design notes in `docs/` are written in Indonesian.
 
 | Document | Topic |
 | --- | --- |
@@ -246,8 +260,6 @@ See [CHANGELOG.md](CHANGELOG.md) for milestone history and upcoming changes.
 | [docs/invariants.md](docs/invariants.md) | Domain, geometric, and UI invariants enforced across the codebase |
 | [docs/research-digital-twin.md](docs/research-digital-twin.md) | Digital twin design research and 3D modeling decisions |
 | [docs/webmcp-report.md](docs/webmcp-report.md) | Declarative WebMCP tool schemas and browser verification report |
-| [docs/UPGRADE-PLAN.md](docs/UPGRADE-PLAN.md) | Multi-phase architectural upgrade roadmap |
-| [docs/bug-ledger.md](docs/bug-ledger.md) | Historical root-cause ledger for resolved defects |
 
 ---
 
