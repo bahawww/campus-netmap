@@ -114,7 +114,7 @@ export default function MapPanel({ className }: { className?: string }) {
   const dark = useTheme((s) => s.dark)
   const pal = (dark ? MAP.dark : MAP.light)
   // WebGL (300-1000 ms di main thread) baru dibuat setelah gerak halaman; kotaknya (latar + data-vt-map) ada sejak awal
-  const settled = useSettled()
+  const settled = useSettled(false)
   const mapRef = useRef<MapRef>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const [hot, setHot] = useState<{ id: string; x: number; y: number; w: number } | null>(null)

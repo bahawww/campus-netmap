@@ -23,20 +23,23 @@ export const lastNms = () => nmsSeen
 export const loadNms = () => fetchNms().then((s) => (nmsSeen = s))
 
 /** false sampai gerak halaman yang memasang komponen ini selesai: peta WebGL dan grafik dipasang sesudahnya, di tempat yang sudah dipesan.
- * Tanpa gerak (muat pertama, Back, reduced motion) langsung true sebelum layar digambar. */
-export function useSettled() {
+ * Tanpa gerak (muat pertama, Back, reduced motion) langsung true sebelum layar digambar.
+ * morphToo = false: pada morf ke/dari Digital twin tidak menunggu, supaya peta twin mengecil menjadi peta, bukan kotak kosong. */
+export function useSettled(morphToo = true) {
   const [ready, setReady] = useState(false)
   useLayoutEffect(() => {
     let live = true
     let timer: ReturnType<typeof setTimeout> | undefined
     const go = () => { if (live) setReady(true) }
-    const doc = document as { activeViewTransition?: { finished: Promise<void> } | null }
-    if (doc.activeViewTransition) doc.activeViewTransition.finished.then(go, go)
+    const doc = document as { activeViewTransition?: { finished: Promise<void>; types?: ReadonlySet<string> } | null }
+    const vt = doc.activeViewTransition
+    if (vt && !morphToo && vt.types?.has('morph')) go()
+    else if (vt) vt.finished.then(go, go)
     // Browser dengan View Transitions tapi tanpa activeViewTransition: durasi gerak halaman + jeda
     else if ('startViewTransition' in document && !('activeViewTransition' in document)) timer = setTimeout(go, 350)
     else go()
     return () => { live = false; clearTimeout(timer) }
-  }, [])
+  }, [morphToo])
   return ready
 }
 

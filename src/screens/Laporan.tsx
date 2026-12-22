@@ -743,7 +743,7 @@ export default function Laporan({ building }: { building?: string }) {
           <PageHeader title={pageTitle} subtitle={subtitle} stack className="min-w-0 grow basis-64" />
           <div className="flex flex-wrap items-center gap-2 max-lg:hidden">{periodSeg()}{printBtn()}</div>
         </div>
-        <div className="block lg:hidden print:hidden"><SubSwitch /></div>
+        <div className="block min-h-11 lg:hidden print:hidden"><SubSwitch /></div>
         <div className="sm:hidden print:hidden">{periodSeg(true)}</div>
         <div className="flex flex-wrap items-center gap-2 max-sm:hidden lg:hidden print:hidden">{periodSeg()}{printBtn()}</div>
 

@@ -551,8 +551,9 @@ function Monitoring({ data }: { data: Data }) {
           stack
         />
         {/* Bentuk atas sama dengan Laporan (QA 23d57a7: kepala 128 vs 76 membuat sub-menu melompat): kepala hanya judul +
-            subjudul, sub-menu tepat di bawahnya, baris kontrol ponsel turun di bawah sub-menu */}
-        <div className="block lg:hidden"><SubSwitch /></div>
+            subjudul, sub-menu tepat di bawahnya, baris kontrol ponsel turun di bawah sub-menu. min-h-11 = tinggi sub-menu, yang baru
+            dirender satu lukisan setelah halaman (menunggu jalur di store): tanpa itu isi di bawahnya turun 44 px */}
+        <div className="block min-h-11 lg:hidden"><SubSwitch /></div>
         {narrow && phoneFilters}
 
         {/* Satu bilah filter (mockup): gedung dan rentang di kiri, status data dan ekspor di kanan. Ponsel: hanya status data */}
@@ -1123,7 +1124,7 @@ export default function MonitoringPage() {
           subtitle={`${CAMPUS.short}, 24 jam terakhir`}
           stack
         />
-        <div className="block lg:hidden"><SubSwitch /></div>
+        <div className="block min-h-11 lg:hidden"><SubSwitch /></div>
         {narrow && <span aria-hidden="true" className="block h-10 w-full rounded-pill bg-skeleton coarse:h-11" />}
         <DataState
           label="data perangkat"
