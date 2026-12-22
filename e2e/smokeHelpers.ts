@@ -2,55 +2,22 @@
 import type { ConsoleMessage, Page, TestInfo } from '@playwright/test'
 import { expect } from './fixtures'
 
-/**
- * Daftar izin galat konsol. Hanya galat yang berasal dari host di bawah ini yang boleh lewat.
- * Alasan: sandbox tes memblokir host tile peta pihak ketiga (proxy menjawab 403 atau koneksi ditolak).
- * Aplikasi sudah punya cadangan (src/basemap.ts: style OpenFreeMap gagal -> raster OSM -> latar polos),
- * jadi galat jaringan ke host ini bukan bug aplikasi. Galat lain apa pun (termasuk dari origin aplikasi sendiri) membuat tes gagal.
- */
-export const SMOKE_ALLOWED_HOSTS = [
-  'tiles.openfreemap.org', // basemap vektor (style, tile, glyph, sprite) OpenFreeMap
-  'tile.openstreetmap.org', // basemap raster cadangan OpenStreetMap
-] as const
-
-const hostOf = (url: string) => {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return ''
-  }
-}
-const allowedHost = (h: string) => SMOKE_ALLOWED_HOSTS.some((a) => h === a || h.endsWith(`.${a}`))
-
-/**
- * Galat konsol boleh lewat hanya bila sumbernya host di daftar izin: lokasi pesan (mis. "Failed to load resource" dari tile),
- * atau semua URL di baris pertama teks (mis. MapLibre "AJAXError: Failed to fetch (0): https://tile.openstreetmap.org/...").
- * Baris berikutnya (stack trace ke chunk aplikasi) tidak dihitung; teks tanpa URL tidak pernah lolos.
- */
-export function smokeAllowed(text: string, url: string) {
-  if (url && allowedHost(hostOf(url))) return true
-  const urls = text.split('\n')[0].match(/https?:\/\/[^\s"')]+/g) ?? []
-  return urls.length > 0 && urls.every((u) => allowedHost(hostOf(u)))
-}
-
 export interface SmokeIssue { kind: 'console' | 'pageerror' | 'crash' | 'http5xx'; text: string; url: string }
 
 /** Pasang penjaga sebelum page.goto. Mengumpulkan galat konsol, pageerror (exception tak tertangkap), crash, dan respons 5xx dari origin aplikasi. */
 export function smokeWatch(page: Page, baseURL: string) {
   const issues: SmokeIssue[] = []
-  const allowed: SmokeIssue[] = []
   const origin = new URL(baseURL).origin
   page.on('console', (m: ConsoleMessage) => {
     if (m.type() !== 'error') return
-    const issue: SmokeIssue = { kind: 'console', text: m.text(), url: m.location().url ?? '' }
-    ;(smokeAllowed(issue.text, issue.url) ? allowed : issues).push(issue)
+    issues.push({ kind: 'console', text: m.text(), url: m.location().url ?? '' })
   })
   page.on('pageerror', (e) => issues.push({ kind: 'pageerror', text: `${e.name}: ${e.message}\n${e.stack ?? ''}`.trim(), url: page.url() }))
   page.on('crash', () => issues.push({ kind: 'crash', text: 'halaman crash', url: page.url() }))
   page.on('response', (r) => {
     if (r.status() >= 500 && r.url().startsWith(origin)) issues.push({ kind: 'http5xx', text: `${r.status()} ${r.request().method()} ${r.url()}`, url: r.url() })
   })
-  return { issues, allowed }
+  return { issues }
 }
 
 /** Tidak ada elemen yang membuat dokumen lebih lebar dari viewport. Soft assertion: tes jalan terus dan melaporkan semua masalah. */

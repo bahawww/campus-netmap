@@ -8,9 +8,12 @@ export function registerOfflinePwa(): void {
   if (env && env.NODE_ENV !== 'production') return
   if (!('serviceWorker' in navigator)) return
   registered = true
-  window.addEventListener('load', () => {
+  const register = () => {
     void navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
       // Abaikan bila browser menolak SW (mis. HTTP non-localhost)
     })
-  })
+  }
+  // Dipanggil dari efek React, yang biasanya berjalan setelah event load lewat
+  if (document.readyState === 'complete') register()
+  else window.addEventListener('load', register, { once: true })
 }

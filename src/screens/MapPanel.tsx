@@ -176,7 +176,7 @@ export default function MapPanel({ className }: { className?: string }) {
       geometry: { type: 'Polygon' as const, coordinates: [close(b.outline), ...(b.holes ?? []).map(close)] },
     })),
   }), [data, byId, hotId])
-  // Basemap sama dengan Digital Twin (null selama style vektor dimuat; gagal = cadangan raster OSM)
+  // Basemap sama dengan Digital Twin
   const style = useBaseStyle(dark)
 
   // Peta statis: bingkai ulang saat wadah berubah ukuran (rotasi layar, lebar jendela)
@@ -314,8 +314,6 @@ export default function MapPanel({ className }: { className?: string }) {
         <EmptyState icon={<EmptyFigure name="Terrain" label="Terrain: belum ada gedung" />} isCompact title="Belum ada gedung" description="Tambahkan gedung di editor peta Digital Twin." />
       ) : (
         <>
-          {/* Daftar gedung tidak menunggu style basemap: kerangka hanya di kotak peta, jadi panel tidak memanjang saat peta siap (CLS) */}
-          {!style ? <MapSkeleton /> : (
           <div
             ref={boxRef}
             role="img"
@@ -440,7 +438,6 @@ export default function MapPanel({ className }: { className?: string }) {
               </div>
             )}
           </div>
-          )}
 
           {/* Grid chip gedung: 4 kolom bila kartu lebar (@2xl), 2 kolom di tablet. Terburuk dulu; gedung kosong dilipat di balik satu tombol.
               Ponsel (mockup 390): tanpa grid; jalan ke gedung = Buka twin di kepala kartu dan ketuk gedung di peta */}
