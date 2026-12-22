@@ -15,6 +15,20 @@ export function TableSkeleton({ rows = 5, cols = 4, label = 'Memuat tabel…' }:
   )
 }
 
+// Kerangka tabel SLA (Laporan, di dalam @container kartu): tinggi baris sama dengan isi akhirnya (daftar 80 + garis, tabel 60 + garis
+// dan kepala 40), jadi kartu di bawahnya tidak bergeser saat laporan tiba.
+export function SlaRowsSkeleton({ rows, head = true, label }: { rows: number; head?: boolean; label: string }) {
+  return (
+    <div role="status" aria-label={label}>
+      {head && <div className="hidden h-10 items-center border-t border-line px-6 @4xl:flex"><Skeleton width="100%" height={16} radius={1} /></div>}
+      {Array.from({ length: rows }, (_, r) => (
+        <div key={r} className="box-content flex h-20 items-center border-t border-line sm:px-6 @4xl:h-15"><Skeleton width="100%" height={36} radius={1} /></div>
+      ))}
+      <span className="sr-only">{label}</span>
+    </div>
+  )
+}
+
 export function PanelSkeleton({ label = 'Memuat data…' }: { label?: string }) {
   return (
     <div role="status" aria-label={label} className="flex h-full flex-col gap-3 p-4">
@@ -66,12 +80,13 @@ export function MonitoringSkeleton() {
   )
 }
 
-// Kerangka daftar kartu gedung di bawah peta Ringkasan: memesan tinggi daftar supaya baris panel di bawahnya tidak melompat saat data tiba (CLS)
-export function CardListSkeleton({ count = 6 }: { count?: number }) {
+// Kerangka grid chip gedung di bawah peta Ringkasan: kisi dan tinggi yang sama dengan chip aslinya (tanpa grid di ponsel),
+// supaya baris panel di bawahnya tidak melompat saat data tiba (CLS)
+export function CardListSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <div aria-hidden="true" className="@container">
-      <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
-        {Array.from({ length: count }, (_, i) => <Skeleton key={i} width="100%" height={56} />)}
+    <div aria-hidden="true" className="@container max-sm:hidden">
+      <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+        {Array.from({ length: count }, (_, i) => <Skeleton key={i} width="100%" height={40} radius={1} />)}
       </div>
     </div>
   )

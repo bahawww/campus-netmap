@@ -19,11 +19,11 @@ import { PageHeader } from '../components/PageHeader'
 import { SubSwitch } from '../shell/BottomNav'
 import { DayAxis, DayGrid, DayLegend } from '../components/DayGrid'
 import { RouterLink } from '../components/Panel'
-import { DataState } from '../components/DataState'
+import { DATA_TIMEOUT_MS, DataState } from '../components/DataState'
 import { Notice } from '../components/Notice'
 import { KpiTiles, type Kpi } from './dashUi'
 import { EmptyFigure } from '../components/EmptyFigure'
-import { TableSkeleton } from '../components/Skeletons'
+import { SlaRowsSkeleton } from '../components/Skeletons'
 import { toast } from '../toast'
 import { num, pct, unit, dateTime, NONE } from '../format'
 import { cn } from '../ui/cn'
@@ -232,7 +232,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
     allowUnsortedState: false,
   })
   return (
-    <div className="fade-in">
+    <div>
       <div className="hidden border-t border-line @4xl:block print:block">
         <Table data={rows} idKey={(r) => r.id} columns={columns} density="default" plugins={{ sort: sortPlugin }} />
       </div>
@@ -289,22 +289,32 @@ function ReportCard({ id, title, subtitle, meta, aside, children, className }: {
   )
 }
 
-const slaCache = new Map<string, Report>()
+// Laporan terakhir per periode selama sesi (satu jawaban memuat semua gedung, jadi paling banyak dua entri) dan alarm terakhir:
+// kunjungan ulang langsung penuh, lalu disegarkan. lastDays = periode yang terakhir tampil, ditahan sampai periode baru siap.
+const slaCache = new Map<Days, Report>()
+let lastDays: Days | null = null
+let lastAlarms: AlarmExt[] | null = null
 
 export default function Laporan({ building }: { building?: string }) {
-  const [days, setDays] = useQueryState<Days>('hari', '30', DAY_OPTS)
-  const [rep, setRep] = useState<Report | null>(() => slaCache.get(days) ?? null) // stale-while-revalidate: kunjungan ulang tanpa skeleton
-  const [loading, setLoading] = useState(() => !slaCache.has(days))
-  const [err, setErr] = useState(false)
+  const [picked, setDays] = useQueryState<Days>('hari', '30', DAY_OPTS)
+  const [errDays, setErrDays] = useState<Days | null>(null)
+  const [, setGot] = useState(0) // naik tiap jawaban tiba: laporan dibaca dari slaCache
   const [reloadTick, setReloadTick] = useState(0)
   const [busy, setBusy] = useState<ExportKey | null>(null)
   const [sortBy, setSortBy] = useState<SortKey>('uptime')
   const [sortDir, setSortDir] = useState<SortDir>('asc')
   const [printedAt, setPrintedAt] = useState<string>('')
-  const [recentAlarms, setRecentAlarms] = useState<AlarmExt[] | null>(null)
+  const [recentAlarms, setRecentAlarms] = useState<AlarmExt[] | null>(lastAlarms)
   const [alarmErr, setAlarmErr] = useState(false)
   const data = useDataStore((s) => s.data)
   const search = useRoute((s) => s.search)
+
+  // `days` = periode angka yang sedang tampil, dipakai semua label; `picked` = pilihan pengguna. Berbeda hanya selama periode baru
+  // dimuat (pending): isi lama ditahan dengan label lamanya. Periode baru yang gagal tidak menahan isi lama.
+  const err = errDays === picked
+  const days = slaCache.has(picked) || err || !lastDays ? picked : lastDays
+  const rep = slaCache.get(days) ?? null
+  const pending = days !== picked
 
   // /laporan#ekspor: langsung ke Pusat ekspor
   useEffect(() => {
@@ -313,11 +323,11 @@ export default function Laporan({ building }: { building?: string }) {
 
   useEffect(() => {
     let live = true
-    const hit = slaCache.get(days)
-    setRep(hit ?? null)
-    setLoading(!hit)
-    setErr(false)
-    void fetch(`/api/sla?days=${days}&by=building`)
+    if (slaCache.has(picked)) lastDays = picked
+    setErrDays(null)
+    // Isi lama tidak ditahan tanpa akhir: batasnya sama dengan DataState
+    const giveUp = lastDays && lastDays !== picked ? setTimeout(() => setErrDays(picked), DATA_TIMEOUT_MS) : undefined
+    void fetch(`/api/sla?days=${picked}&by=building`)
       .then(authed)
       .then((r) => {
         if (!r.ok) throw new Error(String(r.status))
@@ -325,32 +335,32 @@ export default function Laporan({ building }: { building?: string }) {
       })
       .then(
         (r) => {
-          slaCache.set(days, r)
+          slaCache.set(picked, r)
           if (!live) return
-          setRep(r)
-          setErr(false)
-          setLoading(false)
+          clearTimeout(giveUp)
+          lastDays = picked
+          setErrDays(null)
+          setGot((n) => n + 1)
           setPrintedAt(fmtDate(r.to))
         },
         () => {
-          if (!live) return
-          setErr(true)
-          setLoading(false)
+          if (live) setErrDays(picked)
         },
       )
     return () => {
       live = false
+      clearTimeout(giveUp)
     }
-  }, [days, reloadTick])
+  }, [picked, reloadTick])
 
   useEffect(() => {
     let live = true
     void fetchAlarms('state=open,ack,resolved&limit=500').then(
-      (rows) => { if (live) { setRecentAlarms(rows as AlarmExt[]); setAlarmErr(false) } },
+      (rows) => { lastAlarms = rows as AlarmExt[]; if (live) { setRecentAlarms(lastAlarms); setAlarmErr(false) } },
       () => { if (live) setAlarmErr(true) },
     )
     return () => { live = false }
-  }, [days, reloadTick])
+  }, [picked, reloadTick])
 
   const retry = useCallback(() => {
     setReloadTick((n) => n + 1)
@@ -425,6 +435,8 @@ export default function Laporan({ building }: { building?: string }) {
   // Seleksi dari URL: tanpa gedung atau "kampus" = seluruh kampus
   const isCampus = !building || building === CAMPUS
   const selRow = useMemo(() => (!isCampus ? rep?.rows.find((r) => keyOf(r) === building) : undefined), [isCampus, rep, building])
+  // Kerangka hanya bila belum ada yang bisa ditampilkan: belum pernah ada laporan, atau gedung ini tidak ada di laporan yang ditahan
+  const loading = !err && (!rep || (pending && !isCampus && !selRow))
   const scopeId = selRow ? selRow.id : ''
   const scopeName = selRow ? selRow.name : 'semua gedung'
   const hrefOf = useCallback((id: string) => `${reportPath(id)}${search}`, [search])
@@ -535,8 +547,8 @@ export default function Laporan({ building }: { building?: string }) {
       desc: rep ? `Tabel di atas, ${days} hari, ${num(bldCount)} gedung` : `Tabel di atas, ${days} hari`,
       icon: Table2,
       actions: [
-        { key: 'sla-csv', label: 'CSV', disabled: !rep || loading, onRun: doSlaCsv },
-        { key: 'sla-xlsx', label: 'Excel', disabled: !rep || loading, onRun: doSlaXlsx },
+        { key: 'sla-csv', label: 'CSV', disabled: !rep || loading || pending, onRun: doSlaCsv },
+        { key: 'sla-xlsx', label: 'Excel', disabled: !rep || loading || pending, onRun: doSlaXlsx },
       ],
     },
     {
@@ -592,8 +604,9 @@ export default function Laporan({ building }: { building?: string }) {
   const kpis = useMemo<Kpi[] | null>(() => {
     if (loading || !rep) {
       if (!loading) return null
+      // Ubin kedua dan keempat memesan catatan dua baris (nama gedung), seperti isi akhirnya di pita lebar dan 2x2
       const labels = isCampus ? ['Uptime kampus', 'Di bawah target', 'Insiden', 'Gangguan terlama', 'Data ping'] : ['Uptime', 'RTT rata-rata', 'Insiden', 'Data ping']
-      return labels.map((label, i) => ({ id: String(i), label, value: NONE, note: 'Memuat…', wideOnly: i === 4 }))
+      return labels.map((label, i) => ({ id: String(i), label, value: NONE, note: i % 2 ? <>Memuat…<br />{'\u00a0'}</> : 'Memuat…', wideOnly: i === 4 }))
     }
     if (isCampus && summary) {
       const delta = rep.prevIncidents == null ? null : summary.totalIncidents - rep.prevIncidents
@@ -638,15 +651,22 @@ export default function Laporan({ building }: { building?: string }) {
   // Di bawah sm segmen pindah ke bawah sub-menu (selebar penuh) dan dua tombol ke bawah KPI, supaya kepala Laporan setinggi kepala
   // Pemantauan dan sub-menu Pemantauan|Laporan tidak melompat (e2e mobileSpec).
   const periodSeg = (fill?: boolean) => (
-    <SegmentedControl label="Periode laporan" size="sm" layout={fill ? 'fill' : 'hug'} value={days} onChange={(v) => setDays(v as Days)}>
+    <SegmentedControl label="Periode laporan" size="sm" layout={fill ? 'fill' : 'hug'} value={picked} onChange={(v) => setDays(v as Days)}>
       <SegmentedControlItem value="7" label="7 hari" />
       <SegmentedControlItem value="30" label="30 hari" />
     </SegmentedControl>
   )
   const printBtn = (wide?: boolean) => (
-    <Button variant="secondary" size={wide ? 'md' : 'sm'} label="Cetak laporan" width={wide ? '100%' : undefined} icon={<Printer aria-hidden="true" size={16} className="shrink-0" />} isDisabled={!rep || loading || busy !== null} onClick={doPrint} />
+    <Button variant="secondary" size={wide ? 'md' : 'sm'} label="Cetak laporan" width={wide ? '100%' : undefined} icon={<Printer aria-hidden="true" size={16} className="shrink-0" />} isDisabled={!rep || loading || pending || busy !== null} onClick={doPrint} />
   )
 
+  // Jumlah baris yang akan tampil (gedung berperangkat, atau perangkat gedung ini): kerangka setinggi isi akhirnya
+  const expected = useMemo(() => {
+    const devs = data?.devices.features ?? []
+    return isCampus ? new Set(devs.map((f) => f.properties.building)).size : devs.filter((f) => f.properties.building === building).length
+  }, [data, isCampus, building])
+  // Isi yang ditahan meredup ringan bila periode baru belum siap dalam sekejap
+  const dim = cn('transition-opacity duration-fast', pending && 'opacity-60 delay-150')
   const notFound = !isCampus && !loading && !err && rep && !selRow
   const slaTitle = isCampus ? 'SLA per gedung' : 'SLA per perangkat'
   const slaSub = (
@@ -661,7 +681,7 @@ export default function Laporan({ building }: { building?: string }) {
       loading={loading}
       error={err ? 'Server tidak menjawab /api/sla. Periksa koneksi lalu coba lagi' : null}
       onRetry={retry}
-      skeleton={<div className="border-t border-line py-4 sm:px-6"><TableSkeleton rows={5} cols={6} label="Memuat tabel laporan SLA…" /></div>}
+      skeleton={<SlaRowsSkeleton rows={expected || 5} label="Memuat tabel laporan SLA…" />}
       className="border-t border-line py-4 sm:px-6"
     >
       {!rep || !rep.rows.length ? (
@@ -736,10 +756,10 @@ export default function Laporan({ building }: { building?: string }) {
           />
         ) : (
           <>
-            {kpis && <div className={cn('print:hidden', !loading && 'fade-in')}><KpiTiles items={kpis} label={selRow ? `Ringkasan SLA ${selRow.name}` : 'Ringkasan SLA kampus'} /></div>}
+            {kpis && <div className={cn('print:hidden', dim)}><KpiTiles items={kpis} label={selRow ? `Ringkasan SLA ${selRow.name}` : 'Ringkasan SLA kampus'} /></div>}
             <div className="sm:hidden print:hidden">{printBtn(true)}</div>
 
-            <ReportCard id="sla" className="sm:mt-4" title={slaTitle} subtitle={slaSub} meta={`${days} hari`} aside={rep?.grid && !err ? <DayLegend showMaint={hasMaintGrid} className="basis-full sm:basis-auto" /> : undefined}>
+            <ReportCard id="sla" className={cn('sm:mt-4', dim)} title={slaTitle} subtitle={slaSub} meta={`${days} hari`} aside={(rep ? rep.grid : isCampus) && !err ? <DayLegend showMaint={hasMaintGrid} className="basis-full sm:basis-auto" /> : undefined}>
               {slaBody}
             </ReportCard>
 
@@ -755,6 +775,7 @@ export default function Laporan({ building }: { building?: string }) {
             {isCampus && (
               <ReportCard
                 id="berulang"
+                className={dim}
                 title="Gangguan berulang"
                 subtitle={alarmCapped ? `Perangkat dengan minimal 2 insiden dalam ${days} hari (dari maks 500 alarm terbaru)` : `Perangkat dengan minimal 2 insiden akar dalam ${days} hari terakhir`}
               >
@@ -762,6 +783,8 @@ export default function Laporan({ building }: { building?: string }) {
                   <div className="border-t border-line p-4 sm:px-6">
                     <Notice status="warning" title="Ringkasan gangguan berulang belum dapat dimuat" description="Server tidak menjawab permintaan /api/alarms." />
                   </div>
+                ) : !recentAlarms ? (
+                  <SlaRowsSkeleton rows={3} head={false} label="Memuat gangguan berulang…" />
                 ) : recurringFaults.length === 0 ? (
                   <div className="border-t border-line py-4 sm:px-6">
                     <EmptyState

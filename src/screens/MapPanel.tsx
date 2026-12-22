@@ -9,7 +9,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { DataState } from '../components/DataState'
 import { CardListSkeleton } from '../components/Skeletons'
 import { retryData, useDataStore } from '../dataStore'
-import { DashCard, MAP_H } from './dashUi'
+import { DashCard, MAP_H, MAP_SUB, useSettled } from './dashUi'
 import { useBaseStyle } from '../basemap'
 import { bbox, close } from '../geo'
 import { MAP } from '../mapPalette'
@@ -113,6 +113,8 @@ export default function MapPanel({ className }: { className?: string }) {
   const ov = useOverview()
   const dark = useTheme((s) => s.dark)
   const pal = (dark ? MAP.dark : MAP.light)
+  // WebGL (300-1000 ms di main thread) baru dibuat setelah gerak halaman; kotaknya (latar + data-vt-map) ada sejak awal
+  const settled = useSettled()
   const mapRef = useRef<MapRef>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const [hot, setHot] = useState<{ id: string; x: number; y: number; w: number } | null>(null)
@@ -280,7 +282,7 @@ export default function MapPanel({ className }: { className?: string }) {
       className={className}
       flat
       title="Peta kampus"
-      subtitle={<span className="max-sm:hidden">Warna gedung mengikuti perangkat terburuk di dalamnya.</span>}
+      subtitle={MAP_SUB}
       action={
         <>
           {ov && listed.length > 0 && (
@@ -321,7 +323,7 @@ export default function MapPanel({ className }: { className?: string }) {
             className={cn('relative w-full overflow-hidden rounded-panel bg-map-ground', MAP_H)}
             data-vt-map
           >
-            <Map
+            {settled && <Map
               ref={mapRef}
               id="netmap-overview"
               mapStyle={style}
@@ -381,7 +383,7 @@ export default function MapPanel({ className }: { className?: string }) {
                   </span>
                 </Marker>
               ))}
-            </Map>
+            </Map>}
             {/* Garis rambut callout: label ke titik kecil di denah gedungnya; tidak memotong gedung atau label lain (calloutSpot) */}
             {leaders.length > 0 && (
               <svg aria-hidden="true" className="pointer-events-none absolute inset-0 w-full h-full text-fg">
@@ -441,7 +443,7 @@ export default function MapPanel({ className }: { className?: string }) {
 
           {/* Grid chip gedung: 4 kolom bila kartu lebar (@2xl), 2 kolom di tablet. Terburuk dulu; gedung kosong dilipat di balik satu tombol.
               Ponsel (mockup 390): tanpa grid; jalan ke gedung = Buka twin di kepala kartu dan ketuk gedung di peta */}
-          <div className="@container fade-in flex flex-col gap-2 max-sm:hidden">
+          <div className="@container flex flex-col gap-2 max-sm:hidden">
             <ul id="daftar-gedung" aria-label="Daftar gedung" className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
               {(showEmpty ? listed : listed.slice(0, firstEmpty)).map((b, i) => (
                 <li
