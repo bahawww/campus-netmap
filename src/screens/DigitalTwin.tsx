@@ -1,5 +1,5 @@
 import { createPortal, flushSync } from 'react-dom'
-import { Fragment, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ComponentType } from 'react'
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ComponentType } from 'react'
 import { Building2, Check, ChevronDown, ChevronUp, Copy, Eye, FlaskConical, History, Layers, Map as MapIcon, MoreHorizontal, Network, PanelLeftOpen, PencilRuler, Tag } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
@@ -715,9 +715,8 @@ function TwinBody() {
   }, [tabletDetail, setSideHidden])
   // Bantuan editor tampil di panel samping: buka panel/sheet bila sedang tersembunyi
   useEffect(() => { if (!help) return; setSideHidden(false); setSideSheet((s) => (s === 'peek' ? 'half' : s)) }, [help, setSideHidden, setSideSheet])
-  // Sidebar aplikasi jadi rail ikon selama mengedit di desktop; pilihan tersimpan pengguna tidak disentuh.
-  // Layout effect: rail dan editor berganti di frame yang sama
-  useLayoutEffect(() => {
+  // Sidebar aplikasi jadi rail ikon selama mengedit di desktop; pilihan tersimpan pengguna tidak disentuh
+  useEffect(() => {
     useEditRail.setState({ on: editing && !mobile, phone: editing && mobile })
     return () => useEditRail.setState({ on: false, phone: false })
   }, [editing, mobile])

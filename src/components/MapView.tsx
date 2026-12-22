@@ -1244,6 +1244,8 @@ export default function MapView({
     // Panel buka/tutup tidak boleh menggeser peta: pusat baru = titik yang sekarang berada di tengah area terlihat yang baru
     const apply = () => {
       const el = m.getContainer()
+      // Masuk edit: sidebar menyempit dan padding berganti di frame yang sama. Tanpa ini unproject memakai ukuran lama dan isi peta melompat setengah selisihnya
+      if (m.getCanvas().clientWidth !== el.clientWidth) m.resize()
       const at = m.unproject([(padLeft + el.clientWidth - padRight) / 2, el.clientHeight / 2])
       m.jumpTo({ center: at, padding: { left: padLeft, top: 0, right: padRight, bottom: 0 } })
     }
