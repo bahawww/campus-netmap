@@ -796,3 +796,42 @@
   &[data-ending-style], &[data-starting-style] { height: 0; }
   @media (prefers-reduced-motion: reduce) { transition: none; }
 }
+
+/* ---- Chip gedung level Kampus Digital twin (src/components/campusLabels3d.ts), kelas cl3-* ---- */
+@layer components {
+  .cl3-layer { --cl3-select: var(--sig-select, var(--color-fg)); font-family: var(--font-sans); }
+  .cl3-anchor { --cl3-stem: 20px; width: 0; height: 0; }
+  .cl3-stem {
+    position: absolute; left: -0.5px; bottom: 0; width: 1px; height: var(--cl3-stem);
+    background-color: var(--color-line-strong); pointer-events: none;
+  }
+  .cl3-stem::after {
+    content: ""; position: absolute; left: -1.5px; bottom: -2px; width: 4px; height: 4px;
+    border-radius: var(--radius-pill); background-color: var(--color-line-strong);
+  }
+  .cl3-chip {
+    position: absolute; left: 0; bottom: var(--cl3-stem); transform: translateX(-50%);
+    display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 4px 8px;
+    white-space: nowrap; cursor: pointer; pointer-events: auto;
+    font-family: var(--font-sans); font-size: var(--text-caption); line-height: var(--text-caption--line-height);
+    font-weight: var(--font-weight-body); color: var(--color-fg);
+    background-color: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-popover);
+    transition: background-color var(--motion-dur-fast) var(--motion-ease-out);
+  }
+  /* Target sentuh 44 px tinggi hanya di layar sentuh: di desktop area ekstra menimpa balok gedung tetangga dan mencuri klik (klik MST masuk ke LTT) */
+  @media (pointer: coarse) { .cl3-chip::after { content: ""; position: absolute; inset: -10px -4px; } }
+  .cl3-chip:hover { background-color: var(--color-surface-hover); }
+  .cl3-chip:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+  .cl3-chip.cl3-selected { border-color: var(--cl3-select); box-shadow: 0 0 0 1px var(--cl3-select), var(--shadow-popover); }
+  .cl3-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: var(--radius-pill); background-color: var(--color-status-ok-dot); }
+  .cl3-code { font-weight: var(--font-weight-emphasis); color: var(--color-fg); }
+  .cl3-words { margin-left: 4px; font-variant-numeric: tabular-nums; color: var(--color-fg-muted); }
+  .cl3-tone-down .cl3-dot { background-color: var(--color-status-danger-dot); }
+  .cl3-tone-down .cl3-words { color: var(--color-status-danger); font-weight: var(--font-weight-emphasis); }
+  .cl3-tone-warn .cl3-dot { background-color: var(--color-status-warn-dot); }
+  .cl3-tone-warn .cl3-words { color: var(--color-status-warn); font-weight: var(--font-weight-emphasis); }
+  .cl3-tone-offline .cl3-dot { background-color: transparent; border: 1.5px dashed var(--color-fg-subtle); }
+  .cl3-tone-empty .cl3-dot { background-color: transparent; border: 1px solid var(--color-line-strong); }
+  @media (prefers-reduced-motion: reduce) { .cl3-chip { transition: none; } }
+}

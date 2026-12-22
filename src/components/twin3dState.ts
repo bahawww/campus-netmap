@@ -223,7 +223,7 @@ export function useTwin3d({ mapRef, show3d, buildingId, devices, links, incident
   const tourPrev = useCallback(() => stepTour(-1), [stepTour])
   const tourTogglePause = useCallback(() => setTour((t) => (t.active ? { ...t, paused: !t.paused } : t)), [])
 
-  const focusDevice = useCallback((id: string) => {
+  const focusDevice = useCallback((id: string, padding?: { left: number; top: number; right: number; bottom: number }) => {
     const m = mapRef.current?.getMap()
     if (!m) return
     stopOrbit.current?.()
@@ -239,7 +239,7 @@ export function useTwin3d({ mapRef, show3d, buildingId, devices, links, incident
     const br = m.getBearing()
     applyRef.current?.({ id: 'focus', name: f.properties.name, bid: f.properties.building, level: f.properties.level, center: pt, zoom, pitch: 64, bearing: br })
     setTraceSel({ kind: 'dev', id })
-    m.flyTo({ center: pt, zoom, pitch: 64, bearing: br, duration: 900, essential: true })
+    m.flyTo({ center: pt, zoom, pitch: 64, bearing: br, duration: 900, essential: true, ...(padding ? { padding } : {}) })
   }, [mapRef, devices.features, captureView])
 
   const returnCamera = useCallback(() => {

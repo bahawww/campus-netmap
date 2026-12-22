@@ -230,6 +230,7 @@ export function createVendorMetricsProvider(deps: VendorMetricsDeps = {}): Metri
         latencyMs: latencyMs === null ? null : round(latencyMs, 1),
         lossPct,
         score: anScore.get(d.id) ?? null,
+        // clients/loadPct sengaja tidak diisi: snapshot vendor belum membawa jumlah klien Wi-Fi atau beban radio.
       }
     })
   }

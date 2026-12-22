@@ -63,14 +63,17 @@ float lvCode = uLv[int(clamp(aMeta.x, 0.0, ${MAX_LV - 1}.0))];
 vTier = mod(lvCode, 4.0);
 vHealth = floor(lvCode / 4.0 + 0.01);`
 const makeFHead = (isMesh: boolean) =>
-  'uniform vec3 uCur;\nuniform vec3 uGhost;\nuniform vec3 uWarn;\nuniform vec3 uDown;\nuniform vec3 uAlpha;\nuniform float uHealthOn;\nuniform float uGrid;\nuniform vec3 uGridColor;\nuniform vec2 uFog;\nuniform vec3 uFogColor;\nuniform float uPass;\nuniform float uAo;\nuniform float uShade;\nvarying float vTier;\nvarying float vHealth;\nvarying vec2 vWorldXY;\nvarying float vTop;\nvarying float vClipW;\n' + (isMesh ? 'varying vec3 vLocalNorm;\n' : '')
+  'uniform vec3 uCur;\nuniform vec3 uGhost;\nuniform vec3 uWarn;\nuniform vec3 uDown;\nuniform vec3 uAlpha;\nuniform float uHealthOn;\nuniform float uGrid;\nuniform vec3 uGridColor;\nuniform vec2 uFog;\nuniform vec3 uFogColor;\nuniform float uPass;\nuniform float uAo;\nuniform float uShade;\nuniform float uTopOn;\nuniform vec3 uTopColor;\nvarying float vTier;\nvarying float vHealth;\nvarying vec2 vWorldXY;\nvarying float vTop;\nvarying float vClipW;\n' + (isMesh ? 'varying vec3 vLocalNorm;\n' : '')
 const makeFBody = (isMesh: boolean) => `#include <color_fragment>
 if (vTier > 2.5) discard;
 if (uPass > 0.5 && uPass < 1.5 && vTier > 1.5) discard;
 if (uPass > 1.5 && vTier < 1.5) discard;
 if (vTier > 1.5) diffuseColor.rgb = uGhost;
 else if (vTier > 0.5) diffuseColor.rgb = uCur;
-if (uHealthOn > 0.5 && vHealth > 0.5) {
+${isMesh ? `if (uTopOn > 0.5 && vLocalNorm.z > 0.5 && vTier < 1.5) {
+  diffuseColor.rgb = vTier > 0.5 ? mix(uCur, uTopColor, 0.45) : uTopColor;
+}
+` : ''}if (uHealthOn > 0.5 && vHealth > 0.5) {
   vec3 hCol = vHealth > 1.5 ? uDown : uWarn;
   diffuseColor.rgb = abs(vTier - 1.0) < 0.1 ? hCol : mix(diffuseColor.rgb, hCol, 0.32);
 }
@@ -112,9 +115,9 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
 
 type Shared = { uF: { value: number }; uLv: { value: Float32Array }; uCurLv: { value: number }; uFog: { value: THREE.Vector2 } }
 // Material padat/kaca/garis dengan terurai di vertex shader. GLSL sama untuk semua instans sejenis (beda hanya uniform), jadi cache program three aman.
-function explodeMat<M extends THREE.MeshStandardMaterial | THREE.LineBasicMaterial>(m: M, shared: Shared, c: { cur: string; ghost: string; warn?: string; down?: string; grid?: string; fogColor: string; pass: 0 | 1 | 2; ao?: boolean; shade?: boolean; alpha: [number, number, number] }, order: number) {
+function explodeMat<M extends THREE.MeshStandardMaterial | THREE.LineBasicMaterial>(m: M, shared: Shared, c: { cur: string; ghost: string; warn?: string; down?: string; grid?: string; top?: string; fogColor: string; pass: 0 | 1 | 2; ao?: boolean; shade?: boolean; alpha: [number, number, number] }, order: number) {
   const isMesh = m instanceof THREE.MeshStandardMaterial
-  const u = { uCur: { value: new THREE.Color(c.cur) }, uGhost: { value: new THREE.Color(c.ghost) }, uWarn: { value: new THREE.Color(c.warn ?? c.cur) }, uDown: { value: new THREE.Color(c.down ?? c.cur) }, uAlpha: { value: new THREE.Vector3(...c.alpha) }, uHealthOn: { value: c.warn ? 1 : 0 }, uGrid: { value: c.grid ? 1 : 0 }, uGridColor: { value: new THREE.Color(c.grid ?? c.cur) }, uFogColor: { value: new THREE.Color(c.fogColor) }, uPass: { value: c.pass }, uAo: { value: c.ao ? 1 : 0 }, uShade: { value: c.shade ? 1 : 0 } }
+  const u = { uCur: { value: new THREE.Color(c.cur) }, uGhost: { value: new THREE.Color(c.ghost) }, uWarn: { value: new THREE.Color(c.warn ?? c.cur) }, uDown: { value: new THREE.Color(c.down ?? c.cur) }, uAlpha: { value: new THREE.Vector3(...c.alpha) }, uHealthOn: { value: c.warn ? 1 : 0 }, uGrid: { value: c.grid ? 1 : 0 }, uGridColor: { value: new THREE.Color(c.grid ?? c.cur) }, uFogColor: { value: new THREE.Color(c.fogColor) }, uPass: { value: c.pass }, uAo: { value: c.ao ? 1 : 0 }, uShade: { value: c.shade ? 1 : 0 }, uTopOn: { value: c.top ? 1 : 0 }, uTopColor: { value: new THREE.Color(c.top ?? c.cur) } }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, u)
     s.vertexShader = s.vertexShader
@@ -259,7 +262,7 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   const mats = {
     slab: explodeMat(new THREE.MeshStandardMaterial({ color: b.slab, ...solidOpts, roughness: 0.68 }), shared, { cur: b.curSlab, ghost: b.ghostSlab, grid: b.curEdge, fogColor: pal.ground, pass: 1, shade: true, alpha: A_SLAB }, 1),
     roof: explodeMat(new THREE.MeshStandardMaterial({ color: b.roof, ...solidOpts, roughness: 0.72 }), shared, { cur: b.roof, ghost: b.roof, fogColor: pal.ground, pass: 1, shade: true, alpha: A_ROOF }, 1.1),
-    wall: explodeMat(new THREE.MeshStandardMaterial({ color: b.wall, ...solidOpts }), shared, { cur: b.curWall, ghost: b.ghostWall, fogColor: pal.ground, pass: 1, ao: true, alpha: A_WALL }, 2),
+    wall: explodeMat(new THREE.MeshStandardMaterial({ color: b.wall, ...solidOpts }), shared, { cur: b.curWall, ghost: b.ghostWall, top: b.wallTop, fogColor: pal.ground, pass: 1, ao: true, alpha: A_WALL }, 2),
     column: explodeMat(new THREE.MeshStandardMaterial({ color: b.column, ...solidOpts, roughness: 0.58 }), shared, { cur: b.curWall, ghost: b.ghostWall, fogColor: pal.ground, pass: 1, ao: true, alpha: A_COLUMN }, 2.2),
     door: explodeMat(new THREE.MeshStandardMaterial({ color: b.door, ...solidOpts, roughness: 0.55 }), shared, { cur: b.door, ghost: b.ghostWall, fogColor: pal.ground, pass: 1, ao: true, alpha: A_DOOR }, 2.5),
     step: explodeMat(new THREE.MeshStandardMaterial({ color: b.step, ...solidOpts, roughness: 0.5 }), shared, { cur: b.step, ghost: b.ghostWall, fogColor: pal.ground, pass: 1, ao: true, alpha: A_STEP }, 3),

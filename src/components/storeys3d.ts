@@ -8,10 +8,10 @@ export const SLAB_H = 0.3 // m tebal pelat lantai
 // Puncak dinding = pecahan tinggi lantai (offTop 0, fh = WALL_FRAC·H): selalu di bawah alas pelat berikut untuk semua H > 0 dan faktor terurai f > 0
 export const WALL_FRAC = 0.72
 const MIN_WALL_H = 0.15
-export const WALL_T = 0.18 // m tebal dinding ruangan
+export const WALL_T = 0.3 // m tebal dinding ruangan (tebal agar terbaca sebagai dinding 3D; tutup atas pal.b3d.wallTop)
 const GLASS_WALL_T = 0.08 // m tebal dinding ruangan bermaterial kaca
 const JAMB_W = 0.07 // m lebar kusen pintu kiri/kanan
-const JAMB_T = WALL_T + 0.05 // m tebal kusen lebih menonjol dari dinding ruangan
+const JAMB_T = WALL_T + 0.04 // m tebal kusen lebih menonjol dari dinding ruangan
 const DOOR_SWING_RAD = (55 * Math.PI) / 180
 export const ROOF_H = 0.22
 export const PARAPET_H = 0.55

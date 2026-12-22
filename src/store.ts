@@ -54,6 +54,8 @@ interface MapState {
   level: number
   levels: Record<string, number> // lantai terakhir dilihat per gedung (hanya di memori halaman: refresh / login ulang = kembali ke bawaan)
   selectedId: string | null
+  campusSel: string | null // gedung terpilih di level Kampus (kartu status terbuka, belum masuk)
+  setCampusSel: (id: string | null) => void
   types: Record<DeviceType, boolean>
   query: string
   setBuilding: (id: string) => void
@@ -94,9 +96,11 @@ export const useMapStore = create<MapState>((set) => ({
   level: 0,
   levels: {},
   selectedId: null,
+  campusSel: null,
+  setCampusSel: (campusSel) => set({ campusSel }),
   types: { router: true, switch: true, ap: true, server: true, ups: true, patch: true },
   query: '',
-  setBuilding: (buildingId) => set((s) => ({ buildingId, level: s.levels[buildingId] ?? 0, selectedId: null, inspecting: false })),
+  setBuilding: (buildingId) => set((s) => ({ buildingId, campusSel: null, level: s.levels[buildingId] ?? 0, selectedId: null, inspecting: false })),
   setLevel: (level) => set((s) => ({ level, selectedId: null, inspecting: false, levels: s.buildingId ? { ...s.levels, [s.buildingId]: level } : s.levels })),
   // Memilih perangkat dari lantai lain ikut pindah lantai (seperti klik POI di peta bandara)
   select: (selectedId, level, buildingId) => set((s) => {
