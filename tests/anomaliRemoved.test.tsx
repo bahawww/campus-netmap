@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { cleanup, render, screen } from '@testing-library/react'
 stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
 const { default: Shell } = require('../src/shell/Shell')
-const { BottomNav, SubSwitch, subGroupFor } = require('../src/shell/BottomNav')
+const { BottomNav } = require('../src/shell/BottomNav')
 const { useRoute } = require('../src/router')
 const { LEGACY_REDIRECTS } = require('../next.config')
 const root = join(__dirname, '..')
@@ -22,12 +22,6 @@ describe('Anomali tidak ada lagi di UI', () => {
     expect(screen.getAllByRole('link').filter((a) => a.getAttribute('href') === '/anomali')).toEqual([])
     expect(screen.queryAllByRole('link', { name: /^Anomali/ })).toEqual([])
     sessionStorage.removeItem('fw.rail.narrow')
-  })
-  it('halaman Alarm di ponsel tidak lagi punya sub-menu Alarm | Anomali', () => {
-    expect(subGroupFor('/alarm')).toBeUndefined()
-    useRoute.setState({ path: '/alarm' })
-    const { container } = render(<SubSwitch inset={false} />)
-    expect(container.textContent).not.toContain('Anomali')
   })
   it('halaman dihapus, Ctrl K dan tab Alarm tanpa Anomali, rute lama dialihkan ke Digital twin', () => {
     expect(existsSync(join(root, 'src/screens/Anomalies.tsx'))).toBe(false)

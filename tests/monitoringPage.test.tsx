@@ -75,6 +75,15 @@ describe('Pemantauan', () => {
     expect(within(screen.getByRole('region', { name: 'Ringkasan telemetri' })).getByText('Perangkat terpantau')).toBeTruthy()
   })
 
+  it('kunjungan ulang langsung berisi telemetri terakhir, tanpa skeleton, sebelum server menjawab', async () => {
+    await act(async () => { render(<MonitoringPage />) })
+    cleanup()
+    render(<MonitoringPage />)
+    // Kartu trafik dan tekanan memakai store metrik (tidak diisi di tes ini)
+    for (const name of [/Latensi dan paket hilang/, /Ketersediaan per gedung/, /Discovery/]) expect(screen.getByRole('region', { name }).querySelector('[data-skeleton]')).toBeNull()
+    expect(screen.getByRole('list', { name: 'Ketersediaan per gedung' })).toBeTruthy()
+  })
+
   it('filter gedung (?gedung=) menyempitkan KPI dan garis waktu ke satu gedung', async () => {
     useRoute.setState({ path: '/pemantauan', search: '?gedung=a' })
     await act(async () => { render(<MonitoringPage />) })

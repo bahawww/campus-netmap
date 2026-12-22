@@ -50,8 +50,10 @@ export function CampusCardSlot({ data, variant }: { data: Data; variant: 'panel'
     if (!b) return null
     const ds = statusesOf(data, b.id, live, telemetry)
     const floors = [...b.floors].sort((p, q) => q.level - p.level).map((f) => {
-      const w = floorWords(ds.filter((d) => d.p.level === f.level).map((d) => ({ name: d.p.name, type: d.p.type, status: d.st })))
-      return { level: f.level, name: f.name.trim(), text: w.text, tone: w.tone }
+      const here = ds.filter((d) => d.p.level === f.level)
+      const w = floorWords(here.map((d) => ({ name: d.p.name, type: d.p.type, status: d.st })))
+      const st = w.tone === 'down' || w.tone === 'warn' ? w.tone : w.tone === 'offline' ? 'none' : null
+      return { level: f.level, name: f.name.trim(), text: w.text, tone: w.tone, count: here.filter((d) => d.st === st).length }
     })
     const c = countStatus(ds.map((d) => d.st))
     const worst = ds.find((d) => d.st === 'down') ?? ds.find((d) => d.st === 'warn')

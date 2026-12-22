@@ -1,4 +1,4 @@
-import { isMapMorph, readQueryParam, reportPath, shouldTransition, userPath, writeQueryParam } from '../src/router'
+import { isMapMorph, motionFor, readQueryParam, reportPath, shouldTransition, userPath, writeQueryParam } from '../src/router'
 
 describe('query string helpers (useQueryState)', () => {
   it('readQueryParam membaca nilai valid dan mengembalikan default saat kosong atau tidak valid', () => {
@@ -60,5 +60,20 @@ describe('isMapMorph: View Transitions hanya untuk morf peta ke/dari digital twi
   it('halaman lain: pudar masuk biasa', () => {
     expect(isMapMorph('/', '/alarm')).toBe(false)
     expect(isMapMorph('/alarm', '/perangkat')).toBe(false)
+  })
+})
+
+describe('motionFor: jenis gerak per navigasi', () => {
+  it('antar menu = page, ke/dari twin = morph', () => {
+    expect(motionFor('/', '/alarm')).toBe('page')
+    expect(motionFor('/perangkat/AP-1', '/digital-twin?node=AP-1', { transition: true })).toBe('morph')
+  })
+  it('buka dan tutup detail bergerak; pindah antar detail, replace, dan query tidak', () => {
+    expect(motionFor('/perangkat', '/perangkat/AP-1')).toBe('detail-open')
+    expect(motionFor('/perangkat/AP-1', '/perangkat?q=ap')).toBe('detail-close')
+    expect(motionFor('/perangkat/AP-1', '/perangkat/AP-2')).toBeNull()
+    expect(motionFor('/perangkat/AP-1', '/perangkat/AP-2', { transition: true })).toBeNull()
+    expect(motionFor('/perangkat', '/perangkat/AP-1', { replace: true })).toBeNull()
+    expect(motionFor('/alarm', '/alarm?tab=riwayat')).toBeNull()
   })
 })

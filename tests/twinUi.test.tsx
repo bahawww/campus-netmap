@@ -71,6 +71,15 @@ describe('CampusBuildingCard', () => {
     expect(screen.queryByRole('button', { name: 'Buka alarm' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Masuk gedung' })).toBeTruthy()
   })
+  it('ponsel: lantai jadi satu baris nomor, tanpa petunjuk Esc', () => {
+    const p = base({ variant: 'sheet', floors: [{ level: 7, name: 'Lantai 8', text: '6 perangkat mati', tone: 'down', count: 6 }] })
+    render(<CampusBuildingCard {...p} />)
+    const chip = screen.getByRole('button', { name: 'Lantai 8: 6 perangkat mati' })
+    expect(chip.textContent).toBe('86 mati')
+    fireEvent.click(chip)
+    expect(p.onFloor).toHaveBeenCalledWith(7)
+    expect(screen.queryByText('Esc')).toBeNull()
+  })
 })
 
 describe('TwinLegend dan TwinHint', () => {

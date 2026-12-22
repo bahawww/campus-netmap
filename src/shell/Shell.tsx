@@ -31,7 +31,7 @@ import '../rejectNotice'
 import { fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
 import { fmtAge, refreshMetrics, useMetrics, useSyncAge } from '../metrics/client'
 import { useConnection } from '../connection'
-import { isSectionChange, onLinkClick, useRoute } from '../router'
+import { isSectionChange, onLinkClick, onMenuClick, restoreScroll, useNavRoute, useRoute } from '../router'
 import { CAMPUS, PRODUCT_NAME } from '../labels'
 import { useDataStore } from '../dataStore'
 import { createPortal } from 'react-dom'
@@ -41,7 +41,7 @@ import { useEditRail } from './editRail'
 import { useEditorBarHost } from '../components/editor/editorHost'
 import { useMedia, usePhone } from './phone'
 import { NotificationBell } from './NotificationBell'
-import { BottomNav, isActive, subGroupFor } from './BottomNav'
+import { BottomNav, isActive } from './BottomNav'
 import { CriticalAlarm, useCriticalFloat } from './CriticalAlarm'
 import CommandPalette from '../components/CommandPalette'
 
@@ -93,9 +93,17 @@ const railCollapsed = (narrow: boolean) => (narrow ? (ssGet('fw.rail.narrow') ??
 const refitMap = () => window.dispatchEvent(new Event('resize')) // MapLibre perlu tahu kontainernya berubah lebar
 
 // Pintasan lewat router SPA; SideNavItem/Breadcrumb meneruskan MouseEvent dari tautan yang sama
-const spa = (e: ReactMouseEvent) => onLinkClick(e as ReactMouseEvent<HTMLAnchorElement>)
+// Peta <-> Topologi: jalur sama, hanya ?view= yang berganti, jadi geraknya diminta eksplisit
+const spa = (e: ReactMouseEvent) => {
+  const a = e.currentTarget as HTMLAnchorElement
+  onLinkClick(e as ReactMouseEvent<HTMLAnchorElement>, a.pathname === location.pathname && a.search !== location.search ? { transition: true } : undefined)
+}
 // Item sidebar: klik pointer melepas fokus link, supaya tombol pintas halaman berikutnya (j/k, /) tidak menyalakan cincin fokus di item aktif; Enter papan ketik (detail 0) tetap fokus
-const navClick = (e: ReactMouseEvent) => { spa(e); if (e.detail > 0) (e.currentTarget as HTMLElement).blur() }
+const navClick = (e: ReactMouseEvent) => {
+  const a = e.currentTarget as HTMLAnchorElement
+  onMenuClick(e as ReactMouseEvent<HTMLAnchorElement>, a.pathname === location.pathname && a.search !== location.search ? { transition: true } : undefined)
+  if (e.detail > 0) a.blur()
+}
 
 // Fokus papan ketik: cincin aksen 2 px berjarak 2 px (sistem desain: tombol, chip, tautan)
 const RING = 'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
@@ -112,8 +120,7 @@ function RailBadge({ n }: { n: number }) {
 
 // Item navigasi. Alarm: jumlah alarm terbuka (merah), juga di pojok ikon saat rail. Perangkat: jumlah perangkat (abu).
 function NavSections() {
-  const path = useRoute((s) => s.path)
-  const search = useRoute((s) => s.search)
+  const { path, search } = useNavRoute()
   const onTopo = path === '/digital-twin' && new URLSearchParams(search).get('view') === 'topologi'
   const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   const devices = useDataStore((s) => s.data?.devices.features.length ?? 0)
@@ -389,7 +396,7 @@ function PhoneUserSheet() {
   const { name, role, label, sub } = useAccount()
   const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   const [open, setOpen] = useState(false)
-  const go = (e: ReactMouseEvent<HTMLAnchorElement>) => { setOpen(false); onLinkClick(e) }
+  const go = (e: ReactMouseEvent<HTMLAnchorElement>) => { setOpen(false); onMenuClick(e) }
   const row = (href: string, text: string, Icon: typeof LayoutGrid, end: ReactNode, aria?: string) => (
     <a href={href} onClick={go} aria-label={aria} className={SHEET_ROW}>
       <Icon aria-hidden="true" className="size-6 shrink-0 text-fg-muted" />
@@ -627,15 +634,15 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   const backFn = useRef<(() => void) | undefined>(undefined)
   const [backActionsEl, setBackActionsEl] = useState<HTMLElement | null>(null)
   const frame = useMemo(() => ({ setPage, actions: actionsEl, mobileActions: mobileActionsEl, setBack, backFn, backActions: backActionsEl }), [actionsEl, mobileActionsEl, backActionsEl])
-  // Wadah gulir bertahan antarhalaman: pindah seksi mulai dari atas seperti saat frame masih dipasang ulang; item dalam seksi yang sama tidak
+  // Wadah gulir bertahan antarhalaman: pindah seksi mulai dari atas, atau dari posisi terakhir lewat menu dan Back; item dalam seksi yang sama tidak
   const path = useRoute((r) => r.path)
-  const sub = !!subGroupFor(path) // rute gabungan: sub-menu ponsel di atas isi
+  const navRoute = useNavRoute() // pil sidebar meluncur sejak klik, tidak menunggu halaman
   const slot = useRef<HTMLDivElement>(null)
   const prevPath = useRef(path)
   useLayoutEffect(() => {
     if (!isSectionChange(prevPath.current, path)) { prevPath.current = path; return }
     prevPath.current = path
-    for (let el = slot.current?.parentElement; el && el !== document.body; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0
+    restoreScroll(path)
   }, [path])
   // Satu pilihan rail untuk semua halaman (termasuk Digital twin dan Topologi): buka/ciut tetap sama saat pindah menu
   const [narrow, setNarrow] = useState(isNarrow)
@@ -807,7 +814,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
               <SideNav
                 width={railed ? SIDE_RAIL : SIDE_OPEN}
                 collapsible={{ isCollapsed: railed }}
-                activeKey={`${path}|${onTopo ? 'topologi' : ''}|${railed ? '1' : '0'}`}
+                activeKey={`${navRoute.path}${navRoute.search}|${railed ? '1' : '0'}`}
                 head={<SidebarHead railed={railed} disabled={editing} onToggle={toggleRail} />}
                 foot={<SidebarFoot railed={railed} />}
               >
@@ -817,9 +824,9 @@ export function ShellFrame({ children }: { children: ReactNode }) {
           >
             {/* Peta penuh dan panel terbelah: isi mengisi area main tanpa padding. Halaman lain: kotak luar maks 1520 (isi 1440 + padding 40/sisi); ponsel judul 4 px di bawah bilah (.ptitle) */}
             {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
-            <div ref={slot} data-vt-page className={cn('min-h-0 min-w-0', sub && 'max-lg:flex max-lg:flex-col', fillTop && 'flex flex-col', bleed ? 'h-full print:h-auto print:p-0' : 'mx-auto w-full max-w-380 px-split pt-1 pb-12 sm:pt-4 lg:px-10 lg:pt-8 print:h-auto print:p-0')}>
-              {/* Pembungkus flex: di ponsel saat ada sub-menu; di desktop untuk halaman penuh supaya peta mengisi sisa tinggi */}
-              <FrameCtx.Provider value={frame}><div className={fillTop ? 'relative min-h-0 flex-1' : sub ? 'min-h-0 flex-1 lg:contents' : 'contents'}>{children}</div></FrameCtx.Provider>
+            <div ref={slot} data-vt-page className={cn('min-h-0 min-w-0', fillTop && 'flex flex-col', bleed ? 'h-full print:h-auto print:p-0' : 'mx-auto w-full max-w-380 px-split pt-1 pb-12 sm:pt-4 lg:px-10 lg:pt-8 print:h-auto print:p-0')}>
+              {/* Pembungkus flex: di desktop untuk halaman penuh supaya peta mengisi sisa tinggi */}
+              <FrameCtx.Provider value={frame}><div className={fillTop ? 'relative min-h-0 flex-1' : 'contents'}>{children}</div></FrameCtx.Provider>
             </div>
           </AppShell>
         </div>

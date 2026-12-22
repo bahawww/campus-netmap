@@ -32,13 +32,14 @@ import {
   Wrench,
   X,
 } from '../icons'
-import { BottomSheet, Button, CheckboxInput, Dialog, DropdownMenu, EmptyState, IconButton, SegmentedControl, SegmentedControlItem, Selector, StatusDot, Tab, TabList, TextInput } from '../ui'
+import { BottomSheet, Button, CheckboxInput, Dialog, DropdownMenu, EmptyState, IconButton, SegmentedControl, SegmentedControlItem, Selector, Skeleton, StatusDot, Tab, TabList, TextInput } from '../ui'
 import { useMe } from '../collab'
 import { useDataStore } from '../dataStore'
 import { authed } from '../live'
 import { csvCell } from '../report'
 import { AUDIT_ACTION, auditAction, auditKind, auditVerb, type AuditKind } from '../auditLabels'
-import { navigate, onLinkClick, useQueryState, useRoute, userPath } from '../router'
+import { navigate, onLinkClick, useQueryState, useRoute, userPath, withViewTransition } from '../router'
+import { useKept } from '../menuMemory'
 import { useSplitNav } from '../splitNav'
 import { usePhone } from '../shell/phone'
 import Shell, { PhoneBack } from '../shell/Shell'
@@ -57,6 +58,7 @@ import { PERMS, ROLE, ROLES, randomPassword, usernameFrom, type Role } from '../
 import { relTime, time, dateTime } from '../format'
 import { observe, overlay, runOptimistic, usePending } from '../pending'
 import { CAMPUS } from '../labels'
+import { useDetailFade } from './alarmParts'
 import { applyUserOp, newUserRow, type UserPatch } from '../account/userOps'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { DataState } from '../components/DataState'
@@ -98,10 +100,15 @@ type LogState =
   | { status: 'loading' }
   | { status: 'denied' }
   | { status: 'error' }
-  | { status: 'ready'; items: AuditEntry[]; at: number; hasMore: boolean; loadingMore: boolean }
+  | { status: 'ready'; items: AuditEntry[]; at: number; hari: Range; hasMore: boolean; loadingMore: boolean }
+type LogReady = Extract<LogState, { status: 'ready' }>
 
 const PAGE_LIMIT = 200
 const DAY_MS = 86_400_000
+
+// Data terakhir selama dokumen ini terbuka: kunjungan ulang tanpa kerangka, lalu disegarkan di belakang. Dikosongkan saat server
+// menjawab 403 dan setelah aksi kelola akun. Keluar dan ganti akun memuat ulang dokumen penuh, jadi tidak menyeberang ke akun lain.
+const kept: { users: Extract<UsersState, { status: 'ready' }> | null; log: LogReady | null; site: SiteSettings | null } = { users: null, log: null, site: null }
 
 type AccessTab = 'pengguna' | 'peran' | 'log' | 'pengaturan'
 const TABS: readonly AccessTab[] = ['pengguna', 'peran', 'log', 'pengaturan']
@@ -156,6 +163,16 @@ function matchesActionFilter(action: string, filter: string): boolean {
   if (filter === 'alarm') return action.startsWith('alarm.') || action.startsWith('maintenance.')
   if (filter === 'backup') return action === 'backup' || action === 'backup.gagal'
   return action === filter
+}
+
+/** Halaman pertama log yang baru + halaman lebih lama yang sudah dimuat, asal keduanya bersambung (tanpa celah entri). */
+export function mergeLog(prev: LogReady | null, rows: AuditEntry[], at: number, hari: Range): LogReady {
+  const oldest = rows.at(-1)?.seq
+  const hasMore = rows.length >= PAGE_LIMIT
+  if (hasMore && prev?.hari === hari && oldest !== undefined && prev.items.some((x) => x.seq === oldest)) {
+    return { ...prev, items: [...rows, ...prev.items.filter((x) => x.seq < oldest)], at }
+  }
+  return { status: 'ready', items: rows, at, hari, hasMore, loadingMore: false }
 }
 
 async function fetchJson<T>(url: string): Promise<{ ok: true; data: T } | { ok: false; denied: boolean }> {
@@ -774,13 +791,18 @@ function UserDetail({ u, self, now, log, names, onDone, onDeleted }: { u: AuditU
             <TextLink href={`/akses?tab=log&aktor=${encodeURIComponent(u.username)}`}>Semua di Log aktivitas<ArrowRight aria-hidden="true" size={14} className="shrink-0" /></TextLink>
           </div>
           {log.status === 'loading' ? (
-            <ListSkeleton rows={3} label="Memuat aktivitas pengguna" />
+            // Lima baris setinggi baris asli: kaki kartu tidak turun saat log tiba
+            <div role="status" aria-label="Memuat aktivitas pengguna" className="flex flex-col">
+              {['60%', '45%', '55%', '40%', '50%'].map((w, i) => (
+                <div key={w} className={cn('flex min-h-10 items-center', i > 0 && 'rule-t')}><Skeleton width={w} height={16} /></div>
+              ))}
+            </div>
           ) : log.status !== 'ready' ? (
             <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: log audit tidak tersedia" />} isCompact title="Log audit tidak tersedia" description="Aktivitas pengguna ikut log audit yang belum bisa dimuat. Buka tab Log aktivitas untuk mencoba lagi." />
           ) : recent.length === 0 ? (
             <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: belum ada aktivitas" />} isCompact title="Belum ada aktivitas" description={`Tidak ada entri atas nama ${u.username} di ${log.items.length} entri terbaru yang dimuat.`} />
           ) : (
-            <ul aria-label={`Aktivitas terbaru ${u.username}`} className="fade-in flex flex-col">
+            <ul aria-label={`Aktivitas terbaru ${u.username}`} className="flex flex-col">
               {recent.map((x, i) => {
                 const Icon = actionMeta(x.action).icon
                 const iso = new Date(x.t).toISOString()
@@ -1020,20 +1042,21 @@ const dayLabel = (t: number, ref: number) => {
 }
 
 function SiteSettingsPanel() {
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(kept.site === null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [form, setForm] = useState<SiteSettings>({
+  const [form, setForm] = useState<SiteSettings>(() => kept.site ?? {
     campusName: '',
     shortName: '',
     slaTarget: 99.5,
     librenmsUrlTemplate: '',
     backupUrlTemplate: '',
   })
-  const [slaText, setSlaText] = useState('99.5')
+  const [slaText, setSlaText] = useState(() => String(kept.site?.slaTarget ?? 99.5))
 
   const load = useCallback(() => {
-    setLoading(true)
+    const base = kept.site
+    setLoading(base === null)
     setError(null)
     void fetch('/api/site')
       .then(authed)
@@ -1047,8 +1070,10 @@ function SiteSettingsPanel() {
           librenmsUrlTemplate: j.librenmsUrlTemplate ?? '',
           backupUrlTemplate: j.backupUrlTemplate ?? '',
         }
-        setForm(next)
-        setSlaText(String(next.slaTarget))
+        // Penyegaran di belakang tidak menimpa isian yang sedang diubah, dan tidak mengembalikan nilai sebelum disimpan
+        if (kept.site === base) kept.site = next
+        setForm((f) => (base && f !== base ? f : next))
+        setSlaText((s) => (base && s !== String(base.slaTarget) ? s : String(next.slaTarget)))
         setLoading(false)
       })
       .catch((e: Error) => {
@@ -1086,6 +1111,7 @@ function SiteSettingsPanel() {
         return
       }
       setForm(payload)
+      kept.site = payload
       toast.success('Pengaturan situs disimpan.')
     } catch {
       toast.error('Server tidak merespons saat menyimpan pengaturan situs.')
@@ -1163,14 +1189,14 @@ export default function Access({ user }: { user?: string }) {
   const myUsername = useMe((s) => s.username)
   const [tab, setTab] = useQueryState<AccessTab>('tab', 'pengguna', TABS)
   const [adding, setAdding] = useState(false)
-  const [usersState, setUsersState] = useState<UsersState>({ status: 'loading' })
-  const [logState, setLogState] = useState<LogState>({ status: 'loading' })
+  const [usersState, setUsersState] = useState<UsersState>(() => kept.users ?? { status: 'loading' })
+  const [logState, setLogState] = useState<LogState>(() => kept.log ?? { status: 'loading' })
   const [usersTick, setUsersTick] = useState(0)
   const [logTick, setLogTick] = useState(0)
 
   // Filter daftar pengguna lokal
-  const [userSearch, setUserSearch] = useState('')
-  const [userRole, setUserRole] = useState<'semua' | Role>('semua')
+  const [userSearch, setUserSearch] = useKept('akses.cari', '')
+  const [userRole, setUserRole] = useKept<'semua' | Role>('akses.peran', 'semua')
   const phone = usePhone()
 
   // Filter log audit tersinkron ke URL via useQueryState
@@ -1202,37 +1228,46 @@ export default function Access({ user }: { user?: string }) {
   // Fetch terpisah 2: Log audit (/api/audit) dengan rentang from/to dari server
   useEffect(() => {
     let live = true
-    setLogState({ status: 'loading' })
+    // Data lama tetap tampil selama penyegaran; ganti rentang yang lambat (> 300 ms) baru menampilkan kerangka
+    setLogState((s) => (s.status === 'ready' ? s : { status: 'loading' }))
+    const slow = setTimeout(() => setLogState((s) => (s.status === 'ready' && s.hari !== hari ? { status: 'loading' } : s)), 300)
     const to = Date.now()
     const from = to - Number(hari) * DAY_MS
     void fetchJson<AuditEntry[]>(`/api/audit?limit=${PAGE_LIMIT}&from=${from}&to=${to}`).then((res) => {
       if (!live) return
+      clearTimeout(slow)
       if (res.ok) {
-        setLogState({
-          status: 'ready',
-          items: res.data,
-          at: to,
-          hasMore: res.data.length >= PAGE_LIMIT,
-          loadingMore: false,
-        })
+        setLogState((s) => mergeLog(s.status === 'ready' ? s : null, res.data, to, hari))
       } else {
         setLogState({ status: res.denied ? 'denied' : 'error' })
       }
     })
     return () => {
       live = false
+      clearTimeout(slow)
     }
   }, [logTick, hari])
 
+  // Simpan yang terakhir tampil. 403 di salah satu mengosongkan keduanya
+  useEffect(() => {
+    kept.users = usersState.status === 'ready' ? usersState : null
+    if (usersState.status === 'denied') kept.log = null
+  }, [usersState])
+  useEffect(() => {
+    kept.log = logState.status === 'ready' ? { ...logState, loadingMore: false } : null
+    if (logState.status === 'denied') kept.users = null
+  }, [logState])
+
   const retryUsers = useCallback(() => setUsersTick((n) => n + 1), [])
   const retryLog = useCallback(() => setLogTick((n) => n + 1), [])
-  const refreshAll = useCallback(() => { retryUsers(); retryLog() }, [retryUsers, retryLog])
+  const refreshAll = useCallback(() => { kept.users = null; kept.log = null; retryUsers(); retryLog() }, [retryUsers, retryLog])
 
   const loadMoreLog = async () => {
     if (logState.status !== 'ready' || logState.loadingMore || !logState.hasMore || !logState.items.length) return
     const oldestSeq = logState.items[logState.items.length - 1].seq
     const to = logState.at
-    const from = to - Number(hari) * DAY_MS
+    const range = logState.hari
+    const from = to - Number(range) * DAY_MS
     setLogState((s) => (s.status === 'ready' ? { ...s, loadingMore: true } : s))
     const res = await fetchJson<AuditEntry[]>(`/api/audit?limit=${PAGE_LIMIT}&from=${from}&to=${to}&before=${oldestSeq}`)
     if (!res.ok) {
@@ -1241,7 +1276,8 @@ export default function Access({ user }: { user?: string }) {
       return
     }
     setLogState((s) => {
-      if (s.status !== 'ready') return s
+      // Ekor daftar sudah berganti (rentang lain, log dimuat ulang): halaman ini tidak lagi bersambung
+      if (s.status !== 'ready' || s.hari !== range || s.items.at(-1)?.seq !== oldestSeq) return s
       const seen = new Set(s.items.map((x) => x.seq))
       const appended = res.data.filter((x) => !seen.has(x.seq))
       return {
@@ -1293,7 +1329,8 @@ export default function Access({ user }: { user?: string }) {
 
   const logItems = useMemo(() => (logState.status === 'ready' ? logState.items : []), [logState])
   const logAt = logState.status === 'ready' ? logState.at : 0
-  const since = logAt - Number(hari) * DAY_MS
+  const shownHari = logState.status === 'ready' ? logState.hari : hari // rentang data yang tampil, bukan yang sedang dimuat
+  const since = logAt - Number(shownHari) * DAY_MS
 
   const actorOptions = useMemo(() => {
     const set = new Set<string>()
@@ -1369,6 +1406,8 @@ export default function Access({ user }: { user?: string }) {
   }
   const hrefOf = (name: string) => `${userPath(name)}${search}`
   const detailRef = useRef<HTMLElement | null>(null)
+  const detailBody = useRef<HTMLDivElement>(null)
+  useDetailFade(detailBody, shownUser?.username ?? null)
   const listRef = useRef<HTMLDivElement>(null)
   const ids = useMemo(() => filteredUsers.map((u) => u.username), [filteredUsers])
   const nav = useSplitNav({
@@ -1456,12 +1495,12 @@ export default function Access({ user }: { user?: string }) {
               tabIndex={u.username === nav.tabbableId ? 0 : -1}
               onClick={(e) => onLinkClick(e)}
               className={cn(
-                'relative flex min-h-16 items-center gap-3 py-3 text-fg no-underline outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive lg:pr-4 lg:pl-5',
+                'relative flex min-h-16 items-center gap-3 py-3 text-fg no-underline transition-colors duration-fast ease-out outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive lg:pr-4 lg:pl-5',
                 i < filteredUsers.length - 1 && 'rule-b',
                 on ? 'lg:bg-surface-active' : 'hover:bg-surface-subtle',
               )}
             >
-              {on && <span aria-hidden="true" className="absolute top-3 bottom-3 left-0 hidden w-0.75 rounded-full bg-action lg:block" />}
+              <span aria-hidden="true" className={cn('absolute top-3 bottom-3 left-0 hidden w-0.75 rounded-full bg-action transition-opacity duration-fast ease-out lg:block', !on && 'opacity-0')} />
               <Avatar name={u.name} seed={u.username} size="md" className={cn(off && 'opacity-40')} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex min-w-0 items-baseline gap-2 text-body">
@@ -1485,8 +1524,10 @@ export default function Access({ user }: { user?: string }) {
   const ready = usersState.status === 'ready'
   const active = users.filter((u) => !u.disabled)
   const neverIn = active.filter((u) => !u.last).length
-  const usersFoot = ready && users.length > 0 && (
-    <p className="hidden px-5 py-3 text-caption text-fg-muted tabular-nums rule-t lg:block">
+  // Selama memuat, kaki daftar dan hitungan tab memesan tempatnya (tak terlihat) supaya tidak menggeser saat data tiba
+  const usersLoading = usersState.status === 'loading'
+  const usersFoot = (usersLoading || (ready && users.length > 0)) && (
+    <p className={cn('hidden px-5 py-3 text-caption text-fg-muted tabular-nums rule-t lg:block', usersLoading && 'invisible')}>
       Aktif <span className="font-emphasis text-fg">{active.length - neverIn}</span>, belum masuk <span className="font-emphasis text-fg">{neverIn}</span>, nonaktif <span className="font-emphasis text-fg">{users.length - active.length}</span>
     </p>
   )
@@ -1515,7 +1556,7 @@ export default function Access({ user }: { user?: string }) {
 
   const meta = phone
     ? tab === 'log'
-      ? (logState.status === 'ready' ? `${filteredLog.length} kejadian dalam ${RANGE_LABEL[hari]}` : 'Log aktivitas pengguna')
+      ? (logState.status === 'ready' ? `${filteredLog.length} kejadian dalam ${RANGE_LABEL[shownHari]}` : 'Log aktivitas pengguna')
       : tab === 'peran'
         ? `${ROLES.length} peran, tiap peran mencakup yang di bawahnya`
         : ready ? `${users.length} pengguna, ${ROLES.length} peran` : `${ROLES.length} peran`
@@ -1636,7 +1677,7 @@ export default function Access({ user }: { user?: string }) {
           <div className="p-4">
             <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: belum ada aktivitas" />}
               isCompact
-              title={hasAuditFilter ? 'Tidak ada log yang cocok' : `Tidak ada aktivitas dalam ${RANGE_LABEL[hari]}`}
+              title={hasAuditFilter ? 'Tidak ada log yang cocok' : `Tidak ada aktivitas dalam ${RANGE_LABEL[shownHari]}`}
               description={
                 hasAuditFilter
                   ? 'Ubah filter aksi, aktor, atau kata kunci pencarian untuk melihat entri lain.'
@@ -1707,7 +1748,7 @@ export default function Access({ user }: { user?: string }) {
           </div>
         )}
         <div className={cn('flex flex-wrap items-center justify-between gap-3 text-caption text-fg-muted', phone ? 'py-4' : 'px-6 py-3')}>
-          <span className="tabular-nums">{filteredLog.length} kejadian dalam {RANGE_LABEL[hari]}, log aktivitas disimpan 180 hari</span>
+          <span className="tabular-nums">{filteredLog.length} kejadian dalam {RANGE_LABEL[shownHari]}, log aktivitas disimpan 180 hari</span>
           {canLoadMore && <Button size="sm" variant="secondary" label="Muat log lebih lama" isLoading={logState.status === 'ready' && logState.loadingMore} onClick={() => void loadMoreLog()} />}
         </div>
       </>
@@ -1730,15 +1771,15 @@ export default function Access({ user }: { user?: string }) {
             <Notice
               status="warning"
               title={`${failed24h} percobaan masuk gagal dalam 24 jam terakhir.`}
-              action={<Button size="sm" variant="secondary" label="Lihat di log" onClick={() => { setAksi('gagal'); setTab('log') }} />}
+              action={<Button size="sm" variant="secondary" label="Lihat di log" onClick={() => withViewTransition(() => { setAksi('gagal'); setTab('log') })} />}
             />
           )}
 
           {!bothDenied && (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div data-chiprow className="max-w-full overflow-x-auto overscroll-x-contain rounded-pill bg-surface-subtle p-1 no-scrollbar phone:w-full">
-                <TabList value={tab} onChange={(v) => setTab(v as AccessTab)} role="tablist" className="w-max min-w-full">
-                  <Tab value="pengguna" label="Pengguna" endContent={ready && !phone ? <span className="tabular-nums text-fg-muted">{users.length}</span> : undefined} />
+                <TabList value={tab} onChange={(v) => withViewTransition(() => setTab(v as AccessTab))} role="tablist" className="w-max min-w-full">
+                  <Tab value="pengguna" label="Pengguna" endContent={(ready || usersLoading) && !phone ? <span className={cn('tabular-nums text-fg-muted', !ready && 'invisible')}>{ready ? users.length : '0'}</span> : undefined} />
                   <Tab value="peran" label="Peran" endContent={phone ? undefined : <span className="tabular-nums text-fg-muted">{ROLES.length}</span>} />
                   <Tab value="log" label="Log aktivitas" />
                   <Tab value="pengaturan" label="Pengaturan" />
@@ -1787,7 +1828,9 @@ export default function Access({ user }: { user?: string }) {
               >
                 {/* HP: bilah kembali menggantikan header aplikasi (mockup pengguna-detail-m-light-390) */}
                 {showDetail && <PhoneBack label="Pengguna" href={`/akses${search}`} onBack={closeDetail} />}
-                <div className={cn('flex min-h-0 flex-1 flex-col nm-toast-pad lg:overflow-y-auto lg:overscroll-contain', PANEL)}>{usersDetail}</div>
+                <div className={cn('flex min-h-0 flex-1 flex-col nm-toast-pad lg:overflow-y-auto lg:overscroll-contain', PANEL)}>
+                  <div ref={detailBody} className="flex flex-1 flex-col">{usersDetail}</div>
+                </div>
               </section>
             </div>
             {tab !== 'pengguna' && (

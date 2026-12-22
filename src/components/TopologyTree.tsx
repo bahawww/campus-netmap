@@ -31,6 +31,7 @@ import DeviceIcon from './DeviceIcon'
 import PortGrid from './PortGrid'
 import { LazyRackElevation } from './RackSection'
 import { useWarnIds } from './twinWarn'
+import { Slide } from './editor/Slide'
 import { cn } from '../ui/cn'
 import { Button, DropdownMenu, EmptyState, IconButton, SegmentedControl, SegmentedControlItem, Selector, StatusDot, Switch, TextInput } from '../ui'
 
@@ -1702,11 +1703,9 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
         </div>
         {overlay}
         {legend}
-        {detail && (
-          <div className={cn('pointer-events-none absolute end-4 bottom-4 z-6 flex flex-col', overlay ? 'top-16' : 'top-4')} style={{ width: CARD_W }}>
-            <aside aria-label="Detail perangkat" className="pointer-events-auto max-h-full overflow-y-auto rounded-card border border-line bg-surface shadow-popover">{detail}</aside>
-          </div>
-        )}
+        <Slide open={!!detail} from="right" className={cn('pointer-events-none absolute end-4 bottom-4 z-6 flex flex-col', overlay ? 'top-16' : 'top-4')} style={{ width: CARD_W }}>
+          <aside aria-label="Detail perangkat" className="pointer-events-auto max-h-full overflow-y-auto rounded-card border border-line bg-surface shadow-popover">{detail}</aside>
+        </Slide>
       </div>
     </div>
   )

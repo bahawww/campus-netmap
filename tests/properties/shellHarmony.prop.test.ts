@@ -22,7 +22,7 @@ describe('shell menyatu', () => {
   })
   it('item sidebar melepas fokus setelah klik pointer (cincin di item aktif saat menekan j/k)', () => {
     const s = read('src/shell/Shell.tsx')
-    expect(s).toMatch(/e\.detail > 0\) \(e\.currentTarget as HTMLElement\)\.blur\(\)/)
+    expect(s).toMatch(/e\.detail > 0\) a\.blur\(\)/)
     const nav = s.slice(s.indexOf('function NavSections'), s.indexOf('function BrandToggle'))
     expect(nav).not.toMatch(/onClick=\{spa\}/)
   })

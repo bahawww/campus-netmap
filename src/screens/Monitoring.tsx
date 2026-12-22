@@ -16,7 +16,6 @@ import {
   effStatus,
   fmtAgo,
   librenms as fetchLnms,
-  nms as fetchNms,
   useLive,
   useLiveDevices,
   type HourPoint,
@@ -27,13 +26,13 @@ import { useMetrics } from '../metrics/client'
 import { exportXlsx } from '../report'
 import Shell from '../shell/Shell'
 import { navigate, useQueryState } from '../router'
+import { useKept } from '../menuMemory'
 import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern } from '../topology/classify'
 import type { DeviceProps, DeviceType } from '../types'
 import { floorName } from '../dataUtil'
 import { AreaChart } from '../formwork/AreaChart'
 import { Sparkline } from '../formwork/Sparkline'
 import { PageHeader } from '../components/PageHeader'
-import { SubSwitch } from '../shell/BottomNav'
 import { RangeControl, TrafficSection } from './NetworkPressure'
 import { MonitoringSkeleton } from '../components/Skeletons'
 import { ErrorState } from '../components/ErrorState'
@@ -44,7 +43,7 @@ import { Notice } from '../components/Notice'
 import { num, pct, time, unit, THIN_SP, NONE } from '../format'
 import { flatNote, hhmm } from '../availNote'
 import { Ticker } from '../components/Row'
-import { DashCard, GroupList, GroupRow } from './dashUi'
+import { ChartSlot, DashCard, GroupList, GroupRow, lastNms, loadNms, useSettled } from './dashUi'
 import { STATE_LABEL, type BState } from '../overview'
 import { CAMPUS, STATUS_LABEL } from '../labels'
 import { useOverview } from '../overviewHooks'
@@ -120,6 +119,11 @@ interface VendorTopology {
   notOnMap: VendorNotOnMap[]
 }
 
+// Jawaban terakhir selama sesi: kunjungan ulang langsung berisi lalu disegarkan. Impor yang sudah dilakukan (temuan -> id
+// perangkat) ikut disimpan, supaya temuan lama tidak menawarkan "Impor perangkat" lagi dan membuat perangkat ganda.
+type TopoStatus = 'loading' | 'off' | 'error' | 'ready'
+const last: { lnms: Lnms | null; topo: VendorTopology | null; topoStatus: TopoStatus; imported: Record<string, string> } = { lnms: null, topo: null, topoStatus: 'loading', imported: {} }
+
 function Monitoring({ data }: { data: Data }) {
   const live = useLiveDevices()
   const source = useLive((s) => s.source)
@@ -133,16 +137,17 @@ function Monitoring({ data }: { data: Data }) {
   const tput = useMetrics((s) => s.throughput[range])
   const editor = canEdit(useMe((s) => s.role))
 
-  const [stats, setStats] = useState<Nms | null>(null)
-  const [lnms, setLnms] = useState<Lnms | null>(null)
-  const [vTopo, setVTopo] = useState<VendorTopology | null>(null)
-  const [vTopoStatus, setVTopoStatus] = useState<'loading' | 'off' | 'error' | 'ready'>('loading')
+  const [stats, setStats] = useState<Nms | null>(lastNms)
+  const [lnms, setLnms] = useState<Lnms | null>(last.lnms)
+  const [vTopo, setVTopo] = useState<VendorTopology | null>(last.topo)
+  const [vTopoStatus, setVTopoStatus] = useState<TopoStatus>(last.topoStatus)
   const [addedLinks, setAddedLinks] = useState<Record<string, boolean>>({})
-  const [importedDevs, setImportedDevs] = useState<Record<string, boolean>>({})
+  const [importedDevs, setImportedDevs] = useState(last.imported)
   const [nmsErr, setNmsErr] = useState(false)
   const [lnmsErr, setLnmsErr] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [allPatterns, setAllPatterns] = useState(false)
+  const [allPatterns, setAllPatterns] = useKept('pemantauan.pola', false)
+  const settled = useSettled()
   const ov = useOverview()
 
   const bIds = useMemo(() => [ALL, ...data.buildings.map((b) => b.id)], [data.buildings])
@@ -150,31 +155,33 @@ function Monitoring({ data }: { data: Data }) {
 
   const loadTelemetry = useCallback(() => {
     let active = true
-    fetchNms().then(
+    const putTopo = (status: TopoStatus, topo: VendorTopology | null) => {
+      last.topo = topo
+      last.topoStatus = status
+      if (active) { setVTopo(topo); setVTopoStatus(status) }
+    }
+    loadNms().then(
       (s) => { if (active) { setStats(s); setNmsErr(false) } },
       () => { if (active) setNmsErr(true) },
     )
     fetchLnms().then(
-      (x) => { if (active) { setLnms(x); setLnmsErr(false) } },
+      (x) => { last.lnms = x; if (active) { setLnms(x); setLnmsErr(false) } },
       () => { if (active) setLnmsErr(true) },
     )
     fetch('/api/vendors/topology')
       .then(authed)
       .then(async (r) => {
-        if (!active) return
-        if (!r.ok) { setVTopoStatus('error'); setVTopo(null); return }
+        if (!r.ok) return putTopo('error', null)
         const j = (await r.json()) as VendorTopology
-        if (!active) return
-        if (j?.enabled === false) { setVTopoStatus('off'); setVTopo(null); return }
-        setVTopo({
+        if (j?.enabled === false) return putTopo('off', null)
+        putTopo('ready', {
           at: j.at ?? null,
           confirmed: Array.isArray(j.confirmed) ? j.confirmed : [],
           missingInNetwork: Array.isArray(j.missingInNetwork) ? j.missingInNetwork : [],
           notOnMap: Array.isArray(j.notOnMap) ? j.notOnMap : [],
         })
-        setVTopoStatus('ready')
       })
-      .catch(() => { if (active) { setVTopoStatus('error'); setVTopo(null) } })
+      .catch(() => putTopo('error', null))
     return () => { active = false }
   }, [])
 
@@ -338,7 +345,9 @@ function Monitoring({ data }: { data: Data }) {
         ? 'Gagal memuat data LibreNMS dari server; yang tampil bisa sudah lama.'
         : L?.stale
           ? 'Data LibreNMS sudah lama (server gagal menyegarkan).'
-          : null
+          : nmsErr && stats
+            ? 'Gagal memuat statistik per jam dari server; yang tampil bisa sudah lama.'
+            : null
 
   // Ping gagal per jam (persen): deret "paket hilang" untuk grafik bertumpuk, sparkline, dan KPI live
   const lossSeries = useMemo(() => hours.map((h) => (h.n ? Math.round(((h.n - h.up) / h.n) * 1000) / 10 : null)), [hours])
@@ -374,7 +383,7 @@ function Monitoring({ data }: { data: Data }) {
       unit: stats && avail24 !== null ? '%' : undefined,
       spark: availSeries.filter((v): v is number => v !== null),
       sparkLabel: 'Tren ketersediaan per jam',
-      note: worst && worst.up < worst.n ? `Terendah ${pctOf(worst.up / worst.n)} pukul ${hhmm(worst.t)}` : stats ? 'Tanpa jam bermasalah' : undefined,
+      note: worst && worst.up < worst.n ? `Terendah ${pctOf(worst.up / worst.n)} pukul ${hhmm(worst.t)}` : stats ? 'Tanpa jam bermasalah' : 'Memuat…',
       shortNote: worst && worst.up < worst.n ? `Terendah ${pctOf(worst.up / worst.n)}` : undefined,
       tone: worst && worst.up < worst.n ? 'warning' : stats ? 'success' : undefined,
     },
@@ -385,7 +394,7 @@ function Monitoring({ data }: { data: Data }) {
       unit: stats && avgRtt !== null ? 'ms' : undefined,
       spark: rttSeries.filter((v): v is number => v !== null),
       sparkLabel: 'Tren latensi per jam',
-      note: peakRtt ? `Puncak ${ms(peakRtt.avg)} pukul ${hhmm(peakRtt.t)}` : stats ? 'Belum ada sampel RTT' : undefined,
+      note: peakRtt ? `Puncak ${ms(peakRtt.avg)} pukul ${hhmm(peakRtt.t)}` : stats ? 'Belum ada sampel RTT' : 'Memuat…',
       shortNote: peakRtt ? `Puncak ${ms(peakRtt.avg)}` : undefined,
     },
     {
@@ -526,7 +535,8 @@ function Monitoring({ data }: { data: Data }) {
         portB: opts.remotePort || undefined,
       }])
     }
-    setImportedDevs((m) => ({ ...m, [opts.key]: true }))
+    last.imported = { ...last.imported, [opts.key]: ids[0] }
+    setImportedDevs(last.imported)
     toast.success(`Perangkat ${opts.name} diimpor ke ${targetBld.name}.`)
   }
 
@@ -538,11 +548,7 @@ function Monitoring({ data }: { data: Data }) {
           subtitle={narrow
             ? `${CAMPUS.short}, ${num(devs.length)} perangkat, ${RANGE_SHORT[range]}`
             : `${CAMPUS.short}, ${num(data.buildings.length)} gedung, ${num(scoped.length)} perangkat, ${RANGE_TEXT[range]}`}
-          stack
         />
-        {/* Bentuk atas sama dengan Laporan (QA 23d57a7: kepala 128 vs 76 membuat sub-menu melompat): kepala hanya judul +
-            subjudul, sub-menu tepat di bawahnya, baris kontrol ponsel turun di bawah sub-menu */}
-        <div className="block lg:hidden"><SubSwitch /></div>
         {narrow && phoneFilters}
 
         {/* Satu bilah filter (mockup): gedung dan rentang di kiri, status data dan ekspor di kanan. Ponsel: hanya status data */}
@@ -607,7 +613,7 @@ function Monitoring({ data }: { data: Data }) {
             )}
           >
             {!stats && !nmsErr ? (
-              <Skeleton width="100%" height={280} radius={3} />
+              <Skeleton width="100%" height={328} radius={3} />
             ) : nmsErr && !stats ? (
               <ErrorState
                 title="Gagal memuat statistik per jam"
@@ -616,8 +622,8 @@ function Monitoring({ data }: { data: Data }) {
               />
             ) : (
               // Dua grafik bertumpuk dengan sumbu x yang sama (bukan dua sumbu y dalam satu grafik): latensi lalu paket hilang
-              <div className="fade-in flex grow flex-col gap-4">
-                <AreaChart
+              <div className="flex grow flex-col gap-4">
+                <ChartSlot ready={settled} height={176} fill><AreaChart
                   fill
                   title="Rata-rata latensi per jam"
                   labels={hourLabels}
@@ -628,8 +634,8 @@ function Monitoring({ data }: { data: Data }) {
                   marker={incident}
                   emptyText="Belum ada sampel latensi 24 jam terakhir."
                   series={[{ name: 'Latensi', values: rttSeries, tone: 'chart-1' }]}
-                />
-                <AreaChart
+                /></ChartSlot>
+                <ChartSlot ready={settled} height={96}><AreaChart
                   title="Paket hilang per jam (ping gagal)"
                   labels={hourLabels}
                   height={96}
@@ -638,7 +644,7 @@ function Monitoring({ data }: { data: Data }) {
                   marker={incident && { index: incident.index, label: '' }}
                   emptyText="Belum ada data pemantauan 24 jam terakhir."
                   series={[{ name: 'Paket hilang', values: lossSeries, tone: 'chart-2' }]}
-                />
+                /></ChartSlot>
               </div>
             )}
           </DashCard>
@@ -717,7 +723,7 @@ function Monitoring({ data }: { data: Data }) {
             {!perBuilding.length ? (
               <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />} isCompact title="Belum ada perangkat" description="Tambahkan gedung dan perangkat pada peta Digital twin." />
             ) : !stats && !nmsErr ? (
-              <Skeleton width="100%" height={perBuilding.length * 32} radius={3} />
+              <Skeleton width="100%" height={perBuilding.length * 32 + 24} radius={3} />
             ) : !stats ? (
               // Tanpa telemetri per jam: status sekarang per gedung tetap tampil
               <GroupList label="Status per gedung">
@@ -832,7 +838,7 @@ function Monitoring({ data }: { data: Data }) {
           }
         >
           {vTopoStatus === 'loading' ? (
-            <Skeleton width="100%" height={88} radius={3} />
+            <Skeleton width="100%" height={224} radius={3} />
           ) : vTopoStatus === 'off' && !L?.unmatchedLnms.length ? (
             <EmptyState
               isCompact
@@ -864,7 +870,7 @@ function Monitoring({ data }: { data: Data }) {
                       const pairKey = item.remoteDevice ? linkKeyOf(item.device, item.remoteDevice) : ''
                       const alreadyMapped = !!(item.remoteDevice && (existingPairs.has(pairKey) || addedLinks[pairKey]))
                       const impKey = `l2:${item.device}:${item.localPort}:${item.remote}`
-                      const imported = !!importedDevs[impKey]
+                      const imported = devById.has(importedDevs[impKey])
                       return (
                         <li key={`${item.device}-${item.localPort}-${item.remote}-${idx}`} className="flex flex-wrap items-center justify-between gap-3 py-3">
                           <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -936,7 +942,7 @@ function Monitoring({ data }: { data: Data }) {
                   <ul className="nm-divide-rule flex flex-col">
                     {L.unmatchedLnms.map((d) => {
                       const impKey = `lnms:${d.device_id}`
-                      const imported = !!importedDevs[impKey]
+                      const imported = devById.has(importedDevs[impKey])
                       return (
                         <li key={d.device_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                           <div className="flex min-w-0 flex-1 flex-col">
@@ -1104,16 +1110,14 @@ export default function MonitoringPage() {
 
   if (data) return <Monitoring data={data} />
   // H18: judul halaman tetap tampil selama memuat; blok data memakai DataState (batas 10 dtk, Coba lagi).
-  // Ponsel: baris kontrol kepala dicadangkan (40/44) supaya kepala dan sub-menu tidak bergeser saat data tiba.
+  // Ponsel: baris kontrol kepala dicadangkan (40/44) supaya isi tidak bergeser saat data tiba.
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]}>
       <div className="mx-auto flex w-full max-w-360 flex-col gap-4 text-body text-fg sm:gap-6">
         <PageHeader
           title="Pemantauan"
           subtitle={`${CAMPUS.short}, 24 jam terakhir`}
-          stack
         />
-        <div className="block lg:hidden"><SubSwitch /></div>
         {narrow && <span aria-hidden="true" className="block h-10 w-full rounded-pill bg-skeleton coarse:h-11" />}
         <DataState
           label="data perangkat"

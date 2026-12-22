@@ -197,6 +197,9 @@
     --motion-dur-expand: 420ms;
     --motion-dur-page: 240ms;
     --motion-dur-page-out: 180ms;
+    --motion-dur-panel: 380ms;
+    --motion-ease-inout: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-panel: cubic-bezier(0.32, 0.72, 0, 1);
     --motion-dur-menu-glide: 440ms;
     --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-apple-glide: cubic-bezier(0.28, 0.11, 0.32, 1);
@@ -508,39 +511,73 @@
   .maplibregl-map .maplibregl-popup-content { background-color: var(--material-solid); }
 }
 
-/* ---- View Transitions ---- */
-::view-transition-group(netmap-map) {
-  animation-duration: var(--motion-dur-menu-glide);
-  animation-timing-function: var(--ease-apple-glide);
-}
-[data-vt-bottomnav][data-vt-on] { background-color: var(--material-solid); backdrop-filter: none; }
-::view-transition-group(bottomnav) { z-index: 1; animation: none; }
-::view-transition-old(bottomnav) { display: none; }
-::view-transition-new(bottomnav) { animation: none; }
+/* ---- View Transitions (docs/design-rules.md bagian 8) ----
+   Hanya area yang berubah yang dipotret; sidebar, topbar, dan pil navigasi tetap hidup di bawahnya. Potret baru memudar masuk DI ATAS
+   potret lama yang tetap pekat, jadi terang layar tidak pernah turun di tengah jalan (tanpa kedip). Semua gerak opacity/transform. */
+:root { view-transition-name: none !important; }
+html:active-view-transition-type(morph) [data-vt-map] { view-transition-name: netmap-map; }
+html:active-view-transition-type(view) [role=main] { view-transition-name: page; }
+/* Lapisan yang melayang di atas main ikut dipotret supaya tidak tertutup potret halaman */
+html:active-view-transition [data-vt-bottomnav] { view-transition-name: bottomnav; }
+html:active-view-transition [data-vt-toast]:not(:empty) { view-transition-name: toast; }
+html:active-view-transition [data-critical] { view-transition-name: critical; }
+/* Animasi masuk di halaman baru langsung selesai. Durasi 0, bukan animation: none: none akan memutar ulang animasinya saat transisi usai. */
+html:active-view-transition .fade-in,
+html:active-view-transition .enter,
+html:active-view-transition .ui-handoff-in { animation-duration: 0s; animation-delay: 0s; }
 ::view-transition { pointer-events: none; }
-::view-transition-group(root),
-::view-transition-old(root),
-::view-transition-new(root) { animation: none; }
-::view-transition-old(netmap-map):only-child { animation: fw-vt-only-out var(--motion-dur-page-out) var(--motion-ease-out) both; }
-::view-transition-new(netmap-map):only-child { animation: fw-vt-in var(--motion-dur-page) var(--motion-ease-out) both; }
-::view-transition-group(page) { animation: none; }
-::view-transition-old(page) { animation: fw-vt-out var(--motion-dur-page) var(--motion-ease-out) both; }
-::view-transition-new(page) { animation: fw-vt-in var(--motion-dur-page) var(--motion-ease-out) both; }
-@keyframes fw-vt-only-out { to { opacity: 0; } }
-@keyframes fw-vt-out { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+::view-transition-group(*) { animation-duration: var(--motion-dur-page); animation-timing-function: var(--motion-ease-out); }
+::view-transition-group(page),
+::view-transition-group(detail-list),
+::view-transition-group(detail-panel),
+::view-transition-group(bottomnav),
+::view-transition-group(critical),
+::view-transition-group(toast) { animation: none; }
+::view-transition-image-pair(page) { overflow: clip; }
+::view-transition-group(bottomnav) { z-index: 1; }
+::view-transition-group(critical),
+::view-transition-group(toast) { z-index: 2; }
+::view-transition-old(bottomnav),
+::view-transition-old(critical),
+::view-transition-old(toast) { display: none; }
+::view-transition-new(bottomnav),
+::view-transition-new(critical),
+::view-transition-new(toast) { animation: none; }
+::view-transition-old(page),
+::view-transition-old(detail-list),
+::view-transition-old(netmap-map) { animation: fw-vt-hold var(--motion-dur-page) both; mix-blend-mode: normal; }
+::view-transition-new(page),
+::view-transition-new(detail-list),
+::view-transition-new(netmap-map) { animation: fw-vt-in var(--motion-dur-page) var(--motion-ease-inout) both; mix-blend-mode: normal; }
+::view-transition-group(netmap-map) { animation-duration: var(--motion-dur-menu-glide); animation-timing-function: var(--ease-apple-glide); }
+::view-transition-old(netmap-map):only-child { animation: ui-out var(--motion-dur-page-out) var(--motion-ease-out) both; }
+/* Tabel berganti lebar: potret lama tetap seukuran aslinya, tidak diregangkan, dan sisi kanannya bertahan sampai tertutup panel */
+::view-transition-old(detail-list) { animation-duration: var(--motion-dur-panel); }
+::view-transition-old(detail-list),
+::view-transition-new(detail-list) { width: auto; height: 100%; }
+::view-transition-new(detail-panel):only-child { animation: fw-vt-panel-in var(--motion-dur-panel) var(--ease-panel) both; }
+::view-transition-old(detail-panel):only-child { animation: fw-vt-panel-out var(--motion-dur-page) var(--ease-panel) both; }
+/* Ponsel: layar detail didorong masuk dari kanan di atas daftar yang mundur sedikit; kembali = kebalikannya */
+html:active-view-transition-type(detail-open)::view-transition-old(page) { animation: fw-vt-under-out var(--motion-dur-panel) var(--ease-panel) both; }
+html:active-view-transition-type(detail-open)::view-transition-new(page) { animation: fw-vt-panel-in var(--motion-dur-panel) var(--ease-panel) both; }
+html:active-view-transition-type(detail-close)::view-transition-old(page) { animation: fw-vt-panel-out var(--motion-dur-panel) var(--ease-panel) both; z-index: 1; }
+html:active-view-transition-type(detail-open)::view-transition-new(page),
+html:active-view-transition-type(detail-close)::view-transition-old(page) { box-shadow: -1px 0 0 var(--color-line); }
+html:active-view-transition-type(detail-close)::view-transition-new(page) { animation: fw-vt-under-in var(--motion-dur-panel) var(--ease-panel) both; }
+@keyframes fw-vt-hold { to { opacity: 1; } }
 @keyframes fw-vt-in { from { opacity: 0; } }
+@keyframes fw-vt-panel-in { from { transform: translateX(100%); } }
+@keyframes fw-vt-panel-out { to { transform: translateX(100%); } }
+@keyframes fw-vt-under-out { to { transform: translateX(-24%); } }
+@keyframes fw-vt-under-in { from { transform: translateX(-24%); } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
-  ::view-transition-new(*) { animation: none; }
+  ::view-transition-new(*) { animation: none !important; }
 }
-[data-vt-page][data-page-entering] .fade-in,
-[data-vt-page][data-page-entering] .ui-handoff-in { animation: none; }
 @media screen {
   [data-glide-ready] [role=option][aria-selected=true] { background-color: transparent; }
   [data-seg-ready] > [role=radio][aria-checked=true] { background-color: transparent; }
-  [data-nav-glide-ready] .nm-nav-ind { background-color: transparent; }
-  [data-sub-ready] [aria-current=page] { background-color: transparent; }
   [data-floor-ready] [aria-pressed=true] { background-color: transparent; }
   [data-sidenav-ready] [aria-current=page],
   [data-sidenav-ready] [aria-current=page]:hover { background-color: transparent; }
