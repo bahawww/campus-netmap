@@ -27,8 +27,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: darkInit }} />
         <style dangerouslySetInnerHTML={{ __html: webmcpCss }} />
-        {/* Peta dasar: DNS+TLS dibuka lebih awal, bukan saat maplibre meminta style */}
-        <link rel="preconnect" href="https://tiles.openfreemap.org" crossOrigin="anonymous" />
       </head>
       <body><div id="root">{children}</div></body>
     </html>

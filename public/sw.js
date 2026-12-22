@@ -1,5 +1,5 @@
 // Service worker ringan untuk mode baca offline di ruang MDF/basement tanpa sinyal.
-// Hanya meng-cache aset statis /_next/static/*, manifest, ikon, dan kerangka halaman secara network-first.
+// Hanya meng-cache aset statis /_next/static/*, tile peta dasar /basemap/*, manifest, ikon, dan kerangka halaman secara network-first.
 const CACHE = 'netmap-shell-v1'
 const SHELL_URLS = ['/', '/digital-twin', '/perangkat', '/manifest.json', '/favicon.svg?v=3']
 
@@ -26,8 +26,8 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/collab') || url.pathname.startsWith('/mcp')) return
 
-  // Aset bertanda hash Next.js: cache-first
-  if (url.pathname.startsWith('/_next/static/')) {
+  // Aset bertanda hash Next.js dan tile peta dasar (path berversi): cache-first
+  if (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/basemap/')) {
     event.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
         if (res.ok) {
