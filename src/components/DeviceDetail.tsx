@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Cable, Check, CircleAlert, Copy, Focus, PencilRuler, Route, X } from '../icons'
 import type { Data } from '../dataStore'
 import { buildGraph, impactOf, shortestPath, useAnalysis } from '../analysis'
@@ -24,6 +24,7 @@ import { devicePath, onLinkClick } from '../router'
 import { dateTime, pct, time, unit } from '../format'
 import { LINK_KIND_LABEL } from '../labels'
 import { cn } from '../ui/cn'
+import { durations, easings, prefersReducedMotion } from '../formwork/motionTokens'
 
 const TYPE_LABEL: Record<DeviceType, string> = { router: 'Router', switch: 'Switch', ap: 'Access point', server: 'Server', ups: 'UPS', patch: 'Patch panel' }
 
@@ -142,8 +143,19 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
   const pathBtn = <ToggleButton className="w-full aria-pressed:bg-surface-selected aria-pressed:text-interactive" label="Jalur" tooltip={simOn ? 'Nonaktifkan mode simulasi dulu' : 'Jalur kabel dari perangkat ini'} isDisabled={simOn} isPressed={pathOpen} size={compact ? 'md' : 'sm'} icon={<Route aria-hidden="true" size={16} className="shrink-0" />} onPressedChange={togglePath} />
   const impactBtn = <Button label="Dampak" tooltip={simOn ? 'Nonaktifkan mode simulasi dulu' : 'Cek dampak bila perangkat ini mati'} isDisabled={simOn} variant="secondary" size={compact ? 'md' : 'sm'} className="w-full" icon={<CircleAlert aria-hidden="true" size={16} className="shrink-0" />} onClick={runImpact} />
 
+  // Pindah perangkat: kartu diam, hanya isinya memudar (tanpa remount). Dari 0,4, bukan 0, supaya tidak berkedip kosong.
+  const root = useRef<HTMLDivElement>(null)
+  const shownId = useRef(device.id)
+  useLayoutEffect(() => {
+    if (shownId.current === device.id) return
+    shownId.current = device.id
+    if (prefersReducedMotion() || typeof root.current?.animate !== 'function') return
+    const a = root.current.animate({ opacity: [0.4, 1] }, { duration: parseInt(durations.swap), easing: easings.out })
+    return () => a.cancel()
+  }, [device.id])
+
   return (
-    <div className="text-body">
+    <div ref={root} className="text-body">
       {/* Kepala kartu (hi-fi .dh): ubin ikon 40, nama 16/500 + jenis 13, lokasi 12; menu lainnya dan tutup di kanan */}
       <section aria-label="Ringkasan perangkat" className="not-last:mb-3">
         <div className="flex items-start gap-3 px-4 pt-4">
