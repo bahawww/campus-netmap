@@ -35,7 +35,7 @@ import { toast } from '../toast'
 import { TWIN_FOCUS, refocus } from '../components/refocus'
 import { cn } from '../ui/cn'
 import { useWarnIds } from '../components/twinWarn'
-import { CampusCardSlot, TwinCrumbs, TwinLegendDock, useFloorTones } from '../components/twin/TwinLevelChrome'
+import { CampusCardSlot, TwinCrumbs, TwinLegendDock } from '../components/twin/TwinLevelChrome'
 import { Button, DropdownMenu, EmptyState, IconButton, Popover, SegmentedControl, SegmentedControlItem, type MenuItem } from '../ui'
 
 // Sama dengan phone: untuk JS: di sini alat peta pindah dari header ke tumpukan kontrol peta
@@ -933,7 +933,6 @@ function TwinBody() {
 
   // H6: memuat dan gagal lewat DataState: ada alasan, batas tunggu 10 detik, dan hitungan percobaan
   // (setelah 3 kali Coba lagi, tombol berganti Muat ulang halaman), bukan kembali ke kerangka tanpa akhir.
-  const floorTones = useFloorTones(data, buildingId)
   if (!data) {
     return (
       <div className="flex h-full">
@@ -1091,7 +1090,7 @@ function TwinBody() {
   const padRight = edDesk ? edPad : inspVisible ? INSPECTOR_PAD : !mobile && !topo ? 68 : 0
   const activeFloors = buildingId ? (data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors : null
   const floorRail = !mobile && !topo && !sheetFull && activeFloors && (editing || activeFloors.length > 1)
-    ? <FloorSwitcher inline floors={activeFloors} tones={editing ? undefined : floorTones} />
+    ? <FloorSwitcher inline floors={activeFloors} />
     : undefined
   const showFollow = !topo && followId !== null && !!followed
   const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
@@ -1214,7 +1213,7 @@ function TwinBody() {
         </>
       )}
       {/* Ponsel mode lihat: rail lantai melayang di kiri (desktop memakai floorRail satu kolom dengan kontrol kamera) */}
-      {mobile && !editing && !topo && !sheetFull && activeFloors && activeFloors.length > 1 && <FloorSwitcher floors={activeFloors} tones={floorTones} />}
+      {mobile && !editing && !topo && !sheetFull && activeFloors && activeFloors.length > 1 && <FloorSwitcher floors={activeFloors} />}
       {/* Ponsel, level Kampus: kartu status gedung sebagai lembar bawah */}
       {mobile && !editing && !topo && !buildingId && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-7">

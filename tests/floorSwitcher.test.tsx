@@ -12,22 +12,13 @@ const floors = [{ level: 0, name: 'Lobi' }, { level: 1, name: 'Lab' }, { level: 
 afterEach(() => { cleanup(); phone = false })
 
 describe('FloorSwitcher', () => {
-  it.each([false, true])('judul "Lantai" di atas nomor (ponsel=%s), label tombol tetap berawalan "Lantai N: nama"', (isPhone) => {
+  it.each([false, true])('rail polos: hanya angka lantai, tanpa judul "Lantai" dan tanpa titik status (ponsel=%s)', (isPhone) => {
     phone = isPhone
     const { container } = render(<FloorSwitcher floors={floors} />)
-    const heading = container.querySelector('[data-floor-heading]')
-    expect(heading?.textContent).toBe('Lantai')
-    const btns = [...container.querySelectorAll('button')]
-    expect(heading!.compareDocumentPosition(btns[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(container.querySelector('button[aria-label^="Lantai 1:"]')?.getAttribute('aria-label')).toBe('Lantai 1: Lobi')
+    expect(container.querySelector('[data-floor-heading]')).toBeNull()
     expect(container.querySelectorAll('[data-tone]')).toHaveLength(0)
-  })
-  it('tones: titik status hanya di lantai bermasalah, kata status masuk aria-label', () => {
-    const { container } = render(<FloorSwitcher floors={floors} tones={{ 0: 'ok', 1: 'down', 2: 'offline' }} />)
-    const dots = [...container.querySelectorAll('[data-tone]')]
-    expect(dots.map((d) => d.getAttribute('data-tone')).sort()).toEqual(['down', 'offline'])
-    expect(container.querySelector('button[aria-label^="Lantai 2:"]')?.getAttribute('aria-label')).toBe('Lantai 2: Lab, Mati')
-    expect(container.querySelector('button[aria-label^="Lantai 1:"]')?.getAttribute('aria-label')).toBe('Lantai 1: Lobi')
-    expect(container.querySelector('button[aria-label^="Lantai 3:"]')?.getAttribute('aria-label')).toBe('Lantai 3: Atap, Terputus')
+    const btns = [...container.querySelectorAll('button')]
+    expect(btns.map((b) => b.textContent)).toEqual(['3', '2', '1'])
+    expect(btns.map((b) => b.getAttribute('aria-label'))).toEqual(['Lantai 3: Atap', 'Lantai 2: Lab', 'Lantai 1: Lobi'])
   })
 })

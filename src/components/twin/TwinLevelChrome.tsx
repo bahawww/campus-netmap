@@ -1,4 +1,4 @@
-// Penghubung Digital twin 2 level ke halaman: breadcrumb, kartu status gedung (level Kampus), legenda, dan nada lantai.
+// Penghubung Digital twin 2 level ke halaman: breadcrumb, kartu status gedung (level Kampus), dan legenda.
 // Data dari store peta, status live, dan telemetri; komponen tampilan ada di CampusBuildingCard/TwinBreadcrumb/TwinLegend.
 import { useMemo } from 'react'
 import type { Data } from '../../dataStore'
@@ -8,7 +8,7 @@ import { useLiveDevices } from '../../live'
 import { navigate } from '../../router'
 import { useMapStore } from '../../store'
 import { deviceClients, deviceTelemetryStatus, useTelemetry, type DeviceTelemetryStatus, type TelemetrySnapshot } from '../../telemetry'
-import { TONE_WORD, breadcrumb, buildingCode, countStatus, floorWords, worstTone, type TwinLevel, type TwinTone } from '../../twinLevel'
+import { TONE_WORD, breadcrumb, buildingCode, countStatus, floorWords, type TwinLevel, type TwinTone } from '../../twinLevel'
 import type { DeviceProps } from '../../types'
 import { CampusBuildingCard } from './CampusBuildingCard'
 import { TwinBreadcrumb } from './TwinBreadcrumb'
@@ -19,18 +19,6 @@ interface DevSt { p: DeviceProps; st: DeviceTelemetryStatus }
 
 const statusesOf = (data: Data, bid: string, live: Live, t: TelemetrySnapshot): DevSt[] =>
   data.devices.features.filter((f) => f.properties.building === bid).map((f) => ({ p: f.properties, st: deviceTelemetryStatus(f.properties, live, t) }))
-
-/** Nada tiap lantai gedung (untuk titik status di tombol lantai). */
-export function useFloorTones(data: Data | null | undefined, buildingId: string): Record<number, TwinTone> | undefined {
-  const live = useLiveDevices()
-  const telemetry = useTelemetry()
-  return useMemo(() => {
-    const building = buildingId && data ? data.buildings.find((b) => b.id === buildingId) : undefined
-    if (!data || !building) return undefined
-    const ds = statusesOf(data, building.id, live, telemetry)
-    return Object.fromEntries(building.floors.map((f) => [f.level, worstTone(countStatus(ds.filter((d) => d.p.level === f.level).map((d) => d.st)))]))
-  }, [data, buildingId, live, telemetry])
-}
 
 /** Breadcrumb "Kampus Polines > LTT > Lantai 1": Kampus = keluar gedung. */
 export function TwinCrumbs({ data }: { data: Data }) {
