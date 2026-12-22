@@ -5,7 +5,7 @@ import { fetchAlarms, refreshAlarms, useAlarms, type Alarm } from '../alarms'
 import { useDataStore } from '../dataStore'
 import { canEdit, useMe } from '../collab'
 import { authed } from '../live'
-import { navigate, onLinkClick, useQueryState, useRoute, writeQueryParam } from '../router'
+import { navigate, onLinkClick, useQueryState, useRoute, withViewTransition, writeQueryParam } from '../router'
 import { ArrowRight, Check, CheckCircle2, MapPin, Plus, Search, SlidersHorizontal, Trash } from '../icons'
 import Shell from '../shell/Shell'
 import { PageHeader } from '../components/PageHeader'
@@ -53,10 +53,15 @@ const parseLocalInput = (s: ISODateTimeString | undefined): number | null => {
   return Number.isFinite(t) ? t : null
 }
 
+// Data terakhir selama dokumen ini terbuka: tab dan halaman yang dibuka ulang langsung terisi, lalu disegarkan di belakang.
+// Keluar dan ganti akun memuat ulang dokumen penuh (/logout, /login), jadi data tidak menyeberang ke akun lain.
+let keptDone: Alarm[] | null = null
+let keptMaint: MaintenanceWindow[] | null = null
+
 function MaintenancePanel({ edit }: { edit: boolean }) {
   const data = useDataStore((s) => s.data)
-  const [items, setItems] = useState<MaintenanceWindow[]>([])
-  const [loading, setLoading] = useState(true)
+  const [items, setItems] = useState<MaintenanceWindow[]>(() => keptMaint ?? [])
+  const [loading, setLoading] = useState(keptMaint === null)
   const [error, setError] = useState<string | null>(null)
   const [title, setTitle] = useState('')
   const [scope, setScope] = useState<MaintScope>('all')
@@ -66,8 +71,12 @@ function MaintenancePanel({ edit }: { edit: boolean }) {
   const [submitting, setSubmitting] = useState(false)
   const [deletingId, setDeletingId] = useState<number | null>(null)
 
+  const seq = useRef(0) // jawaban lama yang tiba belakangan tidak menghidupkan lagi jadwal yang sudah dihapus
+  const apply = useCallback((list: MaintenanceWindow[]) => { keptMaint = list; setItems(list) }, [])
+
   const load = useCallback(() => {
-    setLoading(true)
+    const mine = ++seq.current
+    setLoading(keptMaint === null)
     setError(null)
     void fetch('/api/maintenance')
       .then(authed)
@@ -75,14 +84,16 @@ function MaintenancePanel({ edit }: { edit: boolean }) {
         if (!r.ok) throw new Error(`HTTP ${r.status}`)
         const j = (await r.json()) as MaintenanceWindow[] | { windows?: MaintenanceWindow[] }
         const list = Array.isArray(j) ? j : Array.isArray(j?.windows) ? j.windows : []
-        setItems(list)
+        if (mine !== seq.current) return
+        apply(list)
         setLoading(false)
       })
       .catch((e: Error) => {
+        if (mine !== seq.current) return
         setError(`Gagal memuat jadwal pemeliharaan (${e.message}).`)
         setLoading(false)
       })
-  }, [])
+  }, [apply])
 
   useEffect(() => { load() }, [load])
 
@@ -132,6 +143,7 @@ function MaintenancePanel({ edit }: { edit: boolean }) {
       const r = authed(await fetch(`/api/maintenance/${id}`, { method: 'DELETE' }))
       if (!r.ok) { toast.error(`Gagal menghapus jadwal (HTTP ${r.status}).`); return }
       toast.success('Jadwal pemeliharaan dihapus.')
+      apply((keptMaint ?? items).filter((w) => w.id !== id)) // daftar lama tetap tampil selama dimuat ulang: baris ini harus hilang sekarang
       load()
     } catch {
       toast.error('Server tidak merespons saat menghapus jadwal.')
@@ -350,8 +362,9 @@ export default function Alarms({ id }: { id?: string }) {
   const [gedung, setGedung] = useQueryState<string>('gedung', '')
   const [q, setQ] = useQueryState<string>('q', '')
 
-  const [done, setDone] = useState<Alarm[]>([])
-  const [doneLoading, setDoneLoading] = useState(true)
+  const [done, setDone] = useState<Alarm[]>(() => keptDone ?? [])
+  const [doneLoading, setDoneLoading] = useState(keptDone === null)
+  const [doneTried, setDoneTried] = useState(false) // riwayat kunjungan ini sudah dijawab server (bukan hanya data tersimpan)
   const [doneError, setDoneError] = useState<string | null>(null)
   const [initTried, setInitTried] = useState(false)
 
@@ -362,6 +375,7 @@ export default function Alarms({ id }: { id?: string }) {
     }
     return fetchAlarms('state=resolved&limit=100')
       .then((rows) => {
+        keptDone = rows
         setDone(rows)
         setDoneError(null)
         setDoneLoading(false)
@@ -379,6 +393,7 @@ export default function Alarms({ id }: { id?: string }) {
     })
     void fetchAlarms('state=resolved&limit=100')
       .then((rows) => {
+        keptDone = rows
         if (!activeEffect) return
         setDone(rows)
         setDoneError(null)
@@ -389,6 +404,7 @@ export default function Alarms({ id }: { id?: string }) {
         setDoneError('Gagal mengambil riwayat alarm dari server.')
         setDoneLoading(false)
       })
+      .finally(() => { if (activeEffect) setDoneTried(true) })
     return () => { activeEffect = false }
   }, [])
 
@@ -437,7 +453,7 @@ export default function Alarms({ id }: { id?: string }) {
   }, [active, done])
   const inActive = selectedId !== null && active.some((a) => a.id === selectedId)
   const inDone = selectedId !== null && done.some((a) => a.id === selectedId)
-  const loaded = initTried && !doneLoading
+  const loaded = initTried && doneTried && !doneLoading
   const activeLoading = !initTried && now === 0
 
   // Tautan dalam ke alarm yang sudah selesai (atau sebaliknya) membuka tab yang memuatnya; berlaku saat seleksi atau datanya berubah
@@ -459,7 +475,7 @@ export default function Alarms({ id }: { id?: string }) {
   // Pindah tab melepas seleksi: alarm terpilih milik tab sebelumnya
   const onTab = (t: AlarmTab) => {
     if (selectedId !== null) navigate(`/alarm${writeQueryParam(location.search, 'tab', t, 'aktif')}`, { replace: true })
-    else setTab(t)
+    else withViewTransition(() => setTab(t))
   }
 
   const triageOptions = [
@@ -580,7 +596,6 @@ export default function Alarms({ id }: { id?: string }) {
               {...split}
               rows={filteredActive}
               sortByLevel
-              listKey={`${statusFilter}|${level}|${gedung}`}
               scrollKey={`${statusFilter}|${level}|${gedung}|${q}`}
               listHeader={
                 <>
@@ -612,7 +627,6 @@ export default function Alarms({ id }: { id?: string }) {
             <AlarmSplit
               {...split}
               rows={filteredDone}
-              listKey={`${level}|${gedung}`}
               scrollKey={`${level}|${gedung}|${q}`}
               listHeader={
                 <span className="min-w-0 truncate tabular-nums">
