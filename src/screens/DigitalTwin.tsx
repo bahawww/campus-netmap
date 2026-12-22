@@ -1,5 +1,5 @@
-import { createPortal } from 'react-dom'
-import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ComponentProps } from 'react'
+import { createPortal, flushSync } from 'react-dom'
+import { Fragment, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ComponentType } from 'react'
 import { Building2, Check, ChevronDown, ChevronUp, Copy, Eye, FlaskConical, History, Layers, Map as MapIcon, MoreHorizontal, Network, PanelLeftOpen, PencilRuler, Tag } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
@@ -58,22 +58,25 @@ const itemCls = (on: 'accent' | 'warn' | false, topo?: boolean) => cn(ITEM, topo
 const BADGE = 'inline-flex items-center gap-2 rounded-pill bg-surface-hover px-3 font-emphasis text-status-danger tabular-nums'
 const BADGE_PAD = { paddingBlock: 2 }
 
-// Chunk topologi (React Flow) dimuat lebih awal: saat idle setelah data siap, dan saat kursor/jari menyentuh tab, jadi klik tidak menunggu unduhan
-type TopologyView = typeof import('../components/Topology').default
-let topologyReady: TopologyView | null = null
-const loadTopology = () => import('../components/Topology').then((m) => { topologyReady = m.default; return m })
-const LazyTopology = lazy(loadTopology)
-// lazy() selalu menampilkan fallback sekali walau chunk sudah ada (dan React menahannya ~300 ms): pakai komponennya langsung bila siap
-function Topology(props: ComponentProps<TopologyView>) {
-  const [View] = useState<TopologyView | typeof LazyTopology>(() => topologyReady ?? LazyTopology)
-  return <View {...props} />
+// lazy() selalu menampilkan fallback sekali walau chunk sudah ada (dan React menahannya ~300 ms): bila sudah dimuat, komponennya dipakai langsung
+function preloadable<P extends object>(load: () => Promise<{ default: ComponentType<P> }>) {
+  let ready: ComponentType<P> | null = null
+  const preload = () => load().then((m) => { ready = m.default; return m })
+  const Lazy = lazy(preload) as unknown as ComponentType<P>
+  function View(props: P) {
+    const [Now] = useState<ComponentType<P>>(() => ready ?? Lazy)
+    return <Now {...props} />
+  }
+  return [View, preload] as const
 }
+// Chunk topologi (React Flow) dimuat lebih awal: saat idle setelah data siap, dan saat kursor/jari menyentuh tab, jadi klik tidak menunggu unduhan
+const [Topology, loadTopology] = preloadable(() => import('../components/Topology'))
 // Alat edit (panel, toolbar, HUD) satu chunk terpisah: pengguna mode lihat tidak mengunduhnya. Dimuat saat kursor/jari menyentuh tombol Edit.
-const loadEditor = () => Promise.all([import('../components/EditorPanel'), import('../components/Toolbar'), import('../components/Hud'), import('../components/editor/SelectionBar')])
-const EditorPanel = lazy(() => loadEditor().then(([m]) => m))
-const Toolbar = lazy(() => loadEditor().then(([, m]) => m))
-const Hud = lazy(() => loadEditor().then(([, , m]) => m))
-const SelectionBar = lazy(() => loadEditor().then(([, , , m]) => m))
+const [EditorPanel, loadPanel] = preloadable(() => import('../components/EditorPanel'))
+const [Toolbar, loadToolbar] = preloadable(() => import('../components/Toolbar'))
+const [Hud, loadHud] = preloadable(() => import('../components/Hud'))
+const [SelectionBar, loadSelectionBar] = preloadable(() => import('../components/editor/SelectionBar'))
+const loadEditor = () => Promise.all([loadPanel(), loadToolbar(), loadHud(), loadSelectionBar()])
 
 export const SIDE_MIN = 256, SIDE_DEFAULT = 288 // panel gedung, lantai, dan lapisan 288 px (token B)
 export const sideMax = (vw = typeof window === 'undefined' ? 1440 : window.innerWidth) => Math.max(SIDE_MIN, Math.floor(vw * 0.7))
@@ -712,8 +715,9 @@ function TwinBody() {
   }, [tabletDetail, setSideHidden])
   // Bantuan editor tampil di panel samping: buka panel/sheet bila sedang tersembunyi
   useEffect(() => { if (!help) return; setSideHidden(false); setSideSheet((s) => (s === 'peek' ? 'half' : s)) }, [help, setSideHidden, setSideSheet])
-  // Sidebar aplikasi jadi rail ikon selama mengedit di desktop; pilihan tersimpan pengguna tidak disentuh
-  useEffect(() => {
+  // Sidebar aplikasi jadi rail ikon selama mengedit di desktop; pilihan tersimpan pengguna tidak disentuh.
+  // Layout effect: rail dan editor berganti di frame yang sama
+  useLayoutEffect(() => {
     useEditRail.setState({ on: editing && !mobile, phone: editing && mobile })
     return () => useEditRail.setState({ on: false, phone: false })
   }, [editing, mobile])
@@ -832,7 +836,8 @@ function TwinBody() {
   useEffect(() => {
     const el = mainRef.current
     if (!el) return
-    const ro = new ResizeObserver(([e]) => setMainW(Math.round(e.contentRect.width)))
+    // flushSync: tata letak editor (strip atau panel Lapisan) sudah benar sebelum frame pertama dilukis
+    const ro = new ResizeObserver(([e]) => flushSync(() => setMainW(Math.round(e.contentRect.width))))
     ro.observe(el)
     return () => ro.disconnect()
   }, [ready])
@@ -1247,7 +1252,8 @@ function TwinBody() {
   if (editing && mobile) return (
     <div className="relative flex h-full w-full min-w-0 flex-col overflow-hidden overscroll-none">
       <h1 className="sr-only">Digital twin jaringan kampus</h1>
-      {mainEl}
+      {/* Larik seperti di mode lihat: posisi dan key sama, jadi peta tidak dipasang ulang (kosong ~0,3 detik) saat masuk/keluar edit */}
+      {[mainEl]}
       <Suspense fallback={null}><EditorPanel mobile topHost={topHost} /></Suspense>
       <MobileNav />
     </div>

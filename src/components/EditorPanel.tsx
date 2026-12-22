@@ -194,7 +194,8 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
   return (
     <>
       {deskHost ? createPortal(bar, deskHost) : <div className="absolute inset-x-0 top-0 z-7 border-b border-line bg-surface text-fg">{bar}</div>}
-      <Slide open={docked} from="left" className={cn('pointer-events-auto absolute bottom-0 left-0 z-6 flex w-72 flex-col border-r border-line bg-canvas text-fg', top)}>
+      {/* key: beralih strip <-> panel karena lebar jendela berganti seketika, bukan gerak buka/tutup */}
+      <Slide key={`lap-${!!narrow}`} open={docked} from="left" className={cn('pointer-events-auto absolute bottom-0 left-0 z-6 flex w-72 flex-col border-r border-line bg-canvas text-fg', top)}>
           <div className="flex min-h-0 flex-1 flex-col px-2 pt-2">
             <Lapisan ctx={ctx} noCheck action={<IconButton label="Sembunyikan Lapisan" tooltip="Sembunyikan Lapisan ([)" variant="ghost" size="sm" icon={<PanelLeftClose aria-hidden="true" size={16} className="shrink-0" />} onClick={toggleLapisan} />} />
           </div>
@@ -221,7 +222,7 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
         </div>
       )}
       {/* Kiri atas kanvas: buka Lapisan (bila disembunyikan) + pil petunjuk */}
-      <div className={cn('pointer-events-none absolute z-6 flex max-w-120 min-w-0 items-center gap-2', inTop, docked ? 'left-4' : showLap ? 'left-18' : ctx.ed.focus ? 'left-10' : 'left-4')} style={{ translate: docked ? '18rem' : '0px', transition: glide(docked, 'translate') }}>
+      <div key={`hint-${!!narrow}`} className={cn('pointer-events-none absolute z-6 flex max-w-120 min-w-0 items-center gap-2', inTop, docked ? 'left-4' : showLap ? 'left-18' : ctx.ed.focus ? 'left-10' : 'left-4')} style={{ translate: docked ? '18rem' : '0px', transition: glide(docked, 'translate') }}>
         {rooms && lapisanHidden && <span className="pointer-events-auto shrink-0 rounded-pill bg-surface shadow-popover"><IconButton label="Tampilkan Lapisan" tooltip="Tampilkan Lapisan ([)" variant="secondary" size="sm" icon={<PanelLeftOpen aria-hidden="true" size={16} className="shrink-0" />} onClick={toggleLapisan} /></span>}
         <HintPill />
       </div>
