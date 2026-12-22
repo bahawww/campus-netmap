@@ -192,7 +192,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
     >
       <div
         className="relative h-55 overflow-hidden rounded-panel border border-line bg-surface"
-        style={{ viewTransitionName: 'netmap-map' }}
+            data-vt-map
       >
         {!data || !settled ? (
           <DataState

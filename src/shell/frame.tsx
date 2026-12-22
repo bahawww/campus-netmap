@@ -2,7 +2,7 @@
 // merek 32, jarak 20 ke menu, kaki status), lalu kolom kanan berisi topbar 56 dan main. Sidebar, topbar, dan main satu warna latar
 // (mockup terang dan gelap). Rail 56 menyisakan ikon dengan tooltip. Di bawah lg (`mobile`) sidebar tidak dirender dan bilah atas
 // jadi bilah ponsel 52: heading di kiri, endContent di kanan.
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { ViewTransition, createContext, useContext, useEffect, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Tooltip } from '../ui'
 import { cn } from '../ui/cn'
 
@@ -10,6 +10,11 @@ const Collapse = createContext({ isCollapsed: false })
 export const useSideNavCollapse = () => useContext(Collapse)
 
 const MAIN_ID = 'app-shell-main'
+
+// Main (kotak tetap, isinya terpotong) yang dipotret, bukan halaman di dalamnya: halaman yang tergulir tidak menimpa topbar.
+// Ponsel: detail adalah layar tersendiri, jadi seluruh main bergeser; di desktop panel detail bergerak sendiri (screens/Devices.tsx).
+const PAGE_MOTION = { page: 'vt-fade', morph: 'vt-fade', default: 'none' }
+const PAGE_MOTION_PHONE = { ...PAGE_MOTION, 'detail-open': 'vt-push', 'detail-close': 'vt-pop' }
 
 export function AppShell({ topNav, sideNav, mobile, children, bannerExtra, mainClassName, mainScroll = true, onScrolledChange }: { topNav: ReactNode; sideNav: ReactNode; mobile: boolean; children: ReactNode; bannerExtra?: ReactNode; mainClassName?: string; mainScroll?: boolean; onScrolledChange?: (scrolled: boolean) => void }) {
   const mainRef = useRef<HTMLDivElement>(null)
@@ -51,7 +56,9 @@ export function AppShell({ topNav, sideNav, mobile, children, bannerExtra, mainC
         {!mobile && sideNav}
         <div className="flex min-w-0 flex-1 basis-0 flex-col">
           <div role="banner" className="shrink-0 bg-canvas">{topNav}{bannerExtra}</div>
-          <div ref={mainRef} role="main" id={MAIN_ID} tabIndex={mobile ? 0 : -1} className={cn('isolate min-h-0 min-w-0 flex-1 basis-0 bg-canvas', mainScroll ? 'overflow-auto scroll-stable' : 'overflow-hidden', mainClassName)}>{children}</div>
+          <ViewTransition name="page" default={mobile ? PAGE_MOTION_PHONE : PAGE_MOTION}>
+            <div ref={mainRef} role="main" id={MAIN_ID} tabIndex={mobile ? 0 : -1} className={cn('isolate min-h-0 min-w-0 flex-1 basis-0 bg-canvas', mainScroll ? 'overflow-auto scroll-stable' : 'overflow-hidden', mainClassName)}>{children}</div>
+          </ViewTransition>
         </div>
       </div>
     </div>

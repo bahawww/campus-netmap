@@ -319,7 +319,7 @@ export default function MapPanel({ className }: { className?: string }) {
             role="img"
             aria-label="Peta kampus dengan status tiap gedung. Daftar gedung yang bisa dibuka ada di bawah peta."
             className={cn('relative w-full overflow-hidden rounded-panel bg-map-ground', MAP_H)}
-            style={{ viewTransitionName: 'netmap-map' }}
+            data-vt-map
           >
             <Map
               ref={mapRef}

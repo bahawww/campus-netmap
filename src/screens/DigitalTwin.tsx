@@ -1101,7 +1101,7 @@ function TwinBody() {
       : padLeft
 
   const mainEl = (
-    <div key="main" ref={mainRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden" style={{ viewTransitionName: 'netmap-map' }}>
+    <div key="main" ref={mainRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden" data-vt-map>
       {!editing && <ConnectionStatus />}
       {/* Topologi menutupi peta: subtree peta inert supaya Tab tidak masuk ke kontrol yang tak terlihat */}
       <div inert={topo || undefined} className="contents">

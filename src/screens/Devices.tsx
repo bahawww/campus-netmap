@@ -4,7 +4,7 @@
 // (?lihat=halaman atau tab Konsol) mengganti tabel. Ponsel (< lg): daftar dua baris; detail jadi halaman sendiri.
 // Saringan (status, jenis termasuk Server, gedung, port, pencarian), urutan, halaman, dan form (?form=baru|ubah)
 // tersinkron ke URL. Status live dari useDataStore + useLiveDevices, metrik dari /api/metrics, garis latensi dari /api/nms.
-import { Suspense, lazy, useEffect, useMemo, useRef, useState, type AnchorHTMLAttributes, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { Suspense, ViewTransition, lazy, useEffect, useMemo, useRef, useState, type AnchorHTMLAttributes, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Download, MapPin, Plus, Search, SlidersHorizontal, Upload, X } from '../icons'
 import { useAlarms } from '../alarms'
 import { Notice } from '../components/Notice'
@@ -78,6 +78,11 @@ const CELLS = 'gap-4 ps-6 pe-4 xl:gap-6'
 // Tag alarm statis r4 h20 (mockup .tag): merah untuk Mati, oranye untuk Peringatan, abu untuk lainnya
 const ALARM_TAG: Partial<Record<DeviceRow['tone'], string>> = { down: 'bg-status-danger-surface text-status-danger', warning: 'bg-status-warn-surface text-status-warn' }
 const LAT_TEXT: Partial<Record<DeviceRow['tone'], string>> = { down: 'text-status-danger', warning: 'text-status-warn', cut: 'text-fg-muted' }
+
+// Panel detail meluncur dari tepi kanan sementara tabel bersilang-pudar ke lebar barunya (gerak hanya di compositor)
+const LIST_MOTION = { 'detail-open': 'vt-fade', 'detail-close': 'vt-fade', default: 'none' }
+const PANEL_ENTER = { 'detail-open': 'vt-panel', default: 'none' }
+const PANEL_EXIT = { 'detail-close': 'vt-panel', default: 'none' }
 
 function downloadCsv(text: string) {
   const a = document.createElement('a')
@@ -757,11 +762,15 @@ export default function Devices({ id }: { id?: string }) {
         </section>
       ) : (
         <div className="flex h-full min-h-0">
-          <div className="min-h-0 min-w-0 flex-1 nm-toast-pad overflow-y-auto overscroll-contain">{listView}</div>
+          <ViewTransition name="detail-list" default={LIST_MOTION}>
+            <div className="min-h-0 min-w-0 flex-1 nm-toast-pad overflow-y-auto overscroll-contain bg-canvas">{listView}</div>
+          </ViewTransition>
           {id && (
+            <ViewTransition name="detail-panel" default="none" enter={PANEL_ENTER} exit={PANEL_EXIT}>
             <aside ref={detailRef} tabIndex={-1} aria-label="Detail perangkat" className="flex min-h-0 w-100 shrink-0 flex-col nm-toast-pad overflow-y-auto overscroll-contain bg-surface outline-none rule-l">
               {detail}
             </aside>
+            </ViewTransition>
           )}
         </div>
       )}
