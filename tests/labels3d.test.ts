@@ -275,3 +275,25 @@ describe('pin AP 3D (Digital twin level Gedung)', () => {
     expect(pinSize('AP 6', withC).w).toBeGreaterThan(pinSize('AP 6', a).w)
   })
 })
+
+describe('roomCornerPt (label ruang di sudut depan)', () => {
+  // Ruang 10 x 8 m di sekitar kampus (derajat kecil)
+  const m = 1 / 111_320
+  const ring: [number, number][] = [[110.434, -7.0528], [110.434 + 10 * m, -7.0528], [110.434 + 10 * m, -7.0528 + 8 * m], [110.434, -7.0528 + 8 * m]]
+  it('dekat sudut selatan-barat, di dalam ruang, bukan di tengah', async () => {
+    const { roomCornerPt } = await import('../src/components/labels3d')
+    const { pointInRing, center } = await import('../src/geo')
+    const p = roomCornerPt(ring)
+    const c = center(ring)
+    expect(pointInRing(p, ring)).toBe(true)
+    expect(p[0]).toBeLessThan(c[0])
+    expect(p[1]).toBeLessThan(c[1])
+  })
+  it('label ruang dengan corner memakai titik sudut', async () => {
+    const { buildRoomLabels3d, roomCornerPt } = await import('../src/components/labels3d')
+    const [l] = buildRoomLabels3d([{ text: 'LTT.1.01', ring, building: 'b', level: 0, active: true, corner: true }], MAP.light)
+    const p = roomCornerPt(ring)
+    expect(l.pos[0]).toBeCloseTo(p[0], 9)
+    expect(l.pos[1]).toBeCloseTo(p[1], 9)
+  })
+})

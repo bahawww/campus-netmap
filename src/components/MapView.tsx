@@ -935,7 +935,7 @@ export default function MapView({
     const above = p.kind === 'stair' ? stairMeta.get(p.id)?.above : undefined
     // Tangga naik diangkat di atas anak tangga tengah agar label tidak tenggelam di dalam blok tangga 3D
     const lift = above !== undefined ? riseBetween(p.building, above, p.level) * (shapeOf(p, open(f.geometry.coordinates[0]), stairMeta.get(p.id)) === 'u' ? 0.75 : 0.55) : 0
-    return [{ text: p.code ? `${p.code}, ${p.name}` : p.name, ring: open(f.geometry.coordinates[0]), building: p.building, level: p.level, active: p.level === level, ...(lift ? { lift } : {}) }]
+    return [{ text: p.code ? `${p.code}, ${p.name}` : p.name, ring: open(f.geometry.coordinates[0]), building: p.building, level: p.level, active: p.level === level, ...(lift ? { lift } : {}), ...(p.kind === 'room' ? { corner: true } : {}) }]
   }) : []), [show3d, overview, rooms, stairMeta, twin.mode, level, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const labelsDataRef = useRef({ showLabels, dev3dItems: labelDev3dItems, room3dItems, pal })
   // Klik/ketuk pin perangkat 3D (chip menangkap pointer sehingga klik tidak sampai ke kanvas peta)

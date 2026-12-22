@@ -3,6 +3,7 @@
 import { useMemo } from 'react'
 import type { Data } from '../../dataStore'
 import { CAMPUS } from '../../labels'
+import { NONE, pct, time } from '../../format'
 import { useLiveDevices } from '../../live'
 import { navigate } from '../../router'
 import { useMapStore } from '../../store'
@@ -66,7 +67,9 @@ export function CampusCardSlot({ data, variant }: { data: Data; variant: 'panel'
     })
     const c = countStatus(ds.map((d) => d.st))
     const worst = ds.find((d) => d.st === 'down') ?? ds.find((d) => d.st === 'warn')
-    const headline = worst ? { tone: (worst.st === 'down' ? 'down' : 'warn') as TwinTone, word: TONE_WORD[worst.st === 'down' ? 'down' : 'warn'], text: worst.p.name } : null
+    // "Switch 3 sejak 14.27": waktu mulai status dari pemantau live (bila ada)
+    const since = worst ? live[worst.p.id]?.since : undefined
+    const headline = worst ? { tone: (worst.st === 'down' ? 'down' : 'warn') as TwinTone, word: TONE_WORD[worst.st === 'down' ? 'down' : 'warn'], text: since && Number.isFinite(since) && since > 0 ? `${worst.p.name} sejak ${time(since)}` : worst.p.name } : null
     const aps = ds.filter((d) => d.p.type === 'ap')
     const apOff = aps.filter((d) => d.st === 'down' || d.st === 'none').length
     let clients = 0, hasClients = false
@@ -74,8 +77,27 @@ export function CampusCardSlot({ data, variant }: { data: Data; variant: 'panel'
     const stats = [
       { label: 'AP terputus', value: String(apOff) },
       ...(hasClients ? [{ label: 'Klien Wi-Fi', value: String(clients) }] : []),
-      { label: 'Bermasalah', value: String(c.down + c.warn) },
     ]
+    // Tautan ke gedung lain (backbone): yang paling sibuk; nilai = utilisasi dari telemetri, "Putus" bila ujungnya mati
+    const bldOf = new Map(data.devices.features.map((f) => [f.properties.id, f.properties.building]))
+    const own = new Set(ds.map((d) => d.p.id))
+    let link: { other: string; util: number | null; down: boolean } | null = null
+    for (const l of data.links) {
+      const mine = own.has(l.a) ? l.a : own.has(l.b) ? l.b : null
+      if (!mine) continue
+      const far = mine === l.a ? l.b : l.a
+      const ob = bldOf.get(far)
+      if (!ob || ob === b.id) continue
+      const lm = telemetry.links.get(l.id)
+      const util = lm && Number.isFinite(lm.utilPct) ? lm.utilPct : null
+      const down = ds.find((d) => d.p.id === mine)?.st === 'down'
+      if (!link || (down && !link.down) || (util ?? -1) > (link.util ?? -1)) link = { other: ob, util, down }
+    }
+    if (link) {
+      const ob = data.buildings.find((x) => x.id === link.other)
+      if (ob) stats.push({ label: `Tautan ke ${buildingCode(ob.name)}`, value: link.down ? 'Putus' : link.util !== null ? pct(link.util, 1) : NONE })
+    }
+    if (stats.length < 3) stats.push({ label: 'Bermasalah', value: String(c.down + c.warn) })
     return { code: buildingCode(b.name), floors, devices: c.total, alarms: c.down + c.warn, headline, stats }
   }, [b, data, live, telemetry])
   if (!b || !props) return null

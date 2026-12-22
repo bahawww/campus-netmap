@@ -2,7 +2,7 @@ import { MercatorCoordinate, type CustomLayerInterface, type Map as MaplibreMap 
 import { STATUS_LABEL } from '../labels'
 import * as THREE from 'three'
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js'
-import { center, insideNear, type Pt } from '../geo'
+import { center, distM, insideNear, pointInRing, type Pt } from '../geo'
 import { EXPLODE_DEFAULT, deviceCube, elevation, explodeFactor } from '../links'
 import type { St } from '../live'
 import type { MapPalette } from '../mapPalette'
@@ -99,6 +99,21 @@ export interface RoomLabelSource {
   level: number
   active: boolean // lantai aktif
   lift?: number // ketinggian tambahan dari dasar lantai (m), mis. agar label tangga tidak tenggelam di anak tangga
+  corner?: boolean // label di sudut depan ruang (sisi selatan, dekat kamera bawaan) supaya garis pin AP di tengah ruang tidak menabraknya
+}
+
+export const ROOM_CORNER_INSET_M = 1.6 // jarak label dari sudut ke arah tengah ruang (m)
+
+/** Titik label di sudut depan ruang: titik paling selatan (seri: paling barat), digeser ke arah tengah ruang. */
+export function roomCornerPt(ring: readonly Pt[]): Pt {
+  const c = center(ring as Pt[])
+  let k = ring[0]
+  for (const p of ring) if (p[1] < k[1] - 1e-9 || (Math.abs(p[1] - k[1]) <= 1e-9 && p[0] < k[0])) k = p
+  const d = distM(k, c)
+  if (!(d > 0)) return c
+  const t = Math.min(0.45, ROOM_CORNER_INSET_M / d)
+  const p: Pt = [k[0] + (c[0] - k[0]) * t, k[1] + (c[1] - k[1]) * t]
+  return pointInRing(p, ring as Pt[]) ? p : insideNear(ring as Pt[], c, 0)
 }
 
 export interface RulerLabel3d {
@@ -165,7 +180,7 @@ export function buildRoomLabels3d(rooms: readonly RoomLabelSource[], pal: MapPal
   const out: Label3d[] = []
   for (const r of rooms) {
     if (r.level < 0 || !r.text || r.ring.length < 3) continue
-    const c = insideNear(r.ring, center(r.ring), 0)
+    const c = r.corner ? roomCornerPt(r.ring) : insideNear(r.ring, center(r.ring), 0)
     const z0 = elevation(r.building, r.level) + (r.lift ?? 0)
     const text = r.text.length > ROOM_TEXT_MAX ? r.text.slice(0, ROOM_TEXT_MAX - 1) + '…' : r.text
     out.push({ text, pos: [c[0], c[1], z0 * explodeFactor(EXPLODE_DEFAULT) + ROOM_Z_OFFSET], z0, off: ROOM_Z_OFFSET, color: pal.surface.muted, halo: pal.room.halo, rank: r.active ? 3 : 4, room: true, dim: !r.active })
