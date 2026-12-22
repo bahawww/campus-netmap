@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { easings, prefersReducedMotion } from '../formwork/motionTokens'
+import { isTransitioning } from '../router'
 
 const hasSkeleton = (node: Node): node is HTMLElement =>
   node instanceof HTMLElement &&
@@ -94,7 +95,7 @@ export function startSkeletonHandoff(root: Node): () => void {
     }
     for (const [target, { removed, added }] of batches) {
       if (!removed.length || !added.length) continue
-      if (target.closest('[data-page-entering]')) continue
+      if (isTransitioning()) continue
       mountGhost(target, removed)
       for (const el of added) {
         if (el.hasAttribute('data-handoff') || el.classList.contains('ui-handoff-in')) continue

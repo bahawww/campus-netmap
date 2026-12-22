@@ -165,9 +165,15 @@ export function meters(a: Pt, b: Pt) {
   return Math.hypot((a[0] - b[0]) * kx, (a[1] - b[1]) * ky)
 }
 
+/** Ponsel: buka lembar panel lewat chip status di atas peta. */
+export const openPanel = (page: Page) => page.locator('[data-twin="panel-status"] button').click()
+
 /** Masuk mode edit peta dan tunggu sinkron ke server. */
 export async function enterEditor(page: Page) {
-  await visibleButton(page, 'Edit peta').click()
+  if (isMobile(page)) {
+    await visibleButton(page, /^Aksi peta lainnya/).click()
+    await page.getByRole('menuitem', { name: 'Edit peta' }).click()
+  } else await visibleButton(page, 'Edit peta').click()
   await expect(visibleButton(page, /^Selesai( edit)?$/)).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('status', { name: 'Tersimpan' }).first()).toBeAttached({ timeout: 30_000 })
   await waitMap(page)

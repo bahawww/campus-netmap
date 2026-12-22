@@ -71,7 +71,7 @@ export function ToastViewport({ items, onHide, insetBottom }: { items: ToastEntr
   useEffect(() => setMounted(true), [])
   if (!mounted) return null
   return createPortal(
-    <div role="region" aria-label={strings.toastRegion} style={{ marginBottom: insetBottom }} className="pointer-events-none fixed right-4 bottom-4 left-4 z-toast flex flex-col items-end gap-2 wide:right-6 wide:bottom-6 wide:left-auto wide:w-90">
+    <div role="region" data-vt-toast aria-label={strings.toastRegion} style={{ marginBottom: insetBottom }} className="pointer-events-none fixed right-4 bottom-4 left-4 z-toast flex flex-col items-end gap-2 wide:right-6 wide:bottom-6 wide:left-auto wide:w-90">
       {items.map((e) => <div key={e.key} className="w-full"><Item entry={e} onHide={onHide} /></div>)}
     </div>,
     document.body,

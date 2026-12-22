@@ -3,3 +3,7 @@
   .nm-feat { grid-template-columns: minmax(0, 14rem) 1fr 3rem; }
   @media (width < 40rem) { .nm-feat { grid-template-columns: 1fr 3rem; } }
 }
+
+/* Pindah perangkat (J/K, klik): isi baru memudar masuk di atas isi lama yang tetap pekat, hanya di kotak panel */
+html:active-view-transition-type(detail-swap)::view-transition-old(detail-panel) { animation: fw-vt-hold var(--motion-dur-swap) both; mix-blend-mode: normal; }
+html:active-view-transition-type(detail-swap)::view-transition-new(detail-panel) { animation: fw-vt-in var(--motion-dur-swap) var(--motion-ease-inout) both; mix-blend-mode: normal; }

@@ -68,6 +68,8 @@
 .maplibregl-map .maplibregl-ctrl-attrib-button:hover { opacity: 1; }
 .maplibregl-map .maplibregl-ctrl-attrib:not(.nm-attrib-ready) .maplibregl-ctrl-attrib-inner { display: none; }
 .dark .maplibregl-map .maplibregl-ctrl-attrib-button { filter: invert(1); }
+/* Ponsel: kredit peta Digital twin pindah ke popover Lapisan (PhoneChips) */
+@media (width < 700px) { [data-vt-map] .maplibregl-ctrl-attrib { display: none; } }
 .react-flow__attribution { background: var(--color-surface-subtle) !important; color: var(--color-fg-muted); }
 .react-flow__attribution a { color: var(--color-fg-muted); }
 

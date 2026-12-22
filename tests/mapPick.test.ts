@@ -71,6 +71,7 @@ jest.mock('react-map-gl/maplibre', () => {
     addImage: jest.fn(),
     dragPan: { disable: mapMock.dragPanDisable, enable: mapMock.dragPanEnable },
     getContainer: () => document.createElement('div'),
+    getCanvas: () => document.createElement('canvas'),
   }
   const MapComp = React.forwardRef((props: CapturedMapProps & { children?: React.ReactNode }, ref) => {
     React.useEffect(() => { mapMock.setCaptured(props) })

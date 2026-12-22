@@ -1,6 +1,6 @@
 // Trafik dan kapasitas jaringan untuk halaman Pemantauan: throughput router core (dengan rentang waktu di URL) dan
 // tekanan infrastruktur (Link | Port | SPOF). Dulu ada di Ringkasan; dipindah agar halaman utama berfokus ke digital twin.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { ArrowRight } from '../icons'
 import { buildGraph, spofRisks } from '../analysis'
 import { DataState } from '../components/DataState'
@@ -11,9 +11,10 @@ import { refreshMetrics, useMetrics } from '../metrics/client'
 import type { Range } from '../metrics/types'
 import { capacity } from '../ports'
 import { devicePath, onLinkClick, useQueryState } from '../router'
+import { useKept } from '../menuMemory'
 import { Ticker } from '../components/Row'
 import { RouterLink, StatusText } from '../components/Panel'
-import { DashCard } from './dashUi'
+import { ChartSlot, DashCard, useSettled } from './dashUi'
 import type { ControlSize } from '../ui'
 import { num, pct, THIN_SP } from '../format'
 import { EmptyFigure } from '../components/EmptyFigure'
@@ -68,9 +69,10 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
   const range = useMetrics((s) => s.range)
   const t = useMetrics((s) => s.throughput[range])
   const metricsErr = useMetrics((s) => s.error)
+  const settled = useSettled()
   // H2: satu pilihan Keduanya, Unduh, Unggah dengan keadaan aktif yang jelas; legenda nilai sudah ada di grafik.
   // "Masuk/Keluar" diganti agar tidak tertukar dengan Masuk (login) dan Keluar (logout).
-  const [dir, setDir] = useState<'both' | 'in' | 'out'>('both')
+  const [dir, setDir] = useKept<'both' | 'in' | 'out'>('trafik.arah', 'both')
 
   const series = t
     ? [
@@ -114,7 +116,7 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
         </SegmentedControl>
       </span>
       {t ? (
-        <div className="fade-in flex flex-col grow">
+        <ChartSlot ready={settled} height={192} fill>
           <AreaChart
             fill
             title="Trafik router core"
@@ -125,7 +127,7 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
             height={192}
             fmt={(v) => num(v, 1)}
           />
-        </div>
+        </ChartSlot>
       ) : (
         <DataState
           label="grafik throughput"
@@ -148,7 +150,7 @@ type InfraTab = 'link' | 'port' | 'spof'
 
 // Menyatukan Link backbone, Kapasitas port, dan Risiko SPOF ke 1 wadah 5-kolom agar baris 7/5 seimbang tanpa sel yatim.
 export function InfraPressureCard({ className, building, buildingLabel }: { className?: string; building?: string; buildingLabel?: string }) {
-  const [tab, setTab] = useState<InfraTab>('link')
+  const [tab, setTab] = useKept<InfraTab>('tekanan.tab', 'link')
   const links = useMetrics((s) => s.links)
   const metricsErr = useMetrics((s) => s.error)
   const data = useDataStore((s) => s.data)
@@ -241,7 +243,7 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
         ) : !topLinks.length ? (
           <EmptyState icon={<EmptyFigure name="Plug" label="Plug: belum ada link backbone" />} isCompact title="Belum ada link backbone" description="Tambahkan koneksi ke router core pada peta." />
         ) : (
-          <ul className="fade-in flex flex-col gap-4 py-1">
+          <ul className="flex flex-col gap-4 py-1">
             {/* H3: ambang ditulis sekali di sini dan digambar sebagai garis tipis di setiap bar, bukan diulang di tiap baris */}
             <li className="text-caption text-fg-muted">Garis tegak pada bar = ambang peringatan {pct(LINK_WARN_PCT, 0)}</li>
             {topLinks.map((l) => (
@@ -278,7 +280,7 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
         ) : (
           <>
             {cap.tight.length > 0 ? (
-              <ul className={cn('nm-divide-rule', 'fade-in flex flex-col')}>
+              <ul className={cn('nm-divide-rule', 'flex flex-col')}>
                 {cap.tight.slice(0, 4).map(({ dev, use }) => (
                   <li key={dev.id} className="pt-2 pb-2 first:pt-0">
                     <a
@@ -348,7 +350,7 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
           />
         ) : (
           <>
-            <div className="fade-in flex items-baseline gap-3">
+            <div className="flex items-baseline gap-3">
               <Text type="large" weight="emphasis" hasTabularNumbers><Ticker value={risks.length} /></Text>
               <Text type="body" color="secondary">
                 {spofDevs} perangkat, {risks.length - spofDevs} kabel tanpa jalur cadangan
