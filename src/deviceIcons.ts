@@ -132,7 +132,7 @@ function drawGlyph(kind: ShapeKind, variant: 'solid' | 'hollow' | 'notch'): Imag
   const canvas = document.createElement('canvas')
   canvas.width = SIZE
   canvas.height = SIZE
-  const ctx = canvas.getContext('2d')!
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })! // dibaca getImageData: tanpa ini tiap baca menunggu GPU
   ctx.clearRect(0, 0, SIZE, SIZE)
   ctx.translate(PAD, PAD)
   ctx.fillStyle = '#ffffff'
@@ -183,7 +183,7 @@ function drawHatch(color: string, alpha: number): ImageData {
   const canvas = document.createElement('canvas')
   canvas.width = S
   canvas.height = S
-  const ctx = canvas.getContext('2d')!
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })! // dibaca getImageData: tanpa ini tiap baca menunggu GPU
   ctx.clearRect(0, 0, S, S)
   ctx.strokeStyle = color
   ctx.globalAlpha = alpha
@@ -203,7 +203,7 @@ function drawPlate(color: string): ImageData {
   const canvas = document.createElement('canvas')
   canvas.width = S
   canvas.height = S
-  const ctx = canvas.getContext('2d')!
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })! // dibaca getImageData: tanpa ini tiap baca menunggu GPU
   ctx.clearRect(0, 0, S, S)
   ctx.fillStyle = color
   ctx.beginPath()

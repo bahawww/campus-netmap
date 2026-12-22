@@ -20,7 +20,7 @@ import { BottomNav, SubSwitch } from '../src/shell/BottomNav'
 import { SideNav, SideNavItem } from '../src/shell/frame'
 import { createSpring1D, createSpring2D } from '../src/formwork/spring'
 import { easings, springEasings } from '../src/formwork/motionTokens'
-import { navigate, registerNextRouter, syncFromNext, useRoute } from '../src/router'
+import { currentTransition, isTransitioning, navigate, registerNextRouter, syncFromNext, useRoute, watchTransitions } from '../src/router'
 
 const origMatchMedia = window.matchMedia
 const origRaf = window.requestAnimationFrame
@@ -88,6 +88,23 @@ function mockAnimate() {
     } as unknown as Animation
   }
   return calls
+}
+
+// Transisi layar tiruan yang dikendalikan tes: show() = potret baru tampil, finish() = selesai
+function fakeTransition(types: string[] = []) {
+  const p = () => { let done = () => {}; const promise = new Promise<void>((r) => { done = r }); return { promise, done } }
+  const ready = p(), finished = p()
+  const skipTransition = jest.fn(() => finished.done())
+  const doc = document as Document & { startViewTransition?: unknown }
+  Object.defineProperty(doc, 'startViewTransition', { configurable: true, writable: true, value: () => ({ ready: ready.promise, finished: finished.promise, skipTransition }) })
+  watchTransitions(doc as Parameters<typeof watchTransitions>[0])
+  ;(doc.startViewTransition as (o: object) => void)({ update: () => {}, types })
+  const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve() }
+  return {
+    skipTransition,
+    show: async () => { ready.done(); await flush() },
+    finish: async () => { ready.done(); finished.done(); await flush(); Reflect.deleteProperty(doc, 'startViewTransition') },
+  }
 }
 
 function mockRect(el: Element, rect: Partial<DOMRect>) {
@@ -668,58 +685,118 @@ describe('Blink-free page transitions', () => {
     return calls
   }
 
-  it('fadeIn runs synchronously inside syncFromNext, never starts at opacity 0, and clears data-page-entering', () => {
-    jest.useFakeTimers()
-    const anims = mockAnimateWithEvents()
+  it('navigate meneruskan jenis gerak ke router Next, tanpa animasi WAAPI di halaman, dan melewati transisi yang masih berjalan', async () => {
+    const anims = mockAnimate()
     const push = jest.fn()
     const replace = jest.fn()
     const unregister = registerNextRouter({ push, replace })
-    const page = document.createElement('div')
-    page.setAttribute('data-vt-page', '')
-    document.body.appendChild(page)
+    const vt = fakeTransition(['page'])
     try {
       useRoute.setState({ path: '/', search: '', navSeq: 0 })
+      expect(currentTransition()?.types).toEqual(['page'])
       navigate('/alarm')
-      expect(push).toHaveBeenCalledWith('/alarm', { scroll: false })
-      expect(anims).toHaveLength(0)
-
-      syncFromNext('/alarm', '')
-      expect(anims).toHaveLength(1)
-      expect(anims[0]!.el).toBe(page)
-      const frames = anims[0]!.keyframes as Keyframe[]
-      expect(Number(frames[0]!.opacity)).toBeGreaterThanOrEqual(0.8)
-      expect(frames[0]!.transform).toBeUndefined()
-      expect(frames[1]!.transform).toBeUndefined()
-      expect((anims[0]!.options as KeyframeAnimationOptions).easing).toBe(easings.out)
-      expect(page.hasAttribute('data-page-entering')).toBe(true)
-
-      anims[0]!.emit('finish')
-      expect(page.hasAttribute('data-page-entering')).toBe(false)
-
-      // Rapid superseded navigation cancels earlier pending commit callback
-      navigate('/laporan')
-      navigate('/perangkat')
+      expect(push).toHaveBeenLastCalledWith('/alarm', { scroll: false, transitionTypes: ['page'] })
+      await Promise.resolve()
+      expect(vt.skipTransition).not.toHaveBeenCalled() // sebelum potret siap, melewatkan menolak janji milik React
+      await vt.show()
+      expect(vt.skipTransition).toHaveBeenCalledTimes(1)
+      navigate('/digital-twin')
+      expect(push).toHaveBeenLastCalledWith('/digital-twin', { scroll: false, transitionTypes: ['morph'] })
+      navigate('/laporan', { replace: true })
+      expect(replace).toHaveBeenLastCalledWith('/laporan', { scroll: false })
       syncFromNext('/laporan', '')
-      expect(anims).toHaveLength(1)
+      expect(useRoute.getState().path).toBe('/laporan')
+      expect(anims).toHaveLength(0)
+      mockMatchMedia({ reduced: true })
+      navigate('/perangkat')
+      expect(push).toHaveBeenLastCalledWith('/perangkat', { scroll: false })
+    } finally {
+      await vt.finish()
+      unregister()
+      useRoute.setState({ path: '/', search: '', navSeq: 0 })
+    }
+    expect(isTransitioning()).toBe(false)
+  })
+
+  it('kembali dari detail memulihkan gulir daftar', () => {
+    const unregister = registerNextRouter({ push: jest.fn(), replace: jest.fn() })
+    const main = document.createElement('div')
+    main.setAttribute('role', 'main')
+    document.body.append(main)
+    try {
+      useRoute.setState({ path: '/perangkat', search: '', navSeq: 0 })
+      main.scrollTop = 600
+      navigate('/perangkat/AP-1')
+      syncFromNext('/perangkat/AP-1', '')
+      expect(main.scrollTop).toBe(0)
+      syncFromNext('/perangkat/AP-2', '')
+      expect(main.scrollTop).toBe(0)
       syncFromNext('/perangkat', '')
-      expect(anims).toHaveLength(2)
-      expect(page.hasAttribute('data-page-entering')).toBe(true)
-      act(() => { jest.advanceTimersByTime(400) })
-      expect(page.hasAttribute('data-page-entering')).toBe(false)
+      expect(main.scrollTop).toBe(600)
     } finally {
       unregister()
-      page.remove()
+      main.remove()
       useRoute.setState({ path: '/', search: '', navSeq: 0 })
     }
   })
 
-  it('startSkeletonHandoff skips [data-page-entering] containers and skips double-fade on [data-handoff]', async () => {
+  it('klik menu yang sedang tampil membatalkan navigasi lain yang belum ter-commit', () => {
+    const push = jest.fn()
+    const replace = jest.fn()
+    const unregister = registerNextRouter({ push, replace })
+    try {
+      const here = location.pathname
+      syncFromNext(here, '')
+      navigate('/alarm')
+      navigate(here)
+      expect(replace).toHaveBeenCalledWith(here, { scroll: false })
+      navigate(here) // tidak ada lagi yang tertunda: History API biasa
+      expect(replace).toHaveBeenCalledTimes(1)
+    } finally {
+      unregister()
+      useRoute.setState({ path: '/', search: '', navSeq: 0 })
+    }
+  })
+
+  it('klik selama transisi diteruskan setelah gerak selesai; klik ke layar lama yang belum tergantikan dibuang', async () => {
+    const main = document.createElement('div')
+    main.setAttribute('role', 'main')
+    mockRect(main, { left: 200, top: 0, width: 800, height: 600 })
+    const btn = document.createElement('button')
+    document.body.append(main, btn)
+    const onClick = jest.fn()
+    btn.addEventListener('click', onClick)
+    const origFromPoint = document.elementFromPoint
+    document.elementFromPoint = () => btn
+    const click = (x: number) => {
+      const e = new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: 10, detail: 1 })
+      Object.defineProperty(e, 'isTrusted', { value: true })
+      document.documentElement.dispatchEvent(e)
+      return e
+    }
+    const vt = fakeTransition(['page'])
+    try {
+      expect(click(300).defaultPrevented).toBe(true)
+      await vt.show()
+      expect(vt.skipTransition).not.toHaveBeenCalled()
+      click(300)
+      await vt.finish()
+      expect(vt.skipTransition).toHaveBeenCalledTimes(1)
+      expect(onClick).toHaveBeenCalledTimes(1)
+      expect(click(300).defaultPrevented).toBe(false) // layar diam: klik biasa
+    } finally {
+      await vt.finish()
+      document.elementFromPoint = origFromPoint
+      main.remove(); btn.remove()
+    }
+  })
+
+  it('startSkeletonHandoff skips while a view transition runs and skips double-fade on [data-handoff]', async () => {
     const anims = mockAnimate()
     const stop = startSkeletonHandoff(document.body)
 
     const entering = document.createElement('div')
-    entering.setAttribute('data-vt-page', '')
-    entering.setAttribute('data-page-entering', '')
+    const vt = fakeTransition()
     const hostA = document.createElement('div')
     mockRect(hostA, { left: 0, top: 0, width: 120, height: 60 })
     const skA = document.createElement('div')
@@ -736,6 +813,7 @@ describe('Blink-free page transitions', () => {
     expect(document.body.querySelector('[data-handoff-ghost]')).toBeNull()
     expect(anims).toHaveLength(0)
     entering.remove()
+    await vt.finish()
 
     const hostB = document.createElement('div')
     mockRect(hostB, { left: 0, top: 0, width: 120, height: 60 })
@@ -757,13 +835,13 @@ describe('Blink-free page transitions', () => {
     stop()
   })
 
-  it('globals.css enforces zero-gap View Transitions and suppresses nested fade-in during page enter', () => {
+  it('globals.css: potret lama tetap pekat di bawah yang baru (tanpa kedip) dan animasi masuk tidak diputar ulang', () => {
     const css = readFileSync(join(__dirname, '..', 'app', 'globals.css'), 'utf8')
-    expect(css).toMatch(/::view-transition-new\(page\)\s*\{\s*animation:\s*fw-vt-in var\(--motion-dur-page\) var\(--motion-ease-out\) both;\s*\}/)
-    expect(css).toMatch(/::view-transition-new\(netmap-map\):only-child\s*\{\s*animation:\s*fw-vt-in var\(--motion-dur-page\) var\(--motion-ease-out\) both;\s*\}/)
-    expect(css).not.toMatch(/::view-transition-new\([^)]+\)[^{]*\{[^}]*50ms/)
-    expect(css).toMatch(/@keyframes fw-vt-out\s*\{\s*0%,\s*60%\s*\{\s*opacity:\s*1;\s*\}\s*100%\s*\{\s*opacity:\s*0;\s*\}\s*\}/)
-    expect(css).toMatch(/@keyframes fw-vt-in\s*\{\s*from\s*\{\s*opacity:\s*0;\s*\}\s*\}/)
-    expect(css).toMatch(/\[data-vt-page\]\[data-page-entering\]\s+\.fade-in[\s\S]*?animation:\s*none;/)
+    expect(css).toMatch(/::view-transition-old\(netmap-map\) \{ animation: fw-vt-hold [^}]*mix-blend-mode: normal/)
+    expect(css).toMatch(/@keyframes fw-vt-hold \{ to \{ opacity: 1; \} \}/)
+    expect(css).toMatch(/@keyframes fw-vt-in \{ from \{ opacity: 0; \} \}/)
+    const entering = css.match(/html:active-view-transition \.fade-in,[^}]*\}/)?.[0] ?? ''
+    expect(entering).toMatch(/animation-duration: 0s/)
+    expect(entering).not.toMatch(/animation: none/)
   })
 })

@@ -53,3 +53,20 @@ Aturan yang bisa dicek mesin dijaga oleh `tests/tailwind/rules.ts` (`tests/tailw
 - Radius semantik: `rounded-badge` (4), `rounded-inset` (8), `rounded-control` (12), `rounded-panel` (12), `rounded-card` (16), `rounded-pill` (980) (aturan 8).
 - Elevasi semantik: `shadow-none`, `shadow-popover`, `shadow-modal`, `shadow-focus`.
 - Tanpa kelas slop (`backdrop-*`, `blur`, `transition-all`, gradien, bayangan bernomor/bawaan; aturan 12). Mode gelap hanya lewat `light-dark()` dan varian `dark:` dari `app/globals.css` (aturan 11).
+
+## 8. Gerak: satu sistem, tanpa kedip
+
+- Pindah layar memakai View Transitions lewat `navigate()` (`src/router.ts`, jenis gerak di `MotionType`) dan `<ViewTransition>` React; durasi dan kurva hanya dari token `--motion-*` dan `--ease-*` di `app/globals.css`.
+
+| Gerak | Kapan | Bentuk |
+|---|---|---|
+| `page` | Antar menu | Isi baru memudar masuk di atas isi lama yang tetap pekat. Sidebar dan topbar diam |
+| `morph` | Ke/dari Digital twin | `page` + peta membesar atau mengecil di tempatnya |
+| `detail-open` / `detail-close` | Buka/tutup detail | Desktop: panel meluncur dari kanan, tabel menyesuaikan lebar. Ponsel: layar didorong dari kanan, kembali = kebalikannya |
+| `view` | Ganti tampilan di jalur yang sama | Bersilang-pudar |
+
+- Hanya `opacity`, `transform`, dan `clip-path` yang dianimasikan. Lebar, tinggi, dan posisi tata letak tidak di-tween.
+- Opacity halaman tidak pernah turun lalu naik: yang lama tetap pekat sampai yang baru menutupinya.
+- Data yang pernah dimuat tampil lagi seketika saat halaman dibuka ulang; skeleton hanya untuk pemuatan pertama. Pindah antar item (J/K) menahan detail lama sampai detail baru siap.
+- Pekerjaan berat (peta WebGL, grafik) dipasang setelah gerak selesai.
+- `prefers-reduced-motion: reduce`: semua perpindahan seketika. Back/Forward browser tidak dianimasikan.

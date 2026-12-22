@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 describe('panel peta DeviceDetail', () => {
   it('akar bertumpuk dengan margin anak, bukan display:flex + gap', () => {
     const src = readFileSync('src/components/DeviceDetail.tsx', 'utf8')
-    expect(src).toMatch(/<div className="text-body">/)
+    expect(src).toMatch(/<div ref=\{root\} className="text-body">/)
     expect(src).toContain('not-last:mb-3')
   })
 })

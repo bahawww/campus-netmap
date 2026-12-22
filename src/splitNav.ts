@@ -1,5 +1,6 @@
 // Navigasi papan ketik untuk daftar-kiri/detail-kanan (Perangkat, Alarm). Bagian murni dites di tests/splitNav.test.ts.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type RefObject } from 'react'
+import { currentTransition } from './router'
 
 export type NavAction = 'next' | 'prev' | 'first' | 'last' | 'open' | 'clear'
 
@@ -80,13 +81,19 @@ export function useSplitNav({ ids, selectedId, onSelect, onOpen, onClear, listRe
     // Sinkron pilihan (mis. dibuka dari Ringkasan): 'nearest' menaruh baris tepat di bawah kepala daftar yang lengket.
     // Baris yang tidak terlihat (tertutup kepala atau di luar layar) ditengahkan; yang terlihat dibiarkan supaya daftar tidak melompat.
     const hidden = () => { const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + 8, r.top + r.height / 2); return !hit || !el.contains(hit) }
-    if (!hidden()) return true
-    el.scrollIntoView({ block: 'center' })
-    // Baris berisi content-visibility:auto: tinggi baris di luar layar hanya taksiran, jadi setelah baris di sekitar target
-    // dirender posisinya bergeser. Ulangi beberapa bingkai sampai baris benar-benar terlihat.
-    let n = 0
-    const again = () => { if (++n > 4 || !el.isConnected) return; if (hidden()) el.scrollIntoView({ block: 'center' }); requestAnimationFrame(again) }
-    requestAnimationFrame(again)
+    const check = () => {
+      if (!hidden()) return
+      el.scrollIntoView({ block: 'center' })
+      // Baris berisi content-visibility:auto: tinggi baris di luar layar hanya taksiran, jadi setelah baris di sekitar target
+      // dirender posisinya bergeser. Ulangi beberapa bingkai sampai baris benar-benar terlihat.
+      let n = 0
+      const again = () => { if (++n > 4 || !el.isConnected) return; if (hidden()) el.scrollIntoView({ block: 'center' }); requestAnimationFrame(again) }
+      requestAnimationFrame(again)
+    }
+    // Selama transisi layar elementFromPoint hanya melihat potretnya, jadi semua baris tampak tertutup: periksa setelah usai
+    const vt = currentTransition()
+    if (vt) void vt.finished.then(check)
+    else check()
     return true
   }, [listRef])
 

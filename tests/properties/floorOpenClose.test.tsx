@@ -15,6 +15,9 @@ const { useApPlannerOpen } = require('../../src/apPlannerActions')
 const { FloorProps } = require('../../src/components/editor/props/FloorProps')
 const { default: EditorPanel } = require('../../src/components/EditorPanel')
 
+// Panel yang sedang bergerak keluar masih terpasang sebentar, tetapi inert
+const activeProps = () => screen.queryAllByRole('region', { name: 'Properti' }).filter((e) => !e.closest('[inert]'))
+
 const makeData = (): Data => ({
   buildings: [
     {
@@ -116,7 +119,7 @@ describe('FloorProps and EditorPanel floorOpen close behavior', () => {
     expect(screen.getAllByRole('region', { name: 'Properti' }).length).toBeGreaterThan(0)
 
     fireEvent.click(screen.getByRole('button', { name: 'Lepas pilihan' }))
-    expect(screen.queryAllByRole('region', { name: 'Properti' })).toHaveLength(0)
+    expect(activeProps()).toHaveLength(0)
   })
 
   it('resets floorOpen in EditorPanel on Escape and ] keydown', () => {
@@ -128,11 +131,11 @@ describe('FloorProps and EditorPanel floorOpen close behavior', () => {
     render(<EditorPanel mobile={false} />)
     expect(screen.getAllByRole('region', { name: 'Properti' }).length).toBeGreaterThan(0)
     fireEvent.keyDown(document.body, { key: 'Escape' })
-    expect(screen.queryAllByRole('region', { name: 'Properti' })).toHaveLength(0)
+    expect(activeProps()).toHaveLength(0)
 
     act(() => { useAddFloor.getState().open() })
     expect(screen.getAllByRole('region', { name: 'Properti' }).length).toBeGreaterThan(0)
     fireEvent.keyDown(document.body, { key: ']' })
-    expect(screen.queryAllByRole('region', { name: 'Properti' })).toHaveLength(0)
+    expect(activeProps()).toHaveLength(0)
   })
 })

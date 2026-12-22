@@ -103,13 +103,13 @@ describe('Fase 6c: kontrak halaman Laporan dan Access', () => {
   const laporanSrc = PAGES[0][1]
   const accessSrc = PAGES[1][1]
 
-  it('Laporan.tsx mempertahankan Pusat ekspor Fase 5, ?hari=7|30, TableSkeleton loading, dan ErrorState onRetry', () => {
+  it('Laporan.tsx mempertahankan Pusat ekspor Fase 5, ?hari=7|30, kerangka tabel saat memuat, dan ErrorState onRetry', () => {
     // Hi-fi 18 Des: periode bawaan 30 hari (kotak hari = 30 hari)
     expect(laporanSrc).toContain("useQueryState<Days>('hari', '30', DAY_OPTS)")
     for (const key of ['sla-csv', 'print', 'xlsx', 'pdf']) {
       expect(laporanSrc).toContain(`'${key}'`)
     }
-    expect(laporanSrc).toContain('<TableSkeleton')
+    expect(laporanSrc).toContain('<SlaRowsSkeleton')
     expect(laporanSrc).not.toContain('title="Memuat laporan"')
     // Galat memuat lewat DataState (batas waktu + Coba lagi terbatas), bukan Banner sendiri
     expect(laporanSrc).toContain('<DataState')

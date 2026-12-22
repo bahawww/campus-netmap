@@ -1,7 +1,7 @@
 // Navbar bawah ponsel (di bawah lg) dan sub-menu untuk rute gabungan. Di desktop keduanya disembunyikan; sidebar tetap jadi navigasi.
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Gauge, LayoutGrid, Map as MapIcon, Server, type Icon } from '../icons'
-import { onLinkClick, useRoute } from '../router'
+import { onLinkClick, useNavRoute, useRoute } from '../router'
 import { cn } from '../ui/cn'
 
 export const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`))
@@ -24,7 +24,7 @@ export const subGroupFor = (path: string) => SUB_GROUPS.find((g) => g.some((i) =
 // di bawah ikon. Tab aktif berteks utama, tab lain abu tersier. Tanpa titik alarm di tab (mockup): alarm terbuka dibaca dari titik lonceng
 // dan hitungan Alarm di lembar avatar.
 export function BottomNav() {
-  const path = useRoute((s) => s.path)
+  const { path } = useNavRoute()
   const listRef = useRef<HTMLUListElement>(null)
   const pillRef = useRef<HTMLSpanElement>(null)
   const rafRef = useRef(0)
@@ -218,7 +218,7 @@ export function SubSwitch() {
             <a
               key={item.href}
               href={item.href}
-              onClick={(e) => onLinkClick(e, { transition: false })}
+              onClick={(e) => onLinkClick(e)}
               aria-current={active ? 'page' : undefined}
               className={cn('nm-hit flex h-9 coarse:min-h-11 max-lg:coarse:min-h-0 items-center justify-center rounded-pill px-3 text-body font-emphasis no-underline transition-colors duration-base ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action', active ? 'bg-control-thumb text-on-action shadow-none' : 'text-fg-muted hover:text-fg')}
             >
