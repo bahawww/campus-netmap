@@ -19,6 +19,7 @@ test('Laporan 7 hari dan posisi gulir bertahan setelah pindah menu', async ({ pa
   await expect(page).toHaveURL(/\/laporan\?hari=7$/)
   await expect.poll(() => top(page)).toBe(before)
   await tab(page, 'Digital twin').click()
+  await expect(page).toHaveURL(/\/digital-twin/) // Back sebelum halaman ter-commit meninggalkan Laporan, bukan twin
   await page.goBack()
   await expect(page).toHaveURL(/\/laporan\?hari=7$/)
   await expect.poll(() => top(page)).toBe(before)
