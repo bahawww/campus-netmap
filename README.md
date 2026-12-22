@@ -84,7 +84,7 @@ flowchart LR
 
 | Layer | Technology |
 | --- | --- |
-| Frontend UI | React 19, Next.js 16 (App Router, Turbopack), TypeScript 6, Zustand, Tailwind CSS 4, Radix UI primitives (`src/ui/`), Lucide icons |
+| Frontend UI | React 19, Next.js 16 (App Router, Turbopack), TypeScript 6, Zustand, Tailwind CSS 4, Base UI primitives (`src/ui/`), Lucide icons |
 | 2D / 3D & Diagrams | MapLibre GL JS (`react-map-gl`), Three.js, `@xyflow/react`, Recharts |
 | Collaboration | Yjs (CRDT) + `y-websocket` with fail-closed server-side validation |
 | Backend & Storage | Node.js 22 (`node:http`, `node:sqlite`), custom server plugin host (`server/plugins.ts`) |

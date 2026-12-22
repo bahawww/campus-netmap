@@ -47,7 +47,7 @@ export function FieldError({ id, children }: { id: string; children: ReactNode }
 }
 
 /** Rangka Field: label di atas, kontrol, lalu bantuan dan error di bawah (keduanya terhubung lewat aria-describedby). */
-export function Field({ label, labelId, htmlFor, labelAs, isLabelHidden, isRequired, description, descId, status, errId, width, className, children }: {
+export function Field({ label, labelId, htmlFor, labelAs, isLabelHidden, isRequired, description, descId, status, errId, width, dataExpanded, className, children }: {
   label: string
   labelId?: string
   htmlFor?: string
@@ -59,12 +59,13 @@ export function Field({ label, labelId, htmlFor, labelAs, isLabelHidden, isRequi
   status?: FieldStatus
   errId: string
   width?: string | number
+  dataExpanded?: boolean
   className?: string
   children: ReactNode
 }) {
   const style: CSSProperties | undefined = width === undefined ? undefined : { width }
   return (
-    <div className={cn('flex min-w-0 flex-col gap-2', className)} style={style}>
+    <div data-expanded={dataExpanded ? '' : undefined} className={cn('flex min-w-0 flex-col gap-2', className)} style={style}>
       <FieldLabel id={labelId} htmlFor={htmlFor} as={labelAs} hidden={isLabelHidden} required={isRequired}>{label}</FieldLabel>
       {children}
       {description && <span id={descId} className={cn(HINT, isLabelHidden && 'sr-only')}>{description}</span>}

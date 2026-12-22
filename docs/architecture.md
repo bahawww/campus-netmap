@@ -45,8 +45,8 @@ flowchart LR
 | Lapisan | Pilihan |
 |---|---|
 | UI | React 19, TypeScript, Next.js 16 (App Router, Turbopack). Halaman dirender di klien (shell `next/dynamic` dengan `ssr: false`) |
-| Gaya | Tailwind CSS v4 saja. Token di satu blok `@theme static` di `app/globals.css`, `@utility` di berkas yang sama. Primitif sendiri di `src/ui/` (perilaku aksesibel dari Radix). Aturan: [design-rules.md](design-rules.md) |
-| Peta | MapLibre GL JS via `react-map-gl/maplibre`, basemap vektor OpenFreeMap |
+| Gaya | Tailwind CSS v4 saja. Token di satu blok `@theme static` di `app/globals.css`, `@utility` di berkas yang sama. Primitif sendiri di `src/ui/` (perilaku aksesibel dari Base UI). Aturan: [design-rules.md](design-rules.md) |
+| Peta | MapLibre GL JS via `react-map-gl/maplibre`, basemap vektor OpenFreeMap (salinan lokal di `public/basemap`) |
 | State UI | Zustand |
 | Kolaborasi | Yjs (CRDT) + `y-websocket` (util server dipasang di `server/collab.ts`) |
 | Server | Node 22 `node:http` + `node:sqlite`, TypeScript dijalankan langsung (type stripping). Tanpa framework server; Next.js hanya sebagai handler terakhir |
@@ -302,7 +302,7 @@ Snap ke titik/sisi/garis bantu/grid, ortho 45°, ketik ukuran saat menggambar, m
 - **Status live bergantung jangkauan.** Mode server hanya benar bila server menjangkau IP perangkat. Untuk kampus, pasang `scripts/probe.mjs` v2 di LAN (mendukung `NETMAP_PROBE_ID`, relay diagnostik read-only `NETMAP_PROBE_CONSOLE=1`, dan dorong snapshot vendor). Adapter SNMP/Cisco/MikroTik/LibreNMS ada di `server/vendors/`.
 - **SQLite, bukan server database.** Satu file, backup harian `VACUUM INTO` lewat `worker_threads` agar event loop tidak tertahan.
 - **Satu dokumen bersama dengan izin per gedung opsional.** Admin dapat membatasi editor ke daftar `allowedBuildings` pada `users.allowed_buildings`.
-- **Basemap dari jaringan.** Tile dan style OpenFreeMap diambil dari internet; bila gagal, dipakai fallback raster OSM.
+- **Basemap salinan lokal.** Tile z0-14 sekitar kampus (radius sekitar 10 km) ada di `public/basemap`, style di `src/basemapStyle.json`. Data OSM baru dan gedung di luar radius itu butuh `node scripts/fetch-basemap.mjs` lalu build ulang.
 
 ## 12. Perintah umum
 

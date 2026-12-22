@@ -261,7 +261,7 @@ function TopSearch({ onOpen }: { onOpen: () => void }) {
       aria-label={`Cari halaman, perangkat, atau alarm (${SHORTCUT})`}
       aria-keyshortcuts={IS_APPLE ? 'Meta+K' : 'Control+K'}
       onClick={onOpen}
-      className={cn('mr-2 flex h-9 w-52 max-w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-pill border-0 bg-surface-subtle pr-2 pl-4 text-caption text-fg-subtle hover:text-fg coarse:h-11', COLORS, RING)}
+      className={cn('mr-2 flex h-9 w-52 max-w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-pill border-0 bg-surface-subtle pr-2 pl-4 text-caption text-fg-subtle hover:text-fg coarse:h-11 ui-search-field ui-press', COLORS, RING)}
     >
       <Search aria-hidden="true" className="size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate text-left">Cari…</span>
@@ -807,6 +807,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
               <SideNav
                 width={railed ? SIDE_RAIL : SIDE_OPEN}
                 collapsible={{ isCollapsed: railed }}
+                activeKey={`${path}|${onTopo ? 'topologi' : ''}|${railed ? '1' : '0'}`}
                 head={<SidebarHead railed={railed} disabled={editing} onToggle={toggleRail} />}
                 foot={<SidebarFoot railed={railed} />}
               >
@@ -818,7 +819,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
             {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
             <div ref={slot} data-vt-page className={cn('min-h-0 min-w-0', sub && 'max-lg:flex max-lg:flex-col', fillTop && 'flex flex-col', bleed ? 'h-full print:h-auto print:p-0' : 'mx-auto w-full max-w-380 px-split pt-1 pb-12 sm:pt-4 lg:px-10 lg:pt-8 print:h-auto print:p-0')}>
               {/* Pembungkus flex: di ponsel saat ada sub-menu; di desktop untuk halaman penuh supaya peta mengisi sisa tinggi */}
-              <FrameCtx.Provider value={frame}>{fillTop ? <div className="relative min-h-0 flex-1">{children}</div> : sub ? <div className="min-h-0 flex-1 lg:contents">{children}</div> : children}</FrameCtx.Provider>
+              <FrameCtx.Provider value={frame}><div className={fillTop ? 'relative min-h-0 flex-1' : sub ? 'min-h-0 flex-1 lg:contents' : 'contents'}>{children}</div></FrameCtx.Provider>
             </div>
           </AppShell>
         </div>

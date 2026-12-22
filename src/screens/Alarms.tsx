@@ -566,7 +566,7 @@ export default function Alarms({ id }: { id?: string }) {
                 value={q}
                 onChange={(v) => setQ(v)}
                 placeholder="Cari perangkat, gedung, nomor"
-                className={cn('w-full lg:w-75', !q && 'phone:hidden')}
+                className={cn('w-full ui-search-expand-w lg:w-75 lg:data-expanded:w-90', !q && 'phone:hidden')}
               />
             )}
           </div>

@@ -79,7 +79,11 @@ function getNext() {
 const beat = () => meta.set('heartbeat', String(Date.now()))
 beat(); setInterval(beat, 30_000).unref()
 
-httpServer.listen(PORT, HOST, () => console.log(`netmap: http://${HOST}:${PORT} (data ${process.env.NETMAP_DATA || '.netmap-data'})`))
+httpServer.listen(PORT, HOST, () => {
+  console.log(`netmap: http://${HOST}:${PORT} (data ${process.env.NETMAP_DATA || '.netmap-data'})`)
+  // Produksi: siapkan Next sekarang supaya pengunjung pertama sesudah deploy tidak menunggu ~0,5 dtk. Gagal = dicoba lagi saat ada permintaan.
+  if (process.env.NODE_ENV === 'production') void getNext().catch((e) => { nextHandler = undefined; console.error(e) })
+})
 const stop = () => { meta.set('heartbeat', '0'); httpServer.close(); db.close(); process.exit(0) }
 process.on('SIGTERM', stop)
 process.on('SIGINT', stop)

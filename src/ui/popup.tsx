@@ -11,7 +11,7 @@ const MIN_W = 240
 const EDGE = 8
 export function Popup({ anchor, onDismiss, children, className }: { anchor: RefObject<HTMLElement | null>; onDismiss: () => void; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; width: number } | null>(null)
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; width: number; side: 'top' | 'bottom'; origin: string } | null>(null)
   const place = () => {
     const a = anchor.current?.getBoundingClientRect()
     if (!a) return
@@ -20,8 +20,11 @@ export function Popup({ anchor, onDismiss, children, className }: { anchor: RefO
     const flip = h > below && a.top > below
     // Lebih lebar dari ruang di kanan jangkar: rata kanan dengan jangkar, tidak keluar layar
     const w = Math.max(ref.current?.offsetWidth ?? 0, a.width, MIN_W)
-    const left = a.left + w > window.innerWidth - EDGE ? Math.max(EDGE, a.right - w) : a.left
-    setPos({ left, width: a.width, ...(flip ? { bottom: window.innerHeight - a.top + GAP } : { top: a.bottom + GAP }) })
+    const alignRight = a.left + w > window.innerWidth - EDGE
+    const left = alignRight ? Math.max(EDGE, a.right - w) : a.left
+    const side = flip ? 'top' : 'bottom'
+    const origin = `${flip ? 'bottom' : 'top'} ${alignRight ? 'right' : 'left'}`
+    setPos({ left, width: a.width, side, origin, ...(flip ? { bottom: window.innerHeight - a.top + GAP } : { top: a.bottom + GAP }) })
   }
   useLayoutEffect(place, [children]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -35,7 +38,12 @@ export function Popup({ anchor, onDismiss, children, className }: { anchor: RefO
     return () => { document.removeEventListener('pointerdown', down, true); window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return createPortal(
-    <div ref={ref} style={pos ? { ...pos, minWidth: Math.max(pos.width, MIN_W) } : { opacity: 0, left: 0, top: 0 }} className={cn('fixed z-popover overflow-hidden', PANEL, className)}>
+    <div
+      ref={ref}
+      data-side={pos?.side}
+      style={pos ? { left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, minWidth: Math.max(pos.width, MIN_W), transformOrigin: pos.origin } : { opacity: 0, left: 0, top: 0 }}
+      className={cn('fixed z-popover overflow-hidden', pos && 'ui-origin-motion', PANEL, className)}
+    >
       {children}
     </div>,
     document.body,

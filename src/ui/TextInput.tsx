@@ -53,12 +53,13 @@ export function TextInput({ label, size, value, onChange, isLabelHidden, descrip
   const k = sizeKey(size)
   const s = fieldSize(k, { icon: !!startIcon, pr: (search && SEARCH_PAD[k]) || (reveal && REVEAL_PAD[k]) })
   return (
-    <Field label={label} htmlFor={id} isLabelHidden={isLabelHidden} isRequired={isRequired} description={description} descId={descId} status={status} errId={errId} width={width} className={className}>
+    <Field label={label} htmlFor={id} isLabelHidden={isLabelHidden} isRequired={isRequired} description={description} descId={descId} status={status} errId={errId} width={width} dataExpanded={search && (focused || !!value)} className={className}>
       <div className={cn(
         FIELD_SKIN, s.h, s.pad, s.text,
+        search && 'ui-search-field',
         search && !isDisabled ? SEARCH_STATE : fieldState({ error: !!status, disabled: isDisabled, within: true }),
       )}>
-        {startIcon && <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center text-fg-subtle">{startIcon}</span>}
+        {startIcon && <span aria-hidden="true" className={cn('flex size-4 shrink-0 items-center justify-center text-fg-subtle', search && 'transition-transform duration-base ease-out motion-reduce:transition-none', search && focused && 'scale-105 text-fg')}>{startIcon}</span>}
         <input
           {...rest}
           id={id}
@@ -81,9 +82,9 @@ export function TextInput({ label, size, value, onChange, isLabelHidden, descrip
           }}
           className={cn(FIELD_INPUT, controlClassName)}
         />
-        {search && shortcut && !value && !isDisabled && <Kbd keys={focused ? 'esc' : shortcut} className="shrink-0" />}
+        {search && shortcut && !value && !isDisabled && <Kbd key={focused ? 'esc' : shortcut} keys={focused ? 'esc' : shortcut} className="shrink-0 ui-pop-in" />}
         {hasClear && value && !isDisabled && (
-          <button type="button" aria-label={`Hapus ${label}`} onClick={() => onChange('')} className={cn(CLEAR_BTN, FOCUS)}>
+          <button type="button" aria-label={`Hapus ${label}`} onClick={() => onChange('')} className={cn(CLEAR_BTN, 'ui-pop-in', FOCUS)}>
             <X aria-hidden="true" className="size-4 shrink-0" />
           </button>
         )}

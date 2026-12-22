@@ -15,6 +15,8 @@ export interface ConfirmActionProps {
   cancelText?: string
   /** Aksi destruktif: tombol konfirmasi memakai gaya destructive dan kontainer diberi tint error. */
   danger?: boolean
+  /** Tahan untuk konfirmasi pada tombol aksi konfirmasi (bawaan mengikuti `danger`). */
+  holdToConfirm?: boolean | number
   /** Dipanggil sekali saat tombol konfirmasi diklik. */
   onConfirm: () => void | Promise<void>
   /** Dipanggil saat konfirmasi dibatalkan (klik Batal / Esc). */
@@ -47,6 +49,7 @@ export function ConfirmAction({
   confirmText,
   cancelText = 'Batal',
   danger = false,
+  holdToConfirm,
   onConfirm,
   onCancel,
   size = 'md',
@@ -177,7 +180,7 @@ export function ConfirmAction({
         {body && <p className="mt-1 whitespace-pre-line text-fg-muted text-caption">{body}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button label={confirmText} variant={danger ? 'destructive' : 'primary'} size={actionSize} isDisabled={disabled || loading} onClick={confirm} />
+        <Button label={confirmText} variant={danger ? 'destructive' : 'primary'} size={actionSize} holdToConfirm={holdToConfirm ?? danger} isDisabled={disabled || loading} onClick={confirm} />
         <Button ref={cancelRef} label={cancelText} variant="secondary" size={actionSize} onClick={cancel} />
       </div>
     </div>

@@ -2,7 +2,7 @@
 // merek 32, jarak 20 ke menu, kaki status), lalu kolom kanan berisi topbar 56 dan main. Sidebar, topbar, dan main satu warna latar
 // (mockup terang dan gelap). Rail 56 menyisakan ikon dengan tooltip. Di bawah lg (`mobile`) sidebar tidak dirender dan bilah atas
 // jadi bilah ponsel 52: heading di kiri, endContent di kanan.
-import { createContext, useContext, useEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Tooltip } from '../ui'
 import { cn } from '../ui/cn'
 
@@ -90,22 +90,86 @@ export function TopNav({ label, mobile, className, style, heading, startContent,
 }
 
 /** Kolom sidebar: kepala (merek), menu, kaki. `nav` hanya memuat tautan menu; tombol ciut dan status ada di kepala/kaki. */
-export function SideNav({ width, collapsible, className, head, foot, children }: {
+export function SideNav({ width, collapsible, activeKey, className, head, foot, children }: {
   width: number
   collapsible: { isCollapsed: boolean }
+  activeKey?: string
   className?: string
   head?: ReactNode
   foot?: ReactNode
   children: ReactNode
 }) {
   const { isCollapsed } = collapsible
+  const boxRef = useRef<HTMLDivElement>(null)
+  const pillRef = useRef<HTMLSpanElement>(null)
+  const rafRef = useRef(0)
+  const placeRef = useRef<(instant?: boolean) => void>(() => {})
+
+  placeRef.current = (instant = false) => {
+    const box = boxRef.current
+    const pill = pillRef.current
+    if (!box || !pill) return
+    const active = Array.from(box.getElementsByTagName('a')).find((a) => a.getAttribute('aria-current') === 'page')
+    const boxRect = box.getBoundingClientRect()
+    const linkRect = active?.getBoundingClientRect()
+    if (!active || !linkRect || !boxRect.width || !linkRect.width || !linkRect.height) {
+      pill.style.opacity = '0'
+      delete box.dataset.sidenavReady
+      delete pill.dataset.glideAnim
+      return
+    }
+    if (instant) delete pill.dataset.glideAnim
+    const x = box.scrollLeft + linkRect.left - boxRect.left
+    const y = box.scrollTop + linkRect.top - boxRect.top
+    pill.style.width = `${linkRect.width}px`
+    pill.style.height = `${linkRect.height}px`
+    pill.style.transform = `translate3d(${x}px, ${y}px, 0)`
+    pill.style.opacity = '1'
+    if (box.dataset.sidenavReady === undefined || instant) {
+      box.dataset.sidenavReady = ''
+      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = 0
+        pill.dataset.glideAnim = ''
+      })
+    }
+  }
+
+  useLayoutEffect(() => {
+    placeRef.current(false)
+  }, [activeKey, isCollapsed])
+
+  useEffect(() => {
+    const box = boxRef.current
+    if (!box || typeof ResizeObserver !== 'function') return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current) }
+    let lastW = box.getBoundingClientRect().width
+    let lastH = box.getBoundingClientRect().height
+    const ro = new ResizeObserver((entries) => {
+      const r = entries[0]?.contentRect
+      const w = r ? r.width : box.getBoundingClientRect().width
+      const h = r ? r.height : box.getBoundingClientRect().height
+      if (Math.abs(w - lastW) < 0.5 && Math.abs(h - lastH) < 0.5) return
+      lastW = w
+      lastH = h
+      placeRef.current(true)
+    })
+    ro.observe(box)
+    return () => {
+      ro.disconnect()
+      if (rafRef.current) cancelAnimationFrame(rafRef.current)
+    }
+  }, [])
+
   return (
     <Collapse.Provider value={{ isCollapsed }}>
       {/* .side: padding atas 12 + merek 32 = pusat y 28 (segaris persis dengan topbar h-14 pusat y 28); jarak 16 ke grup pertama */}
       <div data-sidebar className={cn('box-border flex h-full shrink-0 flex-col gap-4 bg-canvas pt-3 pb-2', className)} style={{ width }}>
         {head}
         <nav aria-label="Navigasi samping" style={{ width }} className="box-border flex min-h-0 max-w-full flex-1 basis-0 flex-col overflow-hidden">
-          <div className="flex min-h-0 flex-1 basis-0 flex-col gap-3 overflow-x-hidden overflow-y-auto px-2">{children}</div>
+          <div ref={boxRef} className="relative isolate flex min-h-0 flex-1 basis-0 flex-col gap-3 overflow-x-hidden overflow-y-auto px-2">
+            <span aria-hidden="true" data-sidenav-pill="" ref={pillRef} className="ui-nav-pill pointer-events-none absolute top-0 left-0 -z-10 rounded-inset bg-surface-active opacity-0" />
+            {children}
+          </div>
         </nav>
         {foot}
       </div>
@@ -140,7 +204,7 @@ export function SideNavItem({ href, label, icon, isSelected, endContent, railBad
       aria-label={rest['aria-label']}
       aria-current={isSelected ? 'page' : undefined}
       className={cn(
-        'relative box-border flex h-9 w-full items-center rounded-inset text-body no-underline transition-colors duration-fast ease-out hover:bg-surface-hover active:bg-surface-active coarse:h-11',
+        'relative box-border flex h-9 w-full items-center rounded-inset text-body no-underline transition-colors duration-base ease-out ui-press hover:bg-surface-hover active:bg-surface-active coarse:h-11',
         'outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive',
         !isCollapsed && 'pr-3',
         isSelected ? 'bg-surface-active font-emphasis text-fg' : 'text-fg-muted hover:text-fg',

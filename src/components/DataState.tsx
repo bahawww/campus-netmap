@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ErrorState } from './ErrorState'
 
 // F4: satu pola state data untuk setiap blok: memuat, kosong, galat, dan batas waktu.
@@ -38,6 +38,8 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 export function DataState({ label, loading, error, empty, onRetry, skeleton, emptyContent, timeoutMs = DATA_TIMEOUT_MS, maxRetries = DATA_MAX_RETRIES, className, children }: DataStateProps) {
   const [tries, setTries] = useState(0)
+  const wasLoadingRef = useRef(loading)
+  if (loading) wasLoadingRef.current = true
   const timedOut = useLoadTimeout(loading && !error, timeoutMs, tries)
   const exhausted = tries >= maxRetries
   const retry = onRetry && !exhausted ? () => { setTries((n) => n + 1); onRetry() } : undefined
@@ -67,6 +69,7 @@ export function DataState({ label, loading, error, empty, onRetry, skeleton, emp
     )
   }
   if (loading) return <>{skeleton}</>
-  if (empty) return <>{emptyContent}</>
-  return <>{children}</>
+  const content = empty ? emptyContent : children
+  if (wasLoadingRef.current) return <div data-handoff="" className="ui-handoff-in">{content}</div>
+  return <>{content}</>
 }

@@ -52,7 +52,7 @@ import { stairPlan2d } from '../stairPlan2d'
 import { planCorners, planUrl, shiftPlan, usePlan, usePlanUpload } from '../plan'
 import UnderlayLayer from './UnderlayLayer'
 import OnionLayer from './OnionLayer'
-import { IconButton, Skeleton } from '../ui'
+import { IconButton } from '../ui'
 import { FLOAT, FLOAT_PILL } from './mapFloat'
 import { STATUS_LABEL } from '../labels'
 import { floorLabel } from '../dataUtil'
@@ -654,7 +654,7 @@ export default function MapView({
   useEffect(() => { padLeftRef.current = padLeft; padRightRef.current = padRight })
   useEffect(() => {
     const m = mapRef.current?.getMap()
-    if (!m || !baseStyle) return
+    if (!m) return
     let shown = new globalThis.Map<string, { source: string; id: string | number }>()
     const scan = () => {
       const layers = (preview ? ['bld-label', 'devices-label', 'rooms-label'] : ['bld-label']).filter((l) => m.getLayer(l))
@@ -684,7 +684,7 @@ export default function MapView({
   // Kabel 3D memakai three.js; dimuat lazy hanya saat mode 3D aktif
   useEffect(() => {
     const m = mapRef.current?.getMap()
-    if (!show3d || !m || !baseStyle) return
+    if (!show3d || !m) return
     let dead = false, id = '', onIdle: (() => void) | null = null
     void import('./cables3d').then((mod) => {
       if (dead) return
@@ -727,7 +727,7 @@ export default function MapView({
   const diff3dOn = show3d && !!diffSession && !overview
   useEffect(() => {
     const m = mapRef.current?.getMap()
-    if (!diff3dOn || !m || !baseStyle) return
+    if (!diff3dOn || !m) return
     let dead = false, id = '', onIdle: (() => void) | null = null
     void import('./diff3d').then((mod) => {
       if (dead) return
@@ -758,7 +758,7 @@ export default function MapView({
   useEffect(() => { twinDataRef.current = { bld: twinBld, roomFloors: twinRoomFloors, devs: twinDevices, floors: twinFloors, level, pal, dark, impact: impact3d?.waves.deviceHop ?? null } })
   useEffect(() => {
     const m = mapRef.current?.getMap()
-    if (!show3d || !m || !baseStyle) return
+    if (!show3d || !m) return
     let dead = false, id = '', onIdle: (() => void) | null = null
     void import('./twin3dScene').then((mod) => {
       if (dead) return
@@ -805,7 +805,7 @@ export default function MapView({
   useEffect(() => { massDataRef.current = { list: massList, health: massHealth, sel: massSel, pal, dark } })
   useEffect(() => {
     const m = mapRef.current?.getMap()
-    if (!show3d || !m || !baseStyle) return
+    if (!show3d || !m) return
     let dead = false, id = '', onIdle: (() => void) | null = null
     void import('./massing3d').then((mod) => {
       if (dead) return
@@ -871,7 +871,7 @@ export default function MapView({
   // Label nama perangkat 3D memakai CSS2DRenderer; dimuat lazy hanya saat mode 3D aktif
   useEffect(() => {
     const m = mapRef.current?.getMap()
-    if (!show3d || !m || !baseStyle) return
+    if (!show3d || !m) return
     let dead = false, id = '', onIdle: (() => void) | null = null
     void import('./labels3d').then((mod) => {
       if (dead) return
@@ -956,7 +956,7 @@ export default function MapView({
   covDataRef.current = { coverage: level >= 0 ? coverage : null, z0: level >= 0 ? elevation(building.id, level) : 0, level, anchor: twinBld.anchor, pal }
   useEffect(() => {
     const m = mapRef.current?.getMap()
-    if (!show3d || !m || !baseStyle) return
+    if (!show3d || !m) return
     let dead = false, id = '', onIdle: (() => void) | null = null
     void import('./coverage3d').then((mod) => {
       if (dead) return
@@ -1479,7 +1479,7 @@ export default function MapView({
 
   useEffect(() => {
     const m = mapRef.current?.getMap()
-    if (!m || !baseStyle) return
+    if (!m) return
     const bg = baseStyle.layers.find((l) => l.type === 'background')
     const apply = () => {
       ensureMapImages(m, pal)
@@ -1492,13 +1492,12 @@ export default function MapView({
   // Visibilitas peta dasar: satu penulis untuk fokus dan 3D (K8). Tema baru memuat ulang style, jadi efek ikut jalan lagi.
   useEffect(() => {
     const m = mapRef.current?.getMap()
-    if (!m || !baseStyle || !mapLoaded) return
+    if (!m || !mapLoaded) return
     const apply = () => baseStyle.layers.forEach((l) => { if (l.type !== 'background' && m.getLayer(l.id)) m.setLayoutProperty(l.id, 'visibility', basemapLayerHidden(l.id, { focus: focusOn, show3d }) ? 'none' : 'visible') })
     if (m.isStyleLoaded()) apply(); else m.once('idle', apply)
     return () => { m.off('idle', apply) }
   }, [focusOn, show3d, baseStyle, dark, mapLoaded]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!baseStyle) return <div role="status" className="absolute inset-0"><Skeleton width="100%" height="100%" /><span className="sr-only">Memuat peta…</span></div>
 
   // Saat edit, panel Properti menutupi kanan peta: kontrol peta pindah ke kiri panel
   const ctlRight = editing && padRight ? { right: ctlInset ?? padRight } : undefined

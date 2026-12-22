@@ -490,7 +490,7 @@ function UserManage({ u, self, dialog, setDialog, onDone, onDeleted }: { u: Audi
           {hidden('delete')}
           <ModalFooter>
             <Button size={btn} variant="secondary" label="Batal" onClick={close} />
-            <Button type="submit" size={btn} variant="destructive" label="Ya, hapus" isDisabled={self} />
+            <Button type="submit" size={btn} variant="destructive" label="Ya, hapus" holdToConfirm isDisabled={self} />
           </ModalFooter>
         </form>
       </Modal>
