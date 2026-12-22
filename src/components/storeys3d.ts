@@ -395,9 +395,10 @@ function facadeFeatures(
   slabPieces: readonly SlabPiece[],
   blockers: readonly [Pt, Pt][],
   stairRings: readonly Pt[][],
+  anchors: readonly [Pt, Pt][] | null, // dinding tempat ujung kaca boleh menempel; null = tanpa syarat (kaca dipilih manual)
 ): StoreyFeature[] {
   if (H * WALL_FRAC <= SLAB_H + MIN_WALL_H) return []
-  const out: StoreyFeature[] = []
+  const panels: [Pt, Pt][] = []
   for (const sp of slabPieces) {
     for (let i = 0; i < sp.outer.length; i++) {
       const a = sp.outer[i], b = sp.outer[(i + 1) % sp.outer.length]
@@ -406,12 +407,16 @@ function facadeFeatures(
         if (distM(sa, sb) < MIN_FACADE_SEG) continue
         const mid = lerpPt(sa, sb, 0.5)
         if (stairRings.some((sr) => pointInRing(mid, sr) || distToRingM(mid, sr) < 0.45)) continue
-        const q = wallQuad(sa, sb, FACADE_T)
-        if (q) out.push({ type: 'Feature', properties: { id: bid, level, kind: 'facade', z0, off: SLAB_H, offTop: 0, fh: H }, geometry: { type: 'Polygon', coordinates: [close(q)] } })
+        panels.push([sa, sb])
       }
     }
   }
-  return out
+  // Ujung yang tidak menempel ke kaca/dinding lain = kaca berdiri sendiri di teras terbuka, bukan selubung ruangan
+  const held = (p: Pt, self: [Pt, Pt]) => !anchors || [...anchors, ...panels].some((s) => s !== self && distToRingM(p, s) < 0.5)
+  return panels.filter((s) => held(s[0], s) && held(s[1], s)).flatMap(([sa, sb]): StoreyFeature[] => {
+    const q = wallQuad(sa, sb, FACADE_T)
+    return q ? [{ type: 'Feature', properties: { id: bid, level, kind: 'facade', z0, off: SLAB_H, offTop: 0, fh: H }, geometry: { type: 'Polygon', coordinates: [close(q)] } }] : []
+  })
 }
 
 // Geometri saja (tanpa status): dihitung ulang hanya bila gedung/ruangan/pintu/tinggi lantai berubah
@@ -560,11 +565,11 @@ export function buildStoreys3d(buildings: Building[], rooms: Rooms, doors?: Door
       if (f.level === topLv) topSlabs.push(...topVoidSlabs)
       if (useCols) out.push(...columnFeatures(b.id, f.level, z0, H, colMode === 'corners' ? 'corners' : 'auto', baseColPts, f.outline as Pt[] | undefined, slabPieces, prevSlabs, doorSegs, fStairRings))
       if (useFacade) {
-        const solidWallSegs = bRooms
-          .filter((r) => r.properties.level === f.level && hasWalls3d(r.properties) && (r.properties.wallMat === 'concrete' || r.properties.wallMat === 'brick' || r.properties.wallMat === 'drywall'))
-          .flatMap((r) => ringSegs(open(r.geometry.coordinates[0] as Pt[])))
+        const wallRooms = bRooms.filter((r) => r.properties.level === f.level && hasWalls3d(r.properties))
+        const wallSegs = (rs: typeof bRooms) => rs.flatMap((r) => ringSegs(open(r.geometry.coordinates[0] as Pt[])))
+        const solidWallSegs = wallSegs(wallRooms.filter((r) => r.properties.wallMat === 'concrete' || r.properties.wallMat === 'brick' || r.properties.wallMat === 'drywall'))
         const blockers: [Pt, Pt][] = [...doorSegs, ...fStairRings.flatMap(ringSegs), ...solidWallSegs]
-        out.push(...facadeFeatures(b.id, f.level, z0, H, fs.outline as Pt[], slabPieces, blockers, fStairRings))
+        out.push(...facadeFeatures(b.id, f.level, z0, H, fs.outline as Pt[], slabPieces, blockers, fStairRings, facadeMode === 'auto' ? [...blockers, ...wallSegs(wallRooms)] : null))
       }
       prevSlabs = slabPieces
       // Bawaan: ruangan & koridor berdinding; bisa dimatikan per ruangan (walls3d)
