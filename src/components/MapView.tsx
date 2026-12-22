@@ -32,7 +32,8 @@ import { coverageCached } from '../coverage'
 import { buildGraph, impactWaves, useAnalysis } from '../analysis'
 import { splitPreview } from '../split'
 import { effStatus, useLiveDevices } from '../live'
-import { deviceColor, deviceTelemetryStatus, floorHealthOf, linkTelemetry, useColorMode, useTelemetry } from '../telemetry'
+import { deviceClients, deviceColor, deviceTelemetryStatus, floorHealthOf, linkTelemetry, useColorMode, useTelemetry } from '../telemetry'
+import { CAMERA_GLIDE_MS, buildingCode, countStatus, pinAlpha, pinCompact } from '../twinLevel'
 import { basemapLayerHidden, useBaseStyle } from '../basemap'
 import { useTheme } from '../theme'
 import { EXPLODE_DEFAULT, cableHiddenByFloor, deviceCube, elevation, explodeFactor, floorH, linkMeta, riseBetween } from '../links'
@@ -253,6 +254,17 @@ export default function MapView({
   const siteFilter = useMapStore((s) => s.siteFilter)
   const select = useMapStore((s) => s.select)
   const setBuilding = useMapStore((s) => s.setBuilding)
+  const campusSel = useMapStore((s) => s.campusSel)
+  const setCampusSel = useMapStore((s) => s.setCampusSel)
+  // HP (< 700 px): AP normal tampil sebagai titik tanpa label (ketuk untuk nama)
+  const [phone, setPhone] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(width < 700px)')
+    const on = () => setPhone(mq.matches)
+    on()
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
   const showLinksMap = useMapStore((s) => s.showLinks)
   const showLabelsMap = useMapStore((s) => s.showLabels)
   const showCoverage = useMapStore((s) => s.showCoverage)
@@ -346,7 +358,7 @@ export default function MapView({
     if (first.current) { first.current = false; view.center = initialCamera?.center ?? building.center; return }
     if (camOnce.current) { camOnce.current = false; return }
     if (skipFly.current) { skipFly.current = false; return }
-    mapRef.current?.flyTo(overview ? { ...HOME, duration: 1200 } : { center: building.center, zoom: building.zoom })
+    mapRef.current?.flyTo(overview ? { ...HOME, duration: CAMERA_GLIDE_MS } : { center: building.center, zoom: building.zoom, duration: CAMERA_GLIDE_MS })
   }, [buildingId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Mode menonton: ikuti gedung, lantai, dan kamera orang yang dipilih. Orang itu pergi = berhenti.
@@ -597,8 +609,14 @@ export default function MapView({
     const warn = d.status !== 'down' && deviceTelemetryStatus(d.props, live, telemetry) === 'warn'
     const keep = d.level === level || d.status === 'down' || warn || d.id === selectedId || !!twin.traceDevices?.has(d.id) || !!impact3d?.affected.has(d.id)
     if (!keep) return []
-    return [{ ...d, active: d.level === level, warn, off: Math.min(floorH(d.building, d.level) * 0.78, 2.75) }]
-  }), [dev3dItems, level, live, telemetry, selectedId, twin.traceDevices, impact3d])
+    const base = { ...d, active: d.level === level, warn, off: Math.min(floorH(d.building, d.level) * 0.78, 2.75) }
+    if (overview || editing) return [base]
+    // Level Gedung: label perangkat jadi pin (titik status, jumlah klien AP, redup 40% bila perangkat lain terpilih)
+    const ts = deviceTelemetryStatus(d.props, live, telemetry)
+    const sel = d.id === selectedId
+    const cl = d.type === 'ap' ? deviceClients(d.id, telemetry) : null
+    return [{ ...base, telemetryStatus: ts, clients: cl?.clients ?? null, loadPct: cl?.loadPct ?? null, selected: sel, alpha: pinAlpha(d.id, selectedId, ts), compact: d.type === 'ap' && pinCompact(phone, ts, sel, false) }]
+  }), [dev3dItems, level, live, telemetry, selectedId, twin.traceDevices, impact3d, overview, editing, phone])
   const skip3dCam = useRef(false)
   useEffect(() => {
     const m = mapRef.current
@@ -835,6 +853,58 @@ export default function MapView({
   }, [show3d, baseStyle, ctxEpoch])
   useEffect(() => { mass3dRef.current?.setBuildings(massList) }, [massList])
   useEffect(() => { mass3dRef.current?.setStatus(massHealth, massSel) }, [massHealth, massSel])
+  useEffect(() => { mass3dRef.current?.setSelectedCampus?.(overview ? campusSel : null) }, [overview, campusSel, show3d])
+  // Level Kampus: chip status di atas atap tiap gedung ("SB  1 mati"); klik = kartu status, klik dua kali = masuk gedung
+  const campusItems = useMemo(() => {
+    if (!show3d || !overview) return [] as { id: string; code: string; mass: (typeof massList)[number]; count: ReturnType<typeof countStatus> }[]
+    return massList.flatMap((mb) => {
+      const b = buildings.find((x) => x.id === mb.id)
+      if (!b) return []
+      const st = devices.features.filter((f) => f.properties.building === b.id).map((f) => deviceTelemetryStatus(f.properties, live, telemetry))
+      return [{ id: b.id, code: buildingCode(b.name), mass: mb, count: countStatus(st) }]
+    })
+  }, [show3d, overview, massList, buildings, devices, live, telemetry])
+  const campusRef = useRef<import('./campusLabels3d').CampusLabelsLayer | null>(null)
+  const campusModRef = useRef<typeof import('./campusLabels3d') | null>(null)
+  const campusDataRef = useRef({ items: campusItems, pal, sel: campusSel, on: overview })
+  campusDataRef.current = { items: campusItems, pal, sel: campusSel, on: overview }
+  const campusEnterRef = useRef<(id: string) => void>(() => {})
+  campusEnterRef.current = (bid) => { camOnce.current = false; if (!editing) setBuilding(bid) }
+  const feedCampus = () => {
+    const l = campusRef.current, mod = campusModRef.current
+    if (!l || !mod) return
+    const d = campusDataRef.current
+    l.setItems(d.items.flatMap((it) => { const src = mod.campusLabelFromMass(it.mass, it.code, it.count); return src ? [src] : [] }), d.pal)
+    l.setSelected(d.sel)
+    l.setVisible(d.on && !editing)
+  }
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!show3d || !m) return
+    let dead = false, id = '', onIdle: (() => void) | null = null
+    void import('./campusLabels3d').then((mod) => {
+      if (dead) return
+      const layer = mod.createCampusLabelsLayer()
+      id = layer.id
+      campusRef.current = layer
+      campusModRef.current = mod
+      layer.setHandlers({ onSelect: (bid) => useMapStore.getState().setCampusSel(bid), onEnter: (bid) => campusEnterRef.current(bid) })
+      const add = () => {
+        if (dead || m.getLayer(id)) return
+        m.addLayer(layer)
+        feedCampus()
+      }
+      if (m.isStyleLoaded()) add()
+      else { onIdle = add; m.once('idle', add) }
+    })
+    return () => {
+      dead = true
+      campusRef.current = null
+      if (onIdle) m.off('idle', onIdle)
+      if (id && m.getLayer(id)) m.removeLayer(id)
+    }
+  }, [show3d, baseStyle, ctxEpoch]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { feedCampus() }, [campusItems, pal, campusSel, overview, editing]) // eslint-disable-line react-hooks/exhaustive-deps
   // setExplode disinkronkan per frame animasi lewat onExplodeTick (instant=true) dan saat mount di add()
   // storeys dibangun ulang untuk SEMUA gedung tiap edit; geometri gedung terpilih hanya dibangun ulang bila isinya berubah
   const prevTwinBld = useRef<typeof twinBld | null>(null)
@@ -868,6 +938,15 @@ export default function MapView({
     return [{ text: p.code ? `${p.code}, ${p.name}` : p.name, ring: open(f.geometry.coordinates[0]), building: p.building, level: p.level, active: p.level === level, ...(lift ? { lift } : {}) }]
   }) : []), [show3d, overview, rooms, stairMeta, twin.mode, level, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const labelsDataRef = useRef({ showLabels, dev3dItems: labelDev3dItems, room3dItems, pal })
+  // Klik/ketuk pin perangkat 3D (chip menangkap pointer sehingga klik tidak sampai ke kanvas peta)
+  const pinTapRef = useRef<(id: string) => void>(() => {})
+  pinTapRef.current = (pid) => {
+    const p = devices.features.find((f) => f.properties.id === pid)?.properties
+    if (!p) return
+    if (sim) { useAnalysis.getState().toggleSimDevice(pid); return }
+    select(pid, p.level, p.building)
+    if (show3d) twin.focusDevice(pid)
+  }
   // Label nama perangkat 3D memakai CSS2DRenderer; dimuat lazy hanya saat mode 3D aktif
   useEffect(() => {
     const m = mapRef.current?.getMap()
@@ -878,6 +957,7 @@ export default function MapView({
       const layer = mod.createLabels3dLayer()
       id = layer.id
       labels3dRef.current = { layer, build: mod.buildLabels3d }
+      layer.setPinTap?.((pid) => pinTapRef.current(pid))
       const add = () => {
         if (dead || m.getLayer(id)) return
         m.addLayer(layer)
@@ -1042,6 +1122,14 @@ export default function MapView({
   const pickCtx = { editing, tool, sim, show3d, overview, bmode, buildingId: building.id, level, selectedIds, toLngLat3d: !!toLngLat3d, showLinks }
   const onDblClick = (e: MapLayerMouseEvent) => {
     if (drawing && poly) { e.preventDefault(); finishPoly(); return }
+    // Level Kampus: klik dua kali gedung = masuk gedung
+    if (!editing && !sim && overview) {
+      const t3 = show3d ? twin3dRef.current?.layer.pick(e.point) ?? null : null
+      const pick = resolvePick({ ...pickCtx, feats: hits(e), twin: t3, cable: () => null, purpose: 'click', far: e.target.getZoom() < FLOOR_ZOOM })
+      const bid = pick.kind === 'mass' ? pick.building : pick.kind === 'building' ? pick.id : null
+      if (bid) { e.preventDefault(); campusEnterRef.current(bid) }
+      return
+    }
     if (editing && !bmode && dblRename(tool, e.originalEvent.target)) e.preventDefault()
   }
   const onClick = (e: MapLayerMouseEvent) => {
@@ -1083,6 +1171,8 @@ export default function MapView({
     if (!editing) {
       // Lantai gedung terpilih (three.js) didahulukan atas balok massing transparan gedung lain yang digambar di atasnya
       if (pick.kind === 'floor') return select(null, pick.level, pick.building) // klik lantai/tangga = masuk ke lantai itu
+      // Level Kampus: klik sekali gedung = kartu status (belum masuk); klik dua kali = masuk (onDblClick)
+      if (overview && (pick.kind === 'mass' || pick.kind === 'building')) { setCampusSel(pick.kind === 'mass' ? pick.building ?? null : pick.id); return }
       if (pick.kind === 'mass') return select(null, pick.level ?? undefined, pick.building) // klik balok massing = masuk ke gedung itu
       if (pick.kind === 'device') {
         if (pick.building && (overview || pick.building !== buildingId)) skipFly.current = true
@@ -1090,7 +1180,8 @@ export default function MapView({
         if (show3d) twin.focusDevice(pick.id)
         return
       }
-      if (pick.kind === 'building') return setBuilding(pick.id) // klik gedung (dari ringkasan, atau gedung lain) = pindah ke gedung itu
+      if (pick.kind === 'building') return setBuilding(pick.id) // klik gedung lain dari dalam gedung = pindah ke gedung itu
+      if (overview && campusSel) setCampusSel(null)
       return select(null)
     }
     if (justDragged() || planMove) return
@@ -1749,7 +1840,7 @@ export default function MapView({
         if (!editing && buildingId && e.originalEvent && e.viewState.zoom < AUTO_OVERVIEW_ZOOM) { skipFly.current = true; setBuilding('') }
       }}
       onDblClick={onDblClick}
-      doubleClickZoom={!(drawing && (poly || tool === 'stair'))}
+      doubleClickZoom={!(drawing && (poly || tool === 'stair')) && !(overview && !editing)}
       cursor={planMove ? 'move' : drawing || placing || linking || (editing && tool === 'door') || (show3d && twin.rulerActive) ? 'crosshair' : (!show3d && editing && tool === 'select' && hover) || (show3d && editing && tool === 'select' && hover3dDev) ? 'grab' : (!show3d && editing && tool === 'select' && hoverPtr) || (show3d && hover3d) ? 'pointer' : undefined}
       style={{ width: '100%', height: '100%' }}
     >

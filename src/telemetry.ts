@@ -42,7 +42,11 @@ export interface TelemetrySnapshot {
   readonly deviceUtil: ReadonlyMap<string, number>
   readonly lnmsPorts?: ReadonlyMap<string, LnmsPorts>
   readonly liveRtt?: Readonly<Record<string, LiveState>>
+  /** Klien Wi-Fi dan beban radio per AP (hanya perangkat yang metriknya membawa salah satu field). */
+  readonly clients?: ReadonlyMap<string, DeviceClients>
 }
+
+export interface DeviceClients { clients: number | null; loadPct: number | null }
 
 export const EMPTY_TELEMETRY: TelemetrySnapshot = {
   devices: new Map(),
@@ -160,7 +164,28 @@ export function buildTelemetrySnapshot(
       }
     }
   }
-  return { devices: devMap, links: linkMap, deviceUtil: devUtil, lnmsPorts, liveRtt }
+  const clients = new Map<string, DeviceClients>()
+  if (devices) {
+    for (const d of devices) {
+      if (d.clients === undefined && d.loadPct === undefined) continue
+      clients.set(d.id, { clients: finiteOrNull(d.clients), loadPct: finiteOrNull(d.loadPct) })
+    }
+  }
+  return { devices: devMap, links: linkMap, deviceUtil: devUtil, lnmsPorts, liveRtt, clients }
+}
+
+const finiteOrNull = (v: number | null | undefined): number | null => (v != null && Number.isFinite(v) ? v : null)
+
+/**
+ * Klien Wi-Fi dan beban radio perangkat. null bila perangkat tidak punya data klien sama sekali.
+ * Beban tidak diturunkan dari utilisasi kabel (deviceUtil): tanpa loadPct dari sumber, loadPct tetap null.
+ */
+export function deviceClients(id: string, t: TelemetrySnapshot): DeviceClients | null {
+  const c = t.clients?.get(id)
+  if (c) return { clients: c.clients, loadPct: c.loadPct }
+  const m = t.devices.get(id)
+  if (!m || (m.clients === undefined && m.loadPct === undefined)) return null
+  return { clients: finiteOrNull(m.clients), loadPct: finiteOrNull(m.loadPct) }
 }
 
 /** Ambang skor anomali untuk status Peringatan; dipakai daftar Perangkat dan status telemetri peta/twin. */

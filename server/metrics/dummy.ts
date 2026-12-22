@@ -54,8 +54,19 @@ function deviceMetrics(i: MetricsInput): DeviceMetric[] {
     const health: Health = !up ? 'down' : a ? 'warning' : 'online'
     const latencyMs = !up ? null : a ? round(between(r, 12, 22)) : round(between(r, 0.8, 4.2))
     const lossPct = !up ? 100 : a ? round(between(r, 0.4, 1.2), 2) : round(between(r, 0, 0.05), 2)
-    return { id: d.id, name: d.name, ip: d.ip, type: d.type, building: d.building, level: d.level, health, latencyMs, lossPct, score: a?.score ?? null }
+    const base: DeviceMetric = { id: d.id, name: d.name, ip: d.ip, type: d.type, building: d.building, level: d.level, health, latencyMs, lossPct, score: a?.score ?? null }
+    return d.type === 'ap' ? { ...base, ...apClients(d.id, up, !!a) } : base
   })
+}
+
+// Klien Wi-Fi dan beban radio AP: deterministik per id (kunci rng terpisah supaya latensi tidak berubah).
+// AP mati: null (tidak ada data). AP anomali: beban lebih tinggi (60..95). Perangkat non-AP: field tidak diisi.
+export function apClients(id: string, up: boolean, anomaly: boolean): { clients: number | null; loadPct: number | null } {
+  if (!up) return { clients: null, loadPct: null }
+  const r = rng(`cli:${id}`)
+  const clients = Math.floor(r() * 41) // 0..40
+  const loadPct = anomaly ? Math.round(between(r, 60, 95)) : Math.round(between(r, 5, 80))
+  return { clients, loadPct }
 }
 
 // Bentuk trafik harian: dasar malam + puncak jam kuliah (sekitar pukul 12)

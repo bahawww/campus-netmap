@@ -104,6 +104,14 @@ const appTokens = (i: 0 | 1): Mode => {
 }
 
 describe('tema netmap', () => {
+  it('b3d.wallTop: tutup dinding ruangan abu netral, lebih gelap dari sisi dinding (terang & gelap)', () => {
+    const lum = (h: string) => parseInt(h.slice(1, 3), 16)
+    for (const t of [MAP.light, MAP.dark]) {
+      const h = t.b3d.wallTop
+      expect(h).toMatch(/^#([0-9A-F]{2})\1\1$/i)
+      expect(lum(h)).toBeLessThan(lum(t.b3d.wall))
+    }
+  })
   const css = readFileSync(new URL('../src/formwork/tokens.css', import.meta.url), 'utf8')
   for (const [mode, i] of [['light', 0], ['dark', 1]] as const) {
     it(`${mode}: teks ≥ 4,5:1, grafis ≥ 3:1, tombol utama lolos`, () => {

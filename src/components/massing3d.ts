@@ -7,6 +7,7 @@ import type { MapPalette } from '../mapPalette'
 import type { StoreyFeature } from './storeys3d'
 import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
 import { EXPLODE_GLSL, localFrame, prismGeometry, softDisc, type ToLocal } from './twin3dGeom'
+import { CAMERA_GLIDE_MS, NEIGHBOR_FADE } from '../twinLevel'
 
 // Balok massing semua gedung (zoom jauh, ringkasan, gedung lain) di three.js: garis tepi + garis per lantai, atap berwarna status,
 // bayangan kontak lembut di tanah. Klik tetap lewat layer fill-extrusion bld-3d-mass(-sel) yang opacity-nya 0 (tak tergambar, tetap ter-query).
@@ -17,6 +18,14 @@ export interface Massing3dLayer extends CustomLayerInterface {
   setBuildings: (list: MassBuilding[]) => void
   setStatus: (health: ReadonlyMap<string, MassHealth>, selId: string | null) => void
   setExplode: (k: number, instant?: boolean) => void
+  /**
+   * Paksa opasitas gedung lain (0..1) saat ada gedung terpilih; null = kembali otomatis (neighborAlpha).
+   * Otomatis: begitu setStatus(_, id) pindah dari null ke id, gedung lain memudar 1 → NEIGHBOR_FADE selama CAMERA_GLIDE_MS,
+   * lalu turun ke NEIGHBOR_ALPHA mengikuti zoom di atas lodZoom (rentang FADE_Z).
+   */
+  setNeighborAlpha: (a: number | null) => void
+  /** Level Kampus: gedung yang dipilih satu klik (kartu status terbuka) diberi garis tepi aksen pal.sig.select. null = tanpa sorotan. Tidak tergambar selama ada gedung yang dimasuki (setStatus sel). */
+  setSelectedCampus: (id: string | null) => void
 }
 
 export const FADE_Z = 0.8 // rentang zoom pudar silang massing terpilih → twin detail di atas lodZoom
@@ -26,6 +35,17 @@ export const NEIGHBOR_SHADOW_SCALE = 0.25
 export function selAlpha(zoom: number, lodZoom: number): number {
   const t = Math.min(Math.max((zoom - lodZoom) / FADE_Z, 0), 1)
   return 1 - t * t * (3 - 2 * t)
+}
+
+const smooth = (t: number) => { const x = Math.min(Math.max(t, 0), 1); return x * x * (3 - 2 * x) }
+/**
+ * Opasitas gedung lain saat satu gedung dimasuki. elapsedMs = waktu sejak gedung terpilih (Infinity = langsung).
+ * Tahap 1 (kamera meluncur): 1 → NEIGHBOR_FADE selama CAMERA_GLIDE_MS. Tahap 2 (zoom gedung): NEIGHBOR_FADE → NEIGHBOR_ALPHA
+ * mengikuti zoom dari lodZoom sampai lodZoom + FADE_Z. Deterministik, tanpa state.
+ */
+export function neighborAlpha(elapsedMs: number, zoom: number, lodZoom: number): number {
+  const glide = 1 + (NEIGHBOR_FADE - 1) * smooth(elapsedMs / CAMERA_GLIDE_MS)
+  return glide + (NEIGHBOR_ALPHA - glide) * (1 - selAlpha(zoom, lodZoom))
 }
 
 // Warna verteks: dinding redup ke bawah (gradasi vertikal) + sedikit beda per arah hadap; atap = warna status bila warn/down
@@ -93,16 +113,21 @@ export function createMassing3dLayer(pal: MapPalette, dark: boolean, lodZoom: nu
     edge: explodeShader(new THREE.LineBasicMaterial({ color: b.edge, transparent: true, depthWrite: false }), uF),
   })
   const sets = { rest: { ...mk(), g: new THREE.Group() }, sel: { ...mk(), g: new THREE.Group() } }
+  // Sorotan level Kampus: garis tepi aksen gedung yang dipilih satu klik
+  const campusMat = explodeShader(new THREE.LineBasicMaterial({ color: pal.sig.select, transparent: true, depthWrite: false, depthTest: false }), uF)
+  const campusG = new THREE.Group()
+  campusG.renderOrder = 6
   const softTex = softDisc()
   const shadowGeo = new THREE.CircleGeometry(1, 24)
   const baseShadow = dark ? 0.42 : 0.22
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, alphaMap: softTex, opacity: baseShadow })
   const shadowG = new THREE.Group()
-  scene.add(shadowG, sets.rest.g, sets.sel.g)
+  scene.add(shadowG, sets.rest.g, sets.sel.g, campusG)
 
   let renderer: THREE.WebGLRenderer | null = null, gl0: WebGLRenderingContext | WebGL2RenderingContext | null = null, map: MaplibreMap | null = null
   let list: MassBuilding[] = [], health: ReadonlyMap<string, MassHealth> = new Map(), selId: string | null = null, builtSel: string | null | undefined
   let toLocal: ToLocal | null = null
+  let campusId: string | null = null, forcedNeighbor: number | null = null, selSince = 0
   let currentK = EXPLODE_DEFAULT, targetK = EXPLODE_DEFAULT, lastFrameMs = 0
   const tmpBody = new THREE.Color(), tmpRoof = new THREE.Color()
   const ranges = { rest: [] as { id: string; start: number; count: number }[], sel: [] as { id: string; start: number; count: number }[] }
@@ -112,6 +137,22 @@ export function createMassing3dLayer(pal: MapPalette, dark: boolean, lodZoom: nu
     for (const s of [sets.rest, sets.sel]) { for (const o of s.g.children) (o as THREE.Mesh).geometry.dispose(); s.g.clear() }
     for (const o of shadowG.children) (o as THREE.InstancedMesh).dispose()
     shadowG.clear()
+    clearCampus()
+  }
+  function clearCampus() {
+    for (const o of campusG.children) (o as THREE.LineSegments).geometry.dispose()
+    campusG.clear()
+  }
+  const buildCampus = () => {
+    clearCampus()
+    if (!toLocal || !campusId) return
+    const x = list.find((m) => m.id === campusId)
+    const eg = x && massEdges([x], toLocal)
+    if (!eg) return
+    const l = new THREE.LineSegments(eg, campusMat)
+    l.frustumCulled = false
+    l.renderOrder = 6
+    campusG.add(l)
   }
   const colorOf = (bid: string, isSel: boolean) => {
     tmpBody.set(isSel ? b.massSel : b.mass)
@@ -173,8 +214,9 @@ export function createMassing3dLayer(pal: MapPalette, dark: boolean, lodZoom: nu
     sh.renderOrder = 1
     shadowG.add(sh)
     recolor()
+    buildCampus()
   }
-  // Alpha per set tiap frame: lain = pekat di ringkasan, samar NEIGHBOR_ALPHA saat ada gedung terpilih; terpilih = pudar silang di atas lodZoom
+  // Alpha per set tiap frame: lain = pekat di ringkasan, saat ada gedung terpilih memudar lewat neighborAlpha (1 → NEIGHBOR_FADE → NEIGHBOR_ALPHA); terpilih = pudar silang di atas lodZoom
   const setAlpha = (k: 'rest' | 'sel', a: number) => {
     const s = sets[k], opaque = a >= 0.999
     s.g.visible = a > 0.001
@@ -218,7 +260,17 @@ export function createMassing3dLayer(pal: MapPalette, dark: boolean, lodZoom: nu
       } else {
         lastFrameMs = 0
       }
-      setAlpha('rest', selId ? NEIGHBOR_ALPHA : 1)
+      let restA = 1
+      if (selId) {
+        if (forcedNeighbor != null) restA = forcedNeighbor
+        else {
+          const elapsed = reducedMotion() ? Infinity : performance.now() - selSince
+          restA = neighborAlpha(elapsed, map.getZoom(), lodZoom)
+          if (elapsed < CAMERA_GLIDE_MS) animating = true
+        }
+      }
+      setAlpha('rest', restA)
+      campusG.visible = !selId && campusG.children.length > 0
       setAlpha('sel', selAlpha(map.getZoom(), lodZoom))
       shadowMat.opacity = selId ? baseShadow * NEIGHBOR_SHADOW_SCALE : baseShadow
       camera.projectionMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(origin)
@@ -229,6 +281,7 @@ export function createMassing3dLayer(pal: MapPalette, dark: boolean, lodZoom: nu
     onRemove() {
       clear()
       for (const s of [sets.rest, sets.sel]) { s.mesh.dispose(); s.edge.dispose() }
+      campusMat.dispose()
       shadowGeo.dispose(); shadowMat.dispose(); softTex.dispose()
       if (gl0) releaseRenderer(gl0)
       renderer = null; map = null; gl0 = null
@@ -240,8 +293,19 @@ export function createMassing3dLayer(pal: MapPalette, dark: boolean, lodZoom: nu
     },
     setStatus(h, sel) {
       health = h
+      if (sel && !selId) selSince = typeof performance !== 'undefined' ? performance.now() : 0
       selId = sel
       if (renderer) { if (sel !== builtSel) build(); else recolor() }
+      map?.triggerRepaint()
+    },
+    setNeighborAlpha(a) {
+      forcedNeighbor = a == null ? null : Math.min(Math.max(a, 0), 1)
+      map?.triggerRepaint()
+    },
+    setSelectedCampus(next) {
+      if (next === campusId) return
+      campusId = next
+      if (renderer) buildCampus()
       map?.triggerRepaint()
     },
     setExplode(k, instant = false) {

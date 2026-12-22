@@ -1,3 +1,4 @@
+/** @jest-environment @happy-dom/jest-environment */
 import {
   LABEL_MIN_ZOOM,
   LABEL_Z_OFFSET,
@@ -12,6 +13,12 @@ import {
   isLabelVisible,
   labelPos3d,
   labelStyle3d,
+  makePinEl,
+  pinSize,
+  PIN_DOT,
+  PIN_STEM_OFF,
+  type Label3d,
+  type Pin3d,
   type Label3dSource,
   type RoomLabelSource,
 } from '../src/components/labels3d'
@@ -181,5 +188,90 @@ describe('label ruangan 3D', () => {
     expect(overlaps(card, labelBox(300, 250, 60))).toBe(true)
     expect(overlaps(card, labelBox(300, 330, 60))).toBe(false) // di bawah titik jangkar, kartu ada di atasnya
     expect(overlaps(card, labelBox(600, 250, 60))).toBe(false)
+  })
+})
+
+describe('pin AP 3D (Digital twin level Gedung)', () => {
+  beforeEach(() => {
+    setFloorHeights([{ id: 'A', floors: [{ level: 0, height: 4 }, { level: 1, height: 3.5 }] }])
+  })
+  const ap = (over: Partial<Label3dSource> = {}): Label3dSource => ({ id: 'ap6', name: 'AP 6', building: 'A', level: 0, pt: [110.43, -7.05], status: 'up', ...over })
+  const one = (over: Partial<Label3dSource> = {}) => buildLabels3d([ap(over)], MAP.light)[0] as Label3d & { pin: Pin3d }
+
+  it('tanpa medan pin, label tetap teks polos (tanpa pin)', () => {
+    expect(one().pin).toBeUndefined()
+  })
+
+  it('medan pin diteruskan: status telemetri, klien, tooltip, alpha, batang', () => {
+    const l = one({ telemetryStatus: 'warn', clients: 33.4, loadPct: 86.2, alpha: 0.4 })
+    expect(l.pin).toEqual({ status: 'warn', clients: 33, tip: '33 klien, beban 86%', selected: false, alpha: 0.4, compact: false, stemOff: PIN_STEM_OFF })
+    expect(one({ clients: null }).pin).toMatchObject({ status: 'up', clients: null, tip: '' })
+    expect(one({ alpha: 7 }).pin.alpha).toBe(1)
+  })
+
+  it('pin terpilih: prioritas tabrakan tertinggi, tidak pernah ringkas', () => {
+    const out = buildLabels3d([ap({ id: 'x', name: 'SW', status: 'down', alpha: 1 }), ap({ selected: true, compact: true })], MAP.light)
+    expect(out[0].text).toBe('AP 6')
+    expect(out[0].rank).toBe(0.5)
+    expect(out[0].pin).toMatchObject({ selected: true, compact: false })
+  })
+
+  it('chip: titik status + nama + ikon orang + jumlah klien, tooltip dan aria tanpa titik tengah', () => {
+    const el = makePinEl(one({ clients: 17, loadPct: 40 }))
+    const chip = el.querySelector('[data-pin-chip]')!
+    expect(chip.textContent).toContain('AP 6')
+    expect(el.querySelector('[data-pin-clients]')!.textContent).toBe('17')
+    expect(el.querySelector('[data-pin-person]')).not.toBeNull()
+    expect(el.querySelector('[data-pin-dot]')!.className).toContain(PIN_DOT.up)
+    expect(el.querySelector('[data-pin-tip]')!.textContent).toBe('17 klien, beban 40%')
+    expect(chip.getAttribute('aria-label')).toBe('AP 6, Normal, 17 klien, beban 40%')
+    expect(el.querySelector('[data-pin-stem]')).not.toBeNull()
+    expect(el.textContent + chip.getAttribute('aria-label')).not.toMatch(/[·•]/)
+  })
+
+  it('tanpa data klien: tanpa ikon orang dan tanpa tooltip', () => {
+    const el = makePinEl(one({ telemetryStatus: 'up' }))
+    expect(el.querySelector('[data-pin-person]')).toBeNull()
+    expect(el.querySelector('[data-pin-tip]')).toBeNull()
+  })
+
+  it('tanpa data (none) = cincin abu putus-putus, aria "Terputus"', () => {
+    const el = makePinEl(one({ telemetryStatus: 'none' }))
+    const dot = el.querySelector('[data-pin-dot]')!
+    expect(dot.className).toContain('border-dashed')
+    expect(dot.className).not.toMatch(/bg-status/)
+    expect(el.querySelector('[data-pin-chip]')!.getAttribute('aria-label')).toBe('AP 6, Terputus')
+    expect(el.dataset.pinStatus).toBe('none')
+  })
+
+  it('alpha diterapkan sebagai opacity; penuh = tanpa opacity', () => {
+    expect(makePinEl(one({ alpha: 0.4 })).style.opacity).toBe('0.4')
+    expect(makePinEl(one({ alpha: 1 })).style.opacity).toBe('')
+  })
+
+  it('terpilih: chip terisi warna aksen dengan teks kontras', () => {
+    const chip = makePinEl(one({ selected: true })).querySelector('[data-pin-chip]')!
+    expect(chip.className).toContain('bg-brand')
+    expect(chip.className).toContain('text-on-action')
+    expect(chip.hasAttribute('data-selected')).toBe(true)
+  })
+
+  it('ringkas (HP): titik tanpa teks; sudah diketuk = chip bernama', () => {
+    const l = one({ compact: true, clients: 5 })
+    const el = makePinEl(l)
+    expect(el.querySelector('[data-pin-compact]')).not.toBeNull()
+    expect(el.querySelector('[data-pin-chip]')).toBeNull()
+    expect(el.textContent).toBe('')
+    expect(el.querySelector('[data-pin-compact]')!.getAttribute('aria-label')).toBe('AP 6, Normal, 5 klien')
+    expect(pinSize(l.text, l.pin)).toEqual({ w: 12, h: 12 })
+    const open = makePinEl(l, true)
+    expect(open.querySelector('[data-pin-chip]')!.textContent).toContain('AP 6')
+    expect(pinSize(l.text, l.pin, false).w).toBeGreaterThan(12)
+  })
+
+  it('kotak tabrakan chip melebar dengan jumlah klien', () => {
+    const a = one({ alpha: 1 }).pin
+    const withC = one({ clients: 120 }).pin
+    expect(pinSize('AP 6', withC).w).toBeGreaterThan(pinSize('AP 6', a).w)
   })
 })

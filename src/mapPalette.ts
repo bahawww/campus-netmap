@@ -56,7 +56,7 @@ export interface MapPalette {
   }
   // Gedung 3D kopong (three.js): pelat & dinding kaca tembus, tepi = garis tipis (edge) yang berganti warna status; lantai aktif kobalt, lantai di atasnya "hantu"
   // trace = jejak jalur kabel, dim = perangkat di luar jejak, body = badan perangkat netral (status lewat LED), step = anak tangga
-  b3d: { mass: string; massSel: string; slab: string; wall: string; door: string; roof: string; column: string; glass: string; curSlab: string; curWall: string; ghostSlab: string; ghostWall: string; step: string; edge: string; curEdge: string; trace: string; dim: string; body: string; light: { color: string; intensity: number; position: [number, number, number] } }
+  b3d: { mass: string; massSel: string; slab: string; wall: string; wallTop: string; door: string; roof: string; column: string; glass: string; curSlab: string; curWall: string; ghostSlab: string; ghostWall: string; step: string; edge: string; curEdge: string; trace: string; dim: string; body: string; light: { color: string; intensity: number; position: [number, number, number] } }
   floor: {
     fill: string
     outline: string
@@ -160,7 +160,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       outlineDown: '#D70015',
       outlineUnknown: '#8A8A8A',
     },
-    b3d: { mass: '#E5E5EA', massSel: '#CCE0F5', slab: '#D8D8DE', wall: '#8E8E94', door: '#8C6A4A', roof: '#C7C7CD', column: '#98989E', glass: '#9CC3E6', curSlab: '#CCE0F5', curWall: '#0066CC', ghostSlab: '#C7CFDA', ghostWall: '#A0A8B4', step: '#7C7C82', edge: '#5A5A60', curEdge: '#0066CC', trace: '#0066CC', dim: '#C2C2C8', body: '#4A4A50', light: { color: '#FFFFFF', intensity: 0.3, position: [1.5, 215, 45] } },
+    b3d: { mass: '#E5E5EA', massSel: '#CCE0F5', slab: '#D8D8DE', wall: '#8E8E94', wallTop: '#737373', door: '#8C6A4A', roof: '#C7C7CD', column: '#98989E', glass: '#9CC3E6', curSlab: '#CCE0F5', curWall: '#0066CC', ghostSlab: '#C7CFDA', ghostWall: '#A0A8B4', step: '#7C7C82', edge: '#5A5A60', curEdge: '#0066CC', trace: '#0066CC', dim: '#C2C2C8', body: '#4A4A50', light: { color: '#FFFFFF', intensity: 0.3, position: [1.5, 215, 45] } },
     floor: {
       fill: '#FFFFFF',
       outline: '#0A0A0A',
@@ -258,7 +258,7 @@ export const MAP: Record<'light' | 'dark', MapPalette> = {
       outlineDown: '#FF453A',
       outlineUnknown: '#666666',
     },
-    b3d: { mass: '#3A3A3E', massSel: '#123A66', slab: '#48484E', wall: '#8E8E96', door: '#C99A6B', roof: '#3A3A40', column: '#6E6E76', glass: '#5A8AB8', curSlab: '#16467A', curWall: '#64A8FF', ghostSlab: '#6E7684', ghostWall: '#9AA2AE', step: '#9A9AA2', edge: '#B8B8C0', curEdge: '#409CFF', trace: '#409CFF', dim: '#45454A', body: '#C7C7CE', light: { color: '#FFFFFF', intensity: 0.4, position: [1.5, 215, 45] } },
+    b3d: { mass: '#3A3A3E', massSel: '#123A66', slab: '#48484E', wall: '#8E8E96', wallTop: '#525252', door: '#C99A6B', roof: '#3A3A40', column: '#6E6E76', glass: '#5A8AB8', curSlab: '#16467A', curWall: '#64A8FF', ghostSlab: '#6E7684', ghostWall: '#9AA2AE', step: '#9A9AA2', edge: '#B8B8C0', curEdge: '#409CFF', trace: '#409CFF', dim: '#45454A', body: '#C7C7CE', light: { color: '#FFFFFF', intensity: 0.4, position: [1.5, 215, 45] } },
     floor: {
       fill: '#0A0A0A',
       outline: '#E5E5E5',

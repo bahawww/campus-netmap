@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom'
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Building2, Check, ChevronDown, ChevronRight, ChevronUp, Copy, Eye, FlaskConical, History, Layers, Map as MapIcon, MoreHorizontal, Network, PanelLeftOpen, PencilRuler, Tag } from '../icons'
+import { Building2, Check, ChevronDown, ChevronUp, Copy, Eye, FlaskConical, History, Layers, Map as MapIcon, MoreHorizontal, Network, PanelLeftOpen, PencilRuler, Tag } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { countStatus, effStatus, useLiveDevices, useReplay } from '../live'
@@ -34,6 +34,7 @@ import { toast } from '../toast'
 import { TWIN_FOCUS, refocus } from '../components/refocus'
 import { cn } from '../ui/cn'
 import { useWarnIds } from '../components/twinWarn'
+import { CampusCardSlot, TwinCrumbs, TwinLegendDock, useFloorTones } from '../components/twin/TwinLevelChrome'
 import { Button, DropdownMenu, EmptyState, IconButton, Popover, SegmentedControl, SegmentedControlItem, type MenuItem } from '../ui'
 
 // Sama dengan phone: untuk JS: di sini alat peta pindah dari header ke tumpukan kontrol peta
@@ -580,17 +581,6 @@ function SimPanel({ data }: { data: Data }) {
 const MAP_PILL = 'flex h-8 max-w-full items-center gap-2 rounded-pill border border-line bg-surface px-3 text-caption text-fg'
 
 // Breadcrumb lokasi: gedung > lantai aktif. Hanya label, tidak bisa diklik (gedung dipilih dari panel).
-function LocationPill({ name, floor }: { name: string; floor?: string }) {
-  return (
-    <nav aria-label="Lokasi peta" className={cn(MAP_PILL, 'pointer-events-none min-w-0')}>
-      <Building2 aria-hidden="true" className="size-4 shrink-0 text-fg-subtle" />
-      <span className={cn('truncate', !floor && 'font-emphasis')}>{name}</span>
-      {floor && <ChevronRight aria-hidden="true" className="size-3 shrink-0 text-fg-subtle" />}
-      {floor && <span aria-current="location" className="truncate font-emphasis">{floor}</span>}
-    </nav>
-  )
-}
-
 // Teks ringkas "N perangkat · N mati · N peringatan" (bagian nol tidak ditulis). Status dari data langsung, bukan teks tetap.
 const summaryText = (total: number, down: number, warn: number) =>
   [`${total} perangkat`, down > 0 && `${down} mati`, warn > 0 && `${warn} peringatan`].filter(Boolean).join(', ')
@@ -885,6 +875,13 @@ function TwinBody() {
           } else if (useAnalysis.getState().sim) {
             e.preventDefault()
             exitSim()
+          } else if (st.view === 'peta' && st.buildingId) {
+            // Esc naik satu level: Gedung -> Kampus
+            e.preventDefault()
+            st.setBuilding('')
+          } else if (st.view === 'peta' && st.campusSel) {
+            e.preventDefault()
+            st.setCampusSel(null)
           }
           return
         }
@@ -936,6 +933,7 @@ function TwinBody() {
 
   // H6: memuat dan gagal lewat DataState: ada alasan, batas tunggu 10 detik, dan hitungan percobaan
   // (setelah 3 kali Coba lagi, tombol berganti Muat ulang halaman), bukan kembali ke kerangka tanpa akhir.
+  const floorTones = useFloorTones(data, buildingId)
   if (!data) {
     return (
       <div className="flex h-full">
@@ -1093,7 +1091,7 @@ function TwinBody() {
   const padRight = edDesk ? edPad : inspVisible ? 416 : !mobile && !topo ? 68 : 0
   const activeFloors = buildingId ? (data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors : null
   const floorRail = !mobile && !topo && !sheetFull && activeFloors && (editing || activeFloors.length > 1)
-    ? <FloorSwitcher inline floors={activeFloors} />
+    ? <FloorSwitcher inline floors={activeFloors} tones={editing ? undefined : floorTones} />
     : undefined
   const showFollow = !topo && followId !== null && !!followed
   const showBottomDock = showFollow || editing || (sim && !editing) || (replay && !editing) || ((diffActive || restoreLocked) && !editing)
@@ -1177,7 +1175,7 @@ function TwinBody() {
           {/* Kiri atas peta: tombol Panel (bila tersembunyi), breadcrumb lokasi, ringkasan, dan tombol pulihkan detail bila disembunyikan */}
           <div className="pointer-events-none absolute top-4 z-6 flex min-w-0 items-center gap-2" style={{ left: padLeft + 16, right: inspVisible ? padRight : 68 }}>
             {side.hidden && <span data-twin="panel-open" className={cn('nm-map-tools', 'relative inline-flex pointer-events-auto')}><Button label="Panel" variant="secondary" size="sm" className="h-8 rounded-pill border border-line bg-surface" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} /></span>}
-            <LocationPill name={activeBuilding?.name ?? 'Semua gedung'} floor={activeFloor?.name.trim()} />
+            <TwinCrumbs data={data} />
             <SummaryPill total={inView.total} down={inView.down} warn={inView.warn} />
             {inspHidden && inspecting && selectedDevice && (
               <span data-twin="inspector-open" className="pointer-events-auto ml-auto inline-flex shrink-0">
@@ -1192,6 +1190,18 @@ function TwinBody() {
               </span>
             )}
           </div>
+          {/* Level Kampus: kartu status gedung yang dipilih satu klik (kanan atas) */}
+          {!buildingId && (
+            <div className="pointer-events-none absolute top-4 right-17 z-6 flex flex-col items-end">
+              <CampusCardSlot data={data} variant="panel" />
+            </div>
+          )}
+          {/* Legenda status dan petunjuk (kiri bawah); disembunyikan saat dok bawah tampil */}
+          {!showBottomDock && (
+            <div className="pointer-events-none absolute bottom-4 z-5" style={{ left: padLeft + 16 }}>
+              <TwinLegendDock data={data} />
+            </div>
+          )}
           {/* Kartu detail perangkat melayang 336 px di kiri rail kanan (sejajar dengan Properti di mode edit) */}
           <div className={cn('pointer-events-none absolute top-4 right-17 bottom-4 z-6 w-84 flex-col', !inspHidden && 'flex', inspHidden && 'hidden')}>
             {viewInspector && selectedDevice && (
@@ -1205,7 +1215,15 @@ function TwinBody() {
         </>
       )}
       {/* Ponsel mode lihat: rail lantai melayang di kiri (desktop memakai floorRail satu kolom dengan kontrol kamera) */}
-      {mobile && !editing && !topo && !sheetFull && activeFloors && activeFloors.length > 1 && <FloorSwitcher floors={activeFloors} />}
+      {mobile && !editing && !topo && !sheetFull && activeFloors && activeFloors.length > 1 && <FloorSwitcher floors={activeFloors} tones={floorTones} />}
+      {/* Ponsel, level Kampus: kartu status gedung sebagai lembar bawah */}
+      {mobile && !editing && !topo && !buildingId && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-7">
+          <div className="pointer-events-auto rounded-t-card border-t border-line bg-surface pt-4 shadow-popover empty:hidden">
+            <CampusCardSlot data={data} variant="sheet" />
+          </div>
+        </div>
+      )}
     </div>
   )
 
