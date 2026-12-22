@@ -39,6 +39,7 @@ import { authed } from '../live'
 import { csvCell } from '../report'
 import { AUDIT_ACTION, auditAction, auditKind, auditVerb, type AuditKind } from '../auditLabels'
 import { navigate, onLinkClick, useQueryState, useRoute, userPath, withViewTransition } from '../router'
+import { useKept } from '../menuMemory'
 import { useSplitNav } from '../splitNav'
 import { usePhone } from '../shell/phone'
 import Shell, { PhoneBack } from '../shell/Shell'
@@ -1194,8 +1195,8 @@ export default function Access({ user }: { user?: string }) {
   const [logTick, setLogTick] = useState(0)
 
   // Filter daftar pengguna lokal
-  const [userSearch, setUserSearch] = useState('')
-  const [userRole, setUserRole] = useState<'semua' | Role>('semua')
+  const [userSearch, setUserSearch] = useKept('akses.cari', '')
+  const [userRole, setUserRole] = useKept<'semua' | Role>('akses.peran', 'semua')
   const phone = usePhone()
 
   // Filter log audit tersinkron ke URL via useQueryState

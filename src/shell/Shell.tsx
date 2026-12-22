@@ -31,7 +31,7 @@ import '../rejectNotice'
 import { fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
 import { fmtAge, refreshMetrics, useMetrics, useSyncAge } from '../metrics/client'
 import { useConnection } from '../connection'
-import { isSectionChange, onLinkClick, useNavRoute, useRoute } from '../router'
+import { isSectionChange, onLinkClick, onMenuClick, restoreScroll, useNavRoute, useRoute } from '../router'
 import { CAMPUS, PRODUCT_NAME } from '../labels'
 import { useDataStore } from '../dataStore'
 import { createPortal } from 'react-dom'
@@ -99,7 +99,11 @@ const spa = (e: ReactMouseEvent) => {
   onLinkClick(e as ReactMouseEvent<HTMLAnchorElement>, a.pathname === location.pathname && a.search !== location.search ? { transition: true } : undefined)
 }
 // Item sidebar: klik pointer melepas fokus link, supaya tombol pintas halaman berikutnya (j/k, /) tidak menyalakan cincin fokus di item aktif; Enter papan ketik (detail 0) tetap fokus
-const navClick = (e: ReactMouseEvent) => { spa(e); if (e.detail > 0) (e.currentTarget as HTMLElement).blur() }
+const navClick = (e: ReactMouseEvent) => {
+  const a = e.currentTarget as HTMLAnchorElement
+  onMenuClick(e as ReactMouseEvent<HTMLAnchorElement>, a.pathname === location.pathname && a.search !== location.search ? { transition: true } : undefined)
+  if (e.detail > 0) a.blur()
+}
 
 // Fokus papan ketik: cincin aksen 2 px berjarak 2 px (sistem desain: tombol, chip, tautan)
 const RING = 'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
@@ -392,7 +396,7 @@ function PhoneUserSheet() {
   const { name, role, label, sub } = useAccount()
   const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   const [open, setOpen] = useState(false)
-  const go = (e: ReactMouseEvent<HTMLAnchorElement>) => { setOpen(false); onLinkClick(e) }
+  const go = (e: ReactMouseEvent<HTMLAnchorElement>) => { setOpen(false); onMenuClick(e) }
   const row = (href: string, text: string, Icon: typeof LayoutGrid, end: ReactNode, aria?: string) => (
     <a href={href} onClick={go} aria-label={aria} className={SHEET_ROW}>
       <Icon aria-hidden="true" className="size-6 shrink-0 text-fg-muted" />
@@ -630,7 +634,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   const backFn = useRef<(() => void) | undefined>(undefined)
   const [backActionsEl, setBackActionsEl] = useState<HTMLElement | null>(null)
   const frame = useMemo(() => ({ setPage, actions: actionsEl, mobileActions: mobileActionsEl, setBack, backFn, backActions: backActionsEl }), [actionsEl, mobileActionsEl, backActionsEl])
-  // Wadah gulir bertahan antarhalaman: pindah seksi mulai dari atas seperti saat frame masih dipasang ulang; item dalam seksi yang sama tidak
+  // Wadah gulir bertahan antarhalaman: pindah seksi mulai dari atas, atau dari posisi terakhir lewat menu dan Back; item dalam seksi yang sama tidak
   const path = useRoute((r) => r.path)
   const navRoute = useNavRoute() // pil sidebar meluncur sejak klik, tidak menunggu halaman
   const sub = !!subGroupFor(path) // rute gabungan: sub-menu ponsel di atas isi
@@ -639,7 +643,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     if (!isSectionChange(prevPath.current, path)) { prevPath.current = path; return }
     prevPath.current = path
-    for (let el = slot.current?.parentElement; el && el !== document.body; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0
+    restoreScroll(path)
   }, [path])
   // Satu pilihan rail untuk semua halaman (termasuk Digital twin dan Topologi): buka/ciut tetap sama saat pindah menu
   const [narrow, setNarrow] = useState(isNarrow)

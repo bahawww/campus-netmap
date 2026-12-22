@@ -317,11 +317,13 @@ describe('Tap pill glide', () => {
     stop()
   })
 
-  it('BottomNav and SubSwitch render glide pill layers', () => {
+  it('BottomNav menandai tab aktif di tempatnya dan pindah seketika', () => {
     act(() => { useRoute.setState({ path: '/pemantauan', search: '' }) })
     const { container } = render(<><BottomNav /><SubSwitch /></>)
-    expect(container.querySelector('[data-nav-pill]')).toBeTruthy()
-    expect(container.querySelector('[data-sub-pill]')).toBeTruthy()
+    const on = () => [...container.querySelectorAll('[data-nav-ind=on]')].map((e) => e.closest('a')!.getAttribute('href'))
+    expect(on()).toEqual(['/pemantauan'])
+    act(() => { useRoute.setState({ path: '/perangkat', search: '' }) })
+    expect(on()).toEqual(['/perangkat'])
   })
 
   it('SideNav glides [data-sidenav-pill] without dropping data-glide-anim on activeKey switch', () => {

@@ -2,6 +2,7 @@ import { addTransitionType, startTransition, useCallback } from 'react'
 import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import { prefersReducedMotion } from './formwork/motionTokens'
+import { menuHref, rememberView, savedScroll } from './menuMemory'
 import { ROUTES, resolveRoute } from './routes/table'
 
 // Router kecil dengan API tetap untuk seluruh aplikasi. Di Next, rute = halaman App Router (app/(shell)/**): ganti jalur
@@ -44,6 +45,31 @@ let pending: string | null = null
 // pertama saat kembali (juga lewat Back browser), jadi daftar tidak melompat setelah gerak selesai.
 let listScroll: { section: string; top: number } | null = null
 const mainEl = () => (typeof document === 'undefined' ? null : document.querySelector('[role=main]'))
+// Tampilan yang akan ditinggalkan dicatat (menuMemory): klik menu berikutnya ke halaman itu memulihkannya
+const leaveView = () => { const r = useRoute.getState(); rememberView(r.path, r.search, mainEl()?.scrollTop ?? 0) }
+let stopScroll: (() => void) | null = null
+let wantScroll = false // klik menu dan Back/Forward memulihkan gulir; tautan biasa mulai dari atas
+/** Shell, setelah halaman baru terpasang dan sebelum lukisan: gulir ke posisi terakhir halaman itu (0 bila belum pernah). */
+export function restoreScroll(path: string) {
+  stopScroll?.()
+  const main = mainEl()
+  if (!main) return
+  const top = wantScroll ? savedScroll(path) : 0
+  main.scrollTop = top
+  if (!top || typeof ResizeObserver !== 'function' || !main.firstElementChild) return
+  // Isi menyusul (chunk, data): terlalu pendek, atau tumbuh di atas layar dan menggeser gulir. Tahan posisinya tiap isi berubah
+  // tinggi, berhenti begitu pengguna menyentuh layar atau 3 detik
+  const ro = new ResizeObserver(() => { main.scrollTop = top })
+  const events = ['pointerdown', 'wheel', 'keydown'] as const
+  const stop = () => {
+    ro.disconnect(); clearTimeout(timer); stopScroll = null
+    for (const e of events) removeEventListener(e, stop, true)
+  }
+  const timer = setTimeout(stop, 3000)
+  for (const e of events) addEventListener(e, stop, { capture: true, passive: true })
+  stopScroll = stop
+  ro.observe(main.firstElementChild)
+}
 /** RouterBridge: jalur/query Next sudah ter-commit. navSeq naik bila berbeda dari store (navigate() jalur sama sudah menaikkannya sendiri). */
 export function syncFromNext(pathname: string, search: string) {
   const path = trim(pathname)
@@ -62,7 +88,7 @@ export function syncFromNext(pathname: string, search: string) {
 // Tombol Back/Forward browser: isi berganti seketika tanpa animasi (geser-kembali di iOS dan Android sudah menganimasikannya sendiri).
 // Next memulihkan halaman dan bridge menyalin jalurnya; listener ini hanya untuk mode tanpa Next.
 if (typeof addEventListener === 'function') {
-  addEventListener('popstate', () => { pending = null; clearTarget(); if (!nextRouter) useRoute.setState((s) => ({ ...here(), navSeq: s.navSeq + 1 })) })
+  addEventListener('popstate', () => { leaveView(); wantScroll = true; pending = null; clearTarget(); if (!nextRouter) useRoute.setState((s) => ({ ...here(), navSeq: s.navSeq + 1 })) })
 }
 
 // M1: pindah halaman memudar hanya bila segmen jalur pertama berganti (/alarm -> /laporan), bukan /alarm/1 -> /alarm/2,
@@ -160,7 +186,9 @@ export function motionFor(fromPath: string, to: string, opts: { replace?: boolea
 }
 
 // transition: paksa (true) atau matikan (false) gerak halaman; tanpa nilai berlaku aturan motionFor
-export function navigate(to: string, opts: { replace?: boolean; transition?: boolean } = {}) {
+// restore: klik menu, posisi gulir terakhir halaman tujuan ikut dipulihkan
+export function navigate(to: string, opts: { replace?: boolean; transition?: boolean; restore?: boolean } = {}) {
+  wantScroll = !!opts.restore
   const router = nextRouter
   const target = router && typeof location !== 'undefined' ? new URL(to, location.href) : null
   if (router && target && !same(target.pathname, location.pathname)) {
@@ -168,6 +196,7 @@ export function navigate(to: string, opts: { replace?: boolean; transition?: boo
     const move = motionFor(useRoute.getState().path, to, opts)
     const motion = prefersReducedMotion() ? null : move
     if (move === 'detail-open') listScroll = { section: section(target.pathname), top: mainEl()?.scrollTop ?? 0 }
+    leaveView()
     skipRunning()
     pending = target.pathname
     useNavTarget.setState({ to: { path: trim(target.pathname), search: target.search } })
@@ -191,6 +220,7 @@ export function navigate(to: string, opts: { replace?: boolean; transition?: boo
   }
   // Jalur sama (query/hash saja) atau tanpa Next: History API langsung, store dan navSeq naik seketika
   const go = () => {
+    if (trim(to.split(/[?#]/)[0]) !== useRoute.getState().path) leaveView()
     history[opts.replace ? 'replaceState' : 'pushState'](null, '', to)
     useRoute.setState((s) => ({ ...here(), navSeq: s.navSeq + 1 }))
     scrollTop()
@@ -201,9 +231,29 @@ export function navigate(to: string, opts: { replace?: boolean; transition?: boo
 
 // Klik tautan internal: tetap <a href> (bisa dibuka di tab baru), klik biasa ditangani router
 export const onLinkClick = (e: React.MouseEvent<HTMLElement>, opts?: { transition?: boolean }) => {
-  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  if (!plainClick(e)) return
   e.preventDefault()
   navigate(e.currentTarget.getAttribute('href') ?? '/', opts)
+}
+
+type MenuOpts = { tab?: boolean; sub?: boolean; transition?: boolean } // sub: pilihan Pemantauan | Laporan, mulai dari atas supaya pilihannya tetap di tempat
+/** Buka halaman lewat menu: tampilan terakhirnya dipulihkan (menuMemory). Menu halaman yang sedang tampil menggulir ke atas tanpa
+ *  mengubah filter; di Digital twin kembali ke seluruh kampus. tab = navbar ponsel: isi berganti seketika seperti tab aplikasi. */
+export function openMenu(href: string, opts: MenuOpts = {}) {
+  const { path } = useRoute.getState()
+  leaveView()
+  if (href === path && pending === null) {
+    if (path === '/digital-twin') navigate(href, { transition: opts.transition })
+    else mainEl()?.scrollTo?.({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+    return
+  }
+  navigate(menuHref(href, path, opts.tab), { transition: opts.tab ? false : opts.transition, restore: !opts.sub })
+}
+const plainClick = (e: React.MouseEvent<HTMLElement>) => !(e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+export const onMenuClick = (e: React.MouseEvent<HTMLElement>, opts?: MenuOpts) => {
+  if (!plainClick(e)) return
+  e.preventDefault()
+  openMenu(e.currentTarget.getAttribute('href') ?? '/', opts)
 }
 
 export const devicePath = (id: string) => `/perangkat/${encodeURIComponent(id)}`

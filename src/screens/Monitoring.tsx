@@ -26,6 +26,7 @@ import { useMetrics } from '../metrics/client'
 import { exportXlsx } from '../report'
 import Shell from '../shell/Shell'
 import { navigate, useQueryState } from '../router'
+import { useKept } from '../menuMemory'
 import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern } from '../topology/classify'
 import type { DeviceProps, DeviceType } from '../types'
 import { floorName } from '../dataUtil'
@@ -146,7 +147,7 @@ function Monitoring({ data }: { data: Data }) {
   const [nmsErr, setNmsErr] = useState(false)
   const [lnmsErr, setLnmsErr] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [allPatterns, setAllPatterns] = useState(false)
+  const [allPatterns, setAllPatterns] = useKept('pemantauan.pola', false)
   const settled = useSettled()
   const ov = useOverview()
 

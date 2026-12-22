@@ -110,7 +110,7 @@ test('tambah, pindah, kabel, urungkan, hapus perangkat', async ({ page }) => {
   })
 
   await visibleButton(page, /^Selesai( edit)?$/).click()
-  await expect(visibleButton(page, 'Edit peta')).toBeVisible()
+  await expect(visibleButton(page, isMobile(page) ? /^Aksi peta lainnya/ : 'Edit peta')).toBeVisible()
 })
 
 test('simpan versi lalu kembalikan', async ({ page }) => {

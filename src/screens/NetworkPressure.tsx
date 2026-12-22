@@ -1,6 +1,6 @@
 // Trafik dan kapasitas jaringan untuk halaman Pemantauan: throughput router core (dengan rentang waktu di URL) dan
 // tekanan infrastruktur (Link | Port | SPOF). Dulu ada di Ringkasan; dipindah agar halaman utama berfokus ke digital twin.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { ArrowRight } from '../icons'
 import { buildGraph, spofRisks } from '../analysis'
 import { DataState } from '../components/DataState'
@@ -11,6 +11,7 @@ import { refreshMetrics, useMetrics } from '../metrics/client'
 import type { Range } from '../metrics/types'
 import { capacity } from '../ports'
 import { devicePath, onLinkClick, useQueryState } from '../router'
+import { useKept } from '../menuMemory'
 import { Ticker } from '../components/Row'
 import { RouterLink, StatusText } from '../components/Panel'
 import { ChartSlot, DashCard, useSettled } from './dashUi'
@@ -71,7 +72,7 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
   const settled = useSettled()
   // H2: satu pilihan Keduanya, Unduh, Unggah dengan keadaan aktif yang jelas; legenda nilai sudah ada di grafik.
   // "Masuk/Keluar" diganti agar tidak tertukar dengan Masuk (login) dan Keluar (logout).
-  const [dir, setDir] = useState<'both' | 'in' | 'out'>('both')
+  const [dir, setDir] = useKept<'both' | 'in' | 'out'>('trafik.arah', 'both')
 
   const series = t
     ? [
@@ -149,7 +150,7 @@ type InfraTab = 'link' | 'port' | 'spof'
 
 // Menyatukan Link backbone, Kapasitas port, dan Risiko SPOF ke 1 wadah 5-kolom agar baris 7/5 seimbang tanpa sel yatim.
 export function InfraPressureCard({ className, building, buildingLabel }: { className?: string; building?: string; buildingLabel?: string }) {
-  const [tab, setTab] = useState<InfraTab>('link')
+  const [tab, setTab] = useKept<InfraTab>('tekanan.tab', 'link')
   const links = useMetrics((s) => s.links)
   const metricsErr = useMetrics((s) => s.error)
   const data = useDataStore((s) => s.data)
