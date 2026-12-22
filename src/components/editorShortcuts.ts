@@ -49,7 +49,7 @@ export function useEditorShortcuts() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return
       if (e.target instanceof HTMLElement && e.target.isContentEditable) return
       if (e.target instanceof Element && e.target.closest('[contenteditable=""],[contenteditable="true"],[role=menu],[role=dialog],[role=alertdialog]')) return // menu klik-kanan & dialog modal menangani tombolnya sendiri
-      if (document.querySelector('[role=dialog][data-state=open],[role=alertdialog][data-state=open]')) return
+      if (document.querySelector('[role=dialog][data-open],[role=alertdialog][data-open]')) return
       // Kontrol UI (grup segmen, tab, pemilih terbuka) memakai panah/Esc sendiri; kunci ini mencegah tombol itu ikut mengubah editor
       if (e.target instanceof Element && e.target.closest('[role=radiogroup],[role=tablist],[role=listbox],[role=combobox][aria-expanded=true],[aria-haspopup][aria-expanded=true]')) return
       const s = useEditor.getState()

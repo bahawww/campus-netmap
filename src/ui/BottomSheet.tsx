@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import * as RD from '@radix-ui/react-dialog'
+import { Dialog as RD } from '@base-ui/react/dialog'
 import { cn } from './cn'
 import { SCRIM, useReturnFocus } from './Dialog'
 
@@ -15,7 +15,7 @@ export interface BottomSheetProps {
 
 const DISMISS_PX = 96
 
-// Lembar bawah modal token B: sudut atas radius 16, tinggi paling banyak --sheet-max (85svh), pegangan 36x4, tarik ke bawah untuk menutup, Esc, ketuk scrim. Fokus terjebak oleh Radix.
+// Lembar bawah modal token B: sudut atas radius 16, tinggi paling banyak --sheet-max (85svh), pegangan 36x4, tarik ke bawah untuk menutup, Esc, ketuk scrim. Fokus terjebak oleh Base UI.
 export function BottomSheet({ label, isOpen, onOpenChange, height, children, className }: BottomSheetProps) {
   const [dy, setDy] = useState(0)
   const y0 = useRef<number | null>(null)
@@ -26,10 +26,10 @@ export function BottomSheet({ label, isOpen, onOpenChange, height, children, cla
   const focus = useReturnFocus()
   const now = () => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now())
   return (
-    <RD.Root open={isOpen} onOpenChange={onOpenChange}>
+    <RD.Root open={isOpen} onOpenChange={(o) => onOpenChange(o)}>
       <RD.Portal>
-        <RD.Overlay className={SCRIM} />
-        <RD.Content
+        <RD.Backdrop className={SCRIM} />
+        <RD.Popup
           {...focus}
           aria-label={label}
           aria-describedby={undefined}
@@ -78,7 +78,7 @@ export function BottomSheet({ label, isOpen, onOpenChange, height, children, cla
           >
             <div className="h-1 w-9 rounded-full bg-line-strong" />
           </div>
-        </RD.Content>
+        </RD.Popup>
       </RD.Portal>
     </RD.Root>
   )

@@ -1,7 +1,7 @@
 // Smoke: setiap rute utama dimuat, isi utamanya tampil, tanpa galat konsol / exception / 5xx, tanpa luap horizontal.
 // Desktop (project desktop, 1440px) dan ponsel 320/375/414px (project mobile). Di ponsel navbar bawah harus terlihat dan itemnya tidak beririsan.
 // Tangkapan layar tiap kombinasi dilampirkan ke laporan (folder test-results/), bukan perbandingan snapshot.
-// Daftar izin galat konsol (hanya host tile peta yang diblokir sandbox): lihat SMOKE_ALLOWED_HOSTS di e2e/smokeHelpers.ts.
+// Semua galat konsol membuat tes gagal: peta dasar pun disajikan dari origin aplikasi.
 //   PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npx playwright test e2e/smoke.spec.ts --workers=2
 import { readFileSync } from 'node:fs'
 import { test, expect, waitMap, openTwin, enterEditor, isMobile, LTT, type Page } from './fixtures'
@@ -165,7 +165,7 @@ for (const vp of VIEWPORTS) for (const route of ROUTES) {
           else await expect.soft(page.getByRole('navigation', { name: 'Navigasi utama ponsel' })).toHaveCount(0)
         }
       } finally {
-        await testInfo.attach('galat-konsol.json', { body: JSON.stringify({ issues: watch.issues, allowed: watch.allowed }, null, 2), contentType: 'application/json' })
+        await testInfo.attach('galat-konsol.json', { body: JSON.stringify({ issues: watch.issues }, null, 2), contentType: 'application/json' })
       }
       expect.soft(watch.issues, `galat di ${path} (${vp.label}):\n${smokeFormat(watch.issues)}`).toEqual([])
     })

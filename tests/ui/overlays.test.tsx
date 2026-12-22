@@ -6,6 +6,7 @@ import {
   BottomSheet, Button, IconButton, CommandPalette, CommandPaletteInput, Dialog, DropdownMenu, LayerProvider, Popover, Tooltip, useCommandPaletteContext, useToast,
   type SearchSource, type SearchableItem, type ToastOptions,
 } from '../../src/ui/index'
+import { press } from './press'
 
 afterEach(() => { cleanup(); jest.useRealTimers() })
 const key = (el: Element, k: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(el, { key: k, ...init })
@@ -61,17 +62,19 @@ describe('DropdownMenu', () => {
     const t = screen.getByRole('button', { name: 'Urut: Nama, naik' })
     expect(t.textContent).toBe('Nama')
   })
-  it('panah bawah membuka, panah menyorot (melewati yang mati), Enter memilih dan menutup', async () => {
+  it('panah bawah membuka, panah menyorot (item mati tetap bisa difokus di Base UI, tapi tidak memicu), Enter memilih dan menutup', async () => {
     const { onA, onB } = setup()
     const t = screen.getByRole('button', { name: /Urut/ })
-    t.focus()
-    key(t, 'ArrowDown')
+    press(t)
     const menu = await screen.findByRole('menu')
     expect(screen.getAllByRole('menuitem')).toHaveLength(3)
     expect(screen.getByRole('separator')).toBeTruthy()
     await waitFor(() => expect(document.activeElement?.textContent).toBe('Nama'))
     key(document.activeElement!, 'ArrowDown')
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Mati'))
+    key(document.activeElement!, 'ArrowDown')
     await waitFor(() => expect(document.activeElement?.textContent).toContain('Status'))
+    key(document.activeElement!, 'ArrowUp')
     key(document.activeElement!, 'ArrowUp')
     await waitFor(() => expect(document.activeElement?.textContent).toBe('Nama'))
     key(document.activeElement!, 'Enter')
@@ -83,7 +86,7 @@ describe('DropdownMenu', () => {
   it('Esc menutup dan item mati tidak memicu klik', async () => {
     const { onB } = setup()
     const t = screen.getByRole('button', { name: /Urut/ })
-    key(t, 'Enter')
+    press(t)
     const mati = await screen.findByRole('menuitem', { name: 'Mati' })
     expect(mati.getAttribute('aria-disabled')).toBe('true')
     fireEvent.click(mati)

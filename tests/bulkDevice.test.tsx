@@ -1,6 +1,7 @@
 /** @jest-environment @happy-dom/jest-environment */
 import { stubGlobal } from './helpers/jestCompat'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { press } from './ui/press'
 import { mPerDeg, rectRing, type Pt } from '../src/geo'
 import { matchKeys, RESERVED } from '../src/editorKeys'
 
@@ -86,12 +87,12 @@ describe('F03 ubah massal perangkat', () => {
     expect(['d1', 'd2', 'd3'].map((id) => props(id).model)).toEqual(['U6', 'cAP', undefined])
   })
 
-  it('jenis lewat Selector dan status lewat segmen: masing-masing satu undo', () => {
+  it('jenis lewat Selector dan status lewat segmen: masing-masing satu undo', async () => {
     show(['d1', 'd2', 'd3'])
     openBulk()
     const before = undos()
-    fireEvent.click(jenis())
-    fireEvent.click(screen.getByRole('option', { name: 'Server' }))
+    press(jenis())
+    press(await screen.findByRole('option', { name: 'Server' }))
     expect(['d1', 'd2', 'd3'].every((id) => props(id).type === 'server')).toBe(true)
     expect(undos()).toBe(before + 1)
     undoManager.stopCapturing() // dua klik nyata berjarak > captureTimeout

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { useEffect, useRef, useState } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { press } from './ui/press'
 import {
   Button, Card, CommandPalette, DropdownMenu, FilterChip, LayerProvider, Popover,
   SegmentedControl, SegmentedControlItem, Selector, Skeleton, Switch, Tab, TabList,
@@ -509,7 +510,7 @@ describe('Origin aware menu', () => {
 
     const menuTrigger = screen.getByRole('button', { name: 'Open Menu' })
     menuTrigger.focus()
-    fireEvent.keyDown(menuTrigger, { key: 'ArrowDown' })
+    press(menuTrigger)
     const menu = await screen.findByRole('menu')
     expect(menu.className).toContain('ui-origin-menu')
     expect(menu.className).toContain('ui-origin-motion')
@@ -518,10 +519,10 @@ describe('Origin aware menu', () => {
 
     const selTrigger = screen.getByRole('combobox', { name: 'Pilih' })
     selTrigger.focus()
-    fireEvent.keyDown(selTrigger, { key: 'Enter' })
+    press(selTrigger)
     const listbox = await screen.findByRole('listbox')
-    expect(listbox.className).toContain('ui-origin-select')
-    expect(listbox.className).toContain('ui-origin-motion')
+    const selPopup = listbox.closest('.ui-origin-select')! // Base UI: role listbox ada di List, kelas asal di Popup
+    expect(selPopup.className).toContain('ui-origin-motion')
     fireEvent.keyDown(listbox, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
 

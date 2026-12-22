@@ -16,7 +16,7 @@ describe('regresi a11y', () => {
         const { container } = render(<Sparkline values={values} label="tren" />)
         const img = container.querySelector('[role="img"]')
         expect(img).not.toBeNull()
-        // tabindex=-1 bawaan recharts tidak masuk urutan Tab; accessibilityLayer menambah tabindex=0
+        // tabindex=-1 tidak masuk urutan Tab
         const tabbable = [...img!.querySelectorAll('[tabindex]')].filter((e) => Number(e.getAttribute('tabindex')) >= 0)
         expect(tabbable).toHaveLength(0)
         cleanup()

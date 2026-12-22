@@ -6,6 +6,7 @@ import { Stateful } from './Stateful'
 import { useEffect, useState } from 'react'
 import { Plus, Search, Wifi, Server, Router, Building2, Trash } from '../../../src/icons'
 import {
+  Accordion, AccordionContent, AccordionItem, AccordionTrigger, Collapsible, CollapsibleContent, CollapsibleTrigger, ScrollArea, ScrollBar, Separator, Slider, Textarea,
   Avatar, Badge, BottomSheet, BreadcrumbItem, Breadcrumbs, Button, Card, CheckboxInput, CommandPalette, CommandPaletteFooter, CommandPaletteInput,
   DateTimeInput, Dialog, DropdownMenu, EmptyState, FilterChip, FormLayout, Heading, Icon, IconButton, Kbd, LayerProvider, List, ListItem, MetadataList, MetadataListItem,
   Notice, Popover, ProgressBar, RadioList, RadioListItem, SegmentedControl, SegmentedControlItem, Selector, Skeleton, StatusDot, StatusLabel, Switch, Tab, TabList,
@@ -411,6 +412,24 @@ export const REGISTRY: Entry[] = [
     covers: ['LayerProvider', 'useToast'],
     cells: [{ label: 'info dan galat', node: <LayerProvider><ToastButtons /></LayerProvider> }],
   },
+  {
+    name: 'Accordion',
+    covers: ['Accordion', 'AccordionItem', 'AccordionTrigger', 'AccordionContent'],
+    cells: [{ label: 'dua butir', node: <Accordion className="w-72"><AccordionItem value="a"><AccordionTrigger>Gedung A</AccordionTrigger><AccordionContent>3 lantai</AccordionContent></AccordionItem><AccordionItem value="b"><AccordionTrigger>Gedung B</AccordionTrigger><AccordionContent>5 lantai</AccordionContent></AccordionItem></Accordion> }],
+  },
+  {
+    name: 'Collapsible',
+    covers: ['Collapsible', 'CollapsibleTrigger', 'CollapsibleContent'],
+    cells: [{ label: 'dasar', node: <Collapsible><CollapsibleTrigger render={<Button size="sm" variant="secondary" label="Detail" />} /><CollapsibleContent><Text>Isi yang bisa dilipat</Text></CollapsibleContent></Collapsible> }],
+  },
+  {
+    name: 'ScrollArea',
+    covers: ['ScrollArea', 'ScrollBar'],
+    cells: [{ label: 'tinggi 96', node: <ScrollArea className="h-24 w-64"><div className="flex flex-col gap-2 p-2">{ITEMS.concat(ITEMS).map((it, i) => <Text key={i}>{it.label}</Text>)}</div></ScrollArea> }],
+  },
+  { name: 'Separator', covers: ['Separator'], cells: [{ label: 'horizontal', node: <div className="w-64"><Separator /></div> }, { label: 'vertikal', node: <div className="flex h-8"><Separator orientation="vertical" /></div> }] },
+  { name: 'Slider', covers: ['Slider'], cells: [{ label: 'satu pegangan', node: <div className="w-64"><Slider defaultValue={[40]} aria-label="Level" /></div> }, { label: 'rentang', node: <div className="w-64"><Slider defaultValue={[20, 70]} aria-label="Rentang" /></div> }] },
+  { name: 'Textarea', covers: ['Textarea'], cells: [{ label: 'dasar', node: <Textarea aria-label="Catatan" placeholder="Catatan" /> }, { label: 'nonaktif', node: <Textarea aria-label="Catatan" disabled /> }] },
   {
     name: 'Switch',
     covers: ['Switch'],

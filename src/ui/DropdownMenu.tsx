@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
-import * as DM from '@radix-ui/react-dropdown-menu'
+import { Menu as DM } from '@base-ui/react/menu'
 import { Check, ChevronDown } from '../icons'
 import { buttonClasses, type ButtonVariant, type ControlSize } from './control'
 import { cn } from './cn'
@@ -45,26 +45,27 @@ export interface DropdownMenuProps {
 export function DropdownMenu({ button, items, hasChevron, alignment = 'start', trigger, header, width }: DropdownMenuProps) {
   return (
     <DM.Root>
-      <DM.Trigger asChild>
-        {trigger ?? <button type="button" aria-label={button.label} className={buttonClasses({ size: button.size, variant: button.variant, className: 'group ui-trigger-open' })}>
+      <DM.Trigger render={
+        trigger ?? <button type="button" aria-label={button.label} className={buttonClasses({ size: button.size, variant: button.variant, className: 'group ui-trigger-open' })}>
           {button.icon}
           {typeof (button.children ?? button.label) === 'string'
             ? <span className="min-w-0 truncate py-1 text-left">{button.children ?? button.label}</span>
             : button.children}
           {hasChevron && <ChevronDown aria-hidden="true" size={ICON} className="shrink-0 text-fg-subtle transition-transform duration-base ease-out group-aria-expanded:rotate-180 motion-reduce:transition-none" />}
-        </button>}
-      </DM.Trigger>
+        </button>
+      } />
       <DM.Portal>
-        <DM.Content aria-label={button.label} align={alignment} sideOffset={OFFSET} collisionPadding={16} style={width === undefined ? undefined : { width }} className={cn('z-popover flex max-h-75 w-60 flex-col overflow-y-auto outline-none ui-origin-menu', PANEL, ORIGIN_MOTION)}>
+        <DM.Positioner align={alignment} sideOffset={OFFSET} collisionPadding={16} className="z-popover">
+        <DM.Popup aria-label={button.label} style={width === undefined ? undefined : { width }} className={cn('flex max-h-75 w-60 flex-col overflow-y-auto outline-none ui-origin-menu', PANEL, ORIGIN_MOTION)}>
           {header !== undefined && <><div className="px-3 pt-2 pb-2">{header}</div><DM.Separator className={MENU_SEPARATOR} /></>}
           {items.map((it, i) => {
             if (it.type === 'divider') return <DM.Separator key={`d${i}`} className={MENU_SEPARATOR} />
-            if (it.type === 'label') return <DM.Label key={`l${i}`} className={MENU_CAPTION}>{it.label}</DM.Label>
+            if (it.type === 'label') return <DM.Group key={`l${i}`}><DM.GroupLabel className={MENU_CAPTION}>{it.label}</DM.GroupLabel></DM.Group>
             return (
               <DM.Item
                 key={it.id}
                 disabled={it.isDisabled}
-                onSelect={() => it.onClick?.()}
+                onClick={() => it.onClick?.()}
                 className={cn(MENU_ROW, it.isSelected && 'font-emphasis', it.isDanger && 'text-status-danger')}
               >
                 {it.icon && <span aria-hidden="true" className={cn('flex size-4 shrink-0 items-center justify-center', it.isDanger ? 'text-status-danger' : 'text-fg-subtle')}>{it.icon}</span>}
@@ -74,7 +75,8 @@ export function DropdownMenu({ button, items, hasChevron, alignment = 'start', t
               </DM.Item>
             )
           })}
-        </DM.Content>
+        </DM.Popup>
+        </DM.Positioner>
       </DM.Portal>
     </DM.Root>
   )

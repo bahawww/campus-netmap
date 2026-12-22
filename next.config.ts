@@ -17,5 +17,10 @@ const config: NextConfig = {
   async redirects() {
     return [...LEGACY_REDIRECTS]
   },
+  // Tile peta dasar: path memuat versi data, jadi boleh disimpan browser selamanya. private: hanya untuk pengguna yang login.
+  // Berkas di disk sudah ter-gzip (scripts/fetch-basemap.mjs), karena Next tidak mengompresi .pbf
+  async headers() {
+    return [{ source: '/basemap/:path*', headers: [{ key: 'Cache-Control', value: 'private, max-age=31536000, immutable' }, { key: 'Content-Encoding', value: 'gzip' }] }]
+  },
 }
 export default config
