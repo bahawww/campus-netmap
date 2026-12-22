@@ -499,10 +499,11 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
   }, [scrollKey])
   useLayoutEffect(() => { detailRef.current?.scrollTo?.(0, 0) }, [shownId])
   useDetailFade(detailRef, shownId)
+  useDetailFade(scrollRef, listState ? null : 'daftar') // ganti tab dengan alarm terpilih memasang ulang daftar tanpa transisi tab
 
   const list = listState ?? (groups.length === 0 ? <div className="fade-in px-5 py-6 max-lg:px-0">{empty}</div> : (
-    // fade-in: daftar memudar masuk saat menggantikan kerangka; filter dan data live hanya menukar baris (tanpa pasang ulang)
-    <div ref={listRef} role="listbox" aria-label="Daftar alarm" onKeyDown={nav.onKeyDown} className="fade-in">
+    // Filter dan data live hanya menukar baris (tanpa pasang ulang); kerangka ke daftar dianimasikan SkeletonHandoff
+    <div ref={listRef} role="listbox" aria-label="Daftar alarm" onKeyDown={nav.onKeyDown}>
       {groups.map(({ alarm: a, kids }, i) => (
         <AlarmRow
           key={a.id}

@@ -8,7 +8,7 @@ import { FilterChip } from '../ui'
 import { LEVEL_LABEL, type AlarmLevel } from './alarmFormat'
 
 /**
- * Isi detail memudar masuk saat item terpilih berganti. Mulai dari sebagian (bukan 0) supaya panel tidak pernah kosong.
+ * Isi detail memudar masuk saat item terpilih berganti atau panelnya dipasang ulang (id null = belum ada isi). Mulai dari sebagian (bukan 0) supaya panel tidak pernah kosong.
  * Pergantian yang menyusul sebelum satu durasi lewat (J/K cepat atau ditahan) tidak memudar lagi: tanpa tumpukan, tanpa denyut.
  * ref = pembungkus yang tetap terpasang antar item, tanpa latar kartu. Transisi halaman/tab sudah memudarkan isinya sendiri.
  */
