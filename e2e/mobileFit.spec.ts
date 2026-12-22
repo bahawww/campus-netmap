@@ -12,7 +12,7 @@ const clipped = (s: string) => [...document.querySelectorAll(s)].flatMap((root) 
     return el.scrollWidth > el.clientWidth + 1 || r.right > innerWidth + 0.5 || r.left < -0.5
   }).map((el) => (el as HTMLElement).innerText.trim()))
 
-// Akses: tablist. Alarm (redesign): SegmentedControl = Radix ToggleGroup tipe single, dirender role=radiogroup + filter chip role=group
+// Akses: tablist. Alarm (redesign): SegmentedControl = Base UI ToggleGroup, dirender role=radiogroup + filter chip role=group
 for (const [path, sel] of [['/akses', '[role=tablist]'], ['/alarm', '[role=radiogroup][aria-label="Tampilan alarm"], [role=group][aria-label="Filter alarm"]']] as const) {
   test(`ponsel: tab/filter ${path} tidak terpotong`, async ({ page }) => {
     test.skip(test.info().project.name !== 'mobile', 'khusus ponsel')

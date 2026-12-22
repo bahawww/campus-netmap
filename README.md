@@ -6,7 +6,7 @@ Pendekatannya meniru peta indoor Changi Airport (lihat [docs/ANALISIS-CHANGI.md]
 ## Stack
 
 - React 19 + TypeScript, dibangun dan disajikan oleh Next.js 16 (App Router, Turbopack) di belakang server Node sendiri (`server/index.ts`)
-- Gaya: Tailwind CSS v4 saja. Token di `app/globals.css`, primitif UI sendiri di `src/ui/` (perilaku aksesibel dari Radix). Aturan: [docs/design-rules.md](docs/design-rules.md), token: [docs/design-tokens.md](docs/design-tokens.md)
+- Gaya: Tailwind CSS v4 saja. Token di `app/globals.css`, primitif UI sendiri di `src/ui/` (perilaku aksesibel dari Base UI). Aturan: [docs/design-rules.md](docs/design-rules.md), token: [docs/design-tokens.md](docs/design-tokens.md)
 - MapLibre GL JS lewat `react-map-gl/maplibre` (render peta WebGL)
 - Zustand (state: lantai aktif, perangkat terpilih, filter)
 - Yjs (kolaborasi realtime), server Node mandiri dengan SQLite (`node:sqlite`)

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import * as RS from '@radix-ui/react-select'
+import { Select as RS } from '@base-ui/react/select'
 import { cn } from './cn'
 import { type ControlSize } from './control'
 import { CLEAR_BTN, FIELD_INPUT, FIELD_SKIN, Field, SEARCH_STATE, fieldSize, fieldState, type FieldStatus } from './formField'
@@ -15,7 +15,7 @@ export type SelectorItem = SelectorOption | SelectorSection
 const isSection = (x: SelectorItem): x is SelectorSection => 'type' in x && x.type === 'section'
 const flatten = (items: SelectorItem[]) => items.flatMap((x) => (isSection(x) ? x.options : [x]))
 
-// Radix menolak Item value="" (itu "kosongkan pilihan"), sedangkan app memakai '' sebagai opsi sah ("Bawaan").
+// Base UI memakai value null/'' sebagai "kosong", sedangkan app memakai '' sebagai opsi sah ("Bawaan"): disandikan.
 const EMPTY = '\u0000empty'
 const enc = (v: string) => (v === '' ? EMPTY : v)
 const dec = (v: string) => (v === EMPTY ? '' : v)
@@ -71,7 +71,7 @@ export function Selector(p: SelectorProps) {
   // Nilai yang tidak ada di opsi (mis. value="" sebagai "belum memilih") = tanpa pilihan, supaya placeholder tampil
   const known = value !== undefined && flat.some((o) => o.value === value)
   const item = (o: SelectorOption) => (
-    <RS.Item key={o.value} value={enc(o.value)} disabled={o.isDisabled} className={cn(OPTION, known && o.value === value && 'font-emphasis')}>
+    <RS.Item key={o.value} value={enc(o.value)} label={o.label} disabled={o.isDisabled} className={cn(OPTION, known && o.value === value && 'font-emphasis')}>
       <span className="min-w-0 flex-1 truncate py-1"><RS.ItemText>{o.label}</RS.ItemText></span>
       <RS.ItemIndicator><Check aria-hidden="true" className="size-4 shrink-0 text-fg" /></RS.ItemIndicator>
     </RS.Item>
@@ -81,7 +81,7 @@ export function Selector(p: SelectorProps) {
       {hasSearch
         ? <SearchSelect {...p} id={id} errId={errId} />
         : (
-          <RS.Root value={known ? enc(value) : ''} onValueChange={(v) => onChange(dec(v))} required={isRequired} disabled={isDisabled}>
+          <RS.Root items={flat.map((o) => ({ value: enc(o.value), label: o.label }))} value={known ? enc(value) : null} onValueChange={(v) => { if (v !== null) onChange(dec(v as string)) }} required={isRequired} disabled={isDisabled}>
             <RS.Trigger id={`${id}-trigger`} aria-labelledby={`${id}-label`} aria-invalid={status ? true : undefined} aria-describedby={status ? errId : undefined} className={triggerClasses(size, variant, !!status, isDisabled)}>
               {renderValue
                 ? <span className="flex min-w-0 flex-1 items-center text-left"><RS.Value placeholder={placeholder ?? 'Pilih…'}>{renderValue()}</RS.Value></span>
@@ -89,13 +89,15 @@ export function Selector(p: SelectorProps) {
               <RS.Icon><ChevronDown aria-hidden="true" className={cn(CHEVRON, 'group-aria-expanded:rotate-180')} /></RS.Icon>
             </RS.Trigger>
             <RS.Portal>
-              <RS.Content position="popper" align="start" sideOffset={OFFSET} collisionPadding={8} className={cn('z-popover max-h-72 min-w-60 overflow-hidden ui-origin-select ui-w-select-trigger', PANEL, ORIGIN_MOTION)}>
-                <RS.Viewport>
+              <RS.Positioner alignItemWithTrigger={false} align="start" sideOffset={OFFSET} collisionPadding={8} className="z-popover">
+              <RS.Popup className={cn('max-h-72 min-w-60 overflow-y-auto outline-none ui-origin-select ui-w-select-trigger', PANEL, ORIGIN_MOTION)}>
+                <RS.List>
                   {options.map((x, gi) => (isSection(x)
-                    ? <RS.Group key={`${gi}:${x.title}`}>{gi > 0 && <RS.Separator className={MENU_SEPARATOR} />}<RS.Label className={MENU_CAPTION}>{x.title}</RS.Label>{x.options.map(item)}</RS.Group>
+                    ? <RS.Group key={`${gi}:${x.title}`}>{gi > 0 && <RS.Separator className={MENU_SEPARATOR} />}<RS.GroupLabel className={MENU_CAPTION}>{x.title}</RS.GroupLabel>{x.options.map(item)}</RS.Group>
                     : item(x)))}
-                </RS.Viewport>
-              </RS.Content>
+                </RS.List>
+              </RS.Popup>
+              </RS.Positioner>
             </RS.Portal>
           </RS.Root>
         )}

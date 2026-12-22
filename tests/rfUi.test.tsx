@@ -1,13 +1,14 @@
 /** @jest-environment @happy-dom/jest-environment */
 import { stubGlobal } from './helpers/jestCompat'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { press } from './ui/press'
 stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
 const { useDataStore } = require('../src/dataStore')
 const { DeviceInspector } = require('../src/components/inspectors')
 afterEach(cleanup)
 
 describe('UI RF di inspektur perangkat', () => {
-  it('DeviceInspector untuk AP menampilkan pilihan pita frekuensi & kanal dan memanggil updateDevice', () => {
+  it('DeviceInspector untuk AP menampilkan pilihan pita frekuensi & kanal dan memanggil updateDevice', async () => {
     const dev = {
       type: 'Feature' as const,
       geometry: { type: 'Point' as const, coordinates: [110.43, -7.05] },
@@ -28,8 +29,8 @@ describe('UI RF di inspektur perangkat', () => {
     render(<DeviceInspector dev={dev} />)
     const chanInput = screen.getByLabelText('Kanal') as HTMLInputElement
 
-    fireEvent.click(screen.getByRole('combobox', { name: 'Pita frekuensi' }))
-    fireEvent.click(screen.getByRole('option', { name: '5 GHz' }))
+    press(screen.getByRole('combobox', { name: 'Pita frekuensi' }))
+    press(await screen.findByRole('option', { name: '5 GHz' }))
     fireEvent.change(chanInput, { target: { value: '36' } })
 
     expect(updateSpy).toHaveBeenCalledWith('ap-test', { band: '5' })

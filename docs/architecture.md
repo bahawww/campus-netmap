@@ -45,7 +45,7 @@ flowchart LR
 | Lapisan | Pilihan |
 |---|---|
 | UI | React 19, TypeScript, Next.js 16 (App Router, Turbopack). Halaman dirender di klien (shell `next/dynamic` dengan `ssr: false`) |
-| Gaya | Tailwind CSS v4 saja. Token di satu blok `@theme static` di `app/globals.css`, `@utility` di berkas yang sama. Primitif sendiri di `src/ui/` (perilaku aksesibel dari Radix). Aturan: [design-rules.md](design-rules.md) |
+| Gaya | Tailwind CSS v4 saja. Token di satu blok `@theme static` di `app/globals.css`, `@utility` di berkas yang sama. Primitif sendiri di `src/ui/` (perilaku aksesibel dari Base UI). Aturan: [design-rules.md](design-rules.md) |
 | Peta | MapLibre GL JS via `react-map-gl/maplibre`, basemap vektor OpenFreeMap |
 | State UI | Zustand |
 | Kolaborasi | Yjs (CRDT) + `y-websocket` (util server dipasang di `server/collab.ts`) |

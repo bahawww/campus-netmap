@@ -1,5 +1,5 @@
 /** @jest-environment @happy-dom/jest-environment */
-// Regresi: saat muat awal belum ada alarm kritis, CriticalAlarm dulu memindah fokus ke lonceng. Radix Tooltip terbuka
+// Regresi: saat muat awal belum ada alarm kritis, CriticalAlarm dulu memindah fokus ke lonceng. Base UI Tooltip terbuka
 // pada fokus, jadi tooltip "Notifikasi" menutupi judul halaman di setiap muat (desktop dan ponsel). Fokus hanya boleh
 // pindah ke lonceng setelah alarm kritis terakhir selesai (transisi ada → tidak ada).
 import { act, cleanup, render } from '@testing-library/react'

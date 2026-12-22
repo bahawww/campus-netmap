@@ -15,13 +15,13 @@ export const meta = (n: Notif) => [n.where, n.affected ? affectedText(n.affected
 export const affectedText = (k: number) => `${k} perangkat ikut terputus`
 
 // ---- Fokus lonceng tanpa tooltip ----
-// Radix Tooltip terbuka pada setiap fokus. Fokus terprogram (kembali dari halaman notifikasi ponsel, toast kritis selesai)
+// Base UI Tooltip terbuka pada setiap fokus. Fokus terprogram (kembali dari halaman notifikasi ponsel, toast kritis selesai)
 // dan fokus sisa klik (popover menutup lalu mengembalikan fokus) tidak boleh membuka tooltip "Notifikasi" di atas isi
 // halaman: tooltip hanya untuk fokus papan ketik (:focus-visible) dan hover.
 let quiet = false
 const focusVisible = (el: Element) => { try { return el.matches(':focus-visible') } catch { return true } }
-/** onFocus tombol lonceng: menahan tooltip (preventDefault dibaca composeEventHandlers Radix) bila fokus bukan dari papan ketik. */
-export const bellFocus = (e: FocusEvent<HTMLElement>) => { if (quiet || !focusVisible(e.currentTarget)) e.preventDefault() }
+/** onFocus tombol lonceng: menahan tooltip (preventBaseUIHandler dibaca mergeProps Base UI) bila fokus bukan dari papan ketik. */
+export const bellFocus = (e: FocusEvent<HTMLElement>) => { if (quiet || !focusVisible(e.currentTarget)) { e.preventDefault(); (e as unknown as { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.() } }
 /** Pindahkan fokus ke lonceng tanpa membuka tooltipnya. */
 export function focusBell() {
   const b = document.querySelector<HTMLElement>('[data-bell] button')
