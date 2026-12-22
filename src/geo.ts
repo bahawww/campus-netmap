@@ -397,6 +397,22 @@ export function ringNearRingM(inner: readonly Pt[], outer: readonly Pt[], tolM =
   return false
 }
 
+// Buang duri: dua sisi yang bolak-balik hampir berimpit (celah < tolM), sisa clip yang melewati sudut `outer` sehingga tidak ikut diperluas.
+function dropSpikesM(ring: Pt[], tolM: number): Pt[] {
+  let r = ring
+  for (let i = 0; i < r.length && r.length > 3;) {
+    const n = r.length, a = r[(i + n - 1) % n], p = r[i]
+    const blunt = n > 4 && Math.hypot(r[(i + 1) % n][0] - p[0], r[(i + 1) % n][1] - p[1]) < tolM // ujung duri tumpul = dua simpul
+    const q = blunt ? r[(i + 1) % n] : p, b = r[(i + (blunt ? 2 : 1)) % n]
+    const ux = a[0] - p[0], uy = a[1] - p[1], vx = b[0] - q[0], vy = b[1] - q[1], lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy)
+    if (Math.min(lu, lv) > tolM && (ux * vx + uy * vy) / (lu * lv) > 0.98 && Math.min(segDistM(a, q, b), segDistM(b, a, p)) < tolM) {
+      r = r.filter((x) => x !== p && x !== q)
+      i = 0
+    } else i++
+  }
+  return r
+}
+
 /** Potong poligon `outer` dengan daftar `clips` (meter relatif `outer[0]`). `snapOutM` memperluas sisi clip yang menyentuh batas luar. */
 export function subtractPolys(outer: readonly Pt[], clips: readonly Pt[][], snapOutM = 0.15): { outer: Pt[]; holes: Pt[][] }[] {
   if (outer.length < 3) return []
@@ -502,7 +518,11 @@ export function subtractPolys(outer: readonly Pt[], clips: readonly Pt[][], snap
       const a = r[(i + r.length - 1) % r.length], b = r[(i + 1) % r.length]
       return Math.abs((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0])) > 1e-5
     })
-    if (simp.length >= 3 && Math.abs(signedAreaM(simp)) > 0.01) loops.push(simp)
+    if (simp.length < 3) continue
+    const area = signedAreaM(simp)
+    if (area < 0) { if (area < -0.01) loops.push(simp); continue }
+    const slab = dropSpikesM(simp, snapOutM), perim = slab.reduce((t, p, i) => t + Math.hypot(p[0] - slab[(i + 1) % slab.length][0], p[1] - slab[(i + 1) % slab.length][1]), 0)
+    if (signedAreaM(slab) > Math.max(0.01, (snapOutM * perim) / 2)) loops.push(slab) // potongan yang seluruhnya lebih tipis dari snapOutM bukan pelat
   }
 
   const outers = loops.filter((l) => signedAreaM(l) > 0).map((outer) => ({ outer, holes: [] as Pt[][], area: signedAreaM(outer) }))
