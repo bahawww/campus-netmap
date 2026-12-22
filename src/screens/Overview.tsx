@@ -11,7 +11,7 @@ import { retryData, useDataStore } from '../dataStore'
 import { floorName } from '../dataUtil'
 import { enterDelay } from '../formwork/styles'
 import { CAMPUS } from '../labels'
-import { authed, nms as fetchNms, useLive, useLiveDevices, type Nms } from '../live'
+import { authed, useLive, useLiveDevices, type Nms } from '../live'
 import { useMetrics } from '../metrics/client'
 import type { Attention, Level } from '../overview'
 import { useOverview } from '../overviewHooks'
@@ -21,7 +21,8 @@ import { num, pct, time, unit, NONE } from '../format'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { onLinkClick } from '../router'
 import type { DeviceProps } from '../types'
-import { DashCard, KpiTiles, MAP_H, type Kpi } from './dashUi'
+import { CardListSkeleton } from '../components/Skeletons'
+import { DashCard, KpiTiles, MAP_H, MAP_SUB, lastNms, loadNms, type Kpi } from './dashUi'
 import { ago, nounOf } from './attentionUtil'
 import { cn } from '../ui/cn'
 import { Badge, Button, EmptyState, Skeleton, StatusDot } from '../ui'
@@ -31,12 +32,14 @@ const MapPanel = lazy(() => import('./MapPanel'))
 // Dari lg: peta fleksibel + kartu kanan selebar 400 (mockup 1440: 704 + 16 + 400); keduanya setinggi baris
 const MAP_COL = 'lg:min-w-0 lg:flex-1'
 function MapPanelFallback() {
+  const chips = useOverview()?.buildings.filter((b) => b.state !== 'empty').length
   return (
-    <DashCard title="Peta kampus" flat className={MAP_COL} bodyClassName="gap-4 px-6 pb-6 max-sm:px-0 max-sm:pb-0">
-      <div role="status" aria-label="Memuat peta kampus" className={MAP_H}>
-        <Skeleton width="100%" height="100%" radius={3} />
+    <DashCard title="Peta kampus" subtitle={MAP_SUB} flat className={MAP_COL} bodyClassName="gap-4 px-6 pb-6 max-sm:px-0 max-sm:pb-0">
+      {/* Kotak kosong seperti peta yang belum digambar (bukan skeleton): chunk peta tiba tanpa kedip, dan morf dari twin punya tujuan */}
+      <div role="status" aria-label="Memuat peta kampus" className={cn('rounded-panel bg-map-ground', MAP_H)} data-vt-map>
         <span className="sr-only">Memuat peta kampus…</span>
       </div>
+      <CardListSkeleton count={chips} />
     </DashCard>
   )
 }
@@ -60,11 +63,11 @@ const joinNames = (names: readonly string[]) =>
 // Disegarkan tiap menit selagi tab terlihat.
 let slaTarget: number | null = null
 function useTelemetry() {
-  const [stats, setStats] = useState<Nms | null>(null)
+  const [stats, setStats] = useState<Nms | null>(lastNms)
   const [target, setTarget] = useState<number | null>(slaTarget)
   useEffect(() => {
     let live = true
-    const load = () => fetchNms().then((s) => { if (live) setStats(s) }, () => {})
+    const load = () => loadNms().then((s) => { if (live) setStats(s) }, () => {})
     void load()
     if (slaTarget === null) {
       void fetch('/api/sla?days=7&by=building')
@@ -270,7 +273,7 @@ export function AttentionPanel({ className }: { className?: string }) {
           <EmptyState icon={<EmptyFigure name="Hub" label="Hub: semua perangkat normal" />} isCompact title="Semua perangkat normal" description="Tidak ada perangkat mati, beranomali, atau berlatensi di atas target." />
         </div>
       ) : (
-        <div className="fade-in flex flex-col">
+        <div className="flex flex-col">
           <ul id="perlu-perhatian-list" aria-label="Perlu perhatian" className="flex flex-col">
             {shown.map((a, i) => {
               const affected = impactById.get(a.id) ?? []

@@ -1,8 +1,9 @@
 // Primitif dasbor (Ringkasan, Pemantauan, Laporan, Detail perangkat): pita KPI bergaris rambut, kartu dasbor berkepala/berkaki,
 // dan daftar berkelompok (baris inset, garis rambut yang mulai setelah lead, chevron).
 // Token B: halaman putih/hitam, satu warna garis, tanpa bayangan diam; radius kartu 16, ubin 12, baris 8.
-import { useId, type MouseEvent, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { CheckCircle2, ChevronRight } from '../icons'
+import { nms as fetchNms, type Nms } from '../live'
 import { onLinkClick } from '../router'
 import { cn } from '../ui/cn'
 import { Ticker } from '../components/Row'
@@ -14,6 +15,38 @@ export const DASH_CARD = 'rounded-card shadow-none'
 export const DASH_TILE = 'rounded-panel'
 // Tinggi kotak peta Ringkasan: ponsel 192, tablet 288, desktop 352 (mockup); di sini agar kerangka Overview tidak mengimpor maplibre
 export const MAP_H = 'h-48 sm:h-72 lg:h-88'
+export const MAP_SUB = <span className="max-sm:hidden">Warna gedung mengikuti perangkat terburuk di dalamnya.</span>
+
+// Telemetri 24 jam terakhir selama sesi, dipakai bersama Ringkasan dan Pemantauan: kunjungan ulang langsung berisi, lalu disegarkan
+let nmsSeen: Nms | null = null
+export const lastNms = () => nmsSeen
+export const loadNms = () => fetchNms().then((s) => (nmsSeen = s))
+
+/** false sampai gerak halaman yang memasang komponen ini selesai: peta WebGL dan grafik dipasang sesudahnya, di tempat yang sudah dipesan.
+ * Tanpa gerak (muat pertama, Back, reduced motion) langsung true sebelum layar digambar.
+ * morphToo = false: pada morf ke/dari Digital twin tidak menunggu, supaya peta twin mengecil menjadi peta, bukan kotak kosong. */
+export function useSettled(morphToo = true) {
+  const [ready, setReady] = useState(false)
+  useLayoutEffect(() => {
+    let live = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const go = () => { if (live) setReady(true) }
+    const doc = document as { activeViewTransition?: { finished: Promise<void>; types?: ReadonlySet<string> } | null }
+    const vt = doc.activeViewTransition
+    if (vt && !morphToo && vt.types?.has('morph')) go()
+    else if (vt) vt.finished.then(go, go)
+    // Browser dengan View Transitions tapi tanpa activeViewTransition: durasi gerak halaman + jeda
+    else if ('startViewTransition' in document && !('activeViewTransition' in document)) timer = setTimeout(go, 350)
+    else go()
+    return () => { live = false; clearTimeout(timer) }
+  }, [morphToo])
+  return ready
+}
+
+// Tempat grafik (formwork/AreaChart) yang belum dipasang: tinggi plot + legenda 16 + celah 4, sama dengan grafiknya
+export function ChartSlot({ ready, height, fill, children }: { ready: boolean; height: number; fill?: boolean; children: ReactNode }) {
+  return ready ? <div className={cn('fade-in flex flex-col', fill && 'grow')}>{children}</div> : <div className={cn(fill && 'grow')} style={{ minHeight: height + 20 }} />
+}
 
 export type Tone = 'down' | 'warn' | 'up' | 'neutral'
 const DOT: Record<Tone, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', neutral: 'neutral' }
