@@ -4,7 +4,7 @@
 // (?lihat=halaman atau tab Konsol) mengganti tabel. Ponsel (< lg): daftar dua baris; detail jadi halaman sendiri.
 // Saringan (status, jenis termasuk Server, gedung, port, pencarian), urutan, halaman, dan form (?form=baru|ubah)
 // tersinkron ke URL. Status live dari useDataStore + useLiveDevices, metrik dari /api/metrics, garis latensi dari /api/nms.
-import { Suspense, ViewTransition, lazy, useEffect, useMemo, useRef, useState, type AnchorHTMLAttributes, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { Suspense, ViewTransition, useEffect, useLayoutEffect, useMemo, useRef, useState, type AnchorHTMLAttributes, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Download, MapPin, Plus, Search, SlidersHorizontal, Upload, X } from '../icons'
 import { useAlarms } from '../alarms'
 import { Notice } from '../components/Notice'
@@ -12,7 +12,6 @@ import { Button, CheckboxInput, DropdownMenu, EmptyState, IconButton, Popover, T
 import { DeviceStatus } from '../components/DeviceStatus'
 import { PageHeader } from '../components/PageHeader'
 import { ListSkeleton } from '../components/SplitPane'
-import { PanelSkeleton } from '../components/Skeletons'
 import { DataState } from '../components/DataState'
 import { FacetList, type FacetOption } from '../components/FacetList'
 import { usePhone } from '../shell/phone'
@@ -39,9 +38,11 @@ import {
 import { ActionMenu, StatusGlyph, StatusWord, TypeTile } from './deviceGlyphs'
 import { DeviceForm } from './DeviceForm'
 import { CsvImportDialog } from '../components/CsvImportDialog'
+import { page } from '../routes/screens'
+import { DetailSkeleton, afterMotion, prefetchDetail, useShownId } from './deviceDetailData'
 
-// Detail membawa peta (maplibre): dimuat saat perangkat pertama dipilih, bukan bersama daftar
-const DeviceDetailPane = lazy(() => import('./DeviceDetail'))
+// Detail membawa peta (maplibre): diunduh saat senggang setelah daftar tampil, jadi panel pertama tidak menunggu chunk
+const DeviceDetailPane = page(() => import('./DeviceDetail'))
 
 // Tautan untuk Button: tetap navigasi SPA, tanpa muat ulang halaman
 const SpaLink = (props: AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} onClick={(e) => onLinkClick(e)} />
@@ -82,6 +83,8 @@ const LAT_TEXT: Partial<Record<DeviceRow['tone'], string>> = { down: 'text-statu
 // Panel detail meluncur dari tepi kanan sementara tabel bersilang-pudar ke lebar barunya (gerak hanya di compositor)
 const LIST_MOTION = { 'detail-open': 'vt-fade', 'detail-close': 'vt-fade', default: 'none' }
 const PANEL_ENTER = { 'detail-open': 'vt-panel', default: 'none' }
+// Pindah perangkat: isi baru memudar masuk di atas isi lama (DeviceDetail.css)
+const PANEL_UPDATE = { 'detail-swap': 'vt-fade', default: 'none' }
 const PANEL_EXIT = { 'detail-close': 'vt-panel', default: 'none' }
 
 function downloadCsv(text: string) {
@@ -239,6 +242,34 @@ export default function Devices({ id }: { id?: string }) {
   const hrefOf = (rid: string) => `${devicePath(rid)}${keep(search)}`
   const closeDetail = () => navigate(`/perangkat${keep(search)}`)
   const detailRef = useRef<HTMLElement | null>(null)
+
+  // Halaman perangkat lebar (desktop): dari "Buka halaman perangkat" (?lihat=halaman) atau tab Konsol, yang butuh lebar
+  // penuh untuk terminal + panel Diagnosis cepat (di panel 400 kartu kedua terjepit satu kata per baris)
+  const wide = !phone && !!id && (view === 'halaman' || tabParam === 'konsol')
+  const layout = phone ? 'phone' : wide ? 'page' : 'panel'
+  // Panel menampilkan `shown`; selama berbeda dari id di URL isinya inert, jadi aksinya tidak bisa mengenai perangkat lain
+  const shown = useShownId(id, layout)
+  const isHeld = shown !== id
+  useLayoutEffect(() => {
+    if (isHeld && detailRef.current?.contains(document.activeElement)) detailRef.current.focus({ preventScroll: true })
+  }, [isHeld])
+  // Perangkat lain mulai dari atas (wadah gulirnya bertahan antar perangkat)
+  useLayoutEffect(() => {
+    if (shown) for (let el: HTMLElement | null = detailRef.current; el; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0
+  }, [shown])
+
+  // Chunk detail diunduh saat senggang; data perangkat diminta begitu barisnya ditekan atau disorot sejenak
+  useEffect(() => afterMotion(() => { DeviceDetailPane.preload().catch(() => undefined) }), [])
+  const warm = useRef<{ id: string; stop: () => void } | null>(null)
+  const coolDown = () => { warm.current?.stop(); warm.current = null }
+  const warmUp = (e: PointerEvent<HTMLElement>, delay: number) => {
+    const rid = (e.target as Element).closest<HTMLElement>('[data-id]')?.dataset.id
+    if (delay && rid === warm.current?.id) return
+    coolDown()
+    if (rid) warm.current = { id: rid, stop: prefetchDetail(rid, delay) }
+  }
+  useEffect(() => () => warm.current?.stop(), [])
+
   const listRef = useRef<HTMLDivElement>(null)
   const nav = useSplitNav({
     ids: pageRows.map((d) => d.id),
@@ -635,7 +666,17 @@ export default function Devices({ id }: { id?: string }) {
       actions={<Button size="md" variant="secondary" label="Reset filter" onClick={resetFilters} />}
     />,
   ) : (
-    <div ref={listRef} role="listbox" aria-label="Daftar perangkat" onKeyDown={nav.onKeyDown} className="fade-in">
+    <div
+      ref={listRef}
+      role="listbox"
+      aria-label="Daftar perangkat"
+      className="fade-in"
+      onKeyDown={nav.onKeyDown}
+      onPointerDown={(e) => warmUp(e, 0)}
+      onPointerOver={(e) => { if (e.pointerType === 'mouse') warmUp(e, 80) }}
+      onPointerLeave={(e) => { if (e.pointerType === 'mouse') coolDown() }} // sentuh: leave tiba sebelum click
+      onPointerCancel={coolDown}
+    >
       {pg.sections.map((s) => (
         <div key={s.key} role="group" aria-label={`${s.label}, ${s.total}`}>
           <div aria-hidden="true" className={cn('flex min-w-0 items-center text-caption font-emphasis text-fg-muted', phone ? 'pt-4 pb-1' : 'h-8 bg-surface-subtle ps-6 pe-4 rule-b')}>
@@ -710,23 +751,25 @@ export default function Devices({ id }: { id?: string }) {
     />
   )
 
-  // Halaman perangkat lebar (desktop): dari "Buka halaman perangkat" (?lihat=halaman) atau tab Konsol, yang butuh lebar
-  // penuh untuk terminal + panel Diagnosis cepat (di panel 400 kartu kedua terjepit satu kata per baris)
-  const wide = !phone && !!id && (view === 'halaman' || tabParam === 'konsol')
-  const detailHref = id ? hrefOf(id) : '/perangkat'
-  const detail = id && (
-    <Suspense fallback={<PanelSkeleton label="Memuat detail perangkat" />}>
-      <DeviceDetailPane
-        key={id}
-        id={id}
-        row={all.find((d) => d.id === id)}
-        onClose={wide ? () => navigate(detailHref) : closeDetail}
-        onEdit={editor ? () => setForm('ubah') : undefined}
-        // Konsol langsung ke tab Konsol (halaman lebar otomatis); selain itu halaman perangkat dengan tab pilihan
-        onPage={(t) => navigate(`${detailHref}${detailHref.includes('?') ? '&' : '?'}${t === 'konsol' ? 'tab=konsol' : `lihat=halaman${t ? `&tab=${t}` : ''}`}`)}
-        layout={phone ? 'phone' : wide ? 'page' : 'panel'}
-      />
-    </Suspense>
+  const detailHref = shown ? hrefOf(shown) : '/perangkat'
+  const shownRow = shown ? all.find((d) => d.id === shown) : undefined
+  const onDetailClose = wide ? () => navigate(detailHref, { transition: true }) : closeDetail
+  const detail = shown && (
+    <div className={cn(layout === 'panel' && 'flex w-full shrink-0 grow flex-col')} inert={isHeld} aria-busy={isHeld}>
+      <Suspense fallback={<DetailSkeleton layout={layout} row={shownRow} onClose={onDetailClose} />}>
+        <DeviceDetailPane
+          key={shown}
+          id={shown}
+          row={shownRow}
+          onClose={onDetailClose}
+          // Form memakai id di URL; menu ponsel hidup di header (portal), di luar jangkauan inert
+          onEdit={editor ? () => { if (!isHeld) setForm('ubah') } : undefined}
+          // Konsol langsung ke tab Konsol (halaman lebar otomatis); selain itu halaman perangkat dengan tab pilihan
+          onPage={(t) => navigate(`${detailHref}${detailHref.includes('?') ? '&' : '?'}${t === 'konsol' ? 'tab=konsol' : `lihat=halaman${t ? `&tab=${t}` : ''}`}`, { transition: true })}
+          layout={layout}
+        />
+      </Suspense>
+    </div>
   )
 
   const listView = (
@@ -766,7 +809,7 @@ export default function Devices({ id }: { id?: string }) {
             <div className="min-h-0 min-w-0 flex-1 nm-toast-pad overflow-y-auto overscroll-contain bg-canvas">{listView}</div>
           </ViewTransition>
           {id && (
-            <ViewTransition name="detail-panel" default="none" enter={PANEL_ENTER} exit={PANEL_EXIT}>
+            <ViewTransition name="detail-panel" default="none" enter={PANEL_ENTER} exit={PANEL_EXIT} update={PANEL_UPDATE}>
             <aside ref={detailRef} tabIndex={-1} aria-label="Detail perangkat" className="flex min-h-0 w-100 shrink-0 flex-col nm-toast-pad overflow-y-auto overscroll-contain bg-surface outline-none rule-l">
               {detail}
             </aside>

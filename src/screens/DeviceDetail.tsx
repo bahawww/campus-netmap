@@ -5,7 +5,7 @@
 // - phone: halaman sendiri dengan tombol kembali, Buka alarm + Lihat di twin, segmen Ringkasan / Port / Konsol.
 // Lokasi di digital twin dipratinjau tanpa membocorkan seleksi global ke /digital-twin.
 import { DataState } from '../components/DataState'
-import { Fragment, useCallback, useEffect, useState, type AnchorHTMLAttributes } from 'react'
+import { Fragment, useEffect, useRef, useState, type AnchorHTMLAttributes } from 'react'
 import { MapProvider } from 'react-map-gl/maplibre'
 import { ArrowRight, Check, Copy, ExternalLink, Info, MapPin, Pencil, SquareTerminal, X } from '../icons'
 import { alarmAction, isOpen, useAlarms } from '../alarms'
@@ -28,7 +28,7 @@ import { retryData, useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
 import { type Tone } from '../formwork/styles'
 import { Panel } from '../components/Panel'
-import { authed, fmtAgo, history, useLiveDevices, type HourStat } from '../live'
+import { authed, fmtAgo, useLiveDevices, type HourStat } from '../live'
 import { useMetrics } from '../metrics/client'
 import type { DeviceDetail as Detail, Health } from '../metrics/types'
 import { nearlyFull, portUsage } from '../ports'
@@ -43,6 +43,7 @@ import { cn } from '../ui/cn'
 import { Button, EmptyState, IconButton, MetadataList, MetadataListItem, ProgressBar, SegmentedControl, SegmentedControlItem, Skeleton, StatusDot, Tab, Table, TabList } from '../ui'
 import { median, reason, TYPE_LABEL, type DeviceRow, type RowTone } from './devicesModel'
 import { ActionMenu, StatusGlyph, TypeTile } from './deviceGlyphs'
+import { DetailSkeleton, DummyNotice, afterMotion, useDetail, type DetailLayout } from './deviceDetailData'
 import './DeviceDetail.css'
 
 // Tautan untuk Button: tetap navigasi SPA dengan transisi tampilan
@@ -87,8 +88,10 @@ function safeExternalUrl(template: string, vars: Record<string, string>): string
   return /^(?:https?:\/\/|ssh:\/\/)/i.test(filled) ? filled : null
 }
 
+// Diingat antar perangkat: tautan LibreNMS dan backup tidak menyusul belakangan tiap kali panel berganti
+let lastSite: SiteConfig | null = null
 function useSiteConfig(): SiteConfig | null {
-  const [site, setSite] = useState<SiteConfig | null>(null)
+  const [site, setSite] = useState(lastSite)
   useEffect(() => {
     let alive = true
     fetch('/api/site')
@@ -96,7 +99,7 @@ function useSiteConfig(): SiteConfig | null {
       .then(async (r) => {
         if (!alive || !r.ok) return
         const j = (await r.json()) as SiteConfig
-        if (alive && j && typeof j === 'object') setSite(j)
+        if (alive && j && typeof j === 'object') { lastSite = j; setSite(j) }
       })
       .catch(() => {})
     return () => { alive = false }
@@ -104,51 +107,27 @@ function useSiteConfig(): SiteConfig | null {
   return site
 }
 
-function useDetail(id: string) {
-  const at = useMetrics((s) => s.at)
-  const [tick, setTick] = useState(0)
-  const [state, setState] = useState<{ id: string; d?: Detail; missing?: boolean; error?: string }>({ id })
-
+// true setelah wadah terlihat, transisi usai, dan browser senggang: pratinjau peta (WebGL, ratusan ms di main thread) tidak
+// dipasang di tengah gerak, untuk perangkat yang dilewati cepat, atau selama masih di bawah lipatan panel
+function useMountLater() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [on, setOn] = useState(false)
   useEffect(() => {
-    let live = true
-    const ctl = new AbortController() // j/k cepat: permintaan perangkat yang sudah dilewati dibatalkan
-    fetch(`/api/twin/devices/${encodeURIComponent(id)}`, { signal: ctl.signal })
-      .then(authed)
-      .then(async (r) => {
-        if (!live) return
-        if (r.status === 404) return setState({ id, missing: true })
-        if (!r.ok) throw new Error(String(r.status))
-        setState({ id, d: (await r.json()) as Detail })
-      })
-      .catch((e) => {
-        if (live) setState((s) => ({ ...(s.id === id ? s : {}), id, error: e instanceof Error ? e.message : String(e) }))
-      })
-    return () => { live = false; ctl.abort() }
-  }, [id, at, tick])
-
-  const retry = useCallback(() => {
-    setState((s) => (s.id === id ? { ...s, error: undefined } : { id }))
-    setTick((n) => n + 1)
-  }, [id])
-
-  const current = state.id === id ? state : { id }
-  return { ...current, retry }
-}
-
-// true setelah `key` stabil selama ms: pratinjau peta (WebGL) tidak dipasang untuk setiap baris yang dilewati dengan j/k
-function useSettled(key: string, ms: number) {
-  const [settled, setSettled] = useState(key)
-  useEffect(() => {
-    const t = setTimeout(() => setSettled(key), ms)
-    return () => clearTimeout(t)
-  }, [key, ms])
-  return settled === key
+    let cancel: (() => void) | undefined
+    const start = () => { cancel = afterMotion(() => setOn(true)) }
+    if (typeof IntersectionObserver === 'undefined' || !ref.current) { start(); return () => cancel?.() }
+    // scrollMargin: mulai sedikit sebelum terlihat walau wadah gulirnya panel, bukan viewport
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); start() } }, { scrollMargin: '200px' } as IntersectionObserverInit)
+    io.observe(ref.current)
+    return () => { io.disconnect(); cancel?.() }
+  }, [])
+  return [ref, on] as const
 }
 
 function Location({ id, d }: { id: string; d: Detail }) {
   const data = useDataStore((s) => s.data)
   const dataErr = useDataStore((s) => s.error)
-  const settled = useSettled(id, 250)
+  const [boxRef, settled] = useMountLater()
   const f = data?.devices.features.find((x) => x.properties.id === id)
   const fId = f?.properties.id
   const fLevel = f?.properties.level
@@ -191,10 +170,11 @@ function Location({ id, d }: { id: string; d: Detail }) {
       }
     >
       <div
+        ref={boxRef}
         className="relative h-55 overflow-hidden rounded-panel border border-line bg-surface"
             data-vt-map
       >
-        {!data || !settled ? (
+        {!data ? (
           <DataState
             label="lokasi peta"
             loading
@@ -208,10 +188,14 @@ function Location({ id, d }: { id: string; d: Detail }) {
               </div>
             }
           />
+        ) : f && !settled ? (
+          <div className="h-full bg-surface-subtle" />
         ) : f ? (
-          <MapProvider>
-            <MapView {...data} preview initialCamera={{ center: f.geometry.coordinates as [number, number], zoom: 19.5 }} />
-          </MapProvider>
+          <div className="absolute inset-0 fade-in">
+            <MapProvider>
+              <MapView {...data} preview initialCamera={{ center: f.geometry.coordinates as [number, number], zoom: 19.5 }} />
+            </MapProvider>
+          </div>
         ) : (
           <div className="flex h-full items-center justify-center p-4 text-center text-fg-muted text-body">
             Perangkat belum memiliki posisi di peta.
@@ -523,22 +507,7 @@ function StatusBox({ id, row, tone, health, hasAlarmLink = true }: { id: string;
   )
 }
 
-/** Riwayat per jam dari server: latensi 24 jam dan uptime 7 hari. Diulang saat metrik tersinkron. */
-function useHistory(id: string) {
-  const at = useMetrics((s) => s.at)
-  const [h, setH] = useState<{ id: string; day?: HourStat[]; week?: HourStat[] }>({ id })
-  useEffect(() => {
-    let alive = true
-    history(id, 168).then(
-      (week) => { if (alive) setH({ id, week, day: week.slice(-24) }) },
-      () => { if (alive) setH({ id }) },
-    )
-    return () => { alive = false }
-  }, [id, at])
-  return h.id === id ? h : { id }
-}
-
-const uptimeOf = (hs?: HourStat[]) => {
+const uptimeOf = (hs?: HourStat[] | null) => {
   const n = (hs ?? []).reduce((a, x) => a + x.n, 0)
   return n ? ((hs ?? []).reduce((a, x) => a + x.up, 0) / n) * 100 : null
 }
@@ -563,7 +532,7 @@ function Band({ items, inset }: { items: { label: string; value: string; tone?: 
   )
 }
 
-function LatencyChart({ name, day, dead, since, hasMedian }: { name: string; day?: HourStat[]; dead: boolean; since?: number; hasMedian: boolean }) {
+function LatencyChart({ name, day, loading, dead, since, hasMedian }: { name: string; day?: HourStat[]; loading: boolean; dead: boolean; since?: number; hasMedian: boolean }) {
   const pts = (day ?? []).filter((x) => x.n > 0)
   const vals = pts.map((x) => x.avg ?? 0)
   const last = [...pts].reverse().find((x) => x.avg !== null)?.avg
@@ -585,6 +554,9 @@ function LatencyChart({ name, day, dead, since, hasMedian }: { name: string; day
           height={120}
           series={[{ name: 'Latensi', values: vals, tone: dead ? 'error' : 'accent', label: `Latensi rata-rata per jam ${name}` }]}
         />
+      ) : loading ? (
+        // Setinggi legenda + grafik, supaya isi di bawahnya tidak bergeser saat riwayat tiba
+        <div className="h-36" />
       ) : (
         <p className="rounded-panel bg-surface-subtle px-3 py-4 text-caption text-fg-muted">Belum ada riwayat ping untuk 24 jam terakhir.</p>
       )}
@@ -632,34 +604,9 @@ function PortMap({ d, at, onAll }: { d: Detail; at?: number; onAll?: () => void 
   )
 }
 
-function DetailSkeleton() {
-  return (
-    <div role="status" aria-label="Memuat detail perangkat" className="flex flex-col gap-4">
-      <div className="flex items-center gap-3">
-        <Skeleton width={40} height={40} radius={4} />
-        <div className="flex flex-col gap-2">
-          <Skeleton width={192} height={24} />
-          <Skeleton width={224} height={16} />
-        </div>
-      </div>
-      <Skeleton height={88} radius={4} />
-      <div className="grid grid-cols-3 gap-3">
-        {[0, 1, 2].map((i) => <Skeleton key={i} height={64} radius={4} index={i} />)}
-      </div>
-      <Skeleton height={144} radius={4} />
-      <div aria-label="Memuat tabel antarmuka" className="flex flex-col gap-2">
-        {[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} height={28} index={i} />)}
-      </div>
-      <span className="sr-only">Memuat detail perangkat…</span>
-    </div>
-  )
-}
-
 export type DetailTab = 'ringkasan' | 'port' | 'konsol'
 const TAB_VALS = ['ringkasan', 'port', 'konsol'] as const
 const HEALTH_ROW: Record<DeviceStatusTone, RowTone> = { up: 'up', down: 'down', warning: 'warning', unknown: 'unknown' }
-
-export type DetailLayout = 'panel' | 'page' | 'phone'
 
 export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout = 'panel', row }: {
   id: string
@@ -669,8 +616,10 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   layout?: DetailLayout
   row?: DeviceRow // baris daftar (status terputus, sejak kapan); tanpa ini status dihitung dari ping dan metrik
 }) {
-  const { d, missing, error, retry } = useDetail(id)
-  const hist = useHistory(id)
+  const { d, missing, week, error, retry } = useDetail(id)
+  // Masuk dari skeleton: isinya memudar masuk. Data sudah ada saat dipasang: tampil langsung, geraknya milik transisi layar
+  const [late] = useState(!d)
+  const enter = late && 'fade-in'
   const data = useDataStore((s) => s.data)
   const alarms = useAlarms((s) => s.active)
   const metricsAt = useMetrics((s) => s.at)
@@ -706,20 +655,17 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
     )
   }
 
+  if (!d && !error) return <DetailSkeleton layout={layout} row={row} onClose={onClose} />
   if (!d) {
     return (
       <div className={cn('flex w-full flex-col gap-4', pad)}>
         {loadingBack}
-        {error ? (
-          <Notice
-            status="error"
-            title="Gagal memuat detail perangkat"
-            description={`Server tidak merespons (${error}).`}
-            action={<Button size="sm" variant="secondary" label="Coba lagi" onClick={retry} />}
-          />
-        ) : (
-          <DetailSkeleton />
-        )}
+        <Notice
+          status="error"
+          title="Gagal memuat detail perangkat"
+          description={`Server tidak merespons (${error}).`}
+          action={<Button size="sm" variant="secondary" label="Coba lagi" onClick={retry} />}
+        />
       </div>
     )
   }
@@ -745,7 +691,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
     }
   }
 
-  const up7 = uptimeOf(hist.week)
+  const up7 = uptimeOf(week)
   const loss = row?.lossPct ?? d.device.lossPct ?? null
   const pu = row?.portUse
   const band = [
@@ -989,13 +935,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
     </>
   ) : null
 
-  const dummyNotice = metricsSource === 'dummy' && (
-    <Notice
-      status="info"
-      title="Data telemetri contoh (dummy)"
-      description="Metrik CPU, memori, anomali, dan antarmuka perangkat ini memakai data simulasi."
-    />
-  )
+  const dummyNotice = metricsSource === 'dummy' && <DummyNotice />
 
   // Perangkat mati: tidak ada pola untuk dinilai, jadi jangan tulis "Pola normal" di bawah status Mati
   const analysis = (
@@ -1015,7 +955,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
     </>
   )
 
-  const chart = <LatencyChart name={d.device.name} day={hist.day} dead={dead} since={row?.since} hasMedian={!phone} />
+  const chart = <LatencyChart name={d.device.name} day={week?.slice(-24)} loading={week === undefined} dead={dead} since={row?.since} hasMedian={!phone} />
   const ports = <PortMap d={d} at={metricsAt ?? undefined} onAll={panel ? (onPage ? () => onPage('port') : undefined) : () => setTab('port')} />
 
   const syncNotice = error && (
@@ -1031,7 +971,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
 
   if (panel) {
     return (
-      <div className="flex min-h-full w-full grow flex-col fade-in">
+      <div className="flex min-h-full w-full grow flex-col">
         {/* Mockup .dp-head: padding 20/16/0/24, kotak status 16 di bawahnya, pita 16 di bawah kotak */}
         <div className="flex flex-col gap-4 px-6 pt-5 pb-4">
           {dummyNotice}
@@ -1055,7 +995,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
           {statusBox}
         </div>
         <Band items={band} inset="panel" />
-        <div className="flex flex-col gap-4 px-6 pt-4 pb-6">
+        <div className={cn('flex flex-col gap-4 px-6 pt-4 pb-6', enter)}>
           {chart}
           {ports}
           {info}
@@ -1085,7 +1025,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
 
   if (phone) {
     return (
-      <div className={cn('flex w-full flex-col gap-6 fade-in', pad)}>
+      <div className={cn('flex w-full flex-col gap-6', pad)}>
         {/* Bilah kembali di header aplikasi (mockup detail-light-390); tab Konsol kembali ke perangkat (konsol-ro-light-390) */}
         {tab === 'konsol'
           ? <PhoneBack label={d.device.name} href={devicePath(id)} onBack={() => setTab('ringkasan')} actions={menu} />
@@ -1126,7 +1066,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
 
   // Halaman perangkat lebar
   return (
-    <div className={cn('flex w-full flex-col gap-6 fade-in', pad)}>
+    <div className={cn('flex w-full flex-col gap-6', pad)}>
       {dummyNotice}
       {syncNotice}
       <div className="flex items-center gap-4">
@@ -1147,7 +1087,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
       </div>
       {tone !== 'up' && tone !== 'unknown' || alarm ? statusBox : null}
       {/* Mockup: isi tab 16 di bawah garis tab */}
-      <div className="flex flex-col gap-4">
+      <div className={cn('flex flex-col gap-4', enter)}>
         {tabs}
         {tab === 'konsol' ? <DeviceConsole key={id} id={id} name={d.device.name} /> : tab === 'port' ? <Ports d={d} devProps={devProps} /> : (
           <div className="grid items-start gap-8 xl:grid-cols-2">
