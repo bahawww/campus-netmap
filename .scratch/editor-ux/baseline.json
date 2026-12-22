@@ -1,0 +1,464 @@
+{
+ "dibuat": "2026-12-10",
+ "sumber": "commit editor-ux 8857c73 tak diubah, image campus-netmap:ux-w1-base, lab uxlab-w1 :5211 (data salinan alpha segar)",
+ "metode": {
+  "browser": "Playwright 1.56.1 Chromium headless, tema terang, reducedMotion",
+  "viewport": "tugas/perf/kontrol 1440x900; detektor 1280x800, 1440x900, 1920x1080, 390x844",
+  "sampel": "1 jalan per tugas/keadaan (tugas deterministik, hitungan klik/ketukan pasti; jarak kursor bergantung posisi kamera, ±beberapa px); perf: 1 jalan, 20 nudge + 60 gerakan seret",
+  "penghitung": "klik = mouse.click/down lewat pembungkus; ketukan = tiap karakter keyboard; jarak = jalur kursor Euclid antar posisi mouse (px)",
+  "skrip": ".scratch/editor-ux/tools/{lib,tasks,perf,controls}.mjs + run.sh",
+  "catatan_perf": "Ctrl+A+panah TIDAK menggeser (ruangan menempel tepi denah, ditolak) dan fokus canvas membuat maplibre ikut geser kamera: bukti lama invalid. Sekarang satu ruangan terpilih, posisi pegangan relatif pil \"Mengedit:\" dibaca sebelum/sesudah.",
+  "keadaan_kontrol": "tanpaPilihan, satuRuangan (klik ruangan via pil-relatif), ctrlA; detektor 1280/1440/1920: ketiganya; 390: tanpaPilihan"
+ },
+ "tugas": {
+  "a_gambar_ruangan": {
+   "clicks": 4,
+   "keys": 6,
+   "dist": 874,
+   "ok": true,
+   "err": null,
+   "steps": [
+    {
+     "n": "alat ruangan kotak (dok)",
+     "clicks": 1,
+     "keys": 0,
+     "dist": 0
+    },
+    {
+     "n": "sudut 1",
+     "clicks": 1,
+     "keys": 0,
+     "dist": 428
+    },
+    {
+     "n": "sudut 2",
+     "clicks": 1,
+     "keys": 0,
+     "dist": 101
+    },
+    {
+     "n": "isi nama UJI-1",
+     "clicks": 1,
+     "keys": 6,
+     "dist": 345
+    }
+   ]
+  },
+  "b_taruh_ap": {
+   "clicks": 2,
+   "keys": 0,
+   "dist": 323,
+   "ok": true,
+   "err": null,
+   "steps": [
+    {
+     "n": "alat AP (dok)",
+     "clicks": 1,
+     "keys": 0,
+     "dist": 0
+    },
+    {
+     "n": "klik di dalam ruangan UJI-1",
+     "clicks": 1,
+     "keys": 0,
+     "dist": 323
+    }
+   ]
+  },
+  "c_kabel_ap_ke_switch": {
+   "clicks": 3,
+   "keys": 0,
+   "dist": 415,
+   "ok": true,
+   "err": null,
+   "steps": [
+    {
+     "n": "alat kabel (dok)",
+     "clicks": 1,
+     "keys": 0,
+     "dist": 0
+    },
+    {
+     "n": "klik AP",
+     "clicks": 1,
+     "keys": 0,
+     "dist": 364
+    },
+    {
+     "n": "klik switch terdekat",
+     "clicks": 1,
+     "keys": 0,
+     "dist": 51
+    }
+   ]
+  },
+  "d_tambah_lantai": {
+   "clicks": 2,
+   "keys": 7,
+   "dist": 86,
+   "ok": true,
+   "err": null,
+   "steps": [
+    {
+     "n": "isi nama lantai baru",
+     "clicks": 1,
+     "keys": 7,
+     "dist": 0
+    },
+    {
+     "n": "klik Tambah lantai",
+     "clicks": 1,
+     "keys": 0,
+     "dist": 86
+    }
+   ]
+  },
+  "e_periksa_perbaiki": {
+   "clicks": 2,
+   "keys": 0,
+   "dist": 270,
+   "ok": true,
+   "err": null,
+   "steps": [
+    {
+     "n": "buka tab Periksa",
+     "clicks": 1,
+     "keys": 0,
+     "dist": 0
+    },
+    {
+     "n": "klik Perbaiki pertama",
+     "clicks": 1,
+     "keys": 0,
+     "dist": 270
+    }
+   ]
+  },
+  "f_mode_gedung_kembali": {
+   "clicks": 3,
+   "keys": 0,
+   "dist": 184,
+   "ok": true,
+   "err": null,
+   "steps": [
+    {
+     "n": "tab Struktur",
+     "clicks": 1,
+     "keys": 0,
+     "dist": 0
+    },
+    {
+     "n": "mode Gedung",
+     "clicks": 1,
+     "keys": 0,
+     "dist": 115
+    },
+    {
+     "n": "kembali Ruangan",
+     "clicks": 1,
+     "keys": 0,
+     "dist": 69
+    }
+   ]
+  }
+ },
+ "perf": {
+  "nudge20_satu_ruangan": {
+   "selected": true,
+   "frames": 39,
+   "p50": "100.0",
+   "p95": "183.4",
+   "max": "200.0",
+   "longtasks": 31,
+   "longMs": 3069,
+   "presses": 20,
+   "dir": "ArrowRight",
+   "wallMs": 4000,
+   "pos0": {
+    "x": 65.1,
+    "y": 142
+   },
+   "posAfter10": {
+    "x": 99.1,
+    "y": 142
+   },
+   "posAfterBack10": {
+    "x": 65.1,
+    "y": 142
+   },
+   "moved10Px": 34,
+   "returned": true,
+   "valid": true
+  },
+  "seret60": {
+   "handle": true,
+   "frames": 142,
+   "p50": "50.1",
+   "p95": "183.4",
+   "max": "233.3",
+   "longtasks": 154,
+   "longMs": 19040,
+   "moves": 60,
+   "pos0": {
+    "x": 65.1,
+    "y": 142
+   },
+   "posAfter": {
+    "x": 100.1,
+    "y": 142
+   },
+   "expectedPx": 36,
+   "movedPx": 35,
+   "valid": true
+  }
+ },
+ "kontrol": {
+  "tanpaPilihan": {
+   "button": 56,
+   "input": 37,
+   "select": 5,
+   "tab": 4,
+   "switch": 0,
+   "radio": 3,
+   "totalUnik": 98
+  },
+  "satuRuangan": {
+   "button": 79,
+   "input": 59,
+   "select": 6,
+   "tab": 4,
+   "switch": 0,
+   "radio": 9,
+   "totalUnik": 144,
+   "terpilih": "Ruang terpilih · LTT.I"
+  },
+  "ctrlA": {
+   "button": 94,
+   "input": 51,
+   "select": 7,
+   "tab": 4,
+   "switch": 0,
+   "radio": 15,
+   "totalUnik": 152,
+   "terpilih": "11 item terpilih"
+  }
+ },
+ "detektor_mode_edit": {
+  "1280x800": {
+   "tanpaPilihan": {
+    "byCategory": {
+     "TRUNC": 2,
+     "CUT": 11,
+     "OVERLAP": 23
+    },
+    "TRUNC_CLIPX_OFFSCREEN_TABFIT": [
+     "TRUNC span \"Ruangan\" 51>44",
+     "TRUNC span \"Gedung\" 47>44"
+    ]
+   },
+   "satuRuangan": {
+    "byCategory": {
+     "TRUNC": 8,
+     "CUT": 23,
+     "OVERLAP": 39
+    },
+    "TRUNC_CLIPX_OFFSCREEN_TABFIT": [
+     "TRUNC span \"Ruangan\" 51>44",
+     "TRUNC span \"Gedung\" 47>44",
+     "TRUNC span \"Koridor\" 43>37",
+     "TRUNC span \"Tangga\" 42>37",
+     "TRUNC span \"Pintu\" 34>30",
+     "TRUNC span \"Switch\" 46>30",
+     "TRUNC span \"Router\" 46>30",
+     "TRUNC span \"Server\" 44>30"
+    ]
+   },
+   "ctrlA": {
+    "byCategory": {
+     "TRUNC": 6,
+     "CUT": 22,
+     "OVERLAP": 48
+    },
+    "TRUNC_CLIPX_OFFSCREEN_TABFIT": [
+     "TRUNC span \"Ruangan\" 51>44",
+     "TRUNC span \"Gedung\" 47>44",
+     "TRUNC span \"Ruang\" 37>35",
+     "TRUNC span \"Koridor\" 43>35",
+     "TRUNC span \"\" 80>57",
+     "TRUNC span \"\" 85>75"
+    ]
+   }
+  },
+  "1440x900": {
+   "tanpaPilihan": {
+    "byCategory": {
+     "TRUNC": 2,
+     "CUT": 10,
+     "OVERLAP": 23
+    },
+    "TRUNC_CLIPX_OFFSCREEN_TABFIT": [
+     "TRUNC span \"Ruangan\" 51>44",
+     "TRUNC span \"Gedung\" 47>44"
+    ]
+   },
+   "satuRuangan": {
+    "byCategory": {
+     "TRUNC": 8,
+     "CUT": 19,
+     "OVERLAP": 39
+    },
+    "TRUNC_CLIPX_OFFSCREEN_TABFIT": [
+     "TRUNC span \"Ruangan\" 51>44",
+     "TRUNC span \"Gedung\" 47>44",
+     "TRUNC span \"Koridor\" 43>37",
+     "TRUNC span \"Tangga\" 42>37",
+     "TRUNC span \"Pintu\" 34>30",
+     "TRUNC span \"Switch\" 46>30",
+     "TRUNC span \"Router\" 46>30",
+     "TRUNC span \"Server\" 44>30"
+    ]
+   },
+   "ctrlA": {
+    "byCategory": {
+     "TRUNC": 6,
+     "CUT": 17,
+     "OVERLAP": 48
+    },
+    "TRUNC_CLIPX_OFFSCREEN_TABFIT": [
+     "TRUNC span \"Ruangan\" 51>44",
+     "TRUNC span \"Gedung\" 47>44",
+     "TRUNC span \"Ruang\" 37>35",
+     "TRUNC span \"Koridor\" 43>35",
+     "TRUNC span \"\" 80>57",
+     "TRUNC span \"\" 85>75"
+    ]
+   }
+  },
+  "1920x1080": {
+   "tanpaPilihan": {
+    "byCategory": {
+     "TRUNC": 2,
+     "CUT": 6,
+     "OVERLAP": 23
+    },
+    "TRUNC_CLIPX_OFFSCREEN_TABFIT": [
+     "TRUNC span \"Ruangan\" 51>44",
+     "TRUNC span \"Gedung\" 47>44"
+    ]
+   },
+   "satuRuangan": {
+    "byCategory": {
+     "TRUNC": 8,
+     "CUT": 11,
+     "OVERLAP": 39
+    },
+    "TRUNC_CLIPX_OFFSCREEN_TABFIT": [
+     "TRUNC span \"Ruangan\" 51>44",
+     "TRUNC span \"Gedung\" 47>44",
+     "TRUNC span \"Koridor\" 43>37",
+     "TRUNC span \"Tangga\" 42>37",
+     "TRUNC span \"Pintu\" 34>30",
+     "TRUNC span \"Switch\" 46>30",
+     "TRUNC span \"Router\" 46>30",
+     "TRUNC span \"Server\" 44>30"
+    ]
+   },
+   "ctrlA": {
+    "byCategory": {
+     "TRUNC": 6,
+     "CUT": 7,
+     "OVERLAP": 48
+    },
+    "TRUNC_CLIPX_OFFSCREEN_TABFIT": [
+     "TRUNC span \"Ruangan\" 51>44",
+     "TRUNC span \"Gedung\" 47>44",
+     "TRUNC span \"Ruang\" 37>35",
+     "TRUNC span \"Koridor\" 43>35",
+     "TRUNC span \"\" 80>57",
+     "TRUNC span \"\" 85>75"
+    ]
+   }
+  },
+  "390x844": {
+   "tanpaPilihan": {
+    "byCategory": {
+     "TRUNC": 2,
+     "CUT": 16,
+     "OVERLAP": 22
+    },
+    "TRUNC_CLIPX_OFFSCREEN_TABFIT": [
+     "TRUNC span \"Ruangan\" 51>44",
+     "TRUNC span \"Gedung\" 47>44"
+    ]
+   }
+  }
+ },
+ "detektor_ringkas_semua_kategori": {
+  "1280x800": {
+   "tanpaPilihan": {
+    "TRUNC": 2,
+    "CUT": 11,
+    "OVERLAP": 23
+   },
+   "satuRuangan": {
+    "TRUNC": 8,
+    "CUT": 23,
+    "OVERLAP": 39
+   },
+   "ctrlA": {
+    "TRUNC": 6,
+    "CUT": 22,
+    "OVERLAP": 48
+   }
+  },
+  "1440x900": {
+   "tanpaPilihan": {
+    "TRUNC": 2,
+    "CUT": 10,
+    "OVERLAP": 23
+   },
+   "satuRuangan": {
+    "TRUNC": 8,
+    "CUT": 19,
+    "OVERLAP": 39
+   },
+   "ctrlA": {
+    "TRUNC": 6,
+    "CUT": 17,
+    "OVERLAP": 48
+   }
+  },
+  "1920x1080": {
+   "tanpaPilihan": {
+    "TRUNC": 2,
+    "CUT": 6,
+    "OVERLAP": 23
+   },
+   "satuRuangan": {
+    "TRUNC": 8,
+    "CUT": 11,
+    "OVERLAP": 39
+   },
+   "ctrlA": {
+    "TRUNC": 6,
+    "CUT": 7,
+    "OVERLAP": 48
+   }
+  },
+  "390x844": {
+   "tanpaPilihan": {
+    "TRUNC": 2,
+    "CUT": 16,
+    "OVERLAP": 22
+   }
+  }
+ },
+ "sesudah_P0_ux_w1": {
+  "kontrol_totalUnik": {
+   "tanpaPilihan": 90,
+   "satuRuangan": 136,
+   "ctrlA": 144
+  },
+  "detektor_TRUNC_CLIPX_OFFSCREEN_TABFIT": 0
+ }
+}
