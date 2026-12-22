@@ -408,6 +408,36 @@ describe('atap, parapet, kolom struktur, dan fasad kaca 3D', () => {
     expect(areaM2(open(roofDeck.geometry.coordinates[0] as Pt[]))).toBeCloseTo(600 - 60, 0)
   })
 
+  it('void di sisi denah yang sedikit miring tidak menyisakan serpihan pelat atau kaca di luar bangunan (GKT)', () => {
+    // Sisi kanan sayap depan miring 9 cm; void ikut sisi itu lalu melewati sudut denah (y 13,26) sampai 13,97
+    const P = (x: number, y: number): Pt => rectM(x, y, x + 1, y + 1)[0]
+    const outline = [P(0, 0), P(57.75, 0.02), P(57.84, 13.26), P(60.8, 13.26), P(60.8, 40), P(0, 40)]
+    const b3 = { id: 'K', outline, floors: [0, 1, 2].map((level) => ({ level, height: 4 })) } as unknown as Building
+    setFloorHeights([b3])
+    const v = [P(0, 13.97), P(57.84, 13.97), P(57.75, 0.02), P(0, 0.02)]
+    const void1 = { type: 'Feature', properties: { id: 'v1', building: 'K', level: 1, kind: 'void' }, geometry: { type: 'Polygon', coordinates: [[...v, v[0]]] } }
+    const feats = buildStoreys3d([b3], { type: 'FeatureCollection', features: [dummyRoom('K', 1, rectM(0, 14, 60.8, 40)), void1] } as unknown as Rooms)
+    const front = P(0, 12)[1]
+    for (const kind of ['slab', 'facade', 'column']) {
+      const lv1 = feats.filter((x) => x.properties.kind === kind && x.properties.level === 1)
+      expect(lv1.length).toBeGreaterThan(0)
+      expect(lv1.flatMap((x) => x.geometry.coordinates[0]).every((p) => p[1] > front)).toBe(true)
+    }
+  })
+
+  it('kaca auto yang ujungnya tidak menempel dinding (teras di tepi void) tidak digambar; pilihan glass tetap', () => {
+    const make = (facade?: 'glass') => {
+      const b4 = { id: 'T', facade, outline: rectM(0, 0, 40, 30), floors: [0, 1, 2].map((level) => ({ level, height: 4 })) } as unknown as Building
+      setFloorHeights([b4])
+      const v = rectM(0, 0, 40, 9)
+      const void0 = { type: 'Feature', properties: { id: 'v0', building: 'T', level: 0, kind: 'void' }, geometry: { type: 'Polygon', coordinates: [[...v, v[0]]] } }
+      const wall = dummyRoom('T', 0, rectM(0, 14, 40, 14.2), { wallMat: 'concrete' })
+      return buildStoreys3d([b4], { type: 'FeatureCollection', features: [wall, void0] } as unknown as Rooms).filter((x) => x.properties.kind === 'facade' && x.properties.level === 0)
+    }
+    expect(make('glass')).toHaveLength(5)
+    expect(make()).toHaveLength(3) // dua panel teras (y 9–14) hilang; selubung di belakang dinding tetap
+  })
+
   it('sisi menempel tangga, pintu, dinding masif, dan celah pendek (<2.8m) dilewati dari fasad kaca; ruang wallMat=glass menghasilkan glassWall', () => {
     const bGlass = { id: 'G', facade: 'glass' as const, outline: rectM(0, 0, 20, 12), floors: [{ level: 0, height: 4 }, { level: 1, height: 4 }] } as unknown as Building
     setFloorHeights([bGlass])
