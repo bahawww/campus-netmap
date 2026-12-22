@@ -104,6 +104,28 @@ export function escStep(s: { selectedId: string | null; campusSel: string | null
   return null
 }
 
+/**
+ * Esc di kotak cari: perangkat terpilih dilepas lebih dulu (satu Esc, sama seperti dari peta), baru teks dihapus, baru fokus dilepas.
+ * Esc dari input tidak sampai ke pendengar global Digital twin (input diabaikan di sana), jadi kotak cari harus menangani sendiri.
+ */
+export function searchEscAction(s: { selectedId: string | null; query: string }): 'deselect' | 'clear' | 'blur' {
+  if (s.selectedId) return 'deselect'
+  return s.query ? 'clear' : 'blur'
+}
+
+/**
+ * Kamera awal dari URL. Tanpa lat/lng eksplisit tetapi ada gedung (?b=), bingkai gedung itu seperti "Masuk gedung" dari level Kampus.
+ * lat/lng eksplisit tidak disentuh. Gedung tak dikenal / data belum ada: tanpa kamera.
+ */
+export function initialCameraFrom(
+  v: { center?: [number, number]; zoom?: number; pitch?: number; bearing?: number; bid?: string },
+  buildings: readonly { id: string; center: [number, number]; zoom: number }[] | undefined,
+): { center: [number, number]; zoom?: number; pitch?: number; bearing?: number } | undefined {
+  if (v.center) return { center: v.center, zoom: v.zoom, pitch: v.pitch, bearing: v.bearing }
+  const b = v.bid ? buildings?.find((x) => x.id === v.bid) : undefined
+  return b ? { center: b.center, zoom: v.zoom ?? b.zoom, pitch: v.pitch, bearing: v.bearing } : undefined
+}
+
 /** Opasitas pin: tanpa seleksi semua penuh; dengan seleksi, pin lain 40% kecuali pin bermasalah (peringatan, mati, terputus). */
 export function pinAlpha(id: string, selectedId: string | null, status: DeviceTelemetryStatus): number {
   if (!selectedId || id === selectedId) return 1
@@ -132,3 +154,21 @@ export function buildingCode(name: string): string {
 }
 
 export const TONE_WORD: Record<TwinTone, string> = { ok: 'Normal', warn: 'Peringatan', down: 'Mati', offline: 'Terputus', empty: 'Tanpa perangkat' }
+
+/** Lebar kartu detail perangkat kanan + rail kamera (px): padding kanan peta saat inspektor terbuka. */
+export const INSPECTOR_PAD = 416
+
+/**
+ * Padding kamera untuk terbang ke perangkat terpilih (desktop). Inspektor baru terbuka setelah pilihan, jadi padding kanan sudah
+ * dihitung selebar inspektor; tanpa itu perangkat berhenti di tengah area lama dan tertutup kartu. Ponsel/edit: tanpa padding khusus.
+ */
+export function focusPadding(o: { phone: boolean; editing: boolean; padLeft: number; padRight: number }): { left: number; top: number; right: number; bottom: number } | undefined {
+  if (o.phone || o.editing) return undefined
+  return { left: o.padLeft, top: 0, right: Math.max(o.padRight, INSPECTOR_PAD), bottom: 0 }
+}
+
+/** Perangkat terpilih di luar area peta yang terlihat (antara panel kiri dan kartu detail kanan)? xOnly: 3D, y tidak dipercaya. */
+export function offscreenForSelect(o: { x: number; y: number; w: number; h: number; padLeft: number; padRight: number; margin: number; xOnly?: boolean }): boolean {
+  const offX = o.x < o.padLeft + o.margin || o.x > o.w - o.padRight - o.margin
+  return o.xOnly ? offX : offX || o.y < o.margin || o.y > o.h - o.margin
+}

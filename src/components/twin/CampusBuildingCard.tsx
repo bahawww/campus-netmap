@@ -65,7 +65,7 @@ export function CampusBuildingCard({ code, floors, devices, alarms, headline, st
         <dl className={cn('grid gap-2', shown.length === 1 ? 'grid-cols-1' : shown.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
           {shown.map((s) => (
             <div key={s.label} className="flex min-w-0 flex-col gap-1 rounded-inset bg-surface-subtle px-3 py-2">
-              <dt className="truncate text-caption text-fg-muted">{s.label}</dt>
+              <dt className="text-caption text-fg-muted">{s.label}</dt>
               <dd className="text-body font-emphasis tabular-nums">{s.value}</dd>
             </div>
           ))}

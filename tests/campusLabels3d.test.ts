@@ -1,5 +1,6 @@
 /** @jest-environment @happy-dom/jest-environment */
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   CAMPUS_LABELS_LAYER_ID,
   CHIP_H,
@@ -260,5 +261,14 @@ describe('penjaga gaya', () => {
     for (const k of ['cl3-layer', 'cl3-anchor', 'cl3-stem', 'cl3-chip', 'cl3-selected', 'cl3-dot', 'cl3-code', 'cl3-words', 'cl3-tone-down', 'cl3-tone-warn', 'cl3-tone-offline', 'cl3-tone-empty']) {
       expect(css).toContain(`.${k}`)
     }
+  })
+})
+
+describe('area klik chip (regresi: klik MST masuk ke LTT)', () => {
+  it('area sentuh ekstra .cl3-chip::after hanya di pointer: coarse, tidak menimpa balok tetangga di desktop', () => {
+    const css = readFileSync(join(__dirname, '..', 'app', 'globals.css'), 'utf8')
+    const rules = css.split('\n').filter((l) => l.includes('.cl3-chip::after'))
+    expect(rules.length).toBeGreaterThan(0)
+    for (const r of rules) expect(r, r).toContain('@media (pointer: coarse)')
   })
 })

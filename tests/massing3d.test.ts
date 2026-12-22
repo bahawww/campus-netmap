@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { FADE_Z, NEIGHBOR_ALPHA, NEIGHBOR_SHADOW_SCALE, massEdges, neighborAlpha, selAlpha, shadeMass } from '../src/components/massing3d'
+import { FADE_Z, NEIGHBOR_ALPHA, NEIGHBOR_SHADOW_SCALE, applyMassAlpha, massEdges, neighborAlpha, selAlpha, shadeMass } from '../src/components/massing3d'
 import { CAMERA_GLIDE_MS, NEIGHBOR_FADE } from '../src/twinLevel'
 import type { StoreyFeature } from '../src/components/storeys3d'
 import { localFrame, prismGeometry } from '../src/components/twin3dGeom'
@@ -32,6 +32,21 @@ describe('massing3d', () => {
     expect(mid).toBeLessThan(1); expect(mid).toBeGreaterThan(NEIGHBOR_FADE)
     let prev = 2
     for (let z = lod; z <= lod + FADE_Z; z += 0.1) { const a = neighborAlpha(Infinity, z, lod); expect(a).toBeLessThanOrEqual(prev + 1e-9); prev = a }
+  })
+  it('applyMassAlpha: transparent berganti memicu kompilasi ulang (define OPAQUE memaksa alpha 1), bila tidak tetangga tak pernah memudar', () => {
+    const m = new THREE.MeshBasicMaterial({ vertexColors: true })
+    applyMassAlpha(m, 1)
+    expect(m.transparent).toBe(false); expect(m.depthWrite).toBe(true)
+    const v0 = m.version
+    applyMassAlpha(m, 0.3)
+    expect(m.transparent).toBe(true); expect(m.depthWrite).toBe(false); expect(m.opacity).toBe(0.3)
+    expect(m.version, 'pekat -> samar harus needsUpdate').toBeGreaterThan(v0)
+    const v1 = m.version
+    applyMassAlpha(m, 0.08)
+    expect(m.version, 'samar -> samar tidak perlu kompilasi ulang').toBe(v1)
+    applyMassAlpha(m, 1)
+    expect(m.transparent).toBe(false); expect(m.opacity).toBe(1)
+    expect(m.version, 'samar -> pekat harus needsUpdate').toBeGreaterThan(v1)
   })
   it('massEdges: atap + alas + rusuk + cincin tiap lantai', () => {
     const g = massEdges([{ id: 'b1', mass, floorZ0: [4, 8] }], tl)!

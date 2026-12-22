@@ -20,6 +20,7 @@ import { floorLabel, floorName as floorNameOf } from '../dataUtil'
 import { TWIN_FOCUS, refocus } from './refocus'
 import { cn } from '../ui/cn'
 import { useWarnIds } from './twinWarn'
+import { searchEscAction } from '../twinLevel'
 
 // Chip saring = pil (sama dengan chip '14 mati' dan Spotlight); cincin fokus dari checkbox tersembunyi
 const CHIP = 'text-caption inline-flex h-7 cursor-pointer items-center gap-2 rounded-pill border border-line bg-surface px-3 font-emphasis text-fg tabular-nums transition-colors duration-fast ease-out has-checked:border-transparent has-checked:bg-surface-selected has-checked:text-interactive hover:bg-surface-subtle has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-interactive coarse:h-11'
@@ -344,7 +345,13 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                   }
                 }
                 if (e.key === 'Escape') {
-                  if (query) {
+                  // Satu Esc melepas perangkat terpilih, sama seperti dari peta (pendengar global mengabaikan input)
+                  const act = searchEscAction({ selectedId, query })
+                  if (act === 'deselect') {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    select(null)
+                  } else if (act === 'clear') {
                     e.stopPropagation()
                     setQuery('')
                     setActiveIdx(0)

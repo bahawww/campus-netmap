@@ -48,6 +48,18 @@ export function neighborAlpha(elapsedMs: number, zoom: number, lodZoom: number):
   return glide + (NEIGHBOR_ALPHA - glide) * (1 - selAlpha(zoom, lodZoom))
 }
 
+/**
+ * Opasitas material massing. `transparent` ikut diubah (pekat saat a >= 0.999), dan three.js memasukkannya ke kunci program
+ * (define OPAQUE memaksa alpha 1), jadi program harus dikompilasi ulang saat nilainya berganti; tanpa itu gedung lain
+ * tidak pernah memudar setelah dirender pekat di ringkasan.
+ */
+export function applyMassAlpha(m: THREE.Material, a: number): void {
+  const opaque = a >= 0.999
+  if (m.transparent === opaque) { m.transparent = !opaque; m.needsUpdate = true }
+  m.depthWrite = opaque
+  m.opacity = a
+}
+
 // Warna verteks: dinding redup ke bawah (gradasi vertikal) + sedikit beda per arah hadap; atap = warna status bila warn/down
 const LIGHT = new THREE.Vector2(-0.45, 0.89) // arah cahaya horizontal (lokal: +y utara)
 export function shadeMass(g: THREE.BufferGeometry, ranges: { start: number; count: number; body: THREE.Color; roof: THREE.Color }[]): void {
@@ -218,11 +230,9 @@ export function createMassing3dLayer(pal: MapPalette, dark: boolean, lodZoom: nu
   }
   // Alpha per set tiap frame: lain = pekat di ringkasan, saat ada gedung terpilih memudar lewat neighborAlpha (1 → NEIGHBOR_FADE → NEIGHBOR_ALPHA); terpilih = pudar silang di atas lodZoom
   const setAlpha = (k: 'rest' | 'sel', a: number) => {
-    const s = sets[k], opaque = a >= 0.999
+    const s = sets[k]
     s.g.visible = a > 0.001
-    s.mesh.transparent = !opaque
-    s.mesh.depthWrite = opaque
-    s.mesh.opacity = a
+    applyMassAlpha(s.mesh, a)
     s.edge.opacity = a * (dark ? 0.45 : 0.55)
   }
 

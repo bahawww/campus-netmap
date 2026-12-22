@@ -29,6 +29,7 @@ import MobileNav from '../components/editor/MobileNav'
 import { useMobileEdit } from '../components/editor/mobileTab'
 import { devicePath, navigate, replaceSearch, useQueryState, useRoute } from '../router'
 import { decodeTwinView, mergeTwinViewQuery, type TwinViewState } from '../twinView'
+import { INSPECTOR_PAD, initialCameraFrom } from '../twinLevel'
 import { useColorMode } from '../telemetry'
 import { toast } from '../toast'
 import { TWIN_FOCUS, refocus } from '../components/refocus'
@@ -636,11 +637,6 @@ function PhoneChips({ data, total, down, warn, onStatus }: { data: Data; total: 
   )
 }
 
-// Kamera & state 3D dari query (?lat=&lng=&z=&p=&br=&3d=&m=&ex=&cov=&lnk=&tr=), divalidasi ketat; kompatibel URL lama
-function cameraFrom(v: Partial<TwinViewState>) {
-  return v.center ? { center: v.center, zoom: v.zoom, pitch: v.pitch, bearing: v.bearing } : undefined
-}
-
 // Gedung yang dipilih otomatis saat 'Edit peta' dibuka dari ringkasan kampus (null = pengguna sudah memilih gedung sendiri)
 let editAutoPick: string | null = null
 
@@ -902,7 +898,11 @@ function TwinBody() {
   const search = useRoute((s) => s.search)
   const navSeq = useRoute((s) => s.navSeq)
   const [initialTwin] = useState(() => decodeTwinView(search))
-  const [camera] = useState(() => cameraFrom(initialTwin))
+  // Kamera & state 3D dari query (?lat=&lng=&z=&p=&br=&3d=&m=&ex=&cov=&lnk=&tr=), divalidasi ketat; kompatibel URL lama
+  // Data baru ada setelah mount; MapView hanya membaca kamera awal saat dipasang (sesudah data siap), jadi hitung ulang sekali saat data tiba.
+  const hasData = !!data
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const camera = useMemo(() => initialCameraFrom(initialTwin, data?.buildings), [initialTwin, hasData])
   const lastNavSeqRef = useRef<number | null>(null)
   useEffect(() => {
     if (!ready) return
@@ -1087,8 +1087,8 @@ function TwinBody() {
   // Editor desktop: rail kanan 40 px di right-4 (16..56 px), kartu Properti 336 px di right-17 (68..404 px)
   // Mode lihat desktop: rail kanan 40 px di right-4, kartu Detail perangkat 336 px di right-17 (sama seperti mode edit)
   // Padding peta tetap ketika memilih supaya kanvas tidak bergeser; Kontrol 3D melayang di kiri Properti / rail
-  const edPad = inspHidden && !edPanel ? 68 : 416
-  const padRight = edDesk ? edPad : inspVisible ? 416 : !mobile && !topo ? 68 : 0
+  const edPad = inspHidden && !edPanel ? 68 : INSPECTOR_PAD
+  const padRight = edDesk ? edPad : inspVisible ? INSPECTOR_PAD : !mobile && !topo ? 68 : 0
   const activeFloors = buildingId ? (data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors : null
   const floorRail = !mobile && !topo && !sheetFull && activeFloors && (editing || activeFloors.length > 1)
     ? <FloorSwitcher inline floors={activeFloors} tones={editing ? undefined : floorTones} />
@@ -1109,8 +1109,9 @@ function TwinBody() {
       <MapView {...data} ctlHost={phoneCtl && !topo ? ctlHost : null} noPopup={inspVisible || (mobile && side.sheet !== 'peek')} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk ? (edPanel ? 416 : 68) : undefined} floorRail={floorRail} chromeHidden={sheetFull || topo} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
       </div>
       {mobile && !editing && !topo && !sheetFull && <PhoneChips data={data} total={inView.total} down={inView.down} warn={inView.warn} onStatus={() => { side.setHidden(false); setSheet((s) => (s === 'peek' ? 'half' : s)) }} />}
+      {/* Lembar terbuka memendekkan peta: kolom kontrol tidak boleh naik menimpa pil atas (Kontrol 3D), jadi melipat ke kolom kiri */}
       {phoneCtl && !sheetFull && (
-        <div ref={setCtlHost} role="group" aria-label="Kontrol peta" className="absolute right-4 bottom-4 z-6 flex flex-col items-end gap-2">
+        <div ref={setCtlHost} role="group" aria-label="Kontrol peta" className="absolute right-4 bottom-4 z-6 flex flex-col flex-wrap-reverse items-end gap-2" style={{ maxHeight: 'calc(100% - 11rem)' }}>
           {/* Topologi ponsel punya segmen Peta | Topologi sendiri (topo-light-390); menu aksi tetap untuk Simulasi */}
           {!topo && <ViewToggleBtn />}
           <MapActionsMenu phone />
@@ -1196,12 +1197,10 @@ function TwinBody() {
               <CampusCardSlot data={data} variant="panel" />
             </div>
           )}
-          {/* Legenda status dan petunjuk (kiri bawah); disembunyikan saat dok bawah tampil */}
-          {!showBottomDock && (
-            <div className="pointer-events-none absolute bottom-4 z-5" style={{ left: padLeft + 16 }}>
-              <TwinLegendDock data={data} />
-            </div>
-          )}
+          {/* Legenda status (kiri bawah) selalu tampil; petunjuk interaksi disembunyikan saat dok bawah tampil */}
+          <div className="pointer-events-none absolute bottom-4 z-5" style={{ left: padLeft + 16 }}>
+            <TwinLegendDock data={data} hint={!showBottomDock} />
+          </div>
           {/* Kartu detail perangkat melayang 336 px di kiri rail kanan (sejajar dengan Properti di mode edit) */}
           <div className={cn('pointer-events-none absolute top-4 right-17 bottom-4 z-6 w-84 flex-col', !inspHidden && 'flex', inspHidden && 'hidden')}>
             {viewInspector && selectedDevice && (

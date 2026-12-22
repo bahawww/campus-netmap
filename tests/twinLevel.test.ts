@@ -1,8 +1,8 @@
 import type { DeviceTelemetryStatus } from '../src/telemetry'
 import {
-  CAMERA_GLIDE_MS, EMPTY_COUNT, NEIGHBOR_FADE, PIN_DIM, TONE_WORD,
+  CAMERA_GLIDE_MS, EMPTY_COUNT, INSPECTOR_PAD, NEIGHBOR_FADE, PIN_DIM, TONE_WORD,
   breadcrumb, buildingChipLabel, buildingCode, clientsTooltip, countStatus, escStep, floorLabel, floorWords,
-  pinAlpha, pinCompact, toneWords, worstTone,
+  focusPadding, initialCameraFrom, offscreenForSelect, pinAlpha, pinCompact, searchEscAction, toneWords, worstTone,
 } from '../src/twinLevel'
 
 const S = (...s: DeviceTelemetryStatus[]) => s
@@ -171,5 +171,68 @@ describe('buildingCode', () => {
     expect(buildingCode(' Gedung Kuliah Terpadu ')).toBe('Gedung Kuliah Terpadu')
     expect(buildingCode('ABCDEFG Panjang')).toBe('ABCDEFG Panjang')
     expect(buildingCode('')).toBe('')
+  })
+})
+
+describe('searchEscAction (Esc di kotak cari)', () => {
+  it('perangkat terpilih: satu Esc melepasnya, walau kotak berisi teks', () => {
+    expect(searchEscAction({ selectedId: 'ap-1', query: '' })).toBe('deselect')
+    expect(searchEscAction({ selectedId: 'ap-1', query: 'ap' })).toBe('deselect')
+  })
+  it('tanpa pilihan: hapus teks dulu, lalu lepas fokus', () => {
+    expect(searchEscAction({ selectedId: null, query: 'ap' })).toBe('clear')
+    expect(searchEscAction({ selectedId: null, query: '' })).toBe('blur')
+  })
+  it('urutan dengan escStep: lepas perangkat, lalu keluar gedung', () => {
+    const st = { selectedId: 'ap-1' as string | null, campusSel: null, buildingId: 'gedung-a' }
+    expect(searchEscAction({ selectedId: st.selectedId, query: '' })).toBe('deselect')
+    expect(escStep(st)).toBe('deselect')
+    expect(escStep({ ...st, selectedId: null })).toBe('kampus')
+  })
+})
+
+describe('initialCameraFrom (URL ?b= tanpa kamera)', () => {
+  const blds = [{ id: 'gedung-a', center: [110.43, -7.05] as [number, number], zoom: 19.2 }]
+  it('b= tanpa lat/lng: bingkai gedung seperti Masuk gedung', () => {
+    expect(initialCameraFrom({ bid: 'gedung-a' }, blds)).toEqual({ center: [110.43, -7.05], zoom: 19.2, pitch: undefined, bearing: undefined })
+  })
+  it('z eksplisit tanpa lat/lng tetap dihormati, pusat dari gedung', () => {
+    expect(initialCameraFrom({ bid: 'gedung-a', zoom: 18 }, blds)?.zoom).toBe(18)
+  })
+  it('lat/lng eksplisit tidak disentuh', () => {
+    expect(initialCameraFrom({ bid: 'gedung-a', center: [1, 2], zoom: 16 }, blds)).toEqual({ center: [1, 2], zoom: 16, pitch: undefined, bearing: undefined })
+  })
+  it('tanpa gedung, gedung tak dikenal, atau data belum ada: tanpa kamera (2D kampus tetap default)', () => {
+    expect(initialCameraFrom({}, blds)).toBeUndefined()
+    expect(initialCameraFrom({ bid: 'zzz' }, blds)).toBeUndefined()
+    expect(initialCameraFrom({ bid: 'gedung-a' }, undefined)).toBeUndefined()
+  })
+})
+
+describe('focusPadding (regresi: pin AP terpilih tertutup kartu detail)', () => {
+  it('desktop: padding kanan minimal selebar inspektor walau padding sekarang hanya rail', () => {
+    expect(focusPadding({ phone: false, editing: false, padLeft: 0, padRight: 68 })).toEqual({ left: 0, top: 0, right: INSPECTOR_PAD, bottom: 0 })
+    expect(focusPadding({ phone: false, editing: false, padLeft: 300, padRight: 500 })!.right).toBe(500)
+    expect(focusPadding({ phone: false, editing: false, padLeft: 300, padRight: 68 })!.left).toBe(300)
+  })
+  it('ponsel dan mode edit: tanpa padding khusus', () => {
+    expect(focusPadding({ phone: true, editing: false, padLeft: 0, padRight: 0 })).toBeUndefined()
+    expect(focusPadding({ phone: false, editing: true, padLeft: 0, padRight: 416 })).toBeUndefined()
+  })
+})
+
+describe('offscreenForSelect (regresi: pin AP terpilih dari daftar tertutup kartu detail di 3D)', () => {
+  const base = { w: 912, h: 700, padLeft: 0, padRight: 416, margin: 40 }
+  it('x di bawah kartu kanan = di luar area terlihat', () => {
+    expect(offscreenForSelect({ ...base, x: 300, y: 300 })).toBe(false)
+    expect(offscreenForSelect({ ...base, x: 300, y: 300, xOnly: true })).toBe(false)
+    expect(offscreenForSelect({ ...base, x: 538, y: 300, xOnly: true }), 'x 538 > 912-416-40').toBe(true)
+    expect(offscreenForSelect({ ...base, x: 700, y: 300, xOnly: true })).toBe(true)
+    expect(offscreenForSelect({ ...base, x: 20, y: 300, padLeft: 0 })).toBe(true)
+  })
+  it('3D (xOnly) mengabaikan y karena tinggi lantai tidak ikut proyeksi; 2D memeriksa y', () => {
+    expect(offscreenForSelect({ ...base, x: 300, y: -50, xOnly: true })).toBe(false)
+    expect(offscreenForSelect({ ...base, x: 300, y: -50 })).toBe(true)
+    expect(offscreenForSelect({ ...base, x: 300, y: 690 })).toBe(true)
   })
 })

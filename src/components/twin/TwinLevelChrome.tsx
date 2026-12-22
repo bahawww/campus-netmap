@@ -115,14 +115,14 @@ export function CampusCardSlot({ data, variant }: { data: Data; variant: 'panel'
 }
 
 /** Legenda status + petunjuk interaksi di kiri bawah peta. */
-export function TwinLegendDock({ data }: { data: Data }) {
+export function TwinLegendDock({ data, hint = true }: { data: Data; hint?: boolean }) {
   const buildingId = useMapStore((s) => s.buildingId), showLinks = useMapStore((s) => s.showLinks)
   const telemetry = useTelemetry()
   const level: TwinLevel = buildingId ? 'gedung' : 'kampus'
   const showClients = useMemo(() => !!buildingId && data.devices.features.some((f) => f.properties.building === buildingId && f.properties.type === 'ap' && deviceClients(f.properties.id, telemetry)?.clients != null), [buildingId, data, telemetry])
   return (
     <div className="pointer-events-none flex min-w-0 flex-col items-start gap-2">
-      <TwinHint level={level} />
+      {hint && <TwinHint level={level} />}
       <TwinLegend level={level} showClients={showClients} showLinks={showLinks} />
     </div>
   )
