@@ -10,6 +10,7 @@ import { Button, Card, EmptyState, SegmentedControl, SegmentedControlItem, Table
 import { useDataStore } from '../dataStore'
 import { authed, effStatus, useLive } from '../live'
 import { devicePath, onLinkClick, reportPath, useQueryState, useRoute } from '../router'
+import { useKept } from '../menuMemory'
 import { csvCell, DEVICE_HEAD, exportAlarmsCsv, exportSlaCsv } from '../report'
 import { fetchAlarms, type Alarm } from '../alarms'
 import { floorName } from '../dataUtil'
@@ -301,8 +302,8 @@ export default function Laporan({ building }: { building?: string }) {
   const [, setGot] = useState(0) // naik tiap jawaban tiba: laporan dibaca dari slaCache
   const [reloadTick, setReloadTick] = useState(0)
   const [busy, setBusy] = useState<ExportKey | null>(null)
-  const [sortBy, setSortBy] = useState<SortKey>('uptime')
-  const [sortDir, setSortDir] = useState<SortDir>('asc')
+  const [sortBy, setSortBy] = useKept<SortKey>('laporan.urut', 'uptime')
+  const [sortDir, setSortDir] = useKept<SortDir>('laporan.arah', 'asc')
   const [printedAt, setPrintedAt] = useState<string>('')
   const [recentAlarms, setRecentAlarms] = useState<AlarmExt[] | null>(lastAlarms)
   const [alarmErr, setAlarmErr] = useState(false)

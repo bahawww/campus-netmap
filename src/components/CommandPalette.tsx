@@ -29,7 +29,7 @@ import { getEditorPaletteActions, useEditRail } from '../shell/editRail'
 import { floorName } from '../dataUtil'
 import { alarmKindLabel, deviceTypeLabel, PAGES, STATUS_LABEL } from '../labels'
 import { effStatus, useLiveDevices, type St } from '../live'
-import { devicePath, navigate } from '../router'
+import { devicePath, navigate, openMenu } from '../router'
 import { useTheme, type ThemeMode } from '../theme'
 import { EmptyFigure } from './EmptyFigure'
 import DeviceIcon from './DeviceIcon'
@@ -227,7 +227,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
           icon: icon(Icon),
           run: () => {
             close()
-            navigate(p.href)
+            openMenu(p.href)
           },
         })
       }

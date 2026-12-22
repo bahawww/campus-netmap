@@ -1,5 +1,5 @@
 // Digital twin: buka dari navigasi, ganti lantai, cari perangkat.
-import { test, expect, LTT, openTwin, waitMap, isMobile, visibleButton } from './fixtures'
+import { test, expect, LTT, openTwin, waitMap, isMobile, visibleButton, openPanel } from './fixtures'
 
 test('buka digital twin dari navigasi', async ({ page }) => {
   await page.goto('/')
@@ -21,8 +21,8 @@ test('ganti lantai gedung LTT', async ({ page }) => {
 
 test('cari perangkat lalu tampil di peta', async ({ page }) => {
   await openTwin(page, { b: LTT.id, floor: 0 })
-  // Ponsel: panel bawah mulai di posisi intip, kolom cari baru terlihat setelah panel diperluas
-  if (isMobile(page)) await visibleButton(page, 'Perluas panel').click()
+  // Ponsel: panel tertutup, dibuka lewat chip status di atas peta
+  if (isMobile(page)) await openPanel(page)
   const cari = page.getByRole('searchbox', { name: 'Cari perangkat, IP, MAC, atau ruangan' }).filter({ visible: true }).first()
   await cari.fill('AP 6')
   // Cari lewat nama lalu pilih baris yang memuat nama dan IP yang tepat. Teks baris tergabung tanpa spasi
@@ -39,7 +39,7 @@ test('cari perangkat lalu tampil di peta', async ({ page }) => {
 
 test('cari tanpa hasil: judul kosong langsung terlihat, figur hanya di layar lebar', async ({ page }) => {
   await openTwin(page, { b: LTT.id, floor: 0 })
-  if (isMobile(page)) await visibleButton(page, 'Perluas panel').click()
+  if (isMobile(page)) await openPanel(page)
   await page.getByRole('searchbox', { name: 'Cari perangkat, IP, MAC, atau ruangan' }).filter({ visible: true }).first().fill('zzzqqq')
   // Ponsel: lembar setengah hanya ~126px; figur 128px dulu mendorong judul ke luar pandangan sehingga panel tampak kosong
   await expect(page.getByText('Tidak ada perangkat atau ruangan yang cocok').filter({ visible: true }).first()).toBeInViewport({ ratio: 1 })
@@ -50,7 +50,7 @@ test('cari tanpa hasil: judul kosong langsung terlihat, figur hanya di layar leb
 
 test('lantai tanpa perangkat: judul kosong langsung terlihat di lembar ponsel', async ({ page }) => {
   await openTwin(page, { b: 'r-mv3gcq4lpdti', floor: 0 }) // MST lantai 1: seed tanpa perangkat
-  if (isMobile(page)) await visibleButton(page, 'Perluas panel').click()
+  if (isMobile(page)) await openPanel(page)
   await expect(page.getByText('Tidak ada perangkat di lantai ini').filter({ visible: true }).first()).toBeInViewport({ ratio: 1 })
   // Semua hitungan 0: chip tipe tidak dirender (tidak ada yang bisa disaring)
   await expect(page.getByRole('checkbox', { name: /^Router \d/ }).filter({ visible: true })).toHaveCount(0)

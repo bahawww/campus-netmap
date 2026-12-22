@@ -1,9 +1,9 @@
 import { createPortal, flushSync } from 'react-dom'
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ComponentType } from 'react'
-import { Building2, Check, ChevronDown, ChevronUp, Copy, Eye, FlaskConical, History, Layers, Map as MapIcon, MoreHorizontal, Network, PanelLeftOpen, PencilRuler, Tag } from '../icons'
+import { Building2, Check, ChevronDown, ChevronUp, Copy, Eye, FlaskConical, History, Layers, Map as MapIcon, MoreHorizontal, Network, PanelLeftOpen, PencilRuler, Tag, X } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
-import { countStatus, effStatus, useLiveDevices, useReplay } from '../live'
+import { effStatus, useLiveDevices, useReplay } from '../live'
 import { canEdit, follow, useFollow, useMe, usePeerList } from '../collab'
 import DevicePanel, { LayerToggles, useVlanFilter } from '../components/DevicePanel'
 import DeviceDetail from '../components/DeviceDetail'
@@ -55,7 +55,6 @@ const menuCls = (kind: 'phone' | 'float' | 'plain', on: boolean) => cn(
 const ITEM = 'flex min-h-9 coarse:min-h-11 w-full cursor-pointer items-center gap-2 rounded-control px-3 py-2 text-left text-body transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive'
 const itemCls = (on: 'accent' | 'warn' | false, topo?: boolean) => cn(ITEM, topo && 'sm:hidden', on === 'accent' && 'bg-surface-selected font-emphasis text-interactive', on === 'warn' && 'bg-status-warn-surface font-emphasis text-status-warn', !on && 'text-fg hover:bg-surface')
 // Status hanya lewat titik dan angka merah; latar netral (design-rules §4). py 2 px: koreksi optik di luar kisi
-const BADGE = 'inline-flex items-center gap-2 rounded-pill bg-surface-hover px-3 font-emphasis text-status-danger tabular-nums'
 const BADGE_PAD = { paddingBlock: 2 }
 
 // lazy() selalu menampilkan fallback sekali walau chunk sudah ada (dan React menahannya ~300 ms): bila sudah dimuat, komponennya dipakai langsung
@@ -86,15 +85,15 @@ const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v) } cat
 // Peta (MapLibre) perlu tahu kontainernya berubah ukuran
 const refitMap = () => window.dispatchEvent(new Event('resize'))
 
-type SheetSnap = 'peek' | 'half' | 'full'
-const NEXT_SHEET: Record<SheetSnap, SheetSnap> = { peek: 'half', half: 'full', full: 'peek' }
+type SheetSnap = 'closed' | 'half' | 'full'
+const NEXT_SHEET: Record<SheetSnap, SheetSnap> = { closed: 'half', half: 'full', full: 'half' }
 
-// Sidebar: lebar bisa diseret (grip di tepi kanan), bisa disembunyikan menjadi rail; di ponsel menjadi bottom sheet 3-snap
+// Sidebar: lebar bisa diseret (grip di tepi kanan), bisa disembunyikan menjadi rail; di ponsel menjadi lembar bawah (tertutup, setengah, penuh)
 function useSidebar() {
   const [width, setWidth] = useState(() => clampSideWidth(Number(lsGet('twin.side.w')) || SIDE_DEFAULT))
   const [hidden, setHidden] = useState(() => lsGet('side.hidden') === '1')
-  // Ponsel: peta jadi pusat layar, panel mulai sebagai strip ringkas (peek); memilih gedung atau mencari membukanya ke setengah
-  const [sheet, setSheet] = useState<SheetSnap>('peek')
+  // Ponsel: peta jadi pusat layar, panel tertutup penuh (tanpa strip di atas navbar); chip status, memilih perangkat, atau mencari membukanya ke setengah
+  const [sheet, setSheet] = useState<SheetSnap>('closed')
   const [dragH, setDragH] = useState<number | null>(null)
   useEffect(() => { if (window.innerWidth >= 700) lsSet('twin.side.w', String(width)) }, [width])
   useEffect(() => { lsSet('side.hidden', hidden ? '1' : '0'); refitMap() }, [hidden])
@@ -138,7 +137,7 @@ function useSidebar() {
     const h0 = el.parentElement?.getBoundingClientRect().height ?? Math.round(window.innerHeight * 0.45)
     let moved = false
     let latestH = h0
-    const clamp = (h: number) => Math.round(Math.min(window.innerHeight * 0.9, Math.max(56, h)))
+    const clamp = (h: number) => Math.round(Math.min(window.innerHeight * 0.9, Math.max(0, h)))
     const move = (ev: PointerEvent) => {
       const dy = y0 - ev.clientY
       if (!moved && Math.abs(dy) <= 6) return
@@ -162,7 +161,7 @@ function useSidebar() {
       if (!moved) cycleSheet()
       else {
         const vh = window.innerHeight || 800
-        setSheet(latestH <= 0.22 * vh ? 'peek' : latestH <= 0.65 * vh ? 'half' : 'full')
+        setSheet(latestH <= 0.22 * vh ? 'closed' : latestH <= 0.65 * vh ? 'half' : 'full')
       }
       setDragH(null)
       refitMap()
@@ -172,7 +171,7 @@ function useSidebar() {
     el.addEventListener('pointercancel', cancel)
   }
 
-  const sheetHeightCss = dragH !== null ? `${dragH}px` : sheet === 'peek' ? '56px' : sheet === 'half' ? '56%' : '85%'
+  const sheetHeightCss = dragH !== null ? `${dragH}px` : sheet === 'half' ? '56%' : '85%'
   // Grip bisa dipakai dari keyboard: panah kiri/kanan mengubah lebar 16 px
   const resizeBy = (d: number) => { setWidth((w) => clampSideWidth(w + d)); requestAnimationFrame(refitMap) }
   return { width, hidden, setHidden, sheet, setSheet, cycleSheet, sheetHeightCss, startDrag, startSheetDrag, resizeBy, reset: () => setWidth(clampSideWidth(SIDE_DEFAULT)) }
@@ -361,6 +360,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
   const sim = useAnalysis((s) => s.sim), setSim = useAnalysis((s) => s.setSim)
   const replayOn = useReplay((s) => s.on)
   const editing = useEditor((s) => s.editing)
+  const role = useMe((s) => s.role)
   const [viewParam, setViewParam] = useQueryState<'peta' | 'topologi'>('view', 'peta', VIEW_OPTS)
   const setView = useMapStore((s) => s.setView)
   const data = useDataStore((s) => s.data)
@@ -467,7 +467,7 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
         onClick={() => {
           const r = triggerRef.current?.getBoundingClientRect()
           // Ponsel: pemicu ada di tumpukan kanan, menu terbuka ke kiri pemicu supaya tidak menutupi tombol di bawahnya
-          if (r) setAt(phone ? { top: Math.max(8, Math.min(r.top, window.innerHeight - 248)), right: window.innerWidth - r.left + 8 } : { top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) })
+          if (r) setAt(phone ? { top: Math.max(8, Math.min(r.top, window.innerHeight - 392)), right: window.innerWidth - r.left + 8 } : { top: r.bottom + 8, right: Math.max(8, window.innerWidth - r.right) })
           setOpen((v) => !v)
         }}
         className={menuCls(phone ? 'phone' : float ? 'float' : 'plain', sim || replayOn || vlanFilter !== null)}
@@ -484,6 +484,12 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
           style={{ top: at.top, right: at.right }}
           className="enter bg-surface border border-line shadow-popover text-fg fixed z-40 flex max-h-96 w-52 flex-col gap-1 overflow-y-auto rounded-panel p-1"
         >
+          {phone && viewParam !== 'topologi' && canEdit(role) && (
+            <button type="button" role="menuitem" onPointerEnter={() => twinBridge.preload()} onFocus={() => twinBridge.preload()} onClick={() => { setOpen(false); twinBridge.enterEdit?.() }} className={itemCls(false)}>
+              <PencilRuler aria-hidden="true" className="w-4 h-4 shrink-0" />
+              <span className="flex-1">Edit peta</span>
+            </button>
+          )}
           {!phone && <button
             type="button"
             role="menuitemcheckbox"
@@ -630,7 +636,7 @@ function PhoneChips({ data, total, down, warn, onStatus }: { data: Data; total: 
       <span className="pointer-events-auto inline-flex min-w-0">
         <DropdownMenu hasChevron button={{ size: 'md', variant: 'secondary', label: `Gedung dan lantai: ${here}`, icon: <Building2 aria-hidden="true" className="size-4 shrink-0 text-fg-subtle" />, children: here }} items={items} />
       </span>
-      <span className="pointer-events-auto inline-flex shrink-0">
+      <span data-twin="panel-status" className="pointer-events-auto inline-flex shrink-0">
         <Button
           label={tone === 'down' ? `${down} mati` : tone === 'warn' ? `${warn} peringatan` : `${total} perangkat`}
           variant="secondary"
@@ -714,7 +720,7 @@ function TwinBody() {
     prevTabletDetailRef.current = tabletDetail
   }, [tabletDetail, setSideHidden])
   // Bantuan editor tampil di panel samping: buka panel/sheet bila sedang tersembunyi
-  useEffect(() => { if (!help) return; setSideHidden(false); setSideSheet((s) => (s === 'peek' ? 'half' : s)) }, [help, setSideHidden, setSideSheet])
+  useEffect(() => { if (!help) return; setSideHidden(false); setSideSheet((s) => (s === 'closed' ? 'half' : s)) }, [help, setSideHidden, setSideSheet])
   // Sidebar aplikasi jadi rail ikon selama mengedit di desktop; pilihan tersimpan pengguna tidak disentuh
   useEffect(() => {
     useEditRail.setState({ on: editing && !mobile, phone: editing && mobile })
@@ -735,9 +741,7 @@ function TwinBody() {
   }, [editing])
   const live = useLiveDevices()
   const followId = useFollow((s) => s.id)
-  const role = useMe((s) => s.role)
   const followed = usePeerList().find((p) => p.id === followId)
-  const downCount = useMemo(() => data ? countStatus(data.devices.features.map((f) => f.properties), live).down : 0, [data, live])
   // Pil ringkasan peta: perangkat di lantai aktif (atau seluruh kampus) dan yang mati
   const allDevs = useMemo(() => data ? data.devices.features.map((f) => f.properties) : [], [data])
   const warnIds = useWarnIds(allDevs)
@@ -826,8 +830,10 @@ function TwinBody() {
   }, [side.hidden, side.sheet, editing])
 
   const { setHidden, setSheet } = side
-  // Tombol pengubah tinggi berganti (Perluas panel <-> Ubah tinggi panel): fokus ikut ke tombol yang tampil
-  const cycleSheetFocus = () => { side.cycleSheet(); refocus('[aria-label="Ubah tinggi panel"]', '[aria-label="Perluas panel"]') }
+  const closeSheet = () => { setSheet('closed'); refocus('[data-twin="panel-status"] button') }
+  // Ponsel: kartu gedung dan lembar panel bergantian di dasar peta, tidak bertumpuk
+  const campusSel = useMapStore((s) => s.campusSel)
+  useEffect(() => { if (campusSel) setSheet('closed') }, [campusSel, setSheet])
   // Ponsel, lembar penuh: strip peta tinggal ~100 px. Kontrol peta disembunyikan; putar ulang / simulasi butuh peta, jadi lembar turun ke setengah.
   const sheetFull = mobile && !editing && side.sheet === 'full'
   useEffect(() => { if (sheetFull && (replay || sim)) setSheet('half') }, [sheetFull, replay, sim, setSheet])
@@ -901,7 +907,7 @@ function TwinBody() {
         if (e.key === '/') {
           e.preventDefault()
           setHidden(false)
-          setSheet((s) => (s === 'peek' ? 'half' : s))
+          setSheet((s) => (s === 'closed' ? 'half' : s))
           focusSearch()
         }
       }
@@ -937,7 +943,7 @@ function TwinBody() {
     editAutoPick = !buildingId && data?.buildings[0] ? data.buildings[0].id : null
     if (editAutoPick) useMapStore.getState().setBuilding(editAutoPick)
     side.setHidden(false)
-    side.setSheet((s) => (s === 'peek' ? 'half' : s))
+    side.setSheet((s) => (s === 'closed' ? 'half' : s))
     setEditing(true)
   }
 
@@ -1001,12 +1007,12 @@ function TwinBody() {
     ed.select([deviceId])
     setInspHidden(false)
     side.setHidden(false)
-    side.setSheet((s) => (s === 'peek' ? 'half' : s))
+    side.setSheet((s) => (s === 'closed' ? 'half' : s))
   }
 
   const openDetailFromMap = () => {
     if (!tablet) side.setHidden(false)
-    side.setSheet((s) => (s === 'peek' ? 'half' : s))
+    side.setSheet((s) => (s === 'closed' ? 'half' : s))
     setInspHidden(false)
     openInspector()
   }
@@ -1018,60 +1024,36 @@ function TwinBody() {
   const detailCta: 'always' | 'desktop' | 'mobile' | 'none' = !inspecting
     ? 'always'
     : mobile
-      ? (side.hidden && side.sheet === 'peek' ? 'always' : side.hidden ? 'desktop' : side.sheet === 'peek' ? 'mobile' : 'none')
+      ? (side.hidden && side.sheet === 'closed' ? 'always' : side.hidden ? 'desktop' : side.sheet === 'closed' ? 'mobile' : 'none')
       : inspHidden ? 'always' : 'none'
-
-  const activeBuilding = buildingId ? data.buildings.find((b) => b.id === buildingId) : undefined
-  const activeFloor = activeBuilding?.floors.find((f) => f.level === level)
-  const peekLabel = editing
-    ? `Editor peta, ${activeBuilding?.name ?? data.buildings[0].name}`
-    : activeBuilding
-      ? `${activeBuilding.name}${activeFloor ? `, ${activeFloor.name.trim()}` : ''}`
-      : 'Semua gedung'
 
   // Desktop: panel 288 px menempel di kiri peta (garis rambut kanan, permukaan padat). Ponsel: bottom sheet di bawah peta.
   const sideEl = (
     <Fragment key="side">
       <div
-        inert={(!mobile && side.hidden) || undefined}
+        inert={(mobile ? side.sheet === 'closed' : side.hidden) || undefined}
         className={cn(
           'flex flex-none flex-col',
-          mobile ? cn('relative z-6 w-full max-w-full min-w-0 overflow-hidden border-t border-line bg-surface', side.sheet !== 'peek' && 'pb-5') : 'absolute top-0 bottom-0 left-0 z-7 h-full border-r border-line bg-canvas text-fg',
+          mobile ? cn('relative z-6 w-full max-w-full min-w-0 overflow-hidden border-t border-line bg-surface', side.sheet === 'closed' ? 'hidden' : 'enter pb-5') : 'absolute top-0 bottom-0 left-0 z-7 h-full border-r border-line bg-canvas text-fg',
           !mobile && side.hidden && 'invisible -translate-x-full',
         )}
         style={{
-          '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss,
+          '--side-w': `${side.width}px`,
           // ponsel: tinggi lembar dari state seret, pojok atas kartu 16 px; desktop: lebar dari grip
           ...(mobile ? { height: side.sheetHeightCss, maxHeight: 'var(--sheet-max, 85svh)', borderTopLeftRadius: 'var(--radius-card)', borderTopRightRadius: 'var(--radius-card)' } : { width: `${side.width}px`, transition: side.hidden ? glide(false, 'translate', 'visibility') : glide(true, 'translate') }),
         } as unknown as React.CSSProperties}
       >
         <div
-          className={cn('hidden phone:flex touch-none select-none flex-col bg-surface px-4', side.sheet === 'peek' ? 'min-h-14 justify-center gap-1 py-2' : 'rule-b relative h-11 items-center justify-center')}
+          className="hidden phone:flex rule-b relative h-11 shrink-0 touch-none select-none flex-col items-center justify-center bg-surface px-4"
           onPointerDown={side.startSheetDrag}
         >
           <span aria-hidden="true" className="mx-auto h-1 w-9 rounded-full bg-line-strong phone:mt-2" />
-          {side.sheet === 'peek' && (
-            <div className="text-caption flex w-full items-center gap-2">
-              <span className="font-emphasis min-w-0 flex-1 text-fg wrap-break-word">{peekLabel}</span>
-              {downCount > 0 && <span className={cn(BADGE, 'text-caption shrink-0')} style={BADGE_PAD}><span aria-hidden="true" className="h-1.5 w-1.5 rounded-pill bg-status-danger" />{downCount} mati</span>}
-              {!editing && canEdit(role) && (
-                <IconButton label="Edit peta" variant="secondary" size="md" icon={<PencilRuler aria-hidden="true" className="w-4 h-4 shrink-0" />} onPointerDown={(e) => e.stopPropagation()} onPointerEnter={() => void loadEditor()} onClick={enterEdit} />
-              )}
-              <IconButton label="Perluas panel" variant="ghost" size="md" icon={<ChevronUp aria-hidden="true" className="w-4 h-4 shrink-0" />} onPointerDown={(e) => e.stopPropagation()} onClick={cycleSheetFocus} />
-            </div>
-          )}
-          {side.sheet !== 'peek' && (
-            <button
-              type="button"
-              className="absolute right-1 top-0 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-pill border-0 bg-transparent text-fg-muted hover:bg-surface focus-visible:outline-2 focus-visible:outline-interactive"
-              aria-label="Ubah tinggi panel"
-              onClick={cycleSheetFocus}
-            >
-              {side.sheet === 'full' ? <ChevronDown aria-hidden="true" size={20} className="shrink-0" /> : <ChevronUp aria-hidden="true" size={20} className="shrink-0" />}
-            </button>
-          )}
+          <span className="absolute top-0 right-2 inline-flex">
+            <IconButton label={side.sheet === 'full' ? 'Kecilkan panel' : 'Perluas panel'} variant="ghost" size="md" icon={side.sheet === 'full' ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" /> : <ChevronUp aria-hidden="true" className="size-4 shrink-0" />} onClick={side.cycleSheet} />
+            <IconButton label="Tutup panel" variant="ghost" size="md" icon={<X aria-hidden="true" className="size-4 shrink-0" />} onClick={closeSheet} />
+          </span>
         </div>
-        <div className={cn('flex min-h-0 flex-1 flex-col wide:overflow-hidden', side.sheet === 'peek' && 'phone:hidden')}>
+        <div className="flex min-h-0 flex-1 flex-col wide:overflow-hidden">
           {editing
             ? <Suspense fallback={<PanelSkeleton label="Memuat editor…" />}><EditorPanel mobile topHost={topHost} /></Suspense>
             : <DevicePanel buildings={data.buildings} devices={data.devices} data={data} onEnterEdit={enterEdit} onEditDevice={enterEditDevice} onPreloadEditor={() => void loadEditor()} externalDetail={!mobile} onClosePanel={() => { side.setHidden(true); refocus(TWIN_FOCUS.panelOpen) }} />}
@@ -1122,17 +1104,20 @@ function TwinBody() {
   const sideShift = side.hidden ? side.width : 0
   const besideSide: CSSProperties = { left: side.width + 16, translate: `${-sideShift}px`, transition: glide(!side.hidden, 'translate') }
 
+  // Ponsel, level Kampus: kartu gedung menempati dasar peta; kolom kontrol menyingkir supaya tidak tertutup separuh
+  const campusCard = mobile && !editing && !topo && !buildingId && !!campusSel && side.sheet === 'closed'
+
   const mainEl = (
     <div key="main" ref={mainRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden" data-vt-map>
       {!editing && <ConnectionStatus />}
       {/* Topologi menutupi peta: subtree peta inert supaya Tab tidak masuk ke kontrol yang tak terlihat */}
       <div inert={topo || undefined} className="contents">
-      <MapView {...data} ctlHost={phoneCtl && !topo ? ctlHost : null} noPopup={inspVisible || (mobile && side.sheet !== 'peek')} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} besideSide={mobile ? undefined : besideSide} ctlInset={edDesk ? (edPanel ? 416 : 68) : undefined} floorRail={floorRail} chromeHidden={sheetFull || topo} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
+      <MapView {...data} ctlHost={phoneCtl && !topo ? ctlHost : null} noPopup={inspVisible || (mobile && side.sheet !== 'closed')} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} besideSide={mobile ? undefined : besideSide} ctlInset={edDesk ? (edPanel ? 416 : 68) : undefined} floorRail={floorRail} chromeHidden={sheetFull || topo} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
       </div>
-      {mobile && !editing && !topo && !sheetFull && <PhoneChips data={data} total={inView.total} down={inView.down} warn={inView.warn} onStatus={() => { side.setHidden(false); setSheet((s) => (s === 'peek' ? 'half' : s)) }} />}
+      {mobile && !editing && !topo && !sheetFull && <PhoneChips data={data} total={inView.total} down={inView.down} warn={inView.warn} onStatus={() => { side.setHidden(false); setSheet((s) => (s === 'closed' ? 'half' : s)) }} />}
       {/* Lembar terbuka memendekkan peta: kolom kontrol tidak boleh naik menimpa pil atas (Kontrol 3D), jadi melipat ke kolom kiri */}
       {phoneCtl && !sheetFull && (
-        <div ref={setCtlHost} role="group" aria-label="Kontrol peta" className="absolute right-4 bottom-4 z-6 flex flex-col flex-wrap-reverse items-end gap-2" style={{ maxHeight: 'calc(100% - 11rem)' }}>
+        <div ref={setCtlHost} role="group" aria-label="Kontrol peta" className={cn('absolute right-4 bottom-4 z-6 flex flex-col flex-wrap-reverse items-end gap-2', campusCard && 'hidden')} style={{ maxHeight: 'calc(100% - 11rem)' }}>
           {/* Topologi ponsel punya segmen Peta | Topologi sendiri (topo-light-390); menu aksi tetap untuk Simulasi */}
           {!topo && <ViewToggleBtn />}
           <MapActionsMenu phone />
@@ -1237,9 +1222,9 @@ function TwinBody() {
       {/* Ponsel mode lihat: rail lantai melayang di kiri (desktop memakai floorRail satu kolom dengan kontrol kamera) */}
       {mobile && !editing && !topo && !sheetFull && activeFloors && activeFloors.length > 1 && <FloorSwitcher floors={activeFloors} />}
       {/* Ponsel, level Kampus: kartu status gedung sebagai lembar bawah */}
-      {mobile && !editing && !topo && !buildingId && (
+      {campusCard && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-7">
-          <div className="pointer-events-auto rounded-t-card border-t border-line bg-surface pt-4 shadow-popover empty:hidden">
+          <div className="enter pointer-events-auto rounded-t-card border-t border-line bg-surface pt-4 shadow-popover empty:hidden">
             <CampusCardSlot data={data} variant="sheet" />
           </div>
         </div>

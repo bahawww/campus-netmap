@@ -1,4 +1,7 @@
 import '../maplibreWorker' // harus sebelum peta dibuat; sengaja di sini agar maplibre tidak ikut entry
+import { mergeTwinViewQuery } from '../twinView'
+import { registerTwinSnapshot } from '../menuMemory'
+import { useRoute, writeQueryParam } from '../router'
 import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useCriticalFloat } from '../shell/CriticalAlarm'
@@ -518,6 +521,16 @@ export default function MapView({
     [show3d, devices, buildings, live, telemetry],
   )
   const twin = useTwin3d({ mapRef, show3d, buildingId: building.id, devices, links, incidentStops, traceColor: pal.b3d.trace, cables: cables3dRef, labels: labels3dRef, scene: twin3dRef, coverage: cov3dRef, explodeRef, initialTwin, onApplyView: applyTwinView, onEscape: () => setCablePopup(null), onExplodeTick })
+  // Pindah menu lalu kembali: gedung, lantai, 3D, dan kamera terakhir (menuMemory). node= sekali pakai, tidak ikut.
+  const captureView = twin.captureView
+  useEffect(() => {
+    if (preview) return
+    return registerTwinSnapshot(() => {
+      const search = writeQueryParam(useRoute.getState().search, 'node', '', '')
+      const snap = captureView()
+      return snap ? mergeTwinViewQuery(search, snap) : search
+    })
+  }, [preview, captureView])
   // 3D: perangkat terpilih (dari peta, daftar, atau pencarian) langsung menampilkan jalur ke inti; perubahan mount tidak menghapus jejak dari URL
   const prevSelId = useRef(selectedId)
   useEffect(() => {

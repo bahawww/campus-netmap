@@ -20,6 +20,7 @@ import { PageHeader } from '../components/PageHeader'
 import { num, pct, time, unit, NONE } from '../format'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { onLinkClick } from '../router'
+import { useKept } from '../menuMemory'
 import type { DeviceProps } from '../types'
 import { CardListSkeleton } from '../components/Skeletons'
 import { DashCard, KpiTiles, MAP_H, MAP_SUB, lastNms, loadNms, type Kpi } from './dashUi'
@@ -226,7 +227,7 @@ export function AttentionPanel({ className }: { className?: string }) {
   const live = useLiveDevices()
 
   const attention = ov?.attention ?? []
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useKept('ringkasan.perhatian', false)
   const shown = expanded ? attention : attention.slice(0, MAX_ATTENTION)
   const more = attention.length - MAX_ATTENTION
   const dev = useMemo(() => new Map((data?.devices.features ?? []).map((f) => [f.properties.id, f.properties])), [data])

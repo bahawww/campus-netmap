@@ -578,8 +578,6 @@ html:active-view-transition-type(detail-close)::view-transition-new(page) { anim
 @media screen {
   [data-glide-ready] [role=option][aria-selected=true] { background-color: transparent; }
   [data-seg-ready] > [role=radio][aria-checked=true] { background-color: transparent; }
-  [data-nav-glide-ready] .nm-nav-ind { background-color: transparent; }
-  [data-sub-ready] [aria-current=page] { background-color: transparent; }
   [data-floor-ready] [aria-pressed=true] { background-color: transparent; }
   [data-sidenav-ready] [aria-current=page],
   [data-sidenav-ready] [aria-current=page]:hover { background-color: transparent; }
