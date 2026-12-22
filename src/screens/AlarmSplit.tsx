@@ -21,7 +21,7 @@ import { alarmKindLabel } from '../labels'
 import { Button, Card, DropdownMenu, EmptyState, Heading, StatusDot, TextInput, type MenuItem, type StatusDotVariant } from '../ui'
 import { cn } from '../ui/cn'
 import { FRAME, LINK, alarmTitle, dayOrTime, dur, isKid, kidNoun, levelOf, shortDur, stamp, useDevicePlaces, when, whenZ, type DevicePlace } from './alarmFormat'
-import { DisconnectedRing, LevelTag } from './alarmParts'
+import { DisconnectedRing, LevelTag, useDetailFade } from './alarmParts'
 
 // Titik baris: penyebab terbuka sesuai tingkat (Kritis merah, Peringatan kuning); alarm terdampak (anak) kuning, selesai hijau.
 // Warna selalu didampingi label teks yang sama untuk pembaca layar.
@@ -101,7 +101,7 @@ function AlarmRow({ a, kids, now, selectedId, expanded, last, tabbableId, hrefOf
                 aria-selected={k.id === selectedId}
                 tabIndex={kid === tabbableId ? 0 : -1}
                 onClick={(e) => onLinkClick(e)}
-                className={cn('flex min-h-7 items-center gap-2 rounded-control px-2 text-caption coarse:min-h-11', FOCUS_RING, k.id === selectedId ? 'bg-surface-selected' : 'hover:bg-surface-subtle')}
+                className={cn('flex min-h-7 items-center gap-2 rounded-control px-2 text-caption transition-colors duration-fast ease-out coarse:min-h-11', FOCUS_RING, k.id === selectedId ? 'bg-surface-selected' : 'hover:bg-surface-subtle')}
               >
                 <DisconnectedRing />
                 <span className="shrink-0 tabular-nums text-fg">{k.name || k.device}</span>
@@ -431,7 +431,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onBack
   )
 }
 
-export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeader, listFooter, listState, empty, loaded, listKey, scrollKey, sortByLevel, onDone, onClose }: {
+export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeader, listFooter, listState, empty, loaded, scrollKey, sortByLevel, onDone, onClose }: {
   rows: readonly Alarm[] // daftar tab ini setelah filter
   all: readonly Alarm[] // aktif + riwayat, untuk mencari induk dan anak
   selectedId: number | null
@@ -443,7 +443,6 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
   listState: ReactNode | null // memuat / galat: menggantikan daftar
   empty: ReactNode // daftar kosong
   loaded: boolean // data cukup untuk menyimpulkan alarm terpilih memang tidak ada
-  listKey?: string // berganti saat filter berganti: daftar dipasang ulang dan memudar masuk
   scrollKey?: string // berganti saat filter atau pencarian berganti: daftar digulir ke atas
   sortByLevel?: boolean // tab Aktif: urut menurut urgensi (Kritis dulu, lalu urutan orderAlarms)
   onDone: () => void
@@ -499,10 +498,11 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
     scrollRef.current?.scrollTo(0, 0)
   }, [scrollKey])
   useLayoutEffect(() => { detailRef.current?.scrollTo?.(0, 0) }, [shownId])
+  useDetailFade(detailRef, shownId)
 
   const list = listState ?? (groups.length === 0 ? <div className="fade-in px-5 py-6 max-lg:px-0">{empty}</div> : (
-    // fade-in: daftar memudar masuk saat menggantikan kerangka atau saat filter berganti (key)
-    <div key={listKey} ref={listRef} role="listbox" aria-label="Daftar alarm" onKeyDown={nav.onKeyDown} className="fade-in">
+    // fade-in: daftar memudar masuk saat menggantikan kerangka; filter dan data live hanya menukar baris (tanpa pasang ulang)
+    <div ref={listRef} role="listbox" aria-label="Daftar alarm" onKeyDown={nav.onKeyDown} className="fade-in">
       {groups.map(({ alarm: a, kids }, i) => (
         <AlarmRow
           key={a.id}
