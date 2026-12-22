@@ -17,7 +17,6 @@ import { floorName } from '../dataUtil'
 import { MAP } from '../mapPalette'
 import Shell from '../shell/Shell'
 import { PageHeader } from '../components/PageHeader'
-import { SubSwitch } from '../shell/BottomNav'
 import { DayAxis, DayGrid, DayLegend } from '../components/DayGrid'
 import { RouterLink } from '../components/Panel'
 import { DATA_TIMEOUT_MS, DataState } from '../components/DataState'
@@ -738,13 +737,11 @@ export default function Laporan({ building }: { building?: string }) {
         {!isCampus && (
           <Button as={RouterLink} href={`/laporan${search}`} variant="ghost" size="sm" label="Semua gedung" icon={<ChevronLeft aria-hidden="true" size={16} className="shrink-0" />} className="-mb-2 -ms-3 self-start print:hidden" />
         )}
-        {/* Aksi di luar <header> PageHeader: di bawah lg kepala setinggi kepala Pemantauan dan aksi turun di bawah sub-menu,
-            jadi sub-menu Pemantauan|Laporan tidak melompat di lebar mana pun. Ponsel: segmen selebar penuh, tombol di bawah KPI. */}
+        {/* Di bawah lg aksi turun ke bawah kepala. Ponsel: segmen selebar penuh, tombol di bawah KPI. */}
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 print:hidden">
-          <PageHeader title={pageTitle} subtitle={subtitle} stack className="min-w-0 grow basis-64" />
+          <PageHeader title={pageTitle} subtitle={subtitle} className="min-w-0 grow basis-64" />
           <div className="flex flex-wrap items-center gap-2 max-lg:hidden">{periodSeg()}{printBtn()}</div>
         </div>
-        <div className="block min-h-11 lg:hidden print:hidden"><SubSwitch /></div>
         <div className="sm:hidden print:hidden">{periodSeg(true)}</div>
         <div className="flex flex-wrap items-center gap-2 max-sm:hidden lg:hidden print:hidden">{periodSeg()}{printBtn()}</div>
 

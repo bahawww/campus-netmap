@@ -16,7 +16,7 @@ import { startTabGlide } from '../src/components/Glide'
 import { startSkeletonHandoff, useSkeletonHandoff } from '../src/components/SkeletonHandoff'
 import { DashCard } from '../src/screens/dashUi'
 import { Popup } from '../src/ui/popup'
-import { BottomNav, SubSwitch } from '../src/shell/BottomNav'
+import { BottomNav } from '../src/shell/BottomNav'
 import { SideNav, SideNavItem } from '../src/shell/frame'
 import { createSpring1D, createSpring2D } from '../src/formwork/spring'
 import { easings, springEasings } from '../src/formwork/motionTokens'
@@ -319,7 +319,7 @@ describe('Tap pill glide', () => {
 
   it('BottomNav menandai tab aktif di tempatnya dan pindah seketika', () => {
     act(() => { useRoute.setState({ path: '/pemantauan', search: '' }) })
-    const { container } = render(<><BottomNav /><SubSwitch /></>)
+    const { container } = render(<BottomNav />)
     const on = () => [...container.querySelectorAll('[data-nav-ind=on]')].map((e) => e.closest('a')!.getAttribute('href'))
     expect(on()).toEqual(['/pemantauan'])
     act(() => { useRoute.setState({ path: '/perangkat', search: '' }) })

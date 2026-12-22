@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { cleanup, render, screen } from '@testing-library/react'
 stubGlobal('location', Object.assign(window.location, { protocol: 'http:', host: '127.0.0.1:1' }))
 const { default: Shell } = require('../src/shell/Shell')
-const { BottomNav, subGroupFor } = require('../src/shell/BottomNav')
+const { BottomNav } = require('../src/shell/BottomNav')
 const { useRoute } = require('../src/router')
 const { LEGACY_REDIRECTS } = require('../next.config')
 const root = join(__dirname, '..')
@@ -20,8 +20,6 @@ describe('Syslog dan menu Log dihapus', () => {
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     render(<BottomNav />)
     expect(screen.getAllByRole('link').filter((a) => a.getAttribute('href') === '/log')).toEqual([])
-    expect(subGroupFor('/alarm')).toBeUndefined()
-    expect(subGroupFor('/log')).toBeUndefined()
     sessionStorage.removeItem('fw.rail.narrow')
   })
 

@@ -649,7 +649,11 @@ function PhoneChips({ data, total, down, warn, onStatus }: { data: Data; total: 
       </span>
       <span className="flex-1" />
       <span className="pointer-events-auto inline-flex shrink-0">
-        <Popover label="Lapisan peta" placement="below" alignment="end" width={280} content={<div className="py-1"><LayerToggles /></div>}>
+        <Popover label="Lapisan peta" placement="below" alignment="end" width={280} content={<div className="py-1">
+          <LayerToggles />
+          {/* Kredit wajib lisensi data peta: tombol "i" bawaan MapLibre disembunyikan di ponsel (index.css) */}
+          <p className="mt-1 border-t border-line px-2 pt-2 text-caption text-fg-muted">Peta: OpenFreeMap, ©&nbsp;OpenMapTiles, ©&nbsp;<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline underline-offset-2">OpenStreetMap</a></p>
+        </div>}>
           <span className="inline-flex"><IconButton label="Lapisan peta" variant="secondary" size="md" icon={<Layers aria-hidden="true" className="size-4 shrink-0" />} /></span>
         </Popover>
       </span>
