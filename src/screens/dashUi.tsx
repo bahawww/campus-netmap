@@ -4,7 +4,7 @@
 import { useId, useLayoutEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { CheckCircle2, ChevronRight } from '../icons'
 import { nms as fetchNms, type Nms } from '../live'
-import { onLinkClick } from '../router'
+import { currentTransition, onLinkClick } from '../router'
 import { cn } from '../ui/cn'
 import { Ticker } from '../components/Row'
 import { Card, ProgressBar, StatusDot } from '../ui'
@@ -29,16 +29,11 @@ export function useSettled(morphToo = true) {
   const [ready, setReady] = useState(false)
   useLayoutEffect(() => {
     let live = true
-    let timer: ReturnType<typeof setTimeout> | undefined
     const go = () => { if (live) setReady(true) }
-    const doc = document as { activeViewTransition?: { finished: Promise<void>; types?: ReadonlySet<string> } | null }
-    const vt = doc.activeViewTransition
-    if (vt && !morphToo && vt.types?.has('morph')) go()
-    else if (vt) vt.finished.then(go, go)
-    // Browser dengan View Transitions tapi tanpa activeViewTransition: durasi gerak halaman + jeda
-    else if ('startViewTransition' in document && !('activeViewTransition' in document)) timer = setTimeout(go, 350)
+    const vt = currentTransition()
+    if (vt && (morphToo || !vt.types.includes('morph'))) void vt.finished.then(go)
     else go()
-    return () => { live = false; clearTimeout(timer) }
+    return () => { live = false }
   }, [morphToo])
   return ready
 }

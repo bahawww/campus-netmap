@@ -20,7 +20,7 @@ import { BottomNav, SubSwitch } from '../src/shell/BottomNav'
 import { SideNav, SideNavItem } from '../src/shell/frame'
 import { createSpring1D, createSpring2D } from '../src/formwork/spring'
 import { easings, springEasings } from '../src/formwork/motionTokens'
-import { navigate, registerNextRouter, syncFromNext, useRoute } from '../src/router'
+import { currentTransition, isTransitioning, navigate, registerNextRouter, syncFromNext, useRoute, watchTransitions } from '../src/router'
 
 const origMatchMedia = window.matchMedia
 const origRaf = window.requestAnimationFrame
@@ -88,6 +88,23 @@ function mockAnimate() {
     } as unknown as Animation
   }
   return calls
+}
+
+// Transisi layar tiruan yang dikendalikan tes: show() = potret baru tampil, finish() = selesai
+function fakeTransition(types: string[] = []) {
+  const p = () => { let done = () => {}; const promise = new Promise<void>((r) => { done = r }); return { promise, done } }
+  const ready = p(), finished = p()
+  const skipTransition = jest.fn(() => finished.done())
+  const doc = document as Document & { startViewTransition?: unknown }
+  Object.defineProperty(doc, 'startViewTransition', { configurable: true, writable: true, value: () => ({ ready: ready.promise, finished: finished.promise, skipTransition }) })
+  watchTransitions(doc as Parameters<typeof watchTransitions>[0])
+  ;(doc.startViewTransition as (o: object) => void)({ update: () => {}, types })
+  const flush = async () => { for (let i = 0; i < 6; i++) await Promise.resolve() }
+  return {
+    skipTransition,
+    show: async () => { ready.done(); await flush() },
+    finish: async () => { ready.done(); finished.done(); await flush(); Reflect.deleteProperty(doc, 'startViewTransition') },
+  }
 }
 
 function mockRect(el: Element, rect: Partial<DOMRect>) {
@@ -668,29 +685,69 @@ describe('Blink-free page transitions', () => {
     return calls
   }
 
-  it('navigate meneruskan jenis gerak ke router Next, tanpa animasi WAAPI di halaman, dan melewati transisi yang masih berjalan', () => {
+  it('navigate meneruskan jenis gerak ke router Next, tanpa animasi WAAPI di halaman, dan melewati transisi yang masih berjalan', async () => {
     const anims = mockAnimate()
     const push = jest.fn()
     const replace = jest.fn()
-    const skipTransition = jest.fn()
     const unregister = registerNextRouter({ push, replace })
-    Object.defineProperty(document, 'activeViewTransition', { configurable: true, value: { skipTransition } })
+    const vt = fakeTransition(['page'])
     try {
       useRoute.setState({ path: '/', search: '', navSeq: 0 })
+      expect(currentTransition()?.types).toEqual(['page'])
       navigate('/alarm')
       expect(push).toHaveBeenLastCalledWith('/alarm', { scroll: false, transitionTypes: ['page'] })
+      await Promise.resolve()
+      expect(vt.skipTransition).not.toHaveBeenCalled() // sebelum potret siap, melewatkan menolak janji milik React
+      await vt.show()
+      expect(vt.skipTransition).toHaveBeenCalledTimes(1)
       navigate('/digital-twin')
       expect(push).toHaveBeenLastCalledWith('/digital-twin', { scroll: false, transitionTypes: ['morph'] })
       navigate('/laporan', { replace: true })
       expect(replace).toHaveBeenLastCalledWith('/laporan', { scroll: false })
-      expect(skipTransition).toHaveBeenCalledTimes(3)
       syncFromNext('/laporan', '')
       expect(useRoute.getState().path).toBe('/laporan')
       expect(anims).toHaveLength(0)
+      mockMatchMedia({ reduced: true })
+      navigate('/perangkat')
+      expect(push).toHaveBeenLastCalledWith('/perangkat', { scroll: false })
     } finally {
+      await vt.finish()
       unregister()
-      Reflect.deleteProperty(document, 'activeViewTransition')
       useRoute.setState({ path: '/', search: '', navSeq: 0 })
+    }
+    expect(isTransitioning()).toBe(false)
+  })
+
+  it('klik selama transisi diteruskan setelah gerak selesai; klik ke layar lama yang belum tergantikan dibuang', async () => {
+    const main = document.createElement('div')
+    main.setAttribute('role', 'main')
+    mockRect(main, { left: 200, top: 0, width: 800, height: 600 })
+    const btn = document.createElement('button')
+    document.body.append(main, btn)
+    const onClick = jest.fn()
+    btn.addEventListener('click', onClick)
+    const origFromPoint = document.elementFromPoint
+    document.elementFromPoint = () => btn
+    const click = (x: number) => {
+      const e = new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: 10, detail: 1 })
+      Object.defineProperty(e, 'isTrusted', { value: true })
+      document.documentElement.dispatchEvent(e)
+      return e
+    }
+    const vt = fakeTransition(['page'])
+    try {
+      expect(click(300).defaultPrevented).toBe(true)
+      await vt.show()
+      expect(vt.skipTransition).not.toHaveBeenCalled()
+      click(300)
+      await vt.finish()
+      expect(vt.skipTransition).toHaveBeenCalledTimes(1)
+      expect(onClick).toHaveBeenCalledTimes(1)
+      expect(click(300).defaultPrevented).toBe(false) // layar diam: klik biasa
+    } finally {
+      await vt.finish()
+      document.elementFromPoint = origFromPoint
+      main.remove(); btn.remove()
     }
   })
 
@@ -699,7 +756,7 @@ describe('Blink-free page transitions', () => {
     const stop = startSkeletonHandoff(document.body)
 
     const entering = document.createElement('div')
-    Object.defineProperty(document, 'activeViewTransition', { configurable: true, value: {} })
+    const vt = fakeTransition()
     const hostA = document.createElement('div')
     mockRect(hostA, { left: 0, top: 0, width: 120, height: 60 })
     const skA = document.createElement('div')
@@ -716,7 +773,7 @@ describe('Blink-free page transitions', () => {
     expect(document.body.querySelector('[data-handoff-ghost]')).toBeNull()
     expect(anims).toHaveLength(0)
     entering.remove()
-    Reflect.deleteProperty(document, 'activeViewTransition')
+    await vt.finish()
 
     const hostB = document.createElement('div')
     mockRect(hostB, { left: 0, top: 0, width: 120, height: 60 })

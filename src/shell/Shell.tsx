@@ -31,7 +31,7 @@ import '../rejectNotice'
 import { fmtAgo, refreshLive, SOURCE_NAME, useLive } from '../live'
 import { fmtAge, refreshMetrics, useMetrics, useSyncAge } from '../metrics/client'
 import { useConnection } from '../connection'
-import { isSectionChange, onLinkClick, useRoute } from '../router'
+import { isSectionChange, onLinkClick, useNavRoute, useRoute } from '../router'
 import { CAMPUS, PRODUCT_NAME } from '../labels'
 import { useDataStore } from '../dataStore'
 import { createPortal } from 'react-dom'
@@ -93,7 +93,11 @@ const railCollapsed = (narrow: boolean) => (narrow ? (ssGet('fw.rail.narrow') ??
 const refitMap = () => window.dispatchEvent(new Event('resize')) // MapLibre perlu tahu kontainernya berubah lebar
 
 // Pintasan lewat router SPA; SideNavItem/Breadcrumb meneruskan MouseEvent dari tautan yang sama
-const spa = (e: ReactMouseEvent) => onLinkClick(e as ReactMouseEvent<HTMLAnchorElement>)
+// Peta <-> Topologi: jalur sama, hanya ?view= yang berganti, jadi geraknya diminta eksplisit
+const spa = (e: ReactMouseEvent) => {
+  const a = e.currentTarget as HTMLAnchorElement
+  onLinkClick(e as ReactMouseEvent<HTMLAnchorElement>, a.pathname === location.pathname && a.search !== location.search ? { transition: true } : undefined)
+}
 // Item sidebar: klik pointer melepas fokus link, supaya tombol pintas halaman berikutnya (j/k, /) tidak menyalakan cincin fokus di item aktif; Enter papan ketik (detail 0) tetap fokus
 const navClick = (e: ReactMouseEvent) => { spa(e); if (e.detail > 0) (e.currentTarget as HTMLElement).blur() }
 
@@ -112,8 +116,7 @@ function RailBadge({ n }: { n: number }) {
 
 // Item navigasi. Alarm: jumlah alarm terbuka (merah), juga di pojok ikon saat rail. Perangkat: jumlah perangkat (abu).
 function NavSections() {
-  const path = useRoute((s) => s.path)
-  const search = useRoute((s) => s.search)
+  const { path, search } = useNavRoute()
   const onTopo = path === '/digital-twin' && new URLSearchParams(search).get('view') === 'topologi'
   const openAlarms = useAlarms((s) => s.active.filter(isOpen).length)
   const devices = useDataStore((s) => s.data?.devices.features.length ?? 0)
@@ -629,6 +632,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   const frame = useMemo(() => ({ setPage, actions: actionsEl, mobileActions: mobileActionsEl, setBack, backFn, backActions: backActionsEl }), [actionsEl, mobileActionsEl, backActionsEl])
   // Wadah gulir bertahan antarhalaman: pindah seksi mulai dari atas seperti saat frame masih dipasang ulang; item dalam seksi yang sama tidak
   const path = useRoute((r) => r.path)
+  const navRoute = useNavRoute() // pil sidebar meluncur sejak klik, tidak menunggu halaman
   const sub = !!subGroupFor(path) // rute gabungan: sub-menu ponsel di atas isi
   const slot = useRef<HTMLDivElement>(null)
   const prevPath = useRef(path)
@@ -807,7 +811,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
               <SideNav
                 width={railed ? SIDE_RAIL : SIDE_OPEN}
                 collapsible={{ isCollapsed: railed }}
-                activeKey={`${path}|${onTopo ? 'topologi' : ''}|${railed ? '1' : '0'}`}
+                activeKey={`${navRoute.path}${navRoute.search}|${railed ? '1' : '0'}`}
                 head={<SidebarHead railed={railed} disabled={editing} onToggle={toggleRail} />}
                 foot={<SidebarFoot railed={railed} />}
               >

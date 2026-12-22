@@ -12,9 +12,20 @@ const trim = (p: string) => p.replace(/\/+$/, '') || '/'
 const here = () =>
   typeof location === 'undefined'
     ? { path: '/', search: '' }
-    : { path: trim(location.pathname), search: location.search }
+    : { path: trim(location.pathname ?? '/'), search: location.search ?? '' } // stub location di tes bisa tanpa keduanya
 
 export const useRoute = create<{ path: string; search: string; navSeq: number }>(() => ({ ...here(), navSeq: 0 }))
+
+// Tujuan navigasi yang belum ter-commit: menu (sidebar, navbar bawah) menandainya seketika saat diklik, sebelum halaman siap
+const useNavTarget = create<{ to: { path: string; search: string } | null }>(() => ({ to: null }))
+const clearTarget = () => { if (useNavTarget.getState().to) useNavTarget.setState({ to: null }) }
+/** Jalur untuk penanda menu: tujuan klik terakhir, atau jalur yang tampil. */
+export function useNavRoute() {
+  const to = useNavTarget((s) => s.to)
+  const path = useRoute((s) => s.path)
+  const search = useRoute((s) => s.search)
+  return to ?? { path, search }
+}
 
 // ---- Jembatan ke next/navigation
 type NextNav = (href: string, opts?: { scroll?: boolean; transitionTypes?: string[] }) => void
@@ -37,12 +48,13 @@ export function syncFromNext(pathname: string, search: string) {
   const cur = useRoute.getState()
   if (cur.path !== path || cur.search !== s) useRoute.setState({ path, search: s, navSeq: cur.navSeq + 1 })
   if (pending !== null && same(pending, path)) { pending = null; scrollTop() }
+  if (pending === null) clearTarget()
 }
 
 // Tombol Back/Forward browser: isi berganti seketika tanpa animasi (geser-kembali di iOS dan Android sudah menganimasikannya sendiri).
 // Next memulihkan halaman dan bridge menyalin jalurnya; listener ini hanya untuk mode tanpa Next.
 if (typeof addEventListener === 'function') {
-  addEventListener('popstate', () => { if (!nextRouter) useRoute.setState((s) => ({ ...here(), navSeq: s.navSeq + 1 })) })
+  addEventListener('popstate', () => { pending = null; clearTarget(); if (!nextRouter) useRoute.setState((s) => ({ ...here(), navSeq: s.navSeq + 1 })) })
 }
 
 // M1: pindah halaman memudar hanya bila segmen jalur pertama berganti (/alarm -> /laporan), bukan /alarm/1 -> /alarm/2,
@@ -60,15 +72,51 @@ export function shouldTransition(fromPath: string, to: string, opts: { replace?:
 export type MotionType = 'page' | 'morph' | 'detail-open' | 'detail-close' | 'view'
 export const isMapMorph = (fromPath: string, toPath: string) => section(fromPath) === 'digital-twin' || section(toPath) === 'digital-twin'
 
-type Doc = Document & {
-  activeViewTransition?: { skipTransition: () => void } | null
-  startViewTransition?: (opts: { update: () => void; types: string[] }) => { finished: Promise<void>; ready: Promise<void>; updateCallbackDone: Promise<void> }
-}
+type Start = NonNullable<Document['startViewTransition']>
+type Doc = Omit<Document, 'startViewTransition'> & { startViewTransition?: Start } // belum ada di semua browser
 const getDoc = () => (typeof document === 'undefined' ? null : (document as Doc))
-/** Transisi masih berjalan saat pengguna sudah pindah lagi: langsung ke akhir, supaya klik cepat tidak mengantre di belakang animasi. */
-const skipRunning = () => getDoc()?.activeViewTransition?.skipTransition()
-/** Halaman sedang bersilang-pudar: animasi masuk di dalamnya (serah-terima skeleton) tidak perlu berjalan lagi. */
-export const isTransitioning = () => !!getDoc()?.activeViewTransition
+const noop = () => undefined
+
+// Satu catatan transisi yang sedang berjalan, milik React maupun withViewTransition (document.activeViewTransition belum ada di semua browser)
+type Running = { t: ViewTransition; types: readonly string[]; shown: boolean }
+let running: Running | null = null
+/** Selama transisi yang masih berjalan: jenis geraknya dan janji selesainya (tidak pernah menolak). Null = layar diam. */
+export const currentTransition = () => (running ? { types: running.types, finished: running.t.finished.catch(noop) } : null)
+export const isTransitioning = () => running !== null
+/** Langsung ke akhir, supaya klik cepat tidak mengantre di belakang animasi. Sebelum `ready` melewatkan akan menolak janji milik React. */
+const skipRunning = () => { const r = running; if (r) r.t.ready.then(() => r.t.skipTransition(), noop) }
+
+export function watchTransitions(doc: Doc) {
+  const start = doc.startViewTransition?.bind(doc)
+  if (!start) return
+  doc.startViewTransition = (opts) => {
+    const r: Running = { t: start(opts), types: typeof opts === 'object' ? [...(opts.types ?? [])] : [], shown: false }
+    running = r
+    r.t.ready.then(() => { r.shown = true }, noop)
+    const done = () => { if (running === r) running = null }
+    r.t.finished.then(done, done)
+    return r.t
+  }
+  // Potret transisi menutupi halaman dan menelan klik, dan klik tepat saat React meng-commit lolos dari onClick (tautan memuat ulang
+  // dokumen). Jadi: klik selama transisi menyelesaikan geraknya dulu, lalu diteruskan ke elemen yang sekarang ada di titik itu.
+  doc.defaultView?.addEventListener('click', (e) => {
+    const r = running
+    if (!r || !e.isTrusted || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    const { clientX, clientY } = e
+    const key = e.detail === 0 ? e.target : null // Enter/Spasi: titiknya tidak berarti, sasarannya elemen berfokus
+    const box = doc.querySelector('[role=main]')?.getBoundingClientRect()
+    // Potret baru belum tampil: di area halaman pengguna masih melihat layar lama, jadi klik itu bukan untuk layar baru
+    if (!key && !r.shown && box && clientX >= box.left && clientX < box.right && clientY >= box.top && clientY < box.bottom) return
+    skipRunning()
+    const send = () => (key ?? doc.elementFromPoint(clientX, clientY))?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, detail: e.detail, clientX, clientY }))
+    r.t.finished.then(send, send)
+  }, true)
+  // Ctrl K dan sejenisnya: lapisan yang terbuka di tengah gerak akan tertutup potret
+  doc.defaultView?.addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey) skipRunning() }, true)
+}
+if (typeof document !== 'undefined') watchTransitions(document as Doc)
 
 /** Perubahan state sinkron (bukan ganti jalur) yang bersilang-pudar di area main. */
 export function withViewTransition(go: () => void) {
@@ -80,7 +128,7 @@ export function withViewTransition(go: () => void) {
   try {
     const t = doc.startViewTransition({ update: run, types: ['view'] })
     // Transisi yang dilewati menolak janjinya; itu bukan galat
-    for (const p of [t.ready, t.finished]) p.catch(() => undefined)
+    for (const p of [t.ready, t.finished]) p.catch(noop)
   } catch { run() } // browser lama: startViewTransition hanya menerima fungsi
 }
 
@@ -98,6 +146,8 @@ export function motionFor(fromPath: string, to: string, opts: { replace?: boolea
   if (shouldTransition(fromPath, to, opts)) return isMapMorph(fromPath, toPath) ? 'morph' : isSectionChange(fromPath, toPath) ? 'page' : null
   if (opts.replace || opts.transition === false || !sameDetailRoute(fromPath, toPath)) return null
   const depth = (p: string) => trim(p).split('/').length
+  // Laporan gedung di desktop menggantikan seluruh halaman (tanpa panel samping), jadi geraknya seperti ganti halaman
+  if (section(toPath) === 'laporan' && depth(toPath) !== depth(fromPath) && typeof matchMedia === 'function' && matchMedia('(min-width: 1024px)').matches) return 'page'
   return depth(toPath) > depth(fromPath) ? 'detail-open' : depth(toPath) < depth(fromPath) ? 'detail-close' : null
 }
 
@@ -107,9 +157,10 @@ export function navigate(to: string, opts: { replace?: boolean; transition?: boo
   const target = router && typeof location !== 'undefined' ? new URL(to, location.href) : null
   if (router && target && !same(target.pathname, location.pathname)) {
     // Jalur berganti: React memotret layar tepat saat halaman baru ter-commit (<ViewTransition>), jadi layar tidak beku selama menunggu
-    const motion = motionFor(useRoute.getState().path, to, opts)
+    const motion = prefersReducedMotion() ? null : motionFor(useRoute.getState().path, to, opts)
     skipRunning()
     pending = target.pathname
+    useNavTarget.setState({ to: { path: trim(target.pathname), search: target.search } })
     // Detail di rute yang sama (/perangkat -> /perangkat/:id, J/K di panel terbelah): halaman dipasang di layout segmen dan
     // membaca usePathname(), sedangkan page.tsx detail kosong. History API asli (disinkronkan Next ke usePathname) cukup, tanpa
     // round trip RSC per id yang menahan tiap klik/J/K sejauh latensi ke server. Jalur lain tetap lewat router Next.

@@ -520,6 +520,7 @@ html:active-view-transition-type(view) [role=main] { view-transition-name: page;
 /* Lapisan yang melayang di atas main ikut dipotret supaya tidak tertutup potret halaman */
 html:active-view-transition [data-vt-bottomnav] { view-transition-name: bottomnav; }
 html:active-view-transition [data-vt-toast]:not(:empty) { view-transition-name: toast; }
+html:active-view-transition [data-critical] { view-transition-name: critical; }
 /* Animasi masuk di halaman baru langsung selesai. Durasi 0, bukan animation: none: none akan memutar ulang animasinya saat transisi usai. */
 html:active-view-transition .fade-in,
 html:active-view-transition .enter,
@@ -530,13 +531,17 @@ html:active-view-transition .ui-handoff-in { animation-duration: 0s; animation-d
 ::view-transition-group(detail-list),
 ::view-transition-group(detail-panel),
 ::view-transition-group(bottomnav),
+::view-transition-group(critical),
 ::view-transition-group(toast) { animation: none; }
 ::view-transition-image-pair(page) { overflow: clip; }
 ::view-transition-group(bottomnav) { z-index: 1; }
+::view-transition-group(critical),
 ::view-transition-group(toast) { z-index: 2; }
 ::view-transition-old(bottomnav),
+::view-transition-old(critical),
 ::view-transition-old(toast) { display: none; }
 ::view-transition-new(bottomnav),
+::view-transition-new(critical),
 ::view-transition-new(toast) { animation: none; }
 ::view-transition-old(page),
 ::view-transition-old(detail-list),

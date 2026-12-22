@@ -1766,13 +1766,6 @@ export default function Access({ user }: { user?: string }) {
             {addButton}
           </div>
 
-          {/* Pemuatan pertama memesan tinggi pemberitahuan di bawah ini: tanpa itu baris tab dan kartu turun saat hitungan tiba */}
-          {usersLoading && (
-            <div aria-hidden="true" inert className="relative">
-              <div className="invisible"><Notice status="warning" title="00 percobaan masuk gagal dalam 24 jam terakhir." action={<Button size="sm" variant="secondary" label="Lihat di log" />} /></div>
-              <div className="absolute inset-0 rounded-panel border border-line bg-surface-hover" />
-            </div>
-          )}
           {!bothDenied && failed24h > 0 && (
             <Notice
               status="warning"
