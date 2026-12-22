@@ -1,4 +1,4 @@
-import { CAP_H, PARAPET_H, ROOF_H, SLAB_H, WALL_FRAC, buildStoreys3d, splitWallByDoors, wallQuad } from '../src/components/storeys3d'
+import { CAP_H, PARAPET_H, ROOF_H, SLAB_H, WALL_FRAC, WALL_T, buildStoreys3d, splitWallByDoors, wallQuad } from '../src/components/storeys3d'
 import { areaM2, center, distM, mPerDeg, open, rectAround, rectRing, simpleRing, stairRun, subtractPolys, type Pt } from '../src/geo'
 import { EXPLODE_MAX, Z_EXAG, elevation, explodeFactor, riseBetween, setFloorHeights } from '../src/links'
 import { stairInfo, stairParts, stairSpec } from '../src/stairs'
@@ -445,5 +445,11 @@ describe('atap, parapet, kolom struktur, dan fasad kaca 3D', () => {
     expect(featsOff.filter((x) => x.properties.kind === 'facade')).toHaveLength(0)
     expect(featsOff.filter((x) => x.properties.kind === 'glassWall' && x.properties.level === 1)).toHaveLength(5)
     expect(featsOff.filter((x) => x.properties.kind === 'wall' && x.properties.level === 1)).toHaveLength(0)
+  })
+})
+
+describe('dinding ruangan tebal', () => {
+  it('WALL_T 0,3 m: dinding ruangan terbaca sebagai dinding 3D tebal (bukan garis)', () => {
+    expect(WALL_T).toBeCloseTo(0.3, 6)
   })
 })

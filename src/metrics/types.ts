@@ -16,7 +16,11 @@ export interface Summary {
   buildings: BuildingHealth[]
   nodes: number; links: number
 }
-export interface DeviceMetric { id: string; name: string; ip: string; type: string; building: string; level: number; health: Health; latencyMs: number | null; lossPct: number | null; score: number | null }
+export interface DeviceMetric { id: string; name: string; ip: string; type: string; building: string; level: number; health: Health; latencyMs: number | null; lossPct: number | null; score: number | null
+  /** Jumlah klien Wi-Fi terhubung (AP saja). null = AP tanpa data (mati), undefined = bukan AP / sumber tidak mendukung. */
+  clients?: number | null
+  /** Beban radio AP (%). null = tanpa data. */
+  loadPct?: number | null }
 export interface LinkMetric { id: string; a: string; b: string; name: string; utilPct: number; capacityGbps: number; note: string; backbone: boolean }
 export interface Throughput { range: Range; labels: string[]; inbound: number[]; outbound: number[]; unit: 'Gbps'; peak: { value: number; at: string } }
 export interface MetricEvent { id: string; t: number; tone: 'error' | 'warning' | 'neutral' | 'success'; title: string; detail: string; device?: string }

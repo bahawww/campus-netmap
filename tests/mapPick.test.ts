@@ -17,6 +17,7 @@ stubGlobal('fetch', jest.fn(() => Promise.resolve(new Response(JSON.stringify(BA
 
 type CapturedMapProps = {
   onClick?: (e: unknown) => void
+  onDblClick?: (e: unknown) => void
   onMouseDown?: (e: unknown) => void
   onMouseMove?: (e: unknown) => void
   cursor?: string
@@ -274,6 +275,7 @@ function makeEvt(feats: FakeFeat[], opts: { shiftKey?: boolean; button?: number;
     features: feats,
     originalEvent: { shiftKey: opts.shiftKey ?? false, button: opts.button ?? 0, target: opts.target ?? null },
     target: { getZoom: () => opts.zoom ?? 19 },
+    preventDefault: () => {},
   }
 }
 
@@ -697,10 +699,13 @@ describe('MapView pick karakterisasi (harness tanpa WebGL)', () => {
 
   it('jalur langka: mode edit 2D memilih kabel/pintu, ringkasan (overview), alat device/link 3D, dan pra-pick', async () => {
     await mountMap(false)
-    // Mode lihat ringkasan (overview = ''): klik bld-fill masuk gedung, klik device masuk gedung+lantai
-    act(() => { useMapStore.setState({ buildingId: '', level: 0, selectedId: null }) })
+    // Mode lihat ringkasan (level Kampus): klik sekali bld-fill = kartu status (campusSel), klik dua kali = masuk gedung
+    act(() => { useMapStore.setState({ buildingId: '', level: 0, selectedId: null, campusSel: null }) })
     act(() => mapMock.captured.onClick!(makeEvt([{ layer: { id: 'bld-fill' }, properties: { id: 'b1' } }])))
+    expect(useMapStore.getState()).toMatchObject({ buildingId: '', campusSel: 'b1' })
+    act(() => mapMock.captured.onDblClick!(makeEvt([{ layer: { id: 'bld-fill' }, properties: { id: 'b1' } }])))
     expect(useMapStore.getState().buildingId).toBe('b1')
+    expect(useMapStore.getState().campusSel).toBeNull()
 
     act(() => { useMapStore.setState({ buildingId: '', level: 0, selectedId: null }) })
     act(() => mapMock.captured.onClick!(makeEvt([{ layer: { id: 'devices-hit' }, properties: { id: 'sw-b2', building: 'b2', level: 1 } }])))

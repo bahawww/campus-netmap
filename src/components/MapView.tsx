@@ -32,7 +32,8 @@ import { coverageCached } from '../coverage'
 import { buildGraph, impactWaves, useAnalysis } from '../analysis'
 import { splitPreview } from '../split'
 import { effStatus, useLiveDevices } from '../live'
-import { deviceColor, deviceTelemetryStatus, floorHealthOf, linkTelemetry, useColorMode, useTelemetry } from '../telemetry'
+import { deviceClients, deviceColor, deviceTelemetryStatus, floorHealthOf, linkTelemetry, useColorMode, useTelemetry } from '../telemetry'
+import { CAMERA_GLIDE_MS, buildingCode, countStatus, focusPadding, offscreenForSelect, pinAlpha, pinCompact } from '../twinLevel'
 import { basemapLayerHidden, useBaseStyle } from '../basemap'
 import { useTheme } from '../theme'
 import { EXPLODE_DEFAULT, cableHiddenByFloor, deviceCube, elevation, explodeFactor, floorH, linkMeta, riseBetween } from '../links'
@@ -253,6 +254,17 @@ export default function MapView({
   const siteFilter = useMapStore((s) => s.siteFilter)
   const select = useMapStore((s) => s.select)
   const setBuilding = useMapStore((s) => s.setBuilding)
+  const campusSel = useMapStore((s) => s.campusSel)
+  const setCampusSel = useMapStore((s) => s.setCampusSel)
+  // HP (< 700 px): AP normal tampil sebagai titik tanpa label (ketuk untuk nama)
+  const [phone, setPhone] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(width < 700px)')
+    const on = () => setPhone(mq.matches)
+    on()
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
   const showLinksMap = useMapStore((s) => s.showLinks)
   const showLabelsMap = useMapStore((s) => s.showLabels)
   const showCoverage = useMapStore((s) => s.showCoverage)
@@ -323,6 +335,9 @@ export default function MapView({
   const planMove = usePlan((st) => st.adjust) && !!plan && !plan.hidden && !plan.locked && !(editing && !isPickable('plan', lay))
   const can3d = canEditIn3d(editing, tool, mode, focusOn, planMove)
   const show3d = is3d && can3d
+  // Level Kampus 3D: chip status (campusLabels3d) menggantikan label nama gedung dan chip "!" 2D, supaya tidak dobel
+  const [campusReady, setCampusReady] = useState(false) // layer chip sudah terpasang: sebelum itu label 2D tetap tampil (chunk dimuat lazy)
+  const campus3d = show3d && overview && !editing && campusReady
   const wasCan3d = useRef(true)
   useEffect(() => {
     if (is3d && editing && !can3d && wasCan3d.current) {
@@ -346,7 +361,7 @@ export default function MapView({
     if (first.current) { first.current = false; view.center = initialCamera?.center ?? building.center; return }
     if (camOnce.current) { camOnce.current = false; return }
     if (skipFly.current) { skipFly.current = false; return }
-    mapRef.current?.flyTo(overview ? { ...HOME, duration: 1200 } : { center: building.center, zoom: building.zoom })
+    mapRef.current?.flyTo(overview ? { ...HOME, duration: CAMERA_GLIDE_MS } : { center: building.center, zoom: building.zoom, duration: CAMERA_GLIDE_MS })
   }, [buildingId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Mode menonton: ikuti gedung, lantai, dan kamera orang yang dipilih. Orang itu pergi = berhenti.
@@ -508,12 +523,14 @@ export default function MapView({
     prevSelId.current = selectedId
     if (show3d && !twin.tour.active) twin.setTraceSel(!editing && selectedId ? { kind: 'dev', id: selectedId } : null)
   }, [show3d, editing, selectedId, twin.tour.active]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Terbang ke perangkat terpilih: sisakan ruang untuk kartu detail kanan supaya perangkat (dan pin-nya) tidak tertutup
+  const focusPad = () => focusPadding({ phone: typeof window !== 'undefined' && window.matchMedia('(width < 700px)').matches, editing, padLeft, padRight })
   const lastFocusSeq = useRef(useMapStore.getState().focus3d?.seq ?? 0)
   useEffect(() => {
     if (preview || !focus3d || focus3d.seq === lastFocusSeq.current || !can3d) return
     lastFocusSeq.current = focus3d.seq
     if (!is3d) { skip3dCam.current = true; set3d(true) }
-    twin.focusDevice(focus3d.id)
+    twin.focusDevice(focus3d.id, focusPad())
   }, [focus3d, can3d, is3d, preview]) // eslint-disable-line react-hooks/exhaustive-deps
   // Alat ruler editor di 3D = penggaris twin; ganti alat atau keluar edit mematikannya. Tidak dibaca rulerActive di deps agar tombol "Ukur 3D" tetap bisa dimatikan
   useEffect(() => {
@@ -528,7 +545,7 @@ export default function MapView({
   const storeys = useMemo(() => (show3d ? buildStoreys3d(buildings, rooms, doors) : []), [show3d, buildings, rooms, doors])
   const floors3d = useMemo<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
-    features: storeys.filter((f) => f.properties.kind === 'mass' || f.properties.kind === 'cap').map((f) => ({ ...f, properties: { ...f.properties, health: healthOf(f.properties.id).health, sel: !overview && f.properties.id === building.id } })),
+    features: storeys.filter((f) => f.properties.kind === 'mass' || f.properties.kind === 'cap').map((f) => ({ ...f, properties: { ...f.properties, health: healthOf(f.properties.id).health, anyDown: healthOf(f.properties.id).down > 0, sel: !overview && f.properties.id === building.id } })),
   }), [storeys, devices, live, telemetry, overview, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const twinBld = useMemo(() => (overview ? { storeys: [], anchor: null } : {
     storeys: storeys.filter((f) => f.properties.id === building.id && (f.properties.kind === 'slab' || f.properties.kind === 'wall' || f.properties.kind === 'glassWall' || f.properties.kind === 'step' || f.properties.kind === 'rail' || f.properties.kind === 'door' || f.properties.kind === 'roof' || f.properties.kind === 'column' || f.properties.kind === 'facade')),
@@ -597,8 +614,14 @@ export default function MapView({
     const warn = d.status !== 'down' && deviceTelemetryStatus(d.props, live, telemetry) === 'warn'
     const keep = d.level === level || d.status === 'down' || warn || d.id === selectedId || !!twin.traceDevices?.has(d.id) || !!impact3d?.affected.has(d.id)
     if (!keep) return []
-    return [{ ...d, active: d.level === level, warn, off: Math.min(floorH(d.building, d.level) * 0.78, 2.75) }]
-  }), [dev3dItems, level, live, telemetry, selectedId, twin.traceDevices, impact3d])
+    const base = { ...d, active: d.level === level, warn, off: Math.min(floorH(d.building, d.level) * 0.78, 2.75) }
+    if (overview || editing) return [base]
+    // Level Gedung: label perangkat jadi pin (titik status, jumlah klien AP, redup 40% bila perangkat lain terpilih)
+    const ts = deviceTelemetryStatus(d.props, live, telemetry)
+    const sel = d.id === selectedId
+    const cl = d.type === 'ap' ? deviceClients(d.id, telemetry) : null
+    return [{ ...base, telemetryStatus: ts, clients: cl?.clients ?? null, loadPct: cl?.loadPct ?? null, selected: sel, alpha: pinAlpha(d.id, selectedId, ts), compact: d.type === 'ap' && pinCompact(phone, ts, sel, false) }]
+  }), [dev3dItems, level, live, telemetry, selectedId, twin.traceDevices, impact3d, overview, editing, phone])
   const skip3dCam = useRef(false)
   useEffect(() => {
     const m = mapRef.current
@@ -799,7 +822,8 @@ export default function MapView({
     for (const f of storeys) if (f.properties.kind === 'slab' && f.properties.z0 > 0) { const z = fz.get(f.properties.id) ?? new Set<number>(); z.add(f.properties.z0); fz.set(f.properties.id, z) }
     return storeys.filter((f) => f.properties.kind === 'mass').map((f) => ({ id: f.properties.id, mass: f, floorZ0: [...(fz.get(f.properties.id) ?? [])].filter((z) => z < f.properties.fh - 0.01) }))
   }, [storeys])
-  const massHealth = useMemo(() => new globalThis.Map(floors3d.features.map((f) => [f.properties!.id as string, f.properties!.health as string])), [floors3d])
+  // Atap = nada terburuk gedung, sama dengan chip Kampus: satu perangkat mati sudah "down" (healthOf: down hanya bila semua mati)
+  const massHealth = useMemo(() => new globalThis.Map(floors3d.features.map((f) => [f.properties!.id as string, (f.properties!.anyDown ? 'down' : f.properties!.health) as string])), [floors3d])
   const massSel = overview ? null : building.id
   const massDataRef = useRef({ list: massList, health: massHealth, sel: massSel, pal, dark })
   useEffect(() => { massDataRef.current = { list: massList, health: massHealth, sel: massSel, pal, dark } })
@@ -835,6 +859,60 @@ export default function MapView({
   }, [show3d, baseStyle, ctxEpoch])
   useEffect(() => { mass3dRef.current?.setBuildings(massList) }, [massList])
   useEffect(() => { mass3dRef.current?.setStatus(massHealth, massSel) }, [massHealth, massSel])
+  useEffect(() => { mass3dRef.current?.setSelectedCampus?.(overview ? campusSel : null) }, [overview, campusSel, show3d])
+  // Level Kampus: chip status di atas atap tiap gedung ("SB  1 mati"); klik = kartu status, klik dua kali = masuk gedung
+  const campusItems = useMemo(() => {
+    if (!show3d || !overview) return [] as { id: string; code: string; mass: (typeof massList)[number]; count: ReturnType<typeof countStatus> }[]
+    return massList.flatMap((mb) => {
+      const b = buildings.find((x) => x.id === mb.id)
+      if (!b) return []
+      const st = devices.features.filter((f) => f.properties.building === b.id).map((f) => deviceTelemetryStatus(f.properties, live, telemetry))
+      return [{ id: b.id, code: buildingCode(b.name), mass: mb, count: countStatus(st) }]
+    })
+  }, [show3d, overview, massList, buildings, devices, live, telemetry])
+  const campusRef = useRef<import('./campusLabels3d').CampusLabelsLayer | null>(null)
+  const campusModRef = useRef<typeof import('./campusLabels3d') | null>(null)
+  const campusDataRef = useRef({ items: campusItems, pal, sel: campusSel, on: overview })
+  campusDataRef.current = { items: campusItems, pal, sel: campusSel, on: overview }
+  const campusEnterRef = useRef<(id: string) => void>(() => {})
+  campusEnterRef.current = (bid) => { camOnce.current = false; if (!editing) setBuilding(bid) }
+  const feedCampus = () => {
+    const l = campusRef.current, mod = campusModRef.current
+    if (!l || !mod) return
+    const d = campusDataRef.current
+    l.setItems(d.items.flatMap((it) => { const src = mod.campusLabelFromMass(it.mass, it.code, it.count); return src ? [src] : [] }), d.pal)
+    l.setSelected(d.sel)
+    l.setVisible(d.on && !editing)
+  }
+  useEffect(() => {
+    const m = mapRef.current?.getMap()
+    if (!show3d || !m) return
+    let dead = false, id = '', onIdle: (() => void) | null = null
+    void import('./campusLabels3d').then((mod) => {
+      if (dead) return
+      const layer = mod.createCampusLabelsLayer()
+      id = layer.id
+      campusRef.current = layer
+      campusModRef.current = mod
+      layer.setHandlers({ onSelect: (bid) => useMapStore.getState().setCampusSel(bid), onEnter: (bid) => campusEnterRef.current(bid) })
+      const add = () => {
+        if (dead || m.getLayer(id)) return
+        m.addLayer(layer)
+        feedCampus()
+        setCampusReady(true)
+      }
+      if (m.isStyleLoaded()) add()
+      else { onIdle = add; m.once('idle', add) }
+    })
+    return () => {
+      dead = true
+      campusRef.current = null
+      setCampusReady(false)
+      if (onIdle) m.off('idle', onIdle)
+      if (id && m.getLayer(id)) m.removeLayer(id)
+    }
+  }, [show3d, baseStyle, ctxEpoch]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { feedCampus() }, [campusItems, pal, campusSel, overview, editing]) // eslint-disable-line react-hooks/exhaustive-deps
   // setExplode disinkronkan per frame animasi lewat onExplodeTick (instant=true) dan saat mount di add()
   // storeys dibangun ulang untuk SEMUA gedung tiap edit; geometri gedung terpilih hanya dibangun ulang bila isinya berubah
   const prevTwinBld = useRef<typeof twinBld | null>(null)
@@ -865,9 +943,18 @@ export default function MapView({
     const above = p.kind === 'stair' ? stairMeta.get(p.id)?.above : undefined
     // Tangga naik diangkat di atas anak tangga tengah agar label tidak tenggelam di dalam blok tangga 3D
     const lift = above !== undefined ? riseBetween(p.building, above, p.level) * (shapeOf(p, open(f.geometry.coordinates[0]), stairMeta.get(p.id)) === 'u' ? 0.75 : 0.55) : 0
-    return [{ text: p.code ? `${p.code}, ${p.name}` : p.name, ring: open(f.geometry.coordinates[0]), building: p.building, level: p.level, active: p.level === level, ...(lift ? { lift } : {}) }]
+    return [{ text: p.code ? `${p.code}, ${p.name}` : p.name, ring: open(f.geometry.coordinates[0]), building: p.building, level: p.level, active: p.level === level, ...(lift ? { lift } : {}), ...(p.kind === 'room' ? { corner: true } : {}) }]
   }) : []), [show3d, overview, rooms, stairMeta, twin.mode, level, building.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const labelsDataRef = useRef({ showLabels, dev3dItems: labelDev3dItems, room3dItems, pal })
+  // Klik/ketuk pin perangkat 3D (chip menangkap pointer sehingga klik tidak sampai ke kanvas peta)
+  const pinTapRef = useRef<(id: string) => void>(() => {})
+  pinTapRef.current = (pid) => {
+    const p = devices.features.find((f) => f.properties.id === pid)?.properties
+    if (!p) return
+    if (sim) { useAnalysis.getState().toggleSimDevice(pid); return }
+    select(pid, p.level, p.building)
+    if (show3d) twin.focusDevice(pid, focusPad())
+  }
   // Label nama perangkat 3D memakai CSS2DRenderer; dimuat lazy hanya saat mode 3D aktif
   useEffect(() => {
     const m = mapRef.current?.getMap()
@@ -878,6 +965,7 @@ export default function MapView({
       const layer = mod.createLabels3dLayer()
       id = layer.id
       labels3dRef.current = { layer, build: mod.buildLabels3d }
+      layer.setPinTap?.((pid) => pinTapRef.current(pid))
       const add = () => {
         if (dead || m.getLayer(id)) return
         m.addLayer(layer)
@@ -991,13 +1079,13 @@ export default function MapView({
   const selLngLat = selected?.geometry.coordinates
   useEffect(() => {
     const m = mapRef.current?.getMap()
-    if (!m || !selLngLat || overview || show3d || grab.current) return
+    if (!m || !selLngLat || overview || grab.current) return
     const isMobile = window.matchMedia('(width < 700px)').matches
     if (isMobile && editing) return
     const go = () => {
       if (grab.current) return
       if (isMobile) {
-        m.easeTo({ center: [selLngLat[0], selLngLat[1]], offset: [0, 60], duration: 400 })
+        if (!show3d) m.easeTo({ center: [selLngLat[0], selLngLat[1]], offset: [0, 60], duration: 400 })
         return
       }
       if (typeof m.project !== 'function') return
@@ -1006,7 +1094,8 @@ export default function MapView({
       if (w <= 0 || h <= 0) return
       const p = m.project([selLngLat[0], selLngLat[1]])
       const margin = 40
-      if (p.x < padLeft + margin || p.x > w - padRight - margin || p.y < margin || p.y > h - margin) {
+      // 3D: titik tanah dari project() tidak memuat tinggi lantai, jadi hanya sumbu x yang dipercaya (kartu detail kanan menutup pin yang terpilih dari daftar)
+      if (offscreenForSelect({ x: p.x, y: p.y, w, h, padLeft, padRight, margin, xOnly: show3d })) {
         m.easeTo({ center: [selLngLat[0], selLngLat[1]], duration: 400 })
       }
     }
@@ -1042,6 +1131,14 @@ export default function MapView({
   const pickCtx = { editing, tool, sim, show3d, overview, bmode, buildingId: building.id, level, selectedIds, toLngLat3d: !!toLngLat3d, showLinks }
   const onDblClick = (e: MapLayerMouseEvent) => {
     if (drawing && poly) { e.preventDefault(); finishPoly(); return }
+    // Level Kampus: klik dua kali gedung = masuk gedung
+    if (!editing && !sim && overview) {
+      const t3 = show3d ? twin3dRef.current?.layer.pick(e.point) ?? null : null
+      const pick = resolvePick({ ...pickCtx, feats: hits(e), twin: t3, cable: () => null, purpose: 'click', far: e.target.getZoom() < FLOOR_ZOOM })
+      const bid = pick.kind === 'mass' ? pick.building : pick.kind === 'building' ? pick.id : null
+      if (bid) { e.preventDefault(); campusEnterRef.current(bid) }
+      return
+    }
     if (editing && !bmode && dblRename(tool, e.originalEvent.target)) e.preventDefault()
   }
   const onClick = (e: MapLayerMouseEvent) => {
@@ -1083,14 +1180,17 @@ export default function MapView({
     if (!editing) {
       // Lantai gedung terpilih (three.js) didahulukan atas balok massing transparan gedung lain yang digambar di atasnya
       if (pick.kind === 'floor') return select(null, pick.level, pick.building) // klik lantai/tangga = masuk ke lantai itu
+      // Level Kampus: klik sekali gedung = kartu status (belum masuk); klik dua kali = masuk (onDblClick)
+      if (overview && (pick.kind === 'mass' || pick.kind === 'building')) { setCampusSel(pick.kind === 'mass' ? pick.building ?? null : pick.id); return }
       if (pick.kind === 'mass') return select(null, pick.level ?? undefined, pick.building) // klik balok massing = masuk ke gedung itu
       if (pick.kind === 'device') {
         if (pick.building && (overview || pick.building !== buildingId)) skipFly.current = true
         select(pick.id, pick.level ?? undefined, pick.building ?? undefined)
-        if (show3d) twin.focusDevice(pick.id)
+        if (show3d) twin.focusDevice(pick.id, focusPad())
         return
       }
-      if (pick.kind === 'building') return setBuilding(pick.id) // klik gedung (dari ringkasan, atau gedung lain) = pindah ke gedung itu
+      if (pick.kind === 'building') return setBuilding(pick.id) // klik gedung lain dari dalam gedung = pindah ke gedung itu
+      if (overview && campusSel) setCampusSel(null)
       return select(null)
     }
     if (justDragged() || planMove) return
@@ -1579,8 +1679,8 @@ export default function MapView({
       </div>
     )}
     {viewDesk && (
-      <div className="pointer-events-none absolute bottom-4 z-2 flex items-center gap-2" style={{ left: padLeft + 16 }}>
-        <MapLegend pal={pal} links={showLinks} />
+      // Legenda status ada di TwinLegendDock (kiri bawah); skala di sisi kanan supaya tidak menumpuk
+      <div className="pointer-events-none absolute right-17 bottom-4 z-2">
         {mapLoaded && <MapScale mapRef={mapRef} />}
       </div>
     )}
@@ -1663,7 +1763,7 @@ export default function MapView({
         </button>
       </span>
     )}
-    {show3d && <Twin3dControls className={viewDesk ? 'bottom-16' : 'top-26 right-16'} style={viewDesk ? { left: padLeft + 16 } : edDeskRail ? { right: ctlInset ?? 68, top: focusOn ? 124 : 104 } : ctlRight && { right: ctlRight.right + 52, ...(ctlTop !== undefined && { top: ctlTop + 92 }) }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} traceSel={twin.traceSel} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
+    {show3d && <Twin3dControls className={viewDesk ? 'bottom-24' : 'top-26 right-16'} style={viewDesk ? { left: padLeft + 16 } : edDeskRail ? { right: ctlInset ?? 68, top: focusOn ? 124 : 104 } : ctlRight && { right: ctlRight.right + 52, ...(ctlTop !== undefined && { top: ctlTop + 92 }) }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} traceSel={twin.traceSel} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
     {!preview && show3d && twin.hasPrevCam && !twin.tour.active && (
       // native: pil padat melayang di atas peta, bukan tombol aksi form
       <button
@@ -1749,7 +1849,7 @@ export default function MapView({
         if (!editing && buildingId && e.originalEvent && e.viewState.zoom < AUTO_OVERVIEW_ZOOM) { skipFly.current = true; setBuilding('') }
       }}
       onDblClick={onDblClick}
-      doubleClickZoom={!(drawing && (poly || tool === 'stair'))}
+      doubleClickZoom={!(drawing && (poly || tool === 'stair')) && !(overview && !editing)}
       cursor={planMove ? 'move' : drawing || placing || linking || (editing && tool === 'door') || (show3d && twin.rulerActive) ? 'crosshair' : (!show3d && editing && tool === 'select' && hover) || (show3d && editing && tool === 'select' && hover3dDev) ? 'grab' : (!show3d && editing && tool === 'select' && hoverPtr) || (show3d && hover3d) ? 'pointer' : undefined}
       style={{ width: '100%', height: '100%' }}
     >
@@ -2002,8 +2102,8 @@ export default function MapView({
       <Layer id="bld-3d-mass" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'mass'], ['!', ['get', 'sel']]]} layout={{ visibility: show3d ? 'visible' : 'none' }} paint={{ 'fill-extrusion-color': pal.b3d.mass, 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': 0, 'fill-extrusion-vertical-gradient': true }} />
       <Layer id="bld-3d-cap" source="bld-3d" type="fill-extrusion" filter={['all', ['==', ['get', 'kind'], 'cap'], ['!', ['get', 'sel']], ['match', ['get', 'health'], ['warn', 'down'], true, false]]} layout={{ visibility: 'none' /* status atap digambar massing3d */ }} paint={{ 'fill-extrusion-color': ['match', ['get', 'health'], 'down', pal.bld.outlineDown, pal.bld.outlineWarn], 'fill-extrusion-base': BASE_EXPR, 'fill-extrusion-height': TOP_EXPR, 'fill-extrusion-opacity': overview ? 1 : 0.4, 'fill-extrusion-vertical-gradient': false }} />
       {/* Label gedung terakhir: simbol di bawah fill-extrusion tertimpa massing 3D. */}
-      <Layer id="bld-label" source="buildings-top" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} minzoom={LABEL_BANDS[0]} maxzoom={FLOOR_ZOOM} layout={{ 'text-field': labelField, 'text-size': ['interpolate', ['linear'], ['zoom'], 16, 11, 18, 14], 'text-max-width': 7, 'text-padding': 4, 'text-font': ['PlusJakartaSans-Bold'], 'symbol-sort-key': ['match', ['get', 'health'], 'down', 0, 'warn', 1, 2], 'text-variable-anchor-offset': labelAnchors, 'text-justify': 'auto', 'icon-image': labelPlate, 'icon-text-fit': 'both', 'icon-text-fit-padding': [1, 4, 1, 4] }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 2.5, 'text-opacity': ['case', ['boolean', ['get', 'siteDim'], false], 0.25, edgeOpacity], 'icon-opacity': ['case', ['boolean', ['get', 'siteDim'], false], 0.25, edgeOpacity] }} />
-      <Layer id="bld-down-chip" source="bld-centroids" type="symbol" minzoom={MIN_ZOOM} maxzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'id'], building.id] : ['has', 'id']} layout={{ 'text-field': ['concat', '! ', ['to-string', ['get', 'count']]], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.surface.onFill, 'text-halo-color': pal.surface.errorFill, 'text-halo-width': 2.5 }} />
+      <Layer id="bld-label" source="buildings-top" type="symbol" filter={focusOn ? ['==', ['get', 'sel'], true] : ['has', 'id']} minzoom={LABEL_BANDS[0]} maxzoom={FLOOR_ZOOM} layout={{ visibility: campus3d ? 'none' : 'visible', 'text-field': labelField, 'text-size': ['interpolate', ['linear'], ['zoom'], 16, 11, 18, 14], 'text-max-width': 7, 'text-padding': 4, 'text-font': ['PlusJakartaSans-Bold'], 'symbol-sort-key': ['match', ['get', 'health'], 'down', 0, 'warn', 1, 2], 'text-variable-anchor-offset': labelAnchors, 'text-justify': 'auto', 'icon-image': labelPlate, 'icon-text-fit': 'both', 'icon-text-fit-padding': [1, 4, 1, 4] }} paint={{ 'text-color': pal.room.text, 'text-halo-color': pal.room.halo, 'text-halo-width': 2.5, 'text-opacity': ['case', ['boolean', ['get', 'siteDim'], false], 0.25, edgeOpacity], 'icon-opacity': ['case', ['boolean', ['get', 'siteDim'], false], 0.25, edgeOpacity] }} />
+      <Layer id="bld-down-chip" source="bld-centroids" type="symbol" minzoom={MIN_ZOOM} maxzoom={FLOOR_ZOOM} filter={focusOn ? ['==', ['get', 'id'], building.id] : ['has', 'id']} layout={{ visibility: campus3d ? 'none' : 'visible', 'text-field': ['concat', '! ', ['to-string', ['get', 'count']]], 'text-size': 11, 'text-offset': [0, 1.4], 'text-font': ['PlusJakartaSans-Bold'], 'text-allow-overlap': true }} paint={{ 'text-color': pal.surface.onFill, 'text-halo-color': pal.surface.errorFill, 'text-halo-width': 2.5 }} />
     </Map>
     <ContextMenu mapRef={mapRef} />
     </>
@@ -2014,22 +2114,6 @@ export default function MapView({
 // Sel tumpukan kontrol peta mode lihat (44x36, garis rambut antar sel)
 const STACK_BTN_BASE = 'grid place-items-center p-0 border-0 cursor-pointer transition-colors duration-fast ease-out focus-visible:outline-2 focus-visible:outline-interactive focus-visible:-outline-offset-3'
 const STACK_BTN = cn(STACK_BTN_BASE, 'text-fg bg-transparent hover:bg-surface-subtle active:bg-surface-active')
-
-// Legenda peta (kiri bawah, hi-fi): status Normal/Peringatan/Mati, pemisah, jenis kabel. Warna dari palet peta yang sama dengan lapisan.
-function MapLegend({ pal, links }: { pal: typeof MAP.light; links: boolean }) {
-  return (
-    <div role="group" aria-label="Legenda peta" className="flex h-8 items-center gap-3 rounded-pill border border-line bg-surface px-3 text-caption text-fg">
-      <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-full" style={{ background: pal.sig.normal }} />Normal</span>
-      <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-full" style={{ background: pal.sig.warn }} />Peringatan</span>
-      <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-2 rounded-full" style={{ background: pal.sig.down }} />Mati</span>
-      {links && <>
-        <span aria-hidden="true" className="h-4 w-px bg-line" />
-        <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-0.5 w-4 rounded-full" style={{ background: pal.link.fiber }} />Fiber</span>
-        <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="h-px w-4" style={{ background: pal.link.utp }} />UTP</span>
-      </>}
-    </div>
-  )
-}
 
 // Skala peta (hi-fi "Skala 1 : 200 · 10 m"): dihitung dari zoom dan lintang tengah, dibulatkan ke 1-2-5.
 // Berlangganan 'move' sendiri agar MapView tidak dirender ulang tiap langkah zoom.
