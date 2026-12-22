@@ -40,12 +40,20 @@ const same = (a: string, b: string) => { try { return decodeURIComponent(trim(a)
 const scrollTop = () => { if (typeof scrollTo === 'function') scrollTo(0, 0) }
 // Jalur navigate() yang belum ter-commit: gulir ke atas saat bridge melaporkannya; navigasi berikutnya menimpanya
 let pending: string | null = null
+// Ponsel: daftar dan detail bergantian di area gulir yang sama. Posisi daftar dicatat saat detail dibuka dan dipulihkan sebelum lukisan
+// pertama saat kembali (juga lewat Back browser), jadi daftar tidak melompat setelah gerak selesai.
+let listScroll: { section: string; top: number } | null = null
+const mainEl = () => (typeof document === 'undefined' ? null : document.querySelector('[role=main]'))
 /** RouterBridge: jalur/query Next sudah ter-commit. navSeq naik bila berbeda dari store (navigate() jalur sama sudah menaikkannya sendiri). */
 export function syncFromNext(pathname: string, search: string) {
   const path = trim(pathname)
   // Query dari location bila sudah cocok: penyandian useSearchParams (toString) bisa berbeda dengan URL asli
   const s = typeof location !== 'undefined' && same(location.pathname, path) ? location.search : search
   const cur = useRoute.getState()
+  const main = mainEl()
+  const move = main && motionFor(cur.path, path)
+  if (main && move === 'detail-open') main.scrollTop = 0
+  else if (main && move === 'detail-close' && listScroll?.section === section(path)) main.scrollTop = listScroll.top
   if (cur.path !== path || cur.search !== s) useRoute.setState({ path, search: s, navSeq: cur.navSeq + 1 })
   if (pending !== null && same(pending, path)) { pending = null; scrollTop() }
   if (pending === null) clearTarget()
@@ -157,7 +165,9 @@ export function navigate(to: string, opts: { replace?: boolean; transition?: boo
   const target = router && typeof location !== 'undefined' ? new URL(to, location.href) : null
   if (router && target && !same(target.pathname, location.pathname)) {
     // Jalur berganti: React memotret layar tepat saat halaman baru ter-commit (<ViewTransition>), jadi layar tidak beku selama menunggu
-    const motion = prefersReducedMotion() ? null : motionFor(useRoute.getState().path, to, opts)
+    const move = motionFor(useRoute.getState().path, to, opts)
+    const motion = prefersReducedMotion() ? null : move
+    if (move === 'detail-open') listScroll = { section: section(target.pathname), top: mainEl()?.scrollTop ?? 0 }
     skipRunning()
     pending = target.pathname
     useNavTarget.setState({ to: { path: trim(target.pathname), search: target.search } })
@@ -170,6 +180,13 @@ export function navigate(to: string, opts: { replace?: boolean; transition?: boo
         history[opts.replace ? 'replaceState' : 'pushState'](null, '', to)
       })
     } else router[opts.replace ? 'replace' : 'push'](to, motion ? { scroll: false, transitionTypes: [motion] } : { scroll: false })
+    return
+  }
+  // Kembali ke jalur yang sedang tampil sebelum tujuan lain ter-commit: router Next harus membatalkan tujuan itu
+  if (router && pending !== null) {
+    pending = null
+    clearTarget()
+    router.replace(to, { scroll: false })
     return
   }
   // Jalur sama (query/hash saja) atau tanpa Next: History API langsung, store dan navSeq naik seketika

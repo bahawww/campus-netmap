@@ -718,6 +718,46 @@ describe('Blink-free page transitions', () => {
     expect(isTransitioning()).toBe(false)
   })
 
+  it('kembali dari detail memulihkan gulir daftar', () => {
+    const unregister = registerNextRouter({ push: jest.fn(), replace: jest.fn() })
+    const main = document.createElement('div')
+    main.setAttribute('role', 'main')
+    document.body.append(main)
+    try {
+      useRoute.setState({ path: '/perangkat', search: '', navSeq: 0 })
+      main.scrollTop = 600
+      navigate('/perangkat/AP-1')
+      syncFromNext('/perangkat/AP-1', '')
+      expect(main.scrollTop).toBe(0)
+      syncFromNext('/perangkat/AP-2', '')
+      expect(main.scrollTop).toBe(0)
+      syncFromNext('/perangkat', '')
+      expect(main.scrollTop).toBe(600)
+    } finally {
+      unregister()
+      main.remove()
+      useRoute.setState({ path: '/', search: '', navSeq: 0 })
+    }
+  })
+
+  it('klik menu yang sedang tampil membatalkan navigasi lain yang belum ter-commit', () => {
+    const push = jest.fn()
+    const replace = jest.fn()
+    const unregister = registerNextRouter({ push, replace })
+    try {
+      const here = location.pathname
+      syncFromNext(here, '')
+      navigate('/alarm')
+      navigate(here)
+      expect(replace).toHaveBeenCalledWith(here, { scroll: false })
+      navigate(here) // tidak ada lagi yang tertunda: History API biasa
+      expect(replace).toHaveBeenCalledTimes(1)
+    } finally {
+      unregister()
+      useRoute.setState({ path: '/', search: '', navSeq: 0 })
+    }
+  })
+
   it('klik selama transisi diteruskan setelah gerak selesai; klik ke layar lama yang belum tergantikan dibuang', async () => {
     const main = document.createElement('div')
     main.setAttribute('role', 'main')
