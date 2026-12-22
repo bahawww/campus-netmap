@@ -19,6 +19,8 @@ import { useEditorBarHost } from './editor/editorHost'
 import { HintPill, SnapBar, SnapToggles } from './Hud'
 import { useMedia } from '../shell/phone'
 import MobileMore from './editor/MobileMore'
+import { Slide } from './editor/Slide'
+import { glide } from './editor/glide'
 import { useMobileEdit } from './editor/mobileTab'
 import { cn } from '../ui/cn'
 
@@ -192,13 +194,11 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
   return (
     <>
       {deskHost ? createPortal(bar, deskHost) : <div className="absolute inset-x-0 top-0 z-7 border-b border-line bg-surface text-fg">{bar}</div>}
-      {docked && (
-        <div className={cn('pointer-events-auto absolute bottom-0 left-0 z-6 flex w-72 flex-col border-r border-line bg-canvas text-fg', top)}>
+      <Slide open={docked} from="left" className={cn('pointer-events-auto absolute bottom-0 left-0 z-6 flex w-72 flex-col border-r border-line bg-canvas text-fg', top)}>
           <div className="flex min-h-0 flex-1 flex-col px-2 pt-2">
             <Lapisan ctx={ctx} noCheck action={<IconButton label="Sembunyikan Lapisan" tooltip="Sembunyikan Lapisan ([)" variant="ghost" size="sm" icon={<PanelLeftClose aria-hidden="true" size={16} className="shrink-0" />} onClick={toggleLapisan} />} />
           </div>
-        </div>
-      )}
+      </Slide>
       {showLap && narrow && (
         <div className={cn('pointer-events-none absolute bottom-3 left-3 z-6 flex w-66 flex-col gap-3', inTop)} style={lapOpen ? { bottom: 'calc(var(--ed-dock-h, 0px) + 24px)' } : undefined}>
           {!lapOpen ? (
@@ -221,19 +221,17 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
         </div>
       )}
       {/* Kiri atas kanvas: buka Lapisan (bila disembunyikan) + pil petunjuk */}
-      <div className={cn('pointer-events-none absolute z-6 flex max-w-120 min-w-0 items-center gap-2', inTop, docked ? 'left-76' : showLap ? 'left-18' : ctx.ed.focus ? 'left-10' : 'left-4')}>
+      <div className={cn('pointer-events-none absolute z-6 flex max-w-120 min-w-0 items-center gap-2', inTop, docked ? 'left-4' : showLap ? 'left-18' : ctx.ed.focus ? 'left-10' : 'left-4')} style={{ translate: docked ? '18rem' : '0px', transition: glide(docked, 'translate') }}>
         {rooms && lapisanHidden && <span className="pointer-events-auto shrink-0 rounded-pill bg-surface shadow-popover"><IconButton label="Tampilkan Lapisan" tooltip="Tampilkan Lapisan ([)" variant="secondary" size="sm" icon={<PanelLeftOpen aria-hidden="true" size={16} className="shrink-0" />} onClick={toggleLapisan} /></span>}
         <HintPill />
       </div>
-      {showRight && (
-        // Kartu kanan 336 px di kiri rail kamera/lantai (16 tepi + 40 rail + 12 jarak = 68 px); berhenti di atas bilah bantu gambar
-        <div className={cn('pointer-events-none absolute right-17 bottom-18 z-6 flex w-84 flex-col', inTop)}>
+      {/* Kartu kanan 336 px di kiri rail kamera/lantai (16 tepi + 40 rail + 12 jarak = 68 px); berhenti di atas bilah bantu gambar */}
+      <Slide open={showRight} from="right" className={cn('pointer-events-none absolute right-17 bottom-18 z-6 flex w-84 flex-col', inTop)}>
           {/* Properti punya kepala & bagian ber-padding sendiri; tombol lepas pilihan ada di kepalanya */}
           <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={cn(CARD, 'pointer-events-auto relative min-h-0 overflow-y-auto', ctx.showData && 'p-4')}>
             <RightBody ctx={ctx} onFloorClose={closeFloor} />
           </section>
-        </div>
-      )}
+      </Slide>
       <SnapBar className="absolute right-17 bottom-4 z-6" />
     </>
   )

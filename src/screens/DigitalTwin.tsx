@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ComponentProps } from 'react'
 import { Building2, Check, ChevronDown, ChevronUp, Copy, Eye, FlaskConical, History, Layers, Map as MapIcon, MoreHorizontal, Network, PanelLeftOpen, PencilRuler, Tag } from '../icons'
 import { useShallow } from 'zustand/react/shallow'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
@@ -27,7 +27,9 @@ import { useCriticalFloat } from '../shell/CriticalAlarm'
 import { useMedia, usePhone } from '../shell/phone'
 import MobileNav from '../components/editor/MobileNav'
 import { useMobileEdit } from '../components/editor/mobileTab'
-import { devicePath, navigate, replaceSearch, useQueryState, useRoute } from '../router'
+import { Slide } from '../components/editor/Slide'
+import { glide } from '../components/editor/glide'
+import { devicePath, navigate, replaceSearch, useQueryState, useRoute, withViewTransition } from '../router'
 import { decodeTwinView, mergeTwinViewQuery, type TwinViewState } from '../twinView'
 import { INSPECTOR_PAD, initialCameraFrom } from '../twinLevel'
 import { useColorMode } from '../telemetry'
@@ -57,8 +59,15 @@ const BADGE = 'inline-flex items-center gap-2 rounded-pill bg-surface-hover px-3
 const BADGE_PAD = { paddingBlock: 2 }
 
 // Chunk topologi (React Flow) dimuat lebih awal: saat idle setelah data siap, dan saat kursor/jari menyentuh tab, jadi klik tidak menunggu unduhan
-const loadTopology = () => import('../components/Topology')
-const Topology = lazy(loadTopology)
+type TopologyView = typeof import('../components/Topology').default
+let topologyReady: TopologyView | null = null
+const loadTopology = () => import('../components/Topology').then((m) => { topologyReady = m.default; return m })
+const LazyTopology = lazy(loadTopology)
+// lazy() selalu menampilkan fallback sekali walau chunk sudah ada (dan React menahannya ~300 ms): pakai komponennya langsung bila siap
+function Topology(props: ComponentProps<TopologyView>) {
+  const [View] = useState<TopologyView | typeof LazyTopology>(() => topologyReady ?? LazyTopology)
+  return <View {...props} />
+}
 // Alat edit (panel, toolbar, HUD) satu chunk terpisah: pengguna mode lihat tidak mengunduhnya. Dimuat saat kursor/jari menyentuh tombol Edit.
 const loadEditor = () => Promise.all([import('../components/EditorPanel'), import('../components/Toolbar'), import('../components/Hud'), import('../components/editor/SelectionBar')])
 const EditorPanel = lazy(() => loadEditor().then(([m]) => m))
@@ -190,10 +199,10 @@ function ViewSwitch() {
   const editing = useEditor((s) => s.editing)
   const ready = useMapReady()
   if (editing) return null
-  const onChange = (next: 'peta' | 'topologi') => {
+  const onChange = (next: 'peta' | 'topologi') => withViewTransition(() => {
     setViewParam(next)
     setView(next)
-  }
+  })
   return (
     <span className="inline-flex" title={ready ? undefined : NOT_READY_TIP} onPointerEnter={() => void loadTopology()} onFocus={() => void loadTopology()}>
       <SegmentedControl label="Tampilan" size="sm" value={view} isDisabled={!ready} onChange={(v) => onChange(v as 'peta' | 'topologi')}>
@@ -221,7 +230,7 @@ function ViewToggleBtn() {
       disabled={!ready}
       onPointerEnter={() => void loadTopology()}
       onFocus={() => void loadTopology()}
-      onClick={() => { const next = topo ? 'peta' : 'topologi'; setViewParam(next); setView(next) }}
+      onClick={() => { const next = topo ? 'peta' : 'topologi'; withViewTransition(() => { setViewParam(next); setView(next) }) }}
       className={menuCls('phone', topo)}
     >
       <Network aria-hidden="true" size={20} className="w-5 h-5 shrink-0" />
@@ -403,8 +412,10 @@ function MapActionsMenu({ phone = false, float = false }: { phone?: boolean; flo
   const toggleView = () => {
     const next = viewParam === 'peta' ? 'topologi' : 'peta'
     if (next === 'topologi') void loadTopology()
-    setViewParam(next)
-    setView(next)
+    withViewTransition(() => {
+      setViewParam(next)
+      setView(next)
+    })
     setOpen(false)
     triggerRef.current?.focus()
   }
@@ -736,7 +747,7 @@ function TwinBody() {
   useEffect(() => {
     if (!ready) return
     const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 800))
-    const id = idle(() => { void loadTopology() })
+    const id = idle(() => { void loadTopology() }, { timeout: 2000 }) // peta yang sibuk tidak pernah idle
     return () => { (window.cancelIdleCallback ?? window.clearTimeout)(id) }
   }, [ready])
   // Tandai halaman Digital twin terpasang untuk restore lock editor
@@ -839,13 +850,15 @@ function TwinBody() {
     const onKey = (e: KeyboardEvent) => {
       if (shouldIgnoreTwinKey(e.target, e.key)) return
       const mod = e.ctrlKey || e.metaKey
+      // Topologi: panel ikut menggeser kanvas (tata letak), jadi bersilang-pudar; di peta panel meluncur sendiri
+      const toggleSide = () => { const go = () => setHidden((h) => !h); if (useMapStore.getState().view === 'topologi') withViewTransition(go); else go() }
       if (mod && !e.altKey && e.key === '\\') {
         e.preventDefault()
-        setHidden((h) => !h)
+        toggleSide()
         return
       }
       if (!mod && !e.altKey && !e.shiftKey) {
-        if (e.key === '[') { e.preventDefault(); setHidden((h) => !h); return }
+        if (e.key === '[') { e.preventDefault(); toggleSide(); return }
         if (e.key === ']') { e.preventDefault(); setInspHidden((h) => !h); return }
       }
       if (!mod && !e.altKey && !editing) {
@@ -1016,15 +1029,16 @@ function TwinBody() {
   const sideEl = (
     <Fragment key="side">
       <div
+        inert={(!mobile && side.hidden) || undefined}
         className={cn(
           'flex flex-none flex-col',
           mobile ? cn('relative z-6 w-full max-w-full min-w-0 overflow-hidden border-t border-line bg-surface', side.sheet !== 'peek' && 'pb-5') : 'absolute top-0 bottom-0 left-0 z-7 h-full border-r border-line bg-canvas text-fg',
-          side.hidden && 'wide:hidden',
+          !mobile && side.hidden && 'invisible -translate-x-full',
         )}
         style={{
           '--side-w': `${side.width}px`, '--sheet-h': side.sheetHeightCss,
           // ponsel: tinggi lembar dari state seret, pojok atas kartu 16 px; desktop: lebar dari grip
-          ...(mobile ? { height: side.sheetHeightCss, maxHeight: 'var(--sheet-max, 85svh)', borderTopLeftRadius: 'var(--radius-card)', borderTopRightRadius: 'var(--radius-card)' } : { width: `${side.width}px` }),
+          ...(mobile ? { height: side.sheetHeightCss, maxHeight: 'var(--sheet-max, 85svh)', borderTopLeftRadius: 'var(--radius-card)', borderTopRightRadius: 'var(--radius-card)' } : { width: `${side.width}px`, transition: side.hidden ? glide(false, 'translate', 'visibility') : glide(true, 'translate') }),
         } as unknown as React.CSSProperties}
       >
         <div
@@ -1100,12 +1114,16 @@ function TwinBody() {
       ? 24
       : padLeft
 
+  // Chip kiri ikut meluncur bersama panel. Lebar panel ada di `left`, buka/tutup di `translate`: seret lebar tetap seketika.
+  const sideShift = side.hidden ? side.width : 0
+  const besideSide: CSSProperties = { left: side.width + 16, translate: `${-sideShift}px`, transition: glide(!side.hidden, 'translate') }
+
   const mainEl = (
     <div key="main" ref={mainRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden" data-vt-map>
       {!editing && <ConnectionStatus />}
       {/* Topologi menutupi peta: subtree peta inert supaya Tab tidak masuk ke kontrol yang tak terlihat */}
       <div inert={topo || undefined} className="contents">
-      <MapView {...data} ctlHost={phoneCtl && !topo ? ctlHost : null} noPopup={inspVisible || (mobile && side.sheet !== 'peek')} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} ctlInset={edDesk ? (edPanel ? 416 : 68) : undefined} floorRail={floorRail} chromeHidden={sheetFull || topo} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
+      <MapView {...data} ctlHost={phoneCtl && !topo ? ctlHost : null} noPopup={inspVisible || (mobile && side.sheet !== 'peek')} mobileEdit={mobile && editing} padLeft={padLeft} padRight={padRight} besideSide={mobile ? undefined : besideSide} ctlInset={edDesk ? (edPanel ? 416 : 68) : undefined} floorRail={floorRail} chromeHidden={sheetFull || topo} detailCta={detailCta} onOpenDetail={openDetailFromMap} initialCamera={camera} initialTwin={initialTwin} onDeviceDetail={(id) => navigate(devicePath(id))} />
       </div>
       {mobile && !editing && !topo && !sheetFull && <PhoneChips data={data} total={inView.total} down={inView.down} warn={inView.warn} onStatus={() => { side.setHidden(false); setSheet((s) => (s === 'peek' ? 'half' : s)) }} />}
       {/* Lembar terbuka memendekkan peta: kolom kontrol tidak boleh naik menimpa pil atas (Kontrol 3D), jadi melipat ke kolom kiri */}
@@ -1119,7 +1137,7 @@ function TwinBody() {
       {topo && (
         <div className="absolute top-0 bottom-0 right-0" style={{ left: padLeft }}>
           <Suspense fallback={<div className="absolute inset-0 bg-canvas p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
-            <Topology data={data} panelWidth={side.width} panelHidden={side.hidden} onClosePanel={() => { side.setHidden(true); refocus(TWIN_FOCUS.panelOpen) }} onOpenPanel={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} />
+            <Topology data={data} panelWidth={side.width} panelHidden={side.hidden} onClosePanel={() => { withViewTransition(() => side.setHidden(true)); refocus(TWIN_FOCUS.panelOpen) }} onOpenPanel={() => { withViewTransition(() => side.setHidden(false)); refocus(TWIN_FOCUS.panelClose) }} />
           </Suspense>
         </div>
       )}
@@ -1173,7 +1191,7 @@ function TwinBody() {
       {!mobile && !editing && !topo && (
         <>
           {/* Kiri atas peta: tombol Panel (bila tersembunyi), breadcrumb lokasi, ringkasan, dan tombol pulihkan detail bila disembunyikan */}
-          <div className="pointer-events-none absolute top-4 z-6 flex min-w-0 items-center gap-2" style={{ left: padLeft + 16, right: inspVisible ? padRight : 68 }}>
+          <div className="pointer-events-none absolute top-4 z-6 flex min-w-0 items-center gap-2" style={{ ...besideSide, right: (inspVisible ? padRight : 68) - sideShift }}>
             {side.hidden && <span data-twin="panel-open" className={cn('nm-map-tools', 'relative inline-flex pointer-events-auto')}><Button label="Panel" variant="secondary" size="sm" className="h-8 rounded-pill border border-line bg-surface" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} /></span>}
             <TwinCrumbs data={data} />
             <SummaryPill total={inView.total} down={inView.down} warn={inView.warn} />
@@ -1197,19 +1215,19 @@ function TwinBody() {
             </div>
           )}
           {/* Legenda status (kiri bawah) selalu tampil; petunjuk interaksi disembunyikan saat dok bawah tampil */}
-          <div className="pointer-events-none absolute bottom-4 z-5" style={{ left: padLeft + 16 }}>
+          <div className="pointer-events-none absolute bottom-4 z-5" style={besideSide}>
             <TwinLegendDock data={data} hint={!showBottomDock} />
           </div>
           {/* Kartu detail perangkat melayang 336 px di kiri rail kanan (sejajar dengan Properti di mode edit) */}
-          <div className={cn('pointer-events-none absolute top-4 right-17 bottom-4 z-6 w-84 flex-col', !inspHidden && 'flex', inspHidden && 'hidden')}>
-            {viewInspector && selectedDevice && (
+          <Slide open={viewInspector} from="right" className="pointer-events-none absolute top-4 right-17 bottom-4 z-6 flex w-84 flex-col">
+            {selectedDevice && (
               <section aria-label="Detail perangkat" className="pointer-events-auto flex max-h-full min-h-0 flex-col overflow-hidden rounded-card border border-line bg-surface text-fg shadow-popover">
                 <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
                   <DeviceDetail device={selectedDevice} data={data} onBack={() => { const id = useMapStore.getState().selectedId; useMapStore.getState().select(null); if (id) refocus(TWIN_FOCUS.row(id), TWIN_FOCUS.search) }} onEdit={enterEditDevice} onPreloadEditor={() => void loadEditor()} />
                 </div>
               </section>
             )}
-          </div>
+          </Slide>
         </>
       )}
       {/* Ponsel mode lihat: rail lantai melayang di kiri (desktop memakai floorRail satu kolom dengan kontrol kamera) */}

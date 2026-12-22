@@ -55,6 +55,7 @@ import UnderlayLayer from './UnderlayLayer'
 import OnionLayer from './OnionLayer'
 import { IconButton } from '../ui'
 import { FLOAT, FLOAT_PILL } from './mapFloat'
+import { glide } from './editor/glide'
 import { STATUS_LABEL } from '../labels'
 import { floorLabel } from '../dataUtil'
 import { floorBelow } from '../dataFloor'
@@ -224,7 +225,7 @@ function foldAttribution(root: HTMLElement) {
 }
 
 export default function MapView({
-  buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, ctlInset, ctlTop, mobileEdit = false, chromeHidden = false, ctlHost = null, floorRail,
+  buildings, rooms, devices, links, doors, detailCta = 'none', onOpenDetail, initialCamera, initialTwin, onDeviceDetail, noPopup, preview, padLeft = 0, padRight = 0, besideSide = { left: padLeft + 16 }, ctlInset, ctlTop, mobileEdit = false, chromeHidden = false, ctlHost = null, floorRail,
 }: {
   buildings: Building[]; rooms: Rooms; devices: Devices; links: Link[]; doors: Doors
   detailCta?: 'always' | 'desktop' | 'mobile' | 'none'; onOpenDetail?: () => void
@@ -234,6 +235,7 @@ export default function MapView({
   onDeviceDetail?: (id: string) => void // tautan "Buka halaman perangkat" di popup
   padLeft?: number // lebar panel melayang di kiri (px): pusat kamera digeser ke area peta yang terlihat
   padRight?: number // lebar kartu inspektur di kanan (px), 0 bila tersembunyi
+  besideSide?: React.CSSProperties // letak kontrol yang menempel di kanan panel kiri (ikut meluncur saat panel dibuka/ditutup)
   ctlInset?: number // editor desktop: jarak kanan panel Kontrol 3D (px) agar tidak menimpa Properti
   ctlTop?: number // editor desktop tanpa panel kanan: kontrol kamera turun ke bawah bilah atas (px)
   ctlHost?: HTMLElement | null // ponsel: kolom kanan bawah milik halaman; kontrol kamera dipasang di sini sebagai tombol terpisah 44 px berjarak 8
@@ -1763,13 +1765,13 @@ export default function MapView({
         </button>
       </span>
     )}
-    {show3d && <Twin3dControls className={viewDesk ? 'bottom-24' : 'top-26 right-16'} style={viewDesk ? { left: padLeft + 16 } : edDeskRail ? { right: ctlInset ?? 68, top: focusOn ? 124 : 104 } : ctlRight && { right: ctlRight.right + 52, ...(ctlTop !== undefined && { top: ctlTop + 92 }) }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} traceSel={twin.traceSel} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
+    {show3d && <Twin3dControls className={viewDesk ? 'bottom-24' : 'top-26 right-16'} style={viewDesk ? besideSide : edDeskRail ? { right: 68, translate: `${68 - (ctlInset ?? 68)}px`, transition: glide((ctlInset ?? 68) > 68, 'translate'), top: focusOn ? 124 : 104 } : ctlRight && { right: ctlRight.right + 52, ...(ctlTop !== undefined && { top: ctlTop + 92 }) }} mobileOffsetTop={editing} mode={twin.mode} onMode={twin.setMode} explode={twin.explode} onExplode={(k) => twin.setExplode(k, false)} bookmarks={twin.bookmarks} onSave={twin.saveBookmark} onGo={twin.gotoBookmark} onRemove={twin.removeBookmark} onCapture={twin.captureView} orbiting={twin.orbiting} onOrbit={twin.toggleOrbit} section={twin.section} onSection={twin.setSection} onResetSection={twin.resetSection} rulerActive={twin.rulerActive} onRuler={twin.toggleRuler} tourActive={twin.tour.active} traceSel={twin.traceSel} incidentCount={incidentStops.length} onTour={twin.toggleTour} />}
     {!preview && show3d && twin.hasPrevCam && !twin.tour.active && (
       // native: pil padat melayang di atas peta, bukan tombol aksi form
       <button
         type="button"
         onClick={twin.returnCamera}
-        style={{ left: padLeft + 16 }}
+        style={editing ? { left: padLeft + 16 } : besideSide}
         className={cn('nm-material nm-float-hover', FLOAT_PILL, 'absolute z-6 inline-flex h-9 cursor-pointer items-center gap-2 px-3 coarse:min-h-11 text-caption font-emphasis focus-visible:outline-2 focus-visible:outline-interactive', viewDesk ? 'wide:bottom-26' : 'wide:bottom-4', editing ? 'phone:top-28' : 'phone:top-16')}
         title="Kembali ke sudut kamera sebelumnya"
       >
