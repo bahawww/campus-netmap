@@ -52,7 +52,7 @@ for (const width of [320, 375, 414]) {
       const at = `${route} @${width}`
       expect(m.navContentH, `navbar 64 ${at}`).toBe(64)
       expect(m.navBottom, `navbar menempel dasar ${at}`).toBeLessThanOrEqual(740)
-      expect(m.hasOn, `item aktif ${at}`).toBe(!['/alarm', '/akses', '/akun'].includes(route)) // Alarm lewat lonceng; Akses dan Akun lewat avatar
+      expect(m.hasOn, `item aktif ${at}`).toBe(!['/laporan', '/alarm', '/akses', '/akun'].includes(route)) // Alarm lewat lonceng; Laporan, Akses, dan Akun lewat avatar
       expect([m.indW, m.indH], `indikator 56x32 ${at}`).toEqual([56, 32])
       expect([m.svgW, m.svgH], `ikon 20 ${at}`).toEqual([20, 20])
       for (const px of m.labelPx) expect(px, `label ${at}`).toBeGreaterThanOrEqual(12)
