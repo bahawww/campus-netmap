@@ -248,7 +248,8 @@ export function monitor(): ServerPlugin {
         const [table, col, base] = range === '1h' ? ['rtt_5min', 'slot', SLOT] : ['rtt_hourly', 'hour', 3_600_000]
         const passive = passiveIds()
         const only = building === null ? null : allDevs().filter((d) => d.building === building && !passive.has(d.id)).map((d) => d.id)
-        const rows = db.prepare(`SELECT ${col} / ? AS b, SUM(n) AS n, SUM(up) AS up, SUM(rtt_n) AS rttN, SUM(rtt_sum) AS rttSum, COUNT(DISTINCT CASE WHEN up > 0 THEN id END) AS resp
+        // CAST: angka JS terikat sebagai REAL; tanpa ini jam / 4 jadi pecahan dan titik 4 jam kehilangan 3 dari 4 jamnya
+        const rows = db.prepare(`SELECT ${col} / CAST(? AS INTEGER) AS b, SUM(n) AS n, SUM(up) AS up, SUM(rtt_n) AS rttN, SUM(rtt_sum) AS rttSum, COUNT(DISTINCT CASE WHEN up > 0 THEN id END) AS resp
           FROM ${table} WHERE ${col} >= ? AND id ${only ? '' : 'NOT '}IN (SELECT value FROM json_each(?)) GROUP BY b`)
           .all(step / base, times[0] / base, JSON.stringify(only ?? [...passive])) as { b: number; n: number; up: number; rttN: number; rttSum: number; resp: number }[]
         const at = new Map(rows.map((r) => [r.b * step, r]))
