@@ -1,6 +1,7 @@
 import type { FeatureCollection, LineString, Point, Polygon } from 'geojson'
 
 export type DeviceType = 'router' | 'switch' | 'ap' | 'server' | 'ups' | 'patch'
+export type DeviceMount = 'ceiling' | 'wall' | 'floor'
 export type DeviceVendor = 'generic' | 'mikrotik' | 'cisco' | 'librenms'
 export type WifiBand = '2.4' | '5' | '6'
 export type WallMaterial = 'drywall' | 'brick' | 'concrete' | 'glass'
@@ -69,6 +70,7 @@ export interface DeviceProps {
   uPos?: number // posisi dasar rak dalam U (1..52)
   uHeight?: number // tinggi perangkat dalam U (1..10, bawaan 1)
   rackFace?: 'front' | 'rear' // sisi pemasangan rak (bawaan 'front')
+  mount?: Exclude<DeviceMount, 'floor'> // tempat pasang di 3D; kosong = bawaan per jenis (src/mount.ts)
   vendor?: DeviceVendor
   poweredBy?: string
   mgmtVlan?: number

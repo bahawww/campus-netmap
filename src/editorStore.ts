@@ -276,6 +276,11 @@ export function wallSnap(p: Pt, tolDeg: number, gapM = WALL_GAP, level?: number)
 
 // Posisi perangkat: menempel ke tembok terdekat (magnet, 25 cm dari tembok), selain itu grid. Mengembalikan label/garis untuk HUD.
 export function devicePt(raw: Pt, zoom: number, exclude: string[] = [], level?: number): { p: Pt; guides: Guide[]; label: string } {
+  // Dipasang di dinding: selalu menyusuri tembok terdekat, sejauh apa pun kursornya
+  if (exclude.length && useDataStore.getState().data?.devices.features.find((f) => f.properties.id === exclude[0])?.properties.mount === 'wall') {
+    const w = wallSnap(raw, Infinity, 0.25, level)
+    if (w) return { p: w.pt, guides: [{ kind: 'size', line: [w.a, w.b] }], label: 'Tembok' }
+  }
   if (useEditor.getState().wallMagnet && snapActive()) {
     const w = wallSnap(raw, snapTol(zoom) * 1.5, 0.25, level)
     if (w) return { p: w.pt, guides: [{ kind: 'size', line: [w.a, w.b] }], label: 'Tembok' }

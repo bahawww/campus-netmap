@@ -16,7 +16,7 @@ import { toolHint } from '../editorTools'
 import { cn } from '../ui/cn'
 
 // Kalimat panduan sesuai alat dan langkah yang sedang berjalan
-function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
+function hint(ed: ReturnType<typeof useEditor.getState>): string {
   const n = ed.draft.length
   // muat satu baris di 1280–1920; rincian lengkap ada di bantuan (?)
   switch (ed.tool) {
@@ -32,8 +32,7 @@ function hint(ed: ReturnType<typeof useEditor.getState>, nSel: number): string {
     case 'link': return ed.linkFrom ? 'Klik tujuan, Shift+klik banyak kabel, klik asal selesai' : toolHint('tool:link')
     case 'ruler': return n === 1 ? 'Klik titik kedua, atau ketik jarak lalu Enter' : toolHint('tool:ruler')
     default:
-      return ed.mode === 'building' ? (ed.shape === 'floor' ? 'Bentuk lantai: seret handle, B/P gambar ulang, F zoom' : 'Mode gedung: seret handle denah, klik gedung lain, F zoom')
-        : nSel ? `${nSel} terpilih, panah geser, R putar, L kunci, Delete hapus` : toolHint('tool:select')
+      return ed.shape === 'floor' ? 'Bentuk lantai: seret handle, B/P gambar ulang, F zoom' : 'Mode gedung: seret handle denah, klik gedung lain, F zoom'
   }
 }
 
@@ -101,7 +100,7 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
   const buildingId = useMapStore((s) => s.buildingId)
   const outline = useDataStore((s) => s.data?.buildings.find((b) => b.id === buildingId)?.outline) as Pt[] | undefined
   const local = ed.focus && p && outline?.length ? (() => { const b = bbox(outline), m = mPerDeg((b.minY + b.maxY) / 2); return [(p[0] - b.minX) * m.x, (p[1] - b.minY) * m.y] })() : null
-  const text = mobile ? hintTouch(ed, nSel) : hint(ed, nSel)
+  const text = hintTouch(ed, nSel)
   const steps = mobile ? touchSteps(ed) : []
   const typed = mobile && NUMERIC.includes(ed.tool) && ed.draft.length > 0 // ukuran diketik lewat kolom, bukan chip
   const btn = { className: cn(BTN, BTN_PLAIN) }
@@ -225,28 +224,15 @@ export default function Hud({ mobile = false }: { mobile?: boolean }) {
   )
 }
 
-// Nama objek pertama yang dipilih, untuk pil petunjuk
-function selName(id: string | undefined): string {
-  const d = useDataStore.getState().data
-  if (!id || !d) return ''
-  const f = [...d.devices.features, ...d.rooms.features].find((x) => x.properties.id === id)
-  return f?.properties.name?.trim() ?? ''
-}
-
-// Pil petunjuk kiri atas kanvas (desktop): jumlah terpilih tebal + nama + cara pakai, atau petunjuk alat aktif
+// Pil petunjuk kiri atas kanvas (desktop): langkah alat gambar yang sedang aktif. Alat pilih tanpa petunjuk supaya tidak menutupi label "Mengedit".
 export function HintPill({ className }: { className?: string }) {
   const ed = useEditor()
-  const nSel = ed.selectedIds.length
-  const name = nSel === 1 ? selName(ed.selectedIds[0]) : ''
-  const plain = ed.tool === 'select' && ed.mode !== 'building'
-  const text = plain && nSel ? 'seret untuk pindah, Del untuk hapus' : plain ? 'Klik objek untuk ubah properti. Shift untuk pilih banyak.' : hint(ed, nSel)
+  if (ed.tool === 'select' && ed.mode !== 'building') return null
+  const text = hint(ed)
   return (
     <div className={cn('pointer-events-none flex h-8 max-w-full min-w-0 items-center gap-2 rounded-pill border border-line bg-surface px-3 text-caption text-fg-muted shadow-popover', className)}>
       <MousePointer2 aria-hidden="true" size={14} className="shrink-0" />
-      <span className="truncate" title={text}>
-        {plain && nSel > 0 && <><b className="font-emphasis text-fg">{nSel} dipilih</b>{name && <> {name}</>}, </>}
-        {text}
-      </span>
+      <span className="truncate" title={text}>{text}</span>
     </div>
   )
 }

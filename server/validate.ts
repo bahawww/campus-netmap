@@ -83,7 +83,7 @@ const CHECKS: Record<Kind, Check> = {
       need(oneOf('router', 'switch', 'ap', 'server', 'ups', 'patch')(p.type) && str(p.name) && str(p.ip, 100) && oneOf('up', 'down')(p.status) && str(p.room) &&
         opt(p.model, str) && opt(p.mac, (x) => str(x, 40)) && opt(p.ports, (x) => int(x) && (x as number) >= 0) && opt(p.txPower, num) && opt(p.poeBudgetW, inRange(0, 2000)) && opt(p.poeDrawW, inRange(0, 100)) && opt(p.band, oneOf('2.4', '5', '6')) && opt(p.channel, (x) => int(x) && (x as number) >= 1 && (x as number) <= 233) && opt(p.notes, (x) => str(x, 5000)) && opt(p.librenms, (x) => str(x, 200)) &&
         opt(p.vendor, (x) => str(x, 60)) && opt(p.poweredBy, (x) => x === '' || id(x)) && opt(p.mgmtVlan, vlanId) && opt(p.capacityVa, inRange(0, 1_000_000)) && opt(p.runtimeMin, inRange(0, 10_080)) &&
-        opt(p.rack, (x) => str(x, 40)) && opt(p.uPos, (x) => int(x) && (x as number) >= 1 && (x as number) <= 52) && opt(p.uHeight, (x) => int(x) && (x as number) >= 1 && (x as number) <= 10) && opt(p.rackFace, oneOf('front', 'rear')) &&
+        opt(p.rack, (x) => str(x, 40)) && opt(p.uPos, (x) => int(x) && (x as number) >= 1 && (x as number) <= 52) && opt(p.uHeight, (x) => int(x) && (x as number) >= 1 && (x as number) <= 10) && opt(p.rackFace, oneOf('front', 'rear')) && opt(p.mount, oneOf('ceiling', 'wall')) &&
         opt(p.portInfo, (x) => isObj(x) && Object.keys(x).length <= 1000), 'properti perangkat tidak valid'))
   },
   links: (v) => need(id(v.id) && id(v.a) && id(v.b) && oneOf('utp', 'fiber', 'wireless')(v.kind) && opt(v.via, (x) => pts(x, 0)) && opt(v.route, oneOf('straight', 'orth')) &&

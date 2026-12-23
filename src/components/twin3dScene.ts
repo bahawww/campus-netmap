@@ -14,7 +14,7 @@ import type { DeviceType } from '../types'
 import { DEVICE_SIZE, releaseDeviceGeometries, retainDeviceGeometries, type deviceGeometries } from './deviceModels3d'
 import { SLAB_H, type StoreyFeature } from './storeys3d'
 import { acquireRenderer, beginFrame, releaseRenderer } from './twin3dRenderer'
-import { A_COLUMN, A_DOOR, A_EDGE, A_ROOF, A_SLAB, A_STEP, A_WALL, A_WALL_EDGE, EXPLODE_GLSL, ROOM_ALPHA, depthFogRange, roomFloorGeometryWithSpans, softDisc, deviceBox, deviceXform, edgeGeometry, fromLocal, localFrame, localInto, pickPolys, pickTwin, pickTwinAt, prismGeometry, slabLevelOnRay, pxPerMeter, slabTopSegments, writeLine, zAt, type PickPoly, type RoomFloorSpan, type RoomHealth, type ToLocal, type TwinDevice, type TwinHit, type TwinRoomFloor } from './twin3dGeom'
+import { A_COLUMN, A_DOOR, A_EDGE, A_ROOF, A_SLAB, A_STEP, A_WALL, A_WALL_EDGE, EXPLODE_GLSL, ROOM_ALPHA, depthFogRange, roomFloorGeometryWithSpans, softDisc, deviceBox, deviceMatrix, deviceXform, edgeGeometry, fromLocal, localFrame, localInto, pickPolys, pickTwin, pickTwinAt, prismGeometry, slabLevelOnRay, pxPerMeter, slabTopSegments, writeLine, zAt, type PickPoly, type RoomFloorSpan, type RoomHealth, type ToLocal, type TwinDevice, type TwinHit, type TwinRoomFloor } from './twin3dGeom'
 export { A_COLUMN, A_DOOR, A_EDGE, A_ROOF, A_SLAB, A_STEP, A_WALL, A_WALL_EDGE }
 import { DEFAULT_SECTION, buildPlanes, clipRayToPlanes, computeSectionBounds, sectionGuideSegments, type PlaneSpec, type SectionBounds, type SectionState } from './twin3dSection'
 import { rulerRenderZ, type RulerPt3d } from './twin3dRuler'
@@ -445,7 +445,7 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
   let dragPreview: DragPreview3d | null = null
   const _col = new THREE.Color(), _m = new THREE.Matrix4(), _sc = new THREE.Matrix4()
   const _vA = new THREE.Vector3(), _vDir = new THREE.Vector3(), _camA = new THREE.Vector3(), _camB = new THREE.Vector3(), _camPos = new THREE.Vector4(), _ray = new THREE.Ray()
-  const deviceShapeOf = (list: TwinDevice[]) => list.map((d) => `${d.id}|${d.type}|${d.level}|${d.pt[0]},${d.pt[1]}|${d.z0}|${d.ceil}`).join(';')
+  const deviceShapeOf = (list: TwinDevice[]) => list.map((d) => { const w = d.wall?.(d.pt); return `${d.id}|${d.type}|${d.mount}|${w ? `${w.pt}|${w.n}|${w.half}` : ''}|${d.level}|${d.pt[0]},${d.pt[1]}|${d.z0}|${d.ceil}` }).join(';')
   const devTierKeyOf = (list: TwinDevice[]) => list.map((d) => { const t = floors.get(d.level)?.tier ?? 0; return t === 3 ? 'h' : t === 2 ? 'g' : 's' }).join('')
   const roomShapeOf = (list: TwinRoomFloor[]) => list.map((r) => `${r.level}|${r.z0}|${r.ring.map(([x, y]) => `${x},${y}`).join(':')}`).join(';')
 
@@ -695,7 +695,7 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       add(devGroup, body, ord)
       add(devGroup, led, ord)
     }
-    const groundDevs = visible.filter((d) => DEVICE_SIZE[d.type].mount !== 'ceiling' && (floors.get(d.level)?.tier ?? 0) < 2)
+    const groundDevs = visible.filter((d) => d.mount !== 'ceiling' && (floors.get(d.level)?.tier ?? 0) < 2)
     if (groundDevs.length) {
       shadowMesh = new THREE.InstancedMesh(shadowGeo, shadowMat, groundDevs.length)
       shadowMesh.userData.list = groundDevs
@@ -743,10 +743,10 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
     const d = devs.find((x) => x.id === hoverId)
     if (!d || (dragPreview && dragPreview.ids.includes(d.id)) || (floors.get(d.level)?.tier ?? 0) === 3) { hoverSet.show(0); return }
     const zoom = map.getZoom(), f = explodeFactor(k), ppm = pxPerMeter(zoom, mercPerM)
-    const { x, y, z, s } = deviceXform(d, toLocal, f, ppm), { w, d: dp, h } = DEVICE_SIZE[d.type]
+    const { min, max } = deviceBox(d, toLocal, f, ppm)
     // Kotak garis tepi perangkat yang disorot (12 ruas), sedikit lebih besar dari bodinya
-    const pw = (w * s) / 2 + 0.03, pd = (dp * s) / 2 + 0.03, z1 = z - 0.02, z2 = z + h * s + 0.02
-    const xs = [x - pw, x + pw], ys = [y - pd, y + pd]
+    const z1 = min.z - 0.02, z2 = max.z + 0.02
+    const xs = [min.x - 0.03, max.x + 0.03], ys = [min.y - 0.03, max.y + 0.03]
     const hb = hoverSet.buf
     let o = 0
     const seg = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => { hb[o++] = ax; hb[o++] = ay; hb[o++] = az; hb[o++] = bx; hb[o++] = by; hb[o++] = bz }
@@ -754,7 +754,6 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
     for (const xx of xs) for (const yy of ys) seg(xx, yy, z1, xx, yy, z2)
     hoverSet.show(12)
   }
-  const ROT = new THREE.Matrix4().makeRotationX(Math.PI / 2) // model +Y ke atas → lokal +Z
   const placeDevices = () => {
     if (!map || !toLocal) return
     const zoom = map.getZoom(), f = explodeFactor(k), key = zoom.toFixed(3) + ':' + f + (dragPreview ? ':p' : '')
@@ -769,9 +768,8 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
         const idx = dragPreview ? dragPreview.ids.indexOf(d.id) : -1
         const origPt = d.pt, origZ = d.z0
         if (idx >= 0) { d.pt = dragPreview!.pts[idx]; if (pz !== undefined && d.level !== dragPreview!.level) d.z0 = pz }
-        const { x, y, z, s } = deviceXform(d, toLocal!, f, ppm)
+        deviceMatrix(deviceXform(d, toLocal!, f, ppm), _m)
         d.pt = origPt; d.z0 = origZ
-        _m.makeTranslation(x, y, z).multiply(ROT).multiply(_sc.makeScale(s, s, s))
         meshes[j].setMatrixAt(i, _m)
         meshes[j + 1].setMatrixAt(i, _m)
       })
@@ -783,9 +781,9 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
         const idx = dragPreview ? dragPreview.ids.indexOf(d.id) : -1
         const origPt = d.pt, z0 = idx >= 0 && pz !== undefined && d.level !== dragPreview!.level ? pz : d.z0
         if (idx >= 0) d.pt = dragPreview!.pts[idx]
-        const { x, y, s } = deviceXform(d, toLocal!, f, ppm), { w, d: dp, mount } = DEVICE_SIZE[d.type]
+        const { x, y, s } = deviceXform(d, toLocal!, f, ppm), { w, d: dp } = DEVICE_SIZE[d.type]
         d.pt = origPt
-        const r = Math.max(w, dp) * s * (mount === 'floor' ? 0.72 : 0.55)
+        const r = Math.max(w, dp) * s * (d.mount === 'floor' ? 0.72 : 0.55)
         _m.makeTranslation(x, y, z0 * f + SLAB_H + 0.005).multiply(_sc.makeScale(r, r, 1))
         shadowMesh!.setMatrixAt(i, _m)
       })
@@ -799,11 +797,11 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
         if (idx >= 0) d.pt = dragPreview!.pts[idx]
         const origZ = d.z0
         d.z0 = z0
-        const { x, y, z, s } = deviceXform(d, toLocal!, f, ppm), { w, d: dp, h, mount } = DEVICE_SIZE[d.type]
+        const { x, y, z, s } = deviceXform(d, toLocal!, f, ppm), { w, d: dp, h } = DEVICE_SIZE[d.type]
         d.pt = origPt; d.z0 = origZ
         // AP: cincin LED di atas kubah → halo di puncaknya; lainnya: genangan cahaya status di lantai bawah perangkat
-        const r = Math.max(w, dp) * s * (mount === 'ceiling' ? 0.85 : 1)
-        _m.makeTranslation(x, y, mount === 'ceiling' ? z + h * s + 0.004 : z0 * f + SLAB_H + 0.008).multiply(_sc.makeScale(r, r, 1))
+        const r = Math.max(w, dp) * s * (d.mount === 'ceiling' ? 0.85 : 1)
+        _m.makeTranslation(x, y, d.mount === 'ceiling' ? z + h * s + 0.004 : z0 * f + SLAB_H + 0.008).multiply(_sc.makeScale(r, r, 1))
         haloMesh!.setMatrixAt(i, _m)
       })
       haloMesh.instanceMatrix.needsUpdate = true
