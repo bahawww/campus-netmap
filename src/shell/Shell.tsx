@@ -56,7 +56,7 @@ const NAV_GROUPS: readonly { label: string; items: readonly NavItem[] }[] = [
   {
     label: 'Pantau',
     items: [
-      { href: '/', label: 'Ringkasan', icon: LayoutGrid },
+      { href: '/', label: 'Dashboard', icon: LayoutGrid },
       { href: '/pemantauan', label: 'Pemantauan', icon: Gauge },
       { href: '/alarm', label: 'Alarm', icon: TriangleAlert },
     ],
@@ -209,7 +209,7 @@ function SidebarHead({ railed, disabled, onToggle }: { railed: boolean; disabled
         <a
           href="/"
           onClick={spa}
-          aria-label={`${PRODUCT_NAME}, ke Ringkasan`}
+          aria-label={`${PRODUCT_NAME}, ke Dashboard`}
           className={cn('flex h-8 items-center rounded-inset text-fg no-underline coarse:h-11', RING, railed ? 'w-8 shrink-0 justify-center' : 'min-w-0 flex-1 gap-1')}
         >
           <span className="flex size-8 shrink-0 items-center justify-center">
@@ -225,10 +225,10 @@ function SidebarHead({ railed, disabled, onToggle }: { railed: boolean; disabled
   )
 }
 
-// Ponsel: logo 24 + nama produk di kiri bilah atas; ketuk = Ringkasan. Target sentuh 44 lewat nm-hit.
+// Ponsel: logo 24 + nama produk di kiri bilah atas; ketuk = Dashboard. Target sentuh 44 lewat nm-hit.
 function PhoneBrand() {
   return (
-    <a href="/" onClick={spa} aria-label={`${PRODUCT_NAME}, ke Ringkasan`} className={cn('nm-hit -ml-2 box-border inline-flex h-10 min-w-0 items-center gap-2 rounded-pill px-2 text-fg no-underline', RING)}>
+    <a href="/" onClick={spa} aria-label={`${PRODUCT_NAME}, ke Dashboard`} className={cn('nm-hit -ml-2 box-border inline-flex h-10 min-w-0 items-center gap-2 rounded-pill px-2 text-fg no-underline', RING)}>
       <LogoMark className="size-6 shrink-0 text-brand" />
       <span className="min-w-0 truncate text-body font-emphasis">{PRODUCT_NAME}</span>
     </a>
@@ -565,7 +565,7 @@ const SHORTCUT = IS_APPLE ? '⌘K' : 'Ctrl K'
 const TOGGLE_KEY = IS_APPLE ? '⌘B' : 'Ctrl B'
 
 type Bleed = boolean | 'split' // isi memenuhi area tanpa padding dan tanpa gulir halaman: true = peta penuh, 'split' = panel terbelah
-/** Kiri bilah atas ponsel: 'logo' (Ringkasan dan halaman berkop) atau 'title' = judul halaman dari remah terakhir (Digital twin). */
+/** Kiri bilah atas ponsel: 'logo' (Dashboard dan halaman berkop) atau 'title' = judul halaman dari remah terakhir (Digital twin). */
 export type PhoneHeader = 'logo' | 'title'
 type PageChrome = { crumbs: Crumb[]; bleed?: Bleed; phoneHeader?: PhoneHeader; hasMobileActions?: boolean }
 /** Bilah kembali ponsel: label tujuan (mis. Perangkat), href tujuan, onBack opsional (klik biasa), aksi kanan (mis. menu ...). */
@@ -728,7 +728,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
   const tabPage = onTopo ? 'Topologi' : page
   // L4: judul tab memakai pola "<Halaman> - Campus NetMap" (beranda cukup nama produk)
   useEffect(() => {
-    document.title = tabPage && tabPage !== PRODUCT_NAME && tabPage !== 'Ringkasan' ? `${tabPage} - ${PRODUCT_NAME}` : PRODUCT_NAME
+    document.title = tabPage && tabPage !== PRODUCT_NAME && tabPage !== 'Dashboard' ? `${tabPage} - ${PRODUCT_NAME}` : PRODUCT_NAME
   }, [tabPage])
 
   const [scrolled, setScrolled] = useState(false)
@@ -824,7 +824,7 @@ export function ShellFrame({ children }: { children: ReactNode }) {
           >
             {/* Peta penuh dan panel terbelah: isi mengisi area main tanpa padding. Halaman lain: kotak luar maks 1520 (isi 1440 + padding 40/sisi); ponsel judul 4 px di bawah bilah (.ptitle) */}
             {/* data-vt-page: area yang bersilang-pudar saat pindah halaman (M1, tokens.css) */}
-            <div ref={slot} data-vt-page className={cn('min-h-0 min-w-0', fillTop && 'flex flex-col', bleed ? 'h-full print:h-auto print:p-0' : 'mx-auto w-full max-w-380 px-split pt-1 pb-12 sm:pt-4 lg:px-10 lg:pt-8 print:h-auto print:p-0')}>
+            <div ref={slot} data-vt-page className={cn('min-h-0 min-w-0', fillTop && 'flex flex-col', bleed ? 'h-full print:h-auto print:p-0' : 'mx-auto w-full max-w-380 px-split pt-1 pb-12 lg:px-10 print:h-auto print:p-0')}>
               {/* Pembungkus flex: di desktop untuk halaman penuh supaya peta mengisi sisa tinggi */}
               <FrameCtx.Provider value={frame}><div className={fillTop ? 'relative min-h-0 flex-1' : 'contents'}>{children}</div></FrameCtx.Provider>
             </div>

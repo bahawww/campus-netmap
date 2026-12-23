@@ -244,7 +244,7 @@ Shell (`src/shell/Shell.tsx`: bilah atas, sidebar, `BottomNav` ponsel dengan 4 i
 
 | Rute | Layar |
 |---|---|
-| `/` | Ringkasan (`Overview`) |
+| `/` | Dashboard (`Overview`) |
 | `/digital-twin` | Peta + 3D + topologi (`DigitalTwin`); MapLibre dan three.js selalu client-only |
 | `/perangkat`, `/perangkat/:id` | Daftar dan detail perangkat (`Devices`, detail lewat prop `id`) |
 | `/akses`, `/akses/:user` | Pengguna dan peran (`Access`, prop `user`) |
