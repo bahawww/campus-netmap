@@ -8,7 +8,8 @@ import { TabPanel } from '../components/TabPanel'
 import { retryData, useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
 import { refreshMetrics, useMetrics } from '../metrics/client'
-import type { Range } from '../metrics/types'
+import { pointLabel } from '../formwork/chartTime'
+import { RANGES, type Range } from '../../shared/ranges'
 import { capacity } from '../ports'
 import { devicePath, onLinkClick, useQueryState } from '../router'
 import { useKept } from '../menuMemory'
@@ -25,21 +26,22 @@ import { Button, EmptyState, ProgressBar, SegmentedControl, SegmentedControlItem
 // Ambang utilisasi link backbone yang dianggap padat (persen)
 const LINK_WARN_PCT = 85
 
-const RANGE_VALUES = ['1h', '24h', '7d'] as const
-const RANGE_OPTS: { value: Range; label: string; short: string }[] = [
-  { value: '1h', label: '1 jam', short: '1 j' },
-  { value: '24h', label: '24 jam', short: '24 j' },
-  { value: '7d', label: '7 hari', short: '7 h' },
+const RANGE_OPTS: { value: Range; label: string }[] = [
+  { value: '1h', label: '1 jam' },
+  { value: '24h', label: '24 jam' },
+  { value: '7d', label: '7 hari' },
+  { value: '30d', label: '1 bulan' },
 ]
 const RANGE_SUB: Record<Range, string> = {
   '1h': 'Gbps per 5 menit, 1 jam terakhir',
-  '24h': 'Gbps per 2 jam, 24 jam terakhir',
-  '7d': 'Gbps puncak harian, 7 hari terakhir',
+  '24h': 'Gbps per jam, 24 jam terakhir',
+  '7d': 'Gbps per jam, 7 hari terakhir',
+  '30d': 'Gbps per 4 jam, 30 hari terakhir',
 }
 
-// Rentang waktu di bilah filter atas halaman (mockup); `short` = label ringkas ponsel (1 j, 24 j, 7 h)
-export function RangeControl({ block = false, size = 'sm', short = false }: { block?: boolean; size?: ControlSize; short?: boolean }) {
-  const [urlRange, setUrlRange] = useQueryState<Range>('rentang', '24h', RANGE_VALUES)
+// Rentang waktu di bilah filter atas halaman (mockup); block = selebar wadah (ponsel)
+export function RangeControl({ block = false, size = 'sm' }: { block?: boolean; size?: ControlSize }) {
+  const [urlRange, setUrlRange] = useQueryState<Range>('rentang', '24h', RANGES)
   const storeRange = useMetrics((s) => s.range)
   const setStoreRange = useMetrics((s) => s.setRange)
 
@@ -54,7 +56,7 @@ export function RangeControl({ block = false, size = 'sm', short = false }: { bl
 
   return (
     <SegmentedControl value={urlRange} onChange={(v) => onChange(v as Range)} label="Rentang waktu" size={size} layout={block ? 'fill' : 'hug'}>
-      {RANGE_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={short ? o.short : o.label} aria-label={short ? o.label : undefined} />)}
+      {RANGE_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}
     </SegmentedControl>
   )
 }
@@ -83,7 +85,7 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
       ]
     : []
   const lastIn = t?.inbound.length ? t.inbound[t.inbound.length - 1] : undefined
-  const peakAt = t ? (range === '7d' ? `hari ${t.peak.at}` : t.peak.at.replace(':', '.')) : ''
+  const peakAt = t ? pointLabel(t.peak.t, t.times) : ''
 
   return (
     <DashCard
@@ -124,8 +126,7 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
             fill
             zoomable
             title="Trafik router core"
-            // Jam dari server berupa "00", "02": tulis sebagai jam penuh agar formatnya sama dengan grafik ketersediaan
-            labels={t.labels.map((l) => (/^\d{2}$/.test(l) ? `${l}.00` : l))}
+            times={t.times}
             series={series}
             unit={`${THIN_SP}Gbps`}
             height={CHART_H}

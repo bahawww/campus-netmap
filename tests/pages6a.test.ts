@@ -47,7 +47,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
   it('Overview memakai primitif UI; rentang waktu di URL kini milik bagian trafik Pemantauan', () => {
     const src = byName['src/screens/Overview.tsx']
     const np = readFileSync(new URL('../src/screens/NetworkPressure.tsx', import.meta.url), 'utf8')
-    expect(np).toContain("useQueryState<Range>('rentang', '24h'")
+    expect(np).toContain("useQueryState<Range>('rentang', '24h', RANGES)")
     expect(src).not.toContain("import('../report')")
     // Ringkasan redesign 18 Des: banner gangguan, pita KPI, peta mini + kartu "Perlu tindakan" (DashCard = Card src/ui berkepala)
     expect(src).toContain('<DashCard')

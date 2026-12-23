@@ -37,9 +37,10 @@ describe('DummyMetricsProvider', () => {
   })
 
   it('throughput: jumlah titik per rentang, sumbu dari nilai nonnegatif', () => {
-    expect(dummyProvider.throughput(input(), '1h').labels).toHaveLength(12)
-    expect(dummyProvider.throughput(input(), '24h').labels).toHaveLength(12)
-    expect(dummyProvider.throughput(input(), '7d').labels).toHaveLength(7)
+    expect(dummyProvider.throughput(input(), '1h').times).toHaveLength(12)
+    expect(dummyProvider.throughput(input(), '24h').times).toHaveLength(24)
+    expect(dummyProvider.throughput(input(), '7d').times).toHaveLength(168)
+    expect(dummyProvider.throughput(input(), '30d').times).toHaveLength(180)
     for (const v of dummyProvider.throughput(input(), '24h').inbound) expect(v).toBeGreaterThan(0)
   })
 

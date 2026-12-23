@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, Minus, Plus, UndoLeftRound } from '../icons'
 import { IconButton } from '../ui'
 import { cn } from '../ui/cn'
 import { clampWindow, MIN_POINTS, stepWindow, type ZoomWindow } from './chartZoom'
+import { pointLabel, timeTicks } from './chartTime'
 
 export type SeriesTone = 'accent' | 'chart-1' | 'chart-2' | 'chart-3' | 'chart-4' | 'chart-5' | 'neutral' | 'error'
 
@@ -56,7 +57,8 @@ const activeDot = { r: 3, strokeWidth: 1.5, stroke: 'var(--color-canvas)' }
 
 export function AreaChart({
   title,
-  labels,
+  times,
+  labels: textLabels = [],
   series,
   height = 200,
   unit = '',
@@ -68,18 +70,20 @@ export function AreaChart({
   zoomable = false,
 }: {
   title: string
-  labels: readonly string[]
+  times?: readonly number[] // awal tiap titik (ms); label sumbu dan tooltip diturunkan dari sini
+  labels?: readonly string[] // label siap pakai bila waktu tiap titik tidak diketahui
   series: readonly Series[]
   height?: number
   unit?: string
   domain?: readonly [number, number]
-  marker?: { index: number; label: string; low?: boolean } // low: label di dasar plot, untuk seri yang nilainya biasa di dekat puncak
+  marker?: { index: number; label: string }
   emptyText?: string
   fmt?: (v: number) => string
   fill?: boolean // tinggi tumbuh mengikuti wadah flex kolom (minimal `height`)
   zoomable?: boolean // seret mendatar di grafik untuk memperbesar rentang itu, plus tombol zoom, geser, dan atur ulang
 }) {
   const gradId = `fw-area-${useId().replace(/\W/g, '')}`
+  const labels = times ? times.map((t) => pointLabel(t, times)) : textLabels
   const count = labels.length
   const [zoom, setZoom] = useState<ZoomWindow | null>(null)
   const [drag, setDrag] = useState<ZoomWindow | null>(null)
@@ -88,6 +92,14 @@ export function AreaChart({
   const zoomed = to - from + 1 < count
   // Sumbu X memakai indeks titik, bukan teks jam: jam yang sama bisa muncul dua kali dalam jendela 24 jam
   const data = labels.slice(from, to + 1).map((_, k) => Object.fromEntries([['i', from + k], ...series.map((s, si) => [`s${si}`, isNum(s.values[from + k]) ? s.values[from + k] : null])]))
+  // Label penanda di sisi garis yang lebih lapang, dan di seberang (atas/bawah) garis data pada sepertiga lebar yang ditempatinya
+  const markerPos = (i: number) => {
+    const right = i - from < (to - from) / 2, w = Math.ceil((to - from) / 3)
+    const near = (series[0]?.values.slice(right ? i : Math.max(from, i - w), right ? i + w : i + 1) ?? []).filter(isNum)
+    const low = near.length > 0 && near.reduce((s, v) => s + v, 0) / near.length > (yDomain[0] + yDomain[1]) / 2
+    return `inside${low ? 'Bottom' : 'Top'}${right ? 'Left' : 'Right'}` as const
+  }
+  const xTicks = times ? timeTicks(times, from, to) : labels.slice(from, to + 1).map((label, k) => ({ at: from + k, label }))
   const all = series.flatMap((s) => s.values.slice(from, to + 1).filter(isNum))
   const hasData = count > 0 && series.some((s) => s.values.some(isNum))
   const yDomain: [number, number] = domain ? [domain[0], Math.max(domain[0] + 1e-6, domain[1])] : [0, niceMax(Math.max(0, ...all))]
@@ -179,12 +191,12 @@ export function AreaChart({
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke="var(--color-line)" strokeOpacity={0.45} />
-            <XAxis dataKey="i" tickFormatter={(i: number) => labels[i] ?? ''} tickLine={false} axisLine={false} tick={tick} tickMargin={6} minTickGap={32} />
+            <XAxis dataKey="i" ticks={xTicks.map((x) => x.at)} interval="equidistantPreserveStart" tickFormatter={(i: number) => xTicks.find((x) => x.at === i)?.label ?? ''} tickLine={false} axisLine={false} tick={tick} tickMargin={6} minTickGap={12} />
             <YAxis tickLine={false} axisLine={false} tick={tick} tickMargin={4} domain={yDomain} ticks={ticks} tickFormatter={(v: number) => (wholeTicks ? v.toLocaleString('id-ID', { maximumFractionDigits: 0 }) : fmt(v))} width={44} allowDataOverflow />
             {hasData && <Tooltip content={Tip} cursor={{ stroke: 'var(--color-line-strong)', strokeWidth: 1, strokeOpacity: 0.6 }} />}
             {drag && drag[0] !== drag[1] && <ReferenceArea x1={Math.min(...drag)} x2={Math.max(...drag)} fill="var(--color-fg)" fillOpacity={0.12} />}
             {marker && marker.index >= from && marker.index <= to && (
-              <ReferenceLine x={marker.index} stroke="var(--color-status-danger)" strokeDasharray="2 2" label={{ value: marker.label, position: marker.low ? 'insideBottomRight' : 'insideTopRight', fill: 'var(--color-status-danger)', fontSize: 'var(--text-caption)' }} />
+              <ReferenceLine x={marker.index} stroke="var(--color-status-danger)" strokeDasharray="2 2" label={{ value: marker.label, position: markerPos(marker.index), fill: 'var(--color-status-danger)', fontSize: 'var(--text-caption)' }} />
             )}
             {series.map((s, si) =>
               si === 0 ? (

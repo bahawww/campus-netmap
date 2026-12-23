@@ -1,4 +1,4 @@
-// Halaman /pemantauan: telemetri ping/RTT 24 jam, perangkat yang perlu perhatian, ketersediaan per gedung per jam,
+// Halaman /pemantauan: telemetri ping/RTT sesuai tab waktu, perangkat yang perlu perhatian, ketersediaan per gedung per jam,
 // trafik dan tekanan infrastruktur, pola topologi, dan integrasi LibreNMS.
 // Tata letak mengikuti mockup hi-fi Pemantauan (token B): bilah filter, pita KPI 5 angka, grafik + daftar, garis waktu gedung.
 import { useMedia } from '../shell/phone'
@@ -18,7 +18,9 @@ import {
   librenms as fetchLnms,
   useLive,
   useLiveDevices,
+  nmsSeries,
   type HourPoint,
+  type TrendPoint,
   type Lnms,
   type Nms,
 } from '../live'
@@ -30,6 +32,7 @@ import { useKept } from '../menuMemory'
 import { KIND_NAME, classifyTopology, patternHealth, type Health, type Pattern } from '../topology/classify'
 import type { DeviceProps, DeviceType } from '../types'
 import { floorName } from '../dataUtil'
+import { pointLabel } from '../formwork/chartTime'
 import { AreaChart, type SeriesTone } from '../formwork/AreaChart'
 import { Sparkline } from '../formwork/Sparkline'
 import { PageHeader } from '../components/PageHeader'
@@ -99,8 +102,13 @@ const availOf = (h: readonly HourPoint[]) => {
   return t.n ? t.up / t.n : null
 }
 
-const RANGE_TEXT = { '1h': '1 jam terakhir', '24h': '24 jam terakhir', '7d': '7 hari terakhir' } as const
-const RANGE_SHORT = { '1h': '1 jam', '24h': '24 jam', '7d': '7 hari' } as const
+const RANGE_TEXT = { '1h': '1 jam terakhir', '24h': '24 jam terakhir', '7d': '7 hari terakhir', '30d': '30 hari terakhir' } as const
+const RANGE_SHORT = { '1h': '1 jam', '24h': '24 jam', '7d': '7 hari', '30d': '1 bulan' } as const
+// Lebar satu titik grafik per rentang (kisi shared/ranges.ts)
+const RANGE_STEP = { '1h': '5 menit', '24h': 'jam', '7d': 'jam', '30d': '4 jam' } as const
+
+// Deret terakhir per rentang dan gedung selama sesi: pindah tab bolak-balik langsung berisi, lalu disegarkan
+const trends = new Map<string, TrendPoint[]>()
 
 interface VendorNotOnMap {
   device: string
@@ -123,6 +131,17 @@ interface VendorTopology {
 // perangkat) ikut disimpan, supaya temuan lama tidak menawarkan "Impor perangkat" lagi dan membuat perangkat ganda.
 type TopoStatus = 'loading' | 'off' | 'error' | 'ready'
 const last: { lnms: Lnms | null; topo: VendorTopology | null; topoStatus: TopoStatus; imported: Record<string, string> } = { lnms: null, topo: null, topoStatus: 'loading', imported: {} }
+
+/** Muat sekarang lalu tiap 30 detik selama tab terlihat; mengembalikan pembersihnya. */
+function pollVisible(load: () => () => void) {
+  let cleanup = load()
+  const timer = setInterval(() => {
+    if (document.hidden) return
+    cleanup()
+    cleanup = load()
+  }, 30_000)
+  return () => { cleanup(); clearInterval(timer) }
+}
 
 function Monitoring({ data }: { data: Data }) {
   const live = useLiveDevices()
@@ -152,6 +171,20 @@ function Monitoring({ data }: { data: Data }) {
 
   const bIds = useMemo(() => [ALL, ...data.buildings.map((b) => b.id)], [data.buildings])
   const [bld, setBld] = useQueryState<string>('gedung', ALL, bIds)
+
+  // Deret grafik dan KPI mengikuti tab waktu dan gedung terpilih
+  const trendKey = `${range}|${bld}`
+  const [trendState, setTrendState] = useState<{ key: string; points: TrendPoint[] | null; failed: boolean } | null>(null)
+  const loadTrend = useCallback(() => {
+    let active = true
+    nmsSeries(range, bld === ALL ? undefined : bld).then(
+      (points) => { trends.set(trendKey, points); if (active) setTrendState({ key: trendKey, points, failed: false }) },
+      () => { if (active) setTrendState({ key: trendKey, points: trends.get(trendKey) ?? null, failed: true }) },
+    )
+    return () => { active = false }
+  }, [range, bld, trendKey])
+  const trend = (trendState?.key === trendKey ? trendState.points : null) ?? trends.get(trendKey) ?? null
+  const trendErr = trendState?.key === trendKey && trendState.failed
 
   const loadTelemetry = useCallback(() => {
     let active = true
@@ -185,18 +218,8 @@ function Monitoring({ data }: { data: Data }) {
     return () => { active = false }
   }, [])
 
-  useEffect(() => {
-    let cleanup = loadTelemetry()
-    const timer = setInterval(() => {
-      if (document.hidden) return
-      cleanup()
-      cleanup = loadTelemetry()
-    }, 30_000)
-    return () => {
-      cleanup()
-      clearInterval(timer)
-    }
-  }, [loadTelemetry])
+  useEffect(() => pollVisible(loadTelemetry), [loadTelemetry])
+  useEffect(() => pollVisible(loadTrend), [loadTrend])
 
   const { devices: devFc, links } = data
   const devs = useMemo(() => devFc.features.map((f) => f.properties), [devFc])
@@ -221,41 +244,35 @@ function Monitoring({ data }: { data: Data }) {
     return { counts: c, impactEach: each, downDevices: sorted }
   }, [scoped, live, graph, devFc])
 
-  // Deret per jam: total kampus dari server, atau jumlah deret perangkat gedung terpilih (jendela 1h mengambil 2 titik terakhir)
-  const baseHours = useMemo(
-    () => (!stats ? [] : bld === ALL ? stats.hours : sumHours(stats, scoped.map((d) => d.id), stats.hours)),
-    [stats, bld, scoped],
-  )
-  const hours = useMemo(
-    () => (range === '1h' ? baseHours.slice(-2) : baseHours),
-    [baseHours, range],
-  )
-  const hourWindowLabel = range === '1h' ? '1 jam' : '24 jam'
+  const hours = useMemo(() => trend ?? [], [trend])
+  const times = useMemo(() => hours.map((h) => h.t), [hours])
+  // Jam saja sampai 24 jam ("pukul 17.00"); rentang lebih panjang memakai tanggal ("18 Des 17.00")
+  const long = range === '7d' || range === '30d'
+  const when = (t: number) => `${long ? ', ' : ' pukul '}${pointLabel(t, times)}`
   const rtts = hours.filter((h) => h.avg !== null && h.n > 0)
   const rttN = rtts.reduce((s, h) => s + h.n, 0)
   const avgRtt = rttN ? rtts.reduce((s, h) => s + h.avg! * h.n, 0) / rttN : null
-  const avail24 = availOf(hours)
+  const avail = availOf(hours)
 
   const availSeries = useMemo(
     () => hours.map((h) => (h.n ? Math.round((h.up / h.n) * 1000) / 10 : null)),
     [hours],
   )
   const rttSeries = useMemo(() => hours.map((h) => h.avg), [hours])
-  const hourLabels = useMemo(() => hours.map((h) => hhmm(h.t)), [hours])
-  const flat = useMemo(() => flatNote(hours), [hours])
+  const flat = useMemo(() => flatNote(hours, (t) => pointLabel(t, times)), [hours, times])
 
   const worst = hours.reduce<HourPoint | null>((a, h) => (h.n && (!a || h.up / h.n < a.up / a.n) ? h : a), null)
   const peakRtt = hours.reduce<HourPoint | null>((a, h) => (h.avg !== null && (!a || h.avg > a.avg!) ? h : a), null)
 
-  // Penanda insiden di grafik: perangkat pertama yang masih mati, bila mulai matinya dalam jendela 24 jam
+  // Penanda insiden di grafik: perangkat pertama yang masih mati, bila mulai matinya dalam rentang yang tampil
   const incident = useMemo(() => {
     const first = downDevices.find((d) => live[d.id]?.since)
     const since = first ? live[first.id]!.since : undefined
     if (!first || since === undefined || !hours.length || since < hours[0].t) return undefined
     let idx = -1
     hours.forEach((h, i) => { if (h.t <= since) idx = i })
-    return idx < 0 ? undefined : { index: idx, label: `${first.name} mati, ${hhmm(since)}` }
-  }, [downDevices, live, hours])
+    return idx < 0 ? undefined : { index: idx, label: `${first.name} mati, ${pointLabel(since, times)}` }
+  }, [downDevices, live, hours, times])
 
   // Paket hilang: rata-rata lossPct metrik perangkat (dalam cakupan gedung), plus perangkat terburuk
   const loss = useMemo(() => {
@@ -345,7 +362,7 @@ function Monitoring({ data }: { data: Data }) {
         ? 'Gagal memuat data LibreNMS dari server; yang tampil bisa sudah lama.'
         : L?.stale
           ? 'Data LibreNMS sudah lama (server gagal menyegarkan).'
-          : nmsErr && stats
+          : (nmsErr && stats) || (trendErr && trend)
             ? 'Gagal memuat statistik per jam dari server; yang tampil bisa sudah lama.'
             : null
 
@@ -360,37 +377,31 @@ function Monitoring({ data }: { data: Data }) {
       const p = ((h.n - h.up) / h.n) * 100
       return !best || p > best.val ? { val: p, t: h.t } : best
     }, null)
-    return { pct: (fail / n) * 100, fail, n, peak }
+    return { pct: (fail / n) * 100, n, peak }
   }, [hours])
-  const useLiveLoss = metricsSource !== 'dummy' && liveLoss !== null
-  // Perangkat merespons per jam (dalam cakupan gedung): tren KPI "Perangkat terpantau"
-  const respSeries = useMemo(() => {
-    if (!stats) return []
-    return hours.map((h) => scoped.reduce((n, d) => {
-      const p = stats.devices[d.id]?.series.find((x) => x.t === h.t)
-      return n + (p && p.n && p.up > 0 ? 1 : 0)
-    }, 0))
-  }, [stats, hours, scoped])
+  // KPI memakai ping yang sama dengan grafiknya; metrik perangkat hanya cadangan bila rentang itu belum punya data ping
+  const useLiveLoss = liveLoss !== null
+  const respSeries = useMemo(() => hours.map((h) => (h.n ? h.resp : null)), [hours])
 
   const lastIn = tput?.inbound.length ? tput.inbound[tput.inbound.length - 1] : undefined
   const up = lastIn === undefined ? null : rate(lastIn)
   const kpis: BandKpi[] = [
     {
       id: 'avail',
-      label: `Ketersediaan ${hourWindowLabel}`,
+      label: `Ketersediaan ${RANGE_SHORT[range]}`,
       short: 'Ketersediaan',
-      value: stats ? pctNum(avail24) : NONE,
-      unit: stats && avail24 !== null ? '%' : undefined,
-      note: worst && worst.up < worst.n ? `Terendah ${pctOf(worst.up / worst.n)} pukul ${hhmm(worst.t)}` : stats ? 'Tanpa jam bermasalah' : 'Memuat…',
+      value: trend ? pctNum(avail) : NONE,
+      unit: trend && avail !== null ? '%' : undefined,
+      note: worst && worst.up < worst.n ? `Terendah ${pctOf(worst.up / worst.n)}${when(worst.t)}` : trend ? 'Tanpa ping gagal' : 'Memuat…',
       shortNote: worst && worst.up < worst.n ? `Terendah ${pctOf(worst.up / worst.n)}` : undefined,
-      tone: worst && worst.up < worst.n ? 'warning' : stats ? 'success' : undefined,
+      tone: worst && worst.up < worst.n ? 'warning' : trend ? 'success' : undefined,
     },
     {
       id: 'rtt',
       label: 'Latensi rata-rata',
-      value: stats ? msNum(avgRtt) : NONE,
-      unit: stats && avgRtt !== null ? 'ms' : undefined,
-      note: peakRtt ? `Puncak ${ms(peakRtt.avg)} pukul ${hhmm(peakRtt.t)}` : stats ? 'Belum ada sampel RTT' : 'Memuat…',
+      value: trend ? msNum(avgRtt) : NONE,
+      unit: trend && avgRtt !== null ? 'ms' : undefined,
+      note: peakRtt ? `Puncak ${ms(peakRtt.avg)}${when(peakRtt.t)}` : trend ? 'Belum ada sampel RTT' : 'Memuat…',
       shortNote: peakRtt ? `Puncak ${ms(peakRtt.avg)}` : undefined,
     },
     {
@@ -400,8 +411,8 @@ function Monitoring({ data }: { data: Data }) {
       unit: useLiveLoss || loss ? '%' : undefined,
       note: useLiveLoss
         ? (liveLoss.peak && liveLoss.peak.val > 0
-            ? `Puncak ${pct(liveLoss.peak.val, 1)} pukul ${hhmm(liveLoss.peak.t)} (${num(liveLoss.fail)}/${num(liveLoss.n)} gagal)`
-            : `Dari ${num(liveLoss.n)} sampel ping ${hourWindowLabel}`)
+            ? `Puncak ${pct(liveLoss.peak.val, 1)}${when(liveLoss.peak.t)}`
+            : `Dari ${num(liveLoss.n)} sampel ping ${RANGE_SHORT[range]}`)
         : loss
           ? (loss.top.lossPct! > 0 ? `Tertinggi ${pct(loss.top.lossPct!, 1)} di ${loss.top.name}` : `Rata-rata ${num(loss.n)} perangkat`)
           : 'Belum ada data metrik',
@@ -416,7 +427,7 @@ function Monitoring({ data }: { data: Data }) {
       short: 'Trafik core',
       value: up?.value ?? NONE,
       unit: up?.unit,
-      note: tput ? `Puncak ${num(tput.peak.value, 1)}${THIN_SP}Gbps ${range === '7d' ? `hari ${tput.peak.at}` : `pukul ${tput.peak.at.replace(':', '.')}`}` : undefined,
+      note: tput ? `Puncak ${num(tput.peak.value, 1)}${THIN_SP}Gbps${long ? ', ' : ' pukul '}${pointLabel(tput.peak.t, tput.times)}` : undefined,
       shortNote: tput ? `Puncak ${num(tput.peak.value, 1)}${THIN_SP}Gbps` : undefined,
     },
     {
@@ -430,14 +441,14 @@ function Monitoring({ data }: { data: Data }) {
   ]
 
   const bLabel = bld === ALL ? 'Semua gedung' : bName(bld)
-  const perHour = range === '1h' ? 'jendela 1 jam terbaru' : 'per jam, 24 jam terakhir'
+  const perHour = `per ${RANGE_STEP[range]}, ${RANGE_TEXT[range]}`
   const whole = (v: number) => num(v < 10 ? v : Math.round(v), v < 10 ? 1 : 0)
-  const charts: { title: string; subtitle: string; values: (number | null)[]; tone: SeriesTone; unit: string; fmt: (v: number) => string; domain?: readonly [number, number]; high?: boolean }[] = [
-    { title: 'Ketersediaan', subtitle: flat ? `Ping berhasil, ${flat}` : `Ping berhasil, ${perHour}`, values: availSeries, tone: 'chart-1', unit: '%', fmt: (v) => num(v, v >= 99.95 ? 0 : 1), domain: [0, 100], high: true },
+  const charts: { title: string; subtitle: string; values: (number | null)[]; tone: SeriesTone; unit: string; fmt: (v: number) => string; domain?: readonly [number, number] }[] = [
+    { title: 'Ketersediaan', subtitle: flat ? `Ping berhasil, ${flat}` : `Ping berhasil, ${perHour}`, values: availSeries, tone: 'chart-1', unit: '%', fmt: (v) => num(v, v >= 99.95 ? 0 : 1), domain: [0, 100] },
     // Latensi: pembulatan yang sama dengan KPI (< 10 satu desimal, selebihnya bulat)
     { title: 'Latensi', subtitle: `Rata-rata ping, ${perHour}`, values: rttSeries, tone: 'chart-1', unit: `${THIN_SP}ms`, fmt: whole },
     { title: 'Paket hilang', subtitle: `Ping gagal, ${perHour}`, values: lossSeries, tone: 'chart-2', unit: '%', fmt: whole },
-    { title: 'Perangkat merespons', subtitle: `Minimal satu ping berhasil per jam, dari ${num(scoped.length)} perangkat`, values: respSeries, tone: 'chart-1', unit: '', fmt: (v) => num(v), high: true },
+    { title: 'Perangkat merespons', subtitle: `Minimal satu ping berhasil per ${RANGE_STEP[range]}, dari ${num(scoped.length)} perangkat`, values: respSeries, tone: 'chart-1', unit: '', fmt: (v) => num(v) },
   ]
 
   const liveLabel = stale ? `Tertunda${seen ? `, data terakhir ${fmtAgo(seen)} lalu` : ''}` : liveAt ? `Langsung, diperbarui ${time(liveAt)}` : 'Menyambung…'
@@ -447,7 +458,7 @@ function Monitoring({ data }: { data: Data }) {
       size="md"
       label="Gedung"
       isLabelHidden
-      width={narrow ? '100%' : 240}
+      width={narrow ? '100%' : 272}
       value={bld}
       options={bOptions}
       onChange={(v) => setBld(v)}
@@ -461,13 +472,10 @@ function Monitoring({ data }: { data: Data }) {
       )}
     />
   )
-  // Ponsel (mockup 390): gedung dan rentang satu baris di kepala halaman. Kepala jadi setinggi kepala Laporan (judul, subjudul
+  // Ponsel: rentang waktu sebaris penuh di kepala halaman, gedung di baris status data. Kepala jadi setinggi kepala Laporan (judul, subjudul
   // 2 baris tercadangkan, satu baris kontrol 40/44), jadi sub-menu Pemantauan|Laporan tidak melompat saat berpindah.
   const phoneFilters = (
-    <div className="flex w-full min-w-0 items-center gap-2">
-      <div className="min-w-0 flex-1">{bSelect}</div>
-      <RangeControl size="md" short />
-    </div>
+    <RangeControl size="md" block />
   )
   const ticks = narrow ? timelineTicks.filter((_, i, arr) => i === 0 || i === arr.length - 1 || i === Math.round((arr.length - 1) / 3) || i === Math.round(((arr.length - 1) * 2) / 3)) : timelineTicks
 
@@ -551,7 +559,7 @@ function Monitoring({ data }: { data: Data }) {
         />
         {narrow && phoneFilters}
 
-        {/* Satu bilah filter (mockup): gedung dan rentang di kiri, status data dan ekspor di kanan. Ponsel: hanya status data */}
+        {/* Satu bilah filter (mockup): gedung dan rentang di kiri, status data dan ekspor di kanan. Ponsel: status data dan gedung */}
         <div className="flex flex-wrap items-center gap-2">
           {!narrow && bSelect}
           {!narrow && <RangeControl size="md" />}
@@ -559,6 +567,7 @@ function Monitoring({ data }: { data: Data }) {
             <StatusDot variant={stale ? 'warning' : liveAt ? 'success' : 'neutral'} label={stale ? 'Data tertunda' : 'Data langsung'} />
             {liveLabel}
           </span>
+          {narrow && <div className="w-full">{bSelect}</div>}
           {!narrow && (
             <Button
               label={busy ? 'Menyiapkan…' : 'Ekspor Excel'}
@@ -593,27 +602,27 @@ function Monitoring({ data }: { data: Data }) {
           <section aria-label="Grafik telemetri" className="order-3 grid grid-cols-1 gap-6 sm:order-1 sm:gap-4 xl:grid-cols-2">
             {charts.map((c) => (
               <DashCard key={c.title} flat title={c.title} subtitle={c.subtitle} bodyClassName="px-6 pb-5 max-sm:px-0">
-                {!stats && !nmsErr ? (
+                {!trend && !trendErr ? (
                   <Skeleton width="100%" height={CHART_H + chartHead(narrow)} radius={3} />
-                ) : !stats ? (
+                ) : !trend ? (
                   <ErrorState
-                    title="Gagal memuat statistik per jam"
-                    description="Endpoint /api/nms tidak dapat dijangkau."
-                    onRetry={() => { loadTelemetry() }}
+                    title="Gagal memuat grafik"
+                    description="Endpoint /api/nms/series tidak dapat dijangkau."
+                    onRetry={() => { loadTrend() }}
                   />
                 ) : (
                   <ChartSlot ready={settled} height={CHART_H + chartHead(narrow) - 20}>
                     <AreaChart
                       key={range}
                       zoomable
-                      title={`${c.title} per jam`}
-                      labels={hourLabels}
+                      title={c.title}
+                      times={times}
                       height={CHART_H}
                       unit={c.unit}
                       domain={c.domain}
                       fmt={c.fmt}
-                      marker={incident && { ...incident, low: c.high }}
-                      emptyText="Belum ada data pemantauan 24 jam terakhir."
+                      marker={incident}
+                      emptyText="Belum ada data pada rentang ini."
                       series={[{ name: c.title, values: c.values, tone: c.tone }]}
                     />
                   </ChartSlot>
