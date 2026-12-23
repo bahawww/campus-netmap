@@ -1,15 +1,12 @@
-// Bagian khusus halaman Pemantauan (hanya dipakai screens/Monitoring.tsx): pita KPI 5 angka dengan sparkline,
+// Bagian khusus halaman Pemantauan (hanya dipakai screens/Monitoring.tsx): pita KPI 5 angka,
 // daftar Perlu perhatian, garis waktu ketersediaan per gedung (sel per jam, warna = status terburuk gedung),
 // dan tautan kartu. Semua warna lewat token tema; angka tabular dengan nol bergaris miring.
 // Bentuk mengikuti mockup hi-fi Pemantauan (token B, 18 Des): kpi 20/24, baris daftar 12/24, timeline 56 | sel | 72 | 136.
 import type { ReactNode } from 'react'
 import { ArrowRight, CheckCircle2 } from '../icons'
 import { CELL_LABEL, type Cell } from './monitoringData'
-import { Sparkline } from '../formwork/Sparkline'
-import type { Tone as SparkTone } from '../formwork/styles'
 import { Ticker } from '../components/Row'
 import { onLinkClick } from '../router'
-import { useMedia } from '../shell/phone'
 import { StatusDot } from '../ui'
 import { cn } from '../ui/cn'
 
@@ -32,19 +29,13 @@ export interface BandKpi {
   /** Catatan pendek satu baris di pita 2x2 ponsel ("Di atas SLA"); bawaan = note. */
   shortNote?: ReactNode
   tone?: KpiTone
-  spark?: readonly number[]
-  sparkLabel?: string
   /** Hanya di pita lebar: di pita 2x2 ponsel ubin ini disembunyikan (mockup HP: 4 angka). Taruh paling akhir. */
   wideOnly?: boolean
 }
 
 // Bentuk sama dengan KpiTiles Ringkasan (garis rambut atas-bawah lewat celah 1 px, pemisah tegak, kolom kiri rata talang),
-// ditambah sparkline di bawah angka (mockup Pemantauan). Desktop: label 13, angka 40/44 + satuan 16, sparkline 32,
-// catatan 13 dengan ikon/titik. Ponsel: 2x2, angka 32/36 + satuan 13, sparkline 24, ubin wideOnly disembunyikan.
+// tanpa sparkline: trennya punya kartu grafik sendiri di bawah pita. Ponsel: 2x2, ubin wideOnly disembunyikan.
 export function KpiBand({ items, label }: { items: readonly BandKpi[]; label: string }) {
-  // Lebar sparkline = ruang isi ubin: 176 di layar >= 1440 (ubin 224 - 48), selebihnya 128 (ubin 5 kolom di 1280, ponsel 320)
-  const narrow = useMedia('(width < 40rem)')
-  const roomy = useMedia('(width >= 90rem)')
   const visible = items.filter((it) => !it.wideOnly)
   const lastNarrow = visible.length % 2 ? visible[visible.length - 1].id : null
   return (
@@ -64,11 +55,6 @@ export function KpiBand({ items, label }: { items: readonly BandKpi[]; label: st
             <div className="flex min-w-0 items-baseline gap-1 text-fg">
               <span className="text-heading font-emphasis tabular-nums slashed-zero wrap-anywhere phone:text-heading"><Ticker value={it.value} /></span>
               {it.unit && <span className="text-caption text-fg-muted tabular-nums @3xl:text-body">{it.unit}</span>}
-            </div>
-            <div className="flex h-6 items-center overflow-hidden @3xl:mt-1 @3xl:h-8" aria-hidden={it.spark && it.spark.length > 1 ? undefined : true}>
-              {it.spark && it.spark.length > 1 && (
-                <Sparkline values={it.spark} label={it.sparkLabel ?? `Tren ${it.label}`} tone={sparkTone(it.tone)} width={roomy ? 176 : 128} height={narrow ? 24 : 32} />
-              )}
             </div>
             {it.note && (
               <div className={cn('flex min-w-0 items-center gap-2 text-caption tabular-nums slashed-zero wrap-break-word phone:text-caption', NOTE_TONE[it.tone ?? 'neutral'])}>
@@ -94,7 +80,6 @@ function Narrow({ wide, narrow }: { wide: ReactNode; narrow?: ReactNode }) {
     </>
   )
 }
-const sparkTone = (t: KpiTone | undefined): SparkTone => (t === 'warning' || t === 'error' ? t : 'neutral')
 
 // ---------- Tautan kartu ----------
 

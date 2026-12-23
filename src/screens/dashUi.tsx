@@ -38,6 +38,10 @@ export function useSettled(morphToo = true) {
   return ready
 }
 
+// Tinggi plot grafik kartu Pemantauan, dan tinggi legenda + alat zoom di atasnya (ponsel: dua baris, tombol 44)
+export const CHART_H = 240
+export const chartHead = (narrow: boolean) => (narrow ? 68 : 36)
+
 // Tempat grafik (formwork/AreaChart) yang belum dipasang: tinggi plot + legenda 16 + celah 4, sama dengan grafiknya
 export function ChartSlot({ ready, height, fill, children }: { ready: boolean; height: number; fill?: boolean; children: ReactNode }) {
   return ready ? <div className={cn('fade-in flex flex-col', fill && 'grow')}>{children}</div> : <div className={cn(fill && 'grow')} style={{ minHeight: height + 20 }} />

@@ -12,9 +12,10 @@ import type { Range } from '../metrics/types'
 import { capacity } from '../ports'
 import { devicePath, onLinkClick, useQueryState } from '../router'
 import { useKept } from '../menuMemory'
+import { useMedia } from '../shell/phone'
 import { Ticker } from '../components/Row'
 import { RouterLink, StatusText } from '../components/Panel'
-import { ChartSlot, DashCard, useSettled } from './dashUi'
+import { CHART_H, chartHead, ChartSlot, DashCard, useSettled } from './dashUi'
 import type { ControlSize } from '../ui'
 import { num, pct, THIN_SP } from '../format'
 import { EmptyFigure } from '../components/EmptyFigure'
@@ -70,6 +71,7 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
   const t = useMetrics((s) => s.throughput[range])
   const metricsErr = useMetrics((s) => s.error)
   const settled = useSettled()
+  const narrow = useMedia('(width < 40rem)')
   // H2: satu pilihan Keduanya, Unduh, Unggah dengan keadaan aktif yang jelas; legenda nilai sudah ada di grafik.
   // "Masuk/Keluar" diganti agar tidak tertukar dengan Masuk (login) dan Keluar (logout).
   const [dir, setDir] = useKept<'both' | 'in' | 'out'>('trafik.arah', 'both')
@@ -116,15 +118,17 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
         </SegmentedControl>
       </span>
       {t ? (
-        <ChartSlot ready={settled} height={192} fill>
+        <ChartSlot ready={settled} height={CHART_H + chartHead(narrow) - 20} fill>
           <AreaChart
+            key={range}
             fill
+            zoomable
             title="Trafik router core"
             // Jam dari server berupa "00", "02": tulis sebagai jam penuh agar formatnya sama dengan grafik ketersediaan
             labels={t.labels.map((l) => (/^\d{2}$/.test(l) ? `${l}.00` : l))}
             series={series}
             unit={`${THIN_SP}Gbps`}
-            height={192}
+            height={CHART_H}
             fmt={(v) => num(v, 1)}
           />
         </ChartSlot>
@@ -136,7 +140,7 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
           onRetry={() => void refreshMetrics()}
           skeleton={
             <div role="status" aria-label="Memuat grafik throughput">
-              <Skeleton width="100%" height={192} radius={3} />
+              <Skeleton width="100%" height={CHART_H + chartHead(narrow)} radius={3} />
               <span className="sr-only">Memuat grafik throughput…</span>
             </div>
           }

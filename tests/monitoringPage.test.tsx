@@ -55,7 +55,7 @@ describe('Pemantauan', () => {
     expect(within(tl).getByRole('img', { name: /^LTB: tanpa jam mati/ })).toBeTruthy()
   })
 
-  it('mockup 18 Des: rentang waktu di bilah filter atas, lencana mati di Perlu perhatian, grafik latensi dan paket hilang', async () => {
+  it('mockup 18 Des: rentang waktu di bilah filter atas, lencana mati di Perlu perhatian, satu kartu per grafik dengan alat zoom', async () => {
     await act(async () => { render(<MonitoringPage />) })
     await act(async () => { await Promise.resolve() })
     // Rentang waktu pindah dari kartu trafik ke bilah filter halaman (satu kontrol saja)
@@ -67,8 +67,15 @@ describe('Pemantauan', () => {
     const att = screen.getByRole('list', { name: 'Perangkat yang perlu perhatian' })
     expect(within(att).getAllByRole('link')).toHaveLength(1)
     expect(within(att).queryByRole('button')).toBeNull()
-    // Dua kartu utama dengan judul mockup; tautan ke alarm berupa tautan teks
-    expect(screen.getByRole('heading', { level: 2, name: 'Latensi dan paket hilang' })).toBeTruthy()
+    // Satu kartu per metrik, masing-masing dengan alat zoom; tautan ke alarm berupa tautan teks
+    for (const name of ['Ketersediaan', 'Latensi', 'Paket hilang', 'Perangkat merespons']) {
+      const card = within(screen.getByRole('region', { name }))
+      expect(card.getByRole('button', { name: 'Atur ulang zoom' })).toHaveProperty('disabled', true)
+      act(() => { card.getByRole('button', { name: 'Perbesar' }).click() })
+      expect(card.getByText('Menampilkan', { exact: false }).textContent).toMatch(/sampai/)
+      act(() => { card.getByRole('button', { name: 'Atur ulang zoom' }).click() })
+      expect(card.queryByText('Menampilkan', { exact: false })).toBeNull()
+    }
     expect(screen.getByRole('heading', { level: 2, name: 'Ketersediaan per gedung' })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Buka di alarm/ }).getAttribute('href')).toBe('/alarm')
     // Pita KPI tetap 5 angka di DOM (ubin kelima hanya disembunyikan CSS di ponsel)
@@ -80,7 +87,7 @@ describe('Pemantauan', () => {
     cleanup()
     render(<MonitoringPage />)
     // Kartu trafik dan tekanan memakai store metrik (tidak diisi di tes ini)
-    for (const name of [/Latensi dan paket hilang/, /Ketersediaan per gedung/, /Discovery/]) expect(screen.getByRole('region', { name }).querySelector('[data-skeleton]')).toBeNull()
+    for (const name of [/^Latensi$/, /Ketersediaan per gedung/, /Discovery/]) expect(screen.getByRole('region', { name }).querySelector('[data-skeleton]')).toBeNull()
     expect(screen.getByRole('list', { name: 'Ketersediaan per gedung' })).toBeTruthy()
   })
 
