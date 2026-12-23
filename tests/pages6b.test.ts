@@ -64,7 +64,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
   it('Monitoring.tsx dibangun ulang di atas AreaChart dan primitif bersama tanpa HourChart/konstanta lokal', () => {
     const src = read('src/screens/Monitoring.tsx')
     expect(src).toContain('<AreaChart')
-    // Pita KPI 5 angka dengan sparkline (mockup hi-fi Pemantauan 18 Des) lewat KpiBand milik halaman ini
+    // Pita KPI 5 angka lewat KpiBand milik halaman ini
     expect(src).toContain('<KpiBand')
     expect(src).not.toContain('<StatStrip')
     expect(src).toContain('<StatusText')

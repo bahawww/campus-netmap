@@ -47,7 +47,7 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
   it('Overview memakai primitif UI; rentang waktu di URL kini milik bagian trafik Pemantauan', () => {
     const src = byName['src/screens/Overview.tsx']
     const np = readFileSync(new URL('../src/screens/NetworkPressure.tsx', import.meta.url), 'utf8')
-    expect(np).toContain("useQueryState<Range>('rentang', '24h'")
+    expect(np).toContain("useQueryState<Range>('rentang', '24h', RANGES)")
     expect(src).not.toContain("import('../report')")
     // Ringkasan redesign 18 Des: banner gangguan, pita KPI, peta mini + kartu "Perlu tindakan" (DashCard = Card src/ui berkepala)
     expect(src).toContain('<DashCard')
@@ -134,7 +134,7 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
       const src = readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8')
       // Ringkasan dan Pemantauan memakai ubin KPI dasbor (KpiTiles), bukan StatStrip; tanpa sparkline (spark)
       if (f === 'Overview') expect(src, f).not.toContain('<StatStrip')
-      // Pemantauan (mockup hi-fi 18 Des): pita KPI 5 angka dengan sparkline lewat KpiBand, bukan StatStrip
+      // Pemantauan (mockup hi-fi 18 Des): pita KPI 5 angka lewat KpiBand, bukan StatStrip
       else expect(src, f).toContain('<KpiBand')
       expect(src, f).not.toContain('variant="plain"')
     }

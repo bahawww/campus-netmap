@@ -39,7 +39,7 @@ const ROUTES: Route[] = [
       await expect(page.locator('input[name=pass]')).toBeVisible()
     },
   },
-  { name: 'Ringkasan (/)', path: () => '/', nav: true, ready: (page) => h1(page, 'Ringkasan') },
+  { name: 'Dashboard (/)', path: () => '/', nav: true, ready: (page) => h1(page, 'Dashboard') },
   { name: 'Alarm (/alarm)', path: () => '/alarm', nav: true, ready: (page) => h1(page, 'Alarm') }, // mockup: judul "Alarm" (pemeliharaan = segmen Pemeliharaan)
   {
     // Judul detail = nama + kata jenis alarm (alarmTitle di src/screens/alarmFormat.ts, mis. "Switch 1 mati"): cocokkan nama sebagai awal judul
@@ -183,12 +183,12 @@ for (const vp of VIEWPORTS.filter((v) => v.project === 'mobile')) {
   })
 }
 
-// /log lama harus dialihkan ke Ringkasan tanpa galat
-test('smoke: /log lama dialihkan ke Ringkasan', async ({ page, baseURL }) => {
+// /log lama harus dialihkan ke Dashboard tanpa galat
+test('smoke: /log lama dialihkan ke Dashboard', async ({ page, baseURL }) => {
   const watch = smokeWatch(page, baseURL!)
   await page.goto('/log')
   await expect(page).toHaveURL(/\/$/)
-  await h1(page, 'Ringkasan')
+  await h1(page, 'Dashboard')
   await page.waitForLoadState('networkidle')
   expect(watch.issues, smokeFormat(watch.issues)).toEqual([])
 })

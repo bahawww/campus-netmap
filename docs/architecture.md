@@ -222,6 +222,8 @@ Snapshot otomatis (paling sering 1 per 5 menit saat ada perubahan, maks 100) dan
 
 GET `/api/nms` (semua pengguna login): satu query ke `rtt_hourly` 7 hari terakhir → per perangkat `up24`, `up7`, `rtt24`, deret per jam 24 jam; plus availability total per jam (24 titik).
 
+GET `/api/nms/series?range=1h|24h|7d|30d[&building=<id>]`: deret grafik Pemantauan pada kisi `shared/ranges.ts` (5 menit, 1 jam, 1 jam, 4 jam). Rentang `1h` dibaca dari `rtt_5min` (disimpan sekitar 1 jam), rentang lain dari `rtt_hourly`. `7d` dan `30d` seluruh kampus di-cache 2 menit.
+
 ### plans, backup
 `plans.ts`: gambar denah PNG/JPEG di `<data>/plans/`, unggah hanya editor. `backup.ts`: satu salinan `VACUUM INTO` per hari.
 
@@ -242,7 +244,7 @@ Shell (`src/shell/Shell.tsx`: bilah atas, sidebar, `BottomNav` ponsel dengan 4 i
 
 | Rute | Layar |
 |---|---|
-| `/` | Ringkasan (`Overview`) |
+| `/` | Dashboard (`Overview`) |
 | `/digital-twin` | Peta + 3D + topologi (`DigitalTwin`); MapLibre dan three.js selalu client-only |
 | `/perangkat`, `/perangkat/:id` | Daftar dan detail perangkat (`Devices`, detail lewat prop `id`) |
 | `/akses`, `/akses/:user` | Pengguna dan peran (`Access`, prop `user`) |

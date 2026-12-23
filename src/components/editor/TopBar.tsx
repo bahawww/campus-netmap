@@ -215,18 +215,21 @@ function useExit(ctx: EditorCtx) {
   // Konfirmasi batal sendiri bila riwayat sesi habis, agar tidak muncul lagi tanpa diminta
   useEffect(() => { if (!past) setConfirm(false) }, [past])
   const cancel = () => (past ? setConfirm(true) : setEditing(false))
-  const dialog = (className: string) => (
-    <ConfirmAction
-      open={confirm && past}
-      onOpenChange={setConfirm}
-      question="Urungkan semua perubahanmu?"
-      body="Semua perubahan yang kamu buat di sesi ini dikembalikan, lalu mode edit ditutup. Perubahan kolaborator lain tetap."
-      confirmText="Urungkan semua"
-      danger
-      size="sm"
-      className={cn('pointer-events-auto absolute top-full z-popover mt-2 w-full max-w-80', className)}
-      onConfirm={() => { undoAll(); setEditing(false) }}
-    />
+  // Latar pekat di pembungkus: tint merah ConfirmAction tembus pandang di mode gelap, sedangkan kotak ini melayang di atas peta
+  const dialog = (className: string) => confirm && past && (
+    <div className={cn('pointer-events-auto absolute top-full z-popover mt-2 w-full max-w-80 rounded-card bg-surface-elevated shadow-popover', className)}>
+      <ConfirmAction
+        open
+        onOpenChange={setConfirm}
+        question="Urungkan semua perubahanmu?"
+        body="Semua perubahan yang kamu buat di sesi ini dikembalikan, lalu mode edit ditutup. Perubahan kolaborator lain tetap."
+        confirmText="Urungkan semua"
+        danger
+        holdToConfirm={false}
+        size="sm"
+        onConfirm={() => { undoAll(); setEditing(false) }}
+      />
+    </div>
   )
   return { cancel, dialog }
 }

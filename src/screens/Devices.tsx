@@ -773,7 +773,7 @@ export default function Devices({ id }: { id?: string }) {
   )
 
   const listView = (
-    <div className={cn('flex w-full flex-col', phone ? 'gap-4' : 'mx-auto max-w-380 gap-4 px-split pt-1 pb-12 sm:pt-4 lg:px-10 lg:pt-8')}>
+    <div className={cn('flex w-full flex-col', phone ? 'gap-4' : 'mx-auto max-w-380 gap-4 px-split pt-1 pb-12 lg:px-10')}>
       {header}
       {notices}
       {toolbar}
@@ -792,7 +792,7 @@ export default function Devices({ id }: { id?: string }) {
       mobileActions={editor && !id ? <IconButton size="md" variant="ghost" label="Tambah perangkat" icon={<Plus aria-hidden="true" size={20} />} onClick={() => setForm('baru')} /> : undefined}
     >
       {phone ? (
-        <div className="px-split pt-1 pb-12 sm:pt-4">
+        <div className="px-split pt-1 pb-12">
           {id ? (
             <section ref={detailRef} tabIndex={-1} aria-label="Detail perangkat" className="outline-none">
               {detail}

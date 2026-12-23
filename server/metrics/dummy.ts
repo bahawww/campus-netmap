@@ -1,5 +1,6 @@
 import type { Anomaly, DeviceDetail, DeviceMetric, Health, LinkMetric, MetricEvent, Range, Summary, Throughput } from '../../src/metrics/types.ts'
 import type { MetricsInput, MetricsProvider, TopoDevice } from './provider.ts'
+import { gridTimes } from '../../shared/ranges.ts'
 
 // Metrik dummy untuk prototipe dashboard, sampai SNMP tersedia (server/metrics/snmp.ts).
 // - Perangkat, gedung, dan kabel = isi peta (ID sama dengan yang tampil di peta, tidak ada hostname fiktif).
@@ -21,6 +22,8 @@ const between = (r: () => number, lo: number, hi: number) => lo + r() * (hi - lo
 const round = (v: number, d = 1) => Math.round(v * 10 ** d) / 10 ** d
 const hhmm = (t: number) => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TZ }).format(t)
 const hour = (t: number) => Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: TZ }).format(t)) % 24
+const weekday = (t: number) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: TZ }).format(t)
+const WEEKEND = new Set(['Sat', 'Sun'])
 const MIN = 60_000
 
 const ANOMALY_KIND: Record<string, { title: string; unit: string; metric: string; features: string[] }> = {
@@ -73,19 +76,12 @@ export function apClients(id: string, up: boolean, anomaly: boolean): { clients:
 const dayShape = (h: number) => 0.45 + 2.35 * Math.exp(-((h - 12) ** 2) / (2 * 3.2 ** 2))
 
 function throughput(i: MetricsInput, range: Range): Throughput {
-  const labels: string[] = [], inbound: number[] = []
-  if (range === '24h') {
-    for (let h = 0; h < 24; h += 2) { const r = rng(`tp24:${h}`); labels.push(String(h).padStart(2, '0')); inbound.push(round(dayShape(h) * between(r, 0.94, 1.06), 2)) }
-  } else if (range === '1h') {
-    const end = Math.floor(i.now / (5 * MIN)) * 5 * MIN
-    for (let k = 11; k >= 0; k--) { const t = end - k * 5 * MIN, r = rng(`tp1:${k}`); labels.push(hhmm(t)); inbound.push(round(dayShape(hour(t)) * between(r, 0.9, 1.1), 2)) }
-  } else {
-    const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
-    days.forEach((d, k) => { const r = rng(`tp7:${k}`); labels.push(d); inbound.push(round(dayShape(12) * (k >= 5 ? 0.35 : 1) * between(r, 0.9, 1.04), 2)) })
-  }
-  const outbound = inbound.map((v, k) => round(v * between(rng(`out:${range}:${k}`), 0.5, 0.6), 2))
+  const times = gridTimes(range, i.now)
+  // Sabtu dan Minggu sepi: sekitar sepertiga hari kerja
+  const inbound = times.map((t) => round(dayShape(hour(t)) * (WEEKEND.has(weekday(t)) ? 0.35 : 1) * between(rng(`tp:${t}`), 0.92, 1.08), 2))
+  const outbound = inbound.map((v, k) => round(v * between(rng(`out:${times[k]}`), 0.5, 0.6), 2))
   const p = inbound.indexOf(Math.max(...inbound))
-  return { range, labels, inbound, outbound, unit: 'Gbps', peak: { value: inbound[p], at: range === '24h' ? `${labels[p]}:00` : labels[p] } }
+  return { range, times, inbound, outbound, unit: 'Gbps', peak: { value: inbound[p], t: times[p] } }
 }
 
 function links(i: MetricsInput): LinkMetric[] {

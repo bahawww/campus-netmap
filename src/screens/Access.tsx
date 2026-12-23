@@ -1759,7 +1759,7 @@ export default function Access({ user }: { user?: string }) {
 
   return (
     <Shell crumbs={[{ label: 'Campus NetMap', href: '/' }, { label: 'Akses', href: user ? `/akses${search}` : undefined }, ...(user && onUsers ? [{ label: selUser?.name ?? user }] : [])]} bleed="split">
-      <div className="mx-auto flex w-full max-w-380 min-h-0 flex-col px-split pt-1 pb-12 sm:pt-4 lg:h-full lg:px-10 lg:pt-8 lg:pb-6">
+      <div className="mx-auto flex w-full max-w-380 min-h-0 flex-col px-split pt-1 pb-12 lg:h-full lg:px-10 lg:pb-6">
         {/* Kop, peringatan, dan baris tab. Layar sempit dengan detail terbuka: kop disembunyikan supaya detail (dengan tombol kembali) memenuhi layar */}
         <div className={cn('flex shrink-0 flex-col gap-4 lg:gap-6', showDetail && 'max-lg:hidden')}>
           <div className="flex items-end justify-between gap-4">
@@ -1806,7 +1806,7 @@ export default function Access({ user }: { user?: string }) {
               icon={<EmptyFigure name="Padlock" label="Padlock: akses terbatas untuk admin" page />}
               title="Akses terbatas untuk admin"
               description="Daftar pengguna dan log audit keamanan hanya dapat dibuka oleh akun dengan peran Admin. Hubungi administrator jaringan bila memerlukan akses."
-              actions={<Button size="md" href="/" variant="secondary" label="Kembali ke Ringkasan" onClick={(e) => onLinkClick(e)} />}
+              actions={<Button size="md" href="/" variant="secondary" label="Kembali ke Dashboard" onClick={(e) => onLinkClick(e)} />}
             />
           </div>
         ) : (

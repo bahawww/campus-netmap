@@ -1,5 +1,6 @@
 import { db } from '../db.ts'
 import { getVendorHub } from '../vendors/index.ts'
+import { gridTimes, RANGE_GRID } from '../../shared/ranges.ts'
 import type { DeviceEntry, VendorHub } from '../vendors/hub.ts'
 import type { DeviceSnapshot, InterfaceStatus } from '../vendors/types.ts'
 import type { Anomaly, DeviceDetail, DeviceMetric, Health, LinkMetric, MetricEvent, Range, Summary, Throughput } from '../../src/metrics/types.ts'
@@ -8,7 +9,6 @@ import type { MetricsInput, MetricsProvider, TopoDevice } from './provider.ts'
 // MetricsProvider backed by live VendorHub snapshots + SQLite iface_hourly rollups.
 // No synthetic/random numbers: missing data is reported honestly as null/0/'unknown'.
 const H = 3_600_000
-const MIN = 60_000
 const TZ = 'Asia/Jakarta'
 const CPU_WARN = 85
 const CPU_CRIT = 95
@@ -266,54 +266,25 @@ export function createVendorMetricsProvider(deps: VendorMetricsDeps = {}): Metri
   }
 
   const throughput = (i: MetricsInput, range: Range): Throughput => {
-    const nowH = Math.floor(i.now / H)
-    const hoursBack = range === '1h' ? 1 : range === '24h' ? 24 : 168
-    const rows = readIfaceHourly(nowH - hoursBack, nowH)
-    const byHour = new Map(rows.map((r) => [r.hour, r]))
-    const labels: string[] = [], inbound: number[] = [], outbound: number[] = []
+    const times = gridTimes(range, i.now)
+    const { step } = RANGE_GRID[range]
     const live = liveTrafficTotals()
     const toGbps = (bps: number) => round(bps / 1e9, 3)
-
-    if (range === '24h') {
-      for (let k = 11; k >= 0; k--) {
-        const endH = nowH - k * 2
-        const startH = endH - 1
-        const pts = [byHour.get(startH), byHour.get(endH)].filter((x): x is IfaceHourlyRow => !!x)
-        const inSum = pts.length ? pts.reduce((s, x) => s + x.inBps, 0) / pts.length : k === 0 ? live.inBps : 0
-        const outSum = pts.length ? pts.reduce((s, x) => s + x.outBps, 0) / pts.length : k === 0 ? live.outBps : 0
-        labels.push(hhmm(endH * H).slice(0, 2))
-        inbound.push(toGbps(inSum))
-        outbound.push(toGbps(outSum))
-      }
-    } else if (range === '1h') {
-      const end = Math.floor(i.now / (5 * MIN)) * 5 * MIN
-      const cur = byHour.get(nowH)
-      for (let k = 11; k >= 0; k--) {
-        const t = end - k * 5 * MIN
-        const useLive = k === 0
-        labels.push(hhmm(t))
-        inbound.push(toGbps(useLive ? (live.inBps || cur?.inBps || 0) : 0))
-        outbound.push(toGbps(useLive ? (live.outBps || cur?.outBps || 0) : 0))
-      }
-    } else {
-      const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
-      for (let k = 6; k >= 0; k--) {
-        const dEndH = nowH - k * 24
-        const dStartH = dEndH - 23
-        const pts = rows.filter((r) => r.hour >= dStartH && r.hour <= dEndH)
-        const inAvg = pts.length ? pts.reduce((s, x) => s + x.inBps, 0) / pts.length : k === 0 ? live.inBps : 0
-        const outAvg = pts.length ? pts.reduce((s, x) => s + x.outBps, 0) / pts.length : k === 0 ? live.outBps : 0
-        const dayIdx = new Date(dEndH * H).getDay()
-        labels.push(dayNames[dayIdx] ?? '')
-        inbound.push(toGbps(inAvg))
-        outbound.push(toGbps(outAvg))
-      }
+    const buckets = new Map<number, IfaceHourlyRow[]>()
+    for (const r of readIfaceHourly(Math.floor(times[0] / H), Math.floor(i.now / H))) {
+      const t = Math.floor((r.hour * H) / step) * step
+      buckets.set(t, [...(buckets.get(t) ?? []), r])
     }
-
-    let peakIdx = 0
-    for (let k = 1; k < inbound.length; k++) if (inbound[k] > inbound[peakIdx]) peakIdx = k
-    const peakAt = range === '24h' ? `${labels[peakIdx] ?? '00'}:00` : (labels[peakIdx] ?? '')
-    return { range, labels, inbound, outbound, unit: 'Gbps', peak: { value: inbound[peakIdx] ?? 0, at: peakAt } }
+    // Rentang 1 jam: tabel per jam tidak punya rincian 5 menit, jadi hanya titik terakhir (live) yang terisi
+    const at = (t: number, k: 'inBps' | 'outBps') => {
+      const last = t === times[times.length - 1]
+      if (range === '1h') return toGbps(last ? live[k] : 0)
+      const pts = buckets.get(t)
+      return toGbps(pts ? pts.reduce((s, r) => s + r[k], 0) / pts.length : last ? live[k] : 0)
+    }
+    const inbound = times.map((t) => at(t, 'inBps')), outbound = times.map((t) => at(t, 'outBps'))
+    const p = inbound.indexOf(Math.max(...inbound))
+    return { range, times, inbound, outbound, unit: 'Gbps', peak: { value: inbound[p], t: times[p] } }
   }
 
   const events = (i: MetricsInput): MetricEvent[] => {

@@ -34,6 +34,7 @@ export interface StampDevice {
   uPos?: number
   uHeight?: number
   rackFace?: DeviceProps['rackFace']
+  mount?: DeviceProps['mount']
   vendor?: DeviceVendor
   poweredBy?: string
   mgmtVlan?: number
@@ -112,6 +113,7 @@ export function stampFromSelection(d: Data, ids: string[], name: string): Stamp 
         ...(p.uPos !== undefined ? { uPos: p.uPos } : {}),
         ...(p.uHeight !== undefined ? { uHeight: p.uHeight } : {}),
         ...(p.rackFace !== undefined ? { rackFace: p.rackFace } : {}),
+        ...(p.mount !== undefined ? { mount: p.mount } : {}),
         ...(p.vendor !== undefined ? { vendor: p.vendor } : {}),
         ...(p.poweredBy !== undefined ? { poweredBy: p.poweredBy } : {}),
         ...(p.mgmtVlan !== undefined ? { mgmtVlan: p.mgmtVlan } : {}),
@@ -199,6 +201,7 @@ export function placeMany(bid: string, level: number, places: Placement[], parti
             ...(x.uPos !== undefined ? { uPos: x.uPos } : {}),
             ...(x.uHeight !== undefined ? { uHeight: x.uHeight } : {}),
             ...(x.rackFace !== undefined ? { rackFace: x.rackFace } : {}),
+            ...(x.mount !== undefined ? { mount: x.mount } : {}),
             ...(x.vendor !== undefined ? { vendor: x.vendor } : {}),
             ...(x.poweredBy !== undefined ? { poweredBy: x.poweredBy } : {}),
             ...(x.mgmtVlan !== undefined ? { mgmtVlan: x.mgmtVlan } : {}),
@@ -222,7 +225,7 @@ const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 const isM = (p: unknown) => Array.isArray(p) && p.length === 2 && num(p[0]) && num(p[1])
 const str = (v: unknown, max = 80) => v === undefined || (typeof v === 'string' && v.length <= max)
 const DEV_TYPES: unknown[] = ['router', 'switch', 'ap', 'server', 'ups', 'patch'], LINK_KINDS: unknown[] = ['utp', 'fiber', 'wireless'], ROOM_KINDS: unknown[] = ['room', 'corridor', 'void']
-const WALL_MATS: unknown[] = ['drywall', 'brick', 'concrete', 'glass'], WIFI_BANDS: unknown[] = ['2.4', '5', '6'], VENDORS: unknown[] = ['generic', 'mikrotik', 'cisco', 'librenms'], RACK_FACES: unknown[] = ['front', 'rear']
+const WALL_MATS: unknown[] = ['drywall', 'brick', 'concrete', 'glass'], WIFI_BANDS: unknown[] = ['2.4', '5', '6'], VENDORS: unknown[] = ['generic', 'mikrotik', 'cisco', 'librenms'], RACK_FACES: unknown[] = ['front', 'rear'], MOUNT_IDS: unknown[] = ['ceiling', 'wall']
 const optBool = (v: unknown) => v === undefined || typeof v === 'boolean'
 const optNum = (v: unknown) => v === undefined || num(v)
 const optEnum = (v: unknown, xs: unknown[]) => v === undefined || xs.includes(v)
@@ -231,7 +234,7 @@ const isStamp = (s: unknown): s is Stamp => {
   const x = s as Stamp
   return !!x && typeof x.id === 'string' && typeof x.name === 'string' && [x.rooms, x.devices, x.doors, x.links].every(Array.isArray)
     && x.rooms.every((r) => Array.isArray(r?.pts) && r.pts.length >= 3 && r.pts.every(isM) && ROOM_KINDS.includes(r.kind) && str(r.name) && str(r.color, 40) && str(r.code, 40) && str(r.use, 80) && optNum(r.capacity) && optEnum(r.wallMat, WALL_MATS) && optBool(r.walls3d))
-    && x.devices.every((d) => DEV_TYPES.includes(d?.type) && isM(d.at) && str(d.rack, 40) && str(d.model, 80) && optNum(d.ports) && optNum(d.poeBudgetW) && optNum(d.poeDrawW) && optNum(d.txPower) && optEnum(d.band, WIFI_BANDS) && optNum(d.channel) && optNum(d.uPos) && optNum(d.uHeight) && optEnum(d.rackFace, RACK_FACES) && optEnum(d.vendor, VENDORS) && str(d.poweredBy, 80) && optNum(d.mgmtVlan))
+    && x.devices.every((d) => DEV_TYPES.includes(d?.type) && isM(d.at) && str(d.rack, 40) && str(d.model, 80) && optNum(d.ports) && optNum(d.poeBudgetW) && optNum(d.poeDrawW) && optNum(d.txPower) && optEnum(d.band, WIFI_BANDS) && optNum(d.channel) && optNum(d.uPos) && optNum(d.uHeight) && optEnum(d.rackFace, RACK_FACES) && optEnum(d.mount, MOUNT_IDS) && optEnum(d.vendor, VENDORS) && str(d.poweredBy, 80) && optNum(d.mgmtVlan))
     && x.doors.every((o) => num(o?.room) && !!x.rooms[o.room] && isM(o.at) && num(o.width) && o.width > 0 && o.width <= 10 && optBool(o.open) && optBool(o.flip) && optBool(o.out))
     && x.links.every((l) => num(l?.a) && num(l?.b) && !!x.devices[l.a] && !!x.devices[l.b] && LINK_KINDS.includes(l.kind) && str(l.portA) && str(l.portB) && (l.via === undefined || (Array.isArray(l.via) && l.via.every(isM))))
 }

@@ -1,6 +1,7 @@
 /** @jest-environment @happy-dom/jest-environment */
 import { stubGlobal } from './helpers/jestCompat'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { gridTimes, type Range } from '../shared/ranges'
 import type { Building, DeviceProps, Devices } from '../src/types'
 
 // Pemantauan (redesign token B): pita KPI, Perlu perhatian, dan garis waktu per gedung dari data store + /api/nms
@@ -11,11 +12,18 @@ const series = (down: boolean) => hours.map((h, i) => ({ t: h.t, n: 4, up: down 
 const nms = { now, hours, devices: { d1: { up24: 1, up7: 1, rtt24: 4, series: series(false) }, d2: { up24: 0.9, up7: 0.9, rtt24: 4, series: series(true) } } }
 
 stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1', origin: 'http://127.0.0.1:1', pathname: '/pemantauan', search: '', hash: '' })
-stubGlobal('fetch', jest.fn((url: string) => Promise.resolve(new Response(JSON.stringify(String(url).includes('/api/nms') ? nms : { enabled: false }), { status: 200 }))))
+// Deret grafik per rentang: 24 jam = jam yang sama dengan nms, rentang lain cukup kisinya
+const trend = (url: string) => {
+  const q = new URL(url, 'http://x').searchParams, range = q.get('range') as Range
+  return range === '24h' ? hours.map((h) => ({ ...h, resp: 2 })) : gridTimes(range, now).map((t) => ({ t, n: 8, up: 8, avg: 4, resp: 2 }))
+}
+// Trafik (/api/twin) tidak diisi di tes ini
+stubGlobal('fetch', jest.fn((url: string) => Promise.resolve(String(url).includes('/api/twin') ? new Response('{}', { status: 503 }) : new Response(JSON.stringify(String(url).includes('/api/nms/series') ? trend(url) : String(url).includes('/api/nms') ? nms : { enabled: false }), { status: 200 }))))
 
 const { useMe } = require('../src/collab')
 const { useDataStore } = require('../src/dataStore')
 const { useLive } = require('../src/live')
+const { useMetrics } = require('../src/metrics/client')
 const { useRoute } = require('../src/router')
 const { default: MonitoringPage } = require('../src/screens/Monitoring')
 const bld = (id: string, name: string): Building => ({ id, name, floors: [{ level: 0, name: 'Lantai 1' }], outline: [[110.43, -7.05], [110.431, -7.05], [110.431, -7.051]] } as unknown as Building)
@@ -55,24 +63,41 @@ describe('Pemantauan', () => {
     expect(within(tl).getByRole('img', { name: /^LTB: tanpa jam mati/ })).toBeTruthy()
   })
 
-  it('mockup 18 Des: rentang waktu di bilah filter atas, lencana mati di Perlu perhatian, grafik latensi dan paket hilang', async () => {
+  it('mockup 18 Des: rentang waktu di bilah filter atas, lencana mati di Perlu perhatian, satu kartu per grafik dengan alat zoom', async () => {
     await act(async () => { render(<MonitoringPage />) })
     await act(async () => { await Promise.resolve() })
     // Rentang waktu pindah dari kartu trafik ke bilah filter halaman (satu kontrol saja)
     const ranges = screen.getAllByRole('radiogroup', { name: 'Rentang waktu' })
     expect(ranges).toHaveLength(1)
-    for (const l of ['1 jam', '24 jam', '7 hari']) expect(within(ranges[0]).getByText(l)).toBeTruthy()
+    for (const l of ['1 jam', '24 jam', '7 hari', '1 bulan']) expect(within(ranges[0]).getByText(l)).toBeTruthy()
     // Lencana "1 mati" di samping judul, baris = satu tautan tanpa tombol peta terpisah
     expect(screen.getByTitle(/^1\s?mati$/)).toBeTruthy()
     const att = screen.getByRole('list', { name: 'Perangkat yang perlu perhatian' })
     expect(within(att).getAllByRole('link')).toHaveLength(1)
     expect(within(att).queryByRole('button')).toBeNull()
-    // Dua kartu utama dengan judul mockup; tautan ke alarm berupa tautan teks
-    expect(screen.getByRole('heading', { level: 2, name: 'Latensi dan paket hilang' })).toBeTruthy()
+    // Satu kartu per metrik, masing-masing dengan alat zoom; tautan ke alarm berupa tautan teks
+    for (const name of ['Ketersediaan', 'Latensi', 'Paket hilang', 'Perangkat merespons']) {
+      const card = within(screen.getByRole('region', { name }))
+      expect(card.getByRole('button', { name: 'Atur ulang zoom' })).toHaveProperty('disabled', true)
+      act(() => { card.getByRole('button', { name: 'Perbesar' }).click() })
+      expect(card.getByText('Menampilkan', { exact: false }).textContent).toMatch(/sampai/)
+      act(() => { card.getByRole('button', { name: 'Atur ulang zoom' }).click() })
+      expect(card.queryByText('Menampilkan', { exact: false })).toBeNull()
+    }
     expect(screen.getByRole('heading', { level: 2, name: 'Ketersediaan per gedung' })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Buka di alarm/ }).getAttribute('href')).toBe('/alarm')
     // Pita KPI tetap 5 angka di DOM (ubin kelima hanya disembunyikan CSS di ponsel)
     expect(within(screen.getByRole('region', { name: 'Ringkasan telemetri' })).getByText('Perangkat terpantau')).toBeTruthy()
+  })
+
+  it('grafik dan KPI mengikuti tab waktu: 1 bulan meminta deret 30 hari per 4 jam', async () => {
+    useRoute.setState({ path: '/pemantauan', search: '?rentang=30d' })
+    await act(async () => { render(<MonitoringPage />) })
+    await act(async () => { await Promise.resolve() })
+    expect((fetch as unknown as jest.Mock).mock.calls.some(([u]) => String(u).includes('/api/nms/series?range=30d'))).toBe(true)
+    expect(within(screen.getByRole('region', { name: 'Ringkasan telemetri' })).getByText('Ketersediaan 1 bulan')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Latensi' })).getByText('Rata-rata ping, per 4 jam, 30 hari terakhir')).toBeTruthy()
+    useMetrics.setState({ range: '24h' })
   })
 
   it('kunjungan ulang langsung berisi telemetri terakhir, tanpa skeleton, sebelum server menjawab', async () => {
@@ -80,7 +105,7 @@ describe('Pemantauan', () => {
     cleanup()
     render(<MonitoringPage />)
     // Kartu trafik dan tekanan memakai store metrik (tidak diisi di tes ini)
-    for (const name of [/Latensi dan paket hilang/, /Ketersediaan per gedung/, /Discovery/]) expect(screen.getByRole('region', { name }).querySelector('[data-skeleton]')).toBeNull()
+    for (const name of [/^Latensi$/, /Ketersediaan per gedung/, /Discovery/]) expect(screen.getByRole('region', { name }).querySelector('[data-skeleton]')).toBeNull()
     expect(screen.getByRole('list', { name: 'Ketersediaan per gedung' })).toBeTruthy()
   })
 

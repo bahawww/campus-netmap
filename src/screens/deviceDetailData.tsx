@@ -213,7 +213,7 @@ export function DetailSkeleton({ layout, row, onClose }: { layout: DetailLayout;
     </>
   )
   return (
-    <div role="status" aria-label="Memuat detail perangkat" className={cn('flex w-full flex-col', panel ? 'min-h-full grow' : 'gap-6', phone ? 'pb-2' : !panel && 'px-split pt-1 pb-12 sm:pt-4 lg:px-10 lg:pt-8')}>
+    <div role="status" aria-label="Memuat detail perangkat" className={cn('flex w-full flex-col', panel ? 'min-h-full grow' : 'gap-6', phone ? 'pb-2' : !panel && 'px-split pt-1 pb-12 lg:px-10')}>
       {phone && <PhoneBack label="Perangkat" href="/perangkat" onBack={onClose} />}
       {panel ? (
         <>

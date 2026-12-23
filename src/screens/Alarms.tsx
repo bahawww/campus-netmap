@@ -539,7 +539,7 @@ export default function Alarms({ id }: { id?: string }) {
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: selectedId !== null ? `/alarm${search}` : undefined }, ...(selectedId !== null ? [{ label: `Alarm #${selectedId}` }] : [])]} bleed="split">
       {/* Talang dan lebar seragam dengan halaman lain: luar maks 1520 (isi 1440 + padding 40/sisi) */}
-      <div className="mx-auto flex w-full max-w-380 min-h-0 flex-col px-split pt-1 pb-12 sm:pt-4 lg:h-full lg:px-10 lg:pt-8 lg:pb-6">
+      <div className="mx-auto flex w-full max-w-380 min-h-0 flex-col px-split pt-1 pb-12 lg:h-full lg:px-10 lg:pb-6">
         {/* Kepala dan bilah alat; layar sempit dengan detail terbuka: seluruh tinggi untuk detail */}
         <div className={cn('flex shrink-0 flex-col', selectedId !== null && 'max-lg:hidden')}>
           <PageHeader title="Alarm" subtitle={subtitle} />

@@ -1,4 +1,4 @@
-// Ringkasan kampus (/): kepala halaman, banner gangguan (satu kalimat "ada masalah apa" + Lihat di twin), pita KPI
+// Dashboard kampus (/): kepala halaman, banner gangguan (satu kalimat "ada masalah apa" + Lihat di twin), pita KPI
 // 5 kolom (2x2 di ponsel), lalu peta kampus dengan grid chip gedung dan kartu "Perlu perhatian" berbasis status live/probe.
 // Semua angka dari store yang sama dengan halaman lain; tanpa data cerita.
 // Grafik trafik dan tekanan infrastruktur ada di Pemantauan (screens/NetworkPressure.tsx).
@@ -371,9 +371,9 @@ function HeaderMeta() {
 export default function Overview() {
   const metricsSource = useMetrics((s) => s.summary?.source)
   return (
-    <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Ringkasan' }]}>
+    <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Dashboard' }]}>
       <div className="mx-auto flex w-full max-w-360 flex-col gap-6 max-sm:gap-4">
-        <PageHeader title="Ringkasan" subtitle={<HeaderMeta />} />
+        <PageHeader title="Dashboard" subtitle={<HeaderMeta />} />
 
         {metricsSource === 'dummy' && (
           <Notice

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { AlertTriangle, ArrowRight, ChevronRight, CornerDownRight, Magnet, MoveHorizontal, Route } from '../icons'
 import { useDataStore } from '../dataStore'
 import { useEditorStable, wallSnap } from '../editorStore'
-import type { DeviceType, DeviceVendor, LinkKind, WifiBand } from '../types'
+import { canPickMount, MOUNTS, mountOf } from '../mount'
+import type { DeviceProps, DeviceType, DeviceVendor, LinkKind, WifiBand } from '../types'
 import { clampTxPower, TX_POWER_MAX, TX_POWER_MIN } from '../serverFit'
 import { BAND_CHANNELS } from '../rf'
 import { DEVICES, LINKS, PRESETS } from './editorConsts'
@@ -15,7 +16,7 @@ import { DeviceRackEditor } from './RackSection'
 import StatusSwitch from './StatusSwitch'
 import { mPerDeg } from '../geo'
 import { webmcpFormProps, webmcpParamProps } from '../webmcp'
-import { Button, Selector, TextInput } from '../ui'
+import { Button, SegmentedControl, SegmentedControlItem, Selector, TextInput } from '../ui'
 import { ActionRow, NumScrub, PropRow, SwitchRow } from './editor/kit'
 import { toast } from '../toast'
 
@@ -230,6 +231,14 @@ export function DeviceInspector({ dev }: { dev: Devices['features'][number] }) {
           <span className="text-caption font-emphasis text-fg">Status (simulasi)</span>
           <StatusSwitch dev={dev.properties} className="" />
         </div>
+        {canPickMount(dev.properties) && (
+          <div className="flex flex-col gap-2">
+            <span className="text-caption font-emphasis text-fg">Pemasangan (3D)</span>
+            <SegmentedControl label="Pemasangan perangkat di 3D" size="sm" className="self-start" value={mountOf(dev.properties)} onChange={(v) => updateDevice(dev.properties.id, { mount: v as DeviceProps['mount'] })}>
+              {MOUNTS.map((m) => <SegmentedControlItem key={m.value} value={m.value} label={m.label} />)}
+            </SegmentedControl>
+          </div>
+        )}
         {(() => {
           const ip = dev.properties.ip?.trim() ?? ''
           const dup = ip ? data.devices.features.filter((f) => f.properties.id !== dev.properties.id && f.properties.ip?.trim() === ip) : []

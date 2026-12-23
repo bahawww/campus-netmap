@@ -234,7 +234,9 @@ function resolveClick(input: PickInput): PickTarget {
       if (twin) {
         return { kind: 'floor', id: null, level: twin.level, building: buildingId, floorKind: twin.kind, at: twin.at }
       }
-      return NONE
+      // Di luar gedung aktif: balok atau denah gedung lain = pindah ke gedung itu, sama seperti edit 2D
+      const other = feats.filter((x) => isMass(x) || isBld(x)).map((x) => str(x.properties, 'id')).find((bid) => bid && bid !== buildingId)
+      return other ? { kind: 'building', id: other, level: null, building: other } : NONE
     }
     return NONE
   }
