@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { angleDeg, bbox, center, fitsBuilding, flipPt, floorShape, inBuilding, inRing, isSimpleRing, nearestOnRing, orientStair, pointInRing, polar, mPerDeg, open, pointBox, rectRing, resizeToM, rotatePt, sizeM, snapBox, snapTol, translate, type Box, type Guide, type Pt } from './geo'
 import { useApPlanner } from './apPlanner'
 import { useDataStore, type NewDevice, type NewRoom } from './dataStore'
-import { undo, undoManager } from './collab'
+import { beginEdit, undo, undoManager } from './collab'
 import { toast } from './toast'
 import { stairInfo } from './stairs'
 import { floorBelow, floorOutlineError } from './dataFloor'
@@ -486,10 +486,9 @@ export const useEditor = create<EditorState>((set, get) => {
     // Selesai/gagal memulihkan: kembali ke mode edit bila tadi sedang mengedit, supaya panel riwayat tidak hilang
     setLocked: (locked) => {
       if (locked) { lockedFromEdit = get().editing; set({ locked }); get().setEditing(false); return }
-      const restore = lockedFromEdit && twinMounted
-      lockedFromEdit = false
       set({ locked })
-      if (restore) get().setEditing(true)
+      if (lockedFromEdit && twinMounted) get().setEditing(true)
+      lockedFromEdit = false
     },
     setTwinMounted: (mounted) => {
       twinMounted = mounted
@@ -630,6 +629,7 @@ export const useEditor = create<EditorState>((set, get) => {
 
     setEditing: (editing) => {
       if (!editing) useApPlanner.getState().setPreview(null)
+      else if (!get().editing && !get().locked && !lockedFromEdit) beginEdit() // kembali dari kunci pemulihan = sesi yang sama
       set((s) => editing && s.locked ? {} : ({ ...(s.gridAuto && s.grid === 1 ? { grid: 0 } : {}), gridAuto: false, holeMode: false, shape: 'building', help: false, editing, focus: false, mode: 'rooms', notice: '', tool: 'select', selectedIds: [], multiTap: false, draft: [], cursor: null, guides: [], linkFrom: null }))
     },
     setTool: (tool, deviceType) => set((s) => ({ holeMode: false, tool, notice: '', numInput: '', snapMark: null, snapLabel: '', mode: tool === 'brect' || tool === 'bpoly' ? 'building' : s.mode, deviceType: deviceType ?? s.deviceType, draft: [], cursor: null, guides: [], selectedIds: [], multiTap: false, linkFrom: null })),

@@ -9,7 +9,7 @@ import { rectRing } from '../src/geo'
 // collab.ts membuka WebSocket saat diimpor: arahkan ke port mati, lalu matikan provider
 stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
 const { useDataStore } = require('../src/dataStore')
-const { maps, provider, redo, undoManager, undo, useUndo, ydoc } = require('../src/collab')
+const { beginEdit, maps, provider, redo, undoAll, undoManager, undo, useUndo, ydoc } = require('../src/collab')
 const FROM_A = 'uji-dari-a' // origin update klien B yang diterapkan ke A; dilewati saat dikirim balik
 const FROM_B = 'uji-dari-b'
 const OUT = rectRing([110.43, -7.05], [110.432, -7.048])
@@ -296,6 +296,21 @@ describe('undo dua klien (karakterisasi, A5)', () => {
   })
 
   // 7. Batas tumpukan undo 200 langkah (K7).
+  it('8. undoAll hanya membatalkan perubahan sejak beginEdit; sesi yang sudah selesai tetap', () => {
+    const st = useDataStore.getState()
+    st.updateDevice(SW, { name: 'sesi-1' })
+    beginEdit()
+    expect(useUndo.getState()).toMatchObject({ canUndo: true, dirty: false })
+    st.updateDevice(SW, { name: 'sesi-2' })
+    undoManager.stopCapturing()
+    st.updateDevice(AP, { name: 'sesi-2b' })
+    expect(useUndo.getState().dirty).toBe(true)
+    undoAll()
+    expect(nameOf(ydoc, SW)).toBe('sesi-1')
+    expect(nameOf(ydoc, AP)).toBe('AP-1')
+    expect(useUndo.getState().dirty).toBe(false)
+  })
+
   it('7. tumpukan undo dibatasi 200 langkah; langkah terlama dibuang', () => {
     for (let i = 1; i <= 205; i++) {
       act().updateDevice(SW, { name: `S-${i}` })
