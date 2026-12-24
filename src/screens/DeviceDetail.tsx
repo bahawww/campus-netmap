@@ -499,7 +499,7 @@ function StatusBox({ id, row, tone, health, hasAlarmLink = true }: { id: string;
                 <ArrowRight aria-hidden="true" size={16} className="shrink-0" />
               </a>
             )}
-            {open && canEdit(role) && <Button size="sm" variant="ghost" label="Akui" onClick={handleAck} />}
+            {open && canEdit(role) && <Button size="sm" variant="ghost" label="Confirm" onClick={handleAck} />}
           </span>
         )}
       </div>
@@ -902,11 +902,11 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
           />
         </Panel>
       )}
-      <Panel title={`Tetangga di peta (${neighbors.length})`} subtitle="Koneksi kabel nyata pada data digital twin">
+      <Panel title={`Neighbour (${neighbors.length})`} subtitle="Koneksi kabel nyata pada data digital twin">
         {neighbors.length === 0 ? (
-          <EmptyState isCompact icon={<EmptyFigure name="Plug" label="Plug: belum ada kabel terpetakan" />} title="Belum ada tetangga di peta" description="Tambahkan kabel antar perangkat pada Digital twin." />
+          <EmptyState isCompact icon={<EmptyFigure name="Plug" label="Plug: belum ada kabel terpetakan" />} title="Belum ada neighbour" description="Tambahkan kabel antar perangkat pada Digital twin." />
         ) : (
-          <ul aria-label="Tetangga di peta" className="nm-divide-rule -my-3">
+          <ul aria-label="Neighbour" className="nm-divide-rule -my-3">
             {neighbors.map(({ link, peer, myPort, peerPort, meta }) => {
               const peerLive = liveMap[peer.id]
               const peerTone: DeviceStatusTone = peer.sim

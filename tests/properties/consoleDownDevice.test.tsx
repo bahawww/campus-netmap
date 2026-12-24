@@ -129,6 +129,6 @@ describe('DeviceDetailPane konsol diagnosis dan panel terpadu', () => {
     const btn = await screen.findByRole('button', { name: 'Konsol' })
     expect((btn as HTMLButtonElement).disabled).toBe(false)
     expect(screen.getByText('Anggaran daya PoE')).toBeTruthy()
-    expect(screen.getByText(/Tetangga di peta \(1\)/)).toBeTruthy()
+    expect(screen.getByText(/Neighbour \(1\)/)).toBeTruthy()
   })
 })

@@ -20,7 +20,7 @@ import { alarmStatusTone, orderAlarms } from '../alarmView'
 import { alarmKindLabel } from '../labels'
 import { Button, Card, DropdownMenu, EmptyState, Heading, StatusDot, TextInput, type MenuItem, type StatusDotVariant } from '../ui'
 import { cn } from '../ui/cn'
-import { FRAME, LINK, alarmTitle, dayOrTime, dur, isKid, kidNoun, levelOf, shortDur, stamp, useDevicePlaces, when, whenZ, type DevicePlace } from './alarmFormat'
+import { FRAME, LEVEL_LABEL, LINK, alarmTitle, dayOrTime, dur, isKid, kidNoun, levelOf, shortDur, stamp, useDevicePlaces, when, whenZ, type DevicePlace } from './alarmFormat'
 import { DisconnectedRing, LevelTag, useDetailFade } from './alarmParts'
 
 // Titik baris: penyebab terbuka sesuai tingkat (Kritis merah, Peringatan kuning); alarm terdampak (anak) kuning, selesai hijau.
@@ -33,7 +33,7 @@ const dotOf = (a: Alarm): StatusDotVariant => {
 const dotLabel = (a: Alarm) => {
   if (a.parent && a.state !== 'resolved') return 'Terdampak'
   const st = alarmStatusTone(a).label
-  return a.state === 'resolved' ? st : `${levelOf(a) === 'kritis' ? 'Kritis' : 'Peringatan'}, ${st}`
+  return a.state === 'resolved' ? st : `${LEVEL_LABEL[levelOf(a)]}, ${st}`
 }
 
 type Place = (id: string) => DevicePlace
@@ -303,7 +303,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onBack
         <div data-actions className="flex shrink-0 items-center gap-2 max-lg:hidden">
           {admin && <Button size="md" variant="secondary" label="Diagnosis" icon={<SquareTerminal aria-hidden="true" className="size-4 shrink-0" />} onClick={openDiagnosis} />}
           <Button size="md" variant="secondary" label="Lihat di twin" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onClick={toTwin} />
-          {canAck && <Button size="md" variant="primary" label="Akui" icon={<Check aria-hidden="true" className="size-4 shrink-0" />} onClick={ackNow} />}
+          {canAck && <Button size="md" variant="primary" label="Confirm" icon={<Check aria-hidden="true" className="size-4 shrink-0" />} onClick={ackNow} />}
           {moreMenu('secondary')}
         </div>
       </div>
@@ -425,7 +425,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onBack
       <div className="sticky bottom-0 z-10 flex flex-wrap gap-2 border-t border-line bg-canvas py-3 lg:hidden">
         {admin && <Button size="md" variant="secondary" label="Diagnosis" icon={<SquareTerminal aria-hidden="true" className="size-4 shrink-0" />} onClick={openDiagnosis} className="flex-1" />}
         <Button size="md" variant="secondary" label="Lihat di twin" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onClick={toTwin} className="flex-1" />
-        {canAck && <Button size="md" variant="primary" label="Akui" icon={<Check aria-hidden="true" className="size-4 shrink-0" />} onClick={ackNow} className="flex-1" />}
+        {canAck && <Button size="md" variant="primary" label="Confirm" icon={<Check aria-hidden="true" className="size-4 shrink-0" />} onClick={ackNow} className="flex-1" />}
       </div>
     </div>
   )
