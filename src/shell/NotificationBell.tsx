@@ -78,9 +78,9 @@ function ActionRow({ n, now, full, phone, onNavigate }: { n: Notif; now: number;
     <li className={cn('relative flex gap-3 py-3', phone ? 'px-4' : 'px-5')}>
       <RowBody n={n} now={now}>
         <span className="mt-3 flex flex-wrap items-center gap-2">
-          {ack && <Button size="sm" variant={full ? 'primary' : 'secondary'} label="Akui" icon={full ? <Check aria-hidden="true" className="size-4" /> : undefined} onClick={() => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) }} />}
+          {ack && <Button size="sm" variant={full ? 'primary' : 'secondary'} label="Confirm" icon={full ? <Check aria-hidden="true" className="size-4" /> : undefined} onClick={() => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) }} />}
           <Button size="sm" variant="secondary" label="Buka di peta" icon={<MapPin aria-hidden="true" className="size-4" />} onClick={() => { markRead([n.id]); onNavigate(); openMap(n) }} />
-          {full && !phone && <Button size="sm" variant="ghost" label="Tunda 1 jam" onClick={() => snooze(n.id)} />}
+          {full && !phone && <Button size="sm" variant="ghost" label="Deny" aria-label="Deny, tunda 1 jam" tooltip="Tunda 1 jam" onClick={() => snooze(n.id)} />}
         </span>
       </RowBody>
     </li>

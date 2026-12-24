@@ -1,5 +1,5 @@
 // Format dan data tampilan Alarm yang dipakai daftar, detail, dan keadaan kosong: tingkat (Kritis/Peringatan), judul, lokasi, waktu.
-// Hanya dipakai src/screens/Alarms.tsx, AlarmSplit.tsx, dan alarmParts.tsx.
+// Dipakai src/screens/Alarms.tsx, AlarmSplit.tsx, alarmParts.tsx, dan toast src/shell/CriticalAlarm.tsx (LEVEL_LABEL).
 import { useMemo } from 'react'
 import type { Alarm } from '../alarms'
 import { useDataStore } from '../dataStore'
@@ -10,7 +10,7 @@ import type { DeviceProps } from '../types'
 // Dua tingkat (pertanyaan terbuka 2): perangkat mati = Kritis, gangguan lain (latensi, paket hilang, naik turun) = Peringatan
 export type AlarmLevel = 'kritis' | 'peringatan'
 export const LEVELS: readonly AlarmLevel[] = ['kritis', 'peringatan']
-export const LEVEL_LABEL: Record<AlarmLevel, string> = { kritis: 'Kritis', peringatan: 'Peringatan' }
+export const LEVEL_LABEL: Record<AlarmLevel, string> = { kritis: 'Critical', peringatan: 'Warning' }
 export const levelOf = (a: Pick<Alarm, 'kind'>): AlarmLevel => (a.kind === 'down' ? 'kritis' : 'peringatan')
 
 // Kata gangguan di judul baris: "Switch 1 mati", "AP 14 latensi tinggi"

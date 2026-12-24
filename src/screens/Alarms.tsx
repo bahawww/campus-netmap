@@ -534,7 +534,7 @@ export default function Alarms({ id }: { id?: string }) {
     ? <span role="status" aria-label="Memuat hitungan alarm"><Skeleton width={200} height={16} /></span>
     : activeRoots.length === 0
       ? <>Tidak ada alarm aktif{now ? <>, dicek {time(now)}<span className="phone:hidden">{zone()}</span></> : null}</>
-      : <>{activeRoots.length} aktif, {critCount} kritis<span className="phone:hidden">, alarm turunan digabung ke penyebabnya</span></>
+      : <>{activeRoots.length} aktif, {critCount} critical<span className="phone:hidden">, alarm turunan digabung ke penyebabnya</span></>
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: selectedId !== null ? `/alarm${search}` : undefined }, ...(selectedId !== null ? [{ label: `Alarm #${selectedId}` }] : [])]} bleed="split">
