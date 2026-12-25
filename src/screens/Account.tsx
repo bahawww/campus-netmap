@@ -189,18 +189,36 @@ export default function Account() {
   )
   const permsToggle = { 'aria-expanded': permsOpen, 'aria-controls': 'izin-peran', onClick: () => setPermsOpen((v) => !v) }
 
+  const ready = !!username
   const head = (
     <div className={cn('flex items-center', phone ? 'gap-3 pt-1' : 'mb-4 gap-4')}>
-      {username ? <ProfileAvatar name={name} phone={phone} /> : <span className="inline-flex overflow-hidden rounded-pill"><Skeleton width={phone ? 56 : 64} height={phone ? 56 : 64} radius={0} /></span>}
+      {ready ? <ProfileAvatar name={name} phone={phone} /> : <div className="inline-flex shrink-0 overflow-hidden rounded-pill"><Skeleton width={phone ? 56 : 64} height={phone ? 56 : 64} radius={0} /></div>}
       <div className="flex min-w-0 flex-col gap-1">
-        {phone
-          ? <h1 className="m-0 text-heading font-emphasis wrap-anywhere text-fg">{name || 'Akun saya'}</h1>
-          : <Heading level={1} size="page" className="wrap-anywhere">{name || 'Akun saya'}</Heading>}
-        <span className="flex flex-wrap items-center gap-2 text-caption text-fg-muted">
-          <span className="min-w-0 tabular-nums slashed-zero wrap-anywhere">@{username || '…'}</span>
-          {role && <span className="inline-flex h-5 shrink-0 items-center rounded-badge bg-surface-subtle px-2 text-caption font-emphasis text-fg">{ROLE[role].label}</span>}
-          {!phone && <span>{CAMPUS.short}</span>}
-        </span>
+        <div className="relative flex min-h-8 items-center">
+          {phone
+            ? <h1 className={cn('m-0 text-heading font-emphasis wrap-anywhere text-fg', !ready && 'opacity-0')}>{ready ? (name || 'Akun saya') : 'Akun saya'}</h1>
+            : <Heading level={1} size="page" className={cn('wrap-anywhere', !ready && 'opacity-0')}>{ready ? (name || 'Akun saya') : 'Akun saya'}</Heading>}
+          {!ready && (
+            <div className="absolute inset-y-0 left-0 flex items-center">
+              <Skeleton width={136} height={24} radius={1} />
+            </div>
+          )}
+        </div>
+        <div className="flex min-h-5 flex-wrap items-center gap-2 text-caption text-fg-muted">
+          {ready ? (
+            <>
+              <span className="min-w-0 tabular-nums slashed-zero wrap-anywhere">@{username}</span>
+              {role && <span className="inline-flex h-5 shrink-0 items-center rounded-badge bg-surface-subtle px-2 text-caption font-emphasis text-fg">{ROLE[role].label}</span>}
+              {!phone && <span>{CAMPUS.short}</span>}
+            </>
+          ) : (
+            <>
+              <Skeleton width={80} height={12} radius={1} index={1} />
+              <div className="inline-flex overflow-hidden rounded-badge"><Skeleton width={52} height={20} radius={0} index={1} /></div>
+              {!phone && <Skeleton width={44} height={12} radius={1} index={1} />}
+            </>
+          )}
+        </div>
       </div>
     </div>
   )
@@ -217,7 +235,18 @@ export default function Account() {
             <AgentTokens viewer={role === 'viewer'} createWidth="100%">
               {(t) => (
                 <>
-                  <PhoneRow label="Token akses agen" value={t.value} onClick={() => setTokensOpen(true)} end={<ChevronRight aria-hidden="true" size={16} className="shrink-0" />} aria-haspopup="dialog" />
+                  <PhoneRow
+                    label="Token akses agen"
+                    value={t.loading ? (
+                      <span role="status" aria-label="Memuat token" className="flex h-5 items-center">
+                        <span aria-hidden="true" className="block h-3 w-36 rounded-inset bg-skeleton animate-skeleton motion-reduce:animate-none motion-reduce:opacity-25" />
+                        <span className="sr-only">Memuat token…</span>
+                      </span>
+                    ) : t.value}
+                    onClick={() => setTokensOpen(true)}
+                    end={<ChevronRight aria-hidden="true" size={16} className="shrink-0" />}
+                    aria-haspopup="dialog"
+                  />
                   <BottomSheet label="Token akses agen" isOpen={tokensOpen} onOpenChange={setTokensOpen} height="auto">
                     <div className="flex flex-col gap-4">
                       <div className="flex flex-col">
@@ -234,10 +263,14 @@ export default function Account() {
             <PhoneRow label="Sesi" value={`Perangkat ini, ${browser}`} />
           </Group>
           <Group title="Profil">
-            <PhoneRow label="Nama tampil" value={<span className="wrap-anywhere">{name}</span>} />
-            <PhoneRow label="Username" value={<span className="tabular-nums slashed-zero">@{username || '…'}</span>} end={<><span className="sr-only">Tidak bisa diubah</span>{lock}</>} />
+            <PhoneRow label="Nama tampil" value={ready ? <span className="wrap-anywhere">{name}</span> : <div className="flex h-5 items-center"><Skeleton width={96} height={16} radius={1} /></div>} />
+            <PhoneRow label="Username" value={ready ? <span className="tabular-nums slashed-zero">@{username}</span> : <div className="flex h-5 items-center"><Skeleton width={104} height={16} radius={1} index={1} /></div>} end={<><span className="sr-only">Tidak bisa diubah</span>{lock}</>} />
             <div>
-              <PhoneRow label="Peran dan izin" value={roleValue} {...permsToggle} end={permsOpen ? <ChevronUp aria-hidden="true" size={16} className="shrink-0" /> : <ChevronDown aria-hidden="true" size={16} className="shrink-0" />} />
+              {role ? (
+                <PhoneRow label="Peran dan izin" value={roleValue} {...permsToggle} end={permsOpen ? <ChevronUp aria-hidden="true" size={16} className="shrink-0" /> : <ChevronDown aria-hidden="true" size={16} className="shrink-0" />} />
+              ) : (
+                <PhoneRow label="Peran dan izin" value={<div className="flex h-5 items-center"><Skeleton width={136} height={16} radius={1} index={2} /></div>} end={<ChevronDown aria-hidden="true" size={16} className="shrink-0" />} />
+              )}
               {perms}
             </div>
           </Group>
@@ -275,21 +308,35 @@ export default function Account() {
             )}
           />
           <AgentTokens viewer={role === 'viewer'}>
-            {(t) => <Row label="Token akses agen" value={t.value} desc={t.desc} action={t.create}>{t.list}</Row>}
+            {(t) => (
+              <Row
+                label="Token akses agen"
+                value={t.loading ? (
+                  <div role="status" aria-label="Memuat token" className="flex h-5 items-center">
+                    <Skeleton width={144} height={16} radius={1} />
+                    <span className="sr-only">Memuat token…</span>
+                  </div>
+                ) : t.value}
+                desc={t.desc}
+                action={t.create}
+              >
+                {t.list}
+              </Row>
+            )}
           </AgentTokens>
           <Row label="Sesi" value="Perangkat ini" desc={browser} action={logout} />
         </Card>
 
         <Card title="Profil" icon={<UserRound aria-hidden="true" size={18} className="shrink-0" />}>
-          <Row label="Nama tampil" value={<span className="wrap-anywhere">{name}</span>} />
+          <Row label="Nama tampil" value={ready ? <span className="wrap-anywhere">{name}</span> : <div className="flex h-5 items-center"><Skeleton width={96} height={16} radius={1} /></div>} />
           <Row
             label="Username"
-            value={<span className="tabular-nums slashed-zero">@{username || '…'}</span>}
+            value={ready ? <span className="tabular-nums slashed-zero">@{username}</span> : <div className="flex h-5 items-center"><Skeleton width={104} height={16} radius={1} index={1} /></div>}
             action={<span className="inline-flex items-center gap-2 text-caption text-fg-muted">{lock}Tidak bisa diubah</span>}
           />
           <Row
             label="Peran dan izin"
-            value={roleValue}
+            value={role ? roleValue : <div className="flex h-5 items-center"><Skeleton width={136} height={16} radius={1} index={2} /></div>}
             desc={`Diubah oleh admin${other} di halaman Akses.`}
             action={<Button size="sm" variant="secondary" label={permsOpen ? 'Sembunyikan' : 'Lihat izin'} endContent={permsOpen ? <ChevronUp aria-hidden="true" size={14} className="shrink-0" /> : <ChevronDown aria-hidden="true" size={14} className="shrink-0" />} {...permsToggle} />}
           >
@@ -389,17 +436,25 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 // Baris ponsel: label 13 abu di atas nilai 14/500, ikon kanan abu; dengan onClick seluruh baris jadi tombol (tinggi min 64)
 function PhoneRow({ label, value, end, onClick, ...aria }: { label: string; value: ReactNode; end?: ReactNode; onClick?: () => void; 'aria-expanded'?: boolean; 'aria-controls'?: string; 'aria-haspopup'?: 'dialog' }) {
-  const body = (
-    <>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-caption text-fg-muted">{label}</span>
-        <span className="min-w-0 text-body font-emphasis text-fg">{value}</span>
-      </span>
-      {end && <span className="flex shrink-0 items-center text-fg-subtle">{end}</span>}
-    </>
-  )
   const cls = 'flex min-h-16 w-full items-center gap-3 px-4 py-3 text-start'
-  return onClick
-    ? <button type="button" onClick={onClick} {...aria} className={cn(cls, 'cursor-pointer bg-transparent hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive')}>{body}</button>
-    : <div className={cls}>{body}</div>
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} {...aria} className={cn(cls, 'cursor-pointer bg-transparent hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive')}>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-caption text-fg-muted">{label}</span>
+          <span className="min-w-0 text-body font-emphasis text-fg">{value}</span>
+        </span>
+        {end && <span className="flex shrink-0 items-center text-fg-subtle">{end}</span>}
+      </button>
+    )
+  }
+  return (
+    <div className={cls}>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="text-caption text-fg-muted">{label}</span>
+        <div className="min-w-0 text-body font-emphasis text-fg">{value}</div>
+      </div>
+      {end && <span className="flex shrink-0 items-center text-fg-subtle">{end}</span>}
+    </div>
+  )
 }

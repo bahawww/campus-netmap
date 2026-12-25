@@ -23,7 +23,7 @@ import { onLinkClick } from '../router'
 import { useKept } from '../menuMemory'
 import type { DeviceProps } from '../types'
 import { CardListSkeleton } from '../components/Skeletons'
-import { DashCard, KpiTiles, MAP_H, MAP_SUB, lastNms, loadNms, type Kpi } from './dashUi'
+import { DashCard, KpiTiles, MAP_H, MAP_SUB, MapLegendSkeleton, lastNms, loadNms, type Kpi } from './dashUi'
 import { ago, nounOf } from './attentionUtil'
 import { cn } from '../ui/cn'
 import { Badge, Button, EmptyState, Skeleton, StatusDot } from '../ui'
@@ -33,14 +33,39 @@ const MapPanel = lazy(() => import('./MapPanel'))
 // Dari lg: peta fleksibel + kartu kanan selebar 400 (mockup 1440: 704 + 16 + 400); keduanya setinggi baris
 const MAP_COL = 'lg:min-w-0 lg:flex-1'
 function MapPanelFallback() {
-  const chips = useOverview()?.buildings.filter((b) => b.state !== 'empty').length
+  const ov = useOverview()
+  const chips = ov ? ov.buildings.filter((b) => b.state !== 'empty').length : undefined
+  const hasEmpty = ov ? ov.buildings.some((b) => b.state === 'empty') : true
   return (
-    <DashCard title="Peta kampus" subtitle={MAP_SUB} flat className={MAP_COL} bodyClassName="gap-4 px-6 pb-6 max-sm:px-0 max-sm:pb-0">
+    <DashCard
+      title="Peta kampus"
+      subtitle={MAP_SUB}
+      flat
+      className="grow"
+      action={
+        <>
+          <MapLegendSkeleton />
+          <span className="@xl:hidden">
+            <a href="/digital-twin" onClick={(e) => onLinkClick(e, { transition: true })} className={LINK}>
+              Buka twin{arrow}
+            </a>
+          </span>
+        </>
+      }
+      bodyClassName="gap-4 px-6 pb-6 max-sm:px-0 max-sm:pb-0"
+    >
       {/* Kotak kosong seperti peta yang belum digambar (bukan skeleton): chunk peta tiba tanpa kedip, dan morf dari twin punya tujuan */}
       <div role="status" aria-label="Memuat peta kampus" className={cn('rounded-panel bg-map-ground', MAP_H)} data-vt-map>
         <span className="sr-only">Memuat peta kampus…</span>
       </div>
-      <CardListSkeleton count={chips} />
+      <div aria-hidden="true" className="flex flex-col gap-2 max-sm:hidden">
+        <CardListSkeleton count={chips ?? 4} />
+        {hasEmpty && (
+          <span className="block h-ctl-sm w-44 overflow-hidden rounded-pill">
+            <Skeleton width="100%" height="100%" radius={0} />
+          </span>
+        )}
+      </div>
     </DashCard>
   )
 }
@@ -146,8 +171,13 @@ function OverviewKpis() {
         wideOnly: true,
         value: busy ? num(Math.round((busy.utilPct / 100) * busy.capacityGbps * 1000)) : NONE,
         unit: busy ? 'Mbps' : undefined,
-        note: !links ? loading : busy ? `${pct(busy.utilPct, 0)} dari ${num(busy.capacityGbps)} Gbps, ${busy.name}` : 'Belum ada link backbone',
+        note: (
+          <span className="block @3xl:min-h-8">
+            {!links ? loading : busy ? `${pct(busy.utilPct, 0)} dari ${num(busy.capacityGbps)} Gbps, ${busy.name}` : 'Belum ada link backbone'}
+          </span>
+        ),
         bar: busy ? { value: busy.utilPct, label: `Utilisasi ${busy.name}`, tone: busy.utilPct > 85 ? 'warning' : 'neutral' } : undefined,
+        barLoading: !links,
       },
     ]
   }, [ov, data, links, stats, target])
@@ -159,7 +189,25 @@ function IncidentBanner() {
   const ov = useOverview()
   const data = useDataStore((s) => s.data)
   const graph = useMemo(() => (data ? buildGraph(data.devices, data.links) : null), [data])
-  if (!ov || !data) return <Skeleton width="100%" height={72} radius={16} />
+  if (!ov || !data) {
+    return (
+      <div>
+        <div role="status" aria-label="Memuat status jaringan" className="flex min-h-18 flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-line bg-surface px-4 py-4 sm:px-6">
+          <span aria-hidden="true" className="block size-9 shrink-0 overflow-hidden rounded-full">
+            <Skeleton width={36} height={36} radius={0} />
+          </span>
+          <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
+            <Skeleton width={160} height={20} radius={1} className="max-w-full" />
+            <Skeleton index={1} width={208} height={16} radius={1} className="max-w-full" />
+          </div>
+          <span aria-hidden="true" className="hidden h-ctl-sm w-28 shrink-0 overflow-hidden rounded-pill sm:block">
+            <Skeleton index={2} width="100%" height="100%" radius={0} />
+          </span>
+          <span className="sr-only">Memuat status jaringan…</span>
+        </div>
+      </div>
+    )
+  }
 
   const dev = new Map<string, DeviceProps>(data.devices.features.map((f) => [f.properties.id, f.properties]))
   const downs = ov.attention.filter((a) => a.level === 'down')
@@ -190,31 +238,33 @@ function IncidentBanner() {
   }
   const Icon = tone === 'up' ? CheckCircle2 : TriangleAlert
   return (
-    <section
-      aria-label="Status jaringan"
-      className={cn(
-        'flex min-h-18 flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-line px-4 py-4 sm:px-6',
-        tone === 'down' ? 'bg-status-danger-surface' : tone === 'warn' ? 'bg-status-warn-surface' : 'bg-status-ok-surface',
-      )}
-    >
-      <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center rounded-full text-on-danger', tone === 'down' ? 'bg-status-danger-dot' : tone === 'warn' ? 'bg-status-warn-dot' : 'bg-status-ok-dot')}>
-        <Icon size={18} />
-      </span>
-      <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
-        <span className="text-body font-emphasis text-fg wrap-break-word tabular-nums">{title}</span>
-        {short && short !== sub ? (
-          <span className="text-caption text-fg-muted wrap-break-word tabular-nums">
-            <span className="max-sm:hidden">{sub}</span>
-            <span className="sm:hidden">{short}</span>
-          </span>
-        ) : <span className="text-caption text-fg-muted wrap-break-word tabular-nums">{sub}</span>}
-      </div>
-      {focus && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:hidden">
-          <Button label="Lihat di twin" variant="secondary" size="sm" icon={pin} href={twinNode(focus.id)} onClick={(e) => onLinkClick(e, { transition: true })} />
+    <div>
+      <section
+        aria-label="Status jaringan"
+        className={cn(
+          'flex min-h-18 flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-line px-4 py-4 sm:px-6',
+          tone === 'down' ? 'bg-status-danger-surface' : tone === 'warn' ? 'bg-status-warn-surface' : 'bg-status-ok-surface',
+        )}
+      >
+        <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center rounded-full text-on-danger', tone === 'down' ? 'bg-status-danger-dot' : tone === 'warn' ? 'bg-status-warn-dot' : 'bg-status-ok-dot')}>
+          <Icon size={18} />
+        </span>
+        <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
+          <span className="text-body font-emphasis text-fg wrap-break-word tabular-nums">{title}</span>
+          {short && short !== sub ? (
+            <span className="text-caption text-fg-muted wrap-break-word tabular-nums">
+              <span className="max-sm:hidden">{sub}</span>
+              <span className="sm:hidden">{short}</span>
+            </span>
+          ) : <span className="text-caption text-fg-muted wrap-break-word tabular-nums">{sub}</span>}
         </div>
-      )}
-    </section>
+        {focus && (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:hidden">
+            <Button label="Lihat di twin" variant="secondary" size="sm" icon={pin} href={twinNode(focus.id)} onClick={(e) => onLinkClick(e, { transition: true })} />
+          </div>
+        )}
+      </section>
+    </div>
   )
 }
 
@@ -254,68 +304,93 @@ export function AttentionPanel({ className }: { className?: string }) {
       count={attention.length > 0 ? <Badge label={num(attention.length)} variant={attention.some((a) => a.level === 'down') ? 'error' : 'warning'} /> : undefined}
       action={<a href="/perangkat" aria-label="Semua perangkat" onClick={(e) => onLinkClick(e)} className={LINK}><span>Semua<span className="max-sm:hidden"> perangkat</span></span>{arrow}</a>}
     >
-      {!ov ? (
-        <div className="px-6 pb-6 max-sm:px-0">
+      <div className="flex flex-col">
+        {!ov ? (
           <DataState
             label="status jaringan"
             loading
             error={dataErr}
             onRetry={retryData}
+            className="mx-6 mb-6 max-sm:mx-0"
             skeleton={
-              <div role="status" aria-label="Memuat status jaringan" className="flex flex-col gap-3">
-                {[0, 1, 2, 3].map((i) => <Skeleton key={i} width="100%" height={44} radius={2} />)}
+              <ul role="status" aria-label="Memuat status jaringan" className="flex flex-col">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <li key={i} className="flex flex-col gap-3 border-t border-line px-6 py-4 max-sm:px-0">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span className="flex h-5 w-2 shrink-0 items-center">
+                        <span className="size-2 overflow-hidden rounded-full">
+                          <Skeleton index={i} width={8} height={8} radius={0} />
+                        </span>
+                      </span>
+                      <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <div className="flex items-center justify-between gap-3">
+                          <Skeleton index={i} width={144} height={20} radius={1} className="max-w-full" />
+                          <Skeleton index={i} width={40} height={16} radius={1} />
+                        </div>
+                        <Skeleton index={i} width="80%" height={16} radius={1} />
+                      </div>
+                    </div>
+                    {i === 0 && (
+                      <div className="ms-5 flex">
+                        <span className="block h-ctl-sm w-28 overflow-hidden rounded-pill">
+                          <Skeleton index={0} width="100%" height="100%" radius={0} />
+                        </span>
+                      </div>
+                    )}
+                  </li>
+                ))}
                 <span className="sr-only">Memuat status jaringan…</span>
-              </div>
+              </ul>
             }
           />
-        </div>
-      ) : !attention.length ? (
-        <div className="px-6 pb-6 max-sm:px-0">
-          <EmptyState icon={<EmptyFigure name="Hub" label="Hub: semua perangkat normal" />} isCompact title="Semua perangkat normal" description="Tidak ada perangkat mati, beranomali, atau berlatensi di atas target." />
-        </div>
-      ) : (
-        <div className="flex flex-col">
-          <ul id="perlu-perhatian-list" aria-label="Perlu perhatian" className="flex flex-col">
-            {shown.map((a, i) => {
-              const affected = impactById.get(a.id) ?? []
-              const since = a.level === 'down' ? live[a.id]?.since : undefined
-              return (
-                <IssueRow
-                  key={a.id}
-                  className={i >= MAX_ATTENTION ? 'enter' : undefined}
-                  style={i >= MAX_ATTENTION ? enterDelay(i - MAX_ATTENTION) : undefined}
-                  dot={<StatusDot variant={LEVEL_DOT[a.level].variant} label={LEVEL_DOT[a.level].label} />}
-                  title={`${a.name} ${a.detail.toLowerCase()}`}
-                  meta={
-                    <>
-                      {place(a.id, a.building)}
-                      {affected.length > 0 && <span className="text-status-danger">{`, ${num(affected.length)} ${nounOf(affected.map((id) => dev.get(id)?.type))} terdampak`}</span>}
-                    </>
-                  }
-                  when={since && now ? ago(since, now) : undefined}
-                  href={a.href}
-                  label={`${a.action} ${a.name}`}
-                  actions={i === 0 ? (
-                    <Button label="Lihat di twin" variant="secondary" size="sm" icon={pin} href={twinNode(a.id)} onClick={(e) => onLinkClick(e, { transition: true })} />
-                  ) : undefined}
+        ) : !attention.length ? (
+          <div className="px-6 pb-6 max-sm:px-0">
+            <EmptyState icon={<EmptyFigure name="Hub" label="Hub: semua perangkat normal" />} isCompact title="Semua perangkat normal" description="Tidak ada perangkat mati, beranomali, atau berlatensi di atas target." />
+          </div>
+        ) : (
+          <div className="flex flex-col">
+            <ul id="perlu-perhatian-list" aria-label="Perlu perhatian" className="flex flex-col">
+              {shown.map((a, i) => {
+                const affected = impactById.get(a.id) ?? []
+                const since = a.level === 'down' ? live[a.id]?.since : undefined
+                return (
+                  <IssueRow
+                    key={a.id}
+                    className={i >= MAX_ATTENTION ? 'enter' : undefined}
+                    style={i >= MAX_ATTENTION ? enterDelay(i - MAX_ATTENTION) : undefined}
+                    dot={<StatusDot variant={LEVEL_DOT[a.level].variant} label={LEVEL_DOT[a.level].label} />}
+                    title={`${a.name} ${a.detail.toLowerCase()}`}
+                    meta={
+                      <>
+                        {place(a.id, a.building)}
+                        {affected.length > 0 && <span className="text-status-danger">{`, ${num(affected.length)} ${nounOf(affected.map((id) => dev.get(id)?.type))} terdampak`}</span>}
+                      </>
+                    }
+                    when={since && now ? ago(since, now) : undefined}
+                    href={a.href}
+                    label={`${a.action} ${a.name}`}
+                    actions={i === 0 ? (
+                      <Button label="Lihat di twin" variant="secondary" size="sm" icon={pin} href={twinNode(a.id)} onClick={(e) => onLinkClick(e, { transition: true })} />
+                    ) : undefined}
+                  />
+                )
+              })}
+            </ul>
+            {more > 0 && (
+              <div className="flex border-t border-line px-3 py-2 max-sm:px-0">
+                <Button
+                  label={expanded ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${num(attention.length)})`}
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={expanded}
+                  aria-controls="perlu-perhatian-list"
+                  onClick={() => setExpanded((x) => !x)}
                 />
-              )
-            })}
-          </ul>
-          {more > 0 && (
-            <div className="flex border-t border-line px-3 py-2 max-sm:px-0">
-              <Button
-                label={expanded ? 'Tampilkan lebih sedikit' : `Tampilkan semua (${num(attention.length)})`}
-                variant="ghost"
-                size="sm"
-                aria-expanded={expanded}
-                aria-controls="perlu-perhatian-list"
-                onClick={() => setExpanded((x) => !x)}
-              />
-            </div>
-          )}
-        </div>
-      )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </DashCard>
   )
 }
@@ -369,7 +444,7 @@ function HeaderMeta() {
 }
 
 export default function Overview() {
-  const metricsSource = useMetrics((s) => s.summary?.source)
+  const metricsSource = useMetrics((s) => s.summary?.source ?? s.source)
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Dashboard' }]}>
       <div className="mx-auto flex w-full max-w-360 flex-col gap-6 max-sm:gap-4">
@@ -392,9 +467,11 @@ export default function Overview() {
           <div className="flex flex-col items-stretch gap-4 max-sm:gap-8 lg:flex-row">
             {/* Peta kampus = pusat halaman: lebih dulu di DOM dan di layar, di ponsel juga. Tanpa enter: MapPanel memuat
                 viewTransitionName netmap-map; animasi masuk akan menyembunyikan target morf peta. */}
-            <Suspense fallback={<MapPanelFallback />}>
-              <MapPanel className={MAP_COL} />
-            </Suspense>
+            <div className={cn('flex flex-col', MAP_COL)}>
+              <Suspense fallback={<MapPanelFallback />}>
+                <MapPanel />
+              </Suspense>
+            </div>
             <AttentionPanel className="lg:w-100 lg:shrink-0" />
           </div>
         </div>

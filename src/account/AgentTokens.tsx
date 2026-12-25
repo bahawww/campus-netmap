@@ -3,7 +3,7 @@
 // Mockup Profil: ringkasan "N token aktif" di baris, tombol Buat token membuka dialog, daftar token dalam kotak bergaris radius 12,
 // tiap token punya menu ⋯ (Cabut token). Tata letak dipegang pemanggil lewat render prop (desktop: baris kartu; ponsel: lembar bawah).
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Button, CheckboxInput, Dialog, DropdownMenu, FormLayout, IconButton, Notice, Selector, TextInput } from '../ui'
+import { Button, CheckboxInput, Dialog, DropdownMenu, FormLayout, IconButton, Notice, Selector, Skeleton, TextInput } from '../ui'
 import { Copy, KeyRound, MoreHorizontal, Plus, Trash, X } from '../icons'
 import { authed } from '../live'
 import { toast } from '../toast'
@@ -17,9 +17,10 @@ const usedAt = (t: number) => (new Date(t).toDateString() === new Date().toDateS
 const NAME_MAX = 60 // batas server (POST /api/account/tokens)
 const CONFIRM_MS = 5000 // konfirmasi cabut kembali ke menu bila dibiarkan
 
-/** Bagian yang disusun pemanggil: nilai ringkas, keterangan, tombol Buat token (dengan dialognya), dan daftar token (null bila kosong). */
+/** Bagian yang disusun pemanggil: nilai ringkas, status muat, keterangan, tombol Buat token (dengan dialognya), dan daftar token (null bila kosong). */
 export interface TokenParts {
   value: string
+  loading: boolean
   desc: string
   create: ReactNode
   list: ReactNode
@@ -28,10 +29,17 @@ export interface TokenParts {
 const stacked = (p: TokenParts) => (
   <div className="flex min-w-0 flex-col gap-3">
     <div className="flex items-center gap-3">
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-body font-emphasis text-fg">{p.value}</span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {p.loading ? (
+          <div role="status" aria-label="Memuat token" className="flex h-5 items-center">
+            <Skeleton width={144} height={16} radius={1} />
+            <span className="sr-only">Memuat token…</span>
+          </div>
+        ) : (
+          <span className="text-body font-emphasis text-fg">{p.value}</span>
+        )}
         <span className="text-caption text-fg-muted">{p.desc}</span>
-      </span>
+      </div>
       {p.create}
     </div>
     {p.list}
@@ -170,5 +178,5 @@ export function AgentTokens({ viewer, children = stacked, createWidth }: { viewe
     </div>
   ) : null
 
-  return <>{children({ value, desc, create: create_, list: listEl })}</>
+  return <>{children({ value, loading: list === null, desc, create: create_, list: listEl })}</>
 }

@@ -1,4 +1,4 @@
-import { ToggleButton } from '../ui'
+import { Skeleton, ToggleButton } from '../ui'
 import { cn } from '../ui/cn'
 import { useEffect, useMemo, useState } from 'react'
 import type { Data } from '../dataStore'
@@ -16,7 +16,22 @@ export function DeviceHistory({ id, name, layout = 'inline' }: { id: string; nam
   const [res, setRes] = useState<{ id: string; rows: HourStat[]; now: number } | null>(null)
   useEffect(() => { let on = true; history(id).then((rows) => { if (on) setRes({ id, rows, now: Date.now() }) }, () => { if (on) setRes({ id, rows: [], now: Date.now() }) }); return () => { on = false } }, [id])
   const rows = res?.id === id ? res.rows : null
-  if (!rows || !res) return <DeviceHistorySkeleton />
+  if (!rows || !res) {
+    if (layout === 'grid') {
+      return (
+        <div role="status" aria-label="Memuat riwayat perangkat" className="mt-3 grid grid-cols-3 rounded-panel border-0 bg-surface-hover py-2 text-center">
+          {(['Uptime 24 jam', 'Uptime 7 hari', 'RTT 24 jam'] as const).map((lbl, i) => (
+            <div key={lbl} className={cn('flex flex-col items-center', i < 2 && 'border-e border-line')}>
+              <div className="text-caption font-emphasis text-fg-muted">{lbl}</div>
+              <div className="flex h-4 items-center"><Skeleton width={40} height={12} radius={1} index={i} /></div>
+            </div>
+          ))}
+          <span className="sr-only">Memuat riwayat perangkat…</span>
+        </div>
+      )
+    }
+    return <DeviceHistorySkeleton />
+  }
   const since = (h: number) => rows.filter((r) => r.t > res.now - h * 3_600_000)
   const uptimePct = (rs: HourStat[]) => { const n = rs.reduce((s, r) => s + r.n, 0); return n ? `${pct((100 * rs.reduce((s, r) => s + r.up, 0)) / n, 1)}` : '—' }
   // rata-rata berbobot jumlah sampel (n) per jam, bukan rata-rata dari rata-rata

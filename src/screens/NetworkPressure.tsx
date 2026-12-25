@@ -13,10 +13,9 @@ import { RANGES, type Range } from '../../shared/ranges'
 import { capacity } from '../ports'
 import { devicePath, onLinkClick, useQueryState } from '../router'
 import { useKept } from '../menuMemory'
-import { useMedia } from '../shell/phone'
 import { Ticker } from '../components/Row'
 import { RouterLink, StatusText } from '../components/Panel'
-import { CHART_H, chartHead, ChartSlot, DashCard, useSettled } from './dashUi'
+import { CHART_H, ChartSkeleton, ChartSlot, DashCard, useSettled } from './dashUi'
 import type { ControlSize } from '../ui'
 import { num, pct, THIN_SP } from '../format'
 import { EmptyFigure } from '../components/EmptyFigure'
@@ -73,7 +72,6 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
   const t = useMetrics((s) => s.throughput[range])
   const metricsErr = useMetrics((s) => s.error)
   const settled = useSettled()
-  const narrow = useMedia('(width < 40rem)')
   // H2: satu pilihan Keduanya, Unduh, Unggah dengan keadaan aktif yang jelas; legenda nilai sudah ada di grafik.
   // "Masuk/Keluar" diganti agar tidak tertukar dengan Masuk (login) dan Keluar (logout).
   const [dir, setDir] = useKept<'both' | 'in' | 'out'>('trafik.arah', 'both')
@@ -99,17 +97,29 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
             <span className="text-heading font-emphasis text-fg tabular-nums slashed-zero">{rate(lastIn)}</span>
             <span className="text-caption text-fg-muted tabular-nums slashed-zero">puncak {num(t.peak.value, 1)}{THIN_SP}Gbps, {peakAt}</span>
           </div>
+        ) : !t && !metricsErr ? (
+          <div aria-hidden="true" className="flex h-12 flex-col items-end justify-center gap-1">
+            <Skeleton width={96} height={24} radius={1} />
+            <Skeleton index={1} width={128} height={16} radius={1} />
+          </div>
         ) : undefined
       }
       bodyClassName="gap-3 px-6 pb-5 max-sm:px-0"
       footer={
         // Selagi memuat, strip footer sudah ada setinggi satu baris caption: kartu tidak memanjang saat data tiba (CLS)
-        t ? (
-          <>
-            <span className="text-caption text-fg-muted">Unduh terakhir</span>
-            <span className="text-caption text-fg font-emphasis tabular-nums slashed-zero">{lastIn === undefined ? '' : rate(lastIn)}</span>
-          </>
-        ) : <Skeleton width={224} height={16} radius={2} />
+        <div className="flex w-full items-center justify-between gap-x-4">
+          {t ? (
+            <>
+              <span className="text-caption text-fg-muted">Unduh terakhir</span>
+              <span className="text-caption text-fg font-emphasis tabular-nums slashed-zero">{lastIn === undefined ? '' : rate(lastIn)}</span>
+            </>
+          ) : (
+            <>
+              <Skeleton width={96} height={16} radius={1} />
+              <Skeleton index={1} width={64} height={16} radius={1} />
+            </>
+          )}
+        </div>
       }
     >
       <span className="flex shrink-0">
@@ -119,34 +129,31 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
           <SegmentedControlItem value="out" label="Unggah" />
         </SegmentedControl>
       </span>
-      {t ? (
-        <ChartSlot ready={settled} height={CHART_H + chartHead(narrow) - 20} fill>
-          <AreaChart
-            key={range}
-            fill
-            zoomable
-            title="Trafik router core"
-            times={t.times}
-            series={series}
-            unit={`${THIN_SP}Gbps`}
-            height={CHART_H}
-            fmt={(v) => num(v, 1)}
+      <div className="flex grow flex-col">
+        {t ? (
+          <ChartSlot ready={settled} height={CHART_H} zoomable fill>
+            <AreaChart
+              key={range}
+              fill
+              zoomable
+              title="Trafik router core"
+              times={t.times}
+              series={series}
+              unit={`${THIN_SP}Gbps`}
+              height={CHART_H}
+              fmt={(v) => num(v, 1)}
+            />
+          </ChartSlot>
+        ) : (
+          <DataState
+            label="grafik throughput"
+            loading
+            error={metricsErr}
+            onRetry={() => void refreshMetrics()}
+            skeleton={<ChartSkeleton fill label="Memuat grafik throughput" />}
           />
-        </ChartSlot>
-      ) : (
-        <DataState
-          label="grafik throughput"
-          loading
-          error={metricsErr}
-          onRetry={() => void refreshMetrics()}
-          skeleton={
-            <div role="status" aria-label="Memuat grafik throughput">
-              <Skeleton width="100%" height={CHART_H + chartHead(narrow)} radius={3} />
-              <span className="sr-only">Memuat grafik throughput…</span>
-            </div>
-          }
-        />
-      )}
+        )}
+      </div>
     </DashCard>
   )
 }
@@ -170,6 +177,15 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
     () => (links ?? []).filter((l) => l.backbone && (!buildingDevIds || buildingDevIds.has(l.a) || buildingDevIds.has(l.b))).slice(0, 4),
     [links, buildingDevIds],
   )
+  const backboneCount = useMemo(() => {
+    if (!data) return 4
+    const types = new Map(data.devices.features.map((f) => [f.properties.id, f.properties.type]))
+    const n = data.links.filter((l) => {
+      if (buildingDevIds && !buildingDevIds.has(l.a) && !buildingDevIds.has(l.b)) return false
+      return l.kind === 'fiber' || types.get(l.a) === 'router' || types.get(l.b) === 'router'
+    }).length
+    return Math.min(4, Math.max(1, n))
+  }, [data, buildingDevIds])
   const cap = useMemo(() => {
     if (!data) return null
     const base = capacity(data)
@@ -239,8 +255,18 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
             error={metricsErr}
             onRetry={() => void refreshMetrics()}
             skeleton={
-              <div role="status" aria-label="Memuat utilisasi link" className="flex flex-col gap-3 py-2">
-                {[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={44} radius={2} />)}
+              <div role="status" aria-label="Memuat utilisasi link" className="flex flex-col gap-4 py-1">
+                <Skeleton width={224} height={16} radius={1} className="max-w-full" />
+                {Array.from({ length: backboneCount }, (_, i) => (
+                  <div key={i} className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <Skeleton index={i} width={160} height={20} radius={1} className="max-w-full" />
+                      <Skeleton index={i} width={40} height={20} radius={1} />
+                    </div>
+                    <Skeleton index={i} width="100%" height={4} radius={1} />
+                    <Skeleton index={i} width={96} height={16} radius={1} />
+                  </div>
+                ))}
                 <span className="sr-only">Memuat utilisasi link…</span>
               </div>
             }
@@ -276,8 +302,17 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
             error={dataErr}
             onRetry={retryData}
             skeleton={
-              <div role="status" aria-label="Memuat kapasitas port" className="flex flex-col gap-3 py-2">
-                {[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={40} radius={2} />)}
+              <div role="status" aria-label="Memuat kapasitas port" className="flex flex-col gap-3">
+                <Skeleton width="85%" height={20} radius={1} />
+                <div className="rule-t flex flex-col gap-1 pt-3">
+                  <Skeleton width={128} height={16} radius={1} />
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center justify-between gap-3 py-1">
+                      <Skeleton index={i} width={112} height={20} radius={1} />
+                      <Skeleton index={i} width={48} height={20} radius={1} />
+                    </div>
+                  ))}
+                </div>
                 <span className="sr-only">Memuat kapasitas port…</span>
               </div>
             }
@@ -340,9 +375,16 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
             error={dataErr}
             onRetry={retryData}
             skeleton={
-              <div role="status" aria-label="Memuat analisis SPOF" className="flex flex-col gap-3 py-2">
-                <Skeleton width={144} height={36} radius={2} />
-                <Skeleton width="100%" height={40} radius={2} />
+              <div role="status" aria-label="Memuat analisis SPOF" className="flex flex-col gap-3">
+                <Skeleton width={208} height={20} radius={1} className="max-w-full" />
+                <div className="nm-divide-rule flex flex-col">
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center justify-between gap-3 py-2">
+                      <Skeleton index={i} width={144} height={20} radius={1} />
+                      <Skeleton index={i} width={72} height={16} radius={1} />
+                    </div>
+                  ))}
+                </div>
                 <span className="sr-only">Memuat analisis SPOF…</span>
               </div>
             }

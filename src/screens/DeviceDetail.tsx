@@ -172,7 +172,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
       <div
         ref={boxRef}
         className="relative h-55 overflow-hidden rounded-panel border border-line bg-surface"
-            data-vt-map
+        data-vt-map
       >
         {!data ? (
           <DataState
@@ -183,7 +183,7 @@ function Location({ id, d }: { id: string; d: Detail }) {
             className="m-3"
             skeleton={
               <div role="status" aria-label="Memuat lokasi peta" className="h-full w-full">
-                <Skeleton height="100%" radius={3} />
+                <Skeleton width="100%" height="100%" radius={2} />
                 <span className="sr-only">Memuat lokasi peta…</span>
               </div>
             }
@@ -555,10 +555,13 @@ function LatencyChart({ name, day, loading, dead, since, hasMedian }: { name: st
           series={[{ name: 'Latensi', values: vals, tone: dead ? 'error' : 'accent', label: `Latensi rata-rata per jam ${name}` }]}
         />
       ) : loading ? (
-        // Setinggi legenda + grafik, supaya isi di bawahnya tidak bergeser saat riwayat tiba
-        <div className="h-36" />
+        // Setinggi legenda + grafik (16 + 4 + 120 = 140 px), supaya isi di bawahnya tidak bergeser saat riwayat tiba
+        <div role="status" aria-label="Memuat riwayat latensi">
+          <Skeleton width="100%" height={140} radius={2} />
+          <span className="sr-only">Memuat riwayat latensi…</span>
+        </div>
       ) : (
-        <p className="rounded-panel bg-surface-subtle px-3 py-4 text-caption text-fg-muted">Belum ada riwayat ping untuk 24 jam terakhir.</p>
+        <p className="flex min-h-35 items-center justify-center rounded-panel bg-surface-subtle px-4 py-4 text-center text-caption text-fg-muted">Belum ada riwayat ping untuk 24 jam terakhir.</p>
       )}
     </section>
   )
@@ -623,7 +626,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   const data = useDataStore((s) => s.data)
   const alarms = useAlarms((s) => s.active)
   const metricsAt = useMetrics((s) => s.at)
-  const metricsSource = useMetrics((s) => s.summary?.source)
+  const metricsSource = useMetrics((s) => s.summary?.source ?? s.source)
   const liveMap = useLiveDevices()
   const ping = liveMap[id]
   const site = useSiteConfig()
@@ -655,7 +658,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
     )
   }
 
-  if (!d && !error) return <DetailSkeleton layout={layout} row={row} onClose={onClose} />
+  if (!d && !error) return <DetailSkeleton id={id} layout={layout} row={row} onClose={onClose} />
   if (!d) {
     return (
       <div className={cn('flex w-full flex-col gap-4', pad)}>

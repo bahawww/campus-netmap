@@ -9,10 +9,9 @@ import { navigate, onLinkClick, useQueryState, useRoute, withViewTransition, wri
 import { ArrowRight, Check, CheckCircle2, MapPin, Plus, Search, SlidersHorizontal, Trash } from '../icons'
 import Shell from '../shell/Shell'
 import { PageHeader } from '../components/PageHeader'
-import { ListSkeleton } from '../components/SplitPane'
 import { DataState } from '../components/DataState'
 import { Notice } from '../components/Notice'
-import { AlarmSplit } from './AlarmSplit'
+import { AlarmListSkeleton, AlarmSplit } from './AlarmSplit'
 import { alarmCounts, matchesTriage, type TriageFilter } from '../alarmCounts'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { alarmKindLabel } from '../labels'
@@ -57,6 +56,31 @@ const parseLocalInput = (s: ISODateTimeString | undefined): number | null => {
 // Keluar dan ganti akun memuat ulang dokumen penuh (/logout, /login), jadi data tidak menyeberang ke akun lain.
 let keptDone: Alarm[] | null = null
 let keptMaint: MaintenanceWindow[] | null = null
+
+function MaintenanceListSkeleton({ rows = 3, edit }: { rows?: number; edit: boolean }) {
+  return (
+    <div role="status" aria-label="Memuat jadwal pemeliharaan" className="nm-divide-rule flex flex-col">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="flex h-5 items-center gap-2">
+              <Skeleton index={i} className="h-4 w-48 max-w-full" />
+              <Skeleton index={i} radius={1} className="h-5 w-20 shrink-0" />
+            </div>
+            <div className="flex h-4 items-center">
+              <Skeleton index={i} className="h-3 w-36 max-w-full" />
+            </div>
+            <div className="flex h-4 items-center">
+              <Skeleton index={i} className="h-3 w-56 max-w-full" />
+            </div>
+          </div>
+          {edit && <Skeleton index={i} className="h-8 w-20 shrink-0 rounded-pill" />}
+        </div>
+      ))}
+      <span className="sr-only">Memuat jadwal pemeliharaan</span>
+    </div>
+  )
+}
 
 function MaintenancePanel({ edit }: { edit: boolean }) {
   const data = useDataStore((s) => s.data)
@@ -207,7 +231,7 @@ function MaintenancePanel({ edit }: { edit: boolean }) {
         </div>
         <div className="p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           {loading ? (
-            <ListSkeleton rows={3} label="Memuat jadwal pemeliharaan" />
+            <MaintenanceListSkeleton rows={3} edit={edit} />
           ) : error ? (
             <Notice status="warning" title="Jadwal pemeliharaan tidak dapat dimuat" description={error} action={<Button size="sm" variant="secondary" label="Coba lagi" onClick={load} />} />
           ) : items.length === 0 ? (
@@ -531,7 +555,11 @@ export default function Alarms({ id }: { id?: string }) {
 
   const calm = tab === 'aktif' && !activeLoading && ok && active.length === 0 && selectedId === null
   const subtitle = activeLoading
-    ? <span role="status" aria-label="Memuat hitungan alarm"><Skeleton width={200} height={16} /></span>
+    ? (
+      <span role="status" aria-label="Memuat hitungan alarm" className="flex h-5 items-center max-lg:h-4">
+        <Skeleton className="h-4 w-50 max-lg:h-3 max-lg:w-36" />
+      </span>
+    )
     : activeRoots.length === 0
       ? <>Tidak ada alarm aktif{now ? <>, dicek {time(now)}<span className="phone:hidden">{zone()}</span></> : null}</>
       : <>{activeRoots.length} aktif, {critCount} critical<span className="phone:hidden">, alarm turunan digabung ke penyebabnya</span></>
@@ -546,8 +574,9 @@ export default function Alarms({ id }: { id?: string }) {
 
           <div className="mt-4 flex flex-wrap items-center gap-2 sm:mt-5">
             <SegmentedControl label="Tampilan alarm" size={wide ? 'md' : 'sm'} value={tab} onChange={(v) => onTab(v as AlarmTab)} className="tabular-nums">
-              <SegmentedControlItem value="aktif" label="Aktif" count={activeLoading ? undefined : activeRoots.length} aria-label={TAB_LABEL.aktif} />
-              <SegmentedControlItem value="riwayat" label="Riwayat" count={doneLoading || !wide ? undefined : shownRoots(done)} aria-label={TAB_LABEL.riwayat} />
+              {/* Spasi angka (\u2007) selebar tepat satu digit tabular agar lebar segmen dan posisi chip tidak bergeser saat hitungan tiba */}
+              <SegmentedControlItem value="aktif" label="Aktif" count={activeLoading ? '\u2007' : activeRoots.length} aria-label={TAB_LABEL.aktif} />
+              <SegmentedControlItem value="riwayat" label="Riwayat" count={!wide ? undefined : doneLoading ? '\u2007' : shownRoots(done)} aria-label={TAB_LABEL.riwayat} />
               <SegmentedControlItem value="pemeliharaan" label="Pemeliharaan" aria-label={TAB_LABEL.pemeliharaan} />
             </SegmentedControl>
             {tab !== 'pemeliharaan' && (
@@ -595,13 +624,22 @@ export default function Alarms({ id }: { id?: string }) {
             <AlarmSplit
               {...split}
               rows={filteredActive}
+              loading={activeLoading}
               sortByLevel
               scrollKey={`${statusFilter}|${level}|${gedung}|${q}`}
               listHeader={
                 <>
                   <span className="min-w-0 truncate tabular-nums">
-                    <span className="font-emphasis text-fg">{filtering ? `${shownRoots(filteredActive)} dari ${activeRoots.length}` : `${activeRoots.length} aktif`}</span>
-                    {statusFilter !== 'semua' ? `, ${triageWord}` : ', urut menurut urgensi'}
+                    {activeLoading ? (
+                      <span role="status" aria-label="Memuat hitungan daftar alarm aktif" className="flex h-4 items-center">
+                        <Skeleton className="h-3 w-36" />
+                      </span>
+                    ) : (
+                      <>
+                        <span className="font-emphasis text-fg">{filtering ? `${shownRoots(filteredActive)} dari ${activeRoots.length}` : `${activeRoots.length} aktif`}</span>
+                        {statusFilter !== 'semua' ? `, ${triageWord}` : ', urut menurut urgensi'}
+                      </>
+                    )}
                   </span>
                   {statusMenu}
                 </>
@@ -614,7 +652,7 @@ export default function Alarms({ id }: { id?: string }) {
               }
               listState={
                 activeLoading ? (
-                  <ListSkeleton label="Memuat daftar alarm aktif…" />
+                  <AlarmListSkeleton label="Memuat daftar alarm aktif…" />
                 ) : !ok && now === 0 ? (
                   <DataState label="alarm aktif" loading={false} error="Server tidak merespons permintaan /api/alarms" onRetry={() => void refreshAlarms()} className="mx-5 my-3 max-lg:mx-0" skeleton={null} />
                 ) : null
@@ -627,16 +665,25 @@ export default function Alarms({ id }: { id?: string }) {
             <AlarmSplit
               {...split}
               rows={filteredDone}
+              loading={doneLoading}
               scrollKey={`${level}|${gedung}|${q}`}
               listHeader={
                 <span className="min-w-0 truncate tabular-nums">
-                  <span className="font-emphasis text-fg">{filtering ? `${shownRoots(filteredDone)} dari ${shownRoots(done)}` : `${shownRoots(done)} selesai`}</span>, 100 terakhir
+                  {doneLoading ? (
+                    <span role="status" aria-label="Memuat hitungan daftar riwayat alarm" className="flex h-4 items-center">
+                      <Skeleton className="h-3 w-32" />
+                    </span>
+                  ) : (
+                    <>
+                      <span className="font-emphasis text-fg">{filtering ? `${shownRoots(filteredDone)} dari ${shownRoots(done)}` : `${shownRoots(done)} selesai`}</span>, 100 terakhir
+                    </>
+                  )}
                 </span>
               }
               listState={
                 // Satu pola galat/batas waktu (DataState): kerangka tidak menunggu tanpa akhir
                 doneLoading || doneError ? (
-                  <DataState label="riwayat alarm" loading={doneLoading} error={doneError} onRetry={() => void loadDone()} className="mx-5 my-3 max-lg:mx-0" skeleton={<ListSkeleton label="Memuat riwayat alarm…" />} />
+                  <DataState label="riwayat alarm" loading={doneLoading} error={doneError} onRetry={() => void loadDone()} className="mx-5 my-3 max-lg:mx-0" skeleton={<AlarmListSkeleton label="Memuat riwayat alarm…" />} />
                 ) : null
               }
               empty={listEmpty}

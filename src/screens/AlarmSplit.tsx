@@ -11,14 +11,13 @@ import { EmptyFigure } from '../components/EmptyFigure'
 import { buildGraph, impactOf, useAnalysis } from '../analysis'
 import { useDataStore } from '../dataStore'
 import { Notice } from '../components/Notice'
-import { ListSkeleton } from '../components/SplitPane'
 import { toast } from '../toast'
 import { devicePath, navigate, onLinkClick } from '../router'
 import { PhoneBack } from '../shell/Shell'
 import { useSplitNav, useWide } from '../splitNav'
 import { alarmStatusTone, orderAlarms } from '../alarmView'
 import { alarmKindLabel } from '../labels'
-import { Button, Card, DropdownMenu, EmptyState, Heading, StatusDot, TextInput, type MenuItem, type StatusDotVariant } from '../ui'
+import { Button, Card, DropdownMenu, EmptyState, Heading, Skeleton, StatusDot, TextInput, type MenuItem, type StatusDotVariant } from '../ui'
 import { cn } from '../ui/cn'
 import { FRAME, LEVEL_LABEL, LINK, alarmTitle, dayOrTime, dur, isKid, kidNoun, levelOf, shortDur, stamp, useDevicePlaces, when, whenZ, type DevicePlace } from './alarmFormat'
 import { DisconnectedRing, LevelTag, useDetailFade } from './alarmParts'
@@ -39,6 +38,49 @@ const dotLabel = (a: Alarm) => {
 type Place = (id: string) => DevicePlace
 
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive'
+
+const ROW_WIDTHS: readonly (readonly [string, string])[] = [
+  ['w-28', 'w-44'],
+  ['w-32', 'w-52'],
+  ['w-24', 'w-40'],
+  ['w-28', 'w-36'],
+  ['w-24', 'w-44'],
+  ['w-28', 'w-36'],
+  ['w-24', 'w-40'],
+  ['w-28', 'w-36'],
+]
+
+// Kerangka baris daftar alarm: grid, padding, titik status, dan tinggi baris (60 + garis) menyamai AlarmRow di desktop maupun ponsel.
+export function AlarmListSkeleton({ rows = 8, label }: { rows?: number; label: string }) {
+  return (
+    <div role="status" aria-label={label} className="flex flex-col">
+      {Array.from({ length: rows }, (_, i) => {
+        const [titleW, metaW] = ROW_WIDTHS[i % ROW_WIDTHS.length]
+        return (
+          <div
+            key={i}
+            className={cn('grid w-full gap-x-3 border-b border-line py-3 pr-4 pl-5 max-lg:px-0', i === rows - 1 && 'lg:border-b-0')}
+            style={{ gridTemplateColumns: '0.5rem minmax(0,1fr) auto' }}
+          >
+            <span className="flex h-5 items-center">
+              <Skeleton width={8} height={8} index={i} />
+            </span>
+            <span className="flex h-5 min-w-0 items-center">
+              <Skeleton index={i} className={cn('h-4 max-w-full', titleW)} />
+            </span>
+            <span className="flex h-5 items-center">
+              <Skeleton index={i} className="h-3 w-10" />
+            </span>
+            <span className="col-start-2 col-end-4 flex h-4 min-w-0 items-center">
+              <Skeleton index={i} className={cn('h-3 max-w-full', metaW)} />
+            </span>
+          </div>
+        )
+      })}
+      <span className="sr-only">{label}</span>
+    </div>
+  )
+}
 
 function AlarmRow({ a, kids, now, selectedId, expanded, last, tabbableId, hrefOf, pending, placeOf }: {
   a: Alarm
@@ -431,7 +473,102 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onBack
   )
 }
 
-export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeader, listFooter, listState, empty, loaded, scrollKey, sortByLevel, onDone, onClose }: {
+function AlarmDetailSkeleton({ label, search, onBack }: { label: string; search?: string; onBack?: () => void }) {
+  const facts: (keyof typeof FACT_CELL)[] = ['opened', 'span', 'impact', 'handled', 'repeat']
+  return (
+    <div role="status" aria-label={label} className="flex min-h-full flex-col @container">
+      {onBack && <PhoneBack label="Alarm" href={`/alarm${search ?? ''}`} onBack={onBack} />}
+
+      <div className="flex flex-col gap-4 py-4 @2xl:flex-row @2xl:items-start @2xl:gap-6 lg:px-6 lg:py-5">
+        <div className="min-w-0 flex-1">
+          <div className="flex min-h-5 flex-wrap items-center gap-2">
+            <Skeleton radius={1} className="h-5 w-16" />
+            <Skeleton className="h-3 w-8" />
+          </div>
+          <div className="mt-2 hidden h-4 items-center lg:flex">
+            <Skeleton className="h-3 w-32 max-w-full" />
+          </div>
+          <div className="mt-2 flex h-8 items-center">
+            <Skeleton radius={1} className="h-6 w-48 max-w-full" />
+          </div>
+          <div className="mt-1 flex flex-col">
+            <span className="flex h-5 items-center"><Skeleton className="h-3 w-64 max-w-full" /></span>
+            <span className="flex h-5 items-center"><Skeleton className="h-3 w-44 max-w-full" /></span>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2 max-lg:hidden">
+          <Skeleton className="h-10 w-28 rounded-pill" />
+          <Skeleton className="h-10 w-32 rounded-pill" />
+          <Skeleton className="h-10 w-28 rounded-pill" />
+          <Skeleton className="size-10 rounded-pill" />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 border-y border-line lg:grid-cols-4">
+        {facts.map((at, i) => (
+          <div key={at} className={cn('min-w-0 border-line px-4 py-3 lg:px-6', FACT_CELL[at])}>
+            <div className="flex h-4 items-center"><Skeleton index={i} className="h-3 w-16" /></div>
+            <div className="mt-1 flex h-5 items-center"><Skeleton index={i} className="h-4 w-24 max-w-full" /></div>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-1 flex-col gap-6 py-4 @2xl:grid @2xl:gap-0 @2xl:py-0" style={{ gridTemplateColumns: 'minmax(0,1fr) 15.5rem' }}>
+        <div className="flex min-w-0 flex-col gap-6 @2xl:px-6 @2xl:py-4">
+          <div className="min-w-0">
+            <div className="flex h-6 items-center"><Skeleton className="h-4 w-28" /></div>
+            <div className="mt-2 flex flex-col">
+              {['w-52', 'w-60', 'w-36'].map((w, i) => (
+                <div key={i} className="grid gap-x-2 py-1" style={{ gridTemplateColumns: '6rem 1rem minmax(0,1fr)' }}>
+                  <span className="flex h-5 items-center">{i < 2 && <Skeleton index={i} className="h-3 w-16" />}</span>
+                  <span className="flex h-5 items-center justify-center"><Skeleton width={8} height={8} index={i} /></span>
+                  <span className="flex h-5 min-w-0 items-center"><Skeleton index={i} className={cn('h-3 max-w-full', w)} /></span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex h-6 items-center"><Skeleton className="h-4 w-48" /></div>
+            <div className="flex h-4 items-center"><Skeleton className="h-3 w-56 max-w-full" /></div>
+            <div className="flex flex-wrap items-end gap-2">
+              <Skeleton className="h-8 flex-1 basis-56 rounded-pill" />
+              <Skeleton className="h-8 w-28 rounded-pill" />
+            </div>
+          </div>
+        </div>
+        <div className="min-w-0 @2xl:border-l @2xl:border-line @2xl:px-5 @2xl:py-4">
+          <div className="flex h-6 items-center justify-between gap-2">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-3 w-16 max-lg:hidden" />
+          </div>
+          <div className="mt-2 flex flex-col">
+            {[0, 1].map((i) => (
+              <div key={i} className="flex min-h-10 items-center gap-3 border-b border-line last:border-b-0 coarse:min-h-11">
+                <Skeleton width={12} height={12} index={i} className="shrink-0" />
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <Skeleton index={i} className="h-3 w-20" />
+                  <Skeleton index={i} className="h-3 w-28 max-w-full" />
+                </div>
+                <Skeleton index={i} className="h-3 w-14 shrink-0" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {onBack && (
+        <div className="sticky bottom-0 z-10 flex gap-2 border-t border-line bg-canvas py-3 lg:hidden">
+          <Skeleton className="h-10 flex-1 rounded-pill" />
+          <Skeleton className="h-10 flex-1 rounded-pill" />
+        </div>
+      )}
+
+      <span className="sr-only">{label}</span>
+    </div>
+  )
+}
+
+export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeader, listFooter, listState, empty, loaded, loading, scrollKey, sortByLevel, onDone, onClose }: {
   rows: readonly Alarm[] // daftar tab ini setelah filter
   all: readonly Alarm[] // aktif + riwayat, untuk mencari induk dan anak
   selectedId: number | null
@@ -443,6 +580,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
   listState: ReactNode | null // memuat / galat: menggantikan daftar
   empty: ReactNode // daftar kosong
   loaded: boolean // data cukup untuk menyimpulkan alarm terpilih memang tidak ada
+  loading?: boolean // daftar sedang memuat awal: panel detail ikut menampilkan kerangka agar tidak berkedip kosong
   scrollKey?: string // berganti saat filter atau pencarian berganti: daftar digulir ke atas
   sortByLevel?: boolean // tab Aktif: urut menurut urgensi (Kritis dulu, lalu urutan orderAlarms)
   onDone: () => void
@@ -542,20 +680,22 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
           {selected ? (
             <AlarmDetail key={selected.id} alarm={selected} all={all} edit={edit} now={now} search={search} placeOf={placeOf} onDone={onDone} onBack={onClose} />
           ) : selectedId !== null ? (
-            <div className="px-6 py-6 max-lg:px-0">
-              {loaded ? (
+            loaded ? (
+              <div className="px-6 py-6 max-lg:px-0">
                 <EmptyState
                   icon={<EmptyFigure name="Query" label="Query: alarm tidak ditemukan" page />}
                   title="Alarm tidak ditemukan"
                   description={`Alarm #${selectedId} tidak ada di daftar aktif maupun 100 riwayat terakhir.`}
                   actions={<Button size="md" label="Kembali ke daftar alarm" variant="secondary" onClick={onClose} />}
                 />
-              ) : (
-                <ListSkeleton rows={4} label="Memuat detail alarm" />
-              )}
-            </div>
+              </div>
+            ) : (
+              <AlarmDetailSkeleton label="Memuat detail alarm" search={search} onBack={onClose} />
+            )
+          ) : loading ? (
+            <AlarmDetailSkeleton label="Memuat detail alarm" />
           ) : (
-            // Detail terisi otomatis selama daftar memuat alarm; kosong hanya saat daftar kosong atau masih memuat
+            // Detail terisi otomatis selama daftar memuat alarm; kosong hanya saat daftar kosong atau gagal memuat
             <div className="flex flex-1 flex-col items-center justify-center gap-1 px-6 py-12 text-center">
               <p className="text-body font-emphasis text-fg">Belum ada alarm terpilih</p>
               <p className="max-w-80 text-body text-fg-muted">Garis waktu, perangkat terdampak, dan aksi alarm tampil di sini. Pindah dengan j dan k atau panah.</p>

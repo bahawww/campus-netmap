@@ -22,8 +22,14 @@ const darkInit = `document.title="Campus NetMap";try{var t=localStorage.getItem(
 const webmcpCss = `form:tool-form-active{outline:2px solid var(--color-interactive);outline-offset:2px;border-radius:var(--radius-control);background-color:color-mix(in oklch,var(--color-interactive) 8%,transparent)}:tool-submit-active{outline:2px solid var(--color-interactive);outline-offset:2px;box-shadow:0 0 0 4px color-mix(in oklch,var(--color-interactive) 25%,transparent)}`
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  const metricsSource =
+    process.env.METRICS_SOURCE === 'vendors' ||
+    process.env.NETMAP_VENDOR_MODE === 'live' ||
+    process.env.NETMAP_VENDOR_MODE === 'mock'
+      ? 'vendors'
+      : 'dummy'
   return (
-    <html lang="id" suppressHydrationWarning>
+    <html lang="id" data-metrics-source={metricsSource} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: darkInit }} />
         <style dangerouslySetInnerHTML={{ __html: webmcpCss }} />

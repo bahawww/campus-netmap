@@ -46,7 +46,7 @@ import { Notice } from '../components/Notice'
 import { num, pct, time, unit, THIN_SP, NONE } from '../format'
 import { flatNote, hhmm } from '../availNote'
 import { Ticker } from '../components/Row'
-import { CHART_H, chartHead, ChartSlot, DashCard, GroupList, GroupRow, lastNms, loadNms, useSettled } from './dashUi'
+import { CHART_H, ChartSkeleton, ChartSlot, DashCard, GroupList, GroupRow, lastNms, loadNms, useSettled } from './dashUi'
 import { STATE_LABEL, type BState } from '../overview'
 import { CAMPUS, STATUS_LABEL } from '../labels'
 import { useOverview } from '../overviewHooks'
@@ -150,7 +150,7 @@ function Monitoring({ data }: { data: Data }) {
   const seen = useLive((s) => s.seen)
   const liveAt = useLive((s) => s.at)
   const metricDevs = useMetrics((s) => s.devices)
-  const metricsSource = useMetrics((s) => s.summary?.source)
+  const metricsSource = useMetrics((s) => s.summary?.source ?? s.source)
   const latencyTarget = useMetrics((s) => s.summary?.latencyTarget)
   const range = useMetrics((s) => s.range)
   const tput = useMetrics((s) => s.throughput[range])
@@ -427,8 +427,8 @@ function Monitoring({ data }: { data: Data }) {
       short: 'Trafik core',
       value: up?.value ?? NONE,
       unit: up?.unit,
-      note: tput ? `Puncak ${num(tput.peak.value, 1)}${THIN_SP}Gbps${long ? ', ' : ' pukul '}${pointLabel(tput.peak.t, tput.times)}` : undefined,
-      shortNote: tput ? `Puncak ${num(tput.peak.value, 1)}${THIN_SP}Gbps` : undefined,
+      note: tput ? `Puncak ${num(tput.peak.value, 1)}${THIN_SP}Gbps${long ? ', ' : ' pukul '}${pointLabel(tput.peak.t, tput.times)}` : 'Memuat…',
+      shortNote: tput ? `Puncak ${num(tput.peak.value, 1)}${THIN_SP}Gbps` : 'Memuat…',
     },
     {
       id: 'online',
@@ -602,31 +602,33 @@ function Monitoring({ data }: { data: Data }) {
           <section aria-label="Grafik telemetri" className="order-3 grid grid-cols-1 gap-6 sm:order-1 sm:gap-4 xl:grid-cols-2">
             {charts.map((c) => (
               <DashCard key={c.title} flat title={c.title} subtitle={c.subtitle} bodyClassName="px-6 pb-5 max-sm:px-0">
-                {!trend && !trendErr ? (
-                  <Skeleton width="100%" height={CHART_H + chartHead(narrow)} radius={3} />
-                ) : !trend ? (
-                  <ErrorState
-                    title="Gagal memuat grafik"
-                    description="Endpoint /api/nms/series tidak dapat dijangkau."
-                    onRetry={() => { loadTrend() }}
-                  />
-                ) : (
-                  <ChartSlot ready={settled} height={CHART_H + chartHead(narrow) - 20}>
-                    <AreaChart
-                      key={range}
-                      zoomable
-                      title={c.title}
-                      times={times}
-                      height={CHART_H}
-                      unit={c.unit}
-                      domain={c.domain}
-                      fmt={c.fmt}
-                      marker={incident}
-                      emptyText="Belum ada data pada rentang ini."
-                      series={[{ name: c.title, values: c.values, tone: c.tone }]}
+                <div className="flex flex-col">
+                  {!trend && !trendErr ? (
+                    <ChartSkeleton label={`Memuat grafik ${c.title.toLowerCase()}`} />
+                  ) : !trend ? (
+                    <ErrorState
+                      title="Gagal memuat grafik"
+                      description="Endpoint /api/nms/series tidak dapat dijangkau."
+                      onRetry={() => { loadTrend() }}
                     />
-                  </ChartSlot>
-                )}
+                  ) : (
+                    <ChartSlot ready={settled} height={CHART_H} zoomable>
+                      <AreaChart
+                        key={range}
+                        zoomable
+                        title={c.title}
+                        times={times}
+                        height={CHART_H}
+                        unit={c.unit}
+                        domain={c.domain}
+                        fmt={c.fmt}
+                        marker={incident}
+                        emptyText="Belum ada data pada rentang ini."
+                        series={[{ name: c.title, values: c.values, tone: c.tone }]}
+                      />
+                    </ChartSlot>
+                  )}
+                </div>
               </DashCard>
             ))}
           </section>
@@ -706,28 +708,48 @@ function Monitoring({ data }: { data: Data }) {
             action={narrow ? <span className="text-caption text-fg-muted">per jam</span> : <TimelineLegend />}
             bodyClassName="px-6 pb-4 max-sm:px-0 max-sm:pt-2"
           >
-            {!perBuilding.length ? (
-              <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />} isCompact title="Belum ada perangkat" description="Tambahkan gedung dan perangkat pada peta Digital twin." />
-            ) : !stats && !nmsErr ? (
-              <Skeleton width="100%" height={perBuilding.length * 32 + 24} radius={3} />
-            ) : !stats ? (
-              // Tanpa telemetri per jam: status sekarang per gedung tetap tampil
-              <GroupList label="Status per gedung">
-                {perBuilding.map((b, i) => (
-                  <GroupRow
-                    key={b.id}
-                    first={i === 0}
-                    lead={<StatusDot variant={b.state === 'down' ? 'error' : b.state === 'warn' ? 'warning' : b.state === 'up' ? 'success' : 'neutral'} label={STATE_LABEL[b.state]} />}
-                    title={b.name}
-                    meta={b.monitored ? `${b.monitored - b.down}/${b.monitored} merespons${b.total > b.monitored ? `, ${b.total - b.monitored} tanpa data` : ''}` : 'tanpa data'}
-                    trail={STATE_LABEL[b.state]}
-                    href={`/digital-twin?b=${encodeURIComponent(b.id)}`}
-                  />
-                ))}
-              </GroupList>
-            ) : (
-              <AvailabilityTimeline rows={timeline} ticks={ticks} />
-            )}
+            <div>
+              {!perBuilding.length ? (
+                <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />} isCompact title="Belum ada perangkat" description="Tambahkan gedung dan perangkat pada peta Digital twin." />
+              ) : !stats && !nmsErr ? (
+                <div role="status" aria-label="Memuat ketersediaan per gedung" className="@container flex flex-col gap-2">
+                  <div className="flex flex-col">
+                    {perBuilding.map((b, i) => (
+                      <div key={b.id} className="flex h-8 items-center gap-3 @2xl:gap-4">
+                        <span className="w-10 shrink-0 @2xl:w-14"><Skeleton index={i} width="100%" height={16} radius={1} /></span>
+                        <span className="min-w-0 flex-1"><Skeleton index={i} width="100%" height={20} radius={1} /></span>
+                        <span className="w-14 shrink-0 @2xl:w-18"><Skeleton index={i} width="100%" height={16} radius={1} /></span>
+                        <span className="hidden w-34 shrink-0 @2xl:block"><Skeleton index={i} width="100%" height={16} radius={1} /></span>
+                      </div>
+                    ))}
+                  </div>
+                  <div aria-hidden="true" className="flex items-center gap-3 @2xl:gap-4">
+                    <span className="w-10 shrink-0 @2xl:w-14" />
+                    <span className="min-w-0 flex-1"><Skeleton width="100%" height={16} radius={1} /></span>
+                    <span className="w-14 shrink-0 @2xl:w-18" />
+                    <span className="hidden w-34 shrink-0 @2xl:block" />
+                  </div>
+                  <span className="sr-only">Memuat ketersediaan per gedung…</span>
+                </div>
+              ) : !stats ? (
+                // Tanpa telemetri per jam: status sekarang per gedung tetap tampil
+                <GroupList label="Status per gedung">
+                  {perBuilding.map((b, i) => (
+                    <GroupRow
+                      key={b.id}
+                      first={i === 0}
+                      lead={<StatusDot variant={b.state === 'down' ? 'error' : b.state === 'warn' ? 'warning' : b.state === 'up' ? 'success' : 'neutral'} label={STATE_LABEL[b.state]} />}
+                      title={b.name}
+                      meta={b.monitored ? `${b.monitored - b.down}/${b.monitored} merespons${b.total > b.monitored ? `, ${b.total - b.monitored} tanpa data` : ''}` : 'tanpa data'}
+                      trail={STATE_LABEL[b.state]}
+                      href={`/digital-twin?b=${encodeURIComponent(b.id)}`}
+                    />
+                  ))}
+                </GroupList>
+              ) : (
+                <AvailabilityTimeline rows={timeline} ticks={ticks} />
+              )}
+            </div>
           </DashCard>
         </div>
 
@@ -820,8 +842,16 @@ function Monitoring({ data }: { data: Data }) {
             />
           }
         >
+          <div>
           {vTopoStatus === 'loading' ? (
-            <Skeleton width="100%" height={224} radius={3} />
+            <div role="status" aria-label="Memuat discovery L2" className="flex flex-col items-center justify-center gap-2 p-4">
+              <Skeleton width={160} height={128} radius={2} />
+              <div className="flex w-full flex-col items-center gap-1">
+                <Skeleton index={1} width={200} height={20} radius={1} className="max-w-full" />
+                <Skeleton index={2} width={288} height={32} radius={1} className="max-w-full" />
+              </div>
+              <span className="sr-only">Memuat discovery L2…</span>
+            </div>
           ) : vTopoStatus === 'off' && !L?.unmatchedLnms.length ? (
             <EmptyState
               isCompact
@@ -956,6 +986,7 @@ function Monitoring({ data }: { data: Data }) {
               )}
             </div>
           )}
+          </div>
         </DashCard>
 
         {/* Kondisional LibreNMS: Alert 7 col + Pencocokan 5 col */}
@@ -1089,19 +1120,58 @@ function Monitoring({ data }: { data: Data }) {
 export default function MonitoringPage() {
   const data = useDataStore((s) => s.data)
   const error = useDataStore((s) => s.error)
+  const metricsSource = useMetrics((s) => s.summary?.source ?? s.source)
   const narrow = useMedia('(width < 40rem)')
 
   if (data) return <Monitoring data={data} />
   // H18: judul halaman tetap tampil selama memuat; blok data memakai DataState (batas 10 dtk, Coba lagi).
-  // Ponsel: baris kontrol kepala dicadangkan (40/44) supaya isi tidak bergeser saat data tiba.
+  // Baris filter desktop (gedung, rentang, status, ekspor) dan ponsel (rentang, status, gedung) dicadangkan agar isi tidak bergeser saat data tiba.
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Pemantauan' }]}>
       <div className="mx-auto flex w-full max-w-360 flex-col gap-4 text-body text-fg sm:gap-6">
         <PageHeader
           title="Pemantauan"
-          subtitle={`${CAMPUS.short}, 24 jam terakhir`}
+          subtitle={narrow ? `${CAMPUS.short}, 24 jam` : `${CAMPUS.short}, 24 jam terakhir`}
         />
-        {narrow && <span aria-hidden="true" className="block h-10 w-full rounded-pill bg-skeleton coarse:h-11" />}
+        {narrow && (
+          <span aria-hidden="true" className="block h-ctl w-full overflow-hidden rounded-pill">
+            <Skeleton width="100%" height="100%" radius={0} />
+          </span>
+        )}
+        <div aria-hidden="true" className="flex flex-wrap items-center gap-2">
+          {!narrow && (
+            <>
+              <span className="block h-ctl w-68 overflow-hidden rounded-pill">
+                <Skeleton width="100%" height="100%" radius={0} />
+              </span>
+              <span className="block h-ctl w-68 overflow-hidden rounded-pill">
+                <Skeleton index={1} width="100%" height="100%" radius={0} />
+              </span>
+            </>
+          )}
+          <span className="inline-flex items-center gap-2 sm:ml-auto">
+            <Skeleton index={2} width={160} height={16} radius={1} />
+          </span>
+          {narrow && (
+            <div className="w-full">
+              <span className="block h-ctl w-full overflow-hidden rounded-pill">
+                <Skeleton index={3} width="100%" height="100%" radius={0} />
+              </span>
+            </div>
+          )}
+          {!narrow && (
+            <span className="block h-ctl w-36 overflow-hidden rounded-pill">
+              <Skeleton index={3} width="100%" height="100%" radius={0} />
+            </span>
+          )}
+        </div>
+        {metricsSource === 'dummy' && (
+          <Notice
+            status="info"
+            title="Data telemetri contoh (dummy)"
+            description="Metrik trafik, latensi detail, dan link backbone sedang menggunakan data simulasi."
+          />
+        )}
         <DataState
           label="data perangkat"
           loading

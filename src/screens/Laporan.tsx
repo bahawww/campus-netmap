@@ -6,7 +6,7 @@ import { scrollInPane } from '../scrollInPane'
 import { slaLevel, SLA_LEVEL, type SlaLevel } from '../slaLevel'
 import { ChevronLeft, ChevronRight, Download, Layers, Printer, Server, TriangleAlert } from '../icons'
 import { Table2 } from '../icons'
-import { Button, Card, EmptyState, SegmentedControl, SegmentedControlItem, Table, pixel, proportional, useTableSortable, type TableColumn } from '../ui'
+import { Button, Card, EmptyState, SegmentedControl, SegmentedControlItem, Skeleton, Table, pixel, proportional, useTableSortable, type TableColumn } from '../ui'
 import { useDataStore } from '../dataStore'
 import { authed, effStatus, useLive } from '../live'
 import { devicePath, onLinkClick, reportPath, useQueryState, useRoute } from '../router'
@@ -265,6 +265,94 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
           )
         })}
       </ul>
+    </div>
+  )
+}
+
+// Kerangka SLA perangkat satu gedung (/laporan/:gedung): memesan pita DayGrid 81 px di atas tabel, kepala 40 px, baris 52 + garis di @4xl,
+// dan daftar 72 + garis di <@4xl agar kartu di bawahnya tidak bergeser saat data tiba.
+const DEVICE_SLA_COLS = 'minmax(160px,1fr) 120px 88px 160px 120px 104px 40px'
+
+function BuildingSlaSkeleton({ rows, label }: { rows: number; label: string }) {
+  return (
+    <div role="status" aria-label={label}>
+      <div className="flex flex-col gap-2 border-t border-line py-4 sm:px-6">
+        <div className="flex h-4 items-center justify-between gap-2">
+          <Skeleton className="h-3 w-12" />
+          <Skeleton className="h-3 w-12" />
+          <Skeleton className="h-3 w-12" />
+        </div>
+        <Skeleton radius={1} className="h-6 w-full" />
+      </div>
+      <div className="hidden overflow-x-auto overflow-y-clip border-t border-line @4xl:block">
+        <div className="grid h-10 items-center border-b border-line" style={{ gridTemplateColumns: DEVICE_SLA_COLS, minWidth: 792 }}>
+          <div className="pl-6 pr-4"><Skeleton className="h-3 w-16" /></div>
+          <div className="flex justify-end px-4"><Skeleton className="h-3 w-12" /></div>
+          <div className="flex justify-end px-4"><Skeleton className="h-3 w-10" /></div>
+          <div className="px-4"><Skeleton className="h-3 w-24" /></div>
+          <div className="flex justify-end px-4"><Skeleton className="h-3 w-16" /></div>
+          <div className="flex justify-end px-4"><Skeleton className="h-3 w-14" /></div>
+          <div className="px-4" />
+        </div>
+        {Array.from({ length: rows }, (_, r) => (
+          <div
+            key={r}
+            className={cn('grid h-13 items-center', r < rows - 1 && 'box-content border-b border-line')}
+            style={{ gridTemplateColumns: DEVICE_SLA_COLS, minWidth: 792 }}
+          >
+            <div className="pl-6 pr-4"><Skeleton index={r} className="h-4 w-32 max-w-full" /></div>
+            <div className="flex flex-col items-end gap-1 px-4">
+              <Skeleton index={r} className="h-4 w-14" />
+              <Skeleton index={r} className="h-3 w-20" />
+            </div>
+            <div className="flex justify-end px-4"><Skeleton index={r} className="h-4 w-6" /></div>
+            <div className="px-4"><Skeleton index={r} className="h-4 w-12" /></div>
+            <div className="flex justify-end px-4"><Skeleton index={r} className="h-4 w-14" /></div>
+            <div className="flex justify-end px-4"><Skeleton index={r} className="h-4 w-8" /></div>
+            <div className="flex justify-end px-4"><Skeleton index={r} className="h-4 w-4" /></div>
+          </div>
+        ))}
+      </div>
+      <div className="flex flex-col @4xl:hidden">
+        {Array.from({ length: rows }, (_, r) => (
+          <div key={r} className="flex flex-col gap-2 border-t border-line pt-3 pb-4 sm:px-6">
+            <div className="flex h-5 items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <Skeleton index={r} className="h-4 w-24" />
+                <Skeleton index={r} className="h-3 w-14" />
+              </div>
+              <Skeleton index={r} className="h-4 w-14 shrink-0" />
+            </div>
+            <div className="flex h-4 items-center gap-3">
+              <Skeleton index={r} className="h-3 w-24" />
+              <Skeleton index={r} className="h-3 w-14" />
+              <Skeleton index={r} className="h-3 w-16" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <span className="sr-only">{label}</span>
+    </div>
+  )
+}
+
+// Kerangka daftar Gangguan berulang: py-3 + dua baris kanan (60 + garis = 61 px) di desktop maupun ponsel.
+function RecurringFaultsSkeleton({ rows = 3, label }: { rows?: number; label: string }) {
+  return (
+    <div role="status" aria-label={label} className="flex flex-col">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-start justify-between gap-3 border-t border-line py-3 sm:px-6">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="flex h-5 items-center"><Skeleton index={i} className="h-4 w-32 max-w-full" /></span>
+            <span className="flex h-4 items-center"><Skeleton index={i} className="h-3 w-48 max-w-full" /></span>
+          </div>
+          <div className="flex shrink-0 flex-col items-end">
+            <span className="flex h-5 items-center"><Skeleton index={i} className="h-4 w-12" /></span>
+            <span className="flex h-4 items-center"><Skeleton index={i} className="h-3 w-28" /></span>
+          </div>
+        </div>
+      ))}
+      <span className="sr-only">{label}</span>
     </div>
   )
 }
@@ -604,9 +692,16 @@ export default function Laporan({ building }: { building?: string }) {
   const kpis = useMemo<Kpi[] | null>(() => {
     if (loading || !rep) {
       if (!loading) return null
-      // Ubin kedua dan keempat memesan catatan dua baris (nama gedung), seperti isi akhirnya di pita lebar dan 2x2
+      // Kampus di pita lebar (@3xl): satu ubin memesan catatan dua baris (seperti Uptime/Insiden final); di 2x2 ponsel shortNote tetap satu baris
       const labels = isCampus ? ['Uptime kampus', 'Di bawah target', 'Insiden', 'Gangguan terlama', 'Data ping'] : ['Uptime', 'RTT rata-rata', 'Insiden', 'Data ping']
-      return labels.map((label, i) => ({ id: String(i), label, value: NONE, note: i % 2 ? <>Memuat…<br />{'\u00a0'}</> : 'Memuat…', wideOnly: i === 4 }))
+      return labels.map((label, i) => ({
+        id: String(i),
+        label,
+        value: NONE,
+        note: isCampus && i === 0 ? <>Memuat…<br />{'\u00a0'}</> : 'Memuat…',
+        shortNote: isCampus && i === 0 ? 'Memuat…' : undefined,
+        wideOnly: i === 4,
+      }))
     }
     if (isCampus && summary) {
       const delta = rep.prevIncidents == null ? null : summary.totalIncidents - rep.prevIncidents
@@ -663,7 +758,7 @@ export default function Laporan({ building }: { building?: string }) {
   // Jumlah baris yang akan tampil (gedung berperangkat, atau perangkat gedung ini): kerangka setinggi isi akhirnya
   const expected = useMemo(() => {
     const devs = data?.devices.features ?? []
-    return isCampus ? new Set(devs.map((f) => f.properties.building)).size : devs.filter((f) => f.properties.building === building).length
+    return isCampus ? new Set(devs.map((f) => f.properties.building).filter(Boolean)).size : devs.filter((f) => f.properties.building === building).length
   }, [data, isCampus, building])
   // Isi yang ditahan meredup ringan bila periode baru belum siap dalam sekejap
   const dim = cn('transition-opacity duration-fast', pending && 'opacity-60 delay-150')
@@ -681,7 +776,11 @@ export default function Laporan({ building }: { building?: string }) {
       loading={loading}
       error={err ? 'Server tidak menjawab /api/sla. Periksa koneksi lalu coba lagi' : null}
       onRetry={retry}
-      skeleton={<SlaRowsSkeleton rows={expected || 5} label="Memuat tabel laporan SLA…" />}
+      skeleton={
+        isCampus
+          ? <SlaRowsSkeleton rows={expected || 5} label="Memuat tabel laporan SLA…" />
+          : <BuildingSlaSkeleton rows={expected || 5} label="Memuat tabel laporan SLA…" />
+      }
       className="border-t border-line py-4 sm:px-6"
     >
       {!rep || !rep.rows.length ? (
@@ -757,7 +856,7 @@ export default function Laporan({ building }: { building?: string }) {
             {kpis && <div className={cn('print:hidden', dim)}><KpiTiles items={kpis} label={selRow ? `Ringkasan SLA ${selRow.name}` : 'Ringkasan SLA kampus'} /></div>}
             <div className="sm:hidden print:hidden">{printBtn(true)}</div>
 
-            <ReportCard id="sla" className={cn('sm:mt-4', dim)} title={slaTitle} subtitle={slaSub} meta={`${days} hari`} aside={(rep ? rep.grid : isCampus) && !err ? <DayLegend showMaint={hasMaintGrid} className="basis-full sm:basis-auto" /> : undefined}>
+            <ReportCard id="sla" className={cn('sm:mt-4', dim)} title={slaTitle} subtitle={slaSub} meta={`${days} hari`} aside={(rep ? rep.grid : true) && !err ? <DayLegend showMaint={hasMaintGrid} className="basis-full sm:basis-auto" /> : undefined}>
               {slaBody}
             </ReportCard>
 
@@ -782,7 +881,7 @@ export default function Laporan({ building }: { building?: string }) {
                     <Notice status="warning" title="Ringkasan gangguan berulang belum dapat dimuat" description="Server tidak menjawab permintaan /api/alarms." />
                   </div>
                 ) : !recentAlarms ? (
-                  <SlaRowsSkeleton rows={3} head={false} label="Memuat gangguan berulang…" />
+                  <RecurringFaultsSkeleton rows={3} label="Memuat gangguan berulang…" />
                 ) : recurringFaults.length === 0 ? (
                   <div className="border-t border-line py-4 sm:px-6">
                     <EmptyState

@@ -9,15 +9,28 @@ export const POLL_MS = 30_000
 const RETRY_MS = 5_000
 let retry: ReturnType<typeof setTimeout> | undefined
 
+const SOURCE_KEY = 'netmap-metrics-source'
+function initialSource(): string | undefined {
+  if (typeof document === 'undefined') return undefined
+  const fromDom = document.documentElement?.dataset?.metricsSource
+  if (fromDom) return fromDom
+  try { return localStorage.getItem(SOURCE_KEY) ?? undefined } catch { return undefined }
+}
+
 interface MetricsState {
-  summary?: Summary; devices?: DeviceMetric[]; links?: LinkMetric[]; events?: MetricEvent[]; anomalies?: Anomaly[]
+  summary?: Summary; source?: string; devices?: DeviceMetric[]; links?: LinkMetric[]; events?: MetricEvent[]; anomalies?: Anomaly[]
   throughput: Partial<Record<Range, Throughput>>
   range: Range
   at?: number // sinkron terakhir yang berhasil (jam browser)
   error?: string
   setRange: (r: Range) => void
 }
-export const useMetrics = create<MetricsState>((set) => ({ throughput: {}, range: '24h', setRange: (range) => { set({ range }); void loadThroughput(range) } }))
+export const useMetrics = create<MetricsState>((set) => ({
+  source: initialSource(),
+  throughput: {},
+  range: '24h',
+  setRange: (range) => { set({ range }); void loadThroughput(range) },
+}))
 
 const get = async <T,>(path: string): Promise<T> => {
   const r = authed(await fetch(`/api/twin/${path}`))
@@ -32,7 +45,8 @@ async function loadThroughput(range: Range) {
 export async function refreshMetrics() {
   try {
     const [summary, devices, links, events, anomalies] = await Promise.all([get<Summary>('summary'), get<DeviceMetric[]>('devices'), get<LinkMetric[]>('links'), get<MetricEvent[]>('events'), get<Anomaly[]>('anomalies')])
-    useMetrics.setState({ summary, devices, links, events, anomalies, at: Date.now(), error: undefined })
+    useMetrics.setState({ summary, source: summary.source, devices, links, events, anomalies, at: Date.now(), error: undefined })
+    try { localStorage.setItem(SOURCE_KEY, summary.source) } catch { /* private mode */ }
     if (summary.source === 'dummy') mirrorToMap(devices)
     await loadThroughput(useMetrics.getState().range)
   } catch (e) {
