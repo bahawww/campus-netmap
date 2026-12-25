@@ -18,8 +18,6 @@ import { EmptyState, Badge, Button, ToggleButton, Skeleton } from '../ui'
 const LI = 'py-2 not-last:border-b not-last:border-line'
 const LI_COL = 'flex flex-col items-start gap-1'
 const HINT = 'text-caption leading-relaxed text-fg-muted'
-// space-y-2 dulu: jarak di bawah Skeleton yang bukan terakhir
-const SKEL = 'mb-2 last:mb-0'
 
 // Riwayat perubahan (siapa mengubah apa) + versi data (snapshot di server, bisa dikembalikan)
 const time = (t: number) => dateTime(t, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -89,7 +87,26 @@ export default function HistoryPanel() {
         </div>
       )}
       <ul className="mt-1 mb-2 max-h-60 list-none overflow-auto p-0 text-caption">
-        {list === null && <li role="status" aria-label="Memuat versi…" className={LI}><Skeleton width="100%" height={36} className={SKEL} /><Skeleton width="100%" height={36} className={SKEL} /></li>}
+        {list === null && [0, 1].map((i) => (
+          <li
+            key={i}
+            role={i === 0 ? 'status' : undefined}
+            aria-label={i === 0 ? 'Memuat versi…' : undefined}
+            aria-hidden={i > 0 || undefined}
+            className={cn(LI, LI_COL)}
+          >
+            <div className="flex items-center gap-2">
+              <Skeleton width={i === 0 ? 112 : 96} height={16} radius={1} index={i} />
+              <Skeleton width={80} height={16} radius={1} index={i} />
+            </div>
+            <Skeleton width="85%" height={16} radius={1} index={i} />
+            <div className="flex items-center gap-2">
+              <Skeleton width={160} radius={4} index={i} className="h-ctl-sm" />
+              {isAdmin && <Skeleton width={96} radius={4} index={i} className="h-ctl-sm" />}
+            </div>
+            {i === 0 && <span className="sr-only">Memuat versi…</span>}
+          </li>
+        ))}
         {list?.length === 0 && failedSaves.length === 0 && (
           <li className={LI}>
             <EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada versi" />} title="Belum ada versi" description="Versi otomatis dibuat tiap ±5 menit ada perubahan." actions={<Button label="Simpan versi" variant="secondary" size="sm" onClick={() => saveVersion('Manual')} />} />

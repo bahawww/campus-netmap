@@ -43,7 +43,7 @@ import { useKept } from '../menuMemory'
 import { useSplitNav } from '../splitNav'
 import { usePhone } from '../shell/phone'
 import Shell, { PhoneBack } from '../shell/Shell'
-import { ListSkeleton, SplitEmpty } from '../components/SplitPane'
+import { SplitEmpty } from '../components/SplitPane'
 import { PageHeader } from '../components/PageHeader'
 import { Notice } from '../components/Notice'
 import { TableSkeleton } from '../components/Skeletons'
@@ -660,6 +660,142 @@ function accountFacts(u: AuditUser, log: LogState) {
 
 const shortDate = (t: number) => dateTime(t, { day: 'numeric', month: 'short' })
 
+const DETAIL_CELL = 'flex min-h-12 min-w-0 items-center justify-between gap-4 rule-b @xl:min-h-0 @xl:flex-col @xl:items-stretch @xl:justify-start @xl:gap-1 @xl:py-3 @xl:odd:pr-6 @xl:even:pl-6 @xl:even:rule-l'
+
+const USER_SKEL_ROWS: readonly [string, string][] = [
+  ['56%', '40%'],
+  ['48%', '36%'],
+  ['64%', '44%'],
+  ['52%', '38%'],
+  ['60%', '42%'],
+]
+
+function UsersListSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} className="flex flex-col">
+      {USER_SKEL_ROWS.map(([nameW, userW], i) => (
+        <div
+          key={nameW}
+          className={cn(
+            'flex min-h-16 items-center gap-3 py-3 lg:pr-4 lg:pl-5',
+            i < USER_SKEL_ROWS.length - 1 && 'rule-b',
+          )}
+        >
+          <div className="inline-flex shrink-0 overflow-hidden rounded-full">
+            <Skeleton width={32} height={32} radius={0} index={i} />
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex h-5 items-center"><Skeleton width={nameW} height={16} radius={1} index={i} /></div>
+            <div className="flex h-4 items-center"><Skeleton width={userW} height={12} radius={1} index={i} /></div>
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <div className="inline-flex overflow-hidden rounded-badge"><Skeleton width={52} height={20} radius={0} index={i} /></div>
+            <div className="flex h-4 items-center"><Skeleton width={76} height={12} radius={1} index={i} /></div>
+          </div>
+          <div aria-hidden="true" className="size-5 shrink-0 lg:hidden" />
+        </div>
+      ))}
+      <span className="sr-only">{label}</span>
+    </div>
+  )
+}
+
+function ActivityRowsSkeleton({ rows = 3, label }: { rows?: number; label?: string }) {
+  const widths = ['48%', '36%', '44%', '32%', '40%']
+  return (
+    <div role={label ? 'status' : undefined} aria-label={label} className="flex flex-col">
+      {widths.slice(0, rows).map((w, i) => (
+        <div key={w} className={cn('flex min-h-10 items-center gap-3', i > 0 && 'rule-t')}>
+          <div className="inline-flex shrink-0 overflow-hidden rounded-full"><Skeleton width={16} height={16} radius={0} index={i} /></div>
+          <div className="flex w-30 shrink-0 items-center"><Skeleton width={48} height={12} radius={1} index={i} /></div>
+          <div className="flex min-w-0 flex-1 items-center"><Skeleton width={w} height={12} radius={1} index={i} /></div>
+        </div>
+      ))}
+      {label && <span className="sr-only">{label}</span>}
+    </div>
+  )
+}
+
+const DETAIL_SKEL_CELLS: readonly [number, number][] = [
+  [64, 104],
+  [40, 64],
+  [44, 56],
+  [88, 128],
+  [40, 120],
+  [44, 96],
+]
+
+function UserDetailSkeleton({ phone }: { phone: boolean }) {
+  const av = phone ? 56 : 48
+  return (
+    <div role="status" aria-label="Memuat detail pengguna" className="@container flex flex-1 flex-col">
+      <div className="flex items-center gap-4 lg:px-6 lg:pt-6">
+        <div className="inline-flex shrink-0 overflow-hidden rounded-full">
+          <Skeleton width={av} height={av} radius={0} />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex h-8 items-center"><Skeleton width={144} height={24} radius={1} /></div>
+          <div className="flex h-4 items-center"><Skeleton width={192} height={12} radius={1} index={1} /></div>
+        </div>
+        {!phone && (
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="inline-flex overflow-hidden rounded-pill"><Skeleton width={112} height={32} radius={0} /></div>
+            <div className="inline-flex overflow-hidden rounded-pill"><Skeleton width={32} height={32} radius={0} /></div>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2 pt-6 lg:px-6">
+        <div className="flex h-5 items-center"><Skeleton width={48} height={16} radius={1} index={1} /></div>
+        <div className="grid grid-cols-1 rule-t @xl:grid-cols-2">
+          {DETAIL_SKEL_CELLS.map(([dtW, ddW], i) => (
+            <div key={i} className={DETAIL_CELL}>
+              <div className="flex h-5 shrink-0 items-center @xl:h-4"><Skeleton width={dtW} height={12} radius={1} index={i % 3} /></div>
+              <div className="flex h-5 items-center"><Skeleton width={ddW} height={16} radius={1} index={i % 3} /></div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {phone ? (
+        <div className="flex flex-col gap-2 pt-6">
+          <div className="grid grid-cols-2 gap-2">
+            <div className="inline-flex h-ctl overflow-hidden rounded-pill"><Skeleton width="100%" height="100%" radius={0} index={3} /></div>
+            <div className="inline-flex h-ctl overflow-hidden rounded-pill"><Skeleton width="100%" height="100%" radius={0} index={3} /></div>
+          </div>
+          <div className="inline-flex h-ctl overflow-hidden rounded-pill"><Skeleton width="100%" height="100%" radius={0} index={4} /></div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2 px-6 pt-6 pb-4 max-lg:px-0">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex h-5 items-center"><Skeleton width={128} height={16} radius={1} index={2} /></div>
+            <div className="flex h-4 items-center"><Skeleton width={144} height={12} radius={1} index={2} /></div>
+          </div>
+          <ActivityRowsSkeleton rows={3} />
+        </div>
+      )}
+
+      {!phone && (
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 pr-4 pl-6 rule-t max-lg:px-0">
+          <div className="flex h-4 items-center"><Skeleton width={240} height={12} radius={1} index={4} /></div>
+          <div className="inline-flex overflow-hidden rounded-pill"><Skeleton width={132} height={32} radius={0} index={4} /></div>
+        </div>
+      )}
+      <span className="sr-only">Memuat detail pengguna</span>
+    </div>
+  )
+}
+
+function FieldSkeleton({ labelWidth, hasHint = false, index = 0 }: { labelWidth: number; hasHint?: boolean; index?: number }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="flex h-4 items-center"><Skeleton width={labelWidth} height={12} radius={1} index={index} /></div>
+      <div className="inline-flex h-ctl w-full overflow-hidden rounded-pill"><Skeleton width="100%" height="100%" radius={0} index={index} /></div>
+      {hasHint && <div className="flex h-4 items-center"><Skeleton width="56%" height={12} radius={1} index={index} /></div>}
+    </div>
+  )
+}
+
 // Detail satu pengguna (hi-fi pengguna-d / pengguna-detail-m): kop (avatar 48, nama 20, peran · ringkas, Reset sandi + menu),
 // Akun (kisi 2 kolom di kartu lebar, baris label-nilai di kartu sempit), Aktivitas terbaru, kaki Nonaktifkan akun.
 // Sesi aktif tidak punya endpoint daftar; yang ada hanya waktu aktivitas terakhir dan jejak audit.
@@ -679,7 +815,7 @@ function UserDetail({ u, self, now, log, names, onDone, onDeleted }: { u: AuditU
   const roleOp = usePending((s) => s.ops.filter((o) => o.kind === 'peran' && (o.patch as UserPatch).username === u.username).at(-1))
   const off = !!u.disabled
   // Kartu lebar (>= 36rem): kisi 2 kolom, label 12 di atas nilai 14. Kartu sempit (ponsel): baris 48 label kiri, nilai kanan.
-  const cell = 'flex min-h-12 min-w-0 items-center justify-between gap-4 rule-b @xl:min-h-0 @xl:flex-col @xl:items-stretch @xl:justify-start @xl:gap-1 @xl:py-3 @xl:odd:pr-6 @xl:even:pl-6 @xl:even:rule-l'
+  const cell = DETAIL_CELL
   const dt = 'shrink-0 text-body text-fg-muted @xl:text-caption'
   const dd = 'flex min-w-0 items-center justify-end gap-2 text-right text-body text-fg @xl:justify-start @xl:text-left'
   const statusTone = off ? 'neutral' : 'success'
@@ -751,8 +887,11 @@ function UserDetail({ u, self, now, log, names, onDone, onDeleted }: { u: AuditU
           <div className={cell}>
             <dt className={dt}>Sandi</dt>
             <dd className={cn(dd, 'tabular-nums')}>
-              {!facts.pass ? <span className="text-fg-muted">{facts.ready ? 'Tidak tercatat di log' : 'Memuat…'}</span>
-                : facts.pass.action === 'sandi.ganti' ? <span>Diganti sendiri {shortDate(facts.pass.t)}</span>
+              {!facts.pass ? (
+                facts.ready ? <span className="text-fg-muted">Tidak tercatat di log</span>
+                  : log.status === 'loading' ? <div className="flex h-5 items-center"><Skeleton width={112} height={16} radius={1} /><span className="sr-only">Memuat…</span></div>
+                  : <span className="text-fg-muted">Tidak tercatat di log</span>
+              ) : facts.pass.action === 'sandi.ganti' ? <span>Diganti sendiri {shortDate(facts.pass.t)}</span>
                 : <><span>Diatur admin {shortDate(facts.pass.t)}</span>{!phone && <span className="text-fg-muted">belum diganti</span>}</>}
             </dd>
           </div>
@@ -791,12 +930,7 @@ function UserDetail({ u, self, now, log, names, onDone, onDeleted }: { u: AuditU
             <TextLink href={`/akses?tab=log&aktor=${encodeURIComponent(u.username)}`}>Semua di Log aktivitas<ArrowRight aria-hidden="true" size={14} className="shrink-0" /></TextLink>
           </div>
           {log.status === 'loading' ? (
-            // Lima baris setinggi baris asli: kaki kartu tidak turun saat log tiba
-            <div role="status" aria-label="Memuat aktivitas pengguna" className="flex flex-col">
-              {['60%', '45%', '55%', '40%', '50%'].map((w, i) => (
-                <div key={w} className={cn('flex min-h-10 items-center', i > 0 && 'rule-t')}><Skeleton width={w} height={16} /></div>
-              ))}
-            </div>
+            <ActivityRowsSkeleton rows={3} label="Memuat aktivitas pengguna" />
           ) : log.status !== 'ready' ? (
             <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: log audit tidak tersedia" />} isCompact title="Log audit tidak tersedia" description="Aktivitas pengguna ikut log audit yang belum bisa dimuat. Buka tab Log aktivitas untuk mencoba lagi." />
           ) : recent.length === 0 ? (
@@ -876,7 +1010,7 @@ const permState = (p: (typeof PERMS)[number], r: Role): 'own' | 'inherit' | 'non
 }
 
 // Tab Peran (hi-fi peran-d / peran-m): tangga peran (Admin di atas) + matriks izin per bagian. Hanya baca; peran seseorang diubah dari tab Pengguna.
-function RolesView({ users, ready, phone }: { users: AuditUser[]; ready: boolean; phone: boolean }) {
+function RolesView({ users, ready, loading, phone }: { users: AuditUser[]; ready: boolean; loading: boolean; phone: boolean }) {
   const [sel, setSel] = useState<Role>('editor')
   const ladder = [...ROLES].reverse()
   const members = (r: Role) => users.filter((u) => u.role === r)
@@ -898,10 +1032,14 @@ function RolesView({ users, ready, phone }: { users: AuditUser[]; ready: boolean
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-center gap-2">
             <span className="text-body font-emphasis text-fg">{ROLE[r].label}</span>
-            {ready && <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-surface-subtle px-2 text-caption text-fg-muted tabular-nums">{m.length}</span>}
+            {ready ? (
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-surface-subtle px-2 text-caption text-fg-muted tabular-nums">{m.length}</span>
+            ) : loading ? (
+              <span aria-hidden="true" className="inline-block h-5 w-6 rounded-pill bg-skeleton animate-skeleton motion-reduce:animate-none motion-reduce:opacity-25" />
+            ) : null}
           </span>
           <span className="text-caption text-fg-muted">{ROLE[r].desc}</span>
-          {ready && (
+          {ready ? (
             m.length ? (
               <span className="flex min-w-0 items-center gap-2 pt-2">
                 <span className="flex shrink-0 gap-1">{m.slice(0, phone ? 5 : 3).map((x) => <Avatar key={x.id} name={x.name} seed={x.username} size="sm" />)}</span>
@@ -909,8 +1047,13 @@ function RolesView({ users, ready, phone }: { users: AuditUser[]; ready: boolean
                   ? m.length > 5 && <span className="text-caption text-fg-muted tabular-nums">+{m.length - 5}</span>
                   : <span className="truncate text-caption text-fg-muted">{m.slice(0, 3).map((x) => x.name).join(', ')}{m.length > 3 ? ` +${m.length - 3}` : ''}</span>}
               </span>
-            ) : <span className="pt-2 text-caption text-fg-muted">Belum ada akun</span>
-          )}
+            ) : <span className="flex min-h-6 items-center pt-2 text-caption text-fg-muted">Belum ada akun</span>
+          ) : loading ? (
+            <span aria-hidden="true" className="flex min-w-0 items-center gap-2 pt-2">
+              <span className="inline-block size-6 shrink-0 rounded-full bg-skeleton animate-skeleton motion-reduce:animate-none motion-reduce:opacity-25" />
+              <span className="inline-block h-3 w-28 rounded-inset bg-skeleton animate-skeleton motion-reduce:animate-none motion-reduce:opacity-25" />
+            </span>
+          ) : null}
         </span>
         {expandable && <ChevronDown aria-hidden="true" size={16} className={cn('mt-2 shrink-0 text-fg-muted transition-transform motion-reduce:transition-none', on && 'rotate-180')} />}
       </button>
@@ -1013,7 +1156,7 @@ function RolesView({ users, ready, phone }: { users: AuditUser[]; ready: boolean
 }
 
 // Chip filter kapsul 32 (hi-fi log-d): terpilih = latar aksen tipis, jumlah tersier di dalam chip
-function FilterChip({ selected, label, count, onClick }: { selected: boolean; label: string; count?: number; onClick: () => void }) {
+function FilterChip({ selected, label, count, pending, onClick }: { selected: boolean; label: string; count?: number; pending?: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -1026,7 +1169,7 @@ function FilterChip({ selected, label, count, onClick }: { selected: boolean; la
       )}
     >
       {label}
-      {count !== undefined && <span className={cn('font-body tabular-nums', selected ? 'text-interactive' : 'text-fg-muted')}>{count}</span>}
+      {count !== undefined && <span className={cn('font-body tabular-nums', pending ? 'invisible' : selected ? 'text-interactive' : 'text-fg-muted')}>{count}</span>}
     </button>
   )
 }
@@ -1127,7 +1270,19 @@ function SiteSettingsPanel() {
         <p className="text-caption text-fg-muted">Identitas kampus, target SLA, dan template tautan eksternal pada halaman detail perangkat.</p>
       </div>
       {loading ? (
-        <ListSkeleton rows={4} label="Memuat pengaturan situs" />
+        <div role="status" aria-label="Memuat pengaturan situs" className="flex flex-col gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FieldSkeleton labelWidth={88} index={0} />
+            <FieldSkeleton labelWidth={88} index={0} />
+          </div>
+          <FieldSkeleton labelWidth={100} hasHint index={1} />
+          <FieldSkeleton labelWidth={148} hasHint index={2} />
+          <FieldSkeleton labelWidth={196} index={3} />
+          <div className="flex justify-end pt-2">
+            <div className="inline-flex h-ctl overflow-hidden rounded-pill"><Skeleton width={160} height="100%" radius={0} index={4} /></div>
+          </div>
+          <span className="sr-only">Memuat pengaturan situs</span>
+        </div>
       ) : error ? (
         <Notice
           status="warning"
@@ -1461,7 +1616,7 @@ export default function Access({ user }: { user?: string }) {
         error={usersState.status === 'error' ? 'Server tidak merespons /api/audit/users. Log aktivitas tetap dapat dibuka' : null}
         onRetry={retryUsers}
         className="py-3 lg:px-5"
-        skeleton={<ListSkeleton label="Memuat daftar pengguna…" />}
+        skeleton={<UsersListSkeleton label="Memuat daftar pengguna…" />}
       />
     ) : usersState.status === 'denied' ? (
       <div className="py-3 lg:px-5">
@@ -1534,6 +1689,8 @@ export default function Access({ user }: { user?: string }) {
 
   const usersDetail = shownUser ? (
     <UserDetail key={shownUser.username} u={shownUser} self={shownUser.username === myUsername} now={usersAt} log={logState} names={names} onDone={refreshAll} onDeleted={() => { refreshAll(); closeDetail() }} />
+  ) : usersState.status === 'loading' ? (
+    <UserDetailSkeleton phone={phone} />
   ) : user ? (
     <div className="lg:p-6">
       {usersState.status === 'ready' ? (
@@ -1542,14 +1699,10 @@ export default function Access({ user }: { user?: string }) {
           description={`Tidak ada akun dengan username ${user}. Mungkin sudah dihapus.`}
           actions={<Button size="md" variant="secondary" label="Kembali ke daftar pengguna" onClick={closeDetail} />}
         />
-      ) : usersState.status === 'loading' ? (
-        <ListSkeleton rows={4} label="Memuat detail pengguna" />
       ) : (
         <EmptyState icon={<EmptyFigure name="Query" label="Query: detail tidak tersedia" />} isCompact title="Detail tidak tersedia" description="Daftar pengguna belum bisa dimuat. Kembali ke daftar untuk mencoba lagi." />
       )}
     </div>
-  ) : usersState.status === 'loading' ? (
-    <div className="p-6"><ListSkeleton rows={4} label="Memuat detail pengguna" /></div>
   ) : (
     <SplitEmpty figure="Lockers" label="Loker akun" title="Pilih pengguna" description="Pilih akun di daftar untuk melihat peran, aktivitas, dan mengelolanya." />
   )
@@ -1620,10 +1773,10 @@ export default function Access({ user }: { user?: string }) {
       </div>
       <div role="radiogroup" aria-label="Jenis aksi" className="flex flex-wrap items-center gap-2">
         {ACTION_GROUPS.filter((g) => CHIP_GROUPS.includes(g.value)).map((g) => (
-          <FilterChip key={g.value} selected={aksi === g.value} label={g.chip} count={g.value === 'semua' ? undefined : groupCount(g.value)} onClick={() => setAksi(g.value)} />
+          <FilterChip key={g.value} selected={aksi === g.value} label={g.chip} count={g.value === 'semua' ? undefined : groupCount(g.value)} pending={logState.status !== 'ready'} onClick={() => setAksi(g.value)} />
         ))}
         {!CHIP_GROUPS.includes(aksi) && (
-          <FilterChip selected label={ACTION_GROUPS.find((g) => g.value === aksi)?.chip ?? auditAction(aksi)} count={filteredLog.length} onClick={() => setAksi('semua')} />
+          <FilterChip selected label={ACTION_GROUPS.find((g) => g.value === aksi)?.chip ?? auditAction(aksi)} count={filteredLog.length} pending={logState.status !== 'ready'} onClick={() => setAksi('semua')} />
         )}
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -1651,17 +1804,7 @@ export default function Access({ user }: { user?: string }) {
   const canLoadMore = logState.status === 'ready' && logState.hasMore && !!oldest && oldest.t >= since
 
   const logBody =
-    logState.status === 'loading' || logState.status === 'error' ? (
-      <div className="p-4">
-        <DataState
-          label="log audit"
-          loading={logState.status === 'loading'}
-          error={logState.status === 'error' ? 'Server tidak merespons /api/audit. Data pengguna tetap tersedia' : null}
-          onRetry={retryLog}
-          skeleton={<TableSkeleton rows={6} cols={4} label="Memuat tabel log audit…" />}
-        />
-      </div>
-    ) : logState.status === 'denied' ? (
+    logState.status === 'denied' ? (
       <div className="p-4">
         <EmptyState
           isCompact
@@ -1673,84 +1816,97 @@ export default function Access({ user }: { user?: string }) {
     ) : (
       <>
         {logToolbar}
-        {filteredLog.length === 0 ? (
-          <div className="p-4">
-            <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: belum ada aktivitas" />}
-              isCompact
-              title={hasAuditFilter ? 'Tidak ada log yang cocok' : `Tidak ada aktivitas dalam ${RANGE_LABEL[shownHari]}`}
-              description={
-                hasAuditFilter
-                  ? 'Ubah filter aksi, aktor, atau kata kunci pencarian untuk melihat entri lain.'
-                  : 'Aktivitas login, perubahan akun, alarm, dan edit peta akan muncul di sini. Pilih rentang yang lebih panjang untuk melihat entri lama.'
-              }
-              actions={hasAuditFilter
-                ? <Button size="sm" variant="secondary" label="Reset filter" onClick={resetAuditFilters} />
-                : hari !== '180' ? <Button size="sm" variant="secondary" label="Lihat 180 hari" onClick={() => setHari('180')} /> : undefined}
-            />
-          </div>
+        {logState.status === 'loading' || logState.status === 'error' ? (
+          <DataState
+            label="log audit"
+            loading={logState.status === 'loading'}
+            error={logState.status === 'error' ? 'Server tidak merespons /api/audit. Data pengguna tetap tersedia' : null}
+            onRetry={retryLog}
+            className="p-4"
+            skeleton={<TableSkeleton rows={6} cols={4} label="Memuat tabel log audit…" />}
+          />
         ) : (
-          <div className="fade-in">
-            {!phone && (
-              <div aria-hidden="true" className="flex h-10 items-center gap-4 pr-4 pl-6 text-caption font-emphasis text-fg-muted rule-b">
-                <span className="w-14 shrink-0">Waktu</span>
-                <span className="flex-1">Kejadian</span>
-                <span className="w-24 shrink-0">Jenis</span>
-                <span className="w-4 shrink-0" />
+          <>
+            {filteredLog.length === 0 ? (
+              <div className="p-4">
+                <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: belum ada aktivitas" />}
+                  isCompact
+                  title={hasAuditFilter ? 'Tidak ada log yang cocok' : `Tidak ada aktivitas dalam ${RANGE_LABEL[shownHari]}`}
+                  description={
+                    hasAuditFilter
+                      ? 'Ubah filter aksi, aktor, atau kata kunci pencarian untuk melihat entri lain.'
+                      : 'Aktivitas login, perubahan akun, alarm, dan edit peta akan muncul di sini. Pilih rentang yang lebih panjang untuk melihat entri lama.'
+                  }
+                  actions={hasAuditFilter
+                    ? <Button size="sm" variant="secondary" label="Reset filter" onClick={resetAuditFilters} />
+                    : hari !== '180' ? <Button size="sm" variant="secondary" label="Lihat 180 hari" onClick={() => setHari('180')} /> : undefined}
+                />
+              </div>
+            ) : (
+              <div className="fade-in">
+                {!phone && (
+                  <div aria-hidden="true" className="flex h-10 items-center gap-4 pr-4 pl-6 text-caption font-emphasis text-fg-muted rule-b">
+                    <span className="w-14 shrink-0">Waktu</span>
+                    <span className="flex-1">Kejadian</span>
+                    <span className="w-24 shrink-0">Jenis</span>
+                    <span className="w-4 shrink-0" />
+                  </div>
+                )}
+                {days.map((d) => (
+                  <section key={d.key} aria-label={d.label}>
+                    <h3 className={cn('flex items-center text-caption font-emphasis text-fg-muted', phone ? 'pt-4 pb-1' : 'h-8 bg-surface-subtle px-6 rule-b')}>{d.label}</h3>
+                    <ul aria-label={`Log audit ${d.label}`} className="flex flex-col">
+                      {d.items.map((x) => {
+                        const open = openSeq === x.seq
+                        const iso = new Date(x.t).toISOString()
+                        const kind = auditKind(x.action)
+                        const actorName = x.user ?? 'sistem'
+                        return (
+                          <li key={x.seq} className={cn('rule-b', open && 'bg-surface-active')}>
+                            <button
+                              type="button"
+                              aria-expanded={open}
+                              aria-controls={`log-${x.seq}`}
+                              onClick={() => setOpenSeq(open ? null : x.seq)}
+                              className={cn('flex w-full cursor-pointer gap-4 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive', phone ? 'items-start gap-3 py-3' : 'min-h-12 items-center py-2 pr-4 pl-6', !open && 'hover:bg-surface-subtle')}
+                            >
+                              {!phone && <time dateTime={iso} title={iso} className="w-14 shrink-0 text-caption text-fg-muted tabular-nums">{time(x.t)}</time>}
+                              {x.user ? <Avatar name={names.get(actorName) ?? actorName} size={phone ? 'md' : 'sm'} /> : <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-surface-subtle text-fg-muted', phone ? 'size-8' : 'size-6')}><History aria-hidden="true" size={14} className="shrink-0" /></span>}
+                              <span className={cn('flex min-w-0 flex-1 flex-col gap-1', phone ? 'text-body' : 'text-caption')}>
+                                <Sentence x={x} names={names} />
+                                {phone && <span className="text-caption text-fg-muted tabular-nums">{time(x.t)}, {kind}</span>}
+                              </span>
+                              {!phone && <span className="w-24 shrink-0"><KindTag kind={kind} /></span>}
+                              {!phone && <ChevronDown aria-hidden="true" size={16} className={cn('shrink-0 text-fg-muted transition-transform motion-reduce:transition-none', open && 'rotate-180')} />}
+                            </button>
+                            {open && (
+                              <div id={`log-${x.seq}`} className={cn('pb-3', !phone && 'ml-24 pr-6')}>
+                                <dl className="grid max-w-180 grid-cols-1 gap-x-4 gap-y-1 rounded-panel border border-line bg-surface px-4 py-3 text-caption sm:grid-cols-4">
+                                  <dt className="text-fg-muted">Aksi</dt>
+                                  <dd className="text-fg sm:col-span-3">{auditAction(x.action)} <span className="text-fg-muted">({x.action})</span></dd>
+                                  <dt className="text-fg-muted">Aktor</dt>
+                                  <dd className="text-fg tabular-nums sm:col-span-3">{x.user ? `@${x.user}` : 'sistem'}</dd>
+                                  {x.target && <><dt className="text-fg-muted">Target</dt><dd className="wrap-break-word text-fg sm:col-span-3">{x.target}</dd></>}
+                                  {x.detail && <><dt className="text-fg-muted">Detail</dt><dd className="wrap-break-word text-fg tabular-nums slashed-zero sm:col-span-3">{x.detail}</dd></>}
+                                  <dt className="text-fg-muted">Waktu</dt>
+                                  <dd className="text-fg tabular-nums sm:col-span-3"><time dateTime={iso}>{dateTime(x.t, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</time></dd>
+                                </dl>
+                              </div>
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </section>
+                ))}
               </div>
             )}
-            {days.map((d) => (
-              <section key={d.key} aria-label={d.label}>
-                <h3 className={cn('flex items-center text-caption font-emphasis text-fg-muted', phone ? 'pt-4 pb-1' : 'h-8 bg-surface-subtle px-6 rule-b')}>{d.label}</h3>
-                <ul aria-label={`Log audit ${d.label}`} className="flex flex-col">
-                  {d.items.map((x) => {
-                    const open = openSeq === x.seq
-                    const iso = new Date(x.t).toISOString()
-                    const kind = auditKind(x.action)
-                    const actorName = x.user ?? 'sistem'
-                    return (
-                      <li key={x.seq} className={cn('rule-b', open && 'bg-surface-active')}>
-                        <button
-                          type="button"
-                          aria-expanded={open}
-                          aria-controls={`log-${x.seq}`}
-                          onClick={() => setOpenSeq(open ? null : x.seq)}
-                          className={cn('flex w-full cursor-pointer gap-4 text-left outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive', phone ? 'items-start gap-3 py-3' : 'min-h-12 items-center py-2 pr-4 pl-6', !open && 'hover:bg-surface-subtle')}
-                        >
-                          {!phone && <time dateTime={iso} title={iso} className="w-14 shrink-0 text-caption text-fg-muted tabular-nums">{time(x.t)}</time>}
-                          {x.user ? <Avatar name={names.get(actorName) ?? actorName} size={phone ? 'md' : 'sm'} /> : <span className={cn('flex shrink-0 items-center justify-center rounded-full bg-surface-subtle text-fg-muted', phone ? 'size-8' : 'size-6')}><History aria-hidden="true" size={14} className="shrink-0" /></span>}
-                          <span className={cn('flex min-w-0 flex-1 flex-col gap-1', phone ? 'text-body' : 'text-caption')}>
-                            <Sentence x={x} names={names} />
-                            {phone && <span className="text-caption text-fg-muted tabular-nums">{time(x.t)}, {kind}</span>}
-                          </span>
-                          {!phone && <span className="w-24 shrink-0"><KindTag kind={kind} /></span>}
-                          {!phone && <ChevronDown aria-hidden="true" size={16} className={cn('shrink-0 text-fg-muted transition-transform motion-reduce:transition-none', open && 'rotate-180')} />}
-                        </button>
-                        {open && (
-                          <div id={`log-${x.seq}`} className={cn('pb-3', !phone && 'ml-24 pr-6')}>
-                            <dl className="grid max-w-180 grid-cols-1 gap-x-4 gap-y-1 rounded-panel border border-line bg-surface px-4 py-3 text-caption sm:grid-cols-4">
-                              <dt className="text-fg-muted">Aksi</dt>
-                              <dd className="text-fg sm:col-span-3">{auditAction(x.action)} <span className="text-fg-muted">({x.action})</span></dd>
-                              <dt className="text-fg-muted">Aktor</dt>
-                              <dd className="text-fg tabular-nums sm:col-span-3">{x.user ? `@${x.user}` : 'sistem'}</dd>
-                              {x.target && <><dt className="text-fg-muted">Target</dt><dd className="wrap-break-word text-fg sm:col-span-3">{x.target}</dd></>}
-                              {x.detail && <><dt className="text-fg-muted">Detail</dt><dd className="wrap-break-word text-fg tabular-nums slashed-zero sm:col-span-3">{x.detail}</dd></>}
-                              <dt className="text-fg-muted">Waktu</dt>
-                              <dd className="text-fg tabular-nums sm:col-span-3"><time dateTime={iso}>{dateTime(x.t, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}</time></dd>
-                            </dl>
-                          </div>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
-            ))}
-          </div>
+            <div className={cn('flex flex-wrap items-center justify-between gap-3 text-caption text-fg-muted', phone ? 'py-4' : 'px-6 py-3')}>
+              <span className="tabular-nums">{filteredLog.length} kejadian dalam {RANGE_LABEL[shownHari]}, log aktivitas disimpan 180 hari</span>
+              {canLoadMore && <Button size="sm" variant="secondary" label="Muat log lebih lama" isLoading={logState.status === 'ready' && logState.loadingMore} onClick={() => void loadMoreLog()} />}
+            </div>
+          </>
         )}
-        <div className={cn('flex flex-wrap items-center justify-between gap-3 text-caption text-fg-muted', phone ? 'py-4' : 'px-6 py-3')}>
-          <span className="tabular-nums">{filteredLog.length} kejadian dalam {RANGE_LABEL[shownHari]}, log aktivitas disimpan 180 hari</span>
-          {canLoadMore && <Button size="sm" variant="secondary" label="Muat log lebih lama" isLoading={logState.status === 'ready' && logState.loadingMore} onClick={() => void loadMoreLog()} />}
-        </div>
       </>
     )
 
@@ -1779,7 +1935,16 @@ export default function Access({ user }: { user?: string }) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div data-chiprow className="max-w-full overflow-x-auto overscroll-x-contain rounded-pill bg-surface-subtle p-1 no-scrollbar phone:w-full">
                 <TabList value={tab} onChange={(v) => withViewTransition(() => setTab(v as AccessTab))} role="tablist" className="w-max min-w-full">
-                  <Tab value="pengguna" label="Pengguna" endContent={(ready || usersLoading) && !phone ? <span className={cn('tabular-nums text-fg-muted', !ready && 'invisible')}>{ready ? users.length : '0'}</span> : undefined} />
+                  <Tab
+                    value="pengguna"
+                    label="Pengguna"
+                    endContent={usersState.status !== 'denied' && !phone ? (
+                      <span className="relative inline-flex items-center justify-center">
+                        <span className={cn('tabular-nums text-fg-muted', !ready && 'invisible')}>{ready ? users.length : '0'}</span>
+                        {usersLoading && <span aria-hidden="true" className="absolute h-3 w-2 rounded-badge bg-skeleton animate-skeleton motion-reduce:animate-none motion-reduce:opacity-25" />}
+                      </span>
+                    ) : undefined}
+                  />
                   <Tab value="peran" label="Peran" endContent={phone ? undefined : <span className="tabular-nums text-fg-muted">{ROLES.length}</span>} />
                   <Tab value="log" label="Log aktivitas" />
                   <Tab value="pengaturan" label="Pengaturan" />
@@ -1829,7 +1994,7 @@ export default function Access({ user }: { user?: string }) {
                 {/* HP: bilah kembali menggantikan header aplikasi (mockup pengguna-detail-m-light-390) */}
                 {showDetail && <PhoneBack label="Pengguna" href={`/akses${search}`} onBack={closeDetail} />}
                 <div className={cn('flex min-h-0 flex-1 flex-col nm-toast-pad lg:overflow-y-auto lg:overscroll-contain', PANEL)}>
-                  <div ref={detailBody} className="flex flex-1 flex-col">{usersDetail}</div>
+                  <div ref={detailBody} className="flex flex-1 flex-col lg:min-h-full">{usersDetail}</div>
                 </div>
               </section>
             </div>
@@ -1841,7 +2006,7 @@ export default function Access({ user }: { user?: string }) {
                 className="min-h-0 flex-1 pt-4 nm-toast-pad lg:overflow-y-auto lg:pt-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive"
               >
                 <div className="@container">
-                  {tab === 'peran' && <RolesView users={users} ready={ready} phone={phone} />}
+                  {tab === 'peran' && <RolesView users={users} ready={ready} loading={usersLoading} phone={phone} />}
 
                   {tab === 'log' && (
                     <section aria-label="Log audit" className={cn(!phone && 'overflow-hidden rounded-card border border-line bg-surface')}>

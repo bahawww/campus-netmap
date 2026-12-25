@@ -8,10 +8,9 @@ import { Suspense, ViewTransition, useEffect, useLayoutEffect, useMemo, useRef, 
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, Columns3, Copy, Download, MapPin, Plus, Search, SlidersHorizontal, Upload, X } from '../icons'
 import { useAlarms } from '../alarms'
 import { Notice } from '../components/Notice'
-import { Button, CheckboxInput, DropdownMenu, EmptyState, IconButton, Popover, TextInput } from '../ui'
+import { Button, CheckboxInput, DropdownMenu, EmptyState, IconButton, Popover, Skeleton, TextInput } from '../ui'
 import { DeviceStatus } from '../components/DeviceStatus'
 import { PageHeader } from '../components/PageHeader'
-import { ListSkeleton } from '../components/SplitPane'
 import { DataState } from '../components/DataState'
 import { FacetList, type FacetOption } from '../components/FacetList'
 import { usePhone } from '../shell/phone'
@@ -86,6 +85,106 @@ const PANEL_ENTER = { 'detail-open': 'vt-panel', default: 'none' }
 // Pindah perangkat: isi baru memudar masuk di atas isi lama (DeviceDetail.css)
 const PANEL_UPDATE = { 'detail-swap': 'vt-fade', default: 'none' }
 const PANEL_EXIT = { 'detail-close': 'vt-panel', default: 'none' }
+
+const SKEL_NAME_W = ['w-20', 'w-24', 'w-16', 'w-20', 'w-16', 'w-24', 'w-16', 'w-24'] as const
+const SKEL_SUB_W = ['w-28', 'w-24', 'w-32', 'w-28', 'w-32', 'w-24', 'w-28', 'w-24'] as const
+const SKEL_LOC_W = ['w-24', 'w-20', 'w-16', 'w-24', 'w-20', 'w-16', 'w-24', 'w-20'] as const
+
+function DeviceListSkeleton({
+  phone,
+  narrow,
+  cols,
+  showModel,
+  showLatency,
+  showAlarm,
+  label,
+}: {
+  phone: boolean
+  narrow: boolean
+  cols: CSSProperties
+  showModel: boolean
+  showLatency: boolean
+  showAlarm: boolean
+  label: string
+}) {
+  const count = phone ? 8 : 13
+  if (phone) {
+    return (
+      <div role="status" aria-label={label} className="flex flex-col">
+        <div aria-hidden="true" className="flex items-center pt-4 pb-1">
+          <Skeleton height={16} radius={1} className="w-32" />
+        </div>
+        {Array.from({ length: count }, (_, i) => (
+          <div key={i} className="flex items-center gap-3 py-3 rule-b last:border-b-0">
+            <Skeleton width={32} height={32} radius={1} className="shrink-0" index={i} />
+            <span className="flex min-w-0 grow flex-col gap-1">
+              <span className="flex h-5 items-center justify-between gap-2">
+                <Skeleton height={16} radius={1} className={SKEL_NAME_W[i % SKEL_NAME_W.length]} index={i} />
+                <Skeleton height={12} radius={1} className="w-16 shrink-0" index={i} />
+              </span>
+              <span className="flex h-4 items-center justify-between gap-2">
+                <Skeleton height={12} radius={1} className={SKEL_SUB_W[i % SKEL_SUB_W.length]} index={i} />
+                <Skeleton height={12} radius={1} className="w-16 shrink-0" index={i} />
+              </span>
+            </span>
+          </div>
+        ))}
+        <span className="sr-only">{label}</span>
+      </div>
+    )
+  }
+  return (
+    <div role="status" aria-label={label} className="flex flex-col">
+      <div style={cols} aria-hidden="true" className={cn('grid h-10 items-center text-caption font-emphasis text-fg-subtle rule-b', CELLS)}>
+        <span>Nama</span>
+        <span>Status</span>
+        <span>Lokasi</span>
+        <span>IP</span>
+        {!narrow && showModel && <span>Model</span>}
+        {showLatency && <span className="text-end">Latensi 24 jam</span>}
+        {!narrow && showAlarm && <span>Alarm</span>}
+        {!narrow && <span />}
+      </div>
+      <div aria-hidden="true" className="flex h-8 items-center bg-surface-subtle ps-6 pe-4 rule-b">
+        <Skeleton height={12} radius={1} className="w-32" />
+      </div>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="relative rule-b last:border-b-0">
+          <div style={cols} className={cn('grid min-h-13 items-center py-2', CELLS)}>
+            <span className="flex min-w-0 items-center gap-3">
+              <Skeleton width={32} height={32} radius={1} className="shrink-0" index={i} />
+              <span className="flex min-w-0 grow flex-col gap-1">
+                <Skeleton height={12} radius={1} className={SKEL_NAME_W[i % SKEL_NAME_W.length]} index={i} />
+                <Skeleton height={12} radius={1} className={SKEL_SUB_W[i % SKEL_SUB_W.length]} index={i} />
+              </span>
+            </span>
+            <Skeleton height={16} radius={1} className="w-20" index={i} />
+            <span className="flex min-w-0 flex-col gap-1">
+              <Skeleton height={12} radius={1} className={SKEL_LOC_W[i % SKEL_LOC_W.length]} index={i} />
+              {!narrow && <Skeleton height={12} radius={1} className="w-16" index={i} />}
+            </span>
+            <Skeleton height={16} radius={1} className="w-20" index={i} />
+            {!narrow && showModel && <Skeleton height={16} radius={1} className="w-12" index={i} />}
+            {showLatency && (
+              <span className="flex justify-end">
+                <Skeleton height={16} radius={1} className="w-16" index={i} />
+              </span>
+            )}
+            {!narrow && showAlarm && (
+              <span className="flex">
+                <span className="h-5 w-10 overflow-hidden rounded-badge">
+                  <Skeleton width="100%" height="100%" radius={0} index={i} />
+                </span>
+              </span>
+            )}
+            {!narrow && <span aria-hidden="true" />}
+          </div>
+        </div>
+      ))}
+      <span className="sr-only">{label}</span>
+    </div>
+  )
+}
 
 function downloadCsv(text: string) {
   const a = document.createElement('a')
@@ -308,8 +407,17 @@ export default function Devices({ id }: { id?: string }) {
     />
   )
   const portCheckbox = <CheckboxInput size="sm" label="Port hampir penuh" value={portFilter === 'full'} onChange={(on) => setPortFilter(on ? 'full' : 'all')} />
-  // "Terputus" dan "Tanpa data" hanya muncul bila memang ada, supaya baris chip tetap muat
-  const chips = STATUS_VALS.filter((v) => (v !== 'none' && v !== 'cut') || statusCount[v] > 0 || statusFilter === v)
+  // "Terputus" dan "Tanpa data" hanya muncul bila memang ada, supaya baris chip tetap muat.
+  // Saat memuat, ingat keberadaan "Terputus" terakhir (bawaan tampil bila ada alarm terputus) dan tahan lebar angka 2 digit agar bilah tidak melompat.
+  const [cachedCut, setCachedCut] = useState(() => lsGet('netmap-devices-cut') !== '0')
+  useEffect(() => {
+    if (!data) return
+    const hasCut = statusCount.cut > 0
+    setCachedCut(hasCut)
+    lsSet('netmap-devices-cut', hasCut ? '1' : '0')
+  }, [data, statusCount.cut])
+  const showCut = data ? statusCount.cut > 0 : cachedCut
+  const chips = STATUS_VALS.filter((v) => (v !== 'none' && v !== 'cut') || (v === 'cut' ? showCut : statusCount[v] > 0) || statusFilter === v)
   const anyFilter = activeCount + (statusFilter !== 'all' ? 1 : 0) + (kw ? 1 : 0)
 
   const statusChips = (
@@ -332,7 +440,10 @@ export default function Devices({ id }: { id?: string }) {
           >
             {on ? <Check aria-hidden="true" size={16} /> : v !== 'all' && <StatusGlyph tone={v === 'warn' ? 'warning' : v === 'none' ? 'unknown' : v} />}
             <span>{FILTER_LABEL[v]}</span>
-            <span className={cn(NUM, 'font-body', on ? 'text-interactive' : 'text-fg-muted')}>{statusCount[v]}</span>
+            <span className={cn(NUM, 'inline-grid font-body', on ? 'text-interactive' : 'text-fg-muted')}>
+              <span aria-hidden="true" className="invisible col-start-1 row-start-1">00</span>
+              <span className="col-start-1 row-start-1 text-center">{data ? statusCount[v] : '\u2007'}</span>
+            </span>
           </button>
         )
       })}
@@ -558,7 +669,7 @@ export default function Devices({ id }: { id?: string }) {
         <a key={d.id} {...common} className={cn('flex items-center gap-3 py-3 rule-b last:border-b-0', FOCUS, selected && 'bg-surface-selected')}>
           <TypeTile type={d.type} tone={d.tone} />
           <span className="flex min-w-0 grow flex-col gap-1">
-            <span className="flex min-w-0 items-baseline justify-between gap-2">
+            <span className="flex min-w-0 items-center justify-between gap-2">
               <span className="truncate text-body font-emphasis text-fg">{d.name}</span>
               <span className="flex max-w-48 shrink-0 justify-end text-caption">{status}</span>
             </span>
@@ -647,7 +758,17 @@ export default function Devices({ id }: { id?: string }) {
       error={dataErr}
       onRetry={retryData}
       className="m-4"
-      skeleton={<ListSkeleton label="Memuat daftar perangkat" />}
+      skeleton={(
+        <DeviceListSkeleton
+          phone={phone}
+          narrow={!!id}
+          cols={cols}
+          showModel={show('model')}
+          showLatency={show('latency')}
+          showAlarm={show('alarm')}
+          label="Memuat daftar perangkat"
+        />
+      )}
     />
   ) : !all.length ? empty(
     <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />}
@@ -707,7 +828,13 @@ export default function Devices({ id }: { id?: string }) {
       // L8/H15: saat detail terbuka, h1 dipegang nama perangkat di panel detail
       as={id ? 'h2' : 'h1'}
       title="Perangkat"
-      subtitle={data ? [`${all.length} perangkat`, id || phone ? '' : typeSummary(all), id || phone ? 'bermasalah di atas' : 'yang bermasalah selalu di atas'].filter(Boolean).join(', ') : undefined}
+      subtitle={data
+        ? [`${all.length} perangkat`, id || phone ? '' : typeSummary(all), id || phone ? 'bermasalah di atas' : 'yang bermasalah selalu di atas'].filter(Boolean).join(', ')
+        : (
+          <span className="flex h-5 items-center max-lg:h-4">
+            <Skeleton radius={1} className={cn('h-4 max-lg:h-3', id || phone ? 'w-48' : 'w-80 max-w-full')} />
+          </span>
+        )}
       actions={phone ? undefined : (
         <>
           <Button size="md" variant="secondary" label={id ? 'Ekspor' : 'Ekspor CSV'} icon={<Download aria-hidden="true" size={16} />} isDisabled={!rows.length} onClick={() => downloadCsv(devicesCsv(rows))} />
@@ -756,7 +883,7 @@ export default function Devices({ id }: { id?: string }) {
   const onDetailClose = wide ? () => navigate(detailHref, { transition: true }) : closeDetail
   const detail = shown && (
     <div className={cn(layout === 'panel' && 'flex w-full shrink-0 grow flex-col')} inert={isHeld} aria-busy={isHeld}>
-      <Suspense fallback={<DetailSkeleton layout={layout} row={shownRow} onClose={onDetailClose} />}>
+      <Suspense fallback={<DetailSkeleton id={shown} layout={layout} row={shownRow} onClose={onDetailClose} />}>
         <DeviceDetailPane
           key={shown}
           id={shown}

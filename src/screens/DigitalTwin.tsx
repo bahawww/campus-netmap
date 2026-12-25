@@ -38,7 +38,7 @@ import { TWIN_FOCUS, refocus } from '../components/refocus'
 import { cn } from '../ui/cn'
 import { useWarnIds } from '../components/twinWarn'
 import { CampusCardSlot, TwinCrumbs, TwinLegendDock } from '../components/twin/TwinLevelChrome'
-import { Button, DropdownMenu, EmptyState, IconButton, Popover, SegmentedControl, SegmentedControlItem, type MenuItem } from '../ui'
+import { Button, DropdownMenu, EmptyState, IconButton, Popover, SegmentedControl, SegmentedControlItem, Skeleton, type MenuItem } from '../ui'
 
 // Sama dengan phone: untuk JS: di sini alat peta pindah dari header ke tumpukan kontrol peta
 const PHONE_CTL_MQ = '(width < 700px)'
@@ -661,6 +661,61 @@ function PhoneChips({ data, total, down, warn, onStatus }: { data: Data; total: 
   )
 }
 
+// Kerangka muat Topologi: menyamai tata letak TopologyTree (desktop: panel kiri selebar panelWidth + kanvas diagram + chip;
+// ponsel: segmen Peta|Topologi, bar alat, dan baris pohon berindentasi min-h-12).
+function TopologyFallback({ mobile, panelWidth, panelHidden }: { mobile: boolean; panelWidth: number; panelHidden: boolean }) {
+  if (mobile) {
+    return (
+      <div role="status" aria-label="Memuat diagram topologi…" className="absolute inset-0 z-5 flex flex-col bg-canvas">
+        <div className="flex flex-none flex-col gap-3 px-4 pt-3 pb-2">
+          <Skeleton width="100%" radius={4} className="h-ctl" />
+          <div className="flex items-center gap-2">
+            <Skeleton width={144} radius={4} className="h-ctl-sm" />
+            <Skeleton radius={4} className="h-ctl-sm w-8 coarse:w-11" />
+            <Skeleton width={112} radius={4} className="h-ctl-sm" />
+          </div>
+          <div className="flex items-center justify-between">
+            <Skeleton width={88} height={16} radius={1} />
+            <Skeleton width={80} height={16} radius={1} />
+          </div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-hidden border-t border-line">
+          {(['pl-4', 'pl-10', 'pl-16', 'pl-10', 'pl-16', 'pl-10'] as const).map((pad, i) => (
+            <div key={i} className={cn('flex min-h-12 items-center gap-3 py-1 pe-4', pad)}>
+              <Skeleton width={36} height={36} radius={2} index={i} className="shrink-0" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <Skeleton width={i % 2 === 0 ? 112 : 96} height={16} radius={1} index={i} />
+                <Skeleton width={80} height={12} radius={1} index={i} />
+              </div>
+            </div>
+          ))}
+        </div>
+        <span className="sr-only">Memuat diagram topologi…</span>
+      </div>
+    )
+  }
+  return (
+    <div role="status" aria-label="Memuat diagram topologi…" className="absolute inset-0 z-5 flex bg-canvas">
+      {!panelHidden && (
+        <div className="flex h-full shrink-0 flex-col border-r border-line bg-canvas" style={{ width: panelWidth }}>
+          <PanelSkeleton label="Memuat panel topologi…" />
+        </div>
+      )}
+      <div className="relative min-w-0 flex-1 bg-surface-subtle">
+        <div className="pointer-events-none absolute start-4 top-4 flex items-center gap-2">
+          {panelHidden && <Skeleton width={80} height={32} radius={4} />}
+          <Skeleton width={132} height={32} radius={4} />
+          <Skeleton width={196} height={32} radius={4} />
+        </div>
+        <div className="pointer-events-none absolute start-4 bottom-4">
+          <Skeleton width={360} height={32} radius={4} />
+        </div>
+      </div>
+      <span className="sr-only">Memuat diagram topologi…</span>
+    </div>
+  )
+}
+
 // Gedung yang dipilih otomatis saat 'Edit peta' dibuka dari ringkasan kampus (null = pengguna sudah memilih gedung sendiri)
 let editAutoPick: string | null = null
 
@@ -962,7 +1017,7 @@ function TwinBody() {
   // (setelah 3 kali Coba lagi, tombol berganti Muat ulang halaman), bukan kembali ke kerangka tanpa akhir.
   if (!data) {
     return (
-      <div className="flex h-full">
+      <div className="relative flex h-full">
         {/* h1-bersyarat: cabang saling lepas (memuat, gedung kosong, editor ponsel, tampilan utama) */}
         <h1 className="sr-only">Digital twin jaringan kampus</h1>
         <DataState
@@ -972,10 +1027,38 @@ function TwinBody() {
           onRetry={retryData}
           className="m-auto w-full max-w-112 p-4"
           skeleton={
-            <>
-              <div className="w-80 border-r border-line bg-canvas phone:hidden"><PanelSkeleton /></div>
-              <div className="flex-1 bg-surface" />
-            </>
+            viewParam === 'topologi' ? (
+              <TopologyFallback mobile={mobile} panelWidth={side.width} panelHidden={side.hidden} />
+            ) : (
+              <>
+                {!side.hidden && (
+                  <div className="h-full shrink-0 border-r border-line bg-canvas phone:hidden" style={{ width: side.width }}>
+                    <PanelSkeleton />
+                  </div>
+                )}
+                <div className="relative flex-1 bg-map-ground" data-vt-map>
+                  {/* Desktop: pil lokasi, ringkasan, petunjuk, dan legenda di posisi akhir */}
+                  <div className="pointer-events-none absolute top-4 left-4 flex items-center gap-2 phone:hidden">
+                    {side.hidden && <Skeleton width={80} height={32} radius={4} />}
+                    <Skeleton width={132} height={32} radius={4} />
+                    <Skeleton width={184} height={32} radius={4} />
+                  </div>
+                  <div className="pointer-events-none absolute bottom-4 left-4 flex flex-col items-start gap-2 phone:hidden">
+                    <Skeleton width={280} height={32} radius={4} />
+                    <Skeleton width={336} height={32} radius={4} />
+                  </div>
+                  {side.hidden && <span role="status" className="sr-only">Memuat peta…</span>}
+                  {/* Ponsel: baris chip lokasi, status, dan lapisan (PhoneChips) di atas peta */}
+                  <div role="status" aria-label="Memuat peta…" className="pointer-events-none absolute inset-x-4 top-3 hidden items-center gap-2 phone:flex">
+                    <Skeleton width={144} radius={4} className="h-ctl" />
+                    <Skeleton width={88} radius={4} className="h-ctl" />
+                    <span className="flex-1" />
+                    <Skeleton radius={4} className="h-ctl w-10 coarse:w-11" />
+                    <span className="sr-only">Memuat peta…</span>
+                  </div>
+                </div>
+              </>
+            )
           }
         />
       </div>
@@ -1129,12 +1212,16 @@ function TwinBody() {
       )}
       {topo && (
         <div className="absolute top-0 bottom-0 right-0" style={{ left: padLeft }}>
-          <Suspense fallback={<div className="absolute inset-0 bg-canvas p-6 pt-16"><PanelSkeleton label="Memuat diagram topologi…" /></div>}>
+          <Suspense fallback={<TopologyFallback mobile={mobile} panelWidth={side.width} panelHidden={side.hidden} />}>
             <Topology data={data} panelWidth={side.width} panelHidden={side.hidden} onClosePanel={() => { withViewTransition(() => side.setHidden(true)); refocus(TWIN_FOCUS.panelOpen) }} onOpenPanel={() => { withViewTransition(() => side.setHidden(false)); refocus(TWIN_FOCUS.panelClose) }} />
           </Suspense>
         </div>
       )}
-      {edDesk && <Suspense fallback={null}><EditorPanel mobile={false} lapisanHidden={side.hidden} propsHidden={inspHidden} narrow={narrow} /></Suspense>}
+      {edDesk && (
+        <Suspense fallback={edRooms && !side.hidden && !narrow ? <div className="pointer-events-auto absolute top-0 bottom-0 left-0 z-6 flex w-72 flex-col border-r border-line bg-canvas"><PanelSkeleton label="Memuat editor…" /></div> : null}>
+          <EditorPanel mobile={false} lapisanHidden={side.hidden} propsHidden={inspHidden} narrow={narrow} />
+        </Suspense>
+      )}
       {showBottomDock && (
         <div
           ref={edDesk ? setDockEl : undefined}

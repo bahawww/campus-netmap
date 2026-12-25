@@ -7,7 +7,7 @@ import { nms as fetchNms, type Nms } from '../live'
 import { currentTransition, onLinkClick } from '../router'
 import { cn } from '../ui/cn'
 import { Ticker } from '../components/Row'
-import { Card, ProgressBar, StatusDot } from '../ui'
+import { Card, ProgressBar, Skeleton, StatusDot } from '../ui'
 
 // Pembungkus Panel lama (Pemantauan): radius kartu, tanpa bayangan diam (shadow-1 = none di token B)
 export const DASH_CARD = 'rounded-card shadow-none'
@@ -38,13 +38,59 @@ export function useSettled(morphToo = true) {
   return ready
 }
 
-// Tinggi plot grafik kartu Pemantauan, dan tinggi legenda + alat zoom di atasnya (ponsel: dua baris, tombol 44)
-export const CHART_H = 240
-export const chartHead = (narrow: boolean) => (narrow ? 68 : 36)
+// Legenda kerangka peta kampus: memakai teks kembar tak terlihat agar lebarnya sama persis dengan legenda asli
+// di semua ukuran layar sehingga subjudul kartu tidak berpindah baris saat data tiba (CLS).
+export function MapLegendSkeleton() {
+  return (
+    <div aria-hidden="true" className="hidden items-center gap-4 text-caption tabular-nums @xl:flex">
+      {(['Normal 0', 'Peringatan 0', 'Kritis 0'] as const).map((sample, i) => (
+        <span key={sample} className="relative inline-flex items-center gap-2">
+          <span className="invisible inline-flex items-center gap-2">
+            <span className="size-2 shrink-0" />
+            <span>{sample}</span>
+          </span>
+          <Skeleton index={i} radius={1} className="absolute inset-0" />
+        </span>
+      ))}
+    </div>
+  )
+}
 
-// Tempat grafik (formwork/AreaChart) yang belum dipasang: tinggi plot + legenda 16 + celah 4, sama dengan grafiknya
-export function ChartSlot({ ready, height, fill, children }: { ready: boolean; height: number; fill?: boolean; children: ReactNode }) {
-  return ready ? <div className={cn('fade-in flex flex-col', fill && 'grow')}>{children}</div> : <div className={cn(fill && 'grow')} style={{ minHeight: height + 20 }} />
+// Tinggi plot grafik kartu Pemantauan, dan tinggi legenda + alat zoom di atasnya (ponsel: dua baris)
+export const CHART_H = 240
+export const chartHead = (narrow: boolean, coarse = false) => (narrow ? (coarse ? 68 : 56) : (coarse ? 48 : 36))
+
+// Kerangka grafik AreaChart zoomable: tinggi legenda + alat zoom (h-ctl-sm, turun baris di ponsel) + celah 4 + plot `height`.
+export function ChartSkeleton({ height = CHART_H, fill = false, label }: { height?: number; fill?: boolean; label: string }) {
+  return (
+    <div role="status" aria-label={label} className={cn('flex flex-col gap-1', fill && 'grow')}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <Skeleton width={112} height={16} radius={1} />
+        <span className="ml-auto inline-flex h-ctl-sm items-center max-sm:w-full max-sm:justify-end">
+          <Skeleton width={144} height={24} radius={2} />
+        </span>
+      </div>
+      <div className={cn('relative', fill && 'grow')} style={{ minHeight: height }}>
+        <Skeleton width="100%" height={fill ? undefined : height} radius={3} className={cn(fill && 'absolute inset-0')} />
+      </div>
+      <span className="sr-only">{label}…</span>
+    </div>
+  )
+}
+
+// Tempat grafik (formwork/AreaChart) yang belum dipasang: tinggi plot + kepala legenda/zoom, sama persis dengan grafiknya
+export function ChartSlot({ ready, height, zoomable = false, fill, children }: { ready: boolean; height: number; zoomable?: boolean; fill?: boolean; children: ReactNode }) {
+  if (ready) return <div className={cn('fade-in flex flex-col', fill && 'grow')}>{children}</div>
+  if (!zoomable) return <div className={cn(fill && 'grow')} style={{ minHeight: height + 20 }} />
+  return (
+    <div className={cn('flex flex-col gap-1', fill && 'grow')}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span className="h-4 w-4 shrink-0" />
+        <span className="ml-auto inline-flex h-ctl-sm max-sm:w-full" />
+      </div>
+      <div className={cn(fill && 'grow')} style={{ minHeight: height }} />
+    </div>
+  )
 }
 
 export type Tone = 'down' | 'warn' | 'up' | 'neutral'
@@ -72,6 +118,8 @@ export interface Kpi {
   noteTone?: Tone
   /** Batang tipis di bawah catatan (utilisasi), 0-100. */
   bar?: { value: number; label: string; tone?: 'neutral' | 'warning' | 'error' }
+  /** Tahan slot batang utilisasi selama memuat agar tinggi pita KPI tidak bergeser saat data tiba. */
+  barLoading?: boolean
   /** Hanya di wadah lebar: di pita 2x2 ponsel ubin ini disembunyikan. */
   wideOnly?: boolean
 }
@@ -123,7 +171,13 @@ export function KpiTiles({ items, label }: { items: readonly Kpi[]; label: strin
               </div>
             )}
             {/* Batang utilisasi: isi tinta di jalur muted (mockup Uplink); peringatan/galat tetap berwarna status */}
-            {it.bar && <ProgressBar value={it.bar.value} variant={!it.bar.tone || it.bar.tone === 'neutral' ? 'accent' : it.bar.tone} label={it.bar.label} isLabelHidden className="mt-1" />}
+            {it.bar ? (
+              <ProgressBar value={it.bar.value} variant={!it.bar.tone || it.bar.tone === 'neutral' ? 'accent' : it.bar.tone} label={it.bar.label} isLabelHidden className="mt-1" />
+            ) : it.barLoading ? (
+              <span aria-hidden="true" className="mt-1 block h-1 w-full overflow-hidden rounded-pill">
+                <Skeleton width="100%" height={4} radius={0} />
+              </span>
+            ) : null}
           </div>
         ))}
       </section>

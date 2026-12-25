@@ -1,8 +1,10 @@
 // Data dan kerangka detail perangkat, dipisah dari DeviceDetail.tsx supaya halaman Perangkat bisa memuatnya lebih dulu
 // (saat baris disorot atau ditekan) dan menahan panel lama tanpa menarik chunk peta.
-import { addTransitionType, startTransition, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, addTransitionType, startTransition, useCallback, useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { X } from '../icons'
+import { isOpen, useAlarms } from '../alarms'
+import { canEdit, useMe } from '../collab'
 import { authed, history, type HourStat } from '../live'
 import { useMetrics } from '../metrics/client'
 import type { DeviceDetail as Detail } from '../metrics/types'
@@ -173,15 +175,41 @@ const BAND = ['Uptime 7 hari', 'Paket hilang', 'Port aktif']
 
 /** Satu-satunya kerangka detail (chunk belum ada maupun data belum ada): susunan dan jarak sama dengan isi akhirnya,
  * kepala panel memakai data baris daftar yang sudah diketahui. */
-export function DetailSkeleton({ layout, row, onClose }: { layout: DetailLayout; row?: DeviceRow; onClose: () => void }) {
-  const dummy = useMetrics((s) => s.summary?.source) === 'dummy'
+export function DetailSkeleton({ id, layout, row, onClose }: { id?: string; layout: DetailLayout; row?: DeviceRow; onClose: () => void }) {
+  const deviceId = id ?? row?.id
+  const dummy = useMetrics((s) => s.summary?.source ?? s.source) === 'dummy'
+  const alarms = useAlarms((s) => s.active)
+  const role = useMe((s) => s.role)
+  const editor = canEdit(role)
+  const admin = role === 'admin'
+  const alarm = deviceId ? alarms.find((a) => a.device === deviceId && a.state !== 'resolved') : undefined
+  const openAlarm = alarm ? isOpen(alarm) : false
+  const canAck = openAlarm && editor
+
   const panel = layout === 'panel'
   const phone = layout === 'phone'
+  const page = layout === 'page'
   const calm = !row || row.tone === 'up' || row.tone === 'unknown'
-  const place = row ? [TYPE_LABEL[row.type], stripCopy(row.buildingName), stripCopy(row.floorName), phone ? '' : stripCopy(row.room), ...(layout === 'page' ? [row.ip, row.model] : [])].filter(Boolean).join('\u00a0, ') : ''
+  const showBox = !!alarm || !calm
+  const hasActionRow = !!alarm && (!phone || canAck)
+  const dead = row?.tone === 'down' || row?.tone === 'cut'
+  const showNote = !admin || dead
+  const place = row ? [TYPE_LABEL[row.type], stripCopy(row.buildingName), stripCopy(row.floorName), phone ? '' : stripCopy(row.room), ...(page ? [row.ip, row.model] : [])].filter(Boolean).join('\u00a0, ') : ''
+
+  const pageActions = page ? (
+    <>
+      <div className="h-10 w-32 overflow-hidden rounded-pill coarse:h-11">
+        <Skeleton width="100%" height="100%" radius={0} />
+      </div>
+      <div className="size-10 overflow-hidden rounded-pill coarse:size-11">
+        <Skeleton width="100%" height="100%" radius={0} index={1} />
+      </div>
+    </>
+  ) : undefined
+
   const head = (
     <>
-      {row ? <TypeTile type={row.type} tone={row.tone} size="md" /> : <Skeleton width={40} height={40} radius={2} />}
+      {row ? <TypeTile type={row.type} tone={row.tone} size="md" /> : <Skeleton width={40} height={40} radius={1} className="shrink-0" />}
       <div className="min-w-0 grow">
         {row ? (
           <PageHeader
@@ -189,29 +217,114 @@ export function DetailSkeleton({ layout, row, onClose }: { layout: DetailLayout;
             title={row.name}
             badge={calm ? <DeviceStatus tone={row.tone === 'up' ? 'up' : 'unknown'} /> : undefined}
             subtitle={place}
+            actions={pageActions}
           />
-        ) : <Skeleton width="70%" height={48} radius={2} />}
+        ) : (
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="flex min-w-0 grow flex-col">
+              <div className="flex h-8 items-center"><Skeleton width="55%" height={24} radius={1} /></div>
+              <div className="mt-1 flex h-5 items-center max-lg:mt-0 max-lg:h-4"><Skeleton width="80%" height={12} radius={1} /></div>
+            </div>
+            {pageActions && <div className="flex items-center gap-2">{pageActions}</div>}
+          </div>
+        )}
       </div>
     </>
   )
-  const box = !calm && <Skeleton height={phone ? 60 : 80} radius={2} />
+
+  const box = showBox && (
+    <div aria-hidden="true" className="flex items-start gap-3 rounded-panel bg-surface-subtle px-4 py-3">
+      <span className="flex h-5 shrink-0 items-center">
+        <Skeleton width={20} height={20} radius={1} />
+      </span>
+      <div className="flex min-w-0 grow flex-col">
+        <span className="flex h-5 items-center"><Skeleton width="55%" height={16} radius={1} /></span>
+        <span className="flex h-4 items-center"><Skeleton width="75%" height={12} radius={1} /></span>
+        {row?.tone === 'cut' && !page && (
+          <>
+            <span className="flex h-4 items-center"><Skeleton width="85%" height={12} radius={1} /></span>
+            <span className="flex h-4 items-center"><Skeleton width="50%" height={12} radius={1} /></span>
+          </>
+        )}
+        {hasActionRow && (
+          <span className="flex items-center gap-4 pt-1">
+            {!phone && (
+              <span className="flex h-4 items-center">
+                <Skeleton width={96} height={12} radius={1} />
+              </span>
+            )}
+            {canAck && (
+              <span className="flex h-8 items-center coarse:h-11">
+                <Skeleton width={64} height={24} radius={1} />
+              </span>
+            )}
+          </span>
+        )}
+      </div>
+    </div>
+  )
+
   const band = (
     <div className="grid grid-cols-3 rule-t rule-b">
       {BAND.map((label, i) => (
         <div key={label} className={cn('flex min-w-0 flex-col gap-1 py-3', i > 0 && 'rule-l', panel ? (i > 0 ? 'px-4' : 'ps-6 pe-4') : i > 0 ? 'px-3' : 'pe-3')}>
           <span className="truncate text-caption text-fg-muted">{label}</span>
-          <Skeleton width={56} height={32} radius={1} />
+          <Skeleton width={56} height={32} radius={1} index={i} />
         </div>
       ))}
     </div>
   )
-  const body = (
-    <>
-      <Skeleton height={176} radius={2} />
-      <Skeleton height={96} radius={2} />
-      <Skeleton height={160} radius={2} />
-    </>
+
+  const latencySkel = (
+    <section aria-hidden="true" className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-caption font-emphasis text-fg">Latensi 24 jam</span>
+        <Skeleton width={80} height={16} radius={1} />
+      </div>
+      <Skeleton width="100%" height={140} radius={2} />
+    </section>
   )
+
+  const portsSkel = (
+    <section aria-hidden="true" className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-caption font-emphasis text-fg">Port</span>
+        <Skeleton width={112} height={16} radius={1} />
+      </div>
+      <div className="grid grid-cols-12 gap-1">
+        {Array.from({ length: 8 }, (_, i) => (
+          <div key={i} className="h-5 overflow-hidden rounded-badge">
+            <Skeleton width="100%" height="100%" radius={0} index={i} />
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-4">
+        <Skeleton width={76} height={16} radius={1} />
+        <Skeleton width={64} height={16} radius={1} />
+        <Skeleton width={112} height={16} radius={1} />
+      </div>
+      <div className="flex h-8 items-center coarse:h-11">
+        <Skeleton width={88} height={16} radius={1} />
+      </div>
+    </section>
+  )
+
+  const infoRows = phone
+    ? ([['IP', 'w-28'], ['Model', 'w-36'], ['Uplink', 'w-40'], ['Lokasi', 'w-44']] as const)
+    : ([['IP', 'w-28'], ['Model', 'w-36'], ['Firmware', 'w-24'], ['Uplink', 'w-40'], ['Lokasi', 'w-44']] as const)
+  const infoSkel = (
+    <div aria-hidden="true" className="grid items-baseline gap-x-4 gap-y-2" style={{ gridTemplateColumns: `${phone ? '4rem' : '4.5rem'} minmax(0, 1fr)` }}>
+      {infoRows.map(([lbl, w], i) => (
+        <Fragment key={lbl}>
+          <span className={cn('flex items-center text-caption text-fg-muted', i === 0 ? 'min-h-8 coarse:min-h-11' : 'min-h-5')}>{lbl}</span>
+          <span className={cn('flex items-center', i === 0 ? 'min-h-8 coarse:min-h-11' : 'min-h-5')}>
+            <Skeleton height={16} radius={1} className={w} index={i} />
+          </span>
+        </Fragment>
+      ))}
+    </div>
+  )
+
   return (
     <div role="status" aria-label="Memuat detail perangkat" className={cn('flex w-full flex-col', panel ? 'min-h-full grow' : 'gap-6', phone ? 'pb-2' : !panel && 'px-split pt-1 pb-12 lg:px-10')}>
       {phone && <PhoneBack label="Perangkat" href="/perangkat" onBack={onClose} />}
@@ -221,27 +334,112 @@ export function DetailSkeleton({ layout, row, onClose }: { layout: DetailLayout;
             {dummy && <DummyNotice />}
             <div className="-me-2 flex items-start gap-3">
               {head}
-              <IconButton size="sm" variant="ghost" label="Tutup detail" icon={<X aria-hidden="true" size={16} />} onClick={onClose} />
+              <span className="flex shrink-0 items-center gap-1">
+                <div className="size-8 overflow-hidden rounded-pill coarse:size-11">
+                  <Skeleton width="100%" height="100%" radius={0} />
+                </div>
+                <IconButton size="sm" variant="ghost" label="Tutup detail" icon={<X aria-hidden="true" size={16} />} onClick={onClose} />
+              </span>
             </div>
             {box}
           </div>
           {band}
-          <div className="flex flex-col gap-4 px-6 pt-4 pb-6">{body}</div>
-          <div className="nm-sticky-foot sticky bottom-0 mt-auto flex flex-col gap-2 bg-surface px-6 py-4 rule-t">
-            <Skeleton height={40} radius={2} />
-            <Skeleton height={32} radius={2} />
-            {(row?.tone === 'down' || row?.tone === 'cut') && <Skeleton height={32} radius={1} />}
+          <div className="flex flex-col gap-4 px-6 pt-4 pb-6">
+            {latencySkel}
+            {portsSkel}
+            {infoSkel}
           </div>
+          <div className="nm-sticky-foot sticky bottom-0 mt-auto flex flex-col gap-2 bg-surface px-6 py-4 rule-t">
+            <div className="h-10 overflow-hidden rounded-pill coarse:h-11">
+              <Skeleton width="100%" height="100%" radius={0} />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="h-8 overflow-hidden rounded-pill coarse:h-11">
+                <Skeleton width="100%" height="100%" radius={0} />
+              </div>
+              <div className="h-8 overflow-hidden rounded-pill coarse:h-11">
+                <Skeleton width="100%" height="100%" radius={0} index={1} />
+              </div>
+              <div className="h-8 overflow-hidden rounded-pill coarse:h-11">
+                <Skeleton width="100%" height="100%" radius={0} index={2} />
+              </div>
+            </div>
+            {showNote && (
+              <div className="flex items-start gap-2">
+                <Skeleton width={16} height={16} radius={1} className="shrink-0" />
+                <div className="flex min-w-0 grow flex-col">
+                  <span className="flex h-4 items-center"><Skeleton width="90%" height={12} radius={1} /></span>
+                  {admin && dead && <span className="flex h-4 items-center"><Skeleton width="70%" height={12} radius={1} /></span>}
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      ) : phone ? (
+        <>
+          {dummy && <DummyNotice />}
+          <div className="flex items-center gap-4">{head}</div>
+          {box}
+          <div className="grid grid-cols-2 gap-3">
+            {(alarm || editor) && (
+              <div className="h-ctl overflow-hidden rounded-pill">
+                <Skeleton width="100%" height="100%" radius={0} />
+              </div>
+            )}
+            <div className={cn('h-ctl overflow-hidden rounded-pill', !alarm && !editor && 'col-span-2')}>
+              <Skeleton width="100%" height="100%" radius={0} index={1} />
+            </div>
+          </div>
+          <div className={cn('grid h-10 items-center gap-1 rounded-pill bg-surface-subtle p-1 coarse:h-11', admin ? 'grid-cols-3' : 'grid-cols-2')}>
+            <div className="h-full overflow-hidden rounded-pill">
+              <Skeleton width="100%" height="100%" radius={0} />
+            </div>
+            <div className="h-full overflow-hidden rounded-pill">
+              <Skeleton width="100%" height="100%" radius={0} index={1} />
+            </div>
+            {admin && (
+              <div className="h-full overflow-hidden rounded-pill">
+                <Skeleton width="100%" height="100%" radius={0} index={2} />
+              </div>
+            )}
+          </div>
+          {band}
+          {latencySkel}
+          {infoSkel}
+          {portsSkel}
         </>
       ) : (
         <>
           {dummy && <DummyNotice />}
           <div className="flex items-center gap-4">{head}</div>
           {box}
-          {phone && <Skeleton height={48} radius={2} />}
-          <Skeleton height={44} radius={2} />
-          {band}
-          {body}
+          <div className="flex flex-col gap-4">
+            <div className="flex items-center gap-1 pb-2 rule-b">
+              <div className="h-8 w-24 overflow-hidden rounded-pill coarse:h-11">
+                <Skeleton width="100%" height="100%" radius={0} />
+              </div>
+              <div className="h-8 w-20 overflow-hidden rounded-pill coarse:h-11">
+                <Skeleton width="100%" height="100%" radius={0} index={1} />
+              </div>
+              {admin && (
+                <div className="h-8 w-20 overflow-hidden rounded-pill coarse:h-11">
+                  <Skeleton width="100%" height="100%" radius={0} index={2} />
+                </div>
+              )}
+            </div>
+            <div className="grid items-start gap-8 xl:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-6">
+                {band}
+                {latencySkel}
+                {portsSkel}
+              </div>
+              <div className="flex min-w-0 flex-col gap-6">
+                {infoSkel}
+                <Skeleton width="100%" height={64} radius={2} />
+                <Skeleton width="100%" height={224} radius={3} />
+              </div>
+            </div>
+          </div>
         </>
       )}
       <span className="sr-only">Memuat detail perangkat…</span>
