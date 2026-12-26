@@ -1072,7 +1072,7 @@ function TwinBody() {
         <EmptyState
           icon={<EmptyFigure name="Terrain" label="Terrain: belum ada gedung" page />}
           title="Belum ada gedung"
-          description="Buat gedung pertama, lalu gambar ruangan dan pasang perangkat di mode edit."
+          description="Buat gedung pertama untuk melihat peta lantai, penempatan perangkat, dan status jaringan kampus secara langsung."
           actions={<Button label="Buat gedung" variant="primary" size="md" onClick={() => useDataStore.getState().addBuilding('Gedung 1', rectAround([110.43417, -7.05281], 40, 30))} />}
         />
       </div>

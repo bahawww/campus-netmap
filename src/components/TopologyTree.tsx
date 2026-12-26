@@ -1552,7 +1552,7 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
 
   const empty = (
     <div className="absolute inset-0 grid place-items-center p-6 text-center text-fg-muted">
-      <EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada topologi" />} title="Belum ada perangkat" description="Tambahkan perangkat di mode edit untuk menggambar topologi." />
+      <EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada topologi" />} title="Belum ada perangkat" description="Tambahkan perangkat dan kabel di mode edit untuk melihat pohon koneksi, jalur VLAN, dan titik rawan putus." />
     </div>
   )
   const emptySearch = (

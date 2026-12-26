@@ -166,11 +166,9 @@
 
   /* ---- Animasi dan tinggi baris ---- */
   --animate-spin: spin 1s linear infinite;
-  --animate-pulse: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   --animate-skeleton: skeleton 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
   --leading-relaxed: 1.625;
   @keyframes spin { to { transform: rotate(360deg); } }
-  @keyframes pulse { 50% { opacity: 0.5; } }
   @keyframes skeleton {
     0% { opacity: 0.42; }
     100% { opacity: 0.88; }

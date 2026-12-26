@@ -105,22 +105,6 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
         ) : undefined
       }
       bodyClassName="gap-3 px-6 pb-5 max-sm:px-0"
-      footer={
-        // Selagi memuat, strip footer sudah ada setinggi satu baris caption: kartu tidak memanjang saat data tiba (CLS)
-        <div className="flex w-full items-center justify-between gap-x-4">
-          {t ? (
-            <>
-              <span className="text-caption text-fg-muted">Unduh terakhir</span>
-              <span className="text-caption text-fg font-emphasis tabular-nums slashed-zero">{lastIn === undefined ? '' : rate(lastIn)}</span>
-            </>
-          ) : (
-            <>
-              <Skeleton width={96} height={16} radius={1} />
-              <Skeleton index={1} width={64} height={16} radius={1} />
-            </>
-          )}
-        </div>
-      }
     >
       <span className="flex shrink-0">
         <SegmentedControl size="sm" label="Arah trafik" value={dir} onChange={(v) => setDir(v as 'both' | 'in' | 'out')}>
@@ -161,7 +145,7 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
 type InfraTab = 'link' | 'port' | 'spof'
 
 // Menyatukan Link backbone, Kapasitas port, dan Risiko SPOF ke 1 wadah 5-kolom agar baris 7/5 seimbang tanpa sel yatim.
-export function InfraPressureCard({ className, building, buildingLabel }: { className?: string; building?: string; buildingLabel?: string }) {
+export function InfraPressureCard({ className, building }: { className?: string; building?: string }) {
   const [tab, setTab] = useKept<InfraTab>('tekanan.tab', 'link')
   const links = useMetrics((s) => s.links)
   const metricsErr = useMetrics((s) => s.error)
@@ -229,15 +213,9 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
       flat
       className={className}
       title="Tekanan infrastruktur"
-      subtitle={buildingLabel ? `Cakupan ${buildingLabel}: backbone, port, dan titik tunggal` : 'Utilisasi backbone, kapasitas port, dan titik tunggal'}
       bodyClassName="gap-3 px-6 pb-5 max-sm:px-0"
       footer={
-        <>
-          <Button label="Buka peta" className="-ms-3" variant="ghost" size="sm" href="/digital-twin" as={RouterLink} endContent={arrow} />
-          <Text type="supporting" color="secondary">
-            {tab === 'link' ? 'Kapasitas 1 Gbps, mulai dari 0' : tab === 'port' ? 'Dihitung dari kabel di peta' : 'Dari graf kabel digital twin'}
-          </Text>
-        </>
+        <Button label="Buka peta" className="-ms-3" variant="ghost" size="sm" href="/digital-twin" as={RouterLink} endContent={arrow} />
       }
     >
       {/* Penyaring dalam kartu = kontrol bersegmen (sama dengan filter kartu lain); jumlah ikut ukuran label */}
@@ -272,11 +250,9 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
             }
           />
         ) : !topLinks.length ? (
-          <EmptyState icon={<EmptyFigure name="Plug" label="Plug: belum ada link backbone" />} isCompact title="Belum ada link backbone" description="Tambahkan koneksi ke router core pada peta." />
+          <EmptyState icon={<EmptyFigure name="Plug" label="Plug: belum ada link backbone" />} isCompact title="Belum ada link backbone" description="Hubungkan switch ke router core di Digital twin untuk memantau utilisasi link backbone terhadap ambang 85%." />
         ) : (
           <ul className="flex flex-col gap-4 py-1">
-            {/* H3: ambang ditulis sekali di sini dan digambar sebagai garis tipis di setiap bar, bukan diulang di tiap baris */}
-            <li className="text-caption text-fg-muted">Garis tegak pada bar = ambang peringatan {pct(LINK_WARN_PCT, 0)}</li>
             {topLinks.map((l) => (
               <li key={l.id} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-3">
@@ -285,7 +261,7 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
                 </div>
                 <div className="relative">
                   <ProgressBar value={l.utilPct} variant={l.utilPct > LINK_WARN_PCT ? 'warning' : 'neutral'} label={`Utilisasi ${l.name}${l.utilPct > LINK_WARN_PCT ? ', di atas ambang' : ''}`} isLabelHidden />
-                  <span aria-hidden="true" className="pointer-events-none absolute -top-1 -bottom-1 w-px bg-fg" style={{ left: `${LINK_WARN_PCT}%` }} />
+                  <span aria-hidden="true" title={`Ambang peringatan ${pct(LINK_WARN_PCT, 0)}`} className="pointer-events-none absolute -top-1 -bottom-1 w-px bg-fg" style={{ left: `${LINK_WARN_PCT}%` }} />
                 </div>
                 <Text type="supporting" color="secondary">{l.note}</Text>
               </li>
@@ -342,7 +318,7 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
             )}
 
             {cap.buildings.length > 0 && (
-              <div className="rule-t flex flex-col gap-1 pt-3">
+              <div className="mt-2 flex flex-col gap-1 pt-2">
                 <Text type="supporting" color="secondary">Port bebas per gedung</Text>
                 <dl className="flex flex-col">
                   {cap.buildings.slice(0, 4).map((b) => (
@@ -356,7 +332,7 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
             )}
 
             {cap.missing.length > 0 && (
-              <div className="rule-t pt-3">
+              <div className="mt-2 pt-2">
                 <Text type="supporting" color="secondary">
                   Belum diisi kapasitas port: {cap.missing.slice(0, 3).map((p) => p.name).join(', ')}
                   {cap.missing.length > 3 ? ` (+${cap.missing.length - 3} lainnya)` : ''}
@@ -393,7 +369,7 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
           <EmptyState icon={<EmptyFigure name="Settle" label="Settle: tidak ada titik tunggal" />}
             isCompact
             title="Tidak ada titik tunggal"
-            description="Semua perangkat dan jalur memiliki redundansi pada graf kabel saat ini."
+            description="Jika ada perangkat atau kabel tanpa jalur cadangan, dampaknya akan muncul di sini agar bisa dicegah sebelum putus."
           />
         ) : (
           <>
@@ -434,7 +410,7 @@ export function TrafficSection({ building, buildingLabel }: { building?: string;
   return (
     <section aria-label="Trafik dan kapasitas" className="grid items-stretch grid-cols-1 gap-6 sm:gap-4 xl:grid-cols-2">
       <ThroughputCard buildingLabel={effLabel} />
-      <InfraPressureCard building={effBld} buildingLabel={effLabel} />
+      <InfraPressureCard building={effBld} />
     </section>
   )
 }

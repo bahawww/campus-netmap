@@ -17,18 +17,18 @@ export function ToneDot({ tone, className }: { tone: TwinTone; className?: strin
 
 /** Warna teks kata status (Mati, Peringatan, Normal, Terputus). */
 export const TONE_TEXT: Record<TwinTone, string> = {
-  ok: 'text-status-ok',
+  ok: 'text-fg-muted',
   warn: 'text-status-warn',
   down: 'text-status-danger',
   offline: 'text-fg-muted',
   empty: 'text-fg-muted',
 }
 
-/** Latar ubin ikon diwarnai status. */
+/** Latar ubin ikon netral; warna status hanya di titik dan teks peringatan/mati. */
 export const TONE_TILE: Record<TwinTone, string> = {
-  ok: 'bg-status-ok-surface text-status-ok',
-  warn: 'bg-status-warn-surface text-status-warn',
-  down: 'bg-status-danger-surface text-status-danger',
+  ok: 'bg-surface-subtle text-fg-muted',
+  warn: 'bg-surface-subtle text-fg-muted',
+  down: 'bg-surface-subtle text-fg-muted',
   offline: 'bg-surface-subtle text-fg-muted',
   empty: 'bg-surface-subtle text-fg-muted',
 }

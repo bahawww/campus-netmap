@@ -15,7 +15,6 @@ import {
   Eye,
   History,
   KeyRound,
-  Lock,
   LogIn,
   Minus,
   MoreHorizontal,
@@ -660,7 +659,7 @@ function accountFacts(u: AuditUser, log: LogState) {
 
 const shortDate = (t: number) => dateTime(t, { day: 'numeric', month: 'short' })
 
-const DETAIL_CELL = 'flex min-h-12 min-w-0 items-center justify-between gap-4 rule-b @xl:min-h-0 @xl:flex-col @xl:items-stretch @xl:justify-start @xl:gap-1 @xl:py-3 @xl:odd:pr-6 @xl:even:pl-6 @xl:even:rule-l'
+const DETAIL_CELL = 'flex min-h-10 min-w-0 items-center justify-between gap-4 @xl:min-h-0 @xl:flex-col @xl:items-stretch @xl:justify-start @xl:gap-1'
 
 const USER_SKEL_ROWS: readonly [string, string][] = [
   ['56%', '40%'],
@@ -747,7 +746,7 @@ function UserDetailSkeleton({ phone }: { phone: boolean }) {
 
       <div className="flex flex-col gap-2 pt-6 lg:px-6">
         <div className="flex h-5 items-center"><Skeleton width={48} height={16} radius={1} index={1} /></div>
-        <div className="grid grid-cols-1 rule-t @xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-y-3 @xl:grid-cols-2 @xl:gap-x-8 @xl:gap-y-4">
           {DETAIL_SKEL_CELLS.map(([dtW, ddW], i) => (
             <div key={i} className={DETAIL_CELL}>
               <div className="flex h-5 shrink-0 items-center @xl:h-4"><Skeleton width={dtW} height={12} radius={1} index={i % 3} /></div>
@@ -853,7 +852,7 @@ function UserDetail({ u, self, now, log, names, onDone, onDeleted }: { u: AuditU
 
       <section aria-labelledby="akun-judul" className="flex flex-col gap-2 pt-6 lg:px-6">
         <h3 id="akun-judul" className="text-body font-emphasis text-fg">Akun</h3>
-        <dl className="grid grid-cols-1 rule-t @xl:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-y-3 pt-3 rule-t @xl:grid-cols-2 @xl:gap-x-8 @xl:gap-y-4">
           <div className={cell}>
             <dt className={dt}>Username</dt>
             <dd className={cn(dd, 'tabular-nums slashed-zero')}>@{u.username}</dd>
@@ -934,7 +933,7 @@ function UserDetail({ u, self, now, log, names, onDone, onDeleted }: { u: AuditU
           ) : log.status !== 'ready' ? (
             <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: log audit tidak tersedia" />} isCompact title="Log audit tidak tersedia" description="Aktivitas pengguna ikut log audit yang belum bisa dimuat. Buka tab Log aktivitas untuk mencoba lagi." />
           ) : recent.length === 0 ? (
-            <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: belum ada aktivitas" />} isCompact title="Belum ada aktivitas" description={`Tidak ada entri atas nama ${u.username} di ${log.items.length} entri terbaru yang dimuat.`} />
+            <EmptyState icon={<EmptyFigure name="Terminal" label="Terminal: belum ada aktivitas" />} isCompact title="Belum ada aktivitas" description={`Riwayat login, perubahan peta, dan penanganan alarm oleh ${u.username} akan tercatat di sini.`} />
           ) : (
             <ul aria-label={`Aktivitas terbaru ${u.username}`} className="flex flex-col">
               {recent.map((x, i) => {
@@ -1059,13 +1058,6 @@ function RolesView({ users, ready, loading, phone }: { users: AuditUser[]; ready
       </button>
     )
   }
-  const lockNote = (
-    <p className="flex items-start gap-2 rounded-inset bg-surface-subtle p-3 text-caption text-fg-muted">
-      <span className="flex h-5 shrink-0 items-center"><Lock aria-hidden="true" size={16} className="shrink-0" /></span>
-      Tiga peran ini tetap. Ubah peran seseorang dari tab Pengguna.
-    </p>
-  )
-
   if (phone) {
     return (
       <div className="flex flex-col gap-3">
@@ -1086,7 +1078,6 @@ function RolesView({ users, ready, loading, phone }: { users: AuditUser[]; ready
             </section>
           )
         })}
-        {lockNote}
       </div>
     )
   }
@@ -1110,14 +1101,12 @@ function RolesView({ users, ready, loading, phone }: { users: AuditUser[]; ready
             </section>
           )
         })}
-        <div className="p-2 pt-4">{lockNote}</div>
       </div>
 
       <section aria-labelledby="matriks-judul" className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-card border border-line bg-surface">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 px-6 pt-5 pb-4">
           <div className="flex min-w-0 flex-col gap-1">
             <h2 id="matriks-judul" className="text-body font-emphasis text-fg">Izin per peran</h2>
-            <p className="text-caption text-fg-muted">Tiap peran mencakup semua izin peran di bawahnya.</p>
           </div>
           <div aria-hidden="true" className="flex flex-wrap items-center gap-4 text-caption text-fg-muted">
             <span className="flex items-center gap-2"><PermMark state="own" />Mulai di peran ini</span>
@@ -1627,7 +1616,7 @@ export default function Access({ user }: { user?: string }) {
         <EmptyState icon={users.length ? <EmptyFigure name="Sieve" label="Sieve: filter tanpa hasil" /> : <EmptyFigure name="Lockers" label="Lockers: belum ada pengguna" />}
           isCompact
           title={users.length ? 'Pengguna tidak ditemukan' : 'Belum ada pengguna'}
-          description={users.length ? 'Ubah kata kunci pencarian atau filter peran.' : 'Tambahkan akun lewat tombol Tambah pengguna.'}
+          description={users.length ? 'Ubah kata kunci pencarian atau filter peran.' : 'Tambahkan akun untuk mengatur peran admin, editor, atau pengamat beserta akses audit tiap pengguna.'}
           actions={users.length ? <Button size="sm" variant="secondary" label="Reset filter" onClick={resetUserFilters} /> : undefined}
         />
       </div>
@@ -1835,7 +1824,7 @@ export default function Access({ user }: { user?: string }) {
                   description={
                     hasAuditFilter
                       ? 'Ubah filter aksi, aktor, atau kata kunci pencarian untuk melihat entri lain.'
-                      : 'Aktivitas login, perubahan akun, alarm, dan edit peta akan muncul di sini. Pilih rentang yang lebih panjang untuk melihat entri lama.'
+                      : 'Riwayat login, perubahan akun, penanganan alarm, dan edit peta akan tercatat di sini untuk keperluan audit.'
                   }
                   actions={hasAuditFilter
                     ? <Button size="sm" variant="secondary" label="Reset filter" onClick={resetAuditFilters} />

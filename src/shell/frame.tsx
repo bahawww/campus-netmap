@@ -173,7 +173,7 @@ export function SideNav({ width, collapsible, activeKey, className, head, foot, 
       <div data-sidebar className={cn('box-border flex h-full shrink-0 flex-col gap-4 bg-canvas pt-3 pb-2', className)} style={{ width }}>
         {head}
         <nav aria-label="Navigasi samping" style={{ width }} className="box-border flex min-h-0 max-w-full flex-1 basis-0 flex-col overflow-hidden">
-          <div ref={boxRef} className="relative isolate flex min-h-0 flex-1 basis-0 flex-col gap-3 overflow-x-hidden overflow-y-auto px-2">
+          <div ref={boxRef} className="relative isolate flex min-h-0 flex-1 basis-0 flex-col gap-5 overflow-x-hidden overflow-y-auto px-2">
             <span aria-hidden="true" data-sidenav-pill="" ref={pillRef} className="ui-nav-pill pointer-events-none absolute top-0 left-0 -z-10 rounded-inset bg-surface-active opacity-0" />
             {children}
           </div>
@@ -184,9 +184,9 @@ export function SideNav({ width, collapsible, activeKey, className, head, foot, 
   )
 }
 
-export function SideNavSection({ title, separator, children }: { title: string; separator?: boolean; children: ReactNode }) {
+export function SideNavSection({ title, children }: { title: string; separator?: boolean; children: ReactNode }) {
   return (
-    <div role="group" aria-label={title} className={cn('flex flex-col gap-1', separator && 'border-t border-line pt-3')}>
+    <div role="group" aria-label={title} className="flex flex-col gap-1">
       <div className="flex flex-col gap-1">{children}</div>
     </div>
   )

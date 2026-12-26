@@ -34,13 +34,11 @@ export function TelemetryControls({
         {legend.gradient && (
           <span className="inline-flex items-center gap-1 tabular-nums">
             <span>{legend.gradient.minLabel}</span>
-            <span
-              aria-hidden="true"
-              className="inline-block h-2 w-16 rounded-badge"
-              style={{
-                background: `linear-gradient(90deg, ${legend.gradient.from} 0%, ${legend.gradient.mid} 50%, ${legend.gradient.to} 100%)`,
-              }}
-            />
+            <span aria-hidden="true" className="inline-flex items-center gap-1">
+              {[legend.gradient.from, legend.gradient.mid, legend.gradient.to].map((color, i) => (
+                <span key={i} className="inline-block h-2 w-4 rounded-badge" style={{ background: color }} />
+              ))}
+            </span>
             <span>{legend.gradient.maxLabel}</span>
           </span>
         )}

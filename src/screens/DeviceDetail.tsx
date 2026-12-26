@@ -7,7 +7,7 @@
 import { DataState } from '../components/DataState'
 import { Fragment, useEffect, useRef, useState, type AnchorHTMLAttributes } from 'react'
 import { MapProvider } from 'react-map-gl/maplibre'
-import { ArrowRight, Check, Copy, ExternalLink, Info, MapPin, Pencil, SquareTerminal, X } from '../icons'
+import { ArrowRight, Check, Copy, ExternalLink, MapPin, Pencil, SquareTerminal, X } from '../icons'
 import { alarmAction, isOpen, useAlarms } from '../alarms'
 import { usePending } from '../pending'
 import { canEdit, useMe } from '../collab'
@@ -261,7 +261,7 @@ function Why({ d }: { d: Detail }) {
           { name: 'Baseline', values: a.baselineSeries, tone: 'neutral', label: `Baseline ${num(a.baselineSeries[a.baselineSeries.length - 1] ?? 0, 1)} ${a.unit}` },
         ]}
       />
-      <div className="flex flex-col gap-3 pt-3 rule-t">
+      <div className="flex flex-col gap-3 mt-2 pt-2">
         <div className="flex flex-wrap items-baseline justify-between gap-1 gap-x-3 text-body">
           <span className="text-fg">Kontribusi fitur ke skor</span>
           <span className="text-caption tabular-nums text-fg-muted">
@@ -306,14 +306,13 @@ function Ports({ d, devProps, className }: { d: Detail; devProps?: DevicePropsEx
   return (
     <div className={cn('flex flex-col gap-4', className)}>
       {devProps && data && (devProps.ports || data.links.some((l) => l.a === devProps.id || l.b === devProps.id) || showPoe) && (
-        <Panel title="Panel fisik dan PoE" subtitle="Status port kabel yang dipetakan dan anggaran daya PoE">
+        <Panel title="Panel fisik dan PoE">
           <PortGrid dev={devProps} links={data.links} names={names} devices={data.devices.features} />
         </Panel>
       )}
       <Panel
         title="Antarmuka dan port"
-      subtitle="Data utilisasi dan error per antarmuka perangkat"
-      meta={
+        meta={
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Meta className="tabular-nums" items={[`${d.ports.total} port`, `${rows.length} ditampilkan`]} />
           {issueCount > 0 && (
@@ -336,7 +335,7 @@ function Ports({ d, devProps, className }: { d: Detail; devProps?: DevicePropsEx
             <EmptyState icon={<EmptyFigure name="Patch" label="Patch: tidak ada antarmuka" />}
               isCompact
               title="Tidak ada antarmuka untuk ditampilkan"
-              description={filter === 'issue' ? 'Semua antarmuka beroperasi normal tanpa error.' : 'Belum ada data antarmuka dari perangkat ini.'}
+              description={filter === 'issue' ? 'Semua antarmuka beroperasi normal tanpa error.' : 'Setelah metrik antarmuka aktif, daftar port menampilkan status, VLAN, utilisasi, dan galat per port.'}
             />
           }
           columns={[
@@ -382,7 +381,7 @@ function Ports({ d, devProps, className }: { d: Detail; devProps?: DevicePropsEx
           <EmptyState icon={<EmptyFigure name="Patch" label="Patch: tidak ada antarmuka" />}
             isCompact
             title="Tidak ada antarmuka untuk ditampilkan"
-            description={filter === 'issue' ? 'Semua antarmuka beroperasi normal tanpa error.' : 'Belum ada data antarmuka dari perangkat ini.'}
+            description={filter === 'issue' ? 'Semua antarmuka beroperasi normal tanpa error.' : 'Setelah metrik antarmuka aktif, daftar port menampilkan status, VLAN, utilisasi, dan galat per port.'}
           />
         )}
       </div>
@@ -439,11 +438,6 @@ const clock = (t: number) => {
   return `${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-const BOX: Partial<Record<RowTone, string>> = {
-  down: 'bg-status-danger-surface',
-  warning: 'bg-status-warn-surface',
-}
-
 /** Kotak status di bawah judul: kenapa perangkat ini bermasalah dan alarm yang menyertainya (Akui, Buka alarm). */
 function StatusBox({ id, row, tone, health, hasAlarmLink = true }: { id: string; row?: DeviceRow; tone: RowTone; health: Health; hasAlarmLink?: boolean }) {
   const alarms = useAlarms((s) => s.active)
@@ -480,8 +474,8 @@ function StatusBox({ id, row, tone, health, hasAlarmLink = true }: { id: string;
         : tone === 'down'
           ? `Tidak menjawab ping${row?.cutCount ? `; ${row.cutCount} ${row.cutAp ? 'AP' : 'perangkat'} di bawahnya ikut terputus` : ''}.`
           : 'Skor anomali di atas ambang. Lihat penjelasan di bawah.'
-  const tint = recovered ? 'bg-surface-subtle' : (BOX[tone] ?? 'bg-surface-subtle')
-  const text = recovered ? 'text-fg' : tone === 'down' ? 'text-status-danger' : tone === 'warning' ? 'text-status-warn' : 'text-fg'
+  const tint = 'bg-surface-subtle'
+  const text = 'text-fg'
 
   return (
     // Mockup .alert: radius 12, padding 12/16, ikon 18 (di sini 20 = skala ikon), judul 14/500, teks dan tautan 13
@@ -512,18 +506,17 @@ const uptimeOf = (hs?: HourStat[] | null) => {
   return n ? ((hs ?? []).reduce((a, x) => a + x.up, 0) / n) * 100 : null
 }
 
-/** Tiga angka di bawah status: uptime 7 hari, paket hilang, port aktif. Garis atas-bawah selebar panel, pemisah tegak. */
-// Mockup .dband: sel padding 12/16 (sel pertama 24 di panel, 0 di ponsel/halaman), label 12, angka 20/28
+/** Tiga angka di bawah status: uptime 7 hari, paket hilang, port aktif. Baris sebaris tanpa kotak/garis KPI. */
 function Band({ items, inset }: { items: { label: string; value: string; tone?: 'error' | 'warning' }[]; inset: 'panel' | 'none' }) {
   return (
-    <dl className="grid grid-cols-3 rule-t rule-b">
-      {items.map((it, i) => {
+    <dl className={cn('flex flex-wrap items-baseline gap-x-6 gap-y-2 py-2', inset === 'panel' && 'px-6')}>
+      {items.map((it) => {
         const [main, rest] = it.value.includes('/') ? it.value.split('/') : [it.value, undefined]
         return (
-          <div key={it.label} className={cn('flex min-w-0 flex-col gap-1 py-3', i > 0 && 'rule-l', inset === 'panel' ? (i > 0 ? 'px-4' : 'ps-6 pe-4') : i > 0 ? 'px-3' : 'pe-3')}>
+          <div key={it.label} className="flex min-w-0 items-baseline gap-2">
             <dt className="truncate text-caption text-fg-muted">{it.label}</dt>
-            <dd className={cn('text-heading tabular-nums slashed-zero', it.tone === 'error' ? 'text-status-danger' : it.tone === 'warning' ? 'text-status-warn' : 'text-fg')}>
-              {main}{rest !== undefined && <span className="text-body text-fg-muted">/{rest}</span>}
+            <dd className={cn('text-body font-emphasis tabular-nums slashed-zero', it.tone === 'error' ? 'text-status-danger' : it.tone === 'warning' ? 'text-status-warn' : 'text-fg')}>
+              {main}{rest !== undefined && <span className="text-caption font-body text-fg-muted">/{rest}</span>}
             </dd>
           </div>
         )
@@ -561,7 +554,7 @@ function LatencyChart({ name, day, loading, dead, since, hasMedian }: { name: st
           <span className="sr-only">Memuat riwayat latensi…</span>
         </div>
       ) : (
-        <p className="flex min-h-35 items-center justify-center rounded-panel bg-surface-subtle px-4 py-4 text-center text-caption text-fg-muted">Belum ada riwayat ping untuk 24 jam terakhir.</p>
+        <p className="flex min-h-35 items-center justify-center rounded-panel bg-surface-subtle px-4 py-4 text-center text-caption text-fg-muted">Grafik tren latensi 24 jam akan muncul di sini setelah sampel ping terkumpul.</p>
       )}
     </section>
   )
@@ -677,7 +670,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   const health: Health = ping ? (ping.status === 'down' ? 'down' : d.device.health === 'down' || d.device.health === 'unknown' ? 'online' : d.device.health) : d.device.health
   const statusTone: DeviceStatusTone = HEALTH_TONE[health]
   // Baris daftar tahu "Terputus" (akar masalah ada di atasnya); bila tidak ada, ikuti ping dan metrik
-  const tone: RowTone = row && (row.tone === 'cut' || (row.tone === 'down' && statusTone === 'down')) ? row.tone : HEALTH_ROW[statusTone]
+  const tone: RowTone = row && (row.tone === 'cut' || row.tone === 'down') ? row.tone : HEALTH_ROW[statusTone]
   const dead = tone === 'down' || tone === 'cut'
   const s = d.stats
   const alarm = alarms.find((a) => a.device === id && a.state !== 'resolved')
@@ -705,12 +698,10 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
 
   const kind = d.info.role || TYPE_LABEL[d.device.type]
   const room = stripCopy(d.device.room)
-  const place = [stripCopy(d.device.buildingName), stripCopy(d.device.floorName), room].filter(Boolean).join('\u00a0, ')
-  const where = [kind, place].filter(Boolean).join('\u00a0, ')
+  const place = [stripCopy(d.device.buildingName), stripCopy(d.device.floorName), room].filter(Boolean).join(', ')
+  const where = [kind, place].filter(Boolean).join(', ')
   // Halaman lebar: identitas lengkap di subjudul (jenis, lokasi, IP, model)
-  const whereLong = [where, d.device.ip, d.info.model].filter(Boolean).join('\u00a0, ')
-
-  const consoleNote = !admin ? 'Konsol diagnosis hanya untuk admin.' : dead ? 'Perangkat sedang mati atau terputus. Konsol diagnosis tetap bisa dijalankan untuk ping, traceroute, dan cek port.' : ''
+  const whereLong = [where, d.device.ip, d.info.model].filter(Boolean).join(', ')
 
   const devFeature = data?.devices.features.find((x) => x.properties.id === id)
   const devProps = devFeature?.properties as DevicePropsExt | undefined
@@ -834,9 +825,9 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   const technical = (
     <Panel title="Detail teknis">
       <MetadataList label={{ position: 'start', width: '8rem' }}>
-        {phone && <MetadataListItem label="Firmware">{d.info.firmware}</MetadataListItem>}
+        {phone && d.info.firmware && d.info.firmware !== '-' && <MetadataListItem label="Firmware">{d.info.firmware}</MetadataListItem>}
         {devProps?.vendor && <MetadataListItem label="Vendor">{devProps.vendor}</MetadataListItem>}
-        <MetadataListItem label="VLAN"><span className="tabular-nums slashed-zero">{d.info.vlans}</span></MetadataListItem>
+        {d.info.vlans && d.info.vlans !== '-' && <MetadataListItem label="VLAN"><span className="tabular-nums slashed-zero">{d.info.vlans}</span></MetadataListItem>}
         {devProps?.mgmtVlan !== undefined && <MetadataListItem label="VLAN manajemen"><span className="tabular-nums slashed-zero">VLAN {devProps.mgmtVlan}</span></MetadataListItem>}
         {rfSummary && <MetadataListItem label="Radio WiFi"><span className="tabular-nums">{rfSummary}</span></MetadataListItem>}
         {devProps && rackName(devProps) && <MetadataListItem label="Rak"><span className="tabular-nums">{formatRackSummary(devProps)}</span></MetadataListItem>}
@@ -863,8 +854,8 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
             </span>
           </MetadataListItem>
         )}
-        <MetadataListItem label="Peran">{d.info.role}</MetadataListItem>
-        <MetadataListItem label="Polling">{d.info.polling}</MetadataListItem>
+        {d.info.role && d.info.role !== '-' && <MetadataListItem label="Peran">{d.info.role}</MetadataListItem>}
+        {d.info.polling && d.info.polling !== '-' && <MetadataListItem label="Polling">{d.info.polling}</MetadataListItem>}
         <MetadataListItem label="CPU"><span className="tabular-nums">{pct(s.cpu, 0)}, rata-rata 7 hari {pct(s.cpuAvg7d, 0)}</span></MetadataListItem>
         <MetadataListItem label="Memori"><span className="tabular-nums">{pct(s.mem, 0)} dari {unit(s.memTotalGb, 'GB', 0)}</span></MetadataListItem>
         <MetadataListItem label="Menyala"><span className="tabular-nums">{health === 'down' || s.uptimeDays === 0 ? 'Tidak merespons' : `${num(s.uptimeDays)} hari, reboot terakhir ${s.lastReboot}`}</span></MetadataListItem>
@@ -889,7 +880,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
         </Panel>
       )}
       {(devProps.ports || neighbors.length > 0 || showPoe) && (
-        <Panel title="Peta port fisik" subtitle="Kabel terpasang di peta dan nomor port">
+        <Panel title="Peta port fisik">
           <PortGrid dev={devProps} links={data.links} names={allDevNames} devices={data.devices.features} />
         </Panel>
       )}
@@ -905,9 +896,9 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
           />
         </Panel>
       )}
-      <Panel title={`Neighbour (${neighbors.length})`} subtitle="Koneksi kabel nyata pada data digital twin">
+      <Panel title={`Neighbour (${neighbors.length})`}>
         {neighbors.length === 0 ? (
-          <EmptyState isCompact icon={<EmptyFigure name="Plug" label="Plug: belum ada kabel terpetakan" />} title="Belum ada neighbour" description="Tambahkan kabel antar perangkat pada Digital twin." />
+          <EmptyState isCompact icon={<EmptyFigure name="Plug" label="Plug: belum ada kabel terpetakan" />} title="Belum ada neighbour" description="Hubungkan kabel di Digital twin untuk melihat perangkat tetangga, port ujung-ke-ujung, dan panjang kabel." />
         ) : (
           <ul aria-label="Neighbour" className="nm-divide-rule -my-3">
             {neighbors.map(({ link, peer, myPort, peerPort, meta }) => {
@@ -940,23 +931,12 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
 
   const dummyNotice = metricsSource === 'dummy' && <DummyNotice />
 
-  // Perangkat mati: tidak ada pola untuk dinilai, jadi jangan tulis "Pola normal" di bawah status Mati
-  const analysis = (
+  const analysis = (d.anomaly || d.recommendations.length > 0) ? (
     <>
-      {d.anomaly ? (
-        <Why d={d} />
-      ) : !dead && (
-        <ListRow
-          role="status"
-          className="rounded-panel bg-surface-subtle px-4 py-3"
-          lead={<StatusDot variant="success" label="Pola normal" />}
-          title={`Tidak ada anomali di atas ambang ${num(0.8, 2)}`}
-          meta={<Meta items={['Pola normal', 'Pemantauan trafik, latensi, dan pola klien aktif']} />}
-        />
-      )}
-      {(d.anomaly || d.recommendations.length > 0) && <Recommendations d={d} />}
+      {d.anomaly && <Why d={d} />}
+      {d.recommendations.length > 0 && <Recommendations d={d} />}
     </>
-  )
+  ) : null
 
   const chart = <LatencyChart name={d.device.name} day={week?.slice(-24)} loading={week === undefined} dead={dead} since={row?.since} hasMedian={!phone} />
   const ports = <PortMap d={d} at={metricsAt ?? undefined} onAll={panel ? (onPage ? () => onPage('port') : undefined) : () => setTab('port')} />
@@ -1010,17 +990,11 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
         {/* Mockup .dp-foot: padding 16/24, jarak 8; tombol utama 40, tiga tombol 32 berikon, petunjuk 12 */}
         <div className="nm-sticky-foot sticky bottom-0 mt-auto flex flex-col gap-2 bg-surface px-6 py-4 rule-t">
           {onPage && <Button size="md" variant="primary" label="Buka halaman perangkat" onClick={() => onPage()} className="w-full" />}
-          <div className="grid grid-cols-3 gap-2">
-            <Button size="sm" variant="secondary" icon={<MapPin aria-hidden="true" size={16} />} label="Di twin" href={mapHref} as={SpaLink} />
-            <Button size="sm" variant="secondary" icon={<Pencil aria-hidden="true" size={16} />} label="Ubah" isDisabled={!onEdit} onClick={onEdit} />
-            <Button size="sm" variant="secondary" icon={<SquareTerminal aria-hidden="true" size={16} />} label="Konsol" isDisabled={!admin || !onPage} onClick={() => onPage?.('konsol')} />
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="secondary" icon={<MapPin aria-hidden="true" size={16} />} label="Di twin" href={mapHref} as={SpaLink} className="flex-1" />
+            {onEdit && <Button size="sm" variant="secondary" icon={<Pencil aria-hidden="true" size={16} />} label="Ubah" onClick={onEdit} className="flex-1" />}
+            {admin && onPage && <Button size="sm" variant="secondary" icon={<SquareTerminal aria-hidden="true" size={16} />} label="Konsol" onClick={() => onPage('konsol')} className="flex-1" />}
           </div>
-          {consoleNote && (
-            <p className="flex items-start gap-2 text-caption text-fg-muted">
-              <Info aria-hidden="true" size={16} className="shrink-0" />
-              <span>{consoleNote}</span>
-            </p>
-          )}
         </div>
       </div>
     )

@@ -13,25 +13,15 @@ const TONE: Record<StatusDotVariant, string> = {
   info: 'bg-action',
   disconnected: 'border border-dashed border-line-strong bg-transparent',
 }
-// Cincin lembut 3 px untuk status hidup ("Langsung", alarm berjalan): warna titik 20%.
-const HALO: Record<StatusDotVariant, string> = {
-  success: 'ring-3 ring-status-ok-dot/20',
-  error: 'ring-3 ring-status-danger-dot/20',
-  warning: 'ring-3 ring-status-warn-dot/20',
-  neutral: 'ring-3 ring-line-strong/20',
-  info: 'ring-3 ring-action/20',
-  disconnected: '',
-}
-
 // Titik 8. Warna saja tidak cukup untuk pembaca layar: label jadi nama aksesibel.
-export function StatusDot({ variant, label, hasHalo, className }: {
+export function StatusDot({ variant, label, hasHalo: _hasHalo, className }: {
   variant: StatusDotVariant
   label: string
-  /** Cincin lembut 3 px (status hidup, mis. "Langsung"). */
+  /** @deprecated Tidak lagi dipakai; titik status tampil tanpa halo. */
   hasHalo?: boolean
   className?: string
 }) {
-  return <span role="img" aria-label={label} className={cn('inline-block size-2 shrink-0 rounded-full', TONE[variant], hasHalo && HALO[variant], className)} />
+  return <span role="img" aria-label={label} className={cn('inline-block size-2 shrink-0 rounded-full', TONE[variant], className)} />
 }
 
 // Teks status 13/20 medium berwarna; netral = teks utama 400; Terputus = teks sekunder.
@@ -56,7 +46,7 @@ const PILL: Record<StatusDotVariant, string> = {
  * Status bertitik (forms.html §status): titik 8 + label 13/20 medium berwarna status, jarak 8; `meta` 13/20 sekunder 400.
  * `isPill`: kapsul 24 bertint (padding 8 kiri, 12 kanan). Titik dekoratif: label sudah terbaca.
  */
-export function StatusLabel({ variant, label, meta, isPill, hasHalo, className }: {
+export function StatusLabel({ variant, label, meta, isPill, hasHalo: _hasHalo, className }: {
   variant: StatusDotVariant
   label: ReactNode
   meta?: ReactNode
@@ -66,7 +56,7 @@ export function StatusLabel({ variant, label, meta, isPill, hasHalo, className }
 }) {
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-2 text-caption whitespace-nowrap', TEXT[variant], isPill && cn('h-6 rounded-pill ps-2 pe-3', PILL[variant]), className)}>
-      <span aria-hidden="true" className={cn('inline-block size-2 shrink-0 rounded-full', TONE[variant], hasHalo && HALO[variant])} />
+      <span aria-hidden="true" className={cn('inline-block size-2 shrink-0 rounded-full', TONE[variant])} />
       <span className="min-w-0 truncate">{label}</span>
       {meta !== undefined && <span className="min-w-0 truncate font-body text-fg-muted tabular-nums slashed-zero">{meta}</span>}
     </span>

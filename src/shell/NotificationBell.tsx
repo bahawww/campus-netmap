@@ -28,9 +28,9 @@ function KindIcon({ n }: { n: Notif }) {
   const recovered = n.kind === 'system' && n.title.endsWith(' pulih')
   const I = n.kind === 'alarm' ? TriangleAlert : recovered ? CheckCircle2 : Wrench
   const tone = n.kind === 'alarm'
-    ? (n.critical ? 'bg-status-danger-surface text-status-danger' : 'bg-status-warn-surface text-status-warn')
-    : recovered ? 'bg-status-ok-surface text-status-ok' : 'bg-surface-subtle text-fg-muted'
-  return <span aria-hidden="true" className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', tone)}><I className="size-4" /></span>
+    ? (n.critical ? 'text-status-danger' : 'text-status-warn')
+    : 'text-fg-muted'
+  return <span aria-hidden="true" className={cn('flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-subtle', tone)}><I className="size-4" /></span>
 }
 
 // Baris lokasi (mockup): "[IP · ]Lantai 1 · LB.03 · ◌ 4 perangkat ikut terputus". Lingkar putus-putus = status Terputus

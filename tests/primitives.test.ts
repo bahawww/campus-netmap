@@ -125,7 +125,8 @@ describe('primitif showcase Opsi 0: Toast, motion', () => {
     expect(openDanger).toContain('Hapus denah latar?')
     expect(openDanger).toContain('Ruangan tetap aman.')
     const openPlain = html(createElement(ConfirmAction, { open: true, question: 'Hapus denah latar?', confirmText: 'Hapus', onConfirm: () => {} }))
-    expect(box(openDanger)).not.toBe(box(openPlain)) // danger memberi tint error: kelas kotak berbeda
+    expect(box(openDanger)).toBe(box(openPlain)) // wadah tetap netral; warna hanya pada tombol konfirmasi
+    expect(openDanger).toContain('bg-status-danger')
     expect(openDanger).toContain('>Hapus<')
     expect(openDanger).toContain('>Batal<')
 

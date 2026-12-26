@@ -21,7 +21,7 @@ import { DayAxis, DayGrid, DayLegend } from '../components/DayGrid'
 import { RouterLink } from '../components/Panel'
 import { DATA_TIMEOUT_MS, DataState } from '../components/DataState'
 import { Notice } from '../components/Notice'
-import { KpiTiles, type Kpi } from './dashUi'
+import { SummaryRow, type SummaryItem } from './dashUi'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { SlaRowsSkeleton } from '../components/Skeletons'
 import { toast } from '../toast'
@@ -190,7 +190,7 @@ function RowsView({ rows, first, label, target, sortBy, sortDir, onSort, hrefOf,
       { key: 'uptime', header: 'Uptime', align: 'end', sortable: true, width: pixel(120), renderCell: (r) => <UptimeCell uptime={r.uptime} target={target} /> },
       { key: 'incidents', header: 'Insiden', align: 'end', sortable: true, width: pixel(88), renderCell: (r) => <span className="text-body tabular-nums slashed-zero">{num(r.incidents)}</span> },
       { key: 'longestDown', header: 'Gangguan terlama', sortable: true, width: pixel(160), renderCell: (r) => <span className={cn('whitespace-nowrap text-body tabular-nums slashed-zero', !r.longestDown && 'text-fg-muted')}>{r.longestDown ? dur(r.longestDown) : 'Tidak ada'}</span> },
-      { key: 'rtt', header: 'RTT rata-rata', align: 'end', sortable: true, width: pixel(120), renderCell: (r) => <span className="whitespace-nowrap text-body tabular-nums slashed-zero">{rttOf(r.rtt)}</span> },
+      { key: 'rtt', header: 'RTT', align: 'end', sortable: true, width: pixel(120), renderCell: (r) => <span className="whitespace-nowrap text-body tabular-nums slashed-zero">{rttOf(r.rtt)}</span> },
       {
         key: 'coverage',
         header: 'Data ping',
@@ -331,27 +331,6 @@ function BuildingSlaSkeleton({ rows, label }: { rows: number; label: string }) {
           </div>
         ))}
       </div>
-      <span className="sr-only">{label}</span>
-    </div>
-  )
-}
-
-// Kerangka daftar Gangguan berulang: py-3 + dua baris kanan (60 + garis = 61 px) di desktop maupun ponsel.
-function RecurringFaultsSkeleton({ rows = 3, label }: { rows?: number; label: string }) {
-  return (
-    <div role="status" aria-label={label} className="flex flex-col">
-      {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex items-start justify-between gap-3 border-t border-line py-3 sm:px-6">
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="flex h-5 items-center"><Skeleton index={i} className="h-4 w-32 max-w-full" /></span>
-            <span className="flex h-4 items-center"><Skeleton index={i} className="h-3 w-48 max-w-full" /></span>
-          </div>
-          <div className="flex shrink-0 flex-col items-end">
-            <span className="flex h-5 items-center"><Skeleton index={i} className="h-4 w-12" /></span>
-            <span className="flex h-4 items-center"><Skeleton index={i} className="h-3 w-28" /></span>
-          </div>
-        </div>
-      ))}
       <span className="sr-only">{label}</span>
     </div>
   )
@@ -687,60 +666,59 @@ export default function Laporan({ building }: { building?: string }) {
     </span>
   )
 
-  // Pita KPI (mockup 1440: lima ubin, 390: 2x2): angka besar + satuan kecil ("99,69" + "%", "2" + "/8 gedung", "2 j 14" + "mnt").
-  // Catatan: centang hijau saat memenuhi target, teks merah saat di bawah target; angka tetap warna teks.
-  const kpis = useMemo<Kpi[] | null>(() => {
-    if (loading || !rep) {
-      if (!loading) return null
-      // Kampus di pita lebar (@3xl): satu ubin memesan catatan dua baris (seperti Uptime/Insiden final); di 2x2 ponsel shortNote tetap satu baris
-      const labels = isCampus ? ['Uptime kampus', 'Di bawah target', 'Insiden', 'Gangguan terlama', 'Data ping'] : ['Uptime', 'RTT rata-rata', 'Insiden', 'Data ping']
-      return labels.map((label, i) => ({
-        id: String(i),
-        label,
-        value: NONE,
-        note: isCampus && i === 0 ? <>Memuat…<br />{'\u00a0'}</> : 'Memuat…',
-        shortNote: isCampus && i === 0 ? 'Memuat…' : undefined,
-        wideOnly: i === 4,
-      }))
-    }
+// Ringkasan sebaris (tanpa ubin KPI)
+  const kpis = useMemo<SummaryItem[] | null>(() => {
+    if (loading || !rep) return null
     if (isCampus && summary) {
-      const delta = rep.prevIncidents == null ? null : summary.totalIncidents - rep.prevIncidents
       const level = slaLevel(summary.avgUptime, rep.target)
       const worst = summary.worst?.longestDown ? shortDur(summary.worst.longestDown) : null
       const lowCov = summary.avgCoverage < LOW_COVERAGE
-      return [
+      const out: SummaryItem[] = [
         {
-          id: 'up', label: 'Uptime kampus', value: upNum(summary.avgUptime, rep.target), unit: summary.avgUptime === null ? undefined : '%',
-          noteTone: level === 'ok' ? 'up' : level ? 'down' : undefined,
-          note: `${level === null ? 'Belum ada sampel' : level === 'ok' ? 'Di atas target' : 'Di bawah target'} ${pct(rep.target, 1)}${lowCov ? `, sampel baru ${pctOf(summary.avgCoverage, 0)}` : ''}`,
-          // Ponsel (mockup 390): catatan satu baris
-          shortNote: level === null ? 'Belum ada sampel' : level === 'ok' ? 'Di atas target' : 'Di bawah target',
+          id: 'up',
+          label: 'Uptime kampus',
+          value: upNum(summary.avgUptime, rep.target),
+          unit: summary.avgUptime === null ? undefined : '%',
+          tone: level && level !== 'ok' ? 'down' : 'neutral',
+          detail: level === null || level === 'ok' ? undefined : 'di bawah target',
         },
         {
-          id: 'below', label: 'Di bawah target', value: num(summary.below), unit: `/${num(summary.monitored)} gedung`, shortUnit: `/${num(summary.monitored)}`, noteTone: summary.below ? 'down' : undefined,
-          note: summary.below ? names(summary.belowNames) : 'Semua gedung memenuhi target',
+          id: 'below',
+          label: 'Di bawah target',
+          value: num(summary.below),
+          unit: `/${num(summary.monitored)} gedung`,
+          tone: summary.below ? 'down' : 'neutral',
+          detail: summary.below ? names(summary.belowNames) : undefined,
         },
         {
-          id: 'inc', label: 'Insiden', value: num(summary.totalIncidents),
-          note: delta === null ? `Dalam ${days} hari terakhir` : delta === 0 ? `Sama dengan ${days} hari sebelumnya` : `${delta > 0 ? 'Naik' : 'Turun'} ${num(Math.abs(delta))} dari ${days} hari sebelumnya`,
-          shortNote: delta === null ? `${days} hari terakhir` : delta === 0 ? 'Sama' : `${delta > 0 ? 'Naik' : 'Turun'} ${num(Math.abs(delta))}`,
+          id: 'inc',
+          label: 'Insiden',
+          value: num(summary.totalIncidents),
         },
-        { id: 'down', label: 'Gangguan terlama', value: worst ? worst.value : NONE, unit: worst?.unit, note: summary.worst ? summary.worst.name : 'Tidak ada gangguan' },
-        // Ubin kelima (hanya desktop): API belum memberi rata-rata waktu pulih, jadi cakupan sampel ping kampus yang ditampilkan
-        { id: 'cov', label: 'Data ping', value: num(summary.avgCoverage, 0), unit: '%', noteTone: lowCov ? 'warn' : undefined, note: lowCov ? 'Sampel pemantauan sebagian' : `Sampel status ${days} hari`, wideOnly: true },
       ]
+      if (worst) {
+        out.push({ id: 'down', label: 'Gangguan terlama', value: worst.value, unit: worst.unit, detail: summary.worst?.name })
+      }
+      out.push({
+        id: 'cov',
+        label: 'Data ping',
+        value: num(summary.avgCoverage, 0),
+        unit: '%',
+        tone: lowCov ? 'warn' : 'neutral',
+      })
+      return out
     }
     if (selRow) {
       const lvl = slaLevel(selRow.uptime, rep.target)
       return [
-        { id: 'up', label: 'Uptime', value: upNum(selRow.uptime, rep.target), unit: selRow.uptime === null ? undefined : '%', noteTone: lvl === 'ok' ? 'up' : lvl ? 'down' : undefined, note: `Target ${pct(rep.target, 1)}` },
-        { id: 'rtt', label: 'RTT rata-rata', value: selRow.rtt === null ? NONE : num(selRow.rtt, 1), unit: selRow.rtt === null ? undefined : 'ms', note: `${num(selRow.devices?.length ?? 0)} perangkat` },
-        { id: 'inc', label: 'Insiden', value: num(selRow.incidents), note: selRow.longestDown ? `Terlama ${dur(selRow.longestDown)}` : 'Tanpa gangguan' },
-        { id: 'cov', label: 'Data ping', value: num(selRow.coverage, 1), unit: '%', noteTone: selRow.coverage < LOW_COVERAGE ? 'warn' : undefined, note: selRow.coverage < LOW_COVERAGE ? 'Sampel pemantauan sebagian' : 'Sampel tersedia' },
+        { id: 'up', label: 'Uptime', value: upNum(selRow.uptime, rep.target), unit: selRow.uptime === null ? undefined : '%', tone: lvl && lvl !== 'ok' ? 'down' : 'neutral' },
+        { id: 'rtt', label: 'RTT rata-rata', value: selRow.rtt === null ? NONE : num(selRow.rtt, 1), unit: selRow.rtt === null ? undefined : 'ms' },
+        { id: 'inc', label: 'Insiden', value: num(selRow.incidents) },
+        { id: 'cov', label: 'Data ping', value: num(selRow.coverage, 1), unit: '%', tone: selRow.coverage < LOW_COVERAGE ? 'warn' : 'neutral' },
       ]
     }
     return null
-  }, [loading, rep, isCampus, summary, selRow, days])
+  }, [loading, rep, isCampus, summary, selRow])
 
   // Kepala desktop (mockup): segmen periode sm, Cetak laporan dan Kirim terjadwal sm di kanan judul.
   // Di bawah sm segmen pindah ke bawah sub-menu (selebar penuh) dan dua tombol ke bawah KPI, supaya kepala Laporan setinggi kepala
@@ -781,11 +759,11 @@ export default function Laporan({ building }: { building?: string }) {
           ? <SlaRowsSkeleton rows={expected || 5} label="Memuat tabel laporan SLA…" />
           : <BuildingSlaSkeleton rows={expected || 5} label="Memuat tabel laporan SLA…" />
       }
-      className="border-t border-line py-4 sm:px-6"
+      className="py-4 sm:px-6"
     >
       {!rep || !rep.rows.length ? (
-        <div className="border-t border-line py-4 sm:px-6">
-          <EmptyState icon={<EmptyFigure name="Plot" label="Plot: belum ada data pemantauan" />} title="Belum ada data pemantauan" description={`Tidak ada sampel status dalam ${days} hari terakhir. Laporan terisi setelah pemantau berjalan.`} />
+        <div className="py-4 sm:px-6">
+          <EmptyState icon={<EmptyFigure name="Plot" label="Plot: belum ada data pemantauan" />} title="Belum ada data pemantauan" description={`Setelah sampel ping terkumpul selama ${days} hari, halaman ini menampilkan uptime per gedung, kotak status harian, dan ekspor SLA.`} />
         </div>
       ) : isCampus ? (
         <RowsView
@@ -810,8 +788,8 @@ export default function Laporan({ building }: { building?: string }) {
           />
         </>
       ) : (
-        <div className="border-t border-line py-4 sm:px-6">
-          <EmptyState isCompact icon={<EmptyFigure name="Plot" label="Plot: belum ada perangkat dipantau" />} title="Belum ada perangkat" description="Gedung ini belum punya perangkat yang dipantau." />
+        <div className="py-4 sm:px-6">
+          <EmptyState isCompact icon={<EmptyFigure name="Plot" label="Plot: belum ada perangkat dipantau" />} title="Belum ada perangkat" description="Pasang perangkat ber-IP di gedung ini untuk melacak uptime, RTT rata-rata, dan riwayat insiden per perangkat." />
         </div>
       )}
     </DataState>
@@ -853,48 +831,37 @@ export default function Laporan({ building }: { building?: string }) {
           />
         ) : (
           <>
-            {kpis && <div className={cn('print:hidden', dim)}><KpiTiles items={kpis} label={selRow ? `Ringkasan SLA ${selRow.name}` : 'Ringkasan SLA kampus'} /></div>}
+            {kpis && <div className={cn('print:hidden', dim)}><SummaryRow items={kpis} label={selRow ? `Ringkasan SLA ${selRow.name}` : 'Ringkasan SLA kampus'} /></div>}
             <div className="sm:hidden print:hidden">{printBtn(true)}</div>
 
-            <ReportCard id="sla" className={cn('sm:mt-4', dim)} title={slaTitle} subtitle={slaSub} meta={`${days} hari`} aside={(rep ? rep.grid : true) && !err ? <DayLegend showMaint={hasMaintGrid} className="basis-full sm:basis-auto" /> : undefined}>
+            <ReportCard id="sla" className={dim} title={slaTitle} subtitle={slaSub} meta={`${days} hari`} aside={(rep ? rep.grid : true) && !err ? <DayLegend showMaint={hasMaintGrid} className="basis-full sm:basis-auto" /> : undefined}>
               {slaBody}
             </ReportCard>
 
             {isCampus && summary && summary.orphanRows.length > 0 && (
               <Notice
                 status="info"
-                title={`Perangkat tanpa gedung (${num(summary.orphanDeviceCount)}) dipisahkan dari KPI uptime kampus`}
+                title={`Perangkat tanpa gedung (${num(summary.orphanDeviceCount)}) dipisahkan dari uptime kampus`}
                 description="Perangkat yang belum ditetapkan ke gedung tetap tersedia di laporan perangkat, tetapi tidak dicampur ke rata-rata berbobot gedung."
                 action={<Button as={RouterLink} href={hrefOf('tanpa-gedung')} variant="secondary" size="sm" label="Lihat tanpa gedung" />}
               />
             )}
 
-            {isCampus && (
+            {isCampus && (alarmErr || (recentAlarms !== null && recurringFaults.length > 0)) && (
               <ReportCard
                 id="berulang"
                 className={dim}
                 title="Gangguan berulang"
-                subtitle={alarmCapped ? `Perangkat dengan minimal 2 insiden dalam ${days} hari (dari maks 500 alarm terbaru)` : `Perangkat dengan minimal 2 insiden akar dalam ${days} hari terakhir`}
+                subtitle={alarmCapped ? `Minimal 2 insiden dalam ${days} hari (maks 500 terbaru)` : `Minimal 2 insiden dalam ${days} hari`}
               >
                 {alarmErr ? (
-                  <div className="border-t border-line p-4 sm:px-6">
+                  <div className="p-4 sm:px-6">
                     <Notice status="warning" title="Ringkasan gangguan berulang belum dapat dimuat" description="Server tidak menjawab permintaan /api/alarms." />
-                  </div>
-                ) : !recentAlarms ? (
-                  <RecurringFaultsSkeleton rows={3} label="Memuat gangguan berulang…" />
-                ) : recurringFaults.length === 0 ? (
-                  <div className="border-t border-line py-4 sm:px-6">
-                    <EmptyState
-                      isCompact
-                      icon={<EmptyFigure name="Hub" label="Hub: tidak ada gangguan berulang" />}
-                      title="Tidak ada gangguan berulang"
-                      description={`Tidak ada perangkat yang mengalami 2 insiden atau lebih dalam ${days} hari terakhir.`}
-                    />
                   </div>
                 ) : (
                   <ul aria-label="Perangkat dengan gangguan berulang" className="m-0 flex list-none flex-col p-0">
                     {recurringFaults.map((f) => (
-                      <li key={f.device} className="flex flex-wrap items-start justify-between gap-3 border-t border-line py-3 sm:px-6">
+                      <li key={f.device} className="flex flex-wrap items-start justify-between gap-3 border-t border-line py-3 first:border-t-0 sm:px-6">
                         <div className="flex min-w-0 flex-1 flex-col gap-1">
                           <a href={devicePath(f.device)} onClick={(e) => onLinkClick(e)} className="text-body font-emphasis text-fg hover:underline underline-offset-4">
                             {f.name}
@@ -914,13 +881,13 @@ export default function Laporan({ building }: { building?: string }) {
           </>
         )}
 
-        <div className="sm:-mt-2 print:hidden">
-          <ReportCard id="ekspor" title="Pusat ekspor" subtitle={`Unduh sekali, memakai periode ${days} hari di atas.`} className="print:hidden">
+        <div className="print:hidden">
+          <ReportCard id="ekspor" title="Pusat ekspor" className="print:hidden">
             <ul className="m-0 flex list-none flex-col p-0">
               {exportRows.map((row) => {
                 const Icon = row.icon
                 return (
-                  <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-line py-4 sm:px-6">
+                  <li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-line py-4 first:border-t-0 sm:px-6">
                     <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-inset bg-surface-subtle text-fg-muted"><Icon size={16} /></span>
                     <span className="flex min-w-0 grow basis-48 flex-col">
                       <span className="text-body font-emphasis text-fg">{row.title}</span>

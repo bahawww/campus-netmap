@@ -774,7 +774,7 @@ export default function Devices({ id }: { id?: string }) {
     <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />}
       isCompact
       title="Belum ada perangkat"
-      description={editor ? 'Tambah perangkat di sini atau lewat mode edit peta Digital twin untuk mulai memantau.' : 'Perangkat ditambahkan lewat mode edit peta Digital twin.'}
+      description={editor ? 'Tambah perangkat untuk memantau status online, latensi, port, dan tautan kabel di tiap gedung.' : 'Daftar perangkat, status online, latensi, dan alarm per gedung akan tampil di sini setelah ditambahkan di Digital twin.'}
       actions={editor
         ? <Button size="md" variant="secondary" label="Tambah perangkat" onClick={() => setForm('baru')} />
         : <Button size="md" variant="secondary" label="Buka digital twin" href="/digital-twin" as={SpaLink} />}

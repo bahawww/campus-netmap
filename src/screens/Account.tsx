@@ -300,7 +300,6 @@ export default function Account() {
           <Row
             label="Kata sandi"
             value="Terpasang"
-            desc="Mengganti kata sandi membuat semua sesi keluar."
             action={(
               <div ref={gantiRef} data-pending={sending ? 'pending' : undefined}>
                 <Button size="sm" variant="secondary" label="Ganti" aria-haspopup="dialog" isDisabled={sending} isLoading={sending} onClick={openForm} />
@@ -384,19 +383,19 @@ function ProfileAvatar({ name, phone }: { name: string; phone: boolean }) {
 // Peringatan dalam form: isian warn-tint radius 12, ikon segitiga 16 warna peringatan, teks 14/20 (mockup dialog Ganti kata sandi)
 function WarnCallout({ children }: { children: ReactNode }) {
   return (
-    <div role="status" className="flex items-start gap-3 rounded-panel bg-status-warn-surface px-4 py-3 text-body text-fg">
+    <div role="status" className="flex items-start gap-3 rounded-panel border border-line bg-surface-subtle px-4 py-3 text-body text-fg">
       <span aria-hidden="true" className="flex h-5 shrink-0 items-center"><AlertTriangle className="size-4 shrink-0 text-status-warn" /></span>
       <p className="m-0 min-w-0 flex-1">{children}</p>
     </div>
   )
 }
 
-// Kartu desktop: kepala ikon 18 abu + judul 14/500 (padding 16/24, garis bawah), lalu baris bergaris
+// Kartu desktop: kepala ikon 18 abu + judul 14/500, lalu baris bergaris antar item saja
 function Card({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   const id = `akun-${title.toLowerCase()}`
   return (
     <section aria-labelledby={id} className="overflow-hidden rounded-card border border-line bg-surface">
-      <h2 id={id} className="m-0 flex items-center gap-2 border-b border-line px-6 py-4 text-body font-emphasis text-fg">
+      <h2 id={id} className="m-0 flex items-center gap-2 px-6 pt-5 pb-2 text-body font-emphasis text-fg">
         <span className="inline-flex text-fg-muted">{icon}</span>
         {title}
       </h2>

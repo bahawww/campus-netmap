@@ -10,7 +10,12 @@ const report = (days: number, incidents: number) => ({
   rows: [{ id: 'A', name: 'Gedung A', building: 'A', uptime: 99.9, rtt: 6, incidents, longestDown: 0, coverage: 98, n: 10, devices: [] }],
 })
 let answer7: (r: { status: number; body: unknown }) => void = () => {}
-const kpi = () => screen.getByRole('region', { name: 'Ringkasan SLA kampus' })
+const kpi = () => {
+  const el = document.querySelector('dl[aria-label="Ringkasan SLA kampus"]') as HTMLElement | null
+  if (!el) throw new Error('Ringkasan SLA kampus not found')
+  return el
+}
+const slaRegion = () => screen.getByRole('region', { name: 'SLA per gedung' })
 const skeletons = () => document.querySelectorAll('[data-skeleton]').length
 
 stubGlobal('fetch', jest.fn(async (url: string) => {
@@ -45,17 +50,17 @@ it('periode baru gagal: galat tampil dan angka lama tidak ditahan', async () => 
   await pick7()
   await act(async () => { answer7({ status: 500, body: {} }) })
   await waitFor(() => expect(screen.getByText('Gagal memuat laporan SLA')).toBeTruthy())
-  expect(screen.queryByRole('region', { name: 'Ringkasan SLA kampus' })).toBeNull()
+  expect(document.querySelector('dl[aria-label="Ringkasan SLA kampus"]')).toBeNull()
 })
 
 it('ganti periode menahan angka dan label 30 hari sampai laporan 7 hari tiba', async () => {
   await pick7()
   expect(within(kpi()).getByText('41')).toBeTruthy()
-  expect(within(kpi()).getAllByText(/Sama dengan 30 hari sebelumnya/).length).toBeGreaterThan(0)
-  expect(within(kpi()).queryByText(/7 hari/)).toBeNull()
+  expect(within(slaRegion()).getByRole('list', { name: 'SLA per gedung 30 hari terakhir' })).toBeTruthy()
+  expect(within(slaRegion()).queryByRole('list', { name: 'SLA per gedung 7 hari terakhir' })).toBeNull()
   expect(skeletons()).toBe(0)
   expect((screen.getAllByRole('button', { name: 'Cetak laporan' })[0] as HTMLButtonElement).disabled).toBe(true)
   await act(async () => { answer7({ status: 200, body: report(7, 5) }) })
   await waitFor(() => expect(within(kpi()).getByText('5')).toBeTruthy())
-  expect(within(kpi()).getAllByText(/Sama dengan 7 hari sebelumnya/).length).toBeGreaterThan(0)
+  expect(within(slaRegion()).getByRole('list', { name: 'SLA per gedung 7 hari terakhir' })).toBeTruthy()
 })

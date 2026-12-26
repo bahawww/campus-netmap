@@ -159,9 +159,8 @@ export function IssueChip({ ctx, mobile }: { ctx: EditorCtx; mobile?: boolean })
         aria-label={n ? `${n} masalah denah` : 'Denah beres'}
         className={cn(
           'pointer-events-auto inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-pill border px-3 whitespace-nowrap text-caption font-emphasis tabular-nums slashed-zero transition-colors duration-fast ease-out coarse:h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive',
-          n ? 'border-line-warning bg-status-warn-surface text-status-warn' : 'border-line bg-surface text-fg hover:bg-surface-subtle',
+          n ? 'border-line-warning bg-surface-subtle text-status-warn' : 'border-line bg-surface text-fg hover:bg-surface-subtle',
           mobile && 'shadow-popover',
-          n > 0 && check && 'ring-3 ring-status-warn-surface',
         )}
       >
         {n ? <CircleAlert aria-hidden="true" size={16} className="shrink-0" /> : <CheckCircle2 aria-hidden="true" size={16} className="shrink-0 text-status-ok" />}

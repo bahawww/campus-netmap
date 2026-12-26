@@ -10,7 +10,6 @@ import { canEdit, useMe } from '../collab'
 import { floorShape, type Pt } from '../geo'
 import { interiorPoint } from './DeviceForm'
 import {
-  SOURCE_NAME,
   authed,
   countStatus,
   effStatus,
@@ -53,7 +52,7 @@ import { useOverview } from '../overviewHooks'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { cn } from '../ui/cn'
 import { Badge, Button, EmptyState, Selector, Skeleton, StatusDot, Table, Text } from '../ui'
-import { AttentionList, AttentionRow, AvailabilityTimeline, CardLink, DisconnectedMark, KpiBand, TimelineLegend, type BandKpi, type KpiTone, type TimelineRow } from './monitoringUi'
+import { AttentionList, AttentionRow, AvailabilityTimeline, CardLink, DisconnectedMark, TimelineLegend, type KpiTone, type TimelineRow } from './monitoringUi'
 import { buildingCells, sumHours } from './monitoringData'
 
 const PATTERNS_SHOWN = 8 // pola bermasalah lebih dulu; pola normal sisanya di balik "Tampilkan semua"
@@ -85,17 +84,9 @@ const SEV_RANK = (s: string) => {
 
 const pctOf = (v: number | null | undefined) =>
   v === null || v === undefined ? NONE : pct(v * 100, v >= 0.9995 ? 0 : 1)
-// Angka KPI tanpa tanda persen (satuan ditulis terpisah, lebih kecil): 2 desimal di bawah 100%
-const pctNum = (v: number | null | undefined) =>
-  v === null || v === undefined ? NONE : v >= 0.99995 ? num(100) : num(Math.floor(v * 10000) / 100, 2)
 
 const ms = (v: number | null | undefined) =>
   v === null || v === undefined ? NONE : unit(v < 10 ? v : Math.round(v), 'ms', v < 10 ? 1 : 0)
-const msNum = (v: number | null | undefined) => (v === null || v === undefined ? NONE : num(v < 10 ? v : Math.round(v), v < 10 ? 1 : 0))
-
-// Gbps dari /api/twin/throughput: di bawah 1 Gbps tampil dalam Mbps
-const rate = (gbps: number): { value: string; unit: string } =>
-  gbps < 1 ? { value: num(Math.round(gbps * 1000)), unit: 'Mbps' } : { value: num(gbps, gbps < 10 ? 2 : 1), unit: 'Gbps' }
 
 const availOf = (h: readonly HourPoint[]) => {
   const t = h.reduce((s, x) => ({ n: s.n + x.n, up: s.up + x.up }), { n: 0, up: 0 })
@@ -104,8 +95,6 @@ const availOf = (h: readonly HourPoint[]) => {
 
 const RANGE_TEXT = { '1h': '1 jam terakhir', '24h': '24 jam terakhir', '7d': '7 hari terakhir', '30d': '30 hari terakhir' } as const
 const RANGE_SHORT = { '1h': '1 jam', '24h': '24 jam', '7d': '7 hari', '30d': '1 bulan' } as const
-// Lebar satu titik grafik per rentang (kisi shared/ranges.ts)
-const RANGE_STEP = { '1h': '5 menit', '24h': 'jam', '7d': 'jam', '30d': '4 jam' } as const
 
 // Deret terakhir per rentang dan gedung selama sesi: pindah tab bolak-balik langsung berisi, lalu disegarkan
 const trends = new Map<string, TrendPoint[]>()
@@ -153,7 +142,6 @@ function Monitoring({ data }: { data: Data }) {
   const metricsSource = useMetrics((s) => s.summary?.source ?? s.source)
   const latencyTarget = useMetrics((s) => s.summary?.latencyTarget)
   const range = useMetrics((s) => s.range)
-  const tput = useMetrics((s) => s.throughput[range])
   const editor = canEdit(useMe((s) => s.role))
 
   const [stats, setStats] = useState<Nms | null>(lastNms)
@@ -172,7 +160,7 @@ function Monitoring({ data }: { data: Data }) {
   const bIds = useMemo(() => [ALL, ...data.buildings.map((b) => b.id)], [data.buildings])
   const [bld, setBld] = useQueryState<string>('gedung', ALL, bIds)
 
-  // Deret grafik dan KPI mengikuti tab waktu dan gedung terpilih
+  // Deret grafik mengikuti tab waktu dan gedung terpilih
   const trendKey = `${range}|${bld}`
   const [trendState, setTrendState] = useState<{ key: string; points: TrendPoint[] | null; failed: boolean } | null>(null)
   const loadTrend = useCallback(() => {
@@ -383,72 +371,69 @@ function Monitoring({ data }: { data: Data }) {
   const useLiveLoss = liveLoss !== null
   const respSeries = useMemo(() => hours.map((h) => (h.n ? h.resp : null)), [hours])
 
-  const lastIn = tput?.inbound.length ? tput.inbound[tput.inbound.length - 1] : undefined
-  const up = lastIn === undefined ? null : rate(lastIn)
-  const kpis: BandKpi[] = [
-    {
-      id: 'avail',
-      label: `Ketersediaan ${RANGE_SHORT[range]}`,
-      short: 'Ketersediaan',
-      value: trend ? pctNum(avail) : NONE,
-      unit: trend && avail !== null ? '%' : undefined,
-      note: worst && worst.up < worst.n ? `Terendah ${pctOf(worst.up / worst.n)}${when(worst.t)}` : trend ? 'Tanpa ping gagal' : 'Memuat…',
-      shortNote: worst && worst.up < worst.n ? `Terendah ${pctOf(worst.up / worst.n)}` : undefined,
-      tone: worst && worst.up < worst.n ? 'warning' : trend ? 'success' : undefined,
-    },
-    {
-      id: 'rtt',
-      label: 'Latensi rata-rata',
-      value: trend ? msNum(avgRtt) : NONE,
-      unit: trend && avgRtt !== null ? 'ms' : undefined,
-      note: peakRtt ? `Puncak ${ms(peakRtt.avg)}${when(peakRtt.t)}` : trend ? 'Belum ada sampel RTT' : 'Memuat…',
-      shortNote: peakRtt ? `Puncak ${ms(peakRtt.avg)}` : undefined,
-    },
-    {
-      id: 'loss',
-      label: 'Paket hilang',
-      value: useLiveLoss ? num(liveLoss.pct, 1) : loss ? num(loss.avg, 1) : NONE,
-      unit: useLiveLoss || loss ? '%' : undefined,
-      note: useLiveLoss
-        ? (liveLoss.peak && liveLoss.peak.val > 0
-            ? `Puncak ${pct(liveLoss.peak.val, 1)}${when(liveLoss.peak.t)}`
-            : `Dari ${num(liveLoss.n)} sampel ping ${RANGE_SHORT[range]}`)
-        : loss
-          ? (loss.top.lossPct! > 0 ? `Tertinggi ${pct(loss.top.lossPct!, 1)} di ${loss.top.name}` : `Rata-rata ${num(loss.n)} perangkat`)
-          : 'Belum ada data metrik',
-      shortNote: useLiveLoss
-        ? (liveLoss.peak && liveLoss.peak.val > 0 ? `Puncak ${pct(liveLoss.peak.val, 1)}` : 'Tanpa gagal')
-        : loss && loss.top.lossPct! > 0 ? `Tertinggi ${pct(loss.top.lossPct!, 1)}` : undefined,
-      tone: useLiveLoss ? (liveLoss.pct > 0 ? 'warning' : undefined) : loss && loss.top.lossPct! > 0 ? 'warning' : undefined,
-    },
-    {
-      id: 'uplink',
-      label: 'Trafik router core',
-      short: 'Trafik core',
-      value: up?.value ?? NONE,
-      unit: up?.unit,
-      note: tput ? `Puncak ${num(tput.peak.value, 1)}${THIN_SP}Gbps${long ? ', ' : ' pukul '}${pointLabel(tput.peak.t, tput.times)}` : 'Memuat…',
-      shortNote: tput ? `Puncak ${num(tput.peak.value, 1)}${THIN_SP}Gbps` : 'Memuat…',
-    },
-    {
-      id: 'online',
-      label: 'Perangkat terpantau',
-      value: `${num(counts.up)}/${num(counts.monitored)}`,
-      note: `${counts.down ? `${num(counts.down)} mati` : 'Semua merespons'}${counts.none ? `, ${num(counts.none)} tanpa data` : ''}`,
-      tone: counts.down ? 'error' : undefined,
-      wideOnly: true, // mockup HP: pita 2x2 empat angka
-    },
-  ]
-
   const bLabel = bld === ALL ? 'Semua gedung' : bName(bld)
-  const perHour = `per ${RANGE_STEP[range]}, ${RANGE_TEXT[range]}`
   const whole = (v: number) => num(v < 10 ? v : Math.round(v), v < 10 ? 1 : 0)
-  const charts: { title: string; subtitle: string; values: (number | null)[]; tone: SeriesTone; unit: string; fmt: (v: number) => string; domain?: readonly [number, number] }[] = [
-    { title: 'Ketersediaan', subtitle: flat ? `Ping berhasil, ${flat}` : `Ping berhasil, ${perHour}`, values: availSeries, tone: 'chart-1', unit: '%', fmt: (v) => num(v, v >= 99.95 ? 0 : 1), domain: [0, 100] },
-    // Latensi: pembulatan yang sama dengan KPI (< 10 satu desimal, selebihnya bulat)
-    { title: 'Latensi', subtitle: `Rata-rata ping, ${perHour}`, values: rttSeries, tone: 'chart-1', unit: `${THIN_SP}ms`, fmt: whole },
-    { title: 'Paket hilang', subtitle: `Ping gagal, ${perHour}`, values: lossSeries, tone: 'chart-2', unit: '%', fmt: whole },
-    { title: 'Perangkat merespons', subtitle: `Minimal satu ping berhasil per ${RANGE_STEP[range]}, dari ${num(scoped.length)} perangkat`, values: respSeries, tone: 'chart-1', unit: '', fmt: (v) => num(v) },
+  const lossVal = useLiveLoss ? liveLoss.pct : loss?.avg ?? null
+  const charts: {
+    title: string
+    subtitle?: string
+    values: (number | null)[]
+    tone: SeriesTone
+    unit: string
+    fmt: (v: number) => string
+    domain?: readonly [number, number]
+    current: string
+    sub?: string
+    valTone?: 'warn' | 'down'
+    emptyText: string
+  }[] = [
+    {
+      title: 'Ketersediaan',
+      subtitle: flat ?? undefined,
+      values: availSeries,
+      tone: 'chart-1',
+      unit: '%',
+      fmt: (v) => num(v, v >= 99.95 ? 0 : 1),
+      domain: [0, 100],
+      current: trend ? pctOf(avail) : NONE,
+      sub: worst && worst.up < worst.n ? `terendah ${pctOf(worst.up / worst.n)}${when(worst.t)}` : undefined,
+      valTone: worst && worst.up < worst.n ? 'warn' : undefined,
+      emptyText: 'Tren ketersediaan akan muncul di sini setelah sampel ping terkumpul.',
+    },
+    {
+      title: 'Latensi',
+      values: rttSeries,
+      tone: 'chart-1',
+      unit: `${THIN_SP}ms`,
+      fmt: whole,
+      current: trend ? ms(avgRtt) : NONE,
+      sub: peakRtt ? `puncak ${ms(peakRtt.avg)}${when(peakRtt.t)}` : undefined,
+      emptyText: 'Tren latensi ping akan muncul di sini setelah sampel ping terkumpul.',
+    },
+    {
+      title: 'Paket hilang',
+      values: lossSeries,
+      tone: 'chart-2',
+      unit: '%',
+      fmt: whole,
+      current: lossVal === null ? NONE : pct(lossVal, 1),
+      sub: useLiveLoss
+        ? (liveLoss.peak && liveLoss.peak.val > 0 ? `puncak ${pct(liveLoss.peak.val, 1)}${when(liveLoss.peak.t)}` : undefined)
+        : loss && loss.top.lossPct! > 0 ? `tertinggi ${pct(loss.top.lossPct!, 1)}` : undefined,
+      valTone: lossVal !== null && lossVal > 0 ? 'warn' : undefined,
+      emptyText: 'Persentase paket hilang akan muncul di sini setelah sampel ping terkumpul.',
+    },
+    {
+      title: 'Perangkat merespons',
+      values: respSeries,
+      tone: 'chart-1',
+      unit: '',
+      fmt: (v) => num(v),
+      current: `${num(counts.up)}/${num(counts.monitored)}`,
+      sub: counts.down ? `${num(counts.down)} mati` : undefined,
+      valTone: counts.down ? 'down' : undefined,
+      emptyText: 'Jumlah perangkat yang merespons akan muncul di sini setelah sampel ping terkumpul.',
+    },
   ]
 
   const liveLabel = stale ? `Tertunda${seen ? `, data terakhir ${fmtAgo(seen)} lalu` : ''}` : liveAt ? `Langsung, diperbarui ${time(liveAt)}` : 'Menyambung…'
@@ -594,14 +579,24 @@ function Monitoring({ data }: { data: Data }) {
           />
         )}
 
-        <KpiBand items={kpis} label="Ringkasan telemetri" />
-
         {/* Satu kartu per grafik, dua berjejer mulai xl, lalu trafik + tekanan, Perlu perhatian, dan garis waktu gedung.
             Ponsel: Perlu perhatian dan Ketersediaan per gedung lebih dulu, lalu grafik; kartu melebur ke halaman. */}
-        <div className="flex flex-col gap-6 sm:mt-2 sm:gap-4">
+        <div className="flex flex-col gap-6 sm:gap-4">
           <section aria-label="Grafik telemetri" className="order-3 grid grid-cols-1 gap-6 sm:order-1 sm:gap-4 xl:grid-cols-2">
             {charts.map((c) => (
-              <DashCard key={c.title} flat title={c.title} subtitle={c.subtitle} bodyClassName="px-6 pb-5 max-sm:px-0">
+              <DashCard
+                key={c.title}
+                flat
+                title={c.title}
+                subtitle={c.subtitle}
+                action={c.current !== NONE ? (
+                  <div className="flex flex-col items-end text-right">
+                    <span className={cn('text-body font-emphasis tabular-nums slashed-zero', c.valTone === 'down' ? 'text-status-danger' : c.valTone === 'warn' ? 'text-status-warn' : 'text-fg')}>{c.current}</span>
+                    {c.sub && <span className="text-caption text-fg-muted tabular-nums slashed-zero">{c.sub}</span>}
+                  </div>
+                ) : undefined}
+                bodyClassName="px-6 pb-5 max-sm:px-0"
+              >
                 <div className="flex flex-col">
                   {!trend && !trendErr ? (
                     <ChartSkeleton label={`Memuat grafik ${c.title.toLowerCase()}`} />
@@ -623,7 +618,8 @@ function Monitoring({ data }: { data: Data }) {
                         domain={c.domain}
                         fmt={c.fmt}
                         marker={incident}
-                        emptyText="Belum ada data pada rentang ini."
+                        showLast={false}
+                        emptyText={c.emptyText}
                         series={[{ name: c.title, values: c.values, tone: c.tone }]}
                       />
                     </ChartSlot>
@@ -636,12 +632,13 @@ function Monitoring({ data }: { data: Data }) {
           {/* Trafik router core dan tekanan infrastruktur */}
           <div className="order-4 sm:order-2"><TrafficSection /></div>
 
+          {attention.length > 0 && (
           <DashCard
             flat
             className="order-1 sm:order-3"
             title="Perlu perhatian"
             count={downDevices.length > 0 ? <Badge variant="crit" size="md" label={`${num(downDevices.length)}${THIN_SP}mati`} /> : undefined}
-            action={narrow ? <CardLink href="/perangkat" label="Perangkat" ariaLabel="Semua perangkat" /> : <span className="text-caption text-fg-muted">terburuk dulu</span>}
+            action={narrow ? <CardLink href="/perangkat" label="Perangkat" ariaLabel="Semua perangkat" /> : undefined}
             footer={narrow ? undefined : (
               <>
                 <span className="inline-flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-caption text-fg-muted tabular-nums">
@@ -653,64 +650,54 @@ function Monitoring({ data }: { data: Data }) {
               </>
             )}
           >
-            {!attention.length ? (
-              <div className="px-6 pb-5 max-sm:px-0">
-                <EmptyState
-                  isCompact
-                  icon={<EmptyFigure name="Hub" label="Hub: semua perangkat normal" />}
-                  title="Semua perangkat terpantau normal"
-                  description="Tidak ada perangkat mati, anomali, atau latensi di atas ambang."
-                />
-              </div>
-            ) : (
-              <AttentionList label="Perangkat yang perlu perhatian">
-                {attention.slice(0, ATTENTION_SHOWN).map((a) => {
-                  const d = devById.get(a.id)
-                  const down = a.level === 'down'
-                  const aff = impactEach.get(a.id) ?? 0
-                  const m = metricById.get(a.id)
-                  const series = stats?.devices[a.id]?.series ?? []
-                  const trend = down
-                    ? series.filter((h) => h.n).map((h) => (h.up / h.n) * 100)
-                    : series.map((h) => h.avg).filter((v): v is number => v !== null)
-                  const since = live[a.id]?.since
-                  const head = down
-                    ? since ? `Mati ${fmtAgo(since)}` : 'Mati'
-                    : a.level === 'latency' && typeof m?.latencyMs === 'number' ? ms(m.latencyMs) : a.detail
-                  const sub = down
-                    ? aff > 0 ? <><DisconnectedMark />{num(aff)} terputus</> : 'Status manual'
-                    : a.level === 'latency' && latencyTarget !== undefined ? `ambang ${ms(latencyTarget)}` : a.level === 'anomaly' ? 'Anomali' : undefined
-                  return (
-                    <AttentionRow
-                      key={a.id}
-                      tone={down ? 'error' : 'warning'}
-                      dotLabel={down ? STATUS_LABEL.down : STATUS_LABEL.warning}
-                      title={a.name}
-                      meta={d ? placeOf(d).join(', ') : a.building}
-                      spark={!narrow && trend.length > 1 ? <Sparkline values={trend} label={`Tren ${a.name}`} tone={down ? 'error' : 'warning'} width={64} height={24} /> : undefined}
-                      value={head}
-                      sub={sub}
-                      href={a.href}
-                      label={`${a.action} ${a.name}`}
-                    />
-                  )
-                })}
-              </AttentionList>
-            )}
+            <AttentionList label="Perangkat yang perlu perhatian">
+              {attention.slice(0, ATTENTION_SHOWN).map((a) => {
+                const d = devById.get(a.id)
+                const down = a.level === 'down'
+                const aff = impactEach.get(a.id) ?? 0
+                const m = metricById.get(a.id)
+                const series = stats?.devices[a.id]?.series ?? []
+                const trend = down
+                  ? series.filter((h) => h.n).map((h) => (h.up / h.n) * 100)
+                  : series.map((h) => h.avg).filter((v): v is number => v !== null)
+                const since = live[a.id]?.since
+                const head = down
+                  ? since ? `Mati ${fmtAgo(since)}` : 'Mati'
+                  : a.level === 'latency' && typeof m?.latencyMs === 'number' ? ms(m.latencyMs) : a.detail
+                const sub = down
+                  ? aff > 0 ? <><DisconnectedMark />{num(aff)} terputus</> : 'Status manual'
+                  : a.level === 'latency' && latencyTarget !== undefined ? `ambang ${ms(latencyTarget)}` : a.level === 'anomaly' ? 'Anomali' : undefined
+                return (
+                  <AttentionRow
+                    key={a.id}
+                    tone={down ? 'error' : 'warning'}
+                    dotLabel={down ? STATUS_LABEL.down : STATUS_LABEL.warning}
+                    title={a.name}
+                    meta={d ? placeOf(d).join(', ') : a.building}
+                    spark={!narrow && trend.length > 1 ? <Sparkline values={trend} label={`Tren ${a.name}`} tone={down ? 'error' : 'warning'} width={64} height={24} /> : undefined}
+                    value={head}
+                    sub={sub}
+                    href={a.href}
+                    label={`${a.action} ${a.name}`}
+                  />
+                )
+              })}
+            </AttentionList>
           </DashCard>
+          )}
 
           {/* Ketersediaan per gedung per jam: warna = status terburuk gedung pada jam itu */}
           <DashCard
             flat
             className="order-2 sm:order-4"
             title="Ketersediaan per gedung"
-            subtitle={narrow ? undefined : 'Per jam, 24 jam terakhir. Warna mengikuti status terburuk di gedung.'}
+            subtitle={narrow ? undefined : '24 jam terakhir'}
             action={narrow ? <span className="text-caption text-fg-muted">per jam</span> : <TimelineLegend />}
             bodyClassName="px-6 pb-4 max-sm:px-0 max-sm:pt-2"
           >
             <div>
               {!perBuilding.length ? (
-                <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />} isCompact title="Belum ada perangkat" description="Tambahkan gedung dan perangkat pada peta Digital twin." />
+                <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />} isCompact title="Belum ada perangkat" description="Tambahkan perangkat di Digital twin untuk melihat ketersediaan per jam tiap gedung selama 24 jam terakhir." />
               ) : !stats && !nmsErr ? (
                 <div role="status" aria-label="Memuat ketersediaan per gedung" className="@container flex flex-col gap-2">
                   <div className="flex flex-col">
@@ -753,7 +740,8 @@ function Monitoring({ data }: { data: Data }) {
           </DashCard>
         </div>
 
-        {/* Pola topologi */}
+        {/* Pola topologi: disembunyikan saat difilter ke satu gedung tanpa pola */}
+        {(bld === ALL || patterns.length > 0) && (
         <DashCard
           flat
           title="Pola topologi"
@@ -777,7 +765,7 @@ function Monitoring({ data }: { data: Data }) {
             <EmptyState icon={<EmptyFigure name="Rebuild" label="Rebuild: belum ada pola topologi" />}
               isCompact
               title="Belum ada pola topologi"
-              description="Tambahkan kabel antar perangkat di mode edit Digital twin."
+              description="Hubungkan perangkat dengan kabel di Digital twin untuk mendeteksi pola star, ring, dan jalur yang rentan putus."
             />
           ) : (
             <>
@@ -821,8 +809,10 @@ function Monitoring({ data }: { data: Data }) {
             </>
           )}
         </DashCard>
+        )}
 
-        {/* Discovery & Sinkronisasi L2 (VendorHub + LibreNMS) */}
+        {/* Discovery & Sinkronisasi L2 (VendorHub + LibreNMS): disembunyikan bila tidak aktif/tidak berlaku */}
+        {(vTopoStatus === 'ready' || Boolean(L?.unmatchedLnms.length)) && (
         <DashCard
           flat
           title="Discovery & Sinkronisasi L2"
@@ -988,6 +978,7 @@ function Monitoring({ data }: { data: Data }) {
           )}
           </div>
         </DashCard>
+        )}
 
         {/* Kondisional LibreNMS: Alert 7 col + Pencocokan 5 col */}
         {L && (
@@ -1084,11 +1075,8 @@ function Monitoring({ data }: { data: Data }) {
           </div>
         )}
 
-        <div className="rule-t flex flex-wrap items-center gap-x-3 gap-y-2 pt-3 text-caption text-fg-muted">
-          <span className="min-w-0 flex-1">
-            Sumber status: {SOURCE_NAME[source]}
-            {seen && source !== 'server' ? `, data terakhir ${fmtAgo(seen)} lalu` : ''}. Status diperbarui tiap 10 dtk, telemetri tiap 30 dtk.
-          </span>
+        {(L || narrow) && (
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 pt-1 text-caption text-fg-muted">
           {L && (
             <a
               href={L.url}
@@ -1112,6 +1100,7 @@ function Monitoring({ data }: { data: Data }) {
             />
           )}
         </div>
+        )}
       </div>
     </Shell>
   )

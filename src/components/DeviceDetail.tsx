@@ -181,7 +181,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
         <div className="flex flex-wrap items-center gap-2 px-4 pt-3 tabular-nums text-caption">
           {st === 'none'
             ? <DeviceStatus tone="unknown" label="Tidak dipantau" />
-            : <DeviceStatus tone={statusTone} className={cn('font-emphasis', statusTone === 'up' ? 'text-status-ok' : statusTone === 'down' ? 'text-status-danger' : statusTone === 'warning' ? 'text-status-warn' : undefined)} />}
+            : <DeviceStatus tone={statusTone} className={cn('font-emphasis', statusTone === 'down' ? 'text-status-danger' : statusTone === 'warning' ? 'text-status-warn' : undefined)} />}
           <span className="text-fg-muted">{statusNote}</span>
         </div>
       </section>
@@ -271,8 +271,11 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
           </div>
         )}
         {hl?.kind === 'impact' && hl.source === device.id && (
-          <div className="mt-3 flex items-center justify-between gap-2 rounded-panel bg-status-danger-surface px-3 py-2 text-caption text-status-danger tabular-nums">
-            <span>Memutus {Math.max(0, hl.devices.length - 1)} perangkat, {hl.links.length} kabel</span>
+          <div className="mt-3 flex items-center justify-between gap-2 rounded-panel border border-line bg-surface-subtle px-3 py-2 text-caption text-fg tabular-nums">
+            <span className="flex min-w-0 items-center gap-2">
+              <CircleAlert aria-hidden="true" size={16} className="shrink-0 text-status-danger" />
+              <span>Memutus {Math.max(0, hl.devices.length - 1)} perangkat, {hl.links.length} kabel</span>
+            </span>
             <Button label="Hapus" variant="ghost" size="sm" onClick={() => setHl(null)} />
           </div>
         )}
@@ -315,7 +318,7 @@ export default function DeviceDetail({ device, data, onBack, onEdit, onPreloadEd
               </section>
             )}
 
-            <PortGrid dev={device} links={data.links} names={names} devices={data.devices.features} />
+            {(device.ports || neighbors.length > 0) && <PortGrid dev={device} links={data.links} names={names} devices={data.devices.features} />}
 
             {rackName(device) && (
               <section>
@@ -381,7 +384,7 @@ function useVitals(id: string, enabled: boolean): Vitals {
 
 const last24 = ({ rows, now }: Vitals) => (rows ? rows.filter((r) => r.t > now - 24 * 3_600_000) : [])
 
-// Pita 3 angka (hi-fi .dband): uptime 24 jam, uptime 7 hari, latensi 24 jam. Label 12 abu, nilai 20/28 medium.
+// Ringkasan 3 angka sebaris tanpa kotak/garis KPI: uptime 24 jam, uptime 7 hari, latensi 24 jam.
 function VitalsBand({ v }: { v: Vitals }) {
   const { rows } = v
   const h24 = last24(v)
@@ -390,12 +393,12 @@ function VitalsBand({ v }: { v: Vitals }) {
   const rttAvg = (rs: HourStat[]) => { const ok = rs.filter((r) => r.avg !== null && r.n > 0); const n = ok.reduce((s, r) => s + r.n, 0); return n ? unit(ok.reduce((s, r) => s + r.avg! * r.n, 0) / n, 'ms', 1) : '—' }
   const band: [string, string][] = [['Uptime 24 jam', rows ? uptime(h24) : '—'], ['Uptime 7 hari', rows ? uptime(rows) : '—'], ['Latensi 24 jam', rows ? rttAvg(h24) : '—']]
   return (
-    <section aria-label="Kinerja perangkat" aria-busy={!rows || undefined} className="mt-4 not-last:mb-3">
-      <dl className="grid grid-cols-3 border-y border-line">
-        {band.map(([k, val], i) => (
-          <div key={k} className={cn('min-w-0 px-4 py-3', i > 0 && 'border-l border-line')}>
+    <section aria-label="Kinerja perangkat" aria-busy={!rows || undefined} className="mt-3 not-last:mb-3 px-4">
+      <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+        {band.map(([k, val]) => (
+          <div key={k} className="flex min-w-0 items-baseline gap-2">
             <dt className="truncate text-caption text-fg-muted">{k}</dt>
-            <dd className="truncate text-heading font-emphasis text-fg tabular-nums">{val}</dd>
+            <dd className="truncate text-body font-emphasis text-fg tabular-nums">{val}</dd>
           </div>
         ))}
       </dl>

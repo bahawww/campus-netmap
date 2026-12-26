@@ -5,7 +5,7 @@ import { Building2, Cable, Check, ChevronDown, ChevronRight, Map as MapIcon, Pan
 import type { Data } from '../dataStore'
 import { canEdit, useMe } from '../collab'
 import { countStatus, effStatus, fmtAgo, useLive, useLiveDevices, useReplay } from '../live'
-import { dateTime, time } from '../format'
+import { dateTime } from '../format'
 import { useAnalysis } from '../analysis'
 import { useMapStore } from '../store'
 import DeviceDetail from './DeviceDetail'
@@ -131,7 +131,6 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
   const stale = useLive((s) => s.stale)
   const source = useLive((s) => s.source)
   const seen = useLive((s) => s.seen)
-  const syncAt = useLive((s) => s.at)
   const replayOn = useReplay((s) => s.on)
   const replayT = useReplay((s) => (s.on ? s.t : null))
   const [vlanFilter, setVlanFilter] = useVlanFilter()
@@ -281,7 +280,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
           ? replayT !== null
             ? `Mode putar ulang, ${dateTime(replayT, { dateStyle: 'medium', timeStyle: 'short' })}`
             : 'Mode putar ulang, memuat riwayat'
-          : `${!enabled ? 'Status ping dimatikan' : liveOk ? 'Data langsung' : 'Data tertunda'}${syncAt ? `, tersinkron ${time(syncAt)}` : ''}`}
+          : !enabled ? 'Status ping dimatikan' : liveOk ? 'Data langsung' : 'Data tertunda'}
       </span>
     </div>
   )
@@ -466,10 +465,14 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
           )}
         </div>
         {!ok ? (
-          <p className="mt-2 rounded-panel border border-status-danger bg-status-danger-surface px-3 py-2 text-caption text-status-danger">Server pemantau tidak merespons.</p>
+          <p className="mt-2 flex items-start gap-2 rounded-panel border border-line bg-surface-subtle px-3 py-2 text-caption text-fg">
+            <span aria-hidden="true" className="mt-1 inline-block size-2 shrink-0 rounded-full bg-status-danger-dot" />
+            <span>Server pemantau tidak merespons.</span>
+          </p>
         ) : enabled && stale && (
-          <p className="mt-2 rounded-panel border border-line-warning bg-status-warn-surface px-3 py-2 text-caption text-status-warn">
-            {source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}{seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status yang tampil adalah status terakhir yang diterima.
+          <p className="mt-2 flex items-start gap-2 rounded-panel border border-line bg-surface-subtle px-3 py-2 text-caption text-fg">
+            <span aria-hidden="true" className="mt-1 inline-block size-2 shrink-0 rounded-full bg-status-warn-dot" />
+            <span>{source === 'librenms' ? 'LibreNMS tidak bisa diakses' : 'Probe kampus tidak melapor'}{seen ? ` sejak ${fmtAgo(seen)} lalu` : ''}. Status yang tampil adalah status terakhir yang diterima.</span>
           </p>
         )}
       </div>
@@ -664,7 +667,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                             isCompact
                             icon={<EmptyFigure name="Elevator" label="Elevator: lantai ini kosong" surface="var(--color-canvas)" wideOnly />}
                             title="Tidak ada perangkat di lantai ini"
-                            description="Tambahkan perangkat lewat Edit peta."
+                            description="Tambahkan perangkat lewat Edit peta untuk memantau status, lokasi ruang, dan koneksi kabel lantai ini."
                           />
                         </div>
                       )}
@@ -737,7 +740,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                       </section>
 
                       {/* Lapisan peta: sakelar langsung; pengaturan rinci di popover */}
-                      <section aria-label="Lapisan" className="mt-3 -mx-2 border-t border-line pt-3">
+                      <section aria-label="Lapisan" className="mt-4 -mx-2">
                         {view === 'peta' && (
                           <div className="mb-1 flex items-center justify-end px-1">
                             <Popover label="Pengaturan lapisan" placement="below" alignment="end" width={320} content={<div className="flex flex-col gap-2 p-3"><MapDisplay data={data} /></div>}>
@@ -756,7 +759,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                           </>
                         )}
                         {vlans.length > 0 && (
-                          <div className="mt-3 border-t border-line px-2 pt-3">
+                          <div className="mt-3 px-2">
                             <Selector
                               label="Filter VLAN"
                               size="sm"
@@ -770,9 +773,9 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                           </div>
                         )}
                         {overview && (
-                          <div role="group" aria-label="Jenis perangkat di peta" className="mt-3 border-t border-line px-2 pt-3">
+                          <div role="group" aria-label="Jenis perangkat di peta" className="mt-3 px-2">
                             <div className="flex flex-wrap gap-2">
-                              {TYPES.map((t) => (
+                              {TYPES.filter((t) => allProps.some((d) => d.type === t) || !types[t]).map((t) => (
                                 <label key={t} className={CHIP}>
                                   <input type="checkbox" className="sr-only" checked={types[t]} onChange={() => toggleType(t)} />
                                   <DeviceIcon type={t} label={false} className={!types[t] ? 'opacity-30' : undefined} /> {LABEL[t]} <span className="text-fg-muted">{allProps.filter((d) => d.type === t).length}</span>
@@ -785,7 +788,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
 
                       {/* Perlu perhatian: perangkat mati lalu peringatan di seluruh kampus */}
                       {attention.length > 0 && (
-                        <section aria-label="Perlu perhatian" className="mt-3 -mx-2 border-t border-line pt-3">
+                        <section aria-label="Perlu perhatian" className="mt-4 -mx-2">
                           <ul className="flex flex-col">
                             {attention.slice(0, 8).map(({ d, tone }) => (
                               <li key={d.id}>
@@ -808,7 +811,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
 
                       {/* Gedung aktif: perangkat di lantai ini (peta menampilkan yang sama) */}
                       {!overview && !floorEmpty && (
-                        <section aria-label={`Perangkat di ${activeFloorLabel}`} className="mt-3 border-t border-line pt-3">
+                        <section aria-label={`Perangkat di ${activeFloorLabel}`} className="mt-4">
                           {TYPES.some((t) => floorCounts[t] > 0) && <div className="flex flex-wrap gap-2 mb-3">
                             {TYPES.filter((t) => floorCounts[t] > 0 || !types[t]).map((t) => (
                               <label key={t} className={CHIP}>
