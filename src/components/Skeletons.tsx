@@ -156,7 +156,7 @@ export function PanelSkeleton({ label = 'Memuat data…' }: { label?: string }) 
           ))}
         </div>
 
-        <div className="-mx-2 mt-3 border-t border-line pt-3">
+        <div className="-mx-2 mt-4">
           <div className="mb-1 flex items-center justify-end px-1">
             <Skeleton radius={4} className="h-ctl-sm w-8 coarse:w-11" />
           </div>
@@ -177,14 +177,14 @@ export function PanelSkeleton({ label = 'Memuat data…' }: { label?: string }) 
               <Skeleton width="35%" height={12} radius={1} index={7} />
             </div>
           </div>
-          <div className="mt-3 flex flex-wrap gap-2 border-t border-line px-2 pt-3">
+          <div className="mt-3 flex flex-wrap gap-2 px-2">
             {PANEL_CHIP_WIDTHS.map((w, i) => (
               <Skeleton key={i} width={w} height={28} radius={4} index={i + 8} />
             ))}
           </div>
         </div>
 
-        <div className="-mx-2 mt-3 border-t border-line pt-3">
+        <div className="-mx-2 mt-4">
           {PANEL_ATTN_WIDTHS.map((w, i) => (
             <div key={i} className="flex h-8 items-center gap-3 px-2">
               <Skeleton width={8} height={8} radius={4} index={i + 14} className="shrink-0" />
@@ -221,22 +221,7 @@ export function DeviceHistorySkeleton() {
 export function MonitoringSkeleton() {
   return (
     <div role="status" aria-label="Memuat dashboard monitoring" className="flex flex-col gap-4 sm:gap-6">
-      <div className="@container">
-        <div className="grid grid-cols-2 gap-px border-y border-line bg-line @3xl:grid-cols-5">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className={`flex min-w-0 flex-col gap-1 bg-canvas py-3 pr-4 pl-4 @3xl:min-h-34 @3xl:gap-2 @3xl:py-5 @3xl:pr-6 @3xl:pl-6 @3xl:first:pl-0 @max-3xl:odd:pl-0${i === 4 ? ' @max-3xl:hidden' : ''}`}
-            >
-              <Skeleton index={i} width={96} height={16} radius={1} className="max-w-full" />
-              <Skeleton index={i} width={80} height={32} radius={1} />
-              <Skeleton index={i} width={128} height={16} radius={1} className="max-w-full" />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-6 sm:mt-2 sm:gap-4">
+      <div className="flex flex-col gap-6 sm:gap-4">
         <div className="order-3 grid grid-cols-1 gap-6 sm:order-1 sm:gap-4 xl:grid-cols-2">
           {[0, 1, 2, 3].map((i) => (
             <div

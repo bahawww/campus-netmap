@@ -1,8 +1,8 @@
-// Grafik garis/area bersama pakai Recharts: sumbu Y mulai dari 0 (lie factor 1), mendukung celah null,
-// 5 seri dengan warna token + pola garis wajib untuk seri >= 2, seri utama bergaris 1.5px dengan gradien
-// area halus (hanya seri pertama), grid tipis, tooltip hover dan navigasi keyboard (accessibilityLayer).
-import { useId, useState } from 'react'
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type MouseHandlerDataParam, type TooltipContentProps } from 'recharts'
+// Grafik garis bersama pakai Recharts: sumbu Y mulai dari 0 (lie factor 1), mendukung celah null,
+// 5 seri dengan warna token + pola garis wajib untuk seri >= 2, garis 1.5px tanpa gradien area,
+// grid tipis, tooltip hover dan navigasi keyboard (accessibilityLayer).
+import { useState } from 'react'
+import { CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type MouseHandlerDataParam, type TooltipContentProps } from 'recharts'
 import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent'
 import { ChevronLeft, ChevronRight, Minus, Plus, UndoLeftRound } from '../icons'
 import { IconButton } from '../ui'
@@ -68,6 +68,7 @@ export function AreaChart({
   fmt = (v) => String(Math.round(v * 10) / 10),
   fill = false,
   zoomable = false,
+  showLast = true,
 }: {
   title: string
   times?: readonly number[] // awal tiap titik (ms); label sumbu dan tooltip diturunkan dari sini
@@ -81,8 +82,8 @@ export function AreaChart({
   fmt?: (v: number) => string
   fill?: boolean // tinggi tumbuh mengikuti wadah flex kolom (minimal `height`)
   zoomable?: boolean // seret mendatar di grafik untuk memperbesar rentang itu, plus tombol zoom, geser, dan atur ulang
+  showLast?: boolean
 }) {
-  const gradId = `fw-area-${useId().replace(/\W/g, '')}`
   const labels = times ? times.map((t) => pointLabel(t, times)) : textLabels
   const count = labels.length
   const [zoom, setZoom] = useState<ZoomWindow | null>(null)
@@ -166,7 +167,7 @@ export function AreaChart({
                 <svg aria-hidden="true" width="14" height="4" className="shrink-0">
                   <line x1="1" x2="13" y1="2" y2="2" stroke={seriesColor(s.tone, si)} strokeWidth="1.5" strokeDasharray={seriesDash(si)} strokeLinecap="round" />
                 </svg>
-                {s.label ?? (v === undefined ? s.name : `${s.name} ${fmt(v)}${unit}`)}
+                {s.label ?? (!showLast || v === undefined ? s.name : `${s.name} ${fmt(v)}${unit}`)}
               </span>
             )
           })}
@@ -184,27 +185,17 @@ export function AreaChart({
         <ResponsiveContainer width="100%" height={fill ? '100%' : height}>
           {/* key: pasang ulang saat jendela zoom berubah, supaya tooltip dan titik hover tidak tertinggal di posisi lama */}
           <ComposedChart key={`${from}-${to}`} data={data} margin={{ top: 12, right: 8, left: 0, bottom: 0 }} accessibilityLayer {...dragProps}>
-            <defs>
-              <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0" stopColor={seriesColor(series[0]?.tone, 0)} stopOpacity={0.14} />
-                <stop offset="1" stopColor={seriesColor(series[0]?.tone, 0)} stopOpacity={0} />
-              </linearGradient>
-            </defs>
             <CartesianGrid vertical={false} stroke="var(--color-line)" strokeOpacity={0.45} />
             <XAxis dataKey="i" ticks={xTicks.map((x) => x.at)} interval="equidistantPreserveStart" tickFormatter={(i: number) => xTicks.find((x) => x.at === i)?.label ?? ''} tickLine={false} axisLine={false} tick={tick} tickMargin={6} minTickGap={12} />
-            <YAxis tickLine={false} axisLine={false} tick={tick} tickMargin={4} domain={yDomain} ticks={ticks} tickFormatter={(v: number) => (wholeTicks ? v.toLocaleString('id-ID', { maximumFractionDigits: 0 }) : fmt(v))} width={44} allowDataOverflow />
+            <YAxis tickLine={false} axisLine={false} tick={hasData ? tick : false} tickMargin={4} domain={yDomain} ticks={hasData ? ticks : []} tickFormatter={(v: number) => (wholeTicks ? v.toLocaleString('id-ID', { maximumFractionDigits: 0 }) : fmt(v))} width={hasData ? 44 : 12} allowDataOverflow />
             {hasData && <Tooltip content={Tip} cursor={{ stroke: 'var(--color-line-strong)', strokeWidth: 1, strokeOpacity: 0.6 }} />}
             {drag && drag[0] !== drag[1] && <ReferenceArea x1={Math.min(...drag)} x2={Math.max(...drag)} fill="var(--color-fg)" fillOpacity={0.12} />}
             {marker && marker.index >= from && marker.index <= to && (
               <ReferenceLine x={marker.index} stroke="var(--color-status-danger)" strokeDasharray="2 2" label={{ value: marker.label, position: markerPos(marker.index), fill: 'var(--color-status-danger)', fontSize: 'var(--text-caption)' }} />
             )}
-            {series.map((s, si) =>
-              si === 0 ? (
-                <Area key={s.name} dataKey="s0" name={s.name} type="linear" stroke={seriesColor(s.tone, 0)} strokeWidth={1.5} fill={`url(#${gradId})`} dot={false} activeDot={activeDot} isAnimationActive={false} />
-              ) : (
-                <Line key={s.name} dataKey={`s${si}`} name={s.name} type="linear" stroke={seriesColor(s.tone, si)} strokeWidth={1.5} strokeDasharray={seriesDash(si)} dot={false} activeDot={activeDot} isAnimationActive={false} />
-              ),
-            )}
+            {series.map((s, si) => (
+              <Line key={s.name} dataKey={`s${si}`} name={s.name} type="linear" stroke={seriesColor(s.tone, si)} strokeWidth={1.5} strokeDasharray={seriesDash(si)} dot={false} activeDot={activeDot} isAnimationActive={false} />
+            ))}
           </ComposedChart>
         </ResponsiveContainer>
         </div>

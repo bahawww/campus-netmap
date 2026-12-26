@@ -49,13 +49,12 @@ beforeEach(() => {
 afterEach(() => { cleanup(); jest.restoreAllMocks() })
 
 describe('Pemantauan', () => {
-  it('judul, pita KPI, Perlu perhatian dengan perangkat mati, dan garis waktu dua gedung', async () => {
+  it('judul, nilai di kepala grafik, Perlu perhatian dengan perangkat mati, dan garis waktu dua gedung', async () => {
     await act(async () => { render(<MonitoringPage />) })
     await act(async () => { await Promise.resolve() })
     expect(screen.getByRole('heading', { level: 1, name: 'Pemantauan' })).toBeTruthy()
-    const band = screen.getByRole('region', { name: 'Ringkasan telemetri' })
-    expect(within(band).getByText('Ketersediaan 24 jam')).toBeTruthy()
-    expect(within(band).getByText('1/2')).toBeTruthy()
+    expect(document.querySelector('[aria-label="Ringkasan telemetri"]')).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'Perangkat merespons' })).getByText('1/2')).toBeTruthy()
     const att = screen.getByRole('list', { name: 'Perangkat yang perlu perhatian' })
     expect(within(att).getByText('Switch 3')).toBeTruthy()
     const tl = screen.getByRole('list', { name: 'Ketersediaan per gedung' })
@@ -86,17 +85,14 @@ describe('Pemantauan', () => {
     }
     expect(screen.getByRole('heading', { level: 2, name: 'Ketersediaan per gedung' })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Buka di alarm/ }).getAttribute('href')).toBe('/alarm')
-    // Pita KPI tetap 5 angka di DOM (ubin kelima hanya disembunyikan CSS di ponsel)
-    expect(within(screen.getByRole('region', { name: 'Ringkasan telemetri' })).getByText('Perangkat terpantau')).toBeTruthy()
   })
 
-  it('grafik dan KPI mengikuti tab waktu: 1 bulan meminta deret 30 hari per 4 jam', async () => {
+  it('grafik mengikuti tab waktu: 1 bulan meminta deret 30 hari', async () => {
     useRoute.setState({ path: '/pemantauan', search: '?rentang=30d' })
     await act(async () => { render(<MonitoringPage />) })
     await act(async () => { await Promise.resolve() })
     expect((fetch as unknown as jest.Mock).mock.calls.some(([u]) => String(u).includes('/api/nms/series?range=30d'))).toBe(true)
-    expect(within(screen.getByRole('region', { name: 'Ringkasan telemetri' })).getByText('Ketersediaan 1 bulan')).toBeTruthy()
-    expect(within(screen.getByRole('region', { name: 'Latensi' })).getByText('Rata-rata ping, per 4 jam, 30 hari terakhir')).toBeTruthy()
+    expect(screen.getAllByText(/30 hari terakhir/).length).toBeGreaterThan(0)
     useMetrics.setState({ range: '24h' })
   })
 
@@ -104,16 +100,17 @@ describe('Pemantauan', () => {
     await act(async () => { render(<MonitoringPage />) })
     cleanup()
     render(<MonitoringPage />)
-    // Kartu trafik dan tekanan memakai store metrik (tidak diisi di tes ini)
-    for (const name of [/^Latensi$/, /Ketersediaan per gedung/, /Discovery/]) expect(screen.getByRole('region', { name }).querySelector('[data-skeleton]')).toBeNull()
+    // Kartu trafik dan tekanan memakai store metrik (tidak diisi di tes ini); kartu Discovery disembunyikan bila tidak aktif
+    for (const name of [/^Latensi$/, /Ketersediaan per gedung/]) expect(screen.getByRole('region', { name }).querySelector('[data-skeleton]')).toBeNull()
+    expect(screen.queryByRole('region', { name: /Discovery/ })).toBeNull()
     expect(screen.getByRole('list', { name: 'Ketersediaan per gedung' })).toBeTruthy()
   })
 
-  it('filter gedung (?gedung=) menyempitkan KPI dan garis waktu ke satu gedung', async () => {
+  it('filter gedung (?gedung=) menyempitkan hitungan grafik dan garis waktu ke satu gedung', async () => {
     useRoute.setState({ path: '/pemantauan', search: '?gedung=a' })
     await act(async () => { render(<MonitoringPage />) })
     await act(async () => { await Promise.resolve() })
-    expect(within(screen.getByRole('region', { name: 'Ringkasan telemetri' })).getByText('1/1')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Perangkat merespons' })).getByText('1/1')).toBeTruthy()
     const tl = screen.getByRole('list', { name: 'Ketersediaan per gedung' })
     expect(within(tl).queryByText('SB')).toBeNull()
     expect(within(tl).getByText('LTB')).toBeTruthy()

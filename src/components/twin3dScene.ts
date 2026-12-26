@@ -194,44 +194,6 @@ void main() {
   gl_FragColor = vec4(col, clamp(baseA, 0.0, 0.45));
 }`
 
-const RIPPLE_VERT = `
-attribute float aHop;
-varying vec2 vUv;
-varying float vHop;
-varying vec3 vLocalPos;
-void main() {
-  vUv = uv;
-  vHop = aHop;
-  vec4 wp = instanceMatrix * vec4(position, 1.0);
-  vLocalPos = wp.xyz;
-  gl_Position = projectionMatrix * modelViewMatrix * wp;
-}`
-const RIPPLE_FRAG = `
-uniform float uTime;
-uniform vec3 uColor;
-uniform vec3 uSourceColor;
-uniform int uPlaneCount;
-uniform vec4 uPlanes[6];
-varying vec2 vUv;
-varying float vHop;
-varying vec3 vLocalPos;
-void main() {
-  for (int i = 0; i < 6; i++) {
-    if (i >= uPlaneCount) break;
-    if (dot(vLocalPos, uPlanes[i].xyz) + uPlanes[i].w < 0.0) discard;
-  }
-  float r = length(vUv * 2.0 - 1.0);
-  if (r > 1.0) discard;
-  float wave = fract(uTime * 0.85 - vHop * 0.22);
-  float ring = smoothstep(0.16, 0.0, abs(r - wave)) * (1.0 - wave);
-  float core = vHop < 0.5 ? (1.0 - smoothstep(0.0, 0.45, r)) * 0.65 : 0.0;
-  vec3 col = mix(uColor, uSourceColor, vHop < 0.5 ? 0.55 : ring * 0.4);
-  float alpha = clamp(ring * 0.9 + core, 0.0, 0.92);
-  if (alpha < 0.02) discard;
-  gl_FragColor = vec4(col, alpha);
-}`
-const reducedMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
 export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: number, id = TWIN_3D_LAYER_ID): Twin3dLayer {
   const camera = new THREE.Camera()
   camera.matrixAutoUpdate = false
@@ -252,8 +214,8 @@ export function createTwin3dLayer(pal: MapPalette, dark: boolean, minZoom: numbe
   groundShadowMesh.frustumCulled = false
   groundShadowMesh.renderOrder = 0.5
   groundShadowMesh.visible = false
-  const bld = new THREE.Group(), roomGroup = new THREE.Group(), devGroup = new THREE.Group(), shadowGroup = new THREE.Group(), haloGroup = new THREE.Group(), rippleGroup = new THREE.Group(), rulerGroup = new THREE.Group()
-  scene.add(keyLight, keyLight.target, fillLight, groundShadowMesh, bld, roomGroup, shadowGroup, haloGroup, rippleGroup, devGroup, rulerGroup)
+  const bld = new THREE.Group(), roomGroup = new THREE.Group(), devGroup = new THREE.Group(), shadowGroup = new THREE.Group(), rulerGroup = new THREE.Group()
+  scene.add(keyLight, keyLight.target, fillLight, groundShadowMesh, bld, roomGroup, shadowGroup, devGroup, rulerGroup)
   const origin = new THREE.Matrix4(), lastMatrix = new THREE.Matrix4(), inv = new THREE.Matrix4()
   const shared: Shared = { uF: { value: explodeFactor(EXPLODE_DEFAULT) }, uLv: { value: new Float32Array(MAX_LV) }, uCurLv: { value: -1 }, uFog: { value: new THREE.Vector2(0, 0) } }
   const b = pal.b3d
@@ -370,32 +332,9 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
   const editSet = lineSet(MAX_EDIT, 9), outSet = lineSet(MAX_OUT, 8), hoverSet = lineSet(12, 11)
   const _p: Pt = [0, 0]
   const shadowGeo = new THREE.CircleGeometry(1, 16)
-  // Tepi lembut di material saja (bayangan kontak + halo LED): renderer dibagi dengan konteks GL MapLibre, jadi tidak ada pass pascaproses
+  // Tepi lembut di material bayangan kontak saja: renderer dibagi dengan konteks GL MapLibre, jadi tidak ada pass pascaproses
   const softTex = softDisc()
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, alphaMap: softTex, opacity: dark ? 0.5 : 0.32 })
-  const haloMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, alphaMap: softTex, toneMapped: false, opacity: dark ? 0.6 : 0.4, blending: dark ? THREE.AdditiveBlending : THREE.NormalBlending })
-  haloMat.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aAlpha;\nvarying float vAlpha;\n')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlpha = aAlpha;')
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vAlpha;\n')
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vAlpha;')
-  }
-  const rippleMat = new THREE.ShaderMaterial({
-    vertexShader: RIPPLE_VERT,
-    fragmentShader: RIPPLE_FRAG,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    uniforms: {
-      uTime: { value: 0 },
-      uColor: { value: new THREE.Color(pal.sig.down).convertLinearToSRGB() },
-      uSourceColor: { value: new THREE.Color(pal.sig.warn).convertLinearToSRGB() },
-      uPlaneCount: { value: 0 },
-      uPlanes: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) },
-    },
-  })
   const rulerDotGeo = new THREE.SphereGeometry(0.14, 12, 8)
   const rulerDotMat = new THREE.MeshBasicMaterial({ color: pal.sig.select, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false })
   const rulerLineMat = new LineMaterial({ color: pal.sig.select, linewidth: 2.5, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false })
@@ -423,10 +362,7 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
   let planeSpecs: PlaneSpec[] = []
   let threePlanes: THREE.Plane[] = []
   let polys: PickPoly[] = [], devs: TwinDevice[] = [], floors = new Map<number, FloorState>(), prevFloors = new Map<number, FloorState>(), prevCurLv = -1, rulerPts: RulerPt3d[] | null = null
-  let shadowMesh: THREE.InstancedMesh | null = null, haloMesh: THREE.InstancedMesh | null = null, rippleMesh: THREE.InstancedMesh | null = null
-  let haloGeo: THREE.BufferGeometry | null = null
-  let impactMap: ReadonlyMap<string, number> | null = null
-  let impactKey = ''
+  let shadowMesh: THREE.InstancedMesh | null = null
   let shadowDirty = true
   let pendingBld: { storeys: StoreyFeature[]; anchor: Pt | null } = { storeys: [], anchor: null }
   let pendingRooms: TwinRoomFloor[] = []
@@ -473,11 +409,8 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       }
     }
     const cp = threePlanes.length ? threePlanes : null
-    for (const x of [...Object.values(mats).map((v) => v.m), depthMat, groundShadowMat, roomMat, fat, bodyMat, ledMat, bodyGhostMat, ledGhostMat, shadowMat, haloMat, rulerDotMat, rulerLineMat, outSet.mat, hoverSet.mat]) x.clippingPlanes = cp
+    for (const x of [...Object.values(mats).map((v) => v.m), depthMat, groundShadowMat, roomMat, fat, bodyMat, ledMat, bodyGhostMat, ledGhostMat, shadowMat, rulerDotMat, rulerLineMat, outSet.mat, hoverSet.mat]) x.clippingPlanes = cp
     const rn = Math.min(planeSpecs.length, 6)
-    rippleMat.uniforms.uPlaneCount.value = rn
-    const rArr = rippleMat.uniforms.uPlanes.value as THREE.Vector4[]
-    for (let i = 0; i < rn; i++) rArr[i].set(planeSpecs[i].nx, planeSpecs[i].ny, planeSpecs[i].nz, planeSpecs[i].c)
     for (const gm of [facadeMat, glassWallMat]) {
       gm.uniforms.uPlaneCount.value = rn
       const fArr = gm.uniforms.uPlanes.value as THREE.Vector4[]
@@ -644,33 +577,12 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
     shadowDirty = true
   }
 
-  const buildRipple = () => {
-    if (rippleMesh) { rippleMesh.geometry.dispose(); rippleMesh.dispose(); rippleGroup.clear(); rippleMesh = null }
-    if (!impactMap || !impactMap.size) return
-    const list = devs.filter((d) => impactMap!.has(d.id))
-    if (!list.length) return
-    const geo = shadowGeo.clone()
-    const hops = new Float32Array(list.length)
-    list.forEach((d, i) => { hops[i] = impactMap!.get(d.id) ?? 0 })
-    geo.setAttribute('aHop', new THREE.InstancedBufferAttribute(hops, 1))
-    rippleMesh = new THREE.InstancedMesh(geo, rippleMat, list.length)
-    rippleMesh.userData.list = list
-    add(rippleGroup, rippleMesh, 1.8)
-    devKey = ''
-  }
-
   const buildDevices = () => {
     for (const o of devGroup.children) (o as THREE.InstancedMesh).dispose() // buang buffer instance saja; geometri model `geos` dibagi, dilepas di onRemove
     devGroup.clear()
     shadowMesh?.dispose()
     shadowGroup.clear()
     shadowMesh = null
-    haloMesh?.dispose()
-    haloGeo?.dispose()
-    haloGeo = null
-    haloGroup.clear()
-    haloMesh = null
-    if (rippleMesh) { rippleMesh.geometry.dispose(); rippleMesh.dispose(); rippleGroup.clear(); rippleMesh = null }
     prevDevTierKey = devTierKeyOf(devs)
     if (!geos) return
     const byBucket = new Map<string, { type: DeviceType; ghost: boolean; list: TwinDevice[] }>()
@@ -701,17 +613,6 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       shadowMesh.userData.list = groundDevs
       add(shadowGroup, shadowMesh, 1.5)
     }
-    if (visible.length) {
-      haloGeo = shadowGeo.clone()
-      const alphas = new Float32Array(visible.length)
-      visible.forEach((d, i) => { alphas[i] = (floors.get(d.level)?.tier ?? 0) === 2 ? 0.3 : 1 })
-      haloGeo.setAttribute('aAlpha', new THREE.InstancedBufferAttribute(alphas, 1))
-      haloMesh = new THREE.InstancedMesh(haloGeo, haloMat, visible.length)
-      haloMesh.userData.list = visible
-      visible.forEach((d, i) => haloMesh!.setColorAt(i, c.set(d.led)))
-      add(haloGroup, haloMesh, 1.5)
-    }
-    buildRipple()
     devKey = ''
     shadowDirty = true
   }
@@ -730,12 +631,6 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       })
       if (meshes[j].instanceColor) meshes[j].instanceColor!.needsUpdate = true
       if (meshes[j + 1].instanceColor) meshes[j + 1].instanceColor!.needsUpdate = true
-    }
-    if (haloMesh) {
-      const list = (haloMesh.userData.list as TwinDevice[]).map((d) => byId.get(d.id) ?? d)
-      haloMesh.userData.list = list
-      list.forEach((d, i) => haloMesh!.setColorAt(i, _col.set(d.led)))
-      if (haloMesh.instanceColor) haloMesh.instanceColor.needsUpdate = true
     }
   }
   const updateHoverBox = () => {
@@ -788,39 +683,6 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
         shadowMesh!.setMatrixAt(i, _m)
       })
       shadowMesh.instanceMatrix.needsUpdate = true
-    }
-    if (haloMesh) {
-      const list = haloMesh.userData.list as TwinDevice[]
-      list.forEach((d, i) => {
-        const idx = dragPreview ? dragPreview.ids.indexOf(d.id) : -1
-        const origPt = d.pt, z0 = idx >= 0 && pz !== undefined && d.level !== dragPreview!.level ? pz : d.z0
-        if (idx >= 0) d.pt = dragPreview!.pts[idx]
-        const origZ = d.z0
-        d.z0 = z0
-        const { x, y, z, s } = deviceXform(d, toLocal!, f, ppm), { w, d: dp, h } = DEVICE_SIZE[d.type]
-        d.pt = origPt; d.z0 = origZ
-        // AP: cincin LED di atas kubah → halo di puncaknya; lainnya: genangan cahaya status di lantai bawah perangkat
-        const r = Math.max(w, dp) * s * (d.mount === 'ceiling' ? 0.85 : 1)
-        _m.makeTranslation(x, y, d.mount === 'ceiling' ? z + h * s + 0.004 : z0 * f + SLAB_H + 0.008).multiply(_sc.makeScale(r, r, 1))
-        haloMesh!.setMatrixAt(i, _m)
-      })
-      haloMesh.instanceMatrix.needsUpdate = true
-    }
-    if (rippleMesh) {
-      const list = rippleMesh.userData.list as TwinDevice[]
-      list.forEach((d, i) => {
-        const idx = dragPreview ? dragPreview.ids.indexOf(d.id) : -1
-        const origPt = d.pt, z0 = idx >= 0 && pz !== undefined && d.level !== dragPreview!.level ? pz : d.z0
-        if (idx >= 0) d.pt = dragPreview!.pts[idx]
-        const origZ = d.z0
-        d.z0 = z0
-        const { x, y, s } = deviceXform(d, toLocal!, f, ppm), { w, d: dp } = DEVICE_SIZE[d.type]
-        d.pt = origPt; d.z0 = origZ
-        const r = Math.max(w, dp) * s * 2.2
-        _m.makeTranslation(x, y, z0 * f + SLAB_H + 0.012).multiply(_sc.makeScale(r, r, 1))
-        rippleMesh!.setMatrixAt(i, _m)
-      })
-      rippleMesh.instanceMatrix.needsUpdate = true
     }
     updateHoverBox()
   }
@@ -891,8 +753,6 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       depthFogRange(bldBounds, lastMatrix, shared.uFog.value)
       hasMatrix = true
       placeDevices()
-      const reduced = reducedMotion()
-      if (rippleMesh) rippleMat.uniforms.uTime.value = reduced ? 0.35 : performance.now() / 1000
       fat.resolution.set(gl.drawingBufferWidth, gl.drawingBufferHeight)
       fat.linewidth = LINE_PX * (window.devicePixelRatio || 1)
       rulerLineMat.resolution.set(gl.drawingBufferWidth, gl.drawingBufferHeight)
@@ -903,7 +763,6 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
         shadowDirty = false
       }
       renderer.render(scene, camera)
-      if (rippleMesh && !reduced && !(typeof document !== 'undefined' && document.hidden)) map.triggerRepaint()
     },
     onRemove() {
       for (const u of unsubs) u()
@@ -914,12 +773,10 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       for (const o of devGroup.children) (o as THREE.InstancedMesh).dispose()
       devGroup.clear()
       shadowMesh?.dispose(); shadowGroup.clear(); shadowMesh = null
-      haloMesh?.dispose(); haloGeo?.dispose(); haloGeo = null; haloGroup.clear(); haloMesh = null
-      if (rippleMesh) { rippleMesh.geometry.dispose(); rippleMesh.dispose(); rippleGroup.clear(); rippleMesh = null }
       rulerLineGeo.dispose(); rulerDotGeo.dispose(); shadowGeo.dispose(); groundShadowGeo.dispose()
       keyLight.dispose(); fillLight.dispose()
       if (geos) releaseDeviceGeometries()
-      for (const x of [...Object.values(mats).map((v) => v.m), depthMat, facadeMat, glassWallMat, groundShadowMat, roomMat, fat, bodyMat, ledMat, bodyGhostMat, ledGhostMat, guideMat, shadowMat, haloMat, rippleMat, rulerDotMat, rulerLineMat]) x.dispose()
+      for (const x of [...Object.values(mats).map((v) => v.m), depthMat, facadeMat, glassWallMat, groundShadowMat, roomMat, fat, bodyMat, ledMat, bodyGhostMat, ledGhostMat, guideMat, shadowMat, rulerDotMat, rulerLineMat]) x.dispose()
       softTex.dispose()
       guideGeo.dispose()
       for (const x of [editSet, outSet, hoverSet]) { x.geo.dispose(); x.mat.dispose() }
@@ -989,13 +846,8 @@ if (uFog.y > uFog.x && abs(vTier - 1.0) > 0.1) {
       updateRuler()
       map?.triggerRepaint()
     },
-    setImpact(impact) {
-      const nextKey = impact && impact.size ? [...impact.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => `${k}:${v}`).join(';') : ''
-      if (nextKey === impactKey) return
-      impactKey = nextKey
-      impactMap = impact && impact.size ? impact : null
-      if (renderer) buildRipple()
-      map?.triggerRepaint()
+    setImpact(_impact) {
+      // Ripple pulsing rings removed; method retained for layer interface compatibility.
     },
     setHoverId(id) {
       if (id === hoverId) return

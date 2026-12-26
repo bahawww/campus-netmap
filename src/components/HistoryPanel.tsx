@@ -109,7 +109,7 @@ export default function HistoryPanel() {
         ))}
         {list?.length === 0 && failedSaves.length === 0 && (
           <li className={LI}>
-            <EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada versi" />} title="Belum ada versi" description="Versi otomatis dibuat tiap ±5 menit ada perubahan." actions={<Button label="Simpan versi" variant="secondary" size="sm" onClick={() => saveVersion('Manual')} />} />
+            <EmptyState isCompact icon={<EmptyFigure name="Branches" label="Branches: belum ada versi" />} title="Belum ada versi" description="Simpan versi agar Anda bisa membandingkan perubahan peta dan memulihkan denah kapan saja." actions={<Button label="Simpan versi" variant="secondary" size="sm" onClick={() => saveVersion('Manual')} />} />
           </li>
         )}
         {failedSaves.map((o) => (

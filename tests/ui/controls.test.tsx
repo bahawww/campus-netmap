@@ -431,7 +431,7 @@ describe('StatusLabel', () => {
     const { container } = render(<StatusLabel variant="error" label="Mati" meta="sejak 14.52" isPill hasHalo />)
     const root = container.firstElementChild as HTMLElement
     expect(root.className.split(' ')).toEqual(expect.arrayContaining(['text-caption', 'font-emphasis', 'text-status-danger', 'h-6', 'bg-status-danger-surface']))
-    expect(root.querySelector('span[aria-hidden="true"]')!.className).toContain('ring-3')
+    expect(root.querySelector('span[aria-hidden="true"]')!.className).not.toContain('ring-3')
     expect(screen.getByText('sejak 14.52').className).toContain('text-fg-muted')
   })
 })

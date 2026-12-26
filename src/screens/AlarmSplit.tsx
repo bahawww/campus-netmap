@@ -182,14 +182,14 @@ function ImpactRow({ lead, title, sub, trail, href, className }: { lead: ReactNo
 // Ditangani, Mati 30 hari (durasi sudah tampil di baris tag). Garis pemisah per sel mengikuti posisinya di tiap tata letak.
 const FACT_CELL = {
   opened: 'max-lg:pl-0',
-  span: 'border-l max-lg:hidden',
-  impact: 'border-l',
-  handled: 'lg:border-l max-lg:border-t max-lg:pl-0',
-  repeat: 'border-t border-l lg:hidden',
+  span: 'max-lg:hidden',
+  impact: '',
+  handled: 'max-lg:pl-0',
+  repeat: 'lg:hidden',
 } as const
 function Fact({ at, label, value, none }: { at: keyof typeof FACT_CELL; label: string; value: string; none?: boolean }) {
   return (
-    <div className={cn('min-w-0 border-line px-4 py-3 lg:px-6', FACT_CELL[at])}>
+    <div className={cn('min-w-0', FACT_CELL[at])}>
       <dt className="text-caption text-fg-muted">{label}</dt>
       <dd className={cn('mt-1 text-body tabular-nums wrap-break-word', none ? 'font-body text-fg-subtle' : 'font-emphasis text-fg')}>{value}</dd>
     </div>
@@ -356,7 +356,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onBack
         </div>
       )}
 
-      <dl className="grid grid-cols-2 border-y border-line lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 py-4 lg:grid-cols-4 lg:px-6">
         <Fact at="opened" label="Dibuka" value={whenZ(a.opened, now)} />
         <Fact at="span" label="Durasi" value={dur(span)} />
         <Fact at="impact" label="Terdampak" value={kids.length ? kidNoun(kids, placeOf) : 'Tidak ada'} none={!kids.length} />
@@ -427,7 +427,7 @@ function AlarmDetail({ alarm: a, all, edit, now, search, placeOf, onDone, onBack
             )}
           </section>
         </div>
-        <section aria-label={impactTitle} className="min-w-0 @2xl:border-l @2xl:border-line @2xl:px-5 @2xl:py-4">
+        <section aria-label={impactTitle} className="min-w-0 @2xl:px-5 @2xl:py-4">
           <div className="flex h-6 items-center justify-between gap-2">
             <h3 className="text-body font-emphasis text-fg"><span className="max-lg:hidden">{impactTitle}</span><span className="lg:hidden">{phoneImpactTitle}</span></h3>
             <button type="button" onClick={toTwin} className={cn(LINK, 'max-lg:hidden')}>Di twin <ArrowRight aria-hidden="true" className="size-4 shrink-0" /></button>
@@ -504,9 +504,9 @@ function AlarmDetailSkeleton({ label, search, onBack }: { label: string; search?
         </div>
       </div>
 
-      <div className="grid grid-cols-2 border-y border-line lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-3 py-4 lg:grid-cols-4 lg:px-6">
         {facts.map((at, i) => (
-          <div key={at} className={cn('min-w-0 border-line px-4 py-3 lg:px-6', FACT_CELL[at])}>
+          <div key={at} className={cn('min-w-0', FACT_CELL[at])}>
             <div className="flex h-4 items-center"><Skeleton index={i} className="h-3 w-16" /></div>
             <div className="mt-1 flex h-5 items-center"><Skeleton index={i} className="h-4 w-24 max-w-full" /></div>
           </div>
@@ -665,7 +665,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
       <Card padding={0} className={cn('flex min-h-0 flex-col lg:w-100 lg:flex-none', FRAME, showDetail && 'max-lg:hidden')}>
         <section aria-label="Daftar alarm" className="flex min-h-0 flex-1 flex-col">
           {/* HP (mockup 390): tanpa kepala dan kaki kartu; daftar mulai dengan garis rambut di bawah baris chip */}
-          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line pr-2 pl-5 text-caption text-fg-muted max-lg:hidden">{listHeader}</div>
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 pr-2 pl-5 text-caption text-fg-muted max-lg:hidden">{listHeader}</div>
           <div ref={scrollRef} className="relative border-line max-lg:border-t lg:min-h-0 lg:flex-1 nm-toast-pad lg:overflow-y-auto lg:overscroll-contain scroll-stable">{list}</div>
           {listFooter && <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-line px-5 text-caption text-fg-muted tabular-nums max-lg:hidden">{listFooter}</div>}
         </section>
@@ -698,7 +698,7 @@ export function AlarmSplit({ rows, all, selectedId, edit, now, search, listHeade
             // Detail terisi otomatis selama daftar memuat alarm; kosong hanya saat daftar kosong atau gagal memuat
             <div className="flex flex-1 flex-col items-center justify-center gap-1 px-6 py-12 text-center">
               <p className="text-body font-emphasis text-fg">Belum ada alarm terpilih</p>
-              <p className="max-w-80 text-body text-fg-muted">Garis waktu, perangkat terdampak, dan aksi alarm tampil di sini. Pindah dengan j dan k atau panah.</p>
+              <p className="max-w-80 text-body text-fg-muted">Pilih alarm untuk melihat garis waktu kejadian, perangkat terdampak, dan catatan penanganan.</p>
             </div>
           )}
         </section>

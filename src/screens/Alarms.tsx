@@ -239,7 +239,7 @@ function MaintenancePanel({ edit }: { edit: boolean }) {
               isCompact
               icon={<EmptyFigure name="Cabinet" label="Cabinet: belum ada jadwal pemeliharaan" />}
               title="Belum ada jadwal pemeliharaan"
-              description={edit ? 'Tambahkan jendela pemeliharaan agar pekerjaan terencana tidak mengaburkan laporan gangguan.' : 'Belum ada pemeliharaan terjadwal saat ini.'}
+              description={edit ? 'Jadwalkan pemeliharaan agar pekerjaan terencana tidak memicu alarm palsu atau menurunkan angka SLA.' : 'Jadwal pemeliharaan terencana akan tampil di sini agar gangguan terjadwal terpisah dari insiden.'}
             />
           ) : (
             <ul aria-label="Daftar jadwal pemeliharaan" className="nm-divide-rule flex flex-col">
@@ -305,24 +305,25 @@ function CalmView({ done, now, deviceCount, onHistory }: { done: readonly Alarm[
   return (
     <div className="flex min-h-0 flex-col gap-4 lg:h-full lg:flex-row">
       <Card padding={0} className={cn('flex min-w-0 flex-1 flex-col items-center justify-center px-10 py-10 text-center max-lg:px-0 max-lg:py-8', FRAME)}>
-        <span className="flex size-12 items-center justify-center rounded-full bg-status-ok-surface text-status-ok">
+        <span className="flex size-12 items-center justify-center rounded-full bg-surface-subtle text-fg-muted">
           <CheckCircle2 aria-hidden="true" className="size-6 shrink-0" />
         </span>
         <h2 className="mt-4 text-heading font-emphasis text-fg">Tidak ada alarm aktif</h2>
         <p className="mt-1 max-w-96 text-body text-fg-muted">
-          {deviceCount > 0 ? `Semua ${deviceCount} perangkat membalas ping. ` : ''}Alarm baru akan muncul di sini dan di lonceng.
+          {deviceCount > 0 ? `Semua ${deviceCount} perangkat merespons. ` : ''}Saat perangkat mati atau melewati ambang, alarm muncul di sini lengkap dengan akar penyebab dan perangkat terdampak.
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <Button size="md" variant="secondary" label="Lihat riwayat" onClick={onHistory} />
           <Button size="md" variant="secondary" label="Buka digital twin" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onClick={() => navigate('/digital-twin')} className="phone:hidden" />
         </div>
       </Card>
+      {today.length > 0 && (
       <Card padding={0} className={cn('flex min-h-0 flex-col lg:w-100 lg:flex-none', FRAME)}>
         <section aria-label="Selesai hari ini" className="flex min-h-0 flex-1 flex-col">
-          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line px-5 max-lg:hidden">
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-5 max-lg:hidden">
             <span className="flex items-center gap-2 text-body font-emphasis text-fg">
               Selesai hari ini
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-status-ok-surface px-2 text-caption font-emphasis text-status-ok tabular-nums">{today.length}</span>
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-surface-subtle px-2 text-caption font-emphasis text-fg-muted tabular-nums">{today.length}</span>
             </span>
             <button type="button" onClick={onHistory} className={LINK}>Riwayat <ArrowRight aria-hidden="true" className="size-4 shrink-0" /></button>
           </div>
@@ -331,32 +332,28 @@ function CalmView({ done, now, deviceCount, onHistory }: { done: readonly Alarm[
             <span>Rata-rata pulih <span className="font-emphasis text-fg">{avgText}</span></span>
           </div>
           <div className="lg:min-h-0 lg:flex-1 nm-toast-pad lg:overflow-y-auto">
-            {today.length === 0 ? (
-              <p className="px-5 py-6 text-body text-fg-muted max-lg:px-0">Belum ada alarm yang selesai hari ini.</p>
-            ) : (
-              <ul className="flex flex-col">
-                {today.map((a) => {
-                  const p = placeOf(a.device)
-                  return (
-                    <li key={a.id} className="border-b border-line">
-                      <a
-                        href={`/alarm/${a.id}?tab=riwayat`}
-                        onClick={(e) => onLinkClick(e)}
-                        className="grid gap-x-3 py-3 pr-5 pl-5 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive max-lg:px-0"
-                        style={{ gridTemplateColumns: '1rem minmax(0,1fr) auto' }}
-                      >
-                        <span className="flex h-5 items-center text-status-ok"><CheckCircle2 aria-label="Selesai" className="size-4 shrink-0" /></span>
-                        <span className="min-w-0 text-body font-emphasis text-fg wrap-anywhere">{alarmTitle(a)}</span>
-                        <span className="flex h-5 items-center text-caption text-fg-subtle tabular-nums">{time(a.resolved_at ?? a.opened)}</span>
-                        <span className="col-start-2 col-end-4 min-w-0 text-caption text-fg-muted wrap-anywhere">
-                          {[p.place || alarmKindLabel(a.kind), `lama ${shortDur((a.resolved_at ?? now) - a.opened)}`].filter(Boolean).join(', ')}
-                        </span>
-                      </a>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
+            <ul className="flex flex-col">
+              {today.map((a) => {
+                const p = placeOf(a.device)
+                return (
+                  <li key={a.id} className="border-t border-line first:border-t-0">
+                    <a
+                      href={`/alarm/${a.id}?tab=riwayat`}
+                      onClick={(e) => onLinkClick(e)}
+                      className="grid gap-x-3 py-3 pr-5 pl-5 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive max-lg:px-0"
+                      style={{ gridTemplateColumns: '1rem minmax(0,1fr) auto' }}
+                    >
+                      <span className="flex h-5 items-center text-fg-muted"><CheckCircle2 aria-label="Selesai" className="size-4 shrink-0" /></span>
+                      <span className="min-w-0 text-body font-emphasis text-fg wrap-anywhere">{alarmTitle(a)}</span>
+                      <span className="flex h-5 items-center text-caption text-fg-subtle tabular-nums">{time(a.resolved_at ?? a.opened)}</span>
+                      <span className="col-start-2 col-end-4 min-w-0 text-caption text-fg-muted wrap-anywhere">
+                        {[p.place || alarmKindLabel(a.kind), `lama ${shortDur((a.resolved_at ?? now) - a.opened)}`].filter(Boolean).join(', ')}
+                      </span>
+                    </a>
+                  </li>
+                )
+              })}
+            </ul>
           </div>
           <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-line px-5 text-caption text-fg-muted tabular-nums max-lg:hidden">
             <span>Rata-rata pulih 7 hari</span>
@@ -364,6 +361,7 @@ function CalmView({ done, now, deviceCount, onHistory }: { done: readonly Alarm[
           </div>
         </section>
       </Card>
+      )}
     </div>
   )
 }
@@ -548,7 +546,7 @@ export default function Alarms({ id }: { id?: string }) {
       isCompact
       icon={tab === 'riwayat' && done.length === 0 ? <EmptyFigure name="Loupe" label="Loupe: riwayat alarm masih kosong" /> : <EmptyFigure name="Sieve" label="Sieve: filter tanpa hasil" />}
       title={tab === 'riwayat' && done.length === 0 ? 'Belum ada riwayat' : 'Tidak ada alarm yang cocok'}
-      description={tab === 'riwayat' && done.length === 0 ? 'Alarm yang sudah selesai akan tercatat di sini.' : 'Coba ubah filter tingkat, gedung, status, atau kata kunci pencarian.'}
+      description={tab === 'riwayat' && done.length === 0 ? 'Riwayat alarm yang sudah pulih, durasi gangguan, dan catatan penanganannya akan tercatat di sini.' : 'Coba ubah filter tingkat, gedung, status, atau kata kunci pencarian.'}
       actions={filtering ? <Button size="md" label="Reset filter" variant="secondary" onClick={resetFilters} /> : undefined}
     />
   )
