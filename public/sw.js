@@ -1,6 +1,6 @@
 // Service worker ringan untuk mode baca offline di ruang MDF/basement tanpa sinyal.
 // Hanya meng-cache aset statis /_next/static/*, tile peta dasar /basemap/*, manifest, ikon, dan kerangka halaman secara network-first.
-const CACHE = 'netmap-shell-v1'
+const CACHE = 'netmap-shell-v2'
 const SHELL_URLS = ['/', '/digital-twin', '/perangkat', '/manifest.json', '/favicon.svg?v=3']
 
 self.addEventListener('install', (event) => {
