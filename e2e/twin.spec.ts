@@ -81,6 +81,34 @@ test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page
   await expect(tree.locator('[data-link]')).toHaveCount(0)
 })
 
+test('topologi desktop: buka tutup panel tidak menggeser diagram ke kanan', async ({ page }) => {
+  test.skip(isMobile(page), 'panel samping khusus desktop')
+  await page.goto('/digital-twin?view=topologi')
+  const tree = page.getByLabel('Pohon topologi')
+  await expect(tree).toBeVisible()
+  const firstDev = tree.locator('[data-dev]').first()
+  await expect(firstDev).toBeVisible()
+  // Tunggu kamera selesai memposisikan pohon setelah data live masuk
+  const readPos = () => tree.evaluate((el) => {
+    const rf = el.getBoundingClientRect()
+    const devs = [...el.querySelectorAll('[data-dev]')].map((n) => n.getBoundingClientRect())
+    const minLeft = Math.min(...devs.map((r) => r.left))
+    const vp = el.querySelector('.react-flow__viewport')
+    return { leftGap: minLeft - rf.left, transform: vp ? getComputedStyle(vp).transform : '' }
+  })
+  await expect.poll(async () => (await readPos()).transform).not.toBe('')
+  await page.waitForTimeout(300)
+  const before = await readPos()
+
+  await page.getByRole('button', { name: 'Sembunyikan panel' }).click()
+  await expect(page.getByRole('button', { name: 'Panel' })).toBeVisible()
+  await page.getByRole('button', { name: 'Panel' }).click()
+  await expect(page.getByRole('button', { name: 'Sembunyikan panel' })).toBeVisible()
+  await expect.poll(async () => Math.abs((await readPos()).leftGap - before.leftGap)).toBeLessThanOrEqual(2)
+  const after = await readPos()
+  expect(after.leftGap, `ruang kiri setelah buka-tutup panel=${after.leftGap}`).toBeLessThanOrEqual(48)
+})
+
 // Regresi port gaya: .nm-map-float (layer utilities) pernah mengalahkan ':hover' kontrol, jadi pil tidak berubah saat disorot.
 // Token B (redesign): pil padat berlatar permukaan; hover kontrol netral = latar muted (aturan desain "netral hover muted").
 test('pil "Kontrol 3D" berubah latar saat disorot', async ({ page }) => {
