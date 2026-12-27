@@ -1,0 +1,12 @@
+feat(editor): migrasi chrome editor ke Astryx (M9)
+
+Tombol, tombol toggle, tab, grup segmen, dan kotak centang editor memakai
+Astryx lewat adapter src/components/editor/controls.tsx. Tombol toggle memakai
+ToggleButton (aria-pressed tetap). Tab editor memakai TabList. Input teks, angka,
+dan pilihan (select) tetap native dengan token, karena commit saat blur/Enter
+dan tes yang mengisi lewat fireEvent.change.
+
+Pintasan editor tidak lagi bentrok dengan kontrol Astryx: penjaga di
+editorShortcuts.ts melewati grup segmen, tab, dan pemilih terbuka.
+Mono hanya untuk ID/IP/MAC; label Inggris "Delete" dihapus.
+

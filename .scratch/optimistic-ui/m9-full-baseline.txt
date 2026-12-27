@@ -1,0 +1,115 @@
+npm notice run campus-netmap@0.0.0 npx
+npm notice run 'vitest' run
+
+ RUN  v5.0.5 /opt/campus-netmap/.claude/worktrees/opt-m9
+
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+ ❯ tests/kiosk.test.ts (15 tests | 1 failed) 5025ms
+   ❯ kontrak keterbacaan Kiosk TV/proyektor (Opsi 0) (7)
+     × render SSR menghasilkan landmark <h1>, konten bahasa Indonesia, dan tombol tema tanpa error 5008ms
+ ❯ tests/pages6c.test.ts (11 tests | 1 failed) 5106ms
+   ❯ Fase 6c: kontrak halaman Laporan, Access, dan Kiosk (4)
+     × render SSR Laporan & Kiosk menghasilkan landmark <h1> dan state awal tanpa error 5073ms
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+GET http://localhost:3000/api/me 401 (Unauthorized)
+GET http://localhost:3000/api/me 401 (Unauthorized)
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+GET http://localhost:3000/api/me 401 (Unauthorized)
+GET http://localhost:3000/api/me 401 (Unauthorized)
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+GET http://localhost:3000/api/me 401 (Unauthorized)
+GET http://localhost:3000/api/me 401 (Unauthorized)
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+GET http://localhost:3000/api/me 401 (Unauthorized)
+GET http://localhost:3000/api/me 401 (Unauthorized)
+GET http://localhost:3000/api/me 401 (Unauthorized)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/kiosk.test.ts > kontrak keterbacaan Kiosk TV/proyektor (Opsi 0) > render SSR menghasilkan landmark <h1>, konten bahasa Indonesia, dan tombol tema tanpa error
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/kiosk.test.ts:117:3
+    115|   })
+    116|
+    117|   it('render SSR menghasilkan landmark <h1>, konten bahasa Indonesia, …
+       |   ^
+    118|     const g = globalThis as Record<string, unknown>
+    119|     if (typeof g.location === 'undefined') {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/pages6c.test.ts > Fase 6c: kontrak halaman Laporan, Access, dan Kiosk > render SSR Laporan & Kiosk menghasilkan landmark <h1> dan state awal tanpa error
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/pages6c.test.ts:160:3
+    158|   })
+    159|
+    160|   it('render SSR Laporan & Kiosk menghasilkan landmark <h1> dan state …
+       |   ^
+    161|     // Minimal shim untuk modul browser-only saat SSR di Node
+    162|     const g = globalThis as Record<string, unknown>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed | 148 passed (150)
+      Tests  2 failed | 1084 passed (1086)
+   Start at  23:13:18
+   Duration  26.26s (tests 41%, import 32%, transform 17%, environment 7%, setup 1%, worker 1%)
+
+    Isolate  150 workers spawned · ~328ms startup each (spawn + environment, per file)
+             at least ~2.95s faster with isolate: false — reuses workers across files instead of one per file
+
+EXIT 1
