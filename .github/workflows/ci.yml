@@ -93,8 +93,16 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Siapkan Docker Buildx
+        uses: docker/setup-buildx-action@v3
       - name: Build image
-        run: docker build -t campus-netmap:ci .
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: campus-netmap:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
       - name: Smoke test /healthz
         run: |
           # Database kosong butuh admin pertama, kalau tidak server berhenti saat start
