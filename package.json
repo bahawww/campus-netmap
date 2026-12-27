@@ -11,7 +11,7 @@
     "test": "jest",
     "test:e2e": "playwright test",
     "test:visual": "SKIP_STATIC=1 bash scripts/ui-gate.sh .scratch/ui-overhaul/baseline-2026-12-01",
-    "typecheck": "tsc -p tsconfig.app.json --noEmit --incremental false && tsc -p tsconfig.node.json --noEmit --incremental false && tsc -p tsconfig.e2e.json --noEmit --incremental false && tsc -p tsconfig.next.json --noEmit --incremental false"
+    "typecheck": "node scripts/typecheck.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
