@@ -257,19 +257,18 @@ export function NotificationBell() {
   const label = unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'
   // Kembali/Esc: fokus pulang ke lonceng tanpa membuka tooltipnya
   const closePage = useCallback(() => { setOpen(false); requestAnimationFrame(focusBell) }, [])
-  const trigger = (
-    // Titik merah 8 dengan cincin 2 warna bilah (mockup); jumlahnya ada di nama aksesibel. Terbuka: isian tersier
-    <span ref={bell} data-bell className="relative inline-flex rounded-pill ui-trigger-open">
-      <IconButton label={label} variant="ghost" size="md" icon={<Bell aria-hidden="true" className="size-5" />} onFocus={bellFocus} onClick={phone ? () => setOpen(true) : undefined} />
-      {unread > 0 && <span aria-hidden="true" className="pointer-events-none absolute top-2 right-2 size-2 rounded-full bg-status-danger-dot ring-2 ring-canvas coarse:top-3 coarse:right-3" />}
-    </span>
-  )
-  if (phone) return <>{trigger}{open && <PhonePage onClose={closePage} />}</>
+  const btn = <IconButton label={label} variant="ghost" size="md" className="ui-trigger-open" icon={<Bell aria-hidden="true" className="size-5" />} onFocus={bellFocus} onClick={phone ? () => setOpen(true) : undefined} />
+  const dot = unread > 0 && <span aria-hidden="true" className="pointer-events-none absolute top-2 right-2 size-2 rounded-full bg-status-danger-dot ring-2 ring-canvas coarse:top-3 coarse:right-3" />
+  if (phone) return <><span ref={bell} data-bell className="relative inline-flex rounded-pill">{btn}{dot}</span>{open && <PhonePage onClose={closePage} />}</>
   return (
-    <Popover label="Notifikasi" placement="below" alignment="end" width={440} padding={0} className="overflow-clip" isOpen={open} onOpenChange={setOpen} hasCloseButton={false} hasAutoFocus={false}
-      // Tanpa padding panel: garis pemisah dan sorotan baris penuh lebar sampai tepi (mockup notif-popover); sudut 16 memotong isi
-      content={open && <Panel phone={false} onNavigate={() => setOpen(false)} onClose={() => setOpen(false)} />}>
-      {trigger}
-    </Popover>
+    // Titik merah 8 dengan cincin 2 warna bilah (mockup); jumlahnya ada di nama aksesibel. Terbuka: isian tersier
+    <span ref={bell} data-bell className="relative inline-flex rounded-pill">
+      <Popover label="Notifikasi" placement="below" alignment="end" width={440} padding={0} className="overflow-clip" isOpen={open} onOpenChange={setOpen} hasCloseButton={false} hasAutoFocus={false}
+        // Tanpa padding panel: garis pemisah dan sorotan baris penuh lebar sampai tepi (mockup notif-popover); sudut 16 memotong isi
+        content={open && <Panel phone={false} onNavigate={() => setOpen(false)} onClose={() => setOpen(false)} />}>
+        {btn}
+      </Popover>
+      {dot}
+    </span>
   )
 }

@@ -744,7 +744,7 @@ export default function DevicePanel({ buildings, devices, data, onEnterEdit, onE
                         {view === 'peta' && (
                           <div className="mb-1 flex items-center justify-end px-1">
                             <Popover label="Pengaturan lapisan" placement="below" alignment="end" width={320} content={<div className="flex flex-col gap-2 p-3"><MapDisplay data={data} /></div>}>
-                              <span className="inline-flex"><IconButton label="Pengaturan lapisan" tooltip="Pengaturan lapisan" variant="ghost" size="sm" icon={<SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />} /></span>
+                              <IconButton label="Pengaturan lapisan" tooltip="Pengaturan lapisan" variant="ghost" size="sm" icon={<SlidersHorizontal aria-hidden="true" className="size-4 shrink-0" />} />
                             </Popover>
                           </div>
                         )}
