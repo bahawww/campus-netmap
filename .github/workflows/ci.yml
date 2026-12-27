@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 # Push baru ke branch/PR yang sama membatalkan run lama
 concurrency:
@@ -14,8 +15,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Lewati job berat pada PR yang hanya mengubah dokumentasi/markdown; push ke branch utama tetap menjalankan semua job.
+  changes:
+    name: Deteksi perubahan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - name: Cek berkas berubah
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            code:
+              - '**'
+              - '!docs/**'
+              - '!**/*.md'
+              - '!.gitignore'
+              - '!LICENSE'
+
   lint-typecheck:
     name: Lint & typecheck
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -30,6 +54,8 @@ jobs:
 
   test:
     name: Jest (${{ matrix.shard }})
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -52,6 +78,8 @@ jobs:
 
   build:
     name: Next build
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -72,6 +100,8 @@ jobs:
 
   e2e:
     name: Playwright (${{ matrix.project }} ${{ matrix.shard }})
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -145,6 +175,8 @@ jobs:
 
   docker:
     name: Docker build + smoke test
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -158,7 +190,7 @@ jobs:
           load: true
           tags: campus-netmap:ci
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max' || '' }}
       - name: Smoke test /healthz
         run: |
           # Database kosong butuh admin pertama, kalau tidak server berhenti saat start
