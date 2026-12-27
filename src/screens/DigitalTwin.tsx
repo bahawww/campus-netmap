@@ -919,8 +919,8 @@ function TwinBody() {
     const onKey = (e: KeyboardEvent) => {
       if (shouldIgnoreTwinKey(e.target, e.key)) return
       const mod = e.ctrlKey || e.metaKey
-      // Topologi: panel ikut menggeser kanvas (tata letak), jadi bersilang-pudar; di peta panel meluncur sendiri
-      const toggleSide = () => { const go = () => setHidden((h) => !h); if (useMapStore.getState().view === 'topologi') withViewTransition(go); else go() }
+      // Panel meluncur sebagai overlay di peta maupun topologi tanpa menggeser kanvas
+      const toggleSide = () => setHidden((h) => !h)
       if (mod && !e.altKey && e.key === '\\') {
         e.preventDefault()
         toggleSide()
@@ -1213,7 +1213,7 @@ function TwinBody() {
       {topo && (
         <div className="absolute top-0 bottom-0 right-0" style={{ left: padLeft }}>
           <Suspense fallback={<TopologyFallback mobile={mobile} panelWidth={side.width} panelHidden={side.hidden} />}>
-            <Topology data={data} panelWidth={side.width} panelHidden={side.hidden} onClosePanel={() => { withViewTransition(() => side.setHidden(true)); refocus(TWIN_FOCUS.panelOpen) }} onOpenPanel={() => { withViewTransition(() => side.setHidden(false)); refocus(TWIN_FOCUS.panelClose) }} />
+            <Topology data={data} panelWidth={side.width} panelHidden={side.hidden} onClosePanel={() => { side.setHidden(true); refocus(TWIN_FOCUS.panelOpen) }} onOpenPanel={() => { side.setHidden(false); refocus(TWIN_FOCUS.panelClose) }} />
           </Suspense>
         </div>
       )}

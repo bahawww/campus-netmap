@@ -1,5 +1,6 @@
 import './globals'
 import type { Metadata, Viewport } from 'next'
+import Script from 'next/script'
 import type { ReactNode } from 'react'
 
 // Tanpa metadata.title: halaman dinamis mengalirkan metadata setelah hidrasi dan menimpa document.title yang diset Shell per halaman.
@@ -31,10 +32,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="id" data-metrics-source={metricsSource} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: darkInit }} />
         <style dangerouslySetInnerHTML={{ __html: webmcpCss }} />
       </head>
-      <body><div id="root">{children}</div></body>
+      <body>
+        <Script id="dark-init" strategy="beforeInteractive">{darkInit}</Script>
+        <div id="root">{children}</div>
+      </body>
     </html>
   )
 }

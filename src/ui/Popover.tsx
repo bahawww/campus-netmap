@@ -50,9 +50,10 @@ const POP_PAD = { 0: 'p-0', 1: 'p-1', 3: 'p-3', 4: 'p-4' } as const
 
 // Panel radius 16, padding 4, bayangan 2, jarak 8 dari pemicu. Isi mengatur padding dalamnya sendiri.
 export function Popover({ label, children, content, placement = 'below', alignment = 'start', isOpen, onOpenChange, width = 240, isModal = true, hasAutoFocus = true, padding = 1, className }: PopoverProps) {
+  const nativeButton = typeof children.type === 'string' ? children.type === 'button' : true
   return (
     <RP.Root open={isOpen} onOpenChange={(o) => onOpenChange?.(o)}>
-      <RP.Trigger render={children} />
+      <RP.Trigger render={children} nativeButton={nativeButton} />
       <RP.Portal>
         <RP.Positioner side={SIDE[placement]} align={alignment} sideOffset={OFFSET} collisionPadding={16} className="z-popover">
           <RP.Popup
