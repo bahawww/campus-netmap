@@ -104,13 +104,17 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+      - name: Siapkan Docker Buildx
+        uses: docker/setup-buildx-action@v3
       - name: Build + push
-        env:
-          IMAGE: ${{ needs.prepare.outputs.image }}
-          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
-        run: |
-          docker build --label "org.opencontainers.image.source=$SOURCE_URL" -t "$IMAGE" .
-          docker push "$IMAGE"
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ needs.prepare.outputs.image }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
       - if: always()
         run: docker logout ghcr.io || true
 
