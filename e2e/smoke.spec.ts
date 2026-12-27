@@ -7,6 +7,9 @@ import { readFileSync } from 'node:fs'
 import { test, expect, waitMap, openTwin, enterEditor, isMobile, LTT, type Page } from './fixtures'
 import { smokeBottomNav, smokeBottomNavBottom, smokeFormat, smokeNoOverflowX, smokeShot, smokeWatch } from './smokeHelpers'
 
+// Semua tes smoke bersifat baca-saja (tidak mengubah data server), jadi aman berjalan paralel antar worker.
+test.describe.configure({ mode: 'parallel' })
+
 // Rute detail diambil dari data seed sekali per worker (beforeAll). null = data tidak punya entri itu.
 interface Found { alarm: { path: string; name: string } | null; device: { path: string; name: string } | null; building: { path: string; name: string } | null }
 let found: Found = { alarm: null, device: null, building: null }

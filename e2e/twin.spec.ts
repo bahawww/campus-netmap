@@ -99,12 +99,12 @@ test('topologi desktop: buka tutup panel tidak menggeser diagram', async ({ page
   const before = await readPos()
 
   await page.getByRole('button', { name: 'Sembunyikan panel' }).click()
-  await expect(page.getByRole('button', { name: 'Panel' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Panel', exact: true })).toBeVisible()
   await page.waitForTimeout(350)
   const closed = await readPos()
   expect(Math.abs(closed.firstLeft - before.firstLeft), `tutup panel menggeser node dari ${before.firstLeft} ke ${closed.firstLeft}`).toBeLessThanOrEqual(1)
 
-  await page.getByRole('button', { name: 'Panel' }).click()
+  await page.getByRole('button', { name: 'Panel', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Sembunyikan panel' })).toBeVisible()
   await page.waitForTimeout(350)
   const reopened = await readPos()

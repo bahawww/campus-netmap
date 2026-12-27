@@ -107,8 +107,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [desktop, mobile]
-        shard: ['1/2', '2/2']
+        include:
+          - project: desktop
+            shard: '1/3'
+          - project: desktop
+            shard: '2/3'
+          - project: desktop
+            shard: '3/3'
+          - project: mobile
+            shard: '1/4'
+          - project: mobile
+            shard: '2/4'
+          - project: mobile
+            shard: '3/4'
+          - project: mobile
+            shard: '4/4'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -177,7 +190,7 @@ jobs:
           load: true
           tags: campus-netmap:ci
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max' || '' }}
       - name: Smoke test /healthz
         run: |
           # Database kosong butuh admin pertama, kalau tidak server berhenti saat start
