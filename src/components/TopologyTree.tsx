@@ -369,12 +369,18 @@ function Camera({ at, focus, shape, box, inset }: { at: Map<string, Placed>; foc
     const room = el.clientWidth - inset - 48
     const zoom = Math.max(0.8, Math.min(1, room / width, (el.clientHeight - 128) / height))
     const f = focus ? at.get(focus) : undefined
-    const cx = width * zoom > room && f ? f.x : left + width / 2
+    const overflows = width * zoom > room
+    const cx = overflows && f ? f.x : left + width / 2
+    const rawX = (el.clientWidth - inset) / 2 - cx * zoom
+    // Saat pohon lebih lebar dari kanvas, jepit x agar tepi kiri/kanan pohon tidak tertarik masuk meninggalkan ruang kosong
+    const x = overflows
+      ? Math.min(24 - left * zoom, Math.max(el.clientWidth - inset - 24 - (left + width) * zoom, rawX))
+      : rawX
     // Baris teratas mulai di bawah chip kanvas (16 px jarak)
     const chips = el.querySelector<HTMLElement>('[data-topo-chips]')
     const top = chips ? chips.offsetTop + chips.offsetHeight + 16 : 24
     const y = f && (f.y + NODE_H) * zoom > el.clientHeight - top - 72 ? Math.min(top, el.clientHeight / 2 - (f.y + BOX / 2) * zoom) : top
-    void rf.setViewport({ x: (el.clientWidth - inset) / 2 - cx * zoom, y, zoom })
+    void rf.setViewport({ x, y, zoom })
   }, [ready, key, at, focus, box, inset, rf])
   return null
 }
@@ -1413,7 +1419,12 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
   const legendLine = (label: string, cls: string) => <span className="inline-flex items-center gap-2"><i aria-hidden="true" className={cn('inline-block w-4', cls)} />{label}</span>
   const wireless = data.links.some((l) => l.kind === 'wireless')
   const legend = (
-    <div className="absolute start-4 bottom-4 z-5 flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 rounded-pill border border-line bg-surface text-caption text-fg" aria-label="Keterangan" role="group">
+    <div
+      className="absolute start-4 bottom-4 z-5 flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 rounded-card border border-line bg-surface text-caption text-fg"
+      style={{ maxWidth: `calc(100% - ${detail ? CARD_W + 96 : 84}px)` }}
+      aria-label="Keterangan"
+      role="group"
+    >
       <span className="inline-flex items-center gap-2"><i aria-hidden="true" className="inline-block size-2 rounded-full bg-status-ok-dot" />{STATUS_LABEL.up}</span>
       <span className="inline-flex items-center gap-2"><i aria-hidden="true" className="inline-block size-2 rounded-full bg-status-warn" />{STATUS_LABEL.warning}</span>
       <span className="inline-flex items-center gap-2"><i aria-hidden="true" className="inline-block size-2 rounded-full bg-status-danger" />{STATUS_LABEL.down}</span>
@@ -1570,7 +1581,7 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
   const topoKey = `${devices.length}:${data.links.length}`
   const moreKey = [...more].sort().join(',')
   const hlKey = hl ? `${hl.kind}:${hl.devices.join(',')}:${hl.links.join(',')}` : ''
-  const cameraShape = `${activeSpot}|${kw}|${activeVlan}|${sel}|${moreKey}|${hlKey}|${foldAp}|${compact}|${showExtra}|${showSpof}|${topoKey}|${jump}`
+  const cameraShape = `${activeSpot}|${kw}|${activeVlan}|${sel}|${moreKey}|${hlKey}|${foldAp}|${compact}|${showExtra}|${showSpof}|${topoKey}|${at.size}|${jump}`
 
   if (phone) {
     const spotItems = [
