@@ -32,6 +32,7 @@ import PortGrid from './PortGrid'
 import { LazyRackElevation } from './RackSection'
 import { useWarnIds } from './twinWarn'
 import { Slide } from './editor/Slide'
+import { glide } from './editor/glide'
 import { cn } from '../ui/cn'
 import { Button, DropdownMenu, EmptyState, IconButton, SegmentedControl, SegmentedControlItem, Selector, StatusDot, Switch, TextInput } from '../ui'
 
@@ -343,11 +344,14 @@ function rowLayout(roots: LNode[]): Map<string, Placed> {
 
 // Zoom awal tidak mengecil sampai tak terbaca: bila pohon lebih lebar, pusatkan simpul fokus dan sisanya digeser.
 // Math.min(top, ...) mengizinkan viewport bergeser naik saat simpul fokus berada jauh di bawah.
-function Camera({ at, focus, shape, box, inset }: { at: Map<string, Placed>; focus?: string; shape: string; box: React.RefObject<HTMLDivElement | null>; inset: number }) {
+// leftInset dibaca lewat ref agar buka/tutup panel overlay tidak memicu ulang kamera dan tidak menggeser diagram.
+function Camera({ at, focus, shape, box, leftInset, inset }: { at: Map<string, Placed>; focus?: string; shape: string; box: React.RefObject<HTMLDivElement | null>; leftInset: number; inset: number }) {
   const rf = useReactFlow()
   const ready = rf.viewportInitialized
   const [sizeKey, setSizeKey] = useState('')
   const done = useRef('')
+  const leftRef = useRef(leftInset)
+  leftRef.current = leftInset
 
   useEffect(() => {
     const el = box.current
@@ -364,17 +368,18 @@ function Camera({ at, focus, shape, box, inset }: { at: Map<string, Placed>; foc
     const el = box.current
     if (!ready || !el || !at.size || done.current === key) return
     done.current = key
+    const leftPad = leftRef.current
     const xs = [...at.values()].map((p) => p.x), ys = [...at.values()].map((p) => p.y)
     const left = Math.min(...xs) - NODE_W / 2, width = Math.max(...xs) + NODE_W / 2 - left, height = Math.max(...ys) + NODE_H
-    const room = el.clientWidth - inset - 48
+    const room = el.clientWidth - leftPad - inset - 48
     const zoom = Math.max(0.8, Math.min(1, room / width, (el.clientHeight - 128) / height))
     const f = focus ? at.get(focus) : undefined
     const overflows = width * zoom > room
     const cx = overflows && f ? f.x : left + width / 2
-    const rawX = (el.clientWidth - inset) / 2 - cx * zoom
+    const rawX = leftPad + (el.clientWidth - leftPad - inset) / 2 - cx * zoom
     // Saat pohon lebih lebar dari kanvas, jepit x agar tepi kiri/kanan pohon tidak tertarik masuk meninggalkan ruang kosong
     const x = overflows
-      ? Math.min(24 - left * zoom, Math.max(el.clientWidth - inset - 24 - (left + width) * zoom, rawX))
+      ? Math.min(leftPad + 24 - left * zoom, Math.max(el.clientWidth - inset - 24 - (left + width) * zoom, rawX))
       : rawX
     // Baris teratas mulai di bawah chip kanvas (16 px jarak)
     const chips = el.querySelector<HTMLElement>('[data-topo-chips]')
@@ -1418,10 +1423,13 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
   const chipCls = 'inline-flex h-8 items-center gap-2 px-3 rounded-pill border border-line bg-surface text-caption whitespace-nowrap'
   const legendLine = (label: string, cls: string) => <span className="inline-flex items-center gap-2"><i aria-hidden="true" className={cn('inline-block w-4', cls)} />{label}</span>
   const wireless = data.links.some((l) => l.kind === 'wireless')
+  const sideShift = panelHidden ? panelWidth : 0
+  const besideSide = { left: panelWidth + 16, translate: `${-sideShift}px`, transition: glide(!panelHidden, 'translate') }
+  const leftPad = panelHidden ? 0 : panelWidth
   const legend = (
     <div
-      className="absolute start-4 bottom-4 z-5 flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 rounded-card border border-line bg-surface text-caption text-fg"
-      style={{ maxWidth: `calc(100% - ${detail ? CARD_W + 96 : 84}px)` }}
+      className="absolute bottom-4 z-5 flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1 rounded-card border border-line bg-surface text-caption text-fg"
+      style={{ ...besideSide, maxWidth: `calc(100% - ${leftPad + (detail ? CARD_W + 96 : 84)}px)` }}
       aria-label="Keterangan"
       role="group"
     >
@@ -1647,35 +1655,41 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
   }
 
   return (
-    <div ref={rootRef} className="flex h-full min-h-0 bg-canvas text-fg">
-      {!panelHidden && (
-        <aside aria-label="Panel topologi" style={{ width: panelWidth }} className="flex shrink-0 min-h-0 flex-col border-r border-line bg-canvas">
-          <div className="flex-none px-4 pt-4 pb-2">
-            <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1">{search}</div>
-              {onClosePanel && (
-                <span data-twin="panel-close" className="shrink-0">
-                  <IconButton
-                    label="Sembunyikan panel"
-                    tooltip="Sembunyikan panel (Ctrl+\)"
-                    variant="ghost"
-                    size="sm"
-                    icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />}
-                    onClick={onClosePanel}
-                  />
-                </span>
-              )}
-            </div>
-            {summary}
+    <div ref={rootRef} className="relative flex h-full min-h-0 overflow-hidden bg-canvas text-fg">
+      <aside
+        aria-label="Panel topologi"
+        inert={panelHidden || undefined}
+        style={{ width: panelWidth, transition: panelHidden ? glide(false, 'translate', 'visibility') : glide(true, 'translate') }}
+        className={cn(
+          'absolute top-0 bottom-0 left-0 z-7 flex min-h-0 flex-col border-r border-line bg-canvas',
+          panelHidden && 'invisible -translate-x-full',
+        )}
+      >
+        <div className="flex-none px-4 pt-4 pb-2">
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">{search}</div>
+            {onClosePanel && (
+              <span data-twin="panel-close" className="shrink-0">
+                <IconButton
+                  label="Sembunyikan panel"
+                  tooltip="Sembunyikan panel (Ctrl+\)"
+                  variant="ghost"
+                  size="sm"
+                  icon={<PanelLeftClose aria-hidden="true" className="size-4 shrink-0" />}
+                  onClick={onClosePanel}
+                />
+              </span>
+            )}
           </div>
-          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto nm-scroll-fade-y px-4 pt-2 pb-4">
-            {spotList}
-            {toggles}
-            {attentionList}
-          </div>
-          <SyncFooter />
-        </aside>
-      )}
+          {summary}
+        </div>
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto nm-scroll-fade-y px-4 pt-2 pb-4">
+          {spotList}
+          {toggles}
+          {attentionList}
+        </div>
+        <SyncFooter />
+      </aside>
       <div ref={boxRef} className="relative flex-1 min-w-0 bg-surface-subtle">
         {!devices.length ? empty : noMatch ? emptySearch : (
           <Act.Provider value={act}>
@@ -1692,13 +1706,13 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
                     style={{ right: detail ? CARD_W + 72 : 68, bottom: 16 }}
                   />
                 )}
-                <Camera at={at} inset={detail ? CARD_W + 24 : 0} focus={(sel && at.has(sel) ? sel : undefined) ?? [...(match ?? [])].find((id) => at.has(id)) ?? downIds.find((id) => at.has(id)) ?? shown[0]?.p.id} shape={cameraShape} box={boxRef} />
+                <Camera at={at} leftInset={leftPad} inset={detail ? CARD_W + 24 : 0} focus={(sel && at.has(sel) ? sel : undefined) ?? [...(match ?? [])].find((id) => at.has(id)) ?? downIds.find((id) => at.has(id)) ?? shown[0]?.p.id} shape={cameraShape} box={boxRef} />
                 <ZoomButtons className={detail ? 'end-90' : 'end-4'} onFull={fullscreen} />
               </ReactFlow>
             </ReactFlowProvider>
           </Act.Provider>
         )}
-        <div data-topo-chips className="absolute start-4 top-4 z-5 flex flex-wrap items-center gap-2" style={{ maxWidth: `calc(100% - ${detail ? CARD_W + 48 : 32}px)` }}>
+        <div data-topo-chips className="absolute top-4 z-5 flex flex-wrap items-center gap-2" style={{ ...besideSide, maxWidth: `calc(100% - ${leftPad + (detail ? CARD_W + 48 : 32)}px)` }}>
           {panelHidden && onOpenPanel && (
             <span data-twin="panel-open" className="relative inline-flex pointer-events-auto">
               <Button label="Panel" variant="secondary" size="sm" className="h-8 rounded-pill border border-line bg-surface" tooltip="Tampilkan panel (Ctrl+\)" icon={<PanelLeftOpen aria-hidden="true" className="size-4 shrink-0" />} onClick={onOpenPanel} />
