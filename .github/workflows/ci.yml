@@ -77,8 +77,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [desktop, mobile]
-        shard: ['1/2', '2/2']
+        include:
+          - project: desktop
+            shard: '1/3'
+          - project: desktop
+            shard: '2/3'
+          - project: desktop
+            shard: '3/3'
+          - project: mobile
+            shard: '1/4'
+          - project: mobile
+            shard: '2/4'
+          - project: mobile
+            shard: '3/4'
+          - project: mobile
+            shard: '4/4'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
