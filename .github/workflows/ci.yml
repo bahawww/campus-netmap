@@ -38,9 +38,14 @@ jobs:
       - run: npx next build
 
   e2e:
-    name: Playwright (desktop 1440 + mobile 375)
+    name: Playwright (${{ matrix.project }} ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, mobile]
+        shard: ['1/2', '2/2']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,9 +65,13 @@ jobs:
       - name: Pasang Chromium + dependensi sistem
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
-      - name: Pasang dependensi sistem saja (browser dari cache)
+      - name: Pasang dependensi sistem jika ada pustaka hilang
         if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: |
+          browser=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f -print -quit)
+          if [ -z "$browser" ] || ldd "$browser" | grep -q '=> not found'; then
+            npx playwright install-deps chromium
+          fi
       - name: Cache build Next
         uses: actions/cache@v4
         with:
@@ -71,16 +80,17 @@ jobs:
           restore-keys: |
             next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npx next build
-      # Server tes dibuat oleh playwright.config.ts (e2e/serve.ts): satu per viewport (NODE_ENV=production node server/index.ts), database seed di folder tmp
+      # Server tes dibuat oleh playwright.config.ts (e2e/serve.ts): hanya satu server sesuai E2E_PROJECT
       - name: Tes E2E
-        run: npx playwright test
+        run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}
         env:
           E2E_SKIP_BUILD: '1' # .next/ sudah dibangun di langkah atas
+          E2E_PROJECT: ${{ matrix.project }}
       - name: Unggah laporan, trace, dan screenshot (bila gagal)
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-${{ github.run_id }}-${{ github.run_attempt }}
+          name: playwright-${{ matrix.project }}-${{ strategy.job-index }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             playwright-report/
             test-results/
