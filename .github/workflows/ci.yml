@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 # Push baru ke branch/PR yang sama membatalkan run lama
 concurrency:
@@ -14,8 +15,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Lewati job berat pada PR yang hanya mengubah dokumentasi/markdown; push ke branch utama tetap menjalankan semua job.
+  changes:
+    name: Deteksi perubahan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - name: Cek berkas berubah
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            code:
+              - '**'
+              - '!docs/**'
+              - '!**/*.md'
+              - '!.gitignore'
+              - '!LICENSE'
+
   check:
     name: Typecheck, lint, jest, next build
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -39,6 +63,8 @@ jobs:
 
   e2e:
     name: Playwright (desktop 1440 + mobile 375)
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -89,6 +115,8 @@ jobs:
 
   docker:
     name: Docker build + smoke test
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
