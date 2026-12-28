@@ -105,6 +105,7 @@ export function RoomProps({ ctx }: { ctx: EditorCtx }) {
         rename
         nameLabel={isStair ? `Nama ${kindLabel.toLowerCase()}` : 'Nama ruangan'}
         meta={joinMeta(kindLabel, fname(rp.level), `${num(areaM2(pts), 1)} m²`, nAp > 0 && `${nAp} AP`, rp.locked && 'terkunci')}
+        onMinimize={ctx.onMinimizeProps}
         onClose={() => ed.select([])}
       />
       <fieldset disabled={!!rp.locked} className="m-0 min-w-0 border-0 p-0" title={rp.locked ? 'Ruangan terkunci: buka kunci dulu (L)' : undefined}>
