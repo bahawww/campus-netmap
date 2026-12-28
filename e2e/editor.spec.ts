@@ -196,3 +196,22 @@ test('bilah atas editor bisa diklik di desktop', async ({ page }) => {
   await visibleButton(page, 'Otomatis').click()
   await page.getByRole('menuitem', { name: /Periksa denah/ }).click({ trial: true, timeout: 3_000 })
 })
+
+test('panel Properti kanan bisa diminimalkan dan dipulihkan tanpa melepas pilihan di desktop', async ({ page }) => {
+  test.skip(isMobile(page), 'hanya desktop')
+  await openTwin(page, { b: LTT.id, floor: 0 })
+  await enterEditor(page)
+  await centerOn(page, SW2, 20.5)
+  await clickMap(page, SW2)
+
+  const panel = page.getByRole('region', { name: 'Properti' }).first()
+  await expect(panel).toBeVisible()
+  const nameBefore = await panel.getByLabel('Nama perangkat').inputValue()
+  await visibleButton(page, 'Sembunyikan Properti').click()
+
+  await expect(page.locator('[role="region"][aria-label="Properti"]')).toHaveCount(0)
+  await visibleButton(page, 'Tampilkan Properti').click()
+
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Nama perangkat')).toHaveValue(nameBefore)
+})

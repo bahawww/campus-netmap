@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, ChevronRight, Search } from '../../icons'
+import { ArrowLeft, ChevronRight, PanelRightClose, Search } from '../../icons'
 import { editorActions, type ActionGroup } from '../../editorActions'
-import { Button, EmptyState, SegmentedControl, SegmentedControlItem, Selector, TextInput, type SelectorOption } from '../../ui'
+import { Button, EmptyState, IconButton, SegmentedControl, SegmentedControlItem, Selector, TextInput, type SelectorOption } from '../../ui'
 import { EmptyFigure } from '../EmptyFigure'
 import { cn } from '../../ui/cn'
 
@@ -21,6 +21,7 @@ const SPECIAL: KeyItem[] = [
   { keys: ['Alt (tahan)'], label: 'Matikan snap sementara' },
   { keys: ['Angka', 'Enter'], label: 'Ketik ukuran saat gambar', note: 'Contoh: 5x3 + Enter (kotak), 4 atau 4a90 + Enter (poligon/ukur).' },
   { keys: ['Enter', 'Esc'], label: 'Selesai poligon / batal' },
+  { keys: ['[', ']'], label: 'Sembunyikan / tampilkan Lapisan atau Properti' },
 ]
 
 const GROUPS: ActionGroup[] = ['Alat', 'Pilih', 'Ubah', 'Susun', 'Ruangan', 'Jaringan', 'Tampilan']
@@ -130,7 +131,7 @@ function splitShortcut(raw: string): string[] {
 }
 
 // Bantuan & pintasan editor yang menyatu di dalam panel editor (bukan overlay/modal).
-export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mobile?: boolean }) {
+export default function HelpPanel({ onClose, onMinimize, mobile }: { onClose: () => void; onMinimize?: () => void; mobile?: boolean }) {
   const [coarse] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches)
   const touch = mobile ?? coarse
   const [tab, setTab] = useState<HelpTab>(touch ? 'touch' : 'keys')
@@ -221,7 +222,19 @@ export default function HelpPanel({ onClose, mobile }: { onClose: () => void; mo
       <div className={cn('sticky top-0 z-1 flex flex-col gap-2 border-b border-line bg-surface px-4 pb-3', mobile ? 'pt-1' : 'pt-3')}>
         <div className="flex items-center justify-between gap-2">
           <Button label="Kembali" variant="ghost" size="sm" className={cn('-ml-2', touch && 'min-h-11')} icon={<ArrowLeft aria-hidden="true" size={16} className="shrink-0" />} onClick={onClose} />
-          <h2 className="truncate text-caption font-emphasis text-fg">Bantuan &amp; pintasan editor</h2>
+          <h2 className="min-w-0 flex-1 truncate text-right text-caption font-emphasis text-fg">Bantuan &amp; pintasan editor</h2>
+          {!mobile && onMinimize && (
+            <span data-editor-props-close className="-mr-2 inline-flex shrink-0">
+              <IconButton
+                label="Sembunyikan Bantuan"
+                tooltip="Sembunyikan Bantuan (])"
+                variant="ghost"
+                size="sm"
+                icon={<PanelRightClose aria-hidden="true" size={16} className="shrink-0" />}
+                onClick={onMinimize}
+              />
+            </span>
+          )}
         </div>
         <TextInput
           type="search"

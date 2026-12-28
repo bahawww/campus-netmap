@@ -2,8 +2,8 @@ import { useState } from 'react'
 import HistoryPanel from '../HistoryPanel'
 import Leaderboard from '../Leaderboard'
 import type { Data } from '../../dataStore'
-import { ArrowLeft } from '../../icons'
-import { Button } from '../../ui'
+import { ArrowLeft, PanelRightClose } from '../../icons'
+import { Button, IconButton } from '../../ui'
 import { ConfirmAction } from '../ConfirmAction'
 import { toast } from '../../toast'
 import { csvCell } from '../../report'
@@ -18,14 +18,26 @@ const download = (name: string, text: string, type: string) => {
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 5000)
 }
-export default function DataPanel({ ctx }: { ctx: EditorCtx }) {
+export default function DataPanel({ ctx, onMinimize }: { ctx: EditorCtx; onMinimize?: () => void }) {
   const { setBuilding, data, importAll, setShowData, lenOf, devName } = ctx
   const [pendingImport, setPendingImport] = useState<Data | null>(null)
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-2 border-b border-line pb-2">
         <Button label="Kembali" variant="ghost" size="sm" className="-ml-2" icon={<ArrowLeft aria-hidden="true" className="w-4 h-4 shrink-0" />} onClick={() => setShowData(false)} />
-        <span className="text-caption font-emphasis text-fg">Data &amp; riwayat</span>
+        <span className="min-w-0 flex-1 truncate text-right text-caption font-emphasis text-fg">Data &amp; riwayat</span>
+        {onMinimize && (
+          <span data-editor-props-close className="-mr-2 inline-flex shrink-0">
+            <IconButton
+              label="Sembunyikan Data & riwayat"
+              tooltip="Sembunyikan Data & riwayat (])"
+              variant="ghost"
+              size="sm"
+              icon={<PanelRightClose aria-hidden="true" size={16} className="shrink-0" />}
+              onClick={onMinimize}
+            />
+          </span>
+        )}
       </div>
       <h2 className="text-caption mt-5 mb-2 font-emphasis text-fg">Ekspor &amp; impor</h2>
       <div className="my-2 flex flex-wrap gap-2">

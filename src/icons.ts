@@ -81,6 +81,8 @@ export {
   IconLayoutGrid as LayoutGrid,
   IconLayoutSidebarLeftCollapse as PanelLeftClose,
   IconLayoutSidebarLeftExpand as PanelLeftOpen,
+  IconLayoutSidebarRightCollapse as PanelRightClose,
+  IconLayoutSidebarRightExpand as PanelRightOpen,
   IconList as List,
   IconListCheck as ListChecks,
   IconLoader2 as Loader2,

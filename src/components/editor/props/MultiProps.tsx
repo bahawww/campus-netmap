@@ -48,7 +48,7 @@ export function MultiProps({ ctx }: { ctx: EditorCtx }) {
   const kindNow = KINDS.filter(([k]) => k !== 'stair').find(([k]) => plain.every((r) => r.properties.kind === k))?.[0] ?? ''
   return (
     <>
-      <Header icon={LayoutGrid} name={`${selectedIds.length} item`} onClose={() => ed.select([])} extra={chips.length > 1 && (
+      <Header icon={LayoutGrid} name={`${selectedIds.length} item`} onMinimize={ctx.onMinimizeProps} onClose={() => ed.select([])} extra={chips.length > 1 && (
         <div role="group" aria-label="Persempit pilihan" className="mt-2 flex flex-wrap gap-1">
           {chips.map(({ name, ids, current }) => <ChipButton key={name} label={`${ids.length} ${name}`} disabled={current} onClick={() => ed.select(ids)} />)}
         </div>
