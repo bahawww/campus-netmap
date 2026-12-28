@@ -28,7 +28,7 @@ const MIN = 60_000
 
 const ANOMALY_KIND: Record<string, { title: string; unit: string; metric: string; features: string[] }> = {
   switch: { title: 'Lonjakan traffic UDP', unit: 'kpps', metric: 'UDP', features: ['Paket UDP per detik', 'Jumlah port tujuan unik', 'Entropi ukuran paket', 'Rasio inbound dan outbound'] },
-  router: { title: 'Latensi uplink naik', unit: 'ms', metric: 'RTT', features: ['RTT uplink', 'Antrian interface', 'Retransmisi TCP', 'Rasio inbound dan outbound'] },
+  router: { title: 'Latency uplink naik', unit: 'ms', metric: 'RTT', features: ['RTT uplink', 'Antrian interface', 'Retransmisi TCP', 'Rasio inbound dan outbound'] },
   ap: { title: 'Pola koneksi klien tidak wajar', unit: 'klien', metric: 'Asosiasi', features: ['Asosiasi per menit', 'Klien unik', 'Kegagalan autentikasi', 'Roaming antar AP'] },
   server: { title: 'Beban CPU tidak wajar', unit: '%', metric: 'CPU', features: ['Beban CPU', 'Koneksi aktif', 'I/O disk', 'Rasio inbound dan outbound'] },
 }
@@ -191,7 +191,7 @@ function device(i: MetricsInput, id: string): DeviceDetail | null {
       : { name, vlan: String([10, 20, 30][n % 3]), status: 'up', utilPct: Math.round(between(pr, 0, 25)), errors: '0' })
   }
   const recommendations = a ? [
-    { title: `Cek klien di ${rows[1]?.name ?? 'port anomali'}`, detail: `VLAN 20, sumber trafik ${kindOf(d.type).metric} terbesar` },
+    { title: `Cek klien di ${rows[1]?.name ?? 'port anomali'}`, detail: `VLAN 20, sumber traffic ${kindOf(d.type).metric} terbesar` },
     { title: 'Terapkan rate limit sementara', detail: 'Batas per port selama investigasi' },
     { title: 'Pantau skor 15 menit', detail: `Tutup otomatis jika skor turun di bawah ${THRESHOLD.toLocaleString('id-ID', { minimumFractionDigits: 2 })}` },
   ] : []

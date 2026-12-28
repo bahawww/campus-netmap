@@ -534,27 +534,27 @@ function LatencyChart({ name, day, loading, dead, since, hasMedian }: { name: st
   // "median 3,1 ms · putus 14.51" (desktop); ponsel cukup "putus 14.51"
   const meta = [hasMedian && med !== null ? `median ${ms(med)}` : '', dead ? (since ? `putus ${clock(since)}` : 'tidak ada balasan') : !hasMedian && last !== null && last !== undefined ? `terakhir ${ms(last)}` : ''].filter(Boolean).join(', ')
   return (
-    <section aria-label="Latensi 24 jam" className="flex flex-col gap-2">
+    <section aria-label="Latency 24 jam" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-caption font-emphasis text-fg">Latensi 24 jam</h3>
+        <h3 className="text-caption font-emphasis text-fg">Latency 24 jam</h3>
         <span className="text-caption tabular-nums slashed-zero text-fg-muted">{meta}</span>
       </div>
       {pts.length > 1 ? (
         <AreaChart
-          title={`Latensi 24 jam ${name}`}
+          title={`Latency 24 jam ${name}`}
           labels={pts.map((x) => clock(x.t))}
           unit=" ms"
           height={120}
-          series={[{ name: 'Latensi', values: vals, tone: dead ? 'error' : 'accent', label: `Latensi rata-rata per jam ${name}` }]}
+          series={[{ name: 'Latency', values: vals, tone: dead ? 'error' : 'accent', label: `Latency rata-rata per jam ${name}` }]}
         />
       ) : loading ? (
         // Setinggi legenda + grafik (16 + 4 + 120 = 140 px), supaya isi di bawahnya tidak bergeser saat riwayat tiba
-        <div role="status" aria-label="Memuat riwayat latensi">
+        <div role="status" aria-label="Memuat riwayat latency">
           <Skeleton width="100%" height={140} radius={2} />
-          <span className="sr-only">Memuat riwayat latensi…</span>
+          <span className="sr-only">Memuat riwayat latency…</span>
         </div>
       ) : (
-        <p className="flex min-h-35 items-center justify-center rounded-panel bg-surface-subtle px-4 py-4 text-center text-caption text-fg-muted">Grafik tren latensi 24 jam akan muncul di sini setelah sampel ping terkumpul.</p>
+        <p className="flex min-h-35 items-center justify-center rounded-panel bg-surface-subtle px-4 py-4 text-center text-caption text-fg-muted">Grafik tren latency 24 jam akan muncul di sini setelah sampel ping terkumpul.</p>
       )}
     </section>
   )
@@ -692,7 +692,7 @@ export default function DeviceDetailPane({ id, onClose, onEdit, onPage, layout =
   const pu = row?.portUse
   const band = [
     { label: 'Uptime 7 hari', value: up7 === null ? '-' : pct(up7, up7 >= 99.95 || up7 < 10 ? 0 : 1), tone: up7 !== null && up7 < 95 ? ('warning' as const) : undefined },
-    { label: 'Paket hilang', value: dead ? '100%' : loss === null ? '-' : pct(loss, loss < 10 ? 1 : 0), tone: dead ? ('error' as const) : loss !== null && loss >= 2 ? ('warning' as const) : undefined },
+    { label: 'Packet loss', value: dead ? '100%' : loss === null ? '-' : pct(loss, loss < 10 ? 1 : 0), tone: dead ? ('error' as const) : loss !== null && loss >= 2 ? ('warning' as const) : undefined },
     { label: 'Port aktif', value: pu?.total ? `${pu.used}/${pu.total}` : d.ports.total ? `${d.ports.rows.filter((p) => p.status === 'up').length}/${d.ports.total}` : '-' },
   ]
 

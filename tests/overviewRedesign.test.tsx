@@ -8,7 +8,7 @@ jest.mock('../src/overviewHooks', () => ({
     counts: { up: 1, down: 1, monitored: 2, total: 2 },
     attention: [
       { id: 'sw1', name: 'Switch 1', building: 'LTB', level: 'down', detail: 'Mati', href: '/perangkat/sw1', action: 'Buka detail' },
-      { id: 'ap14', name: 'AP 14', building: 'MST', level: 'latency', detail: 'Latensi 182 ms', href: '/perangkat/ap14', action: 'Buka detail' },
+      { id: 'ap14', name: 'AP 14', building: 'MST', level: 'latency', detail: 'Latency 182 ms', href: '/perangkat/ap14', action: 'Buka detail' },
     ],
   }),
 }))
@@ -56,7 +56,7 @@ describe('Ringkasan: Perlu perhatian', () => {
     render(<AttentionPanel />)
     expect(screen.getByRole('heading', { name: 'Perlu perhatian' })).toBeTruthy()
     expect(screen.getByText('Switch 1 mati')).toBeTruthy()
-    expect(screen.getByText('AP 14 latensi 182 ms')).toBeTruthy()
+    expect(screen.getByText('AP 14 latency 182 ms')).toBeTruthy()
     expect(screen.getByText(/2 AP terdampak/)).toBeTruthy()
     expect(screen.getByText('14 mnt')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Buka detail Switch 1' }).getAttribute('href')).toBe('/perangkat/sw1')
@@ -69,7 +69,7 @@ describe('Ringkasan sebaris (SummaryRow)', () => {
   it('merender daftar sebaris <dl> tanpa ubin grid dengan warna hanya untuk status bermakna', () => {
     const items = [
       { id: 'on', label: 'Online', value: '62', unit: '/64', tone: 'down' as const, detail: '2 mati' },
-      { id: 'sla', label: 'Ketersediaan 24 jam', value: '99,62', unit: '%', tone: 'neutral' as const },
+      { id: 'sla', label: 'Availability 24 jam', value: '99,62', unit: '%', tone: 'neutral' as const },
       { id: 'warn', label: 'Peringatan', value: '1', tone: 'warn' as const },
     ]
     const { container } = render(<SummaryRow items={items} label="Ringkasan jaringan" />)

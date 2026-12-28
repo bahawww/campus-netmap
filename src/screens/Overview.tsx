@@ -136,7 +136,7 @@ function OverviewSummary() {
     if (avail !== null) {
       out.push({
         id: 'avail',
-        label: 'Ketersediaan 24 jam',
+        label: 'Availability 24 jam',
         value: num(avail, 2),
         unit: '%',
         tone: target !== null && avail < target ? 'warn' : 'neutral',
@@ -146,7 +146,7 @@ function OverviewSummary() {
       out.push({ id: 'warn', label: 'Peringatan', value: num(warn), tone: 'warn' })
     }
     if (rtt !== null) {
-      out.push({ id: 'rtt', label: 'Latensi 24 jam', value: ms(rtt), unit: 'ms' })
+      out.push({ id: 'rtt', label: 'Latency 24 jam', value: ms(rtt), unit: 'ms' })
     }
     if (busy && busy.utilPct > 85) {
       out.push({ id: 'link', label: 'Link padat', value: pct(busy.utilPct, 0), detail: busy.name, tone: 'warn' })
@@ -181,7 +181,7 @@ function IncidentBanner() {
     short = sub.replace(/ peringatan lain$/, ' peringatan')
   } else {
     title = `${num(warns)} peringatan di ${joinNames([...new Set(ov.attention.map((a) => a.building))])}`
-    sub = 'Anomali atau latensi di atas target'
+    sub = 'Anomali atau latency di atas target'
   }
   return (
     <section
@@ -284,7 +284,7 @@ export function AttentionPanel({ className }: { className?: string }) {
           />
         ) : !attention.length ? (
           <div className="px-6 pb-6 max-sm:px-0">
-            <EmptyState icon={<EmptyFigure name="Hub" label="Hub: semua perangkat normal" />} isCompact title="Semua perangkat normal" description="Perangkat yang mati, beranomali, atau berlatensi tinggi akan muncul di sini beserta jumlah perangkat terdampak." />
+            <EmptyState icon={<EmptyFigure name="Hub" label="Hub: semua perangkat normal" />} isCompact title="Semua perangkat normal" description="Perangkat yang mati, beranomali, atau dengan latency tinggi akan muncul di sini beserta jumlah perangkat terdampak." />
           </div>
         ) : (
           <div className="flex flex-col">

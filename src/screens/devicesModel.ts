@@ -35,7 +35,7 @@ export const FILTER_LABEL: Record<StatusFilter, string> = {
   all: 'Semua', down: 'Mati', warn: 'Peringatan', cut: 'Terputus', up: 'Normal', none: 'Tanpa data',
 }
 export const SORT_LABEL: Record<SortKey, string> = {
-  name: 'Nama', status: 'Status', latency: 'Latensi', loss: 'Paket hilang', score: 'Skor anomali', port: 'Port',
+  name: 'Nama', status: 'Status', latency: 'Latency', loss: 'Packet loss', score: 'Skor anomali', port: 'Port',
 }
 export const GROUP_LABEL: Record<GroupKey, string> = {
   attention: 'Perlu perhatian', cut: 'Terputus', unknown: 'Tanpa data', normal: 'Normal',
@@ -207,8 +207,8 @@ export function reason(r: DeviceRow, fmtMs: (ms: number) => string): string {
   if (r.tone === 'down') return r.cutCount ? `${r.cutCount} ${r.cutAp ? 'AP' : 'perangkat'} ikut terputus` : 'Tidak menjawab ping'
   if (r.tone === 'cut') return r.parentName ? `Di bawah ${r.parentName}` : 'Jalur ke atas terputus'
   if (r.tone === 'warning') {
-    if (r.latencyMs !== null && r.latencyMs !== undefined && r.latencyMs >= 100) return `Latensi ${fmtMs(r.latencyMs)}`
-    if (r.lossPct !== null && r.lossPct > 0) return `Paket hilang ${Math.round(r.lossPct)}%`
+    if (r.latencyMs !== null && r.latencyMs !== undefined && r.latencyMs >= 100) return `Latency ${fmtMs(r.latencyMs)}`
+    if (r.lossPct !== null && r.lossPct > 0) return `Packet loss ${Math.round(r.lossPct)}%`
     return 'Pola tidak biasa'
   }
   return TYPE_LABEL[r.type] ?? 'Perangkat'

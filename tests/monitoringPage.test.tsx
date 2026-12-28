@@ -57,7 +57,7 @@ describe('Pemantauan', () => {
     expect(within(screen.getByRole('region', { name: 'Ping (perangkat merespons)' })).getByText('1/2')).toBeTruthy()
     const att = screen.getByRole('list', { name: 'Perangkat yang perlu perhatian' })
     expect(within(att).getByText('Switch 3')).toBeTruthy()
-    const tl = screen.getByRole('list', { name: 'Ketersediaan per gedung' })
+    const tl = screen.getByRole('list', { name: 'Availability per gedung' })
     expect(within(tl).getByRole('img', { name: /^SB: 1 jam mati/ })).toBeTruthy()
     expect(within(tl).getByRole('img', { name: /^LTB: tanpa jam mati/ })).toBeTruthy()
   })
@@ -83,7 +83,7 @@ describe('Pemantauan', () => {
       act(() => { card.getByRole('button', { name: 'Atur ulang zoom' }).click() })
       expect(card.queryByText('Menampilkan', { exact: false })).toBeNull()
     }
-    expect(screen.getByRole('heading', { level: 2, name: 'Ketersediaan per gedung' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 2, name: 'Availability per gedung' })).toBeTruthy()
     expect(screen.getByRole('link', { name: /Buka di alarm/ }).getAttribute('href')).toBe('/alarm')
   })
 
@@ -101,9 +101,9 @@ describe('Pemantauan', () => {
     cleanup()
     render(<MonitoringPage />)
     // Kartu trafik dan tekanan memakai store metrik (tidak diisi di tes ini); kartu Discovery disembunyikan bila tidak aktif
-    for (const name of [/^Latency$/, /Ketersediaan per gedung/]) expect(screen.getByRole('region', { name }).querySelector('[data-skeleton]')).toBeNull()
+    for (const name of [/^Latency$/, /Availability per gedung/]) expect(screen.getByRole('region', { name }).querySelector('[data-skeleton]')).toBeNull()
     expect(screen.queryByRole('region', { name: /Discovery/ })).toBeNull()
-    expect(screen.getByRole('list', { name: 'Ketersediaan per gedung' })).toBeTruthy()
+    expect(screen.getByRole('list', { name: 'Availability per gedung' })).toBeTruthy()
   })
 
   it('filter gedung (?gedung=) menyempitkan hitungan grafik dan garis waktu ke satu gedung', async () => {
@@ -111,8 +111,27 @@ describe('Pemantauan', () => {
     await act(async () => { render(<MonitoringPage />) })
     await act(async () => { await Promise.resolve() })
     expect(within(screen.getByRole('region', { name: 'Ping (perangkat merespons)' })).getByText('1/1')).toBeTruthy()
-    const tl = screen.getByRole('list', { name: 'Ketersediaan per gedung' })
+    const tl = screen.getByRole('list', { name: 'Availability per gedung' })
     expect(within(tl).queryByText('SB')).toBeNull()
     expect(within(tl).getByText('LTB')).toBeTruthy()
+  })
+
+  it('banner dummy dan pesan kosong grafik memakai istilah availability, latency, packet loss, dan traffic', async () => {
+    const emptyHours = hours.map((h) => ({ t: h.t, n: 0, up: 0, avg: null, resp: 0 }))
+    const prevFetch = globalThis.fetch
+    stubGlobal('fetch', jest.fn((url: string) => Promise.resolve(String(url).includes('/api/twin') ? new Response('{}', { status: 503 }) : new Response(JSON.stringify(String(url).includes('/api/nms/series') ? emptyHours : String(url).includes('/api/nms') ? nms : { enabled: false }), { status: 200 }))))
+    useMetrics.setState({ source: 'dummy', summary: { source: 'dummy' } as never })
+    try {
+      await act(async () => { render(<MonitoringPage />) })
+      await act(async () => { await Promise.resolve() })
+      expect(screen.getByText('Metrik traffic, latency detail, dan link backbone sedang menggunakan data simulasi.')).toBeTruthy()
+      expect(screen.getAllByText('Tren availability akan muncul di sini setelah sampel ping terkumpul.').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('Tren latency ping akan muncul di sini setelah sampel ping terkumpul.').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('Persentase packet loss akan muncul di sini setelah sampel ping terkumpul.').length).toBeGreaterThan(0)
+      expect(screen.getByRole('region', { name: 'Traffic dan kapasitas' })).toBeTruthy()
+    } finally {
+      useMetrics.setState({ source: null, summary: null })
+      stubGlobal('fetch', prevFetch)
+    }
   })
 })

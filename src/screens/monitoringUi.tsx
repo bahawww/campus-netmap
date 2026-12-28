@@ -106,7 +106,7 @@ export function AvailabilityTimeline({ rows, ticks }: { rows: readonly TimelineR
   const span = rows[0]?.cells.length ?? 0
   return (
     <div className="@container flex flex-col gap-2">
-      <ul aria-label="Ketersediaan per gedung" className="flex flex-col">
+      <ul aria-label="Availability per gedung" className="flex flex-col">
         {rows.map((r) => {
           const bad = r.cells.filter((c) => c === 'down').length
           const warn = r.cells.filter((c) => c === 'warn').length
@@ -122,7 +122,7 @@ export function AvailabilityTimeline({ rows, ticks }: { rows: readonly TimelineR
               </a>
               <span
                 role="img"
-                aria-label={`${r.name}: ${bad ? `${bad} jam mati` : 'tanpa jam mati'}${warn ? `, ${warn} jam peringatan` : ''}, ketersediaan ${r.avail}`}
+                aria-label={`${r.name}: ${bad ? `${bad} jam mati` : 'tanpa jam mati'}${warn ? `, ${warn} jam peringatan` : ''}, availability ${r.avail}`}
                 className="flex min-w-0 flex-1 gap-1"
               >
                 {r.cells.map((c, i) => (

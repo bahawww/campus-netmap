@@ -398,7 +398,7 @@ function Monitoring({ data }: { data: Data }) {
       current: trend ? pctOf(avail) : NONE,
       sub: worst && worst.up < worst.n ? `terendah ${pctOf(worst.up / worst.n)}${when(worst.t)}` : undefined,
       valTone: worst && worst.up < worst.n ? 'warn' : undefined,
-      emptyText: 'Tren ketersediaan akan muncul di sini setelah sampel ping terkumpul.',
+      emptyText: 'Tren availability akan muncul di sini setelah sampel ping terkumpul.',
     },
     {
       title: 'Latency',
@@ -408,7 +408,7 @@ function Monitoring({ data }: { data: Data }) {
       fmt: whole,
       current: trend ? ms(avgRtt) : NONE,
       sub: peakRtt ? `puncak ${ms(peakRtt.avg)}${when(peakRtt.t)}` : undefined,
-      emptyText: 'Tren latensi ping akan muncul di sini setelah sampel ping terkumpul.',
+      emptyText: 'Tren latency ping akan muncul di sini setelah sampel ping terkumpul.',
     },
     {
       title: 'Packet loss',
@@ -421,7 +421,7 @@ function Monitoring({ data }: { data: Data }) {
         ? (liveLoss.peak && liveLoss.peak.val > 0 ? `puncak ${pct(liveLoss.peak.val, 1)}${when(liveLoss.peak.t)}` : undefined)
         : loss && loss.top.lossPct! > 0 ? `tertinggi ${pct(loss.top.lossPct!, 1)}` : undefined,
       valTone: lossVal !== null && lossVal > 0 ? 'warn' : undefined,
-      emptyText: 'Persentase paket hilang akan muncul di sini setelah sampel ping terkumpul.',
+      emptyText: 'Persentase packet loss akan muncul di sini setelah sampel ping terkumpul.',
     },
     {
       title: 'Ping (perangkat merespons)',
@@ -575,7 +575,7 @@ function Monitoring({ data }: { data: Data }) {
           <Notice
             status="info"
             title="Data telemetri contoh (dummy)"
-            description="Metrik trafik, latensi detail, dan link backbone sedang menggunakan data simulasi."
+            description="Metrik traffic, latency detail, dan link backbone sedang menggunakan data simulasi."
           />
         )}
 
@@ -690,16 +690,16 @@ function Monitoring({ data }: { data: Data }) {
           <DashCard
             flat
             className="order-2 sm:order-4"
-            title="Ketersediaan per gedung"
+            title="Availability per gedung"
             subtitle={narrow ? undefined : '24 jam terakhir'}
             action={narrow ? <span className="text-caption text-fg-muted">per jam</span> : <TimelineLegend />}
             bodyClassName="px-6 pb-4 max-sm:px-0 max-sm:pt-2"
           >
             <div>
               {!perBuilding.length ? (
-                <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />} isCompact title="Belum ada perangkat" description="Tambahkan perangkat di Digital twin untuk melihat ketersediaan per jam tiap gedung selama 24 jam terakhir." />
+                <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />} isCompact title="Belum ada perangkat" description="Tambahkan perangkat di Digital twin untuk melihat availability per jam tiap gedung selama 24 jam terakhir." />
               ) : !stats && !nmsErr ? (
-                <div role="status" aria-label="Memuat ketersediaan per gedung" className="@container flex flex-col gap-2">
+                <div role="status" aria-label="Memuat availability per gedung" className="@container flex flex-col gap-2">
                   <div className="flex flex-col">
                     {perBuilding.map((b, i) => (
                       <div key={b.id} className="flex h-8 items-center gap-3 @2xl:gap-4">
@@ -716,7 +716,7 @@ function Monitoring({ data }: { data: Data }) {
                     <span className="w-14 shrink-0 @2xl:w-18" />
                     <span className="hidden w-34 shrink-0 @2xl:block" />
                   </div>
-                  <span className="sr-only">Memuat ketersediaan per gedung…</span>
+                  <span className="sr-only">Memuat availability per gedung…</span>
                 </div>
               ) : !stats ? (
                 // Tanpa telemetri per jam: status sekarang per gedung tetap tampil
@@ -1158,7 +1158,7 @@ export default function MonitoringPage() {
           <Notice
             status="info"
             title="Data telemetri contoh (dummy)"
-            description="Metrik trafik, latensi detail, dan link backbone sedang menggunakan data simulasi."
+            description="Metrik traffic, latency detail, dan link backbone sedang menggunakan data simulasi."
           />
         )}
         <DataState

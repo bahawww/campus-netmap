@@ -75,7 +75,7 @@ export function attentionList(buildings: Pick<Building, 'id' | 'name'>[], devs: 
     const score = m?.score ?? f.anomalies?.find((a) => a.device === d.id)?.score ?? 0
     rows.push({
       id: d.id, name: d.name, building: bname.get(d.building) ?? d.building, level,
-      detail: level === 'down' ? 'Mati' : level === 'anomaly' ? `Anomali ${num(score, 2)}` : `Latensi ${m?.latencyMs} ms`,
+      detail: level === 'down' ? 'Mati' : level === 'anomaly' ? `Anomali ${num(score, 2)}` : `Latency ${m?.latencyMs} ms`,
       href: devicePath(d.id),
       action: 'Buka detail',
       key: level === 'anomaly' ? score : level === 'latency' ? m?.latencyMs ?? 0 : 0,
