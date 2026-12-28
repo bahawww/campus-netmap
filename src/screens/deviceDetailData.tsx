@@ -171,7 +171,7 @@ export const DummyNotice = () => (
   />
 )
 
-const BAND = ['Uptime 7 hari', 'Paket hilang', 'Port aktif']
+const BAND = ['Uptime 7 hari', 'Packet loss', 'Port aktif']
 
 /** Satu-satunya kerangka detail (chunk belum ada maupun data belum ada): susunan dan jarak sama dengan isi akhirnya,
  * kepala panel memakai data baris daftar yang sudah diketahui. */
@@ -278,7 +278,7 @@ export function DetailSkeleton({ id, layout, row, onClose }: { id?: string; layo
   const latencySkel = (
     <section aria-hidden="true" className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-caption font-emphasis text-fg">Latensi 24 jam</span>
+        <span className="text-caption font-emphasis text-fg">Latency 24 jam</span>
         <Skeleton width={80} height={16} radius={1} />
       </div>
       <Skeleton width="100%" height={140} radius={2} />

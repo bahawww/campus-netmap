@@ -62,7 +62,7 @@ const FOCUS = 'outline-none focus-visible:outline-2 focus-visible:-outline-offse
 // disembunyikan lewat Atur kolom. Panel detail terbuka: tanpa Model, Alarm, dan menu. Lebar mengikuti colgroup mockup
 // (196/184/124/104/sisa/160/76/60 termasuk padding sel 12) sebagai bobot fr, supaya tetap muat di layar lebih sempit.
 type OptCol = 'model' | 'latency' | 'alarm'
-const OPT_COLS: { key: OptCol; label: string }[] = [{ key: 'model', label: 'Model' }, { key: 'latency', label: 'Latensi 24 jam' }, { key: 'alarm', label: 'Alarm' }]
+const OPT_COLS: { key: OptCol; label: string }[] = [{ key: 'model', label: 'Model' }, { key: 'latency', label: 'Latency 24 jam' }, { key: 'alarm', label: 'Alarm' }]
 const COL_KEY = 'netmap.perangkat.kolom-sembunyi'
 const lsGet = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const lsSet = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* abaikan */ } }
@@ -141,7 +141,7 @@ function DeviceListSkeleton({
         <span>Lokasi</span>
         <span>IP</span>
         {!narrow && showModel && <span>Model</span>}
-        {showLatency && <span className="text-end">Latensi 24 jam</span>}
+        {showLatency && <span className="text-end">Latency 24 jam</span>}
         {!narrow && showAlarm && <span>Alarm</span>}
         {!narrow && <span />}
       </div>
@@ -612,7 +612,7 @@ export default function Devices({ id }: { id?: string }) {
       <span className="flex min-w-0 items-center justify-end gap-3">
         {vals.length > 1 && (
           <span className="flex min-w-0 items-end">
-            <Sparkline values={vals} label={`Latensi 24 jam ${d.name}`} tone={d.tone === 'warning' ? 'warning' : 'neutral'} width={id ? 64 : 80} height={24} />
+            <Sparkline values={vals} label={`Latency 24 jam ${d.name}`} tone={d.tone === 'warning' ? 'warning' : 'neutral'} width={id ? 64 : 80} height={24} />
             {/* Garis berhenti saat perangkat tak menjawab: ekor titik-titik (merah bila Mati, abu bila Terputus) */}
             {dead && <span aria-hidden="true" className={cn('mb-1 w-3 border-t-2 border-dotted', d.tone === 'down' ? 'border-status-danger' : 'border-line-strong')} />}
           </span>
@@ -744,7 +744,7 @@ export default function Devices({ id }: { id?: string }) {
       <span>Lokasi</span>
       <span>IP</span>
       {!id && show('model') && <span>Model</span>}
-      {show('latency') && headSort('latency', 'Latensi 24 jam', true)}
+      {show('latency') && headSort('latency', 'Latency 24 jam', true)}
       {!id && show('alarm') && <span>Alarm</span>}
       {!id && <span />}
     </div>
@@ -774,7 +774,7 @@ export default function Devices({ id }: { id?: string }) {
     <EmptyState icon={<EmptyFigure name="Router" label="Router: belum ada perangkat" />}
       isCompact
       title="Belum ada perangkat"
-      description={editor ? 'Tambah perangkat untuk memantau status online, latensi, port, dan tautan kabel di tiap gedung.' : 'Daftar perangkat, status online, latensi, dan alarm per gedung akan tampil di sini setelah ditambahkan di Digital twin.'}
+      description={editor ? 'Tambah perangkat untuk memantau status online, latency, port, dan tautan kabel di tiap gedung.' : 'Daftar perangkat, status online, latency, dan alarm per gedung akan tampil di sini setelah ditambahkan di Digital twin.'}
       actions={editor
         ? <Button size="md" variant="secondary" label="Tambah perangkat" onClick={() => setForm('baru')} />
         : <Button size="md" variant="secondary" label="Buka digital twin" href="/digital-twin" as={SpaLink} />}
@@ -859,7 +859,7 @@ export default function Devices({ id }: { id?: string }) {
         <Notice
           status="warning"
           title="Metrik perangkat belum tersedia"
-          description={`Latensi dan skor anomali gagal dimuat (${metricsErr}). Status ping live tetap tampil.`}
+          description={`Latency dan skor anomali gagal dimuat (${metricsErr}). Status ping live tetap tampil.`}
           action={<Button size="sm" variant="secondary" label="Coba lagi" onClick={() => void refreshMetrics()} />}
         />
       )}
