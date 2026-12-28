@@ -89,7 +89,7 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
     <DashCard
       flat
       className={className}
-      title="Trafik router core"
+      title="Traffic router core"
       subtitle={buildingLabel ? `${RANGE_SUB[range]}, router core kampus` : RANGE_SUB[range]}
       action={
         lastIn !== undefined && t ? (
@@ -120,7 +120,7 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
               key={range}
               fill
               zoomable
-              title="Trafik router core"
+              title="Traffic router core"
               times={t.times}
               series={series}
               unit={`${THIN_SP}Gbps`}
