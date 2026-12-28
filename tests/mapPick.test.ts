@@ -1028,6 +1028,14 @@ describe('resolvePick (fungsi murni tanpa WebGL)', () => {
     expect(hit).toEqual({ kind: 'none', id: null, level: null, building: null })
   })
 
+  it('edit 3D: klik gedung lain = pindah ke gedung itu; lantai dan balok gedung aktif tidak', () => {
+    const at = (id: string, over = {}) => resolvePick(mkInput({ purpose: 'click', editing: true, tool: 'select', show3d: true, feats: [{ layer: { id: 'bld-3d-mass' }, properties: { id } }], ...over }))
+    expect(at('b2')).toEqual({ kind: 'building', id: 'b2', level: null, building: 'b2' })
+    expect(at(mkInput({}).buildingId).kind).toBe('none')
+    expect(at('b2', { twin: { kind: 'slab', level: 0, at: [0, 0] } }).kind).toBe('floor')
+    expect(at('b2', { tool: 'device' }).kind).toBe('none')
+  })
+
   it('resolvePick edit 3D select hanya memilih kabel bila toLngLat3d tersedia', () => {
     const cable = jest.fn(() => 'c-high')
     const hit = resolvePick(mkInput({

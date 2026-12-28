@@ -76,7 +76,7 @@ test('Tunda 1 jam: alarm yang ditunda hilang dari toast', async ({ page }) => {
   const card = page.locator('[data-critical]')
   await expect(card).toBeVisible({ timeout: 15_000 })
   await expect(card).toContainText('Router 14')
-  await card.getByRole('button', { name: 'Tunda 1 jam' }).click()
+  await card.getByRole('button', { name: 'Deny, tunda 1 jam' }).click()
   await expect(card).toHaveCount(0)
 })
 
@@ -87,7 +87,7 @@ test('Tunda 1 jam dengan dua alarm kritis: toast pindah ke alarm berikutnya', as
   const card = page.locator('[data-critical]')
   await expect(card).toBeVisible({ timeout: 15_000 })
   await expect(card).toContainText('Router 14')
-  await card.getByRole('button', { name: 'Tunda 1 jam' }).click()
+  await card.getByRole('button', { name: 'Deny, tunda 1 jam' }).click()
   await expect(card).toContainText('Router 15')
   await expect(card).not.toContainText('Router 14')
 })

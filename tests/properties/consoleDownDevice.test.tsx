@@ -108,7 +108,7 @@ describe('DeviceDetailPane konsol diagnosis dan panel terpadu', () => {
 
     const btn = await screen.findByRole('button', { name: 'Konsol' })
     expect((btn as HTMLButtonElement).disabled).toBe(false)
-    expect(screen.getByText(/Konsol diagnosis tetap bisa dijalankan/)).toBeTruthy()
+    expect(document.body.textContent).not.toContain('Konsol diagnosis tetap bisa dijalankan')
     expect(document.body.textContent).not.toContain('Konsol SSH')
 
     fireEvent.click(btn)
@@ -129,6 +129,6 @@ describe('DeviceDetailPane konsol diagnosis dan panel terpadu', () => {
     const btn = await screen.findByRole('button', { name: 'Konsol' })
     expect((btn as HTMLButtonElement).disabled).toBe(false)
     expect(screen.getByText('Anggaran daya PoE')).toBeTruthy()
-    expect(screen.getByText(/Tetangga di peta \(1\)/)).toBeTruthy()
+    expect(screen.getByText(/Neighbour \(1\)/)).toBeTruthy()
   })
 })

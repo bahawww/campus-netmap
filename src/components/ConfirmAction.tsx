@@ -173,7 +173,7 @@ export function ConfirmAction({
       aria-label={question}
       onClick={stopPropagation ? (e) => e.stopPropagation() : undefined}
       onKeyDown={onBoxKeyDown}
-      className={cn('enter flex w-full flex-col gap-2 rounded-card border p-3 text-left', danger ? 'border-status-danger/30 bg-status-danger-surface' : 'border-line bg-surface', className)}
+      className={cn('enter flex w-full flex-col gap-2 rounded-card border border-line bg-surface p-3 text-left', className)}
     >
       <div aria-live="polite" className="min-w-0">
         <p className="text-caption font-emphasis text-fg">{question}</p>

@@ -19,7 +19,7 @@ export function useEditorCtx() {
   const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange, setFloorOutline } = useDataStore(useShallow((s) => ({ data: s.data, renameBuilding: s.renameBuilding, removeBuilding: s.removeBuilding, addFloor: s.addFloor, renameFloor: s.renameFloor, removeFloor: s.removeFloor, updateRoom: s.updateRoom, setPts: s.setPts, routeLinks: s.routeLinks, importAll: s.importAll, updateBuilding: s.updateBuilding, updateFloor: s.updateFloor, swapFloors: s.swapFloors, mergeFloors: s.mergeFloors, mergeBuildings: s.mergeBuildings, removeHole: s.removeHole, setStairRange: s.setStairRange, setFloorOutline: s.setFloorOutline })))
   const ed = useEditorStable()
   const { tool, setTool, selectedIds, select, setEditing, draft } = ed
-  const past = useUndo((s) => s.canUndo)
+  const past = useUndo((s) => s.dirty)
   const sync = useSync((s) => s.status)
   const synced = useSync((s) => s.synced)
   const peers = usePeerList()

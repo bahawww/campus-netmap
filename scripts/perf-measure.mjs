@@ -143,7 +143,7 @@ async function switches(browser, state) {
   await page.locator('h1').first().waitFor()
   await page.waitForLoadState('networkidle')
   await page.waitForTimeout(3000) // preload idle (chunk halaman, prefetch rute) selesai, seperti pengguna yang sudah sebentar di Ringkasan
-  const home = async () => { await switchTime(page, 'Ringkasan', 'Ringkasan', false); await page.waitForTimeout(1000) } // peta mini Ringkasan selesai dibuat
+  const home = async () => { await switchTime(page, 'Dashboard', 'Dashboard', false); await page.waitForTimeout(1000) } // peta mini Ringkasan selesai dibuat
   const r = {}
   r.toDevices = (await switchTime(page, 'Perangkat', 'Perangkat', false)).h1
   await page.waitForTimeout(400); await home()

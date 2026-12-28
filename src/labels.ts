@@ -48,7 +48,7 @@ export const alarmKindLabel = (kind: string | null | undefined) => (kind ? ALARM
 
 /** Halaman aplikasi: satu daftar untuk label, deskripsi pencarian cepat, dan judul tab. */
 export const PAGES: readonly { href: string; label: string; description: string }[] = [
-  { href: '/', label: 'Ringkasan', description: 'Kondisi jaringan saat ini' },
+  { href: '/', label: 'Dashboard', description: 'Kondisi jaringan saat ini' },
   { href: '/digital-twin', label: 'Digital twin', description: 'Peta dan denah gedung' },
   { href: '/alarm', label: 'Alarm', description: 'Insiden perangkat' },
   { href: '/perangkat', label: 'Perangkat', description: 'Daftar perangkat jaringan' },

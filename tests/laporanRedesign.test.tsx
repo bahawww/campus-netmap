@@ -76,11 +76,11 @@ describe('Laporan: halaman kampus', () => {
     expect(within(card).getAllByText('memenuhi').length).toBeGreaterThan(0)
     expect(within(card).getAllByText('Hari ini').length).toBeGreaterThan(0)
     expect(within(card).getAllByRole('img', { name: /^30 hari: 28 tanpa gangguan, 1 gangguan sebagian, 1 gedung mati/ }).length).toBeGreaterThan(0)
-    const kpi = screen.getByRole('region', { name: 'Ringkasan SLA kampus' })
+    const kpi = document.querySelector('dl[aria-label="Ringkasan SLA kampus"]') as HTMLElement
+    expect(kpi).toBeTruthy()
     expect(within(kpi).getByText('/2 gedung')).toBeTruthy()
-    expect(within(kpi).getByText('Di atas target 99,5%').textContent).toBe('Di atas target 99,5%')
     expect(within(kpi).getAllByText('Gedung A')).toHaveLength(2)
-    expect(within(kpi).getByText('Naik 1 dari 30 hari sebelumnya')).toBeTruthy()
+    expect(within(kpi).getByText('6')).toBeTruthy()
     const ekspor = screen.getByRole('region', { name: 'Pusat ekspor' })
     for (const [group, buttons] of [['SLA per gedung', ['CSV', 'Excel']], ['Daftar perangkat', ['CSV', 'Excel']], ['Denah lantai', ['PDF']], ['Riwayat alarm', ['CSV']]] as const) {
       expect(within(within(ekspor).getByRole('group', { name: group })).getAllByRole('button').map((b) => b.textContent)).toEqual(buttons)

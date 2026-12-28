@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useDataStore } from '../../dataStore'
 import type { DevicePatch } from '../../dataBulk'
+import { canPickMount, MOUNTS, mountOf } from '../../mount'
 import type { DeviceProps, DeviceType, WifiBand } from '../../types'
 import { StatusDot, Selector, SegmentedControl, SegmentedControlItem } from '../../ui'
 import { Router } from '../../icons'
@@ -65,6 +66,7 @@ export function BulkDevice({ ctx }: { ctx: EditorCtx }) {
     <Fold icon={Router} label={`Ubah ${devs.length} perangkat`}>
       {/* nilai berbeda-beda = tanpa nilai + placeholder "campuran" */}
       <PropRow label="Jenis"><Selector label="Jenis" isLabelHidden size="sm" width="100%" placeholder={MIX} value={type ?? undefined} onChange={(v) => put({ type: v as DeviceType })} options={DEVICES.map((d) => ({ value: d.id, label: d.label }))} /></PropRow>
+      {devs.every((d) => canPickMount(d)) && <PropRow label="Pemasangan (3D)"><Selector label="Pemasangan perangkat di 3D" isLabelHidden size="sm" width="100%" placeholder={MIX} value={same(devs, mountOf) ?? undefined} onChange={(v) => put({ mount: v as DeviceProps['mount'] })} options={MOUNTS} /></PropRow>}
       <BulkField label="Model" shown={same(devs, (p) => p.model)} parse={text(200)} onCommit={(v) => put({ model: v as string | undefined })} onError={setMsg} />
       <div className="text-caption font-emphasis text-fg-muted">Status (simulasi){sim === null && <span className="ml-1 font-body">{MIX}</span>}
         <SegmentedControl label="Status semua perangkat terpilih (simulasi)" value={sim ?? ''} onChange={(m) => put(m === 'ping' ? { sim: undefined } : { sim: true, status: m as 'up' | 'down' })} size="sm" layout="hug" className="my-1">

@@ -19,9 +19,17 @@ const CI = !!process.env.CI
 // Port 5173-5177 dan 3073-3075 dipakai server sungguhan; e2e/serve.ts juga menolaknya.
 const PORTS = { desktop: Number(process.env.E2E_PORT_DESKTOP) || 5191, mobile: Number(process.env.E2E_PORT_MOBILE) || 5192 }
 const base = (p: number) => `http://127.0.0.1:${p}`
+const activeProjects =
+  process.env.E2E_PROJECT === 'desktop'
+    ? (['desktop'] as const)
+    : process.env.E2E_PROJECT === 'mobile'
+      ? (['mobile'] as const)
+      : (['desktop', 'mobile'] as const)
 
 export default defineConfig({
   testDir: './e2e',
+  // mobileAudit.spec.ts adalah skrip audit manual (AUDIT_PHASE=baseline|after); tanpa AUDIT_PHASE ia hanya mengambil 120 tangkapan layar tanpa assertion.
+  testIgnore: process.env.AUDIT_PHASE ? [] : ['**/mobileAudit.spec.ts'],
   outputDir: './test-results',
   // Satu file per worker; file editor sendiri berjalan serial (state peta bersama di satu server)
   fullyParallel: false,
@@ -55,7 +63,7 @@ export default defineConfig({
       use: { browserName: 'chromium', viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, baseURL: base(PORTS.mobile) }, // ponsel sungguhan: tanpa isMobile/hasTouch target sentuh 44px tak aktif dan tes lolos palsu
     },
   ],
-  webServer: (['desktop', 'mobile'] as const).map((name) => ({
+  webServer: activeProjects.map((name) => ({
     command: 'node e2e/serve.ts',
     url: `${base(PORTS[name])}/healthz`,
     env: { E2E_PORT: String(PORTS[name]), E2E_USER: process.env.E2E_USER!, E2E_PASS: process.env.E2E_PASS! },

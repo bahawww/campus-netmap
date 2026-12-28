@@ -2,9 +2,10 @@ import { MercatorCoordinate } from 'maplibre-gl'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { open, pointInRing, type Pt } from '../geo'
-import type { DeviceType } from '../types'
+import type { DeviceMount, DeviceType } from '../types'
 import { DEVICE_SIZE } from './deviceModels3d'
 import { SLAB_H, type RoomHealth, type StoreyFeature, type TwinRoomFloor } from './storeys3d'
+import type { WallPose } from './wallMount'
 import { clipRayToPlanes, type PlaneSpec, type SectionBounds } from './twin3dSection'
 
 // Kerangka lokal RTC gedung: x timur, y utara, z atas (meter skala jangkar) relatif jangkar, supaya float32 tidak bergetar di zoom dekat.
@@ -197,24 +198,40 @@ export function slabTopSegments(feats: StoreyFeature[], toLocal: ToLocal): { pos
 // ── Perangkat: skala nyata, dijepit minimal DEV_MIN_PX piksel dan maksimal DEV_MAX_M meter ──────────
 export const DEV_MIN_PX = 16
 export const DEV_MAX_M = 2.4
-export const WALL_MOUNT = 1.4 // m: tinggi tengah perangkat dinding di atas pelat
+export const WALL_MOUNT = 1.8 // m: tinggi tengah perangkat dinding di atas pelat
 export const pxPerMeter = (zoom: number, mercPerM: number) => mercPerM * 512 * 2 ** zoom // dunia MapLibre = 512·2^zoom px
 export function deviceScale(type: DeviceType, pxPerM: number) {
   const { w, d, h } = DEVICE_SIZE[type], dim = Math.max(w, d, h)
   return Math.min(Math.max(1, DEV_MIN_PX / (dim * pxPerM)), Math.max(1, DEV_MAX_M / dim))
 }
-export interface TwinDevice { id: string; type: DeviceType; level: number; pt: Pt; z0: number; ceil: number; body: string; led: string } // ceil = offTop deviceCube (jangkar label)
-// Transform tunggal untuk render DAN pick: posisi alas model (meter lokal) + skala
+// ceil = offTop deviceCube (jangkar label); wall = tembok tempat menempel untuk posisi p (hanya mount 'wall')
+export interface TwinDevice { id: string; type: DeviceType; mount: DeviceMount; wall?: (p: Pt) => WallPose | null; level: number; pt: Pt; z0: number; ceil: number; body: string; led: string }
+// Transform tunggal untuk render DAN pick: posisi alas model (meter lokal), skala, putaran di sumbu Z. flat = alas model rata ke tembok (AP)
 export function deviceXform(d: TwinDevice, toLocal: ToLocal, f: number, pxPerM: number) {
-  const { h, mount } = DEVICE_SIZE[d.type], s = deviceScale(d.type, pxPerM), floor = d.z0 * f + SLAB_H
-  const z = mount === 'floor' ? floor : mount === 'ceiling' ? d.z0 * f + d.ceil - h * s : Math.max(floor, floor + WALL_MOUNT - (h * s) / 2)
-  const [x, y] = toLocal(d.pt)
-  return { x, y, z, s }
+  const { d: dp, h } = DEVICE_SIZE[d.type], s = deviceScale(d.type, pxPerM), base = d.z0 * f
+  if (d.mount !== 'wall') {
+    const [x, y] = toLocal(d.pt)
+    return { x, y, z: d.mount === 'floor' ? base + SLAB_H : base + d.ceil - h * s, s, rot: 0, flat: false }
+  }
+  // Lantai pendek: tetap di bawah puncak tembok
+  const mid = base + Math.min(SLAB_H + WALL_MOUNT, d.ceil * 0.65)
+  const at = d.wall?.(d.pt), flat = !!at && d.type === 'ap'
+  const z = flat ? mid : Math.max(base + SLAB_H, mid - (h * s) / 2)
+  if (!at) { const [x, y] = toLocal(d.pt); return { x, y, z, s, rot: 0, flat } }
+  const [wx, wy] = toLocal(at.pt), [nx, ny] = at.n, out = at.half + (flat ? 0 : (dp * s) / 2)
+  // Muka depan model menghadap −y lokal (kubah AP rata tembok: +y); putar ke arah keluar tembok
+  return { x: wx + nx * out, y: wy + ny * out, z, s, rot: Math.atan2(ny, nx) + (flat ? -Math.PI / 2 : Math.PI / 2), flat }
 }
-// Model +Y ke atas → lokal +Z: putar X 90°; sisi depan model (+Z) menghadap selatan (−y)
+const Y_UP = new THREE.Matrix4().makeRotationX(Math.PI / 2) // model +Y ke atas → lokal +Z
+const _dm = new THREE.Matrix4()
+export function deviceMatrix({ x, y, z, s, rot, flat }: ReturnType<typeof deviceXform>, out = new THREE.Matrix4()): THREE.Matrix4 {
+  out.makeTranslation(x, y, z).multiply(_dm.makeRotationZ(rot))
+  if (!flat) out.multiply(Y_UP)
+  return out.multiply(_dm.makeScale(s, s, s))
+}
 export function deviceBox(d: TwinDevice, toLocal: ToLocal, f: number, pxPerM: number) {
-  const { x, y, z, s } = deviceXform(d, toLocal, f, pxPerM), { w, d: dp, h } = DEVICE_SIZE[d.type]
-  return new THREE.Box3(new THREE.Vector3(x - (w * s) / 2, y - (dp * s) / 2, z), new THREE.Vector3(x + (w * s) / 2, y + (dp * s) / 2, z + h * s))
+  const { w, d: dp, h } = DEVICE_SIZE[d.type]
+  return new THREE.Box3(new THREE.Vector3(-w / 2, 0, -dp / 2), new THREE.Vector3(w / 2, h, dp / 2)).applyMatrix4(deviceMatrix(deviceXform(d, toLocal, f, pxPerM)))
 }
 
 // ── Pick: sinar di ruang lokal (unproject invers matriks kamera), prioritas perangkat → tangga → pelat → pelat hantu ──

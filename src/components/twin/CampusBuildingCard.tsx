@@ -1,7 +1,6 @@
 import { AlertTriangle, Building2, ChevronRight, LogIn, X } from '../../icons'
 import { Button } from '../../ui/Button'
 import { IconButton } from '../../ui/IconButton'
-import { Kbd } from '../../ui/Kbd'
 import { cn } from '../../ui/cn'
 import { TONE_WORD, type TwinTone } from '../../twinLevel'
 import { TONE_TEXT, TONE_TILE, ToneDot } from './ToneDot'
@@ -65,9 +64,9 @@ export function CampusBuildingCard({ code, floors, devices, alarms, headline, st
       )}
 
       {!sheet && shown.length > 0 && (
-        <dl className={cn('grid gap-2', shown.length === 1 ? 'grid-cols-1' : shown.length === 2 ? 'grid-cols-2' : 'grid-cols-3')}>
+        <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
           {shown.map((s) => (
-            <div key={s.label} className="flex min-w-0 flex-col gap-1 rounded-inset bg-surface-subtle px-3 py-2">
+            <div key={s.label} className="flex min-w-0 items-baseline gap-2">
               <dt className="text-caption text-fg-muted">{s.label}</dt>
               <dd className="text-body font-emphasis tabular-nums">{s.value}</dd>
             </div>
@@ -111,12 +110,6 @@ export function CampusBuildingCard({ code, floors, devices, alarms, headline, st
         <Button label="Masuk gedung" size={sheet ? 'lg' : 'md'} variant="primary" icon={<LogIn aria-hidden="true" className="size-4 shrink-0" />} className="flex-1" onClick={onEnter} />
         {canAlarm && <Button label="Buka alarm" size={sheet ? 'lg' : 'md'} variant="secondary" icon={<AlertTriangle aria-hidden="true" className="size-4 shrink-0" />} className="flex-1" onClick={onOpenAlarm} />}
       </div>
-
-      {!sheet && <p className="flex flex-wrap items-center gap-1 text-caption text-fg-muted">
-        <span>Atau klik dua kali gedungnya, lalu</span>
-        <Kbd keys="Esc" />
-        <span>untuk kembali</span>
-      </p>}
     </section>
   )
 }

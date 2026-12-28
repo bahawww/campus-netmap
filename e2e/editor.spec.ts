@@ -113,6 +113,30 @@ test('tambah, pindah, kabel, urungkan, hapus perangkat', async ({ page }) => {
   await expect(visibleButton(page, isMobile(page) ? /^Aksi peta lainnya/ : 'Edit peta')).toBeVisible()
 })
 
+test('Batal lalu Urungkan semua: satu klik membatalkan sesi ini saja, editan sesi sebelumnya tetap', async ({ page }) => {
+  await openTwin(page, { b: LTT.id, floor: 0 })
+  const n = await devCount(page)
+  const add = async (at: Pt) => {
+    await clearSheet(page)
+    await centerOn(page, at, 20.5)
+    await press(page, '3')
+    await clickMap(page, at)
+    await press(page, 'Escape')
+  }
+  await enterEditor(page)
+  await add(A)
+  await expect.poll(() => devCount(page), poll).toBe(n + 1)
+  await visibleButton(page, /^Selesai( edit)?$/).click()
+
+  await enterEditor(page)
+  await add(B)
+  await expect.poll(() => devCount(page), poll).toBe(n + 2)
+  await visibleButton(page, 'Batal').click()
+  await page.getByRole('group', { name: 'Urungkan semua perubahanmu?' }).getByRole('button', { name: 'Urungkan semua' }).click()
+  await expect(visibleButton(page, isMobile(page) ? /^Aksi peta lainnya/ : 'Edit peta')).toBeVisible()
+  await expect.poll(() => devCount(page), poll).toBe(n + 1)
+})
+
 test('simpan versi lalu kembalikan', async ({ page }) => {
   const label = `e2e-versi-${test.info().project.name}-${Date.now()}`
   await openTwin(page, { b: LTT.id, floor: 0 })

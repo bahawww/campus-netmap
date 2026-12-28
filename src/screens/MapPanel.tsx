@@ -9,7 +9,7 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import { DataState } from '../components/DataState'
 import { CardListSkeleton } from '../components/Skeletons'
 import { retryData, useDataStore } from '../dataStore'
-import { DashCard, MAP_H, MAP_SUB, useSettled } from './dashUi'
+import { DashCard, MAP_H, MapLegendSkeleton, useSettled } from './dashUi'
 import { useBaseStyle } from '../basemap'
 import { bbox, close } from '../geo'
 import { MAP } from '../mapPalette'
@@ -32,15 +32,15 @@ import { ago, nounOf } from './attentionUtil'
 const twinPath = (id: string) => `/digital-twin?b=${encodeURIComponent(id)}`
 // Penanda daftar = token yang nilainya sama dengan warna isi gedung di peta (mapPalette.bld)
 const DOT: Record<BState, 'error' | 'warning' | 'success' | 'neutral'> = { down: 'error', warn: 'warning', up: 'success', unknown: 'neutral', empty: 'neutral' }
-// Chip gedung: mati = latar tint galat + garis galat; peringatan = nama berwarna; lainnya netral dengan hover muted
+// Chip gedung: semua netral; titik status membawa arti warna.
 const CHIP: Record<BState, string> = {
-  down: 'border-status-danger/45 bg-status-danger-surface',
-  warn: 'border-line bg-surface hover:bg-surface-subtle',
-  up: 'border-line bg-surface hover:bg-surface-subtle',
-  unknown: 'border-line bg-surface hover:bg-surface-subtle',
-  empty: 'border-line bg-surface hover:bg-surface-subtle',
+  down: 'border-transparent bg-surface-subtle hover:bg-surface-hover',
+  warn: 'border-transparent bg-surface-subtle hover:bg-surface-hover',
+  up: 'border-transparent bg-surface-subtle hover:bg-surface-hover',
+  unknown: 'border-transparent bg-surface-subtle hover:bg-surface-hover',
+  empty: 'border-transparent bg-surface-subtle hover:bg-surface-hover',
 }
-const CHIP_NAME: Record<BState, string> = { down: 'text-status-danger', warn: 'text-status-warn', up: 'text-fg', unknown: 'text-fg-muted', empty: 'text-fg-muted' }
+const CHIP_NAME: Record<BState, string> = { down: 'text-fg', warn: 'text-fg', up: 'text-fg', unknown: 'text-fg-muted', empty: 'text-fg-muted' }
 // Legenda kepala kartu: Normal = titik abu seperti isi gedung normal di peta (mockup), Peringatan/Kritis = warna status
 const LEGEND_DOT = { up: 'neutral', warn: 'warning', down: 'error' } as const
 // Callout perangkat (mockup 1440): hanya di kotak peta yang cukup lebar, paling banyak 4, terburuk dulu (urutan Perlu tindakan)
@@ -75,7 +75,7 @@ const stateMatch = (pick: (s: BState) => string | number): ExpressionSpecificati
 function MapSkeleton() {
   return (
     <div role="status" aria-label="Memuat peta kampus" className={cn('relative', MAP_H)}>
-      <Skeleton width="100%" height="100%" />
+      <Skeleton width="100%" height="100%" radius={2} />
       <span className="sr-only">Memuat peta kampus…</span>
     </div>
   )
@@ -279,13 +279,14 @@ export default function MapPanel({ className }: { className?: string }) {
 
   return (
     <DashCard
-      className={className}
+      className={cn('grow', className)}
       flat
       title="Peta kampus"
-      subtitle={MAP_SUB}
       action={
         <>
-          {ov && listed.length > 0 && (
+          {!ov ? (
+            <MapLegendSkeleton />
+          ) : listed.length > 0 && (
             <ul aria-label="Legenda status gedung" className="hidden items-center gap-4 text-caption text-fg-muted tabular-nums @xl:flex">
               {legend.map(({ st, n }) => (
                 <li key={st} className="flex items-center gap-2">
@@ -301,8 +302,9 @@ export default function MapPanel({ className }: { className?: string }) {
           <span className="@xl:hidden">{twinLink}</span>
         </>
       }
-      bodyClassName="gap-4 px-6 pb-6 max-sm:px-0 max-sm:pb-0"
+      bodyClassName="px-6 pb-6 max-sm:px-0 max-sm:pb-0"
     >
+      <div className="flex flex-col gap-4">
       {!data || !ov ? (
         // H1: kartu peta berakhir di pesan dengan Coba lagi bila server tidak menjawab dalam 10 detik, bukan kerangka tanpa akhir
         <DataState
@@ -310,10 +312,20 @@ export default function MapPanel({ className }: { className?: string }) {
           loading
           error={dataError}
           onRetry={retryData}
-          skeleton={<><MapSkeleton /><CardListSkeleton /></>}
+          skeleton={
+            <>
+              <MapSkeleton />
+              <div aria-hidden="true" className="flex flex-col gap-2 max-sm:hidden">
+                <CardListSkeleton count={4} />
+                <span className="block h-ctl-sm w-44 overflow-hidden rounded-pill">
+                  <Skeleton width="100%" height="100%" radius={0} />
+                </span>
+              </div>
+            </>
+          }
         />
       ) : !bounds ? (
-        <EmptyState icon={<EmptyFigure name="Terrain" label="Terrain: belum ada gedung" />} isCompact title="Belum ada gedung" description="Tambahkan gedung di editor peta Digital Twin." />
+        <EmptyState icon={<EmptyFigure name="Terrain" label="Terrain: belum ada gedung" />} isCompact title="Belum ada gedung" description="Tambahkan gedung di Digital twin untuk melihat status kesehatan tiap gedung di peta kampus." />
       ) : (
         <>
           <div
@@ -471,6 +483,7 @@ export default function MapPanel({ className }: { className?: string }) {
           </div>
         </>
       )}
+      </div>
     </DashCard>
   )
 }

@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 # Push baru ke branch/PR yang sama membatalkan run lama
 concurrency:
@@ -14,10 +15,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Typecheck, lint, jest, next build
+  # Lewati job berat pada PR yang hanya mengubah dokumentasi/markdown; push ke branch utama tetap menjalankan semua job.
+  changes:
+    name: Deteksi perubahan
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - name: Cek berkas berubah
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            code:
+              - '**'
+              - '!docs/**'
+              - '!**/*.md'
+              - '!.gitignore'
+              - '!LICENSE'
+
+  lint-typecheck:
+    name: Lint & typecheck
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+
+  test:
+    name: Jest (${{ matrix.shard }})
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/2', '2/2']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,9 +69,26 @@ jobs:
           node-version: 22 # >= 22.18: server/*.ts dijalankan langsung (type stripping) oleh tes integrasi
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
+      - name: Cache Jest
+        uses: actions/cache@v4
+        with:
+          path: .jest-cache
+          key: jest-${{ runner.os }}-${{ hashFiles('package-lock.json', 'jest.config.mjs') }}
+      - run: npx jest --shard=${{ matrix.shard }} --cacheDirectory=.jest-cache
+
+  build:
+    name: Next build
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - name: Cache build Next
         uses: actions/cache@v4
         with:
@@ -38,9 +99,29 @@ jobs:
       - run: npx next build
 
   e2e:
-    name: Playwright (desktop 1440 + mobile 375)
+    name: Playwright (${{ matrix.project }} ${{ matrix.shard }})
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: desktop
+            shard: '1/3'
+          - project: desktop
+            shard: '2/3'
+          - project: desktop
+            shard: '3/3'
+          - project: mobile
+            shard: '1/4'
+          - project: mobile
+            shard: '2/4'
+          - project: mobile
+            shard: '3/4'
+          - project: mobile
+            shard: '4/4'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,9 +141,13 @@ jobs:
       - name: Pasang Chromium + dependensi sistem
         if: steps.pw-cache.outputs.cache-hit != 'true'
         run: npx playwright install --with-deps chromium
-      - name: Pasang dependensi sistem saja (browser dari cache)
+      - name: Pasang dependensi sistem jika ada pustaka hilang
         if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: |
+          browser=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f -print -quit)
+          if [ -z "$browser" ] || ldd "$browser" | grep -q '=> not found'; then
+            npx playwright install-deps chromium
+          fi
       - name: Cache build Next
         uses: actions/cache@v4
         with:
@@ -71,16 +156,17 @@ jobs:
           restore-keys: |
             next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - run: npx next build
-      # Server tes dibuat oleh playwright.config.ts (e2e/serve.ts): satu per viewport (NODE_ENV=production node server/index.ts), database seed di folder tmp
+      # Server tes dibuat oleh playwright.config.ts (e2e/serve.ts): hanya satu server sesuai E2E_PROJECT
       - name: Tes E2E
-        run: npx playwright test
+        run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}
         env:
           E2E_SKIP_BUILD: '1' # .next/ sudah dibangun di langkah atas
+          E2E_PROJECT: ${{ matrix.project }}
       - name: Unggah laporan, trace, dan screenshot (bila gagal)
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-${{ github.run_id }}-${{ github.run_attempt }}
+          name: playwright-${{ matrix.project }}-${{ strategy.job-index }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             playwright-report/
             test-results/
@@ -89,12 +175,22 @@ jobs:
 
   docker:
     name: Docker build + smoke test
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Siapkan Docker Buildx
+        uses: docker/setup-buildx-action@v3
       - name: Build image
-        run: docker build -t campus-netmap:ci .
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: campus-netmap:ci
+          cache-from: type=gha
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max' || '' }}
       - name: Smoke test /healthz
         run: |
           # Database kosong butuh admin pertama, kalau tidak server berhenti saat start

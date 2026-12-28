@@ -8,13 +8,14 @@ import { TabPanel } from '../components/TabPanel'
 import { retryData, useDataStore } from '../dataStore'
 import { AreaChart } from '../formwork/AreaChart'
 import { refreshMetrics, useMetrics } from '../metrics/client'
-import type { Range } from '../metrics/types'
+import { pointLabel } from '../formwork/chartTime'
+import { RANGES, type Range } from '../../shared/ranges'
 import { capacity } from '../ports'
 import { devicePath, onLinkClick, useQueryState } from '../router'
 import { useKept } from '../menuMemory'
 import { Ticker } from '../components/Row'
 import { RouterLink, StatusText } from '../components/Panel'
-import { ChartSlot, DashCard, useSettled } from './dashUi'
+import { CHART_H, ChartSkeleton, ChartSlot, DashCard, useSettled } from './dashUi'
 import type { ControlSize } from '../ui'
 import { num, pct, THIN_SP } from '../format'
 import { EmptyFigure } from '../components/EmptyFigure'
@@ -24,21 +25,22 @@ import { Button, EmptyState, ProgressBar, SegmentedControl, SegmentedControlItem
 // Ambang utilisasi link backbone yang dianggap padat (persen)
 const LINK_WARN_PCT = 85
 
-const RANGE_VALUES = ['1h', '24h', '7d'] as const
-const RANGE_OPTS: { value: Range; label: string; short: string }[] = [
-  { value: '1h', label: '1 jam', short: '1 j' },
-  { value: '24h', label: '24 jam', short: '24 j' },
-  { value: '7d', label: '7 hari', short: '7 h' },
+const RANGE_OPTS: { value: Range; label: string }[] = [
+  { value: '1h', label: '1 jam' },
+  { value: '24h', label: '24 jam' },
+  { value: '7d', label: '7 hari' },
+  { value: '30d', label: '1 bulan' },
 ]
 const RANGE_SUB: Record<Range, string> = {
   '1h': 'Gbps per 5 menit, 1 jam terakhir',
-  '24h': 'Gbps per 2 jam, 24 jam terakhir',
-  '7d': 'Gbps puncak harian, 7 hari terakhir',
+  '24h': 'Gbps per jam, 24 jam terakhir',
+  '7d': 'Gbps per jam, 7 hari terakhir',
+  '30d': 'Gbps per 4 jam, 30 hari terakhir',
 }
 
-// Rentang waktu di bilah filter atas halaman (mockup); `short` = label ringkas ponsel (1 j, 24 j, 7 h)
-export function RangeControl({ block = false, size = 'sm', short = false }: { block?: boolean; size?: ControlSize; short?: boolean }) {
-  const [urlRange, setUrlRange] = useQueryState<Range>('rentang', '24h', RANGE_VALUES)
+// Rentang waktu di bilah filter atas halaman (mockup); block = selebar wadah (ponsel)
+export function RangeControl({ block = false, size = 'sm' }: { block?: boolean; size?: ControlSize }) {
+  const [urlRange, setUrlRange] = useQueryState<Range>('rentang', '24h', RANGES)
   const storeRange = useMetrics((s) => s.range)
   const setStoreRange = useMetrics((s) => s.setRange)
 
@@ -53,7 +55,7 @@ export function RangeControl({ block = false, size = 'sm', short = false }: { bl
 
   return (
     <SegmentedControl value={urlRange} onChange={(v) => onChange(v as Range)} label="Rentang waktu" size={size} layout={block ? 'fill' : 'hug'}>
-      {RANGE_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={short ? o.short : o.label} aria-label={short ? o.label : undefined} />)}
+      {RANGE_OPTS.map((o) => <SegmentedControlItem key={o.value} value={o.value} label={o.label} />)}
     </SegmentedControl>
   )
 }
@@ -81,7 +83,7 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
       ]
     : []
   const lastIn = t?.inbound.length ? t.inbound[t.inbound.length - 1] : undefined
-  const peakAt = t ? (range === '7d' ? `hari ${t.peak.at}` : t.peak.at.replace(':', '.')) : ''
+  const peakAt = t ? pointLabel(t.peak.t, t.times) : ''
 
   return (
     <DashCard
@@ -95,18 +97,14 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
             <span className="text-heading font-emphasis text-fg tabular-nums slashed-zero">{rate(lastIn)}</span>
             <span className="text-caption text-fg-muted tabular-nums slashed-zero">puncak {num(t.peak.value, 1)}{THIN_SP}Gbps, {peakAt}</span>
           </div>
+        ) : !t && !metricsErr ? (
+          <div aria-hidden="true" className="flex h-12 flex-col items-end justify-center gap-1">
+            <Skeleton width={96} height={24} radius={1} />
+            <Skeleton index={1} width={128} height={16} radius={1} />
+          </div>
         ) : undefined
       }
       bodyClassName="gap-3 px-6 pb-5 max-sm:px-0"
-      footer={
-        // Selagi memuat, strip footer sudah ada setinggi satu baris caption: kartu tidak memanjang saat data tiba (CLS)
-        t ? (
-          <>
-            <span className="text-caption text-fg-muted">Unduh terakhir</span>
-            <span className="text-caption text-fg font-emphasis tabular-nums slashed-zero">{lastIn === undefined ? '' : rate(lastIn)}</span>
-          </>
-        ) : <Skeleton width={224} height={16} radius={2} />
-      }
     >
       <span className="flex shrink-0">
         <SegmentedControl size="sm" label="Arah trafik" value={dir} onChange={(v) => setDir(v as 'both' | 'in' | 'out')}>
@@ -115,33 +113,31 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
           <SegmentedControlItem value="out" label="Unggah" />
         </SegmentedControl>
       </span>
-      {t ? (
-        <ChartSlot ready={settled} height={192} fill>
-          <AreaChart
-            fill
-            title="Trafik router core"
-            // Jam dari server berupa "00", "02": tulis sebagai jam penuh agar formatnya sama dengan grafik ketersediaan
-            labels={t.labels.map((l) => (/^\d{2}$/.test(l) ? `${l}.00` : l))}
-            series={series}
-            unit={`${THIN_SP}Gbps`}
-            height={192}
-            fmt={(v) => num(v, 1)}
+      <div className="flex grow flex-col">
+        {t ? (
+          <ChartSlot ready={settled} height={CHART_H} zoomable fill>
+            <AreaChart
+              key={range}
+              fill
+              zoomable
+              title="Trafik router core"
+              times={t.times}
+              series={series}
+              unit={`${THIN_SP}Gbps`}
+              height={CHART_H}
+              fmt={(v) => num(v, 1)}
+            />
+          </ChartSlot>
+        ) : (
+          <DataState
+            label="grafik throughput"
+            loading
+            error={metricsErr}
+            onRetry={() => void refreshMetrics()}
+            skeleton={<ChartSkeleton fill label="Memuat grafik throughput" />}
           />
-        </ChartSlot>
-      ) : (
-        <DataState
-          label="grafik throughput"
-          loading
-          error={metricsErr}
-          onRetry={() => void refreshMetrics()}
-          skeleton={
-            <div role="status" aria-label="Memuat grafik throughput">
-              <Skeleton width="100%" height={192} radius={3} />
-              <span className="sr-only">Memuat grafik throughput…</span>
-            </div>
-          }
-        />
-      )}
+        )}
+      </div>
     </DashCard>
   )
 }
@@ -149,7 +145,7 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
 type InfraTab = 'link' | 'port' | 'spof'
 
 // Menyatukan Link backbone, Kapasitas port, dan Risiko SPOF ke 1 wadah 5-kolom agar baris 7/5 seimbang tanpa sel yatim.
-export function InfraPressureCard({ className, building, buildingLabel }: { className?: string; building?: string; buildingLabel?: string }) {
+export function InfraPressureCard({ className, building }: { className?: string; building?: string }) {
   const [tab, setTab] = useKept<InfraTab>('tekanan.tab', 'link')
   const links = useMetrics((s) => s.links)
   const metricsErr = useMetrics((s) => s.error)
@@ -165,6 +161,15 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
     () => (links ?? []).filter((l) => l.backbone && (!buildingDevIds || buildingDevIds.has(l.a) || buildingDevIds.has(l.b))).slice(0, 4),
     [links, buildingDevIds],
   )
+  const backboneCount = useMemo(() => {
+    if (!data) return 4
+    const types = new Map(data.devices.features.map((f) => [f.properties.id, f.properties.type]))
+    const n = data.links.filter((l) => {
+      if (buildingDevIds && !buildingDevIds.has(l.a) && !buildingDevIds.has(l.b)) return false
+      return l.kind === 'fiber' || types.get(l.a) === 'router' || types.get(l.b) === 'router'
+    }).length
+    return Math.min(4, Math.max(1, n))
+  }, [data, buildingDevIds])
   const cap = useMemo(() => {
     if (!data) return null
     const base = capacity(data)
@@ -208,15 +213,9 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
       flat
       className={className}
       title="Tekanan infrastruktur"
-      subtitle={buildingLabel ? `Cakupan ${buildingLabel}: backbone, port, dan titik tunggal` : 'Utilisasi backbone, kapasitas port, dan titik tunggal'}
       bodyClassName="gap-3 px-6 pb-5 max-sm:px-0"
       footer={
-        <>
-          <Button label="Buka peta" className="-ms-3" variant="ghost" size="sm" href="/digital-twin" as={RouterLink} endContent={arrow} />
-          <Text type="supporting" color="secondary">
-            {tab === 'link' ? 'Kapasitas 1 Gbps, mulai dari 0' : tab === 'port' ? 'Dihitung dari kabel di peta' : 'Dari graf kabel digital twin'}
-          </Text>
-        </>
+        <Button label="Buka peta" className="-ms-3" variant="ghost" size="sm" href="/digital-twin" as={RouterLink} endContent={arrow} />
       }
     >
       {/* Penyaring dalam kartu = kontrol bersegmen (sama dengan filter kartu lain); jumlah ikut ukuran label */}
@@ -234,18 +233,26 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
             error={metricsErr}
             onRetry={() => void refreshMetrics()}
             skeleton={
-              <div role="status" aria-label="Memuat utilisasi link" className="flex flex-col gap-3 py-2">
-                {[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={44} radius={2} />)}
+              <div role="status" aria-label="Memuat utilisasi link" className="flex flex-col gap-4 py-1">
+                <Skeleton width={224} height={16} radius={1} className="max-w-full" />
+                {Array.from({ length: backboneCount }, (_, i) => (
+                  <div key={i} className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <Skeleton index={i} width={160} height={20} radius={1} className="max-w-full" />
+                      <Skeleton index={i} width={40} height={20} radius={1} />
+                    </div>
+                    <Skeleton index={i} width="100%" height={4} radius={1} />
+                    <Skeleton index={i} width={96} height={16} radius={1} />
+                  </div>
+                ))}
                 <span className="sr-only">Memuat utilisasi link…</span>
               </div>
             }
           />
         ) : !topLinks.length ? (
-          <EmptyState icon={<EmptyFigure name="Plug" label="Plug: belum ada link backbone" />} isCompact title="Belum ada link backbone" description="Tambahkan koneksi ke router core pada peta." />
+          <EmptyState icon={<EmptyFigure name="Plug" label="Plug: belum ada link backbone" />} isCompact title="Belum ada link backbone" description="Hubungkan switch ke router core di Digital twin untuk memantau utilisasi link backbone terhadap ambang 85%." />
         ) : (
           <ul className="flex flex-col gap-4 py-1">
-            {/* H3: ambang ditulis sekali di sini dan digambar sebagai garis tipis di setiap bar, bukan diulang di tiap baris */}
-            <li className="text-caption text-fg-muted">Garis tegak pada bar = ambang peringatan {pct(LINK_WARN_PCT, 0)}</li>
             {topLinks.map((l) => (
               <li key={l.id} className="flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-3">
@@ -254,7 +261,7 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
                 </div>
                 <div className="relative">
                   <ProgressBar value={l.utilPct} variant={l.utilPct > LINK_WARN_PCT ? 'warning' : 'neutral'} label={`Utilisasi ${l.name}${l.utilPct > LINK_WARN_PCT ? ', di atas ambang' : ''}`} isLabelHidden />
-                  <span aria-hidden="true" className="pointer-events-none absolute -top-1 -bottom-1 w-px bg-fg" style={{ left: `${LINK_WARN_PCT}%` }} />
+                  <span aria-hidden="true" title={`Ambang peringatan ${pct(LINK_WARN_PCT, 0)}`} className="pointer-events-none absolute -top-1 -bottom-1 w-px bg-fg" style={{ left: `${LINK_WARN_PCT}%` }} />
                 </div>
                 <Text type="supporting" color="secondary">{l.note}</Text>
               </li>
@@ -271,8 +278,17 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
             error={dataErr}
             onRetry={retryData}
             skeleton={
-              <div role="status" aria-label="Memuat kapasitas port" className="flex flex-col gap-3 py-2">
-                {[0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={40} radius={2} />)}
+              <div role="status" aria-label="Memuat kapasitas port" className="flex flex-col gap-3">
+                <Skeleton width="85%" height={20} radius={1} />
+                <div className="rule-t flex flex-col gap-1 pt-3">
+                  <Skeleton width={128} height={16} radius={1} />
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center justify-between gap-3 py-1">
+                      <Skeleton index={i} width={112} height={20} radius={1} />
+                      <Skeleton index={i} width={48} height={20} radius={1} />
+                    </div>
+                  ))}
+                </div>
                 <span className="sr-only">Memuat kapasitas port…</span>
               </div>
             }
@@ -302,7 +318,7 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
             )}
 
             {cap.buildings.length > 0 && (
-              <div className="rule-t flex flex-col gap-1 pt-3">
+              <div className="mt-2 flex flex-col gap-1 pt-2">
                 <Text type="supporting" color="secondary">Port bebas per gedung</Text>
                 <dl className="flex flex-col">
                   {cap.buildings.slice(0, 4).map((b) => (
@@ -316,7 +332,7 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
             )}
 
             {cap.missing.length > 0 && (
-              <div className="rule-t pt-3">
+              <div className="mt-2 pt-2">
                 <Text type="supporting" color="secondary">
                   Belum diisi kapasitas port: {cap.missing.slice(0, 3).map((p) => p.name).join(', ')}
                   {cap.missing.length > 3 ? ` (+${cap.missing.length - 3} lainnya)` : ''}
@@ -335,9 +351,16 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
             error={dataErr}
             onRetry={retryData}
             skeleton={
-              <div role="status" aria-label="Memuat analisis SPOF" className="flex flex-col gap-3 py-2">
-                <Skeleton width={144} height={36} radius={2} />
-                <Skeleton width="100%" height={40} radius={2} />
+              <div role="status" aria-label="Memuat analisis SPOF" className="flex flex-col gap-3">
+                <Skeleton width={208} height={20} radius={1} className="max-w-full" />
+                <div className="nm-divide-rule flex flex-col">
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center justify-between gap-3 py-2">
+                      <Skeleton index={i} width={144} height={20} radius={1} />
+                      <Skeleton index={i} width={72} height={16} radius={1} />
+                    </div>
+                  ))}
+                </div>
                 <span className="sr-only">Memuat analisis SPOF…</span>
               </div>
             }
@@ -346,7 +369,7 @@ export function InfraPressureCard({ className, building, buildingLabel }: { clas
           <EmptyState icon={<EmptyFigure name="Settle" label="Settle: tidak ada titik tunggal" />}
             isCompact
             title="Tidak ada titik tunggal"
-            description="Semua perangkat dan jalur memiliki redundansi pada graf kabel saat ini."
+            description="Jika ada perangkat atau kabel tanpa jalur cadangan, dampaknya akan muncul di sini agar bisa dicegah sebelum putus."
           />
         ) : (
           <>
@@ -387,7 +410,7 @@ export function TrafficSection({ building, buildingLabel }: { building?: string;
   return (
     <section aria-label="Trafik dan kapasitas" className="grid items-stretch grid-cols-1 gap-6 sm:gap-4 xl:grid-cols-2">
       <ThroughputCard buildingLabel={effLabel} />
-      <InfraPressureCard building={effBld} buildingLabel={effLabel} />
+      <InfraPressureCard building={effBld} />
     </section>
   )
 }

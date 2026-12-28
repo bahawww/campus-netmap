@@ -15,7 +15,7 @@ jest.mock('../src/overviewHooks', () => ({
 const { useLive } = require('../src/live')
 const { useDataStore } = require('../src/dataStore')
 const { AttentionPanel } = require('../src/screens/Overview')
-const { KpiTiles } = require('../src/screens/dashUi')
+const { SummaryRow } = require('../src/screens/dashUi')
 afterEach(() => {
   cleanup()
   useDataStore.setState({ data: null })
@@ -65,41 +65,28 @@ describe('Ringkasan: Perlu perhatian', () => {
   })
 })
 
-describe('Pita KPI', () => {
-  it('ubin wideOnly diberi kelas sembunyi di pita sempit; ganjil = ubin terakhir merentang 2 kolom', () => {
+describe('Ringkasan sebaris (SummaryRow)', () => {
+  it('merender daftar sebaris <dl> tanpa ubin grid dengan warna hanya untuk status bermakna', () => {
     const items = [
-      { id: 'a', label: 'A', value: '1' },
-      { id: 'b', label: 'B', value: '2' },
-      { id: 'c', label: 'C', value: '3', unit: 'ms', note: 'catatan' },
-      { id: 'd', label: 'D', value: '4', wideOnly: true },
+      { id: 'on', label: 'Online', value: '62', unit: '/64', tone: 'down' as const, detail: '2 mati' },
+      { id: 'sla', label: 'Ketersediaan 24 jam', value: '99,62', unit: '%', tone: 'neutral' as const },
+      { id: 'warn', label: 'Peringatan', value: '1', tone: 'warn' as const },
     ]
-    const { container } = render(<KpiTiles items={items} label="KPI" />)
-    const tiles = container.querySelectorAll('section > div')
-    expect(tiles).toHaveLength(4)
-    expect(tiles[3].className).toContain('@max-3xl:hidden')
-    expect(tiles[2].className).toContain('@max-3xl:col-span-2')
-    expect(container.querySelector('section')!.className).toContain('@3xl:grid-cols-4')
-    expect(screen.getByText('ms')).toBeTruthy()
+    const { container } = render(<SummaryRow items={items} label="Ringkasan jaringan" />)
+    const dl = container.querySelector('dl[aria-label="Ringkasan jaringan"]')
+    expect(dl).toBeTruthy()
+    expect(container.querySelector('section')).toBeNull()
+    expect(screen.getByText('Online')).toBeTruthy()
+    expect(screen.getByText('/64').className).toContain('text-caption')
+    expect(screen.getByText('2 mati')).toBeTruthy()
+    expect(screen.getByText('62').parentElement!.className).toContain('text-status-danger')
+    expect(screen.getByText('99,62').parentElement!.className).toContain('text-fg')
+    expect(screen.getByText('1').parentElement!.className).toContain('text-status-warn')
   })
-})
 
-describe('Pita KPI putaran 2 (mockup 390 dan 1440)', () => {
-  it('label dan catatan pendek hanya di pita 2x2; titik hilang di pita sempit bila warna pindah ke teks; batang utilisasi bertinta', () => {
-    const items = [
-      { id: 'on', label: 'Perangkat online', short: 'Online', value: '62', unit: '/64', tone: 'down' as const, noteTone: 'down' as const, note: '2 switch mati' },
-      { id: 'sla', label: 'Ketersediaan 24 jam', value: '99,62', unit: '%', noteTone: 'up' as const, note: 'Di atas SLA 99,5%', shortNote: 'Di atas SLA' },
-      { id: 'up', label: 'Uplink', value: '612', unit: 'Mbps', note: '61% dari 1 Gbps', bar: { value: 61, label: 'Utilisasi' } },
-    ]
-    const { container } = render(<KpiTiles items={items} label="KPI" />)
-    expect(screen.getByText('Perangkat online').className).toContain('@max-3xl:hidden')
-    expect(screen.getByText('Online').className).toContain('@3xl:hidden')
-    expect(screen.getByText('Di atas SLA').className).toContain('@3xl:hidden')
-    expect(screen.getByText('Di atas SLA 99,5%').className).toContain('@max-3xl:hidden')
-    // Catatan "up": teks abu di pita lebar, hijau di pita 2x2
-    expect(screen.getByText('Di atas SLA 99,5%').closest('div')!.className).toContain('@max-3xl:text-status-ok')
-    expect(screen.getByRole('img', { name: 'Perangkat online' }).parentElement!.className).toContain('@max-3xl:hidden')
-    expect(screen.getByText('/64').className).toContain('text-body')
-    expect(container.querySelector('[role="progressbar"] > div')!.className).toContain('bg-action')
+  it('tidak merender apa pun saat items kosong', () => {
+    const { container } = render(<SummaryRow items={[]} label="Kosong" />)
+    expect(container.firstChild).toBeNull()
   })
 })
 

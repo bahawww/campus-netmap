@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mountOf } from '../src/mount'
 import { DEVICE_SIZE, deviceGeometries } from '../src/components/deviceModels3d'
 import type { DeviceType } from '../src/types'
 
@@ -53,10 +54,11 @@ describe('deviceModels3d', () => {
   const geos = deviceGeometries()
 
   it('mengekspor ukuran dan tipe pemasangan sesuai kontrak', () => {
-    expect(DEVICE_SIZE.ap.mount).toBe('ceiling')
-    expect(DEVICE_SIZE.switch.mount).toBe('wall')
-    expect(DEVICE_SIZE.router.mount).toBe('floor')
-    expect(DEVICE_SIZE.server.mount).toBe('floor')
+    expect(mountOf({ type: 'ap' })).toBe('ceiling')
+    expect(mountOf({ type: 'switch' })).toBe('wall')
+    expect(mountOf({ type: 'router' })).toBe('ceiling')
+    expect(mountOf({ type: 'server' })).toBe('floor')
+    expect(mountOf({ type: 'ap', mount: 'wall' })).toBe('wall')
   })
 
   it('meng-cache hasil panggilan deviceGeometries()', () => {

@@ -28,9 +28,9 @@ function KindIcon({ n }: { n: Notif }) {
   const recovered = n.kind === 'system' && n.title.endsWith(' pulih')
   const I = n.kind === 'alarm' ? TriangleAlert : recovered ? CheckCircle2 : Wrench
   const tone = n.kind === 'alarm'
-    ? (n.critical ? 'bg-status-danger-surface text-status-danger' : 'bg-status-warn-surface text-status-warn')
-    : recovered ? 'bg-status-ok-surface text-status-ok' : 'bg-surface-subtle text-fg-muted'
-  return <span aria-hidden="true" className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', tone)}><I className="size-4" /></span>
+    ? (n.critical ? 'text-status-danger' : 'text-status-warn')
+    : 'text-fg-muted'
+  return <span aria-hidden="true" className={cn('flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-subtle', tone)}><I className="size-4" /></span>
 }
 
 // Baris lokasi (mockup): "[IP · ]Lantai 1 · LB.03 · ◌ 4 perangkat ikut terputus". Lingkar putus-putus = status Terputus
@@ -78,9 +78,9 @@ function ActionRow({ n, now, full, phone, onNavigate }: { n: Notif; now: number;
     <li className={cn('relative flex gap-3 py-3', phone ? 'px-4' : 'px-5')}>
       <RowBody n={n} now={now}>
         <span className="mt-3 flex flex-wrap items-center gap-2">
-          {ack && <Button size="sm" variant={full ? 'primary' : 'secondary'} label="Akui" icon={full ? <Check aria-hidden="true" className="size-4" /> : undefined} onClick={() => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) }} />}
+          {ack && <Button size="sm" variant={full ? 'primary' : 'secondary'} label="Confirm" icon={full ? <Check aria-hidden="true" className="size-4" /> : undefined} onClick={() => { alarmAction(n.alarm_id!, 'ack'); markRead([n.id]) }} />}
           <Button size="sm" variant="secondary" label="Buka di peta" icon={<MapPin aria-hidden="true" className="size-4" />} onClick={() => { markRead([n.id]); onNavigate(); openMap(n) }} />
-          {full && !phone && <Button size="sm" variant="ghost" label="Tunda 1 jam" onClick={() => snooze(n.id)} />}
+          {full && !phone && <Button size="sm" variant="ghost" label="Deny" aria-label="Deny, tunda 1 jam" tooltip="Tunda 1 jam" onClick={() => snooze(n.id)} />}
         </span>
       </RowBody>
     </li>
@@ -257,19 +257,18 @@ export function NotificationBell() {
   const label = unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'
   // Kembali/Esc: fokus pulang ke lonceng tanpa membuka tooltipnya
   const closePage = useCallback(() => { setOpen(false); requestAnimationFrame(focusBell) }, [])
-  const trigger = (
-    // Titik merah 8 dengan cincin 2 warna bilah (mockup); jumlahnya ada di nama aksesibel. Terbuka: isian tersier
-    <span ref={bell} data-bell className="relative inline-flex rounded-pill ui-trigger-open">
-      <IconButton label={label} variant="ghost" size="md" icon={<Bell aria-hidden="true" className="size-5" />} onFocus={bellFocus} onClick={phone ? () => setOpen(true) : undefined} />
-      {unread > 0 && <span aria-hidden="true" className="pointer-events-none absolute top-2 right-2 size-2 rounded-full bg-status-danger-dot ring-2 ring-canvas coarse:top-3 coarse:right-3" />}
-    </span>
-  )
-  if (phone) return <>{trigger}{open && <PhonePage onClose={closePage} />}</>
+  const btn = <IconButton label={label} variant="ghost" size="md" className="ui-trigger-open" icon={<Bell aria-hidden="true" className="size-5" />} onFocus={bellFocus} onClick={phone ? () => setOpen(true) : undefined} />
+  const dot = unread > 0 && <span aria-hidden="true" className="pointer-events-none absolute top-2 right-2 size-2 rounded-full bg-status-danger-dot ring-2 ring-canvas coarse:top-3 coarse:right-3" />
+  if (phone) return <><span ref={bell} data-bell className="relative inline-flex rounded-pill">{btn}{dot}</span>{open && <PhonePage onClose={closePage} />}</>
   return (
-    <Popover label="Notifikasi" placement="below" alignment="end" width={440} padding={0} className="overflow-clip" isOpen={open} onOpenChange={setOpen} hasCloseButton={false} hasAutoFocus={false}
-      // Tanpa padding panel: garis pemisah dan sorotan baris penuh lebar sampai tepi (mockup notif-popover); sudut 16 memotong isi
-      content={open && <Panel phone={false} onNavigate={() => setOpen(false)} onClose={() => setOpen(false)} />}>
-      {trigger}
-    </Popover>
+    // Titik merah 8 dengan cincin 2 warna bilah (mockup); jumlahnya ada di nama aksesibel. Terbuka: isian tersier
+    <span ref={bell} data-bell className="relative inline-flex rounded-pill">
+      <Popover label="Notifikasi" placement="below" alignment="end" width={440} padding={0} className="overflow-clip" isOpen={open} onOpenChange={setOpen} hasCloseButton={false} hasAutoFocus={false}
+        // Tanpa padding panel: garis pemisah dan sorotan baris penuh lebar sampai tepi (mockup notif-popover); sudut 16 memotong isi
+        content={open && <Panel phone={false} onNavigate={() => setOpen(false)} onClose={() => setOpen(false)} />}>
+        {btn}
+      </Popover>
+      {dot}
+    </span>
   )
 }

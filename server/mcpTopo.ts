@@ -438,7 +438,7 @@ export function getDeviceDetails(doc: Doc, deviceRef: string) {
       portsUsed: u.used, portsTotal: u.total ?? undefined, portsOver: u.over || undefined,
       poeBudgetW: p.poeBudgetW, poeDrawW: p.poeDrawW,
       txPower: p.txPower, band: p.band, channel: p.channel,
-      rack: p.rack, uPos: p.uPos, uHeight: p.uHeight,
+      rack: p.rack, uPos: p.uPos, uHeight: p.uHeight, mount: p.mount,
     }),
     links,
     uplinkToCore: p.type === 'router' ? 'perangkat ini adalah router inti' : bestUplink ?? 'tidak terhubung ke router inti mana pun',

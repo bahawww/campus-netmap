@@ -7,6 +7,9 @@ import { readFileSync } from 'node:fs'
 import { test, expect, waitMap, openTwin, enterEditor, isMobile, LTT, type Page } from './fixtures'
 import { smokeBottomNav, smokeBottomNavBottom, smokeFormat, smokeNoOverflowX, smokeShot, smokeWatch } from './smokeHelpers'
 
+// Semua tes smoke bersifat baca-saja (tidak mengubah data server), jadi aman berjalan paralel antar worker.
+test.describe.configure({ mode: 'parallel' })
+
 // Rute detail diambil dari data seed sekali per worker (beforeAll). null = data tidak punya entri itu.
 interface Found { alarm: { path: string; name: string } | null; device: { path: string; name: string } | null; building: { path: string; name: string } | null }
 let found: Found = { alarm: null, device: null, building: null }
@@ -39,7 +42,7 @@ const ROUTES: Route[] = [
       await expect(page.locator('input[name=pass]')).toBeVisible()
     },
   },
-  { name: 'Ringkasan (/)', path: () => '/', nav: true, ready: (page) => h1(page, 'Ringkasan') },
+  { name: 'Dashboard (/)', path: () => '/', nav: true, ready: (page) => h1(page, 'Dashboard') },
   { name: 'Alarm (/alarm)', path: () => '/alarm', nav: true, ready: (page) => h1(page, 'Alarm') }, // mockup: judul "Alarm" (pemeliharaan = segmen Pemeliharaan)
   {
     // Judul detail = nama + kata jenis alarm (alarmTitle di src/screens/alarmFormat.ts, mis. "Switch 1 mati"): cocokkan nama sebagai awal judul
@@ -183,12 +186,12 @@ for (const vp of VIEWPORTS.filter((v) => v.project === 'mobile')) {
   })
 }
 
-// /log lama harus dialihkan ke Ringkasan tanpa galat
-test('smoke: /log lama dialihkan ke Ringkasan', async ({ page, baseURL }) => {
+// /log lama harus dialihkan ke Dashboard tanpa galat
+test('smoke: /log lama dialihkan ke Dashboard', async ({ page, baseURL }) => {
   const watch = smokeWatch(page, baseURL!)
   await page.goto('/log')
   await expect(page).toHaveURL(/\/$/)
-  await h1(page, 'Ringkasan')
+  await h1(page, 'Dashboard')
   await page.waitForLoadState('networkidle')
   expect(watch.issues, smokeFormat(watch.issues)).toEqual([])
 })

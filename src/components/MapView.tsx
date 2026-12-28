@@ -40,6 +40,8 @@ import { CAMERA_GLIDE_MS, buildingCode, countStatus, focusPadding, offscreenForS
 import { basemapLayerHidden, useBaseStyle } from '../basemap'
 import { useTheme } from '../theme'
 import { EXPLODE_DEFAULT, cableHiddenByFloor, deviceCube, elevation, explodeFactor, floorH, linkMeta, riseBetween } from '../links'
+import { wallPose, wallSegs, type WallSeg } from './wallMount'
+import { mountOf } from '../mount'
 import { SLAB_H, buildStoreys3d, buildTwinRoomFloors, type StoreyFeature } from './storeys3d'
 import { BASE_EXPR, EXPLODE_STATE, TOP_EXPR, buildIncidentStops, clampExplode, floorTier, type CamBookmark, type TwinViewState } from './twin3d'
 import { buildPlanes, computeSectionBounds } from './twin3dSection'
@@ -600,6 +602,8 @@ export default function MapView({
     if (topLv >= 0) entries.push([topLv + 1, { tier: floorTier(twin.mode, true, topLv + 1, level), health: 0 }])
     return new globalThis.Map<number, FloorState>(entries)
   }, [overview, building, level, twin.mode, devices, live, telemetry]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Tembok per lantai gedung terpilih: tempat menempel perangkat yang dipasang di dinding
+  const walls3d = useMemo(() => new globalThis.Map<number, WallSeg[]>(show3d && !overview ? building.floors.map((f) => [f.level, wallSegs(building.id, f.level, rooms, doors)]) : []), [show3d, overview, building, rooms, doors])
   // Mode 3D: daftar perangkat terfilter + penanda (deviceCube = jangkar label), dipakai bersama oleh perangkat three.js dan label 3D
   const dev3dItems = useMemo(() => (show3d ? devices.features.flatMap((f) => {
     const p = f.properties
@@ -610,10 +614,19 @@ export default function MapView({
     const pt = f.geometry.coordinates as Pt
     const cube = deviceCube(pt, p.building, p.level)
     if (!cube) return []
-    return [{ id: p.id, type: p.type, name: p.name, building: p.building, level: p.level, status, props: p, pt, cube }]
-  }) : []), [show3d, devices, live, types, statusFilter, twin.mode, level, overview, building.id, buildings]) // eslint-disable-line react-hooks/exhaustive-deps
+    // Dipilih "Dinding" = selalu ke tembok terdekat; bawaan jenis (switch) hanya bila temboknya dalam 1 m, supaya peta lama tidak bergeser jauh
+    const segs = walls3d.get(p.level) ?? [], reach = p.mount === 'wall' ? Infinity : 1, mount = mountOf(p)
+    let memo: { p: Pt; w: ReturnType<typeof wallPose> } | null = null
+    const wall = mount === 'wall' ? (q: Pt) => (memo?.p === q ? memo : (memo = { p: q, w: wallPose(q, segs, reach) })).w : undefined
+    return [{ id: p.id, type: p.type, name: p.name, building: p.building, level: p.level, status, props: p, pt, at: wall?.(pt)?.pt ?? pt, mount, wall, cube }]
+  }) : []), [show3d, devices, live, types, statusFilter, twin.mode, level, overview, building.id, buildings, walls3d]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Ujung kabel dan label ikut titik tempel di tembok, bukan titik di denah
+  const devicesAt3d = useMemo(() => {
+    const at = new globalThis.Map(dev3dItems.filter((d) => d.at !== d.pt).map((d) => [d.id, d.at]))
+    return at.size ? { ...devices, features: devices.features.map((f) => { const p = at.get(f.properties.id); return p ? { ...f, geometry: { ...f.geometry, coordinates: p } } : f }) } : devices
+  }, [devices, dev3dItems])
   // Perangkat 3D (InstancedMesh per tipe): badan netral (pilih = warna seleksi), status/telemetri lewat warna LED; di luar jejak kabel diredupkan
-  const twinDevices = useMemo<TwinDevice[]>(() => dev3dItems.map(({ id, type, level: lv, props, pt, cube }) => {
+  const twinDevices = useMemo<TwinDevice[]>(() => dev3dItems.map(({ id, type, level: lv, props, pt, mount, wall, cube }) => {
     const dim = !!twin.traceDevices && !twin.traceDevices.has(id)
     const ds = diffLookupMap?.devices.get(id)
     const diffCol = ds === 'added' ? pal.diff.added : ds === 'modified' ? pal.diff.modified : null
@@ -622,14 +635,14 @@ export default function MapView({
     const isAff = impact3d?.affected.has(id) ?? false
     const devDim = dim || (!!impact3d && !isAff) || (vlanFilter !== null && !vlanMatchDevs?.has(id))
     const led = diffCol ?? (isSrc ? pal.sig.warn : isAff ? pal.sig.down : deviceColor(colorMode, props, live, telemetry, pal, { dim: devDim }))
-    return { id, type, level: lv, pt, z0: cube.z0, ceil: Math.min(cube.offTop, Math.max(SLAB_H + 0.5, floorH(props.building, lv) * 0.92)), body: diffCol ?? (isSrc ? pal.sig.warn : isAff ? pal.sig.down : devDim ? pal.b3d.dim : sel ? pal.sig.select : pal.b3d.body), led }
+    return { id, type, mount, wall, level: lv, pt, z0: cube.z0, ceil: Math.min(cube.offTop, Math.max(SLAB_H + 0.5, floorH(props.building, lv) * 0.92)), body: diffCol ?? (isSrc ? pal.sig.warn : isAff ? pal.sig.down : devDim ? pal.b3d.dim : sel ? pal.sig.select : pal.b3d.body), led }
   }), [dev3dItems, selectedId, editing, selectedIds, linkFrom, twin.traceDevices, impact3d, pal, diffLookupMap, colorMode, live, telemetry, vlanFilter, vlanMatchDevs])
   // Label 3D disaring: hanya perangkat di lantai aktif, perangkat bermasalah (mati/degradasi), terpilih, atau masuk jejak/dampak
   const labelDev3dItems = useMemo(() => dev3dItems.flatMap((d) => {
     const warn = d.status !== 'down' && deviceTelemetryStatus(d.props, live, telemetry) === 'warn'
     const keep = d.level === level || d.status === 'down' || warn || d.id === selectedId || !!twin.traceDevices?.has(d.id) || !!impact3d?.affected.has(d.id)
     if (!keep) return []
-    const base = { ...d, active: d.level === level, warn, off: Math.min(floorH(d.building, d.level) * 0.78, 2.75) }
+    const base = { ...d, pt: d.at, active: d.level === level, warn, off: Math.min(floorH(d.building, d.level) * 0.78, 2.75) }
     if (overview || editing) return [base]
     // Level Gedung: label perangkat jadi pin (titik status, jumlah klien AP, redup 40% bila perangkat lain terpilih)
     const ts = deviceTelemetryStatus(d.props, live, telemetry)
@@ -670,8 +683,8 @@ export default function MapView({
       return c
     })
   }
-  const cablesDataRef = useRef({ showLinks, links, devices, live, pal, hidden: hiddenFloor, visibleBuilding: (overview ? null : building.id) as string | null, diffLookupMap, colorMode, telemetry, ripple: impact3d?.ripple ?? null, vlanFilter, vlanMatchDevs })
-  cablesDataRef.current = { showLinks, links, devices, live, pal, hidden: hiddenFloor, visibleBuilding: overview ? null : building.id, diffLookupMap, colorMode, telemetry, ripple: impact3d?.ripple ?? null, vlanFilter, vlanMatchDevs }
+  const cablesDataRef = useRef({ showLinks, links, devices: devicesAt3d, live, pal, hidden: hiddenFloor, visibleBuilding: (overview ? null : building.id) as string | null, diffLookupMap, colorMode, telemetry, ripple: impact3d?.ripple ?? null, vlanFilter, vlanMatchDevs })
+  cablesDataRef.current = { showLinks, links, devices: devicesAt3d, live, pal, hidden: hiddenFloor, visibleBuilding: overview ? null : building.id, diffLookupMap, colorMode, telemetry, ripple: impact3d?.ripple ?? null, vlanFilter, vlanMatchDevs }
   // Bidang potong untuk kabel 3D (dihitung hanya saat aktif, tanpa three.js)
   const sectionPlanes = useMemo(() => {
     if (!show3d || !twin.section.active || !twinBld.anchor || !twinBld.storeys.length) return []
@@ -752,8 +765,8 @@ export default function MapView({
   }, [show3d, baseStyle, reapplyTrace, ctxEpoch])
   useEffect(() => {
     const c = cables3dRef.current
-    if (show3d && c) c.layer.update(showLinks ? tintCables(c.build(links, devices, live, pal, { k: explodeRef.current, hidden: hiddenFloor, visibleBuilding: overview ? null : building.id, mode: colorMode, telemetry }), diffLookupMap, pal, links, vlanFilter, vlanMatchDevs) : [])
-  }, [show3d, showLinks, links, devices, live, pal, colorMode, telemetry, twin.mode, level, overview, building.id, buildings, diffLookupMap, vlanFilter, vlanMatchDevs]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (show3d && c) c.layer.update(showLinks ? tintCables(c.build(links, devicesAt3d, live, pal, { k: explodeRef.current, hidden: hiddenFloor, visibleBuilding: overview ? null : building.id, mode: colorMode, telemetry }), diffLookupMap, pal, links, vlanFilter, vlanMatchDevs) : [])
+  }, [show3d, showLinks, links, devicesAt3d, live, pal, colorMode, telemetry, twin.mode, level, overview, building.id, buildings, diffLookupMap, vlanFilter, vlanMatchDevs]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { cables3dRef.current?.layer.setRipple(impact3d?.ripple ?? null) }, [impact3d])
   // Diff visual 3D (lazy): hanya dimuat saat mode banding dan 3D aktif bersamaan
   const diff3dRef = useRef<import('./diff3d').Diff3dLayer | null>(null)
@@ -1210,6 +1223,7 @@ export default function MapView({
     }
     if (justDragged() || planMove) return
     if (show3d && editing && toLngLat3d) {
+      if (pick.kind === 'building') return setBuilding(pick.id)
       const hit: TwinHit | null = pick.kind === 'device'
         ? { kind: 'device', id: pick.id, level: pick.level ?? level }
         : pick.kind === 'floor'
@@ -1430,6 +1444,8 @@ export default function MapView({
       endDragUndo(cancel)
       if (text) st.setNumInput('')
       if (g.moved) { markDragEnd(); setGuides([]); setSnap('', null) }
+      // Kartu sorot masih berjangkar di posisi lama: tutup, muncul lagi di posisi baru saat kursor bergerak
+      if (g.moved && g.kind === 'dev3d') { hoverDev.current = null; setHover3dDev(null); twin3dRef.current?.layer.setHoverId(null); labels3dRef.current?.layer.setCard(null) }
     }
     const up = () => end(false)
     const vis = () => { if (document.hidden) end(false) }
@@ -1508,7 +1524,7 @@ export default function MapView({
         const d = hd && hd !== selectedId ? dev3dItems.find((x) => x.id === hd) : undefined
         const p = d ? devices.features.find((f) => f.properties.id === d.id)?.properties ?? null : null
         const st = d && p ? deviceTelemetryStatus(p, live, telemetry) : 'none'
-        labels3dRef.current?.layer.setCard(d && p ? { id: d.id, pt: d.pt, z0: d.cube.z0, off: Math.min(floorH(d.building, d.level) * 0.78, 2.75), name: p.name, type: TYPE_NAME[p.type] ?? p.type, status: st === 'up' ? 'up' : st === 'warn' ? 'warn' : st === 'down' ? 'down' : 'none', ip: p.ip, floor: floorLabel(buildings, p, true) } : null)
+        labels3dRef.current?.layer.setCard(d && p ? { id: d.id, pt: d.at, z0: d.cube.z0, off: Math.min(floorH(d.building, d.level) * 0.78, 2.75), name: p.name, type: TYPE_NAME[p.type] ?? p.type, status: st === 'up' ? 'up' : st === 'warn' ? 'warn' : st === 'down' ? 'down' : 'none', ip: p.ip, floor: floorLabel(buildings, p, true) } : null)
       }
       const hit = h3.kind === 'device' || h3.kind === 'cable'
       if (hit !== hover3d) setHover3d(hit)
@@ -1816,7 +1832,7 @@ export default function MapView({
         </div>
       )
     })()}
-    {editing && !overview && show3d && (() => {
+    {editing && !overview && show3d && tool === 'select' && (() => {
       const fl = building.floors.find((f) => f.level === level)
       return (
         <div className={cn(EDIT_CHIP, 'pointer-events-none absolute z-2')} style={{ left: padLeft + 12, top: padLeft > 0 ? 12 : 56 }}>
@@ -1836,7 +1852,7 @@ export default function MapView({
       maxBounds={maxBounds}
       maxZoom={22}
       maxPitch={75}
-      interactiveLayerIds={(editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : [...(show3d || overview ? [] : ['issues-hit']), 'devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near']) : (sim ? ['devices-hit', 'devices', 'links-hit'] : ['devices-hit', 'devices', 'riser-dot', 'bld-fill', 'bld-fill-near', ...(show3d ? ['bld-3d-mass', 'bld-3d-mass-sel'] : [])])).filter((id) => !editing || pickableLayer(id, lay))}
+      interactiveLayerIds={(editing ? (bmode && tool === 'select' ? ['bld-fill', 'bld-fill-near'] : [...(show3d || overview ? [] : ['issues-hit']), 'devices-hit', 'devices', 'riser-dot', 'doors-hit', 'links-hit', 'rooms-fill', 'bld-fill', 'bld-fill-near', ...(show3d ? ['bld-3d-mass'] : [])]) : (sim ? ['devices-hit', 'devices', 'links-hit'] : ['devices-hit', 'devices', 'riser-dot', 'bld-fill', 'bld-fill-near', ...(show3d ? ['bld-3d-mass', 'bld-3d-mass-sel'] : [])])).filter((id) => !editing || pickableLayer(id, lay))}
       boxZoom={false}
       // Panah menggeser pilihan di editor (editorShortcuts); tanpa ini peta ikut menggeser kamera tiap tekan dan render ulang seluruh basemap
       keyboard={!(editing && selectedIds.length > 0)}

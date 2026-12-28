@@ -41,6 +41,8 @@ describe('validator server: field rak perangkat (rack, uPos, uHeight, rackFace)'
     expect(check({ uHeight: 11 })).toBeTruthy()
     expect(check({ uHeight: 2.5 })).toBeTruthy()
     expect(check({ rackFace: 'side' })).toBeTruthy()
+    expect(check({ mount: 'wall' })).toBeNull()
+    expect(check({ mount: 'floor' })).toBeTruthy()
     expect(check({ rackFace: 1 })).toBeTruthy()
   })
 

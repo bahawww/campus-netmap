@@ -105,7 +105,7 @@ export function CampusCardSlot({ data, variant }: { data: Data; variant: 'panel'
 }
 
 /** Legenda status + petunjuk interaksi di kiri bawah peta. */
-export function TwinLegendDock({ data, hint = true }: { data: Data; hint?: boolean }) {
+export function TwinLegendDock({ data, hint = false }: { data: Data; hint?: boolean }) {
   const buildingId = useMapStore((s) => s.buildingId), showLinks = useMapStore((s) => s.showLinks)
   const telemetry = useTelemetry()
   const level: TwinLevel = buildingId ? 'gedung' : 'kampus'

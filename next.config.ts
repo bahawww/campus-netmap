@@ -8,7 +8,7 @@ export const LEGACY_REDIRECTS = [
 
 const config: NextConfig = {
   typescript: { tsconfigPath: 'tsconfig.next.json' },
-  allowedDevOrigins: ['map.louvre.my.id'],
+  allowedDevOrigins: ['map.louvre.my.id', 'alpha.louvre.my.id'],
   // Kunjungan ulang halaman dinamis (mis. /perangkat/:id lalu kembali) memakai cache klien 5 menit, bukan round trip RSC lagi.
   // Aman: halaman app/(shell)/** tidak membawa data server (data datang lewat /api dan Yjs di klien).
   experimental: { staleTimes: { dynamic: 300 } },

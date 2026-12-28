@@ -55,17 +55,27 @@ export const undoManager = new Y.UndoManager([...Object.values(maps), vlansMap, 
   deleteFilter: canUndoDelete,
 })
 
-export const useUndo = create<{ canUndo: boolean; canRedo: boolean }>(() => ({ canUndo: false, canRedo: false }))
-const syncUndo = () => useUndo.setState({ canUndo: undoManager.undoStack.length > 0, canRedo: undoManager.redoStack.length > 0 })
+// `dirty` = ada perubahan sejak mode edit dibuka; `base` = tinggi tumpukan undo saat itu
+export const useUndo = create<{ canUndo: boolean; canRedo: boolean; dirty: boolean }>(() => ({ canUndo: false, canRedo: false, dirty: false }))
+let base = 0
+const syncUndo = () => {
+  const n = undoManager.undoStack.length
+  base = Math.min(base, n)
+  useUndo.setState({ canUndo: n > 0, canRedo: undoManager.redoStack.length > 0, dirty: n > base })
+}
+export const beginEdit = () => { undoManager.stopCapturing(); base = undoManager.undoStack.length; syncUndo() }
 undoManager.on('stack-item-added', () => {
-  if (undoManager.undoStack.length > MAX_UNDO) undoManager.undoStack.splice(0, undoManager.undoStack.length - MAX_UNDO)
+  const over = undoManager.undoStack.length - MAX_UNDO
+  if (over <= 0) return
+  undoManager.undoStack.splice(0, over)
+  base = Math.max(0, base - over)
 })
 ;(['stack-item-added', 'stack-item-popped', 'stack-cleared'] as const).forEach((ev) => undoManager.on(ev, syncUndo))
 export const undo = () => undoManager.undo()
 export const redo = () => undoManager.redo()
 export const clearUndo = () => undoManager.clear()
-// Urungkan semua perubahan yang dibuat di sesi ini (perubahan orang lain tetap)
-export const undoAll = () => { undoManager.stopCapturing(); while (undoManager.undoStack.length) undoManager.undo() }
+// Urungkan semua perubahan sejak mode edit dibuka (sesi yang sudah ditutup dan perubahan orang lain tetap)
+export const undoAll = () => { undoManager.stopCapturing(); while (undoManager.undoStack.length > base) undoManager.undo() }
 
 export const provider = new WebsocketProvider(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`, 'collab', ydoc)
 export const useSync = create<{ status: 'connecting' | 'online' | 'offline'; synced: boolean }>(() => ({ status: 'connecting', synced: false }))

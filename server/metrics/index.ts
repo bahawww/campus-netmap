@@ -2,7 +2,7 @@ import type { ServerResponse } from 'node:http'
 import type { Handler, ServerPlugin } from '../host.ts'
 import { db } from '../db.ts'
 import { capture } from '../doc.ts'
-import type { Range } from '../../src/metrics/types.ts'
+import { RANGES, type Range } from '../../shared/ranges.ts'
 import { dummyProvider } from './dummy.ts'
 import { vendorMetricsProvider } from './vendors.ts'
 import type { LiveStatus, MetricsInput, MetricsProvider, Topo } from './provider.ts'
@@ -11,7 +11,6 @@ import type { LiveStatus, MetricsInput, MetricsProvider, Topo } from './provider
 // Pakai vendorMetricsProvider bila NETMAP_VENDOR_MODE=live|mock atau METRICS_SOURCE=vendors, selain itu dummyProvider.
 // Gerbang login (server/auth.ts) sudah melindungi semua /api sebelum plugin ini.
 // Hanya import type dari src/: image produksi tidak menyalin src/ (Node membuang import type saat jalan)
-const RANGES: readonly Range[] = ['1h', '24h', '7d']
 const PROVIDERS: Record<'dummy' | 'vendors', MetricsProvider> = { dummy: dummyProvider, vendors: vendorMetricsProvider }
 
 export function resolveMetricsSource(source = process.env.METRICS_SOURCE, vendorMode = process.env.NETMAP_VENDOR_MODE): 'vendors' | 'dummy' {
@@ -79,7 +78,7 @@ export function metrics(source = process.env.METRICS_SOURCE || 'dummy'): ServerP
         if (path === '/anomalies') return json(res, 200, provider.anomalies(input))
         if (path === '/throughput') {
           const range = url.searchParams.get('range') ?? '24h'
-          if (!RANGES.includes(range as Range)) return json(res, 400, { error: 'range harus 1h, 24h, atau 7d' })
+          if (!RANGES.includes(range as Range)) return json(res, 400, { error: 'range harus 1h, 24h, 7d, atau 30d' })
           return json(res, 200, provider.throughput(input, range as Range))
         }
         const m = /^\/devices\/([^/]+)$/.exec(path)

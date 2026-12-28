@@ -12,8 +12,8 @@ import { TONE_LABEL, TYPE_LABEL, type RowTone } from './devicesModel'
 const TYPE_ICON = { router: Router, switch: Network, ap: Wifi, server: Server } as const
 
 const TILE: Record<RowTone, string> = {
-  down: 'bg-status-danger-surface text-status-danger',
-  warning: 'bg-status-warn-surface text-status-warn',
+  down: 'bg-surface-subtle text-fg-muted',
+  warning: 'bg-surface-subtle text-fg-muted',
   cut: 'bg-surface-subtle text-fg-muted',
   unknown: 'bg-surface-subtle text-fg-muted',
   up: 'bg-surface-subtle text-fg-muted',

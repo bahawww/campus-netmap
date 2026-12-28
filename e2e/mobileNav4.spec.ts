@@ -4,7 +4,7 @@ import { test, expect } from './fixtures'
 
 const SHOTS = 'test-results/mobile-nav-4'
 const PAGES = ['/', '/pemantauan', '/laporan', '/digital-twin', '/alarm', '/perangkat', '/akses', '/akun']
-const LABELS = ['Ringkasan', 'Pemantauan', 'Digital twin', 'Perangkat']
+const LABELS = ['Dashboard', 'Pemantauan', 'Digital twin', 'Perangkat']
 
 for (const width of [320, 375]) for (const scheme of ['light', 'dark'] as const) {
   test(`ponsel ${width}px ${scheme}: 4 item navbar, tanpa Alarm, tanpa luap`, async ({ page }) => {
