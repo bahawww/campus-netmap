@@ -19,7 +19,7 @@ export function useEditorCtx() {
   const { data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange, setFloorOutline } = useDataStore(useShallow((s) => ({ data: s.data, renameBuilding: s.renameBuilding, removeBuilding: s.removeBuilding, addFloor: s.addFloor, renameFloor: s.renameFloor, removeFloor: s.removeFloor, updateRoom: s.updateRoom, setPts: s.setPts, routeLinks: s.routeLinks, importAll: s.importAll, updateBuilding: s.updateBuilding, updateFloor: s.updateFloor, swapFloors: s.swapFloors, mergeFloors: s.mergeFloors, mergeBuildings: s.mergeBuildings, removeHole: s.removeHole, setStairRange: s.setStairRange, setFloorOutline: s.setFloorOutline })))
   const ed = useEditorStable()
   const { tool, setTool, selectedIds, select, setEditing, draft } = ed
-  const past = useUndo((s) => s.canUndo)
+  const past = useUndo((s) => s.dirty)
   const sync = useSync((s) => s.status)
   const synced = useSync((s) => s.synced)
   const peers = usePeerList()
@@ -114,4 +114,7 @@ export function useEditorCtx() {
   const bmode = ed.mode === 'building'
   return { buildingId, level, setLevel, setBuilding, data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange, setFloorOutline, ed, tool, setTool, selectedIds, select, setEditing, draft, past, sync, synced, peers, following, newFloor, setNewFloor, mergeFl, setMergeFl, mergeBl, setMergeBl, mergeMsg, setMergeMsg, copyFloor, setCopyFloor, sameShape, setSameShape, mergeMode, setMergeMode, showData, setShowData, query, setQuery, insertAt, setInsertAt, building, floors, rooms, sel, devs, lenOf, scopeOf, SCOPE, crossLinks, floorLabel, floorLinks, totals, link, devName, dev, floorDoors, door, room, pts, size, c, goTo, bsize, bmode }
 }
-export type EditorCtx = NonNullable<ReturnType<typeof useEditorCtx>> & { onCloseFloor?: () => void }
+export type EditorCtx = NonNullable<ReturnType<typeof useEditorCtx>> & {
+  onCloseFloor?: () => void
+  onMinimizeProps?: () => void
+}

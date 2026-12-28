@@ -231,6 +231,7 @@ const devFields = {
   uPos: z.number().int().min(1).max(52).optional(),
   uHeight: z.number().int().min(1).max(10).optional(),
   rackFace: z.enum(['front', 'rear']).optional(),
+  mount: z.enum(['ceiling', 'wall']).optional().describe('tempat pasang di 3D: plafon atau dinding (menempel ke tembok terdekat). Kosong = bawaan per jenis'),
   vendor: z.string().max(60).optional(),
   librenms: z.string().max(200).optional(),
   poweredBy: z.string().max(80).optional(),

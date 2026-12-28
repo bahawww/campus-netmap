@@ -2,21 +2,21 @@
 // Sistem desain 03 (18 Des): bilah HP 52 hanya menampilkan logo; nama aplikasi tetap ada untuk pembaca layar (sr-only, lebar 1 px).
 import { test, expect } from './fixtures'
 
-const PAGES = [['/', 'Ringkasan'], ['/pemantauan', 'Pemantauan'], ['/perangkat', 'Perangkat'], ['/alarm', 'Alarm']] as const
+const PAGES = [['/', 'Dashboard'], ['/pemantauan', 'Pemantauan'], ['/perangkat', 'Perangkat'], ['/alarm', 'Alarm']] as const
 
 for (const [path, name] of PAGES) {
   test(`ponsel: kiri atas ${path} = logo + Campus NetMap, h1 tetap ${name}`, async ({ page }) => {
     test.skip(test.info().project.name !== 'mobile', 'khusus ponsel')
     await page.goto(path)
     await page.waitForLoadState('networkidle')
-    const brand = page.getByRole('link', { name: 'Campus NetMap, ke Ringkasan' })
+    const brand = page.getByRole('link', { name: 'Campus NetMap, ke Dashboard' })
     await expect(brand).toBeVisible()
     await expect(brand).toContainText('Campus NetMap')
     await expect(brand.locator('svg')).toBeVisible()
     // Tidak ada teks nama halaman di bilah atas; nama halaman tetap di h1 dan judul tab
     await expect(brand.locator('..')).toHaveText('Campus NetMap')
     await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(name)
-    await expect(page).toHaveTitle(path === '/' ? /Ringkasan - Campus NetMap|Campus NetMap/ : new RegExp(`${name} - Campus NetMap`))
+    await expect(page).toHaveTitle(path === '/' ? /Dashboard - Campus NetMap|Campus NetMap/ : new RegExp(`${name} - Campus NetMap`))
     // Isi bilah atas tidak meluber di 320 px
     await page.setViewportSize({ width: 320, height: 700 })
     const over = await page.evaluate(() => {
@@ -40,10 +40,10 @@ for (const [path, name] of PAGES) {
   })
 }
 
-test('ponsel: ketuk merek menuju Ringkasan', async ({ page }) => {
+test('ponsel: ketuk merek menuju Dashboard', async ({ page }) => {
   test.skip(test.info().project.name !== 'mobile', 'khusus ponsel')
   await page.goto('/perangkat')
-  await page.getByRole('link', { name: 'Campus NetMap, ke Ringkasan' }).click()
+  await page.getByRole('link', { name: 'Campus NetMap, ke Dashboard' }).click()
   await expect(page).toHaveURL(/\/$/)
 })
 
@@ -58,7 +58,7 @@ test('ponsel: detail perangkat memakai bilah kembali di header', async ({ page }
   await expect(back).toHaveText('Perangkat')
   expect(Math.round((await back.boundingBox())!.height)).toBeGreaterThanOrEqual(44)
   await expect(bar.getByRole('button', { name: /^Aksi untuk/ })).toBeVisible()
-  await expect(bar.getByRole('link', { name: 'Campus NetMap, ke Ringkasan' })).toHaveCount(0)
+  await expect(bar.getByRole('link', { name: 'Campus NetMap, ke Dashboard' })).toHaveCount(0)
   await expect(bar.getByRole('button', { name: /^Notifikasi/ })).toHaveCount(0)
   await expect(bar.getByRole('button', { name: /^Menu akun/ })).toHaveCount(0)
   expect(Math.round((await bar.boundingBox())!.height)).toBe(52)
@@ -71,5 +71,5 @@ test('ponsel: detail perangkat memakai bilah kembali di header', async ({ page }
   await expect(page).not.toHaveURL(/tab=konsol/)
   await back.click()
   await expect(page).toHaveURL(/\/perangkat(\?|$)/)
-  await expect(bar.getByRole('link', { name: 'Campus NetMap, ke Ringkasan' })).toBeVisible()
+  await expect(bar.getByRole('link', { name: 'Campus NetMap, ke Dashboard' })).toBeVisible()
 })

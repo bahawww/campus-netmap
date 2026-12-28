@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mountOf } from '../src/mount'
 import { DEVICE_SIZE } from '../src/components/deviceModels3d'
 import { SLAB_H, buildStoreys3d } from '../src/components/storeys3d'
 import { DEV_MAX_M, DEV_MIN_PX, deviceBox, deviceScale, deviceXform, edgeGeometry, localFrame, pickPolys, pickTwin, prismGeometry, slabTopSegments, zAt, type TwinDevice } from '../src/components/twin3dGeom'
@@ -119,12 +120,13 @@ describe('twin3d perangkat', () => {
   it('AP menggantung di bawah puncak deviceCube (jangkar label); server berdiri di pelat; ikut faktor terurai', () => {
     setFloorHeights([b])
     const cube = deviceCube(outline[0], 'A', 1)!
-    const mk = (type: TwinDevice['type']): TwinDevice => ({ id: type, type, level: 1, pt: outline[0], z0: cube.z0, ceil: cube.offTop, body: '#fff', led: '#0f0' })
+    const mk = (type: TwinDevice['type']): TwinDevice => ({ id: type, type, mount: mountOf({ type }), level: 1, pt: outline[0], z0: cube.z0, ceil: cube.offTop, body: '#fff', led: '#0f0' })
     for (const k of [0, 1, EXPLODE_MAX]) {
       const f = explodeFactor(k)
       const ap = deviceBox(mk('ap'), toLocal, f, 1000)
       expect(ap.max.z).toBeCloseTo(cube.z0 * f + cube.offTop, 6)
       expect(deviceXform(mk('server'), toLocal, f, 1000).z).toBeCloseTo(cube.z0 * f + SLAB_H, 6)
+      expect(deviceBox(mk('router'), toLocal, f, 1000).max.z).toBeCloseTo(cube.z0 * f + cube.offTop, 6) // router di plafon, bukan di lantai
     }
   })
 })

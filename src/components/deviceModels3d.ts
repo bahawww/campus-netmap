@@ -5,14 +5,14 @@ import type { DeviceType } from '../types'
 // Dimensi acuan tiap perangkat (meter); origin di tengah alas (y=0), muka depan +Z
 export const DEVICE_SIZE: Record<
   DeviceType,
-  { w: number; d: number; h: number; mount: 'ceiling' | 'wall' | 'floor' }
+  { w: number; d: number; h: number }
 > = {
-  ap: { w: 0.22, d: 0.22, h: 0.04, mount: 'ceiling' },
-  switch: { w: 0.44, d: 0.28, h: 0.045, mount: 'wall' },
-  router: { w: 0.3, d: 0.2, h: 0.06, mount: 'floor' },
-  server: { w: 0.2, d: 0.45, h: 0.45, mount: 'floor' },
-  ups: { w: 0.24, d: 0.42, h: 0.36, mount: 'floor' },
-  patch: { w: 0.44, d: 0.16, h: 0.044, mount: 'wall' },
+  ap: { w: 0.22, d: 0.22, h: 0.04 },
+  switch: { w: 0.44, d: 0.28, h: 0.045 },
+  router: { w: 0.3, d: 0.2, h: 0.06 },
+  server: { w: 0.2, d: 0.45, h: 0.45 },
+  ups: { w: 0.24, d: 0.42, h: 0.36 },
+  patch: { w: 0.44, d: 0.16, h: 0.044 },
 }
 
 type DeviceGeoMap = Record<DeviceType, { body: THREE.BufferGeometry; led: THREE.BufferGeometry }>

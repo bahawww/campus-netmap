@@ -113,6 +113,30 @@ test('tambah, pindah, kabel, urungkan, hapus perangkat', async ({ page }) => {
   await expect(visibleButton(page, isMobile(page) ? /^Aksi peta lainnya/ : 'Edit peta')).toBeVisible()
 })
 
+test('Batal lalu Urungkan semua: satu klik membatalkan sesi ini saja, editan sesi sebelumnya tetap', async ({ page }) => {
+  await openTwin(page, { b: LTT.id, floor: 0 })
+  const n = await devCount(page)
+  const add = async (at: Pt) => {
+    await clearSheet(page)
+    await centerOn(page, at, 20.5)
+    await press(page, '3')
+    await clickMap(page, at)
+    await press(page, 'Escape')
+  }
+  await enterEditor(page)
+  await add(A)
+  await expect.poll(() => devCount(page), poll).toBe(n + 1)
+  await visibleButton(page, /^Selesai( edit)?$/).click()
+
+  await enterEditor(page)
+  await add(B)
+  await expect.poll(() => devCount(page), poll).toBe(n + 2)
+  await visibleButton(page, 'Batal').click()
+  await page.getByRole('group', { name: 'Urungkan semua perubahanmu?' }).getByRole('button', { name: 'Urungkan semua' }).click()
+  await expect(visibleButton(page, isMobile(page) ? /^Aksi peta lainnya/ : 'Edit peta')).toBeVisible()
+  await expect.poll(() => devCount(page), poll).toBe(n + 1)
+})
+
 test('simpan versi lalu kembalikan', async ({ page }) => {
   const label = `e2e-versi-${test.info().project.name}-${Date.now()}`
   await openTwin(page, { b: LTT.id, floor: 0 })
@@ -171,4 +195,23 @@ test('bilah atas editor bisa diklik di desktop', async ({ page }) => {
   await visibleButton(page, 'Riwayat').click({ trial: true, timeout: 3_000 })
   await visibleButton(page, 'Otomatis').click()
   await page.getByRole('menuitem', { name: /Periksa denah/ }).click({ trial: true, timeout: 3_000 })
+})
+
+test('panel Properti kanan bisa diminimalkan dan dipulihkan tanpa melepas pilihan di desktop', async ({ page }) => {
+  test.skip(isMobile(page), 'hanya desktop')
+  await openTwin(page, { b: LTT.id, floor: 0 })
+  await enterEditor(page)
+  await centerOn(page, SW2, 20.5)
+  await clickMap(page, SW2)
+
+  const panel = page.getByRole('region', { name: 'Properti' }).first()
+  await expect(panel).toBeVisible()
+  const nameBefore = await panel.getByLabel('Nama perangkat').inputValue()
+  await visibleButton(page, 'Sembunyikan Properti').click()
+
+  await expect(page.locator('[role="region"][aria-label="Properti"]')).toHaveCount(0)
+  await visibleButton(page, 'Tampilkan Properti').click()
+
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Nama perangkat')).toHaveValue(nameBefore)
 })

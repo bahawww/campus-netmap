@@ -11,6 +11,7 @@ import { pruneAudit } from './audit.ts'
 import { pruneNotifications } from './notifications.ts'
 import { correlate, onStatus } from './alarms.ts'
 import { fetchLnms, matchDevices, type LnmsAlert, type LnmsDevice, type LnmsPorts } from './librenms.ts'
+import { gridTimes, RANGE_GRID, RANGES, type Range } from '../shared/ranges.ts'
 import { getVendorHub, ingestProbeSnapshots, type DeviceSnapshot } from './vendors/index.ts'
 
 // Pemantau status perangkat. Empat sumber:
@@ -27,6 +28,10 @@ const LNMS_INTERVAL = Math.max(1, Number(process.env.NETMAP_LIBRENMS_INTERVAL) |
 const LNMS_STALE = 3.5 * LNMS_INTERVAL
 const MAX_EVENTS = 500_000 // pengaman jumlah; retensi utama status_events berbasis umur (KEEP_HOURS) untuk putar ulang peta
 const KEEP_HOURS = 30 * 24
+const SLOT = RANGE_GRID['1h'].step
+// Hasil ping per 5 menit untuk grafik rentang 1 jam; dipangkas housekeeping. IF NOT EXISTS, bukan MIGRATIONS: alasannya di server/tokens.ts
+db.exec(`CREATE TABLE IF NOT EXISTS rtt_5min (slot INTEGER NOT NULL, id TEXT NOT NULL, n INTEGER NOT NULL, up INTEGER NOT NULL,
+  rtt_n INTEGER NOT NULL, rtt_sum REAL NOT NULL, PRIMARY KEY (slot, id)) WITHOUT ROWID`)
 const IP_OK = /^[0-9A-Za-z][0-9A-Za-z.:-]{0,100}$/ // bukan opsi (tidak diawali "-"), tanpa spasi/shell; execFile tanpa shell
 const PROBE_ID_OK = /^[0-9A-Za-z._:/-]{1,64}$/
 const VENDOR_IDS = new Set(['generic', 'mikrotik', 'cisco', 'librenms'])
@@ -234,6 +239,33 @@ export function monitor(): ServerPlugin {
         rtt_min = CASE WHEN excluded.rtt_min IS NULL THEN rtt_min WHEN rtt_min IS NULL THEN excluded.rtt_min ELSE min(rtt_min, excluded.rtt_min) END,
         rtt_max = CASE WHEN excluded.rtt_max IS NULL THEN rtt_max WHEN rtt_max IS NULL THEN excluded.rtt_max ELSE max(rtt_max, excluded.rtt_max) END`)
 
+      const putRecent = db.prepare(`INSERT INTO rtt_5min (slot, id, n, up, rtt_n, rtt_sum) VALUES (?, ?, 1, ?, ?, ?)
+        ON CONFLICT(slot, id) DO UPDATE SET n = n + 1, up = up + excluded.up, rtt_n = rtt_n + excluded.rtt_n, rtt_sum = rtt_sum + excluded.rtt_sum`)
+
+      // Deret satu rentang untuk grafik Pemantauan, seluruh kampus atau satu gedung. resp = perangkat dengan minimal satu ping berhasil
+      const seriesOf = (range: Range, building: string | null, now: number) => {
+        const times = gridTimes(range, now), { step } = RANGE_GRID[range]
+        const [table, col, base] = range === '1h' ? ['rtt_5min', 'slot', SLOT] : ['rtt_hourly', 'hour', 3_600_000]
+        const passive = passiveIds()
+        const only = building === null ? null : allDevs().filter((d) => d.building === building && !passive.has(d.id)).map((d) => d.id)
+        // CAST: angka JS terikat sebagai REAL; tanpa ini jam / 4 jadi pecahan dan titik 4 jam kehilangan 3 dari 4 jamnya
+        const rows = db.prepare(`SELECT ${col} / CAST(? AS INTEGER) AS b, SUM(n) AS n, SUM(up) AS up, SUM(rtt_n) AS rttN, SUM(rtt_sum) AS rttSum, COUNT(DISTINCT CASE WHEN up > 0 THEN id END) AS resp
+          FROM ${table} WHERE ${col} >= ? AND id ${only ? '' : 'NOT '}IN (SELECT value FROM json_each(?)) GROUP BY b`)
+          .all(step / base, times[0] / base, JSON.stringify(only ?? [...passive])) as { b: number; n: number; up: number; rttN: number; rttSum: number; resp: number }[]
+        const at = new Map(rows.map((r) => [r.b * step, r]))
+        return times.map((t) => { const s = at.get(t); return { t, n: s?.n ?? 0, up: s?.up ?? 0, avg: s?.rttN ? s.rttSum / s.rttN : null, resp: s?.resp ?? 0 } })
+      }
+      // 7 dan 30 hari seluruh kampus membaca ratusan ribu baris; satu hasil dipakai bersama semua pembuka halaman selama 2 menit
+      const heavy = new Map<Range, { at: number; points: ReturnType<typeof seriesOf> }>()
+      const cachedSeries = (range: Range, building: string | null, now: number) => {
+        if (building !== null || range === '1h' || range === '24h') return seriesOf(range, building, now)
+        const hit = heavy.get(range)
+        if (hit && now - hit.at < 120_000) return hit.points
+        const points = seriesOf(range, null, now)
+        heavy.set(range, { at: now, points })
+        return points
+      }
+
       // Terapkan satu putaran hasil (dari ping server atau dari probe)
       // immediate: sumber yang sudah menunda sendiri (LibreNMS) langsung DOWN tanpa menunggu 2 kegagalan
       // exclusive: perangkat yang tidak ada di hasil ini tidak dipantau sumber ini (LibreNMS: tidak cocok / disabled) -> statusnya dibuang
@@ -250,6 +282,7 @@ export function monitor(): ServerPlugin {
             if (!d) continue
             const rtt = r.ok && typeof r.rtt === 'number' && Number.isFinite(r.rtt) ? r.rtt : undefined
             putRtt.run(r.id, hour, r.ok ? 1 : 0, rtt === undefined ? 0 : 1, rtt ?? 0, rtt ?? null, rtt ?? null)
+            putRecent.run(Math.floor(now / SLOT), r.id, r.ok ? 1 : 0, rtt === undefined ? 0 : 1, rtt ?? 0)
             const tr = nextLiveState(state.get(r.id), r.ok, rtt, now, immediate)
             state.set(r.id, tr.state)
             putState.run(r.id, JSON.stringify(tr.state))
@@ -301,6 +334,7 @@ export function monitor(): ServerPlugin {
       const housekeeping = () => {
         const cut = Math.floor(Date.now() / 3_600_000) - KEEP_HOURS
         db.prepare('DELETE FROM rtt_hourly WHERE hour < ?').run(cut)
+        db.prepare('DELETE FROM rtt_5min WHERE slot < ?').run(gridTimes('1h', Date.now())[0] / SLOT)
         db.prepare('DELETE FROM status_events WHERE t < ?').run(cut * 3_600_000)
         db.prepare('DELETE FROM status_events WHERE seq <= (SELECT MAX(seq) FROM status_events) - ?').run(MAX_EVENTS)
         pruneAudit()
@@ -355,8 +389,15 @@ export function monitor(): ServerPlugin {
       })
 
       // GET /api/nms -> ringkasan dashboard monitoring untuk semua perangkat dalam satu query
+      // GET /api/nms/series?range=1h|24h|7d|30d[&building=<id>] -> deret grafik Pemantauan untuk rentang itu
       server.middlewares.use('/api/nms', (req, res) => {
         const p = pathOf(req.url)
+        if (p === '/series' && req.method === 'GET') {
+          const q = new URLSearchParams((req.url ?? '').split('?')[1])
+          const range = (q.get('range') ?? '24h') as Range
+          if (!RANGES.includes(range)) return json(res, 400, { error: 'range harus 1h, 24h, 7d, atau 30d' })
+          return json(res, 200, cachedSeries(range, q.get('building'), Date.now()))
+        }
         if (p !== '/' && p !== '') return json(res, 404, { error: 'url' })
         if (req.method !== 'GET') return json(res, 405, { error: 'method' })
         const now = Date.now(), nowH = Math.floor(now / 3_600_000)

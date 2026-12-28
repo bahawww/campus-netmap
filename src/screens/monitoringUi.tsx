@@ -1,100 +1,15 @@
-// Bagian khusus halaman Pemantauan (hanya dipakai screens/Monitoring.tsx): pita KPI 5 angka dengan sparkline,
+// Bagian khusus halaman Pemantauan (hanya dipakai screens/Monitoring.tsx):
 // daftar Perlu perhatian, garis waktu ketersediaan per gedung (sel per jam, warna = status terburuk gedung),
 // dan tautan kartu. Semua warna lewat token tema; angka tabular dengan nol bergaris miring.
-// Bentuk mengikuti mockup hi-fi Pemantauan (token B, 18 Des): kpi 20/24, baris daftar 12/24, timeline 56 | sel | 72 | 136.
 import type { ReactNode } from 'react'
-import { ArrowRight, CheckCircle2 } from '../icons'
+import { ArrowRight } from '../icons'
 import { CELL_LABEL, type Cell } from './monitoringData'
-import { Sparkline } from '../formwork/Sparkline'
-import type { Tone as SparkTone } from '../formwork/styles'
-import { Ticker } from '../components/Row'
 import { onLinkClick } from '../router'
-import { useMedia } from '../shell/phone'
 import { StatusDot } from '../ui'
 import { cn } from '../ui/cn'
 
-// ---------- Pita KPI ----------
-
 export type KpiTone = 'success' | 'warning' | 'error' | 'neutral'
-// Catatan: sukses = ikon centang hijau + teks abu (sama dengan KpiTiles Ringkasan), peringatan/mati = titik + teks berwarna
-// Pita 2x2 ponsel (mockup 390): tanpa ikon/titik, warna pindah ke teks ("Di atas SLA" hijau, "Naik sejak 14.27" oranye)
-const NOTE_TONE: Record<KpiTone, string> = { success: 'text-fg-muted @max-3xl:text-status-ok', warning: 'text-status-warn', error: 'text-status-danger', neutral: 'text-fg-muted' }
 const TEXT_TONE: Record<KpiTone, string> = { success: 'text-status-ok', warning: 'text-status-warn', error: 'text-status-danger', neutral: 'text-fg' }
-
-export interface BandKpi {
-  id: string
-  label: string
-  /** Label pendek di pita 2x2 ponsel ("Ketersediaan"); bawaan = label. */
-  short?: string
-  value: string
-  unit?: string
-  note?: ReactNode
-  /** Catatan pendek satu baris di pita 2x2 ponsel ("Di atas SLA"); bawaan = note. */
-  shortNote?: ReactNode
-  tone?: KpiTone
-  spark?: readonly number[]
-  sparkLabel?: string
-  /** Hanya di pita lebar: di pita 2x2 ponsel ubin ini disembunyikan (mockup HP: 4 angka). Taruh paling akhir. */
-  wideOnly?: boolean
-}
-
-// Bentuk sama dengan KpiTiles Ringkasan (garis rambut atas-bawah lewat celah 1 px, pemisah tegak, kolom kiri rata talang),
-// ditambah sparkline di bawah angka (mockup Pemantauan). Desktop: label 13, angka 40/44 + satuan 16, sparkline 32,
-// catatan 13 dengan ikon/titik. Ponsel: 2x2, angka 32/36 + satuan 13, sparkline 24, ubin wideOnly disembunyikan.
-export function KpiBand({ items, label }: { items: readonly BandKpi[]; label: string }) {
-  // Lebar sparkline = ruang isi ubin: 176 di layar >= 1440 (ubin 224 - 48), selebihnya 128 (ubin 5 kolom di 1280, ponsel 320)
-  const narrow = useMedia('(width < 40rem)')
-  const roomy = useMedia('(width >= 90rem)')
-  const visible = items.filter((it) => !it.wideOnly)
-  const lastNarrow = visible.length % 2 ? visible[visible.length - 1].id : null
-  return (
-    <div className="@container">
-      <section aria-label={label} className="grid grid-cols-2 gap-px border-y border-line bg-line @3xl:grid-cols-5">
-        {items.map((it) => (
-          <div
-            key={it.id}
-            className={cn(
-              'flex min-w-0 flex-col gap-1 bg-canvas py-3 pr-4 pl-4 @3xl:gap-2 @3xl:py-5 @3xl:pr-6 @3xl:pl-6 @3xl:first:pl-0 @max-3xl:odd:pl-0',
-              it.wideOnly && '@max-3xl:hidden',
-              it.id === lastNarrow && '@max-3xl:col-span-2',
-            )}
-          >
-            <div className="min-w-0 text-caption text-fg-muted"><Narrow wide={it.label} narrow={it.short} /></div>
-            {/* Angka 40/44; ponsel (mockup 390) 28 dengan satuan 13 */}
-            <div className="flex min-w-0 items-baseline gap-1 text-fg">
-              <span className="text-heading font-emphasis tabular-nums slashed-zero wrap-anywhere phone:text-heading"><Ticker value={it.value} /></span>
-              {it.unit && <span className="text-caption text-fg-muted tabular-nums @3xl:text-body">{it.unit}</span>}
-            </div>
-            <div className="flex h-6 items-center overflow-hidden @3xl:mt-1 @3xl:h-8" aria-hidden={it.spark && it.spark.length > 1 ? undefined : true}>
-              {it.spark && it.spark.length > 1 && (
-                <Sparkline values={it.spark} label={it.sparkLabel ?? `Tren ${it.label}`} tone={sparkTone(it.tone)} width={roomy ? 176 : 128} height={narrow ? 24 : 32} />
-              )}
-            </div>
-            {it.note && (
-              <div className={cn('flex min-w-0 items-center gap-2 text-caption tabular-nums slashed-zero wrap-break-word phone:text-caption', NOTE_TONE[it.tone ?? 'neutral'])}>
-                {it.tone === 'success'
-                  ? <CheckCircle2 aria-hidden="true" size={16} className="shrink-0 text-status-ok @max-3xl:hidden" />
-                  : (it.tone === 'warning' || it.tone === 'error') && <StatusDot variant={it.tone} label={it.label} className="@max-3xl:hidden" />}
-                <span className="min-w-0"><Narrow wide={it.note} narrow={it.shortNote} /></span>
-              </div>
-            )}
-          </div>
-        ))}
-      </section>
-    </div>
-  )
-}
-// Teks dua versi: versi pendek hanya di pita 2x2 (@max-3xl), versi panjang di pita lebar
-function Narrow({ wide, narrow }: { wide: ReactNode; narrow?: ReactNode }) {
-  if (narrow === undefined) return <>{wide}</>
-  return (
-    <>
-      <span className="@max-3xl:hidden">{wide}</span>
-      <span className="@3xl:hidden">{narrow}</span>
-    </>
-  )
-}
-const sparkTone = (t: KpiTone | undefined): SparkTone => (t === 'warning' || t === 'error' ? t : 'neutral')
 
 // ---------- Tautan kartu ----------
 
@@ -143,7 +58,7 @@ export function AttentionRow({
   label: string
 }) {
   return (
-    <li className="border-t border-line">
+    <li className="border-t border-line first:border-t-0">
       <a
         href={href}
         aria-label={label}
@@ -191,7 +106,7 @@ export function AvailabilityTimeline({ rows, ticks }: { rows: readonly TimelineR
   const span = rows[0]?.cells.length ?? 0
   return (
     <div className="@container flex flex-col gap-2">
-      <ul aria-label="Ketersediaan per gedung" className="flex flex-col">
+      <ul aria-label="Availability per gedung" className="flex flex-col">
         {rows.map((r) => {
           const bad = r.cells.filter((c) => c === 'down').length
           const warn = r.cells.filter((c) => c === 'warn').length
@@ -207,7 +122,7 @@ export function AvailabilityTimeline({ rows, ticks }: { rows: readonly TimelineR
               </a>
               <span
                 role="img"
-                aria-label={`${r.name}: ${bad ? `${bad} jam mati` : 'tanpa jam mati'}${warn ? `, ${warn} jam peringatan` : ''}, ketersediaan ${r.avail}`}
+                aria-label={`${r.name}: ${bad ? `${bad} jam mati` : 'tanpa jam mati'}${warn ? `, ${warn} jam peringatan` : ''}, availability ${r.avail}`}
                 className="flex min-w-0 flex-1 gap-1"
               >
                 {r.cells.map((c, i) => (
@@ -246,7 +161,7 @@ const ticksLabel = (ticks: readonly { at: number; label: string }[], i: number) 
   return t && t.at === i ? t.label : `jam ke-${i + 1}`
 }
 
-// Legenda status garis waktu: titik + kata (identitas tidak hanya dari warna), lalu catatan Terputus tanpa penanda (mockup)
+// Legenda status garis waktu: titik + kata (identitas tidak hanya dari warna)
 export function TimelineLegend({ className }: { className?: string }) {
   return (
     <ul aria-label="Legenda" className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-fg-muted', className)}>
@@ -256,7 +171,6 @@ export function TimelineLegend({ className }: { className?: string }) {
           {CELL_LABEL[c]}
         </li>
       ))}
-      <li>Terputus tidak dihitung mati</li>
     </ul>
   )
 }

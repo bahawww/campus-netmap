@@ -200,7 +200,7 @@ export const REGISTRY: Entry[] = [
     covers: ['StatusLabel'],
     cells: [
       { label: 'teks', node: <StatusLabel variant="success" label="Normal" meta="8 ms" /> },
-      { label: 'pil + halo', node: <StatusLabel variant="error" label="Mati" isPill hasHalo /> },
+      { label: 'pil', node: <StatusLabel variant="error" label="Mati" isPill /> },
     ],
   },
   {

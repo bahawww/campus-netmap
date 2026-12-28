@@ -159,9 +159,8 @@ export function IssueChip({ ctx, mobile }: { ctx: EditorCtx; mobile?: boolean })
         aria-label={n ? `${n} masalah denah` : 'Denah beres'}
         className={cn(
           'pointer-events-auto inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 rounded-pill border px-3 whitespace-nowrap text-caption font-emphasis tabular-nums slashed-zero transition-colors duration-fast ease-out coarse:h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive',
-          n ? 'border-line-warning bg-status-warn-surface text-status-warn' : 'border-line bg-surface text-fg hover:bg-surface-subtle',
+          n ? 'border-line-warning bg-surface-subtle text-status-warn' : 'border-line bg-surface text-fg hover:bg-surface-subtle',
           mobile && 'shadow-popover',
-          n > 0 && check && 'ring-3 ring-status-warn-surface',
         )}
       >
         {n ? <CircleAlert aria-hidden="true" size={16} className="shrink-0" /> : <CheckCircle2 aria-hidden="true" size={16} className="shrink-0 text-status-ok" />}
@@ -215,18 +214,21 @@ function useExit(ctx: EditorCtx) {
   // Konfirmasi batal sendiri bila riwayat sesi habis, agar tidak muncul lagi tanpa diminta
   useEffect(() => { if (!past) setConfirm(false) }, [past])
   const cancel = () => (past ? setConfirm(true) : setEditing(false))
-  const dialog = (className: string) => (
-    <ConfirmAction
-      open={confirm && past}
-      onOpenChange={setConfirm}
-      question="Urungkan semua perubahanmu?"
-      body="Semua perubahan yang kamu buat di sesi ini dikembalikan, lalu mode edit ditutup. Perubahan kolaborator lain tetap."
-      confirmText="Urungkan semua"
-      danger
-      size="sm"
-      className={cn('pointer-events-auto absolute top-full z-popover mt-2 w-full max-w-80', className)}
-      onConfirm={() => { undoAll(); setEditing(false) }}
-    />
+  // Latar pekat di pembungkus: tint merah ConfirmAction tembus pandang di mode gelap, sedangkan kotak ini melayang di atas peta
+  const dialog = (className: string) => confirm && past && (
+    <div className={cn('pointer-events-auto absolute top-full z-popover mt-2 w-full max-w-80 rounded-card bg-surface-elevated shadow-popover', className)}>
+      <ConfirmAction
+        open
+        onOpenChange={setConfirm}
+        question="Urungkan semua perubahanmu?"
+        body="Semua perubahan yang kamu buat di sesi ini dikembalikan, lalu mode edit ditutup. Perubahan kolaborator lain tetap."
+        confirmText="Urungkan semua"
+        danger
+        holdToConfirm={false}
+        size="sm"
+        onConfirm={() => { undoAll(); setEditing(false) }}
+      />
+    </div>
   )
   return { cancel, dialog }
 }
@@ -239,7 +241,7 @@ const VSep = () => <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg
 
 // Bilah atas editor desktop (56 px): judul, gedung·lantai, Draf, status simpan | urungkan/ulangi, Riwayat, kolaborator
 // … masalah, Otomatis | Batal, Selesai edit. `title` = tampilkan judul "Edit peta" (bila bilah tidak di topbar Shell yang sudah berjudul).
-export function EditorBar({ ctx, title, onFloor }: { ctx: EditorCtx; title?: boolean; onFloor: () => void }) {
+export function EditorBar({ ctx, title, onFloor, rightHidden, onShowRight }: { ctx: EditorCtx; title?: boolean; onFloor: () => void; rightHidden?: boolean; onShowRight?: () => void }) {
   const canUndo = useUndo((s) => s.canUndo)
   const canRedo = useUndo((s) => s.canRedo)
   const { past, setEditing, ed, showData, setShowData } = ctx
@@ -253,7 +255,7 @@ export function EditorBar({ ctx, title, onFloor }: { ctx: EditorCtx; title?: boo
       <VSep />
       <IconButton label="Urungkan" tooltip="Urungkan (Ctrl+Z)" variant="ghost" size="sm" isDisabled={!canUndo} icon={<Undo2 aria-hidden="true" size={18} className="shrink-0" />} onClick={() => undo()} />
       <IconButton label="Ulangi" tooltip="Ulangi (Ctrl+Y)" variant="ghost" size="sm" isDisabled={!canRedo} icon={<Redo2 aria-hidden="true" size={18} className="shrink-0" />} onClick={() => redo()} />
-      <Button variant="ghost" size="sm" label="Riwayat" aria-pressed={showData} tooltip="Data & riwayat perubahan" icon={<History aria-hidden="true" size={16} className="shrink-0" />} className="shrink-0" onClick={() => { ed.setHelp(false); setShowData(!showData) }} />
+      <Button variant="ghost" size="sm" label="Riwayat" aria-pressed={showData && !rightHidden} tooltip="Data & riwayat perubahan" icon={<History aria-hidden="true" size={16} className="shrink-0" />} className="shrink-0" onClick={() => { if (showData && rightHidden) { onShowRight?.(); return } ed.setHelp(false); setShowData(!showData) }} />
       <Peers ctx={ctx} />
       <span className="min-w-0 flex-1" />
       <IssueChip ctx={ctx} />

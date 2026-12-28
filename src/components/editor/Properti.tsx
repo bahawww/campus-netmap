@@ -28,8 +28,19 @@ export default function Properti({ ctx }: { ctx: EditorCtx }) {
   useEffect(() => {
     if (!wantRename) return
     const el = document.querySelector<HTMLInputElement>('[data-rename]')
-    if (el) { el.focus(); el.select() }
-    useRenameFocus.getState().clear()
+    if (el && !el.closest('[inert]')) {
+      el.focus()
+      el.select()
+      useRenameFocus.getState().clear()
+      return
+    }
+    if (!el) return
+    const raf = requestAnimationFrame(() => {
+      const next = document.querySelector<HTMLInputElement>('[data-rename]')
+      if (next && !next.closest('[inert]')) { next.focus(); next.select() }
+      useRenameFocus.getState().clear()
+    })
+    return () => cancelAnimationFrame(raf)
   }, [wantRename])
   // Tambah lantai dari segmen lantai: formulirnya ada di Properti tanpa pilihan
   const wantFloor = useAddFloor((s) => s.want)
@@ -41,18 +52,18 @@ export default function Properti({ ctx }: { ctx: EditorCtx }) {
   if (bmode) content = <BuildingModeProps ctx={ctx} />
   else if (selectedIds.length > 1) content = <MultiProps ctx={ctx} />
   else if (link) content = <>
-    <Header icon={Cable} name="Kabel" meta={joinMeta(`${devName(link.a)} - ${devName(link.b)}`, link.kind)} onClose={close} />
+    <Header icon={Cable} name="Kabel" meta={joinMeta(`${devName(link.a)} - ${devName(link.b)}`, link.kind)} onMinimize={ctx.onMinimizeProps} onClose={close} />
     <div className="border-b border-line px-4 py-3"><LinkInspector link={link} /></div>
     <ActionFoot deleteLabel="Hapus kabel" duplicate={false} />
   </>
   else if (door) content = <>
-    <Header icon={DoorOpen} name="Pintu" meta={joinMeta(`${num(door.properties.width, 2)} m`, floorLabel(door))} onClose={close} />
+    <Header icon={DoorOpen} name="Pintu" meta={joinMeta(`${num(door.properties.width, 2)} m`, floorLabel(door))} onMinimize={ctx.onMinimizeProps} onClose={close} />
     <div className="border-b border-line px-4 py-3"><DoorInspector door={door} /></div>
     <ActionFoot deleteLabel="Hapus pintu" duplicate={false} />
   </>
   else if (dev) content = <>
     <Header icon={DEV_ICON[dev.properties.type]} name={dev.properties.name} onName={(v) => useDataStore.getState().updateDevice(dev.properties.id, { name: v })} valid={(v) => v.trim() !== ''} rename nameLabel="Nama perangkat" form={DEVICE_FORM}
-      meta={joinMeta(DEV_LABEL[dev.properties.type], floorLabel(dev), dev.properties.room || 'di luar ruangan', dev.properties.ip)} onClose={close} />
+      meta={joinMeta(DEV_LABEL[dev.properties.type], floorLabel(dev), dev.properties.room || 'di luar ruangan', dev.properties.ip)} onMinimize={ctx.onMinimizeProps} onClose={close} />
     <div className="border-b border-line px-4 py-3"><DeviceInspector dev={dev} /></div>
     <div className={STACK}>
       <CablingSection ctx={ctx} />

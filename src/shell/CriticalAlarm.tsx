@@ -10,6 +10,7 @@ import { alarmAction, useAlarms } from '../alarms'
 import { useMe } from '../collab'
 import { useDataStore } from '../dataStore'
 import { Check, MapPin, TriangleAlert, X } from '../icons'
+import { LEVEL_LABEL } from '../screens/alarmFormat'
 import { markRead, needsAction, notifTitle, snooze, useNotifications } from '../notifications'
 import { useEditRail } from './editRail'
 import { NotifMeta } from './NotificationBell'
@@ -120,7 +121,7 @@ export function CriticalAlarm() {
         >
           <div className="flex flex-col gap-3 p-4">
             <div className="flex items-start gap-3">
-              <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-status-danger-surface text-status-danger">
+              <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-status-danger">
                 <TriangleAlert className="size-4" />
               </span>
               <div className="flex min-w-0 flex-1 items-start justify-between gap-2">
@@ -131,7 +132,7 @@ export function CriticalAlarm() {
                     {phone && n > 1 && <span className="shrink-0 text-caption text-fg-subtle tabular-nums" title={`Juga: ${others}`}>+{n - 1} lainnya</span>}
                   </div>
                   <div className="mt-1 text-caption wrap-anywhere text-fg-muted tabular-nums slashed-zero">
-                    <span className="font-emphasis text-status-danger">Kritis</span>
+                    <span className="font-emphasis text-status-danger">{LEVEL_LABEL.kritis}</span>
                     {hasMeta && ', '}
                     <NotifMeta n={top} lead={ip} />
                   </div>
@@ -142,10 +143,10 @@ export function CriticalAlarm() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {canAck() && top.alarm_id !== null && (
-                <Button size="sm" variant="primary" label="Akui" icon={<Check aria-hidden="true" className="size-4" />} onClick={() => { alarmAction(top.alarm_id!, 'ack'); markRead([top.id]) }} />
+                <Button size="sm" variant="primary" label="Confirm" icon={<Check aria-hidden="true" className="size-4" />} onClick={() => { alarmAction(top.alarm_id!, 'ack'); markRead([top.id]) }} />
               )}
               <Button size="sm" variant="secondary" label="Buka di peta" icon={<MapPin aria-hidden="true" className="size-4" />} onClick={() => { markRead([top.id]); dismiss(top.id); openMap(top) }} />
-              <Button size="sm" variant="ghost" label={phone ? 'Tunda 1 jam' : 'Tunda'} aria-label="Tunda 1 jam" tooltip={phone ? undefined : 'Tunda 1 jam'} className="ml-auto" onClick={() => snooze(top.id)} />
+              <Button size="sm" variant="ghost" label="Deny" aria-label="Deny, tunda 1 jam" tooltip={phone ? undefined : 'Tunda 1 jam'} className="ml-auto" onClick={() => snooze(top.id)} />
             </div>
           </div>
         </section>,

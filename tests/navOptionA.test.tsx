@@ -45,7 +45,7 @@ describe('opsi A: sidebar berkelompok di desktop', () => {
     const at = (s: string) => text.indexOf(s)
     // Label seksi tidak lagi dirender sebagai teks terlihat
     for (const s of ['Pantau', 'Peta', 'Aset dan laporan']) expect(at(s)).toBe(-1)
-    expect(at('Ringkasan')).toBeLessThan(at('Pemantauan'))
+    expect(at('Dashboard')).toBeLessThan(at('Pemantauan'))
     expect(at('Pemantauan')).toBeLessThan(at('Alarm'))
     expect(at('Alarm')).toBeLessThan(at('Digital twin'))
     expect(at('Digital twin')).toBeLessThan(at('Topologi'))
@@ -65,14 +65,14 @@ describe('opsi A: sidebar berkelompok di desktop', () => {
     expect(screen.queryByRole('button', { name: /^Kampus:/ })).toBeNull()
     expect(screen.queryByText('Satu-satunya kampus di data saat ini')).toBeNull()
     const side = document.querySelector('[data-sidebar]') as HTMLElement
-    const brand = within(side).getByRole('link', { name: 'Campus NetMap, ke Ringkasan' })
+    const brand = within(side).getByRole('link', { name: 'Campus NetMap, ke Dashboard' })
     expect(brand.textContent).toBe('Campus NetMap')
     expect(brand.querySelector('svg path[d^="M29.6 5.4"]')).not.toBeNull() // logo Cermin Kembar
     const toggle = within(side).getByRole('button', { name: 'Ciutkan sidebar' })
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
     expect(side.textContent).toContain('Polines, ')
     // Merek tidak lagi di topbar
-    expect(within(screen.getByRole('banner')).queryByRole('link', { name: /ke Ringkasan/ })).toBeNull()
+    expect(within(screen.getByRole('banner')).queryByRole('link', { name: /ke Dashboard/ })).toBeNull()
   })
   it('revisi: sidebar hanya berisi menu; cari di tengah topbar, tema lalu avatar di kanan atas', () => {
     open()
@@ -80,7 +80,7 @@ describe('opsi A: sidebar berkelompok di desktop', () => {
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     const nav = document.querySelector('nav[style*="width: 240px"]') as HTMLElement
     expect(within(nav).queryAllByRole('button')).toHaveLength(0)
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Ringkasan', 'Pemantauan', 'Alarm', 'Digital twin', 'Topologi', 'Perangkat', 'Laporan', 'Akses'])
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Dashboard', 'Pemantauan', 'Alarm', 'Digital twin', 'Topologi', 'Perangkat', 'Laporan', 'Akses'])
     const banner = screen.getByRole('banner')
     expect(within(banner).getAllByRole('button', { name: /^Cari halaman, perangkat, atau alarm/ })).toHaveLength(1)
     expect(within(banner).getAllByRole('button', { name: /Menu akun: Bahar/ })).toHaveLength(1)
@@ -119,7 +119,7 @@ describe('ponsel: navigasi tetap seperti sebelumnya', () => {
     jest.spyOn(window, 'matchMedia').mockImplementation((q: string) => (q === '(max-width: 1023.98px)' ? { ...real(q), matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} } as MediaQueryList : real(q)))
     render(<Shell crumbs={[{ label: 'X' }]}>isi</Shell>)
     const nav = screen.getByRole('navigation', { name: 'Navigasi utama ponsel' })
-    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Ringkasan', 'Pemantauan', 'Digital twin', 'Perangkat'])
+    expect(within(nav).getAllByRole('link').map((l) => l.textContent)).toEqual(['Dashboard', 'Pemantauan', 'Digital twin', 'Perangkat'])
     fireEvent.click(screen.getByRole('button', { name: /^Notifikasi/ }))
     const link = await screen.findByRole('link', { name: /^Lihat semua alarm/ })
     expect(link.getAttribute('href')).toBe('/alarm')
@@ -128,7 +128,7 @@ describe('ponsel: navigasi tetap seperti sebelumnya', () => {
   })
   it('BottomNav tidak disentuh oleh perubahan ini', () => {
     const src = read('src/shell/BottomNav.tsx')
-    expect(src).toContain("{ href: '/', label: 'Ringkasan'")
+    expect(src).toContain("{ href: '/', label: 'Dashboard'")
     expect(src).not.toContain('TwinNav')
   })
 })

@@ -47,11 +47,12 @@ describe('Fase 6a — kontrak fungsional Ringkasan, Perangkat, Detail, dan MapPa
   it('Overview memakai primitif UI; rentang waktu di URL kini milik bagian trafik Pemantauan', () => {
     const src = byName['src/screens/Overview.tsx']
     const np = readFileSync(new URL('../src/screens/NetworkPressure.tsx', import.meta.url), 'utf8')
-    expect(np).toContain("useQueryState<Range>('rentang', '24h'")
+    expect(np).toContain("useQueryState<Range>('rentang', '24h', RANGES)")
     expect(src).not.toContain("import('../report')")
     // Ringkasan redesign 18 Des: banner gangguan, pita KPI, peta mini + kartu "Perlu tindakan" (DashCard = Card src/ui berkepala)
     expect(src).toContain('<DashCard')
-    expect(src).toContain('<KpiTiles')
+    expect(src).toContain('<SummaryRow')
+    expect(src).not.toContain('<KpiTiles')
     expect(src).toContain('Perlu perhatian')
     expect(src).not.toContain('variant="hero"')
     expect(src).not.toContain('<StatStrip')
@@ -132,10 +133,14 @@ describe('Showcase Opsi 0 — kartu polos dan sparkline KPI (keputusan owner 202
   it('Ringkasan dan Pemantauan memakai Card src/ui lewat Panel, tanpa sparkline di stat tile', () => {
     for (const f of ['Overview', 'Monitoring']) {
       const src = readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8')
-      // Ringkasan dan Pemantauan memakai ubin KPI dasbor (KpiTiles), bukan StatStrip; tanpa sparkline (spark)
-      if (f === 'Overview') expect(src, f).not.toContain('<StatStrip')
-      // Pemantauan (mockup hi-fi 18 Des): pita KPI 5 angka dengan sparkline lewat KpiBand, bukan StatStrip
-      else expect(src, f).toContain('<KpiBand')
+      // Ringkasan dan Pemantauan tanpa ubin KPI (KpiTiles/KpiBand) maupun StatStrip
+      if (f === 'Overview') {
+        expect(src, f).not.toContain('<StatStrip')
+        expect(src, f).not.toContain('<KpiTiles')
+      } else {
+        expect(src, f).not.toContain('<StatStrip')
+        expect(src, f).not.toContain('<KpiBand')
+      }
       expect(src, f).not.toContain('variant="plain"')
     }
     const panel = readFileSync(new URL('../src/components/Panel.tsx', import.meta.url), 'utf8')

@@ -81,6 +81,36 @@ test('topologi hanya pohon, simulasi memutus perangkat dan kabel', async ({ page
   await expect(tree.locator('[data-link]')).toHaveCount(0)
 })
 
+test('topologi desktop: buka tutup panel tidak menggeser diagram', async ({ page }) => {
+  test.skip(isMobile(page), 'panel samping khusus desktop')
+  await page.goto('/digital-twin?view=topologi')
+  const tree = page.getByLabel('Pohon topologi')
+  await expect(tree).toBeVisible()
+  const firstDev = tree.locator('[data-dev]').first()
+  await expect(firstDev).toBeVisible()
+  // Tunggu kamera selesai memposisikan pohon setelah data live masuk
+  const readPos = () => tree.evaluate((el) => {
+    const devs = [...el.querySelectorAll('[data-dev]')].map((n) => n.getBoundingClientRect())
+    const vp = el.querySelector('.react-flow__viewport')
+    return { firstLeft: devs[0]?.left ?? 0, minLeft: Math.min(...devs.map((r) => r.left)), transform: vp ? getComputedStyle(vp).transform : '' }
+  })
+  await expect.poll(async () => (await readPos()).transform).not.toBe('')
+  await page.waitForTimeout(300)
+  const before = await readPos()
+
+  await page.getByRole('button', { name: 'Sembunyikan panel' }).click()
+  await expect(page.getByRole('button', { name: 'Panel', exact: true })).toBeVisible()
+  await page.waitForTimeout(350)
+  const closed = await readPos()
+  expect(Math.abs(closed.firstLeft - before.firstLeft), `tutup panel menggeser node dari ${before.firstLeft} ke ${closed.firstLeft}`).toBeLessThanOrEqual(1)
+
+  await page.getByRole('button', { name: 'Panel', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Sembunyikan panel' })).toBeVisible()
+  await page.waitForTimeout(350)
+  const reopened = await readPos()
+  expect(Math.abs(reopened.firstLeft - before.firstLeft), `buka panel menggeser node dari ${before.firstLeft} ke ${reopened.firstLeft}`).toBeLessThanOrEqual(1)
+})
+
 // Regresi port gaya: .nm-map-float (layer utilities) pernah mengalahkan ':hover' kontrol, jadi pil tidak berubah saat disorot.
 // Token B (redesign): pil padat berlatar permukaan; hover kontrol netral = latar muted (aturan desain "netral hover muted").
 test('pil "Kontrol 3D" berubah latar saat disorot', async ({ page }) => {

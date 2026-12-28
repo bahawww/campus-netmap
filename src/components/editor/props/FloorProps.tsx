@@ -50,6 +50,7 @@ export function FloorProps({ ctx, onClose }: { ctx: EditorCtx; onClose?: () => v
         placeholder={`Lantai ${level + 1}`}
         onName={(v) => renameFloor(building.id, level, v)}
         meta={joinMeta(building.name, `${num(bsize.w, 1)} × ${num(bsize.h, 1)} m`, `${rooms.length} ruangan`, `${devs.length} perangkat`)}
+        onMinimize={ctx.onMinimizeProps}
         onClose={onClose ?? ctx.onCloseFloor}
       />
       <FloorSection ctx={ctx} />

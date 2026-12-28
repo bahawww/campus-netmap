@@ -97,7 +97,7 @@ export function BuildingModeProps({ ctx }: { ctx: EditorCtx }) {
   return (
     <>
       <Header icon={Building2} name={building.name} placeholder="Nama gedung" onName={(v) => renameBuilding(building.id, v)}
-        meta={joinMeta(`Denah ${num(bsize.w, 1)} × ${unit(bsize.h, 'm', 1)}`, `${floors.length} lantai`)} />
+        meta={joinMeta(`Denah ${num(bsize.w, 1)} × ${unit(bsize.h, 'm', 1)}`, `${floors.length} lantai`)} onMinimize={ctx.onMinimizeProps} />
       <PropSection title="Yang diubah">
         <OptionSegment label="Yang diubah" size="sm" value={floorShape ? 'floor' : 'building'} onChange={(v) => ed.setShape(v === 'floor' ? 'floor' : 'building')}
           options={[{ value: 'building', label: 'Bentuk gedung' }, { value: 'floor', label: 'Bentuk lantai' }]} />

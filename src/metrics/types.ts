@@ -1,7 +1,8 @@
 // Kontrak /api/metrics: dipakai server (server/metrics) dan frontend. Frontend tidak tahu sumbernya (dummy atau SNMP),
 // hanya membaca `source` untuk menandai "Data dummy".
 
-export type Range = '1h' | '24h' | '7d'
+import type { Range } from '../../shared/ranges.ts'
+export type { Range }
 export type Health = 'online' | 'warning' | 'down' | 'unknown'
 export type Severity = 'critical' | 'warning'
 
@@ -22,7 +23,7 @@ export interface DeviceMetric { id: string; name: string; ip: string; type: stri
   /** Beban radio AP (%). null = tanpa data. */
   loadPct?: number | null }
 export interface LinkMetric { id: string; a: string; b: string; name: string; utilPct: number; capacityGbps: number; note: string; backbone: boolean }
-export interface Throughput { range: Range; labels: string[]; inbound: number[]; outbound: number[]; unit: 'Gbps'; peak: { value: number; at: string } }
+export interface Throughput { range: Range; times: number[]; inbound: number[]; outbound: number[]; unit: 'Gbps'; peak: { value: number; t: number } }
 export interface MetricEvent { id: string; t: number; tone: 'error' | 'warning' | 'neutral' | 'success'; title: string; detail: string; device?: string }
 export interface Anomaly { id: string; device: string; deviceName: string; title: string; detail: string; score: number; threshold: number; severity: Severity; t: number }
 

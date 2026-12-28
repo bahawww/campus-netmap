@@ -101,10 +101,10 @@ export default function RackElevation({ building, rack, devices, links, selected
       </SegmentedControl>
 
       {hasProblems && (
-        <div role="alert" className="rounded-card border border-status-danger/40 bg-status-danger-surface px-3 py-2 text-status-danger text-caption mb-2 last:mb-0">
+        <div role="alert" className="rounded-card border border-line bg-surface-subtle px-3 py-2 text-fg text-caption mb-2 last:mb-0">
           {group.overlaps.map((ov) => (
             <div key={`${ov.face}-${ov.a.id}-${ov.b.id}`} className="flex items-start gap-2 mb-1 last:mb-0">
-              <AlertTriangle aria-hidden="true" size={14} className="shrink-0" style={{ marginTop: '0.125rem' }} />
+              <AlertTriangle aria-hidden="true" size={14} className="shrink-0 text-status-danger" style={{ marginTop: '0.125rem' }} />
               <span>
                 Tumpang-tindih ({ov.face === 'rear' ? 'belakang' : 'depan'}) {ov.fromU === ov.toU ? `${ov.fromU}U` : `${ov.fromU}U–${ov.toU}U`}: {ov.a.name} &amp; {ov.b.name}
               </span>
@@ -112,7 +112,7 @@ export default function RackElevation({ building, rack, devices, links, selected
           ))}
           {group.overflows.map((hi) => (
             <div key={hi.dev.id} className="flex items-start gap-2 mb-1 last:mb-0">
-              <AlertTriangle aria-hidden="true" size={14} className="shrink-0" style={{ marginTop: '0.125rem' }} />
+              <AlertTriangle aria-hidden="true" size={14} className="shrink-0 text-status-danger" style={{ marginTop: '0.125rem' }} />
               <span>
                 Melebihi {hi.maxU}U: {hi.dev.name} ({hi.uPos}U–{hi.uTop}U)
               </span>

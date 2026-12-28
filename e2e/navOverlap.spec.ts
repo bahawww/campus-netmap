@@ -30,8 +30,8 @@ test('navbar tidak tertimpa selama transisi dari dan ke Digital twin', async ({ 
   const nav = page.getByRole('navigation', { name: 'Navigasi utama ponsel' })
   const still = nav.getByRole('link', { name: 'Pemantauan' }) // tidak pernah aktif di rute tes ini
   const toTwin = page.locator('[role=main] a[href^="/digital-twin"]').filter({ visible: true }).first()
-  const toHome = page.getByRole('link', { name: /ke Ringkasan$/ })
-  for (const [name, link] of [['Digital twin', toTwin], ['Ringkasan', toHome], ['Digital twin', toTwin]] as const) {
+  const toHome = page.getByRole('link', { name: /ke Dashboard$/ })
+  for (const [name, link] of [['Digital twin', toTwin], ['Dashboard', toHome], ['Digital twin', toTwin]] as const) {
     const clip = (await still.boundingBox())!
     await hold(page)
     await link.click()

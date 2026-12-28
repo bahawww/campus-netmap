@@ -230,7 +230,7 @@ export function RoomRackSection({
       </summary>
       <div className="pt-1">
         {roomRacks.length === 0 ? (
-          <EmptyState isCompact icon={<EmptyFigure name="Cabinet" label="Cabinet: rak kosong" />} title="Belum ada rak" description="Belum ada perangkat dengan nama rak di ruangan ini. Pilih perangkat lalu isi bagian Rak." />
+          <EmptyState isCompact icon={<EmptyFigure name="Cabinet" label="Cabinet: rak kosong" />} title="Belum ada rak" description="Isi nama rak dan posisi U pada perangkat di ruangan ini untuk melihat elevasi rak dan deteksi tumpang tindih." />
         ) : (
           <>
             {roomRacks.length > 1 && (

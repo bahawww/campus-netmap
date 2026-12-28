@@ -9,10 +9,9 @@ import { navigate, onLinkClick, useQueryState, useRoute, withViewTransition, wri
 import { ArrowRight, Check, CheckCircle2, MapPin, Plus, Search, SlidersHorizontal, Trash } from '../icons'
 import Shell from '../shell/Shell'
 import { PageHeader } from '../components/PageHeader'
-import { ListSkeleton } from '../components/SplitPane'
 import { DataState } from '../components/DataState'
 import { Notice } from '../components/Notice'
-import { AlarmSplit } from './AlarmSplit'
+import { AlarmListSkeleton, AlarmSplit } from './AlarmSplit'
 import { alarmCounts, matchesTriage, type TriageFilter } from '../alarmCounts'
 import { EmptyFigure } from '../components/EmptyFigure'
 import { alarmKindLabel } from '../labels'
@@ -57,6 +56,31 @@ const parseLocalInput = (s: ISODateTimeString | undefined): number | null => {
 // Keluar dan ganti akun memuat ulang dokumen penuh (/logout, /login), jadi data tidak menyeberang ke akun lain.
 let keptDone: Alarm[] | null = null
 let keptMaint: MaintenanceWindow[] | null = null
+
+function MaintenanceListSkeleton({ rows = 3, edit }: { rows?: number; edit: boolean }) {
+  return (
+    <div role="status" aria-label="Memuat jadwal pemeliharaan" className="nm-divide-rule flex flex-col">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="flex h-5 items-center gap-2">
+              <Skeleton index={i} className="h-4 w-48 max-w-full" />
+              <Skeleton index={i} radius={1} className="h-5 w-20 shrink-0" />
+            </div>
+            <div className="flex h-4 items-center">
+              <Skeleton index={i} className="h-3 w-36 max-w-full" />
+            </div>
+            <div className="flex h-4 items-center">
+              <Skeleton index={i} className="h-3 w-56 max-w-full" />
+            </div>
+          </div>
+          {edit && <Skeleton index={i} className="h-8 w-20 shrink-0 rounded-pill" />}
+        </div>
+      ))}
+      <span className="sr-only">Memuat jadwal pemeliharaan</span>
+    </div>
+  )
+}
 
 function MaintenancePanel({ edit }: { edit: boolean }) {
   const data = useDataStore((s) => s.data)
@@ -207,7 +231,7 @@ function MaintenancePanel({ edit }: { edit: boolean }) {
         </div>
         <div className="p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           {loading ? (
-            <ListSkeleton rows={3} label="Memuat jadwal pemeliharaan" />
+            <MaintenanceListSkeleton rows={3} edit={edit} />
           ) : error ? (
             <Notice status="warning" title="Jadwal pemeliharaan tidak dapat dimuat" description={error} action={<Button size="sm" variant="secondary" label="Coba lagi" onClick={load} />} />
           ) : items.length === 0 ? (
@@ -215,7 +239,7 @@ function MaintenancePanel({ edit }: { edit: boolean }) {
               isCompact
               icon={<EmptyFigure name="Cabinet" label="Cabinet: belum ada jadwal pemeliharaan" />}
               title="Belum ada jadwal pemeliharaan"
-              description={edit ? 'Tambahkan jendela pemeliharaan agar pekerjaan terencana tidak mengaburkan laporan gangguan.' : 'Belum ada pemeliharaan terjadwal saat ini.'}
+              description={edit ? 'Jadwalkan pemeliharaan agar pekerjaan terencana tidak memicu alarm palsu atau menurunkan angka SLA.' : 'Jadwal pemeliharaan terencana akan tampil di sini agar gangguan terjadwal terpisah dari insiden.'}
             />
           ) : (
             <ul aria-label="Daftar jadwal pemeliharaan" className="nm-divide-rule flex flex-col">
@@ -281,24 +305,25 @@ function CalmView({ done, now, deviceCount, onHistory }: { done: readonly Alarm[
   return (
     <div className="flex min-h-0 flex-col gap-4 lg:h-full lg:flex-row">
       <Card padding={0} className={cn('flex min-w-0 flex-1 flex-col items-center justify-center px-10 py-10 text-center max-lg:px-0 max-lg:py-8', FRAME)}>
-        <span className="flex size-12 items-center justify-center rounded-full bg-status-ok-surface text-status-ok">
+        <span className="flex size-12 items-center justify-center rounded-full bg-surface-subtle text-fg-muted">
           <CheckCircle2 aria-hidden="true" className="size-6 shrink-0" />
         </span>
         <h2 className="mt-4 text-heading font-emphasis text-fg">Tidak ada alarm aktif</h2>
         <p className="mt-1 max-w-96 text-body text-fg-muted">
-          {deviceCount > 0 ? `Semua ${deviceCount} perangkat membalas ping. ` : ''}Alarm baru akan muncul di sini dan di lonceng.
+          {deviceCount > 0 ? `Semua ${deviceCount} perangkat merespons. ` : ''}Saat perangkat mati atau melewati ambang, alarm muncul di sini lengkap dengan akar penyebab dan perangkat terdampak.
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
           <Button size="md" variant="secondary" label="Lihat riwayat" onClick={onHistory} />
           <Button size="md" variant="secondary" label="Buka digital twin" icon={<MapPin aria-hidden="true" className="size-4 shrink-0" />} onClick={() => navigate('/digital-twin')} className="phone:hidden" />
         </div>
       </Card>
+      {today.length > 0 && (
       <Card padding={0} className={cn('flex min-h-0 flex-col lg:w-100 lg:flex-none', FRAME)}>
         <section aria-label="Selesai hari ini" className="flex min-h-0 flex-1 flex-col">
-          <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line px-5 max-lg:hidden">
+          <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-5 max-lg:hidden">
             <span className="flex items-center gap-2 text-body font-emphasis text-fg">
               Selesai hari ini
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-status-ok-surface px-2 text-caption font-emphasis text-status-ok tabular-nums">{today.length}</span>
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-pill bg-surface-subtle px-2 text-caption font-emphasis text-fg-muted tabular-nums">{today.length}</span>
             </span>
             <button type="button" onClick={onHistory} className={LINK}>Riwayat <ArrowRight aria-hidden="true" className="size-4 shrink-0" /></button>
           </div>
@@ -307,32 +332,28 @@ function CalmView({ done, now, deviceCount, onHistory }: { done: readonly Alarm[
             <span>Rata-rata pulih <span className="font-emphasis text-fg">{avgText}</span></span>
           </div>
           <div className="lg:min-h-0 lg:flex-1 nm-toast-pad lg:overflow-y-auto">
-            {today.length === 0 ? (
-              <p className="px-5 py-6 text-body text-fg-muted max-lg:px-0">Belum ada alarm yang selesai hari ini.</p>
-            ) : (
-              <ul className="flex flex-col">
-                {today.map((a) => {
-                  const p = placeOf(a.device)
-                  return (
-                    <li key={a.id} className="border-b border-line">
-                      <a
-                        href={`/alarm/${a.id}?tab=riwayat`}
-                        onClick={(e) => onLinkClick(e)}
-                        className="grid gap-x-3 py-3 pr-5 pl-5 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive max-lg:px-0"
-                        style={{ gridTemplateColumns: '1rem minmax(0,1fr) auto' }}
-                      >
-                        <span className="flex h-5 items-center text-status-ok"><CheckCircle2 aria-label="Selesai" className="size-4 shrink-0" /></span>
-                        <span className="min-w-0 text-body font-emphasis text-fg wrap-anywhere">{alarmTitle(a)}</span>
-                        <span className="flex h-5 items-center text-caption text-fg-subtle tabular-nums">{time(a.resolved_at ?? a.opened)}</span>
-                        <span className="col-start-2 col-end-4 min-w-0 text-caption text-fg-muted wrap-anywhere">
-                          {[p.place || alarmKindLabel(a.kind), `lama ${shortDur((a.resolved_at ?? now) - a.opened)}`].filter(Boolean).join(', ')}
-                        </span>
-                      </a>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
+            <ul className="flex flex-col">
+              {today.map((a) => {
+                const p = placeOf(a.device)
+                return (
+                  <li key={a.id} className="border-t border-line first:border-t-0">
+                    <a
+                      href={`/alarm/${a.id}?tab=riwayat`}
+                      onClick={(e) => onLinkClick(e)}
+                      className="grid gap-x-3 py-3 pr-5 pl-5 hover:bg-surface-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-interactive max-lg:px-0"
+                      style={{ gridTemplateColumns: '1rem minmax(0,1fr) auto' }}
+                    >
+                      <span className="flex h-5 items-center text-fg-muted"><CheckCircle2 aria-label="Selesai" className="size-4 shrink-0" /></span>
+                      <span className="min-w-0 text-body font-emphasis text-fg wrap-anywhere">{alarmTitle(a)}</span>
+                      <span className="flex h-5 items-center text-caption text-fg-subtle tabular-nums">{time(a.resolved_at ?? a.opened)}</span>
+                      <span className="col-start-2 col-end-4 min-w-0 text-caption text-fg-muted wrap-anywhere">
+                        {[p.place || alarmKindLabel(a.kind), `lama ${shortDur((a.resolved_at ?? now) - a.opened)}`].filter(Boolean).join(', ')}
+                      </span>
+                    </a>
+                  </li>
+                )
+              })}
+            </ul>
           </div>
           <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-t border-line px-5 text-caption text-fg-muted tabular-nums max-lg:hidden">
             <span>Rata-rata pulih 7 hari</span>
@@ -340,6 +361,7 @@ function CalmView({ done, now, deviceCount, onHistory }: { done: readonly Alarm[
           </div>
         </section>
       </Card>
+      )}
     </div>
   )
 }
@@ -524,30 +546,35 @@ export default function Alarms({ id }: { id?: string }) {
       isCompact
       icon={tab === 'riwayat' && done.length === 0 ? <EmptyFigure name="Loupe" label="Loupe: riwayat alarm masih kosong" /> : <EmptyFigure name="Sieve" label="Sieve: filter tanpa hasil" />}
       title={tab === 'riwayat' && done.length === 0 ? 'Belum ada riwayat' : 'Tidak ada alarm yang cocok'}
-      description={tab === 'riwayat' && done.length === 0 ? 'Alarm yang sudah selesai akan tercatat di sini.' : 'Coba ubah filter tingkat, gedung, status, atau kata kunci pencarian.'}
+      description={tab === 'riwayat' && done.length === 0 ? 'Riwayat alarm yang sudah pulih, durasi gangguan, dan catatan penanganannya akan tercatat di sini.' : 'Coba ubah filter tingkat, gedung, status, atau kata kunci pencarian.'}
       actions={filtering ? <Button size="md" label="Reset filter" variant="secondary" onClick={resetFilters} /> : undefined}
     />
   )
 
   const calm = tab === 'aktif' && !activeLoading && ok && active.length === 0 && selectedId === null
   const subtitle = activeLoading
-    ? <span role="status" aria-label="Memuat hitungan alarm"><Skeleton width={200} height={16} /></span>
+    ? (
+      <span role="status" aria-label="Memuat hitungan alarm" className="flex h-5 items-center max-lg:h-4">
+        <Skeleton className="h-4 w-50 max-lg:h-3 max-lg:w-36" />
+      </span>
+    )
     : activeRoots.length === 0
       ? <>Tidak ada alarm aktif{now ? <>, dicek {time(now)}<span className="phone:hidden">{zone()}</span></> : null}</>
-      : <>{activeRoots.length} aktif, {critCount} kritis<span className="phone:hidden">, alarm turunan digabung ke penyebabnya</span></>
+      : <>{activeRoots.length} aktif, {critCount} critical<span className="phone:hidden">, alarm turunan digabung ke penyebabnya</span></>
 
   return (
     <Shell crumbs={[{ label: 'Jaringan kampus', href: '/' }, { label: 'Alarm', href: selectedId !== null ? `/alarm${search}` : undefined }, ...(selectedId !== null ? [{ label: `Alarm #${selectedId}` }] : [])]} bleed="split">
       {/* Talang dan lebar seragam dengan halaman lain: luar maks 1520 (isi 1440 + padding 40/sisi) */}
-      <div className="mx-auto flex w-full max-w-380 min-h-0 flex-col px-split pt-1 pb-12 sm:pt-4 lg:h-full lg:px-10 lg:pt-8 lg:pb-6">
+      <div className="mx-auto flex w-full max-w-380 min-h-0 flex-col px-split pt-1 pb-12 lg:h-full lg:px-10 lg:pb-6">
         {/* Kepala dan bilah alat; layar sempit dengan detail terbuka: seluruh tinggi untuk detail */}
         <div className={cn('flex shrink-0 flex-col', selectedId !== null && 'max-lg:hidden')}>
           <PageHeader title="Alarm" subtitle={subtitle} />
 
           <div className="mt-4 flex flex-wrap items-center gap-2 sm:mt-5">
             <SegmentedControl label="Tampilan alarm" size={wide ? 'md' : 'sm'} value={tab} onChange={(v) => onTab(v as AlarmTab)} className="tabular-nums">
-              <SegmentedControlItem value="aktif" label="Aktif" count={activeLoading ? undefined : activeRoots.length} aria-label={TAB_LABEL.aktif} />
-              <SegmentedControlItem value="riwayat" label="Riwayat" count={doneLoading || !wide ? undefined : shownRoots(done)} aria-label={TAB_LABEL.riwayat} />
+              {/* Spasi angka (\u2007) selebar tepat satu digit tabular agar lebar segmen dan posisi chip tidak bergeser saat hitungan tiba */}
+              <SegmentedControlItem value="aktif" label="Aktif" count={activeLoading ? '\u2007' : activeRoots.length} aria-label={TAB_LABEL.aktif} />
+              <SegmentedControlItem value="riwayat" label="Riwayat" count={!wide ? undefined : doneLoading ? '\u2007' : shownRoots(done)} aria-label={TAB_LABEL.riwayat} />
               <SegmentedControlItem value="pemeliharaan" label="Pemeliharaan" aria-label={TAB_LABEL.pemeliharaan} />
             </SegmentedControl>
             {tab !== 'pemeliharaan' && (
@@ -595,13 +622,22 @@ export default function Alarms({ id }: { id?: string }) {
             <AlarmSplit
               {...split}
               rows={filteredActive}
+              loading={activeLoading}
               sortByLevel
               scrollKey={`${statusFilter}|${level}|${gedung}|${q}`}
               listHeader={
                 <>
                   <span className="min-w-0 truncate tabular-nums">
-                    <span className="font-emphasis text-fg">{filtering ? `${shownRoots(filteredActive)} dari ${activeRoots.length}` : `${activeRoots.length} aktif`}</span>
-                    {statusFilter !== 'semua' ? `, ${triageWord}` : ', urut menurut urgensi'}
+                    {activeLoading ? (
+                      <span role="status" aria-label="Memuat hitungan daftar alarm aktif" className="flex h-4 items-center">
+                        <Skeleton className="h-3 w-36" />
+                      </span>
+                    ) : (
+                      <>
+                        <span className="font-emphasis text-fg">{filtering ? `${shownRoots(filteredActive)} dari ${activeRoots.length}` : `${activeRoots.length} aktif`}</span>
+                        {statusFilter !== 'semua' ? `, ${triageWord}` : ', urut menurut urgensi'}
+                      </>
+                    )}
                   </span>
                   {statusMenu}
                 </>
@@ -614,7 +650,7 @@ export default function Alarms({ id }: { id?: string }) {
               }
               listState={
                 activeLoading ? (
-                  <ListSkeleton label="Memuat daftar alarm aktif…" />
+                  <AlarmListSkeleton label="Memuat daftar alarm aktif…" />
                 ) : !ok && now === 0 ? (
                   <DataState label="alarm aktif" loading={false} error="Server tidak merespons permintaan /api/alarms" onRetry={() => void refreshAlarms()} className="mx-5 my-3 max-lg:mx-0" skeleton={null} />
                 ) : null
@@ -627,16 +663,25 @@ export default function Alarms({ id }: { id?: string }) {
             <AlarmSplit
               {...split}
               rows={filteredDone}
+              loading={doneLoading}
               scrollKey={`${level}|${gedung}|${q}`}
               listHeader={
                 <span className="min-w-0 truncate tabular-nums">
-                  <span className="font-emphasis text-fg">{filtering ? `${shownRoots(filteredDone)} dari ${shownRoots(done)}` : `${shownRoots(done)} selesai`}</span>, 100 terakhir
+                  {doneLoading ? (
+                    <span role="status" aria-label="Memuat hitungan daftar riwayat alarm" className="flex h-4 items-center">
+                      <Skeleton className="h-3 w-32" />
+                    </span>
+                  ) : (
+                    <>
+                      <span className="font-emphasis text-fg">{filtering ? `${shownRoots(filteredDone)} dari ${shownRoots(done)}` : `${shownRoots(done)} selesai`}</span>, 100 terakhir
+                    </>
+                  )}
                 </span>
               }
               listState={
                 // Satu pola galat/batas waktu (DataState): kerangka tidak menunggu tanpa akhir
                 doneLoading || doneError ? (
-                  <DataState label="riwayat alarm" loading={doneLoading} error={doneError} onRetry={() => void loadDone()} className="mx-5 my-3 max-lg:mx-0" skeleton={<ListSkeleton label="Memuat riwayat alarm…" />} />
+                  <DataState label="riwayat alarm" loading={doneLoading} error={doneError} onRetry={() => void loadDone()} className="mx-5 my-3 max-lg:mx-0" skeleton={<AlarmListSkeleton label="Memuat riwayat alarm…" />} />
                 ) : null
               }
               empty={listEmpty}

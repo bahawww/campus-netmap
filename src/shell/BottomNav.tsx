@@ -7,7 +7,7 @@ export const isActive = (path: string, href: string) => (href === '/' ? path ===
 
 // Laporan, Alarm, dan Akses tidak di sini: dibuka dari lembar avatar (Shell.tsx)
 const ITEMS: { href: string; label: string; icon: Icon }[] = [
-  { href: '/', label: 'Ringkasan', icon: LayoutGrid },
+  { href: '/', label: 'Dashboard', icon: LayoutGrid },
   { href: '/pemantauan', label: 'Pemantauan', icon: Gauge },
   { href: '/digital-twin', label: 'Digital twin', icon: MapIcon },
   { href: '/perangkat', label: 'Perangkat', icon: Server },

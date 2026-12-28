@@ -206,7 +206,7 @@ function PaletteBody({ onClose, initialQuery }: { onClose: () => void; initialQu
 
       // 4. Halaman
       const pages: { href: string; label: string; keywords: string; icon: typeof LayoutGrid; adminOnly?: boolean }[] = [
-        { href: '/', label: 'Ringkasan', keywords: 'overview home beranda dashboard', icon: LayoutGrid },
+        { href: '/', label: 'Dashboard', keywords: 'overview home beranda ringkasan', icon: LayoutGrid },
         { href: '/digital-twin', label: 'Digital twin', keywords: 'peta map topologi denah gedung', icon: MapIcon },
         { href: '/alarm', label: 'Alarm', keywords: 'insiden gangguan alert', icon: TriangleAlert },
         { href: '/perangkat', label: 'Perangkat', keywords: 'inventaris device router switch ap server', icon: Server },

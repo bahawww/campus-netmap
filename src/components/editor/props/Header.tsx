@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { X, type Icon } from '../../../icons'
+import { IconButton } from '../../../ui'
+import { PanelRightClose, X, type Icon } from '../../../icons'
 
-// Kepala Properti: ubin ikon 40 (tint aksen) + nama yang bisa langsung diketik (16/500) + ringkasan 12 abu + lepas pilihan
-export function Header({ icon: Ic, name, nameLabel = 'Nama', placeholder, onName, rename, meta, onClose, form, extra, valid }: {
+// Kepala Properti: ubin ikon 40 (tint aksen) + nama yang bisa langsung diketik (16/500) + ringkasan 12 abu + sembunyikan/lepas pilihan
+export function Header({ icon: Ic, name, nameLabel = 'Nama', placeholder, onName, rename, meta, onMinimize, onClose, form, extra, valid }: {
   icon: Icon
   name: string
   /** aria-label isian nama, mis. "Nama ruangan" */
@@ -13,6 +14,7 @@ export function Header({ icon: Ic, name, nameLabel = 'Nama', placeholder, onName
   /** isian ditandai [data-rename] untuk F2 */
   rename?: boolean
   meta?: string
+  onMinimize?: () => void
   onClose?: () => void
   /** id formulir WebMCP yang ikut membaca isian nama */
   form?: string
@@ -25,7 +27,7 @@ export function Header({ icon: Ic, name, nameLabel = 'Nama', placeholder, onName
   if (name !== seen) { setSeen(name); setTxt(name) } // nilai berubah dari luar (undo, kolaborator): ikuti
   const bad = valid ? !valid(txt) : false
   return (
-    <header className="flex items-start gap-3 border-b border-line px-4 pt-4 pb-3">
+    <header className="sticky top-0 z-1 flex items-start gap-3 border-b border-line bg-surface px-4 pt-4 pb-3">
       <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-inset bg-surface-selected text-interactive"><Ic className="w-5 h-5 shrink-0" /></span>
       <div className="min-w-0 flex-1">
         {onName ? (
@@ -45,10 +47,31 @@ export function Header({ icon: Ic, name, nameLabel = 'Nama', placeholder, onName
         {meta && <p className="text-caption text-pretty wrap-break-word text-fg-muted tabular-nums slashed-zero">{meta}</p>}
         {extra}
       </div>
-      {onClose && (
-        <button type="button" aria-label="Lepas pilihan" title="Lepas pilihan (Esc)" onClick={onClose} className="grid h-8 w-8 coarse:h-11 coarse:w-11 shrink-0 cursor-pointer place-items-center rounded-pill text-fg-muted hover:bg-surface-subtle hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-interactive">
-          <X aria-hidden className="w-4 h-4" />
-        </button>
+      {(onMinimize || onClose) && (
+        <div className="-mt-1 -mr-2 flex shrink-0 items-center">
+          {onMinimize && (
+            <span data-editor-props-close className="inline-flex">
+              <IconButton
+                label="Sembunyikan Properti"
+                tooltip="Sembunyikan Properti (])"
+                variant="ghost"
+                size="sm"
+                icon={<PanelRightClose aria-hidden="true" size={16} className="shrink-0" />}
+                onClick={onMinimize}
+              />
+            </span>
+          )}
+          {onClose && (
+            <IconButton
+              label="Lepas pilihan"
+              tooltip="Lepas pilihan (Esc)"
+              variant="ghost"
+              size="sm"
+              icon={<X aria-hidden="true" size={16} className="shrink-0" />}
+              onClick={onClose}
+            />
+          )}
+        </div>
       )}
     </header>
   )

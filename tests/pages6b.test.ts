@@ -64,13 +64,12 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
   it('Monitoring.tsx dibangun ulang di atas AreaChart dan primitif bersama tanpa HourChart/konstanta lokal', () => {
     const src = read('src/screens/Monitoring.tsx')
     expect(src).toContain('<AreaChart')
-    // Pita KPI 5 angka dengan sparkline (mockup hi-fi Pemantauan 18 Des) lewat KpiBand milik halaman ini
-    expect(src).toContain('<KpiBand')
+    // Tanpa ubin KPI (KpiBand) maupun StatStrip
+    expect(src).not.toContain('<KpiBand')
     expect(src).not.toContain('<StatStrip')
     expect(src).toContain('<StatusText')
     expect(src).toContain('<Table')
-    expect(src).toContain('Ketersediaan')
-    expect(src).not.toMatch(/\bAvailability\b/)
+    expect(src).toContain("title: 'Availability'")
     expect(src).toContain('<MonitoringSkeleton')
     expect(src).not.toContain('HourChart')
     expect(src).not.toContain('HEALTH_CLS')
@@ -81,7 +80,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
     expect(src).toContain('href="/alarm"')
   })
 
-  it('AreaChart.tsx mendukung celah null, 5 seri dengan pola garis wajib, dan gradien area seragam', () => {
+  it('AreaChart.tsx mendukung celah null, 5 seri dengan pola garis wajib, tanpa gradien', () => {
     const src = read('src/formwork/AreaChart.tsx')
     expect(src).toContain('number | null')
     expect(src).toContain('var(--color-series-primary)')
@@ -93,7 +92,7 @@ describe('pagar kebersihan Fase 6b (Alarm, Pemantauan, AreaChart)', () => {
       expect(src).toContain(pat)
     }
     expect(src).toContain("from 'recharts'")
-    expect(src).toContain('linearGradient') // satu path Area bercelah, jadi gradien bounding box tetap seragam
+    expect(src).not.toContain('linearGradient')
     expect(src).not.toContain('outline-none')
   })
 })

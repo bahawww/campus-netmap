@@ -396,7 +396,7 @@ export function CsvImportDialog({ isOpen, onClose, phone }: { isOpen: boolean; o
               isCompact
               icon={<EmptyFigure name="Drawer" label="Drawer: belum ada data CSV" />}
               title="Belum ada baris CSV perangkat"
-              description="Tempel CSV atau pilih berkas. Kolom: name, type, ip, mac, model, building, floor, room, ports, poeBudgetW, poeDrawW, rack, uPos, uHeight."
+              description="Tempel CSV atau pilih berkas untuk memvalidasi dan mengimpor banyak perangkat sekaligus. Kolom: name, type, ip, mac, model, building, floor, room, ports, poeBudgetW, poeDrawW, rack, uPos, uHeight."
             />
           ) : (
             <ul aria-label="Pratinjau perangkat CSV" className="divide-y divide-line">
@@ -425,7 +425,7 @@ export function CsvImportDialog({ isOpen, onClose, phone }: { isOpen: boolean; o
             isCompact
             icon={<EmptyFigure name="Plug" label="Plug: belum ada data kabel CSV" />}
             title="Belum ada baris CSV kabel"
-            description="Opsional. Kolom: a, b, kind, portA, portB, label. Nilai a dan b boleh berupa ID atau nama perangkat."
+            description="Opsional: tempel CSV kabel untuk menyambungkan tautan antarperangkat otomatis. Kolom: a, b, kind, portA, portB, label (ID atau nama perangkat)."
           />
         ) : (
           <ul aria-label="Pratinjau kabel CSV" className="divide-y divide-line">
