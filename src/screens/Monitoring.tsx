@@ -388,7 +388,7 @@ function Monitoring({ data }: { data: Data }) {
     emptyText: string
   }[] = [
     {
-      title: 'Ketersediaan',
+      title: 'Availability',
       subtitle: flat ?? undefined,
       values: availSeries,
       tone: 'chart-1',
@@ -401,7 +401,7 @@ function Monitoring({ data }: { data: Data }) {
       emptyText: 'Tren ketersediaan akan muncul di sini setelah sampel ping terkumpul.',
     },
     {
-      title: 'Latensi',
+      title: 'Latency',
       values: rttSeries,
       tone: 'chart-1',
       unit: `${THIN_SP}ms`,
@@ -411,7 +411,7 @@ function Monitoring({ data }: { data: Data }) {
       emptyText: 'Tren latensi ping akan muncul di sini setelah sampel ping terkumpul.',
     },
     {
-      title: 'Paket hilang',
+      title: 'Packet loss',
       values: lossSeries,
       tone: 'chart-2',
       unit: '%',
@@ -424,7 +424,7 @@ function Monitoring({ data }: { data: Data }) {
       emptyText: 'Persentase paket hilang akan muncul di sini setelah sampel ping terkumpul.',
     },
     {
-      title: 'Perangkat merespons',
+      title: 'Ping (perangkat merespons)',
       values: respSeries,
       tone: 'chart-1',
       unit: '',
@@ -629,7 +629,7 @@ function Monitoring({ data }: { data: Data }) {
             ))}
           </section>
 
-          {/* Trafik router core dan tekanan infrastruktur */}
+          {/* Traffic router core dan tekanan infrastruktur */}
           <div className="order-4 sm:order-2"><TrafficSection /></div>
 
           {attention.length > 0 && (

@@ -54,7 +54,7 @@ describe('Pemantauan', () => {
     await act(async () => { await Promise.resolve() })
     expect(screen.getByRole('heading', { level: 1, name: 'Pemantauan' })).toBeTruthy()
     expect(document.querySelector('[aria-label="Ringkasan telemetri"]')).toBeNull()
-    expect(within(screen.getByRole('region', { name: 'Perangkat merespons' })).getByText('1/2')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Ping (perangkat merespons)' })).getByText('1/2')).toBeTruthy()
     const att = screen.getByRole('list', { name: 'Perangkat yang perlu perhatian' })
     expect(within(att).getByText('Switch 3')).toBeTruthy()
     const tl = screen.getByRole('list', { name: 'Ketersediaan per gedung' })
@@ -75,7 +75,7 @@ describe('Pemantauan', () => {
     expect(within(att).getAllByRole('link')).toHaveLength(1)
     expect(within(att).queryByRole('button')).toBeNull()
     // Satu kartu per metrik, masing-masing dengan alat zoom; tautan ke alarm berupa tautan teks
-    for (const name of ['Ketersediaan', 'Latensi', 'Paket hilang', 'Perangkat merespons']) {
+    for (const name of ['Availability', 'Latency', 'Packet loss', 'Ping (perangkat merespons)']) {
       const card = within(screen.getByRole('region', { name }))
       expect(card.getByRole('button', { name: 'Atur ulang zoom' })).toHaveProperty('disabled', true)
       act(() => { card.getByRole('button', { name: 'Perbesar' }).click() })
@@ -101,7 +101,7 @@ describe('Pemantauan', () => {
     cleanup()
     render(<MonitoringPage />)
     // Kartu trafik dan tekanan memakai store metrik (tidak diisi di tes ini); kartu Discovery disembunyikan bila tidak aktif
-    for (const name of [/^Latensi$/, /Ketersediaan per gedung/]) expect(screen.getByRole('region', { name }).querySelector('[data-skeleton]')).toBeNull()
+    for (const name of [/^Latency$/, /Ketersediaan per gedung/]) expect(screen.getByRole('region', { name }).querySelector('[data-skeleton]')).toBeNull()
     expect(screen.queryByRole('region', { name: /Discovery/ })).toBeNull()
     expect(screen.getByRole('list', { name: 'Ketersediaan per gedung' })).toBeTruthy()
   })
@@ -110,7 +110,7 @@ describe('Pemantauan', () => {
     useRoute.setState({ path: '/pemantauan', search: '?gedung=a' })
     await act(async () => { render(<MonitoringPage />) })
     await act(async () => { await Promise.resolve() })
-    expect(within(screen.getByRole('region', { name: 'Perangkat merespons' })).getByText('1/1')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Ping (perangkat merespons)' })).getByText('1/1')).toBeTruthy()
     const tl = screen.getByRole('list', { name: 'Ketersediaan per gedung' })
     expect(within(tl).queryByText('SB')).toBeNull()
     expect(within(tl).getByText('LTB')).toBeTruthy()
