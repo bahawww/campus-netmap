@@ -391,7 +391,7 @@ function VitalsBand({ v }: { v: Vitals }) {
   const uptime = (rs: HourStat[]) => { const n = rs.reduce((s, r) => s + r.n, 0); return n ? pct((100 * rs.reduce((s, r) => s + r.up, 0)) / n, 1) : '—' }
   // rata-rata berbobot jumlah sampel per jam, bukan rata-rata dari rata-rata
   const rttAvg = (rs: HourStat[]) => { const ok = rs.filter((r) => r.avg !== null && r.n > 0); const n = ok.reduce((s, r) => s + r.n, 0); return n ? unit(ok.reduce((s, r) => s + r.avg! * r.n, 0) / n, 'ms', 1) : '—' }
-  const band: [string, string][] = [['Uptime 24 jam', rows ? uptime(h24) : '—'], ['Uptime 7 hari', rows ? uptime(rows) : '—'], ['Latensi 24 jam', rows ? rttAvg(h24) : '—']]
+  const band: [string, string][] = [['Uptime 24 jam', rows ? uptime(h24) : '—'], ['Uptime 7 hari', rows ? uptime(rows) : '—'], ['Latency 24 jam', rows ? rttAvg(h24) : '—']]
   return (
     <section aria-label="Kinerja perangkat" aria-busy={!rows || undefined} className="mt-3 not-last:mb-3 px-4">
       <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
@@ -418,10 +418,10 @@ function VitalsSpark({ v }: { v: Vitals }) {
   return (
     <figure className="px-4 not-last:mb-3">
       <figcaption className="mb-1 flex justify-between gap-2 text-caption text-fg-muted tabular-nums">
-        <span>Latensi 24 jam</span>
+        <span>Latency 24 jam</span>
         {peak && <span>puncak {unit(peak.avg ?? 0, 'ms', 1)}, {time(peak.t)}</span>}
       </figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Grafik latensi 24 jam, puncak ${peak ? unit(peak.avg ?? 0, 'ms', 1) : '—'}`} className="block h-10 w-full overflow-visible">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Grafik latency 24 jam, puncak ${peak ? unit(peak.avg ?? 0, 'ms', 1) : '—'}`} className="block h-10 w-full overflow-visible">
         <path d={`${line}L${xy[xy.length - 1][0].toFixed(1)},${H}L${xy[0][0].toFixed(1)},${H}Z`} className="fill-surface-selected stroke-none" />
         <path d={line} vectorEffect="non-scaling-stroke" className="fill-none stroke-interactive" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
       </svg>

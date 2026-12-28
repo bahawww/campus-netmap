@@ -3,7 +3,8 @@ import { useEditRail } from '../shell/editRail'
 import '../editorPalette'
 import { createPortal } from 'react-dom'
 import { IconButton } from '../ui'
-import { Layers, PanelLeftClose, PanelLeftOpen, X } from '../icons'
+import { Layers, PanelLeftClose, PanelLeftOpen, PanelRightOpen, X } from '../icons'
+import { refocus } from './refocus'
 import { useEditor } from '../editorStore'
 import { useEditorCtx, type EditorCtx } from './editor/ctx'
 import DataPanel from './editor/DataPanel'
@@ -125,58 +126,84 @@ function MobileSheet({ ctx, topHost }: { ctx: EditorCtx; topHost?: HTMLElement |
 }
 
 // Isi kolom kanan: bantuan > data & riwayat > properti (Properti juga menangani mode gedung)
-function RightBody({ ctx, onFloorClose }: { ctx: EditorCtx; onFloorClose?: () => void }) {
+function RightBody({ ctx, onFloorClose, onMinimize }: { ctx: EditorCtx; onFloorClose?: () => void; onMinimize?: () => void }) {
   const { ed, showData } = ctx
-  if (ed.help) return <HelpPanel onClose={() => ed.setHelp(false)} />
-  if (showData) return <DataPanel ctx={ctx} />
-  return <Properti ctx={onFloorClose ? { ...ctx, onCloseFloor: onFloorClose } : ctx} />
+  if (ed.help) return <HelpPanel onClose={() => ed.setHelp(false)} onMinimize={onMinimize} />
+  if (showData) return <DataPanel ctx={ctx} onMinimize={onMinimize} />
+  return <Properti ctx={{ ...ctx, ...(onFloorClose ? { onCloseFloor: onFloorClose } : {}), ...(onMinimize ? { onMinimizeProps: onMinimize } : {}) }} />
 }
 
 // Cangkang editor. Desktop: bilah atas 56 px, Lapisan 288 px menempel kiri (sama dengan padLeft peta), pil petunjuk kiri atas,
 // kartu Properti 336 px kanan atas, bilah bantu gambar + zoom kanan bawah. Kolom tengah sempit: strip Lapisan.
 // Ponsel: bilah atas 60 px, `topHost` = baris chip di atas peta; lembar bawah mengikuti tab navbar editor.
-export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidden, narrow }: {
+export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidden, onPropsHiddenChange, narrow }: {
   mobile: boolean
   topHost?: HTMLElement | null
   lapisanHidden?: boolean // `[`
   propsHidden?: boolean // `]`
+  onPropsHiddenChange?: (hidden: boolean) => void
   narrow?: boolean // kolom tengah < 700 px: Lapisan jadi strip
 }) {
   const ctx = useEditorCtx()
   const deskHost = useEditorBarHost((s) => s.desk)
   const [lapOpen, setLapOpen] = useState(false) // strip sempit: panel Lapisan dibuka di slot yang sama
   const [floorOpen, setFloorOpen] = useState(false)
+  const [localPropsHidden, setLocalPropsHidden] = useState(false)
+  const controlled = propsHidden !== undefined
+  const rightHidden = controlled ? propsHidden : localPropsHidden
+  const setRightHidden = useCallback((next: boolean) => {
+    if (onPropsHiddenChange) onPropsHiddenChange(next)
+    else setLocalPropsHidden(next)
+  }, [onPropsHiddenChange])
   const wantFloor = useAddFloor((s) => s.want)
   const wantAp = useApPlannerOpen((s) => s.want)
+  const wantRename = useRenameFocus((s) => s.want)
+  const wantNumber = useAutoNumberOpen((s) => s.want)
   const closeFloor = useCallback(() => {
     setFloorOpen(false)
     useAddFloor.getState().clear()
     useApPlannerOpen.getState().clear()
   }, [])
-  // Permintaan dari dok/palette membuka panel lantai dan tetap terbuka setelah permintaannya dikonsumsi
-  useEffect(() => { if (wantFloor || wantAp) setFloorOpen(true) }, [wantFloor, wantAp])
-  // Reset panel lantai saat `]` atau Esc ditekan
-  const prevPropsHidden = useRef(propsHidden)
+  // Permintaan dari dok/palette/aksi eksplisit membuka panel kanan dan membatalkan minimize
+  useEffect(() => { if (wantFloor || wantAp) { setFloorOpen(true); setRightHidden(false) } }, [wantFloor, wantAp, setRightHidden])
+  useEffect(() => { if (wantRename || wantNumber) setRightHidden(false) }, [wantRename, wantNumber, setRightHidden])
+  const helpOpen = !!ctx?.ed.help
+  const dataOpen = !!ctx?.showData
+  const prevHelp = useRef(false)
+  const prevData = useRef(false)
   useEffect(() => {
-    if (prevPropsHidden.current !== propsHidden) {
-      prevPropsHidden.current = propsHidden
-      if (propsHidden) setFloorOpen(false)
-    }
-  }, [propsHidden])
+    if (helpOpen && !prevHelp.current) setRightHidden(false)
+    prevHelp.current = helpOpen
+  }, [helpOpen, setRightHidden])
+  useEffect(() => {
+    if (dataOpen && !prevData.current) setRightHidden(false)
+    prevData.current = dataOpen
+  }, [dataOpen, setRightHidden])
+  const selLen = ctx?.selectedIds.length ?? 0
+  useEffect(() => { if (selLen > 0 && !wantFloor && !wantAp && floorOpen) setFloorOpen(false) }, [selLen, wantFloor, wantAp, floorOpen])
   useEffect(() => {
     if (!floorOpen) return
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return
       const t = e.target as HTMLElement | null
       const editable = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
-      if (e.key === ']' && !editable && !e.ctrlKey && !e.metaKey && !e.altKey) closeFloor()
+      if (e.key === ']' && !controlled && !editable && !e.ctrlKey && !e.metaKey && !e.altKey) closeFloor()
       else if (e.key === 'Escape' && !editable && !t?.closest('[role="dialog"]')) closeFloor()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [floorOpen, closeFloor])
-  // Properti hanya untuk pilihan; setelan lantai dibuka lewat "Lantai" atau aksi yang membutuhkannya (menang atas `]`)
-  const showRight = !!ctx && (ctx.ed.help || ctx.showData || floorOpen || !!wantFloor || !!wantAp || (!propsHidden && (ctx.selectedIds.length > 0 || ctx.bmode)))
+  }, [floorOpen, controlled, closeFloor])
+  const minimizeProps = useCallback(() => {
+    setRightHidden(true)
+    refocus('[data-editor-props-open] button', '[data-editor-props-open]')
+  }, [setRightHidden])
+  const expandProps = useCallback(() => {
+    setRightHidden(false)
+    refocus('[data-editor-props-close] button', '[aria-label="Properti"]')
+  }, [setRightHidden])
+  // Properti hanya untuk pilihan atau setelan lantai; saat diminimalkan pilihan tetap terjaga sampai dipulihkan
+  const hasRight = !!ctx && (ctx.ed.help || ctx.showData || floorOpen || !!wantFloor || !!wantAp || ctx.selectedIds.length > 0 || ctx.bmode)
+  const showRight = hasRight && !rightHidden
   useEffect(() => { useEditRail.setState({ right: showRight }) }, [showRight]) // rail lantai dan kontrol peta ikut bergeser
   if (!ctx) return null
   const rooms = ctx.ed.mode !== 'building'
@@ -186,9 +213,10 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
   const showLap = rooms && !lapisanHidden
   const docked = showLap && !narrow
   const CARD = 'rounded-card border border-line bg-surface text-fg shadow-popover'
-  const showFloor = () => { ctx.select([]); setFloorOpen(true) }
+  const showFloor = () => { ctx.select([]); setFloorOpen(true); setRightHidden(false) }
+  const rightTitle = ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'
   // Bilah atas: di slot topbar Shell bila terdaftar (judul "Edit peta" ikut), tanpa itu penuh lebar di atas area peta
-  const bar = <EditorBar ctx={ctx} title={!!deskHost} onFloor={showFloor} />
+  const bar = <EditorBar ctx={ctx} title={!!deskHost} onFloor={showFloor} rightHidden={rightHidden} onShowRight={expandProps} />
   const top = deskHost ? 'top-0' : 'top-14'
   const inTop = deskHost ? (ctx.ed.focus ? 'top-9' : 'top-4') : (ctx.ed.focus ? 'top-23' : 'top-18') // 16 px di bawah bilah (atau 14 px di bawah penggaris 22 px saat fokus)
   return (
@@ -226,11 +254,19 @@ export default function EditorPanel({ mobile, topHost, lapisanHidden, propsHidde
         {rooms && lapisanHidden && <span className="pointer-events-auto shrink-0 rounded-pill bg-surface shadow-popover"><IconButton label="Tampilkan Lapisan" tooltip="Tampilkan Lapisan ([)" variant="secondary" size="sm" icon={<PanelLeftOpen aria-hidden="true" size={16} className="shrink-0" />} onClick={toggleLapisan} /></span>}
         <HintPill />
       </div>
+      {/* Kanan atas kanvas: pulihkan panel kanan bila diminimalkan (cerminan tombol Tampilkan Lapisan) */}
+      {hasRight && rightHidden && (
+        <div className={cn('pointer-events-none absolute right-17 z-6 flex items-center gap-2', inTop)}>
+          <span data-editor-props-open className="pointer-events-auto shrink-0 rounded-pill bg-surface shadow-popover">
+            <IconButton label={`Tampilkan ${rightTitle}`} tooltip={`Tampilkan ${rightTitle} (])`} variant="secondary" size="sm" icon={<PanelRightOpen aria-hidden="true" size={16} className="shrink-0" />} onClick={expandProps} />
+          </span>
+        </div>
+      )}
       {/* Kartu kanan 336 px di kiri rail kamera/lantai (16 tepi + 40 rail + 12 jarak = 68 px); berhenti di atas bilah bantu gambar */}
       <Slide open={showRight} from="right" className={cn('pointer-events-none absolute right-17 bottom-18 z-6 flex w-84 flex-col', inTop)}>
-          {/* Properti punya kepala & bagian ber-padding sendiri; tombol lepas pilihan ada di kepalanya */}
-          <section aria-label={ctx.ed.help ? 'Bantuan' : ctx.showData ? 'Data & riwayat' : 'Properti'} className={cn(CARD, 'pointer-events-auto relative min-h-0 overflow-y-auto', ctx.showData && 'p-4')}>
-            <RightBody ctx={ctx} onFloorClose={closeFloor} />
+          {/* Properti punya kepala & bagian ber-padding sendiri; tombol sembunyikan & lepas pilihan ada di kepalanya */}
+          <section aria-label={rightTitle} className={cn(CARD, 'relative min-h-0 overflow-y-auto', showRight ? 'pointer-events-auto' : 'pointer-events-none', ctx.showData && 'p-4')}>
+            <RightBody ctx={ctx} onFloorClose={closeFloor} onMinimize={minimizeProps} />
           </section>
       </Slide>
       <SnapBar className="absolute right-17 bottom-4 z-6" />

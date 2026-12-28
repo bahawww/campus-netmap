@@ -114,4 +114,7 @@ export function useEditorCtx() {
   const bmode = ed.mode === 'building'
   return { buildingId, level, setLevel, setBuilding, data, renameBuilding, removeBuilding, addFloor, renameFloor, removeFloor, updateRoom, setPts, routeLinks, importAll, updateBuilding, updateFloor, swapFloors, mergeFloors, mergeBuildings, removeHole, setStairRange, setFloorOutline, ed, tool, setTool, selectedIds, select, setEditing, draft, past, sync, synced, peers, following, newFloor, setNewFloor, mergeFl, setMergeFl, mergeBl, setMergeBl, mergeMsg, setMergeMsg, copyFloor, setCopyFloor, sameShape, setSameShape, mergeMode, setMergeMode, showData, setShowData, query, setQuery, insertAt, setInsertAt, building, floors, rooms, sel, devs, lenOf, scopeOf, SCOPE, crossLinks, floorLabel, floorLinks, totals, link, devName, dev, floorDoors, door, room, pts, size, c, goTo, bsize, bmode }
 }
-export type EditorCtx = NonNullable<ReturnType<typeof useEditorCtx>> & { onCloseFloor?: () => void }
+export type EditorCtx = NonNullable<ReturnType<typeof useEditorCtx>> & {
+  onCloseFloor?: () => void
+  onMinimizeProps?: () => void
+}

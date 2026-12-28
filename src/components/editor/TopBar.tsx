@@ -241,7 +241,7 @@ const VSep = () => <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg
 
 // Bilah atas editor desktop (56 px): judul, gedung·lantai, Draf, status simpan | urungkan/ulangi, Riwayat, kolaborator
 // … masalah, Otomatis | Batal, Selesai edit. `title` = tampilkan judul "Edit peta" (bila bilah tidak di topbar Shell yang sudah berjudul).
-export function EditorBar({ ctx, title, onFloor }: { ctx: EditorCtx; title?: boolean; onFloor: () => void }) {
+export function EditorBar({ ctx, title, onFloor, rightHidden, onShowRight }: { ctx: EditorCtx; title?: boolean; onFloor: () => void; rightHidden?: boolean; onShowRight?: () => void }) {
   const canUndo = useUndo((s) => s.canUndo)
   const canRedo = useUndo((s) => s.canRedo)
   const { past, setEditing, ed, showData, setShowData } = ctx
@@ -255,7 +255,7 @@ export function EditorBar({ ctx, title, onFloor }: { ctx: EditorCtx; title?: boo
       <VSep />
       <IconButton label="Urungkan" tooltip="Urungkan (Ctrl+Z)" variant="ghost" size="sm" isDisabled={!canUndo} icon={<Undo2 aria-hidden="true" size={18} className="shrink-0" />} onClick={() => undo()} />
       <IconButton label="Ulangi" tooltip="Ulangi (Ctrl+Y)" variant="ghost" size="sm" isDisabled={!canRedo} icon={<Redo2 aria-hidden="true" size={18} className="shrink-0" />} onClick={() => redo()} />
-      <Button variant="ghost" size="sm" label="Riwayat" aria-pressed={showData} tooltip="Data & riwayat perubahan" icon={<History aria-hidden="true" size={16} className="shrink-0" />} className="shrink-0" onClick={() => { ed.setHelp(false); setShowData(!showData) }} />
+      <Button variant="ghost" size="sm" label="Riwayat" aria-pressed={showData && !rightHidden} tooltip="Data & riwayat perubahan" icon={<History aria-hidden="true" size={16} className="shrink-0" />} className="shrink-0" onClick={() => { if (showData && rightHidden) { onShowRight?.(); return } ed.setHelp(false); setShowData(!showData) }} />
       <Peers ctx={ctx} />
       <span className="min-w-0 flex-1" />
       <IssueChip ctx={ctx} />

@@ -25,7 +25,7 @@ describe('TelemetryControls & Twin3dControls', () => {
     expect(screen.getByText('100%')).toBeTruthy()
     expect(screen.getByText('Tanpa data')).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Latensi' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Latency' }))
     expect(useColorMode.getState().mode).toBe('latency')
     expect(screen.getByText('0 ms')).toBeTruthy()
 

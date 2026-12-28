@@ -14,7 +14,7 @@ export const LEVEL_LABEL: Record<AlarmLevel, string> = { kritis: 'Critical', per
 export const levelOf = (a: Pick<Alarm, 'kind'>): AlarmLevel => (a.kind === 'down' ? 'kritis' : 'peringatan')
 
 // Kata gangguan di judul baris: "Switch 1 mati", "AP 14 latensi tinggi"
-const KIND_WORD: Record<string, string> = { down: 'mati', flap: 'naik turun', latency: 'latensi tinggi', loss: 'paket hilang' }
+const KIND_WORD: Record<string, string> = { down: 'mati', flap: 'naik turun', latency: 'latency tinggi', loss: 'packet loss' }
 export const alarmTitle = (a: Pick<Alarm, 'name' | 'device' | 'kind'>) => `${a.name || a.device} ${KIND_WORD[a.kind] ?? alarmKindLabel(a.kind).toLowerCase()}`
 
 // Alarm anak (Terputus) milik induknya hanya selama masih terbuka; induk yang sudah selesai menampilkan semua anaknya saat itu

@@ -430,7 +430,7 @@ const uptime7 = (h?: Hist) => {
 }
 
 function Latency({ rows, limit, down }: { rows: Hist | undefined; limit?: number; down?: boolean }) {
-  if (!rows) return <p className={cn('m-0 text-caption text-fg-muted', NUM)}>Memuat latensi 24 jam…</p>
+  if (!rows) return <p className={cn('m-0 text-caption text-fg-muted', NUM)}>Memuat latency 24 jam…</p>
   if (!rows.list) return <p className="m-0 text-caption text-fg-muted">Riwayat 24 jam gagal dimuat.</p>
   const slots = Array.from({ length: 24 }, (_, i) => rows.list!.find((r) => Math.floor(r.t / 3_600_000) === rows.hour - 23 + i))
   if (!slots.some(Boolean)) return <p className="m-0 text-caption text-fg-muted">Belum ada riwayat ping 24 jam.</p>
@@ -441,10 +441,10 @@ function Latency({ rows, limit, down }: { rows: Hist | undefined; limit?: number
   return (
     <figure className="m-0 flex flex-col gap-2">
       <figcaption className={cn('flex justify-between text-caption text-fg-muted', NUM)}>
-        <span>Latensi 24 jam</span>
+        <span>Latency 24 jam</span>
         <span>{down ? 'tidak merespons' : last != null ? `terakhir ${unit(last, 'ms')}` : ''}</span>
       </figcaption>
-      <div className="relative flex items-end gap-1 h-10" role="img" aria-label={`Latensi per jam, 24 jam: ${over} jam di atas ambang, ${downHours} jam tidak merespons`}>
+      <div className="relative flex items-end gap-1 h-10" role="img" aria-label={`Latency per jam, 24 jam: ${over} jam di atas ambang, ${downHours} jam tidak merespons`}>
         {slots.map((r, i) => {
           const gone = !!r && r.up === 0, hi = !!limit && !!r?.avg && r.avg > limit
           return <span key={i} className={cn('flex-1 rounded-badge', hi ? 'bg-status-warn' : gone ? 'bg-status-danger/30' : !r ? 'bg-line' : 'bg-interactive')} style={{ height: !r ? 2 : gone ? '100%' : `${Math.max(4, ((r.avg ?? 0) / top) * 100)}%` }} />

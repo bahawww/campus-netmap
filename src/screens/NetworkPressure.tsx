@@ -89,7 +89,7 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
     <DashCard
       flat
       className={className}
-      title="Trafik router core"
+      title="Traffic router core"
       subtitle={buildingLabel ? `${RANGE_SUB[range]}, router core kampus` : RANGE_SUB[range]}
       action={
         lastIn !== undefined && t ? (
@@ -107,7 +107,7 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
       bodyClassName="gap-3 px-6 pb-5 max-sm:px-0"
     >
       <span className="flex shrink-0">
-        <SegmentedControl size="sm" label="Arah trafik" value={dir} onChange={(v) => setDir(v as 'both' | 'in' | 'out')}>
+        <SegmentedControl size="sm" label="Arah traffic" value={dir} onChange={(v) => setDir(v as 'both' | 'in' | 'out')}>
           <SegmentedControlItem value="both" label="Keduanya" />
           <SegmentedControlItem value="in" label="Unduh" />
           <SegmentedControlItem value="out" label="Unggah" />
@@ -120,7 +120,7 @@ export function ThroughputCard({ className, buildingLabel }: { className?: strin
               key={range}
               fill
               zoomable
-              title="Trafik router core"
+              title="Traffic router core"
               times={t.times}
               series={series}
               unit={`${THIN_SP}Gbps`}
@@ -408,7 +408,7 @@ export function TrafficSection({ building, buildingLabel }: { building?: string;
   const effBld = building ?? (urlBld && urlBld !== 'semua' ? urlBld : undefined)
   const effLabel = buildingLabel ?? (effBld ? buildings?.find((b) => b.id === effBld)?.name.trim() || effBld : undefined)
   return (
-    <section aria-label="Trafik dan kapasitas" className="grid items-stretch grid-cols-1 gap-6 sm:gap-4 xl:grid-cols-2">
+    <section aria-label="Traffic dan kapasitas" className="grid items-stretch grid-cols-1 gap-6 sm:gap-4 xl:grid-cols-2">
       <ThroughputCard buildingLabel={effLabel} />
       <InfraPressureCard building={effBld} />
     </section>

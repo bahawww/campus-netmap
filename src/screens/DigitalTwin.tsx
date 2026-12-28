@@ -758,7 +758,8 @@ function TwinBody() {
   const [ctlHost, setCtlHost] = useState<HTMLElement | null>(null) // ponsel: kolom kanan bawah, berisi Tampilan, Aksi peta, lalu kontrol kamera dari MapView
   const [mainW, setMainW] = useState(1440)
   const mainRef = useRef<HTMLDivElement>(null)
-  const [inspHidden, setInspHidden] = useState(false) // ] menyembunyikan kartu inspektor kanan
+  const [inspHidden, setInspHidden] = useState(false) // ] menyembunyikan kartu detail perangkat (mode lihat)
+  const [edPropsHidden, setEdPropsHidden] = useState(false) // ] menyembunyikan kartu Properti kanan (mode edit)
   const edPanel = useEditRail((st) => st.right) // editor desktop: kolom kanan sedang berisi panel
   const edRooms = useEditor((s) => s.mode !== 'building')
   const edFocus = useEditor((s) => s.focus)
@@ -790,8 +791,10 @@ function TwinBody() {
   useEffect(() => {
     if (wasEditing.current === editing) return
     wasEditing.current = editing
-    if (editing) refocus('[data-editor-done] button', '[data-editor-done]')
-    else {
+    if (editing) {
+      setEdPropsHidden(false)
+      refocus('[data-editor-done] button', '[data-editor-done]')
+    } else {
       // Masuk edit dari 'Semua gedung' memilih gedung pertama; Selesai mengembalikan ringkasan kampus, kecuali pengguna pindah gedung
       if (editAutoPick && useMapStore.getState().buildingId === editAutoPick) useMapStore.getState().setBuilding('')
       editAutoPick = null
@@ -928,7 +931,7 @@ function TwinBody() {
       }
       if (!mod && !e.altKey && !e.shiftKey) {
         if (e.key === '[') { e.preventDefault(); toggleSide(); return }
-        if (e.key === ']') { e.preventDefault(); setInspHidden((h) => !h); return }
+        if (e.key === ']') { e.preventDefault(); (editing ? setEdPropsHidden : setInspHidden)((h) => !h); return }
       }
       if (!mod && !e.altKey && !editing) {
         if (e.key === 'Escape') {
@@ -1003,6 +1006,7 @@ function TwinBody() {
     if (editAutoPick) useMapStore.getState().setBuilding(editAutoPick)
     side.setHidden(false)
     side.setSheet((s) => (s === 'closed' ? 'half' : s))
+    setEdPropsHidden(false)
     setEditing(true)
   }
 
@@ -1093,6 +1097,7 @@ function TwinBody() {
     ed.setTool('select')
     ed.select([deviceId])
     setInspHidden(false)
+    setEdPropsHidden(false)
     side.setHidden(false)
     side.setSheet((s) => (s === 'closed' ? 'half' : s))
   }
@@ -1173,7 +1178,7 @@ function TwinBody() {
   // Editor desktop: rail kanan 40 px di right-4 (16..56 px), kartu Properti 336 px di right-17 (68..404 px)
   // Mode lihat desktop: rail kanan 40 px di right-4, kartu Detail perangkat 336 px di right-17 (sama seperti mode edit)
   // Padding peta tetap ketika memilih supaya kanvas tidak bergeser; Kontrol 3D melayang di kiri Properti / rail
-  const edPad = inspHidden && !edPanel ? 68 : INSPECTOR_PAD
+  const edPad = edPropsHidden && !edPanel ? 68 : INSPECTOR_PAD
   const padRight = edDesk ? edPad : inspVisible ? INSPECTOR_PAD : !mobile && !topo ? 68 : 0
   const activeFloors = buildingId ? (data.buildings.find((b) => b.id === buildingId) ?? data.buildings[0]).floors : null
   const floorRail = !mobile && !topo && !sheetFull && activeFloors && (editing || activeFloors.length > 1)
@@ -1219,7 +1224,7 @@ function TwinBody() {
       )}
       {edDesk && (
         <Suspense fallback={edRooms && !side.hidden && !narrow ? <div className="pointer-events-auto absolute top-0 bottom-0 left-0 z-6 flex w-72 flex-col border-r border-line bg-canvas"><PanelSkeleton label="Memuat editor…" /></div> : null}>
-          <EditorPanel mobile={false} lapisanHidden={side.hidden} propsHidden={inspHidden} narrow={narrow} />
+          <EditorPanel mobile={false} lapisanHidden={side.hidden} propsHidden={edPropsHidden} onPropsHiddenChange={setEdPropsHidden} narrow={narrow} />
         </Suspense>
       )}
       {showBottomDock && (
