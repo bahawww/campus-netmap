@@ -81,6 +81,8 @@ describe('server mandiri', () => { // scrypt login + server nyata: >5 dtk saat s
       ws.on('error', (e) => { clearTimeout(t); bad(e) })
     })
     expect(ext).toMatch(/permessage-deflate/)
+    expect(ext).toMatch(/server_no_context_takeover/)
+    expect(ext).toMatch(/client_no_context_takeover/)
   }, 20_000)
 
   it('logout menutup socket /collab yang sedang terbuka dan mencabut sesi', async () => {
