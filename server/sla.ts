@@ -1,344 +1,257 @@
+import { Worker, isMainThread } from 'node:worker_threads'
 import type { ServerPlugin } from './host.ts'
 import { json } from './http.ts'
-import { db } from './db.ts'
-import { maintenanceRangesFor } from './maintenance.ts'
 import { readTopo } from './metrics/index.ts'
+import { getSnapshotVersion } from './doc.ts'
+import { invalidateSlaCache, onSlaCacheInvalidate, slaCacheGeneration, slaCacheGet, slaCacheGetStale, slaCacheSet } from './slaCache.ts'
+import {
+  DAYS,
+  dayGrid,
+  maintenanceDaysByBuilding,
+  parseSlaQuery,
+  slaPayload,
+  slaReport,
+  slaTarget,
+  type SlaTopo,
+} from './slaCompute.ts'
 
-// Laporan SLA dari data yang sudah ada: rtt_hourly (retensi 30 hari) untuk uptime/RTT/cakupan, status_events untuk insiden dan durasi down.
-// Uptime = sum(up)/sum(n): jam tanpa sampel tidak ikut dihitung (bukan down). Gedung = rata-rata berbobot sampel perangkatnya.
-// Jendela pemeliharaan (server/maintenance.ts) mengurangi penalti downtime dan menandai hari yang terdampak.
-export interface SlaRow {
-  id: string; name: string; building: string
-  uptime: number | null // persen; null = tanpa sampel
-  rtt: number | null // ms rata-rata
-  incidents: number // transisi ke down di luar pemeliharaan
-  longestDown: number // ms di luar pemeliharaan
-  coverage: number // persen jam berisi sampel dari jendela
-  n: number; up: number
-  maintenanceMs?: number
-  maintenanceDays?: string[]
-  devices?: SlaRow[]
+export { invalidateSlaCache }
+export {
+  DAYS,
+  dayGrid,
+  maintenanceDaysByBuilding,
+  parseSlaQuery,
+  slaPayload,
+  slaReport,
+  slaTarget,
 }
-export interface SlaReport {
-  days: number
-  by: 'device' | 'building'
-  target: number
-  from: number
-  to: number
-  rows: SlaRow[]
-  prevIncidents: number | null
-  avgUptime: number | null
-  orphanCount: number
-}
-export type SlaTopo = Topo
-type Topo = { buildings: { id: string; name: string }[]; devices: { id: string; name: string; building: string; type?: string }[] }
+export type { SlaReport, SlaRow, SlaTopo } from './slaCompute.ts'
 
-export const DAYS = [7, 30] as const
 const H = 3_600_000
-const DAY = 86_400_000
-// Map.groupBy baru ada di ES2024 (lib proyek ES2023)
-const groupBy = <T, K>(xs: T[], key: (x: T) => K) => { const m = new Map<K, T[]>(); for (const x of xs) { const k = key(x); const l = m.get(k); if (l) l.push(x); else m.set(k, [x]) } return m }
+type Topo = SlaTopo
 
-export function slaTarget(v = process.env.NETMAP_SLA_TARGET) {
-  const t = Number(v)
-  return v && Number.isFinite(t) && t > 0 && t <= 100 ? t : 99.5
-}
+const slaCacheKey = (
+  days: 7 | 30,
+  by: 'device' | 'building',
+  now: number,
+  target: number,
+  timeZone: string,
+) => `${days}\0${by}\0${target}\0${timeZone}\0${Math.floor(now / H)}\0${getSnapshotVersion()}\0${slaCacheGeneration()}`
 
-/** Validasi query; null = ditolak (400). */
-export function parseSlaQuery(qs: string): { days: 7 | 30; by: 'device' | 'building' } | null {
-  const q = new URLSearchParams(qs)
-  const days = Number(q.get('days') ?? 7), by = q.get('by') ?? 'building'
-  if (!DAYS.includes(days as 7) || (by !== 'device' && by !== 'building')) return null
-  return { days: days as 7 | 30, by }
-}
-
-function mergeRanges(ranges: { start: number; end: number }[]): { start: number; end: number }[] {
-  if (!ranges.length) return []
-  const sorted = [...ranges].filter((r) => r.end > r.start).sort((a, b) => a.start - b.start || a.end - b.end)
-  if (!sorted.length) return []
-  const out = [{ start: sorted[0].start, end: sorted[0].end }]
-  for (let i = 1; i < sorted.length; i++) {
-    const last = out[out.length - 1]
-    if (sorted[i].start <= last.end) last.end = Math.max(last.end, sorted[i].end)
-    else out.push({ start: sorted[i].start, end: sorted[i].end })
-  }
-  return out
-}
-
-function coveredMs(a: number, b: number, merged: { start: number; end: number }[]): number {
-  if (b <= a || !merged.length) return 0
-  let sum = 0
-  for (const m of merged) {
-    if (m.end <= a) continue
-    if (m.start >= b) break
-    sum += Math.min(b, m.end) - Math.max(a, m.start)
-  }
-  return sum
-}
-
-function daysOfRanges(merged: { start: number; end: number }[], fmt: Intl.DateTimeFormat): string[] {
-  if (!merged.length) return []
-  const out = new Set<string>()
-  for (const r of merged) {
-    for (let t = r.start; t < r.end; t += H) out.add(fmt.format(t))
-    out.add(fmt.format(r.end - 1))
-  }
-  return [...out].sort()
-}
-
-/** Kejadian per perangkat dalam satu jendela: transisi ke down dan lama down terpanjang (dikurangi jendela pemeliharaan bila diberikan). */
-function incidentsOf(
-  prior: Map<string, string>,
-  events: { t: number; id: string; status: string }[],
-  from: number,
-  to: number,
-  maintOf?: (id: string) => { start: number; end: number }[],
-) {
-  const inc = new Map<string, { incidents: number; longest: number }>()
-  const byId = groupBy(events, (e) => e.id)
-  for (const id of new Set([...byId.keys(), ...[...prior].filter(([, s]) => s === 'down').map(([k]) => k)])) {
-    const merged = maintOf ? maintOf(id) : []
-    let last = prior.get(id), since = last === 'down' ? from : null, incidents = 0, longest = 0
-    let fromEvent = false
-    const closeDown = (end: number) => {
-      if (since === null) return
-      const raw = Math.max(0, end - since)
-      const eff = Math.max(0, raw - coveredMs(since, end, merged))
-      if (eff > 0) {
-        if (fromEvent) incidents++
-        longest = Math.max(longest, eff)
-      }
-      since = null
-      fromEvent = false
-    }
-    for (const e of byId.get(id) ?? []) {
-      if (e.status === 'down' && last !== 'down') { since = e.t; fromEvent = true }
-      if (e.status !== 'down' && since !== null) closeDown(e.t)
-      last = e.status
-    }
-    if (since !== null) closeDown(to)
-    inc.set(id, { incidents, longest })
-  }
-  return inc
-}
-
-const statusBefore = (t: number) => new Map((db.prepare(`SELECT id, status FROM (
-  SELECT id, status, ROW_NUMBER() OVER (PARTITION BY id ORDER BY t DESC, seq DESC) AS rn
-  FROM status_events WHERE t < ?
-) WHERE rn = 1`).all(t) as { id: string; status: string }[]).map((e) => [e.id, e.status]))
-
-// Dihitung dengan cara yang sama dengan periode berjalan; null bila pemantauan belum menutupi periode itu (selisihnya menyesatkan)
-function previousIncidents(from: number, to: number, passiveIds: Set<string>, buildingOf: (id: string) => string | undefined): number | null {
-  const first = (db.prepare('SELECT MIN(hour) h FROM rtt_hourly').get() as { h: number | null }).h
-  if (first === null || first * H > from + DAY) return null
-  const events = (db.prepare('SELECT t, id, status FROM status_events WHERE t >= ? AND t < ? ORDER BY t, seq').all(from, to) as { t: number; id: string; status: string }[])
-    .filter((e) => !passiveIds.has(e.id))
-  const prior = new Map([...statusBefore(from)].filter(([id]) => !passiveIds.has(id)))
-  const maintOf = (id: string) => mergeRanges(maintenanceRangesFor(id, buildingOf(id), from, to))
-  return [...incidentsOf(prior, events, from, to, maintOf).values()].reduce((sum, x) => sum + x.incidents, 0)
-}
-
-export function slaReport(
+/** JSON laporan SLA; kunci = days, by, target, tz, jam berjalan, versi peta, generasi cache. */
+export function cachedSlaJson(
   topo: Topo,
   days: 7 | 30,
   by: 'device' | 'building',
   now = Date.now(),
   target = slaTarget(),
   timeZone = process.env.NETMAP_TZ || 'Asia/Jakarta',
-): SlaReport {
-  const hours = days * 24, nowH = Math.floor(now / H), from = (nowH - hours + 1) * H
-  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-  const passiveIds = new Set(topo.devices.filter((d) => d.type === 'patch').map((d) => d.id))
-  const dev = new Map(topo.devices.map((d) => [d.id, d]))
-  const bName = new Map(topo.buildings.map((b) => [b.id, b.name]))
-  const buildingOf = (id: string) => dev.get(id)?.building || undefined
+) {
+  const key = slaCacheKey(days, by, now, target, timeZone)
+  const hit = slaCacheGet(key)
+  if (hit) return hit
+  const body = JSON.stringify(slaPayload(topo, days, by, now, target, timeZone))
+  slaCacheSet(key, body)
+  return body
+}
 
-  const maintCache = new Map<string, { start: number; end: number }[]>()
-  const maintOf = (id: string) => {
-    const cached = maintCache.get(id)
-    if (cached) return cached
-    const m = mergeRanges(maintenanceRangesFor(id, buildingOf(id), from, now))
-    maintCache.set(id, m)
-    return m
+const workerEnabled = () => isMainThread && !process.env.JEST_WORKER_ID && process.env.NETMAP_SLA_WORKER !== '0'
+let slaWorker: Worker | null = null
+let slaJobSeq = 0
+let slaWorkerBusy = false
+const slaJobs = new Map<number, { resolve: (body: string) => void; reject: (err: Error) => void }>()
+const slaQueue: { id: number; payload: unknown; priority: boolean }[] = []
+const slaInflight = new Map<string, Promise<string>>()
+
+function failSlaJobs(err: Error) {
+  for (const job of slaJobs.values()) job.reject(err)
+  slaJobs.clear()
+  slaQueue.length = 0
+  slaWorkerBusy = false
+}
+
+function pumpSlaWorker() {
+  if (slaWorkerBusy || !slaQueue.length) return
+  const next = slaQueue.shift()!
+  slaWorkerBusy = true
+  try {
+    getSlaWorker().postMessage(next.payload)
+  } catch (err) {
+    slaWorkerBusy = false
+    const job = slaJobs.get(next.id)
+    slaJobs.delete(next.id)
+    job?.reject(err instanceof Error ? err : new Error(String(err)))
+    pumpSlaWorker()
   }
+}
 
-  const hourlyRows = (db.prepare(`SELECT id, hour, n, up, rtt_n, rtt_sum
-    FROM rtt_hourly WHERE hour > ? AND n > 0 ORDER BY id, hour`).all(nowH - hours) as { id: string; hour: number; n: number; up: number; rtt_n: number; rtt_sum: number }[])
-    .filter((r) => !passiveIds.has(r.id))
-
-  const aggMap = new Map<string, { n: number; up: number; rtt_n: number; rtt_sum: number; hours: number }>()
-  for (const r of hourlyRows) {
-    const merged = maintOf(r.id)
-    const overlap = coveredMs(r.hour * H, (r.hour + 1) * H, merged)
-    const down = Math.max(0, r.n - r.up)
-    const maintDown = overlap > 0 ? Math.min(down, Math.round(down * (overlap / H))) : 0
-    const effN = r.n - maintDown
-    const cur = aggMap.get(r.id) ?? { n: 0, up: 0, rtt_n: 0, rtt_sum: 0, hours: 0 }
-    cur.n += effN
-    cur.up += r.up
-    cur.rtt_n += r.rtt_n
-    cur.rtt_sum += r.rtt_sum
-    cur.hours += 1
-    aggMap.set(r.id, cur)
-  }
-
-  // Status terakhir sebelum jendela (perangkat yang sudah down saat jendela mulai) + kejadian di dalam jendela
-  const prior = new Map([...statusBefore(from)].filter(([id]) => !passiveIds.has(id)))
-  const events = (db.prepare('SELECT t, id, status FROM status_events WHERE t >= ? AND t <= ? ORDER BY t, seq').all(from, now) as { t: number; id: string; status: string }[])
-    .filter((e) => !passiveIds.has(e.id))
-
-  const inc = incidentsOf(prior, events, from, now, maintOf)
-
-  // H21: perangkat yang mati tanpa kejadian status (mis. tidak pernah merespons sejak sebelum data kejadian ada) sebelumnya
-  // tercatat "mati terlama 0" walau uptime-nya rendah. Pakai juga deretan jam berurutan yang sampelnya semua down.
-  const downHours = (db.prepare('SELECT id, hour FROM rtt_hourly WHERE hour > ? AND n > 0 AND up = 0 ORDER BY id, hour').all(nowH - hours) as { id: string; hour: number }[])
-    .filter((r) => !passiveIds.has(r.id))
-  for (const [id, list] of groupBy(downHours, (x) => x.id)) {
-    const merged = maintOf(id)
-    let startH = -Infinity, prev = -Infinity, best = 0
-    const flushRun = () => {
-      if (startH === -Infinity) return
-      const a = startH * H, b = (prev + 1) * H
-      best = Math.max(best, Math.max(0, b - a - coveredMs(a, b, merged)))
+function getSlaWorker() {
+  if (slaWorker) return slaWorker
+  const worker = new Worker(new URL('./slaWorker.ts', import.meta.url))
+  worker.on('message', (msg: { id: number; ok?: boolean; body?: string; error?: string }) => {
+    const job = slaJobs.get(msg.id)
+    slaJobs.delete(msg.id)
+    slaWorkerBusy = false
+    if (job) {
+      if (msg.ok && typeof msg.body === 'string') job.resolve(msg.body)
+      else job.reject(new Error(msg.error || 'sla worker gagal'))
     }
-    for (const { hour } of list) {
-      if (hour === prev + 1) prev = hour
-      else { flushRun(); startH = hour; prev = hour }
-    }
-    flushRun()
-    const e = inc.get(id) ?? { incidents: 0, longest: 0 }
-    inc.set(id, { incidents: e.incidents, longest: Math.max(e.longest, best) })
-  }
-
-  const row = (
-    id: string,
-    name: string,
-    building: string,
-    n: number,
-    up: number,
-    rttN: number,
-    rttSum: number,
-    covered: number,
-    slots: number,
-    incidents: number,
-    longestDown: number,
-    maintenanceMs: number,
-    maintenanceDays: string[],
-  ): SlaRow => ({
-    id, name, building,
-    uptime: n ? (up / n) * 100 : null,
-    rtt: rttN ? rttSum / rttN : null,
-    incidents, longestDown,
-    coverage: slots ? (covered / slots) * 100 : 0,
-    n, up,
-    maintenanceMs,
-    maintenanceDays,
+    pumpSlaWorker()
   })
-
-  const devRows = [...new Set([...aggMap.keys(), ...inc.keys()])]
-    .filter((id) => !passiveIds.has(id))
-    .map((id) => {
-      const r = aggMap.get(id), d = dev.get(id), e = inc.get(id)
-      const b = d?.building ?? ''
-      const merged = maintOf(id)
-      const mMs = merged.reduce((s, x) => s + (x.end - x.start), 0)
-      const mDays = daysOfRanges(merged, fmt)
-      return {
-        row: row(id, d?.name ?? id, bName.get(b) ?? (b || 'Tanpa gedung'), r?.n ?? 0, r?.up ?? 0, r?.rtt_n ?? 0, r?.rtt_sum ?? 0, r?.hours ?? 0, hours, e?.incidents ?? 0, e?.longest ?? 0, mMs, mDays),
-        b, rttN: r?.rtt_n ?? 0, covered: r?.hours ?? 0,
-      }
-    }).sort((x, y) => x.row.name.localeCompare(y.row.name))
-
-  const nonOrphans = devRows.filter((x) => !!x.b)
-  const orphanCount = devRows.length - nonOrphans.length
-  const totalN = nonOrphans.reduce((s, x) => s + x.row.n, 0)
-  const totalUp = nonOrphans.reduce((s, x) => s + x.row.up, 0)
-  const avgUptime = totalN > 0 ? (totalUp / totalN) * 100 : null
-
-  // Pembanding hanya untuk 7 hari: kejadian disimpan 30 hari, jadi 30 hari tidak punya periode sebelumnya
-  const prevIncidents = days === 7 ? previousIncidents(from - days * DAY, from, passiveIds, buildingOf) : null
-  const base = { days, by, target, from, to: now, prevIncidents, avgUptime, orphanCount }
-  if (by === 'device') return { ...base, rows: devRows.map((x) => x.row) }
-  const rows = [...groupBy(devRows, (x) => x.b)].map(([b, list]) => {
-    const sum = (f: (x: (typeof list)[number]) => number) => list.reduce((s, x) => s + f(x), 0)
-    const mDays = [...new Set(list.flatMap((x) => x.row.maintenanceDays ?? []))].sort()
-    const mMs = Math.max(0, ...list.map((x) => x.row.maintenanceMs ?? 0))
-    return {
-      ...row(
-        b, list[0].row.building, list[0].row.building,
-        sum((x) => x.row.n), sum((x) => x.row.up), sum((x) => x.rttN), sum((x) => (x.row.rtt ?? 0) * x.rttN),
-        sum((x) => x.covered), hours * list.length,
-        sum((x) => x.row.incidents), Math.max(...list.map((x) => x.row.longestDown)),
-        mMs, mDays,
-      ),
-      devices: list.map((x) => x.row),
-    }
-  }).sort((x, y) => x.name.localeCompare(y.name))
-  return { ...base, rows }
+  worker.on('error', (err) => {
+    slaWorker = null
+    failSlaJobs(err instanceof Error ? err : new Error(String(err)))
+  })
+  worker.on('exit', (code) => {
+    slaWorker = null
+    if (slaJobs.size || slaQueue.length) failSlaJobs(new Error(`sla worker berhenti dengan kode ${code}`))
+    else slaWorkerBusy = false
+  })
+  slaWorker = worker
+  return worker
 }
 
-/** Satu karakter per hari (terlama dulu) per gedung: u semua online, p gangguan sebagian, d ada jam saat seluruh gedung mati, - tanpa data. */
-export function dayGrid(topo: Topo, now = Date.now(), days = 30, timeZone = process.env.NETMAP_TZ || 'Asia/Jakarta') {
-  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-  const slot = new Map(Array.from({ length: days }, (_, i) => [fmt.format(now - (days - 1 - i) * DAY), i]))
-  const passiveIds = new Set(topo.devices.filter((d) => d.type === 'patch').map((d) => d.id))
-  const building = new Map(topo.devices.filter((d) => !passiveIds.has(d.id)).map((d) => [d.id, d.building]))
-  // jam -> gedung -> jumlah sampel dan yang hidup
-  const hours = new Map<string, { n: number; up: number; hour: number; b: string }>()
-  for (const r of db.prepare('SELECT id, hour, n, up FROM rtt_hourly WHERE hour > ? AND n > 0').all(Math.floor(now / H) - days * 24) as { id: string; hour: number; n: number; up: number }[]) {
-    const b = building.get(r.id)
-    if (b === undefined) continue
-    const k = `${b} ${r.hour}`, x = hours.get(k) ?? { n: 0, up: 0, hour: r.hour, b }
-    x.n += r.n; x.up += r.up
-    hours.set(k, x)
-  }
-  const rank = { '-': 0, m: 1, u: 2, p: 3, d: 4 } as const
-  const out: Record<string, (keyof typeof rank)[]> = Object.fromEntries(topo.buildings.map((b) => [b.id, Array(days).fill('-')]))
-  const from = (Math.floor(now / H) - days * 24 + 1) * H
-  for (const b of topo.buildings) {
-    const merged = mergeRanges(maintenanceRangesFor('', b.id, from, now))
-    for (const day of daysOfRanges(merged, fmt)) {
-      const i = slot.get(day)
-      if (i !== undefined && out[b.id]) out[b.id][i] = 'm'
-    }
-  }
-  for (const x of hours.values()) {
-    const i = slot.get(fmt.format(x.hour * H)), row = out[x.b]
-    if (i === undefined || !row) continue
-    const mark = x.up === x.n ? 'u' : x.up === 0 ? 'd' : 'p'
-    if (rank[mark] > rank[row[i]]) row[i] = mark
-  }
-  return Object.fromEntries(Object.entries(out).map(([b, row]) => [b, row.join('')]))
+function computeSlaJsonInWorker(
+  topo: Topo,
+  days: 7 | 30,
+  by: 'device' | 'building',
+  now: number,
+  target: number,
+  timeZone: string,
+  priority = true,
+) {
+  const id = ++slaJobSeq
+  return new Promise<string>((resolve, reject) => {
+    slaJobs.set(id, { resolve, reject })
+    const item = { id, payload: { id, topo, days, by, now, target, timeZone }, priority }
+    if (priority) {
+      const i = slaQueue.findIndex((q) => !q.priority)
+      if (i === -1) slaQueue.push(item)
+      else slaQueue.splice(i, 0, item)
+    } else slaQueue.push(item)
+    pumpSlaWorker()
+  })
 }
 
-export function maintenanceDaysByBuilding(topo: Topo, now = Date.now(), days = 30, timeZone = process.env.NETMAP_TZ || 'Asia/Jakarta'): Record<string, string[]> {
-  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-  const from = (Math.floor(now / H) - days * 24 + 1) * H
-  const out: Record<string, string[]> = {}
-  for (const b of topo.buildings) {
-    const merged = mergeRanges(maintenanceRangesFor('', b.id, from, now))
-    if (merged.length) out[b.id] = daysOfRanges(merged, fmt)
+/** Sama dengan cachedSlaJson, tetapi miss dihitung di worker agar event loop tetap melayani /api/status. */
+export async function cachedSlaJsonAsync(
+  topo: Topo,
+  days: 7 | 30,
+  by: 'device' | 'building',
+  now = Date.now(),
+  target = slaTarget(),
+  timeZone = process.env.NETMAP_TZ || 'Asia/Jakarta',
+  priority = true,
+) {
+  const key = slaCacheKey(days, by, now, target, timeZone)
+  const hit = slaCacheGet(key)
+  if (hit) return hit
+  const flight = `${days}\0${by}\0${target}\0${timeZone}\0${Math.floor(now / H)}`
+  const pending = slaInflight.get(flight)
+  const stale = slaCacheGetStale(key)
+  if (stale) {
+    if (!pending) void refreshSlaCache(topo, days, by, now, target, timeZone, flight, priority)
+    return stale
   }
-  return out
+  if (pending) return pending
+  return refreshSlaCache(topo, days, by, now, target, timeZone, flight, priority)
+}
+
+function refreshSlaCache(
+  topo: Topo,
+  days: 7 | 30,
+  by: 'device' | 'building',
+  now: number,
+  target: number,
+  timeZone: string,
+  flight: string,
+  priority: boolean,
+) {
+  const pending = slaInflight.get(flight)
+  if (pending) return pending
+  const work = (async () => {
+    const gen = slaCacheGeneration()
+    let body: string
+    if (workerEnabled()) {
+      try { body = await computeSlaJsonInWorker(topo, days, by, now, target, timeZone, priority) }
+      catch { body = JSON.stringify(slaPayload(topo, days, by, now, target, timeZone)) }
+    } else {
+      body = JSON.stringify(slaPayload(topo, days, by, now, target, timeZone))
+    }
+    // Jangan tulis hasil lama ke generasi baru: monitor bisa invalidasi selagi worker masih menghitung.
+    if (slaCacheGeneration() === gen) slaCacheSet(slaCacheKey(days, by, now, target, timeZone), body)
+    return body
+  })().finally(() => { slaInflight.delete(flight) })
+  slaInflight.set(flight, work)
+  return work
+}
+
+async function ensureSlaFresh(
+  topo: Topo,
+  days: 7 | 30,
+  by: 'device' | 'building',
+  now: number,
+  target: number,
+  timeZone: string,
+) {
+  const key = slaCacheKey(days, by, now, target, timeZone)
+  const hit = slaCacheGet(key)
+  if (hit) return hit
+  return refreshSlaCache(topo, days, by, now, target, timeZone, key, false)
+}
+
+let warmTimer: ReturnType<typeof setTimeout> | undefined
+let warming = false
+let warmAgain = false
+/** Setelah invalidasi monitor/pemeliharaan: isi ulang payload umum di latar, supaya GET berikutnya kena cache. */
+export function scheduleSlaWarm() {
+  if (!isMainThread) return
+  if (warming) { warmAgain = true; return }
+  if (warmTimer) clearTimeout(warmTimer)
+  warmTimer = setTimeout(() => {
+    warmTimer = undefined
+    warming = true
+    const topo = readTopo()
+    const now = Date.now()
+    const target = slaTarget()
+    const timeZone = process.env.NETMAP_TZ || 'Asia/Jakarta'
+    void Promise.all(DAYS.map((days) => ensureSlaFresh(topo, days, 'building', now, target, timeZone).catch(() => undefined)))
+      .finally(() => {
+        warming = false
+        if (warmAgain) { warmAgain = false; scheduleSlaWarm() }
+      })
+  }, 0)
+  warmTimer.unref()
 }
 
 // GET /api/sla?days=7|30&by=device|building (viewer: gerbang login sudah di depan semua /api)
+// GET /api/sla/target -> { slaTarget } untuk dashboard, tanpa menghitung laporan.
 export function sla(): ServerPlugin {
   return {
     name: 'netmap-sla',
     install(server) {
+      onSlaCacheInvalidate(scheduleSlaWarm)
       server.middlewares.use('/api/sla', (req, res) => {
         const [path, qs = ''] = (req.url ?? '/').split('?')
-        if (req.method !== 'GET' || path !== '/') return json(res, 404, { error: 'url' })
+        if (req.method !== 'GET') return json(res, 404, { error: 'url' })
+        if (path === '/target') return json(res, 200, { slaTarget: slaTarget() })
+        if (path !== '/') return json(res, 404, { error: 'url' })
         const p = parseSlaQuery(qs)
         if (!p) return json(res, 400, { error: 'days 7|30, by device|building' })
-        const topo = readTopo()
-        const tz = process.env.NETMAP_TZ || 'Asia/Jakarta'
-        const now = Date.now()
-        json(res, 200, {
-          ...slaReport(topo, p.days, p.by, now, slaTarget(), tz),
-          ...(p.by === 'building' && { grid: dayGrid(topo, now, 30, tz), maintenanceDays: maintenanceDaysByBuilding(topo, now, 30, tz), tz }),
-        })
+        const now = Date.now(), target = slaTarget(), timeZone = process.env.NETMAP_TZ || 'Asia/Jakarta'
+        const key = slaCacheKey(p.days, p.by, now, target, timeZone)
+        const send = (body: string) => {
+          res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+          res.end(body)
+        }
+        const hit = slaCacheGet(key)
+        if (hit) return send(hit)
+        const stale = slaCacheGetStale(key)
+        if (stale) {
+          void cachedSlaJsonAsync(readTopo(), p.days, p.by, now, target, timeZone).catch(() => undefined)
+          return send(stale)
+        }
+        return cachedSlaJsonAsync(readTopo(), p.days, p.by, now, target, timeZone).then(send)
       })
     },
   }

@@ -84,7 +84,7 @@ const hm = (t: number) => time(t).replace(':', '.')
 const joinNames = (names: readonly string[]) =>
   names.length <= 2 ? names.join(' dan ') : names.length === 3 ? `${names[0]}, ${names[1]}, dan ${names[2]}` : `${names.slice(0, 2).join(', ')}, dan ${num(names.length - 2)} gedung lain`
 
-// Telemetri 24 jam (/api/nms?hours=1: deret jam saja) dan target SLA (/api/sla, sekali per sesi).
+// Telemetri 24 jam (/api/nms?hours=1: deret jam saja) dan target SLA (/api/sla/target, sekali per sesi).
 // Disegarkan tiap menit selagi tab terlihat.
 let slaTarget: number | null = null
 function useTelemetry() {
@@ -95,10 +95,10 @@ function useTelemetry() {
     const load = () => loadNmsHours().then((s) => { if (live) setStats(s) }, () => {})
     void load()
     if (slaTarget === null) {
-      void fetch('/api/sla?days=7&by=building')
+      void fetch('/api/sla/target')
         .then(authed)
-        .then((r) => (r.ok ? (r.json() as Promise<{ target?: number }>) : null))
-        .then((r) => { if (typeof r?.target === 'number') { slaTarget = r.target; if (live) setTarget(r.target) } }, () => {})
+        .then((r) => (r.ok ? (r.json() as Promise<{ slaTarget?: number }>) : null))
+        .then((r) => { if (typeof r?.slaTarget === 'number') { slaTarget = r.slaTarget; if (live) setTarget(r.slaTarget) } }, () => {})
     }
     const id = setInterval(() => { if (!document.hidden) void load() }, 60_000)
     return () => { live = false; clearInterval(id) }

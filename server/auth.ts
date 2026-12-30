@@ -273,6 +273,11 @@ function readSiteConfig(): Record<string, unknown> {
   const name = (typeof parsed.name === 'string' && parsed.name.trim()) ? parsed.name.trim() : currentSiteName()
   return { ...parsed, name, campusName: name }
 }
+// Sama dengan slaTarget() di server/sla.ts; tidak diimpor dari sana supaya auth tidak membentuk siklus dengan maintenance.
+function operationalSlaTarget(v = process.env.NETMAP_SLA_TARGET) {
+  const t = Number(v)
+  return v && Number.isFinite(t) && t > 0 && t <= 100 ? t : 99.5
+}
 
 function validateSiteConfig(input: Record<string, unknown>, prev: Record<string, unknown>): { ok: true; value: Record<string, unknown> } | { ok: false; message: string } {
   const next: Record<string, unknown> = { ...prev }
@@ -471,7 +476,11 @@ export function auth(env: { NETMAP_USER?: string; NETMAP_PASS?: string }): Serve
         }
         if (path === '/api/me') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return void res.end(JSON.stringify(user)) }
         if (path === '/api/site') {
-          if (req.method === 'GET') return json(res, 200, readSiteConfig())
+          if (req.method === 'GET') {
+            const cfg = readSiteConfig()
+            const sla = typeof cfg.slaTarget === 'number' ? cfg.slaTarget : operationalSlaTarget()
+            return json(res, 200, { ...cfg, slaTarget: sla })
+          }
           if (req.method !== 'PUT') return json(res, 405, { ok: false, message: 'Metode tidak didukung' })
           if (!can(user, 'admin')) return json(res, 403, { ok: false, message: 'Hanya admin' })
           return void jsonBody(req).then((o) => {

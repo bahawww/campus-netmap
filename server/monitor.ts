@@ -15,6 +15,7 @@ import { correlate, onStatus } from './alarms.ts'
 import { fetchLnms, matchDevices, type LnmsAlert, type LnmsDevice, type LnmsPorts } from './librenms.ts'
 import { gridTimes, RANGE_GRID, RANGES, type Range } from '../shared/ranges.ts'
 import { getVendorHub, ingestProbeSnapshots, type DeviceSnapshot } from './vendors/index.ts'
+import { invalidateSlaCache } from './slaCache.ts'
 
 // Pemantau status perangkat. Empat sumber:
 // - vendors: NETMAP_MONITOR_SOURCE=vendors + NETMAP_VENDOR_MODE=mock|live. Mengalahkan tiga sumber di bawah.
@@ -224,6 +225,7 @@ export function monitor(): ServerPlugin {
             Object.entries(j.state ?? {}).forEach(([k, v]) => db.prepare('INSERT OR REPLACE INTO device_status (id, data) VALUES (?, ?)').run(k, JSON.stringify(v)))
             ;(j.events ?? []).forEach((e) => db.prepare('INSERT INTO status_events (t, id, name, status) VALUES (?, ?, ?, ?)').run(e.t, e.id, e.name, e.status))
           })
+          invalidateSlaCache()
         } catch (e) { log(`netmap: status.json lama tidak terbaca: ${e}`) }
         meta.set('legacy_status', String(Date.now()))
       }
@@ -293,6 +295,7 @@ export function monitor(): ServerPlugin {
           }
           correlate()
         })
+        invalidateSlaCache()
       }
 
       let running = false
@@ -341,6 +344,7 @@ export function monitor(): ServerPlugin {
         db.prepare('DELETE FROM status_events WHERE seq <= (SELECT MAX(seq) FROM status_events) - ?').run(MAX_EVENTS)
         pruneAudit()
         pruneNotifications()
+        invalidateSlaCache()
       }
       // Mode vendors: tiap putaran poll VendorHub menjadi satu putaran apply(). ok = UP, down = gagal (DOWN setelah 2 kali),
       // error/unmanaged = tidak diketahui (status dibuang, sama seperti perangkat yang tidak cocok di LibreNMS).

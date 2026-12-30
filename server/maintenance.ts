@@ -3,6 +3,7 @@ import { audit } from './audit.ts'
 import { can, reqUser } from './auth.ts'
 import { db } from './db.ts'
 import { body, json } from './http.ts'
+import { invalidateSlaCache } from './slaCache.ts'
 
 // Jendela pemeliharaan: menekan alert keluar dan mengeluarkan downtime terencana dari penalti SLA.
 export type MaintenanceScope = 'device' | 'building' | 'all'
@@ -79,6 +80,7 @@ export function maintenance(): ServerPlugin {
           const id = Number(r.lastInsertRowid)
           audit(user, 'maintenance.buat', `#${id} ${title}`, `${scope}${target ? `:${target}` : ''}`)
           const created = db.prepare('SELECT id, title, start, "end", scope, target, created_by, created FROM maintenance WHERE id = ?').get(id)
+          invalidateSlaCache()
           return json(res, 201, created)
         }
         const m = /^\/(\d{1,15})$/.exec(path)
@@ -89,6 +91,7 @@ export function maintenance(): ServerPlugin {
           if (!cur) return json(res, 404, { error: 'tidak ada' })
           db.prepare('DELETE FROM maintenance WHERE id = ?').run(id)
           audit(user, 'maintenance.hapus', `#${id} ${cur.title}`)
+          invalidateSlaCache()
           return json(res, 200, { ok: true, id })
         }
         return json(res, 404, { error: 'url' })
