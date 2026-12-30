@@ -1,8 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
-import { librenms, useLive, useLiveDevices, useReplay, type LnmsDevice } from '../live'
+import { librenms, useLive, useLiveDevices, useReplay, type LiveState, type LnmsDevice } from '../live'
 import { useMetrics } from '../metrics/client'
-import { buildTelemetrySnapshot, deviceTelemetryStatus } from '../telemetry'
+import { buildTelemetrySnapshot, deviceTelemetryStatus, WARN_LATENCY_MS } from '../telemetry'
 import type { DeviceProps } from '../types'
+
+/** Sidik perangkat yang RTT-nya sudah di ambang Peringatan. Poll yang hanya mengubah RTT di sisi yang sama tidak mengganti sidik ini. */
+export function liveRttWarnKey(devices: Readonly<Record<string, Pick<LiveState, 'rtt'>>> | undefined): string {
+  if (!devices) return ''
+  const ids: string[] = []
+  for (const id of Object.keys(devices).sort()) {
+    const rtt = devices[id]?.rtt
+    if (rtt != null && Number.isFinite(rtt) && rtt >= WARN_LATENCY_MS) ids.push(id)
+  }
+  return ids.join('\0')
+}
 
 const LNMS_POLL_MS = 60_000
 let lnmsCache: Record<string, LnmsDevice> | undefined
@@ -59,7 +70,9 @@ export function useWarnIds(
   lnmsOverride?: Readonly<Record<string, Pick<LnmsDevice, 'ports'>>>,
 ): Set<string> {
   const live = useLiveDevices()
-  const liveRtt = useLive((s) => (s.enabled ? s.devices : undefined))
+  // Sidik ambang RTT: poll yang hanya mengubah nilai RTT di sisi yang sama menjaga state peringatan.
+  const liveRttKey = useLive((s) => (s.enabled ? liveRttWarnKey(s.devices) : ''))
+  const liveOn = useLive((s) => s.enabled)
   const source = useLive((s) => s.source)
   const mDevices = useMetrics((s) => s.devices)
   const replay = useReplay((s) => s.on && s.t !== null)
@@ -67,7 +80,8 @@ export function useWarnIds(
   const activeLnms = source === 'librenms' && !replay ? (lnmsOverride ?? sharedLnms) : lnmsOverride
   return useMemo(() => {
     if (replay) return new Set<string>()
+    const liveRtt = liveOn ? useLive.getState().devices : undefined
     const snap = buildTelemetrySnapshot(mDevices, undefined, activeLnms, liveRtt)
     return new Set(devs.filter((d) => deviceTelemetryStatus(d, live, snap) === 'warn').map((d) => d.id))
-  }, [devs, live, liveRtt, mDevices, activeLnms, replay])
+  }, [devs, live, liveOn, liveRttKey, mDevices, activeLnms, replay])
 }
