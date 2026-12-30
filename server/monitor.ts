@@ -2,9 +2,11 @@ import { execFile } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib'
 import type { IncomingMessage } from 'node:http'
 import type { ServerPlugin } from './host.ts'
 import { json } from './http.ts'
+import { MIN } from './compress.ts'
 import { dataDir, db, meta, tx } from './db.ts'
 import { doc } from './doc.ts'
 import { pruneAudit } from './audit.ts'
@@ -393,30 +395,12 @@ export function monitor(): ServerPlugin {
       // GET /api/nms/series?range=1h|24h|7d|30d[&building=<id>] -> deret grafik Pemantauan untuk rentang itu
       const hoursGrid = (nowH: number, hourly: Map<number, { n: number; up: number; rttN: number; rttSum: number }>) =>
         Array.from({ length: 24 }, (_, i) => nowH - 23 + i).map((h) => { const x = hourly.get(h); return { t: h * 3_600_000, n: x?.n ?? 0, up: x?.up ?? 0, avg: x?.rttN ? x.rttSum / x.rttN : null } })
-      server.middlewares.use('/api/nms', (req, res) => {
-        const p = pathOf(req.url)
-        if (p === '/series' && req.method === 'GET') {
-          const q = new URLSearchParams((req.url ?? '').split('?')[1])
-          const range = (q.get('range') ?? '24h') as Range
-          if (!RANGES.includes(range)) return json(res, 400, { error: 'range harus 1h, 24h, 7d, atau 30d' })
-          return json(res, 200, cachedSeries(range, q.get('building'), Date.now()))
-        }
-        if (p !== '/' && p !== '') return json(res, 404, { error: 'url' })
-        if (req.method !== 'GET') return json(res, 405, { error: 'method' })
-        const now = Date.now(), nowH = Math.floor(now / 3_600_000)
+      // Ringkasan penuh membaca ~7 hari rtt_hourly; JSON + gzip/br dipakai bersama semua pembuka halaman selama 2 menit
+      let nmsCache: { at: number; json: string; gzip: Buffer; br: Buffer } | null = null
+      const nmsSummary = (now: number) => {
+        if (nmsCache && now - nmsCache.at < 120_000) return nmsCache
+        const nowH = Math.floor(now / 3_600_000)
         const passive = passiveIds()
-        const hoursOnly = new URLSearchParams((req.url ?? '').split('?')[1]).get('hours') === '1'
-        if (hoursOnly) {
-          const rows = db.prepare('SELECT id, hour, n, up, rtt_n, rtt_sum FROM rtt_hourly WHERE hour > ?').all(nowH - 24) as { id: string; hour: number; n: number; up: number; rtt_n: number; rtt_sum: number }[]
-          const hourly = new Map<number, { n: number; up: number; rttN: number; rttSum: number }>()
-          for (const r of rows) {
-            if (passive.has(r.id)) continue
-            const h = hourly.get(r.hour) ?? { n: 0, up: 0, rttN: 0, rttSum: 0 }
-            h.n += r.n; h.up += r.up; h.rttN += r.rtt_n; h.rttSum += r.rtt_sum
-            hourly.set(r.hour, h)
-          }
-          return json(res, 200, { now, hours: hoursGrid(nowH, hourly) })
-        }
         const rows = db.prepare('SELECT id, hour, n, up, rtt_n, rtt_sum FROM rtt_hourly WHERE hour > ? ORDER BY hour').all(nowH - 168) as { id: string; hour: number; n: number; up: number; rtt_n: number; rtt_sum: number }[]
         type Agg = { n24: number; up24: number; n7: number; up7: number; rttN: number; rttSum: number; series: { t: number; n: number; up: number; avg: number | null }[] }
         const devices: Record<string, Agg> = {}
@@ -434,7 +418,59 @@ export function monitor(): ServerPlugin {
           }
         }
         const hours = hoursGrid(nowH, hourly)
-        json(res, 200, { now, devices: Object.fromEntries(Object.entries(devices).map(([id, d]) => [id, { up24: d.n24 ? d.up24 / d.n24 : null, up7: d.n7 ? d.up7 / d.n7 : null, rtt24: d.rttN ? d.rttSum / d.rttN : null, series: d.series }])), hours, probes: listProbes(now) })
+        const body = { now, devices: Object.fromEntries(Object.entries(devices).map(([id, d]) => [id, { up24: d.n24 ? d.up24 / d.n24 : null, up7: d.n7 ? d.up7 / d.n7 : null, rtt24: d.rttN ? d.rttSum / d.rttN : null, series: d.series }])), hours, probes: listProbes(now) }
+        const jsonBody = JSON.stringify(body)
+        nmsCache = { at: now, json: jsonBody, gzip: gzipSync(jsonBody), br: brotliCompressSync(jsonBody, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 } }) }
+        return nmsCache
+      }
+      const sendNms = (req: IncomingMessage, res: Parameters<typeof json>[0], now: number) => {
+        const hit = nmsSummary(now)
+        const accept = String(req.headers['accept-encoding'] ?? '')
+        const headers: Record<string, string | number> = { 'content-type': 'application/json', 'cache-control': 'no-store' }
+        if (hit.json.length >= MIN && /\bbr\b/.test(accept)) {
+          headers['content-encoding'] = 'br'
+          headers.vary = 'Accept-Encoding'
+          headers['content-length'] = hit.br.length
+          res.writeHead(200, headers)
+          res.end(hit.br)
+          return
+        }
+        if (hit.json.length >= MIN && /\bgzip\b/.test(accept)) {
+          headers['content-encoding'] = 'gzip'
+          headers.vary = 'Accept-Encoding'
+          headers['content-length'] = hit.gzip.length
+          res.writeHead(200, headers)
+          res.end(hit.gzip)
+          return
+        }
+        res.writeHead(200, headers)
+        res.end(hit.json)
+      }
+      server.middlewares.use('/api/nms', (req, res) => {
+        const p = pathOf(req.url)
+        if (p === '/series' && req.method === 'GET') {
+          const q = new URLSearchParams((req.url ?? '').split('?')[1])
+          const range = (q.get('range') ?? '24h') as Range
+          if (!RANGES.includes(range)) return json(res, 400, { error: 'range harus 1h, 24h, 7d, atau 30d' })
+          return json(res, 200, cachedSeries(range, q.get('building'), Date.now()))
+        }
+        if (p !== '/' && p !== '') return json(res, 404, { error: 'url' })
+        if (req.method !== 'GET') return json(res, 405, { error: 'method' })
+        const hoursOnly = new URLSearchParams((req.url ?? '').split('?')[1]).get('hours') === '1'
+        if (hoursOnly) {
+          const now = Date.now(), nowH = Math.floor(now / 3_600_000)
+          const passive = passiveIds()
+          const rows = db.prepare('SELECT id, hour, n, up, rtt_n, rtt_sum FROM rtt_hourly WHERE hour > ?').all(nowH - 24) as { id: string; hour: number; n: number; up: number; rtt_n: number; rtt_sum: number }[]
+          const hourly = new Map<number, { n: number; up: number; rttN: number; rttSum: number }>()
+          for (const r of rows) {
+            if (passive.has(r.id)) continue
+            const h = hourly.get(r.hour) ?? { n: 0, up: 0, rttN: 0, rttSum: 0 }
+            h.n += r.n; h.up += r.up; h.rttN += r.rtt_n; h.rttSum += r.rtt_sum
+            hourly.set(r.hour, h)
+          }
+          return json(res, 200, { now, hours: hoursGrid(nowH, hourly) })
+        }
+        sendNms(req, res, Date.now())
       })
 
       // GET /api/librenms -> data LibreNMS terakhir untuk dashboard (login dijaga plugin auth). Tanpa konfigurasi: { enabled: false }
