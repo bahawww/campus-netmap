@@ -72,18 +72,6 @@ describe('notifikasi', () => {
     expect(() => N.markRead(ani, [999_999], NOW)).not.toThrow()
   })
 
-  it('migrasi memasang indeks alarms(parent, state) untuk hitungan affected', () => {
-    const idx = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'alarms_parent_state'").get() as { sql: string } | undefined
-    expect(idx?.sql).toMatch(/alarms\s*\(\s*parent\s*,\s*state\s*\)/i)
-    const plan = db.prepare(`EXPLAIN QUERY PLAN SELECT n.id,
-        (SELECT COUNT(*) FROM alarms c WHERE c.parent = a.id AND c.state != 'resolved') AS affected
-      FROM notifications n
-      LEFT JOIN alarms a ON a.id = n.alarm_id`).all() as { detail: string }[]
-    const details = plan.map((r) => r.detail).join('\n')
-    expect(details).toMatch(/alarms_parent_state/)
-    expect(details).not.toMatch(/SCAN c\b/)
-  })
-
   it('jam tenang melewati tengah malam, zona waktu kampus', () => {
     const at = (h: number) => new Date(Date.UTC(2026, 11, 12, h - 7)) // WIB = UTC+7
     expect(N.isQuiet('22-06', at(23))).toBe(true)

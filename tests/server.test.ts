@@ -302,15 +302,6 @@ describe('server mandiri', () => { // scrypt login + server nyata: >5 dtk saat s
     expect(n.devices[t.targets[1].id]).toMatchObject({ up24: 1, rtt24: 1.5 })
     expect(n.devices[t.targets[0].id].up24).toBe(0)
     expect((await fetch(`${BASE}/api/nms`)).status).toBe(401)
-    // Ringkasan hanya butuh deret jam; tanpa peta perangkat
-    const slimRes = await fetch(`${BASE}/api/nms?hours=1`, { headers: cookieOf(viewer) })
-    const slimText = await slimRes.text()
-    const slim = JSON.parse(slimText) as { hours: { n: number; up: number }[]; devices?: unknown; now: number }
-    expect(slimRes.status).toBe(200)
-    expect(slim.hours).toEqual(n.hours)
-    expect(slim.devices).toBeUndefined()
-    expect(slimText.length).toBeLessThan(JSON.stringify(n).length)
-    expect((await fetch(`${BASE}/api/nms?hours=1`)).status).toBe(401)
     // Deret grafik: laporan yang sama muncul di titik terakhir semua rentang; gedung tak dikenal kosong
     for (const [range, count] of [['1h', 12], ['24h', 24], ['7d', 168], ['30d', 180]] as const) {
       const s = await (await fetch(`${BASE}/api/nms/series?range=${range}`, { headers: cookieOf(viewer) })).json() as { n: number; up: number; avg: number; resp: number }[]

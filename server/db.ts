@@ -52,8 +52,6 @@ const MIGRATIONS = [
   // Agregat trafik antarmuka per jam dan pembatasan gedung per pengguna
   `CREATE TABLE IF NOT EXISTS iface_hourly (device TEXT NOT NULL, iface TEXT NOT NULL, hour INTEGER NOT NULL, n INTEGER NOT NULL, in_bps_sum REAL NOT NULL, out_bps_sum REAL NOT NULL, err_sum INTEGER NOT NULL, cpu_sum REAL, mem_sum REAL, PRIMARY KEY (device, iface, hour));
    ALTER TABLE users ADD COLUMN allowed_buildings TEXT;`,
-  // Hitung anak alarm aktif (notifications.affected, alertOut): subquery parent+state tanpa indeks men-scan seluruh tabel alarms
-  `CREATE INDEX alarms_parent_state ON alarms (parent, state);`,
 ]
 
 // Satu koneksi per proses, juga saat modul server dimuat ulang (globalThis tetap)
