@@ -62,4 +62,31 @@ describe('laporan SLA', () => {
     expect(S.slaTarget('99.9')).toBe(99.9)
     for (const v of ['', 'x', '0', '101']) expect(S.slaTarget(v)).toBe(99.5)
   })
+  it('cache JSON SLA: hit kedua memakai payload yang sama sampai invalidate', () => {
+    S.invalidateSlaCache()
+    const first = S.cachedSlaJson(topo, 7, 'device', NOW, 99.5, 'Asia/Jakarta')
+    const parsed = JSON.parse(first) as { rows: { id: string; n: number }[] }
+    const a = parsed.rows.find((x) => x.id === 'a')!
+    db.prepare('INSERT INTO rtt_hourly (id, hour, n, up, rtt_n, rtt_sum) VALUES (?, ?, ?, ?, ?, ?)').run('a', NOW_H - 2, 10, 10, 10, 10)
+    const stale = S.cachedSlaJson(topo, 7, 'device', NOW, 99.5, 'Asia/Jakarta')
+    expect(stale).toBe(first)
+    expect(JSON.parse(stale).rows.find((x: { id: string }) => x.id === 'a').n).toBe(a.n)
+    S.invalidateSlaCache()
+    const fresh = JSON.parse(S.cachedSlaJson(topo, 7, 'device', NOW, 99.5, 'Asia/Jakarta')) as { rows: { id: string; n: number }[] }
+    expect(fresh.rows.find((x) => x.id === 'a')!.n).toBe(a.n + 10)
+  })
+  it('cache SLA memisahkan days, by, target, dan tz', () => {
+    S.invalidateSlaCache()
+    const a = S.cachedSlaJson(topo, 7, 'building', NOW, 99.5, 'Asia/Jakarta')
+    const b = S.cachedSlaJson(topo, 30, 'building', NOW, 99.5, 'Asia/Jakarta')
+    const c = S.cachedSlaJson(topo, 7, 'device', NOW, 99.5, 'Asia/Jakarta')
+    const d = S.cachedSlaJson(topo, 7, 'building', NOW, 99.9, 'Asia/Jakarta')
+    const e = S.cachedSlaJson(topo, 7, 'building', NOW, 99.5, 'UTC')
+    expect(JSON.parse(a).days).toBe(7)
+    expect(JSON.parse(b).days).toBe(30)
+    expect(JSON.parse(c).by).toBe('device')
+    expect(JSON.parse(d).target).toBe(99.9)
+    expect(JSON.parse(e).tz).toBe('UTC')
+    expect(new Set([a, b, c, d, e]).size).toBe(5)
+  })
 })

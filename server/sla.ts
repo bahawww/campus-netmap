@@ -3,6 +3,10 @@ import { json } from './http.ts'
 import { db } from './db.ts'
 import { maintenanceRangesFor } from './maintenance.ts'
 import { readTopo } from './metrics/index.ts'
+import { getSnapshotVersion } from './doc.ts'
+import { invalidateSlaCache, slaCacheGeneration, slaCacheGet, slaCacheSet } from './slaCache.ts'
+
+export { invalidateSlaCache }
 
 // Laporan SLA dari data yang sudah ada: rtt_hourly (retensi 30 hari) untuk uptime/RTT/cakupan, status_events untuk insiden dan durasi down.
 // Uptime = sum(up)/sum(n): jam tanpa sampel tidak ikut dihitung (bukan down). Gedung = rata-rata berbobot sampel perangkatnya.
@@ -162,24 +166,28 @@ export function slaReport(
     return m
   }
 
-  const hourlyRows = (db.prepare(`SELECT id, hour, n, up, rtt_n, rtt_sum
-    FROM rtt_hourly WHERE hour > ? AND n > 0 ORDER BY id, hour`).all(nowH - hours) as { id: string; hour: number; n: number; up: number; rtt_n: number; rtt_sum: number }[])
-    .filter((r) => !passiveIds.has(r.id))
+  // Jumlah per perangkat di SQL: JS hanya menerima satu baris per id, bukan tiap jam. Penalti pemeliharaan tetap per jam,
+  // jadi hanya perangkat yang punya jendela yang dibaca ulang per jam.
+  const hourlyAgg = db.prepare(`SELECT id, SUM(n) AS n, SUM(up) AS up, SUM(rtt_n) AS rtt_n, SUM(rtt_sum) AS rtt_sum, COUNT(*) AS hours
+    FROM rtt_hourly WHERE hour > ? AND n > 0 GROUP BY id`).all(nowH - hours) as { id: string; n: number; up: number; rtt_n: number; rtt_sum: number; hours: number }[]
 
   const aggMap = new Map<string, { n: number; up: number; rtt_n: number; rtt_sum: number; hours: number }>()
-  for (const r of hourlyRows) {
-    const merged = maintOf(r.id)
-    const overlap = coveredMs(r.hour * H, (r.hour + 1) * H, merged)
-    const down = Math.max(0, r.n - r.up)
-    const maintDown = overlap > 0 ? Math.min(down, Math.round(down * (overlap / H))) : 0
-    const effN = r.n - maintDown
-    const cur = aggMap.get(r.id) ?? { n: 0, up: 0, rtt_n: 0, rtt_sum: 0, hours: 0 }
-    cur.n += effN
-    cur.up += r.up
-    cur.rtt_n += r.rtt_n
-    cur.rtt_sum += r.rtt_sum
-    cur.hours += 1
-    aggMap.set(r.id, cur)
+  for (const r of hourlyAgg) {
+    if (passiveIds.has(r.id)) continue
+    aggMap.set(r.id, { n: Number(r.n), up: Number(r.up), rtt_n: Number(r.rtt_n), rtt_sum: Number(r.rtt_sum), hours: Number(r.hours) })
+  }
+  const hourStmt = db.prepare('SELECT hour, n, up FROM rtt_hourly WHERE id = ? AND hour > ? AND n > 0')
+  for (const [id, cur] of aggMap) {
+    const merged = maintOf(id)
+    if (!merged.length) continue
+    let n = 0
+    for (const r of hourStmt.all(id, nowH - hours) as { hour: number; n: number; up: number }[]) {
+      const overlap = coveredMs(r.hour * H, (r.hour + 1) * H, merged)
+      const down = Math.max(0, r.n - r.up)
+      const maintDown = overlap > 0 ? Math.min(down, Math.round(down * (overlap / H))) : 0
+      n += r.n - maintDown
+    }
+    cur.n = n
   }
 
   // Status terakhir sebelum jendela (perangkat yang sudah down saat jendela mulai) + kejadian di dalam jendela
@@ -282,31 +290,32 @@ export function dayGrid(topo: Topo, now = Date.now(), days = 30, timeZone = proc
   const fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
   const slot = new Map(Array.from({ length: days }, (_, i) => [fmt.format(now - (days - 1 - i) * DAY), i]))
   const passiveIds = new Set(topo.devices.filter((d) => d.type === 'patch').map((d) => d.id))
-  const building = new Map(topo.devices.filter((d) => !passiveIds.has(d.id)).map((d) => [d.id, d.building]))
-  // jam -> gedung -> jumlah sampel dan yang hidup
-  const hours = new Map<string, { n: number; up: number; hour: number; b: string }>()
-  for (const r of db.prepare('SELECT id, hour, n, up FROM rtt_hourly WHERE hour > ? AND n > 0').all(Math.floor(now / H) - days * 24) as { id: string; hour: number; n: number; up: number }[]) {
-    const b = building.get(r.id)
-    if (b === undefined) continue
-    const k = `${b} ${r.hour}`, x = hours.get(k) ?? { n: 0, up: 0, hour: r.hour, b }
-    x.n += r.n; x.up += r.up
-    hours.set(k, x)
+  const byBuilding = new Map<string, string[]>()
+  for (const d of topo.devices) {
+    if (passiveIds.has(d.id) || !d.building) continue
+    const list = byBuilding.get(d.building)
+    if (list) list.push(d.id)
+    else byBuilding.set(d.building, [d.id])
   }
   const rank = { '-': 0, m: 1, u: 2, p: 3, d: 4 } as const
   const out: Record<string, (keyof typeof rank)[]> = Object.fromEntries(topo.buildings.map((b) => [b.id, Array(days).fill('-')]))
-  const from = (Math.floor(now / H) - days * 24 + 1) * H
+  const fromH = Math.floor(now / H) - days * 24
+  const from = (fromH + 1) * H
+  const hourStmt = db.prepare('SELECT hour, SUM(n) AS n, SUM(up) AS up FROM rtt_hourly WHERE hour > ? AND n > 0 AND id IN (SELECT value FROM json_each(?)) GROUP BY hour')
   for (const b of topo.buildings) {
     const merged = mergeRanges(maintenanceRangesFor('', b.id, from, now))
     for (const day of daysOfRanges(merged, fmt)) {
       const i = slot.get(day)
       if (i !== undefined && out[b.id]) out[b.id][i] = 'm'
     }
-  }
-  for (const x of hours.values()) {
-    const i = slot.get(fmt.format(x.hour * H)), row = out[x.b]
-    if (i === undefined || !row) continue
-    const mark = x.up === x.n ? 'u' : x.up === 0 ? 'd' : 'p'
-    if (rank[mark] > rank[row[i]]) row[i] = mark
+    const ids = byBuilding.get(b.id)
+    if (!ids?.length) continue
+    for (const x of hourStmt.all(fromH, JSON.stringify(ids)) as { hour: number; n: number; up: number }[]) {
+      const i = slot.get(fmt.format(x.hour * H)), row = out[b.id]
+      if (i === undefined || !row) continue
+      const mark = x.up === x.n ? 'u' : x.up === 0 ? 'd' : 'p'
+      if (rank[mark] > rank[row[i]]) row[i] = mark
+    }
   }
   return Object.fromEntries(Object.entries(out).map(([b, row]) => [b, row.join('')]))
 }
@@ -322,23 +331,53 @@ export function maintenanceDaysByBuilding(topo: Topo, now = Date.now(), days = 3
   return out
 }
 
+export function slaPayload(
+  topo: Topo,
+  days: 7 | 30,
+  by: 'device' | 'building',
+  now = Date.now(),
+  target = slaTarget(),
+  timeZone = process.env.NETMAP_TZ || 'Asia/Jakarta',
+) {
+  return {
+    ...slaReport(topo, days, by, now, target, timeZone),
+    ...(by === 'building' && { grid: dayGrid(topo, now, 30, timeZone), maintenanceDays: maintenanceDaysByBuilding(topo, now, 30, timeZone), tz: timeZone }),
+  }
+}
+
+/** JSON laporan SLA; kunci = days, by, target, tz, jam berjalan, versi peta, generasi cache. */
+export function cachedSlaJson(
+  topo: Topo,
+  days: 7 | 30,
+  by: 'device' | 'building',
+  now = Date.now(),
+  target = slaTarget(),
+  timeZone = process.env.NETMAP_TZ || 'Asia/Jakarta',
+) {
+  const key = `${days}\0${by}\0${target}\0${timeZone}\0${Math.floor(now / H)}\0${getSnapshotVersion()}\0${slaCacheGeneration()}`
+  const hit = slaCacheGet(key)
+  if (hit) return hit
+  const body = JSON.stringify(slaPayload(topo, days, by, now, target, timeZone))
+  slaCacheSet(key, body)
+  return body
+}
+
 // GET /api/sla?days=7|30&by=device|building (viewer: gerbang login sudah di depan semua /api)
+// GET /api/sla/target -> { slaTarget } untuk dashboard, tanpa menghitung laporan.
 export function sla(): ServerPlugin {
   return {
     name: 'netmap-sla',
     install(server) {
       server.middlewares.use('/api/sla', (req, res) => {
         const [path, qs = ''] = (req.url ?? '/').split('?')
-        if (req.method !== 'GET' || path !== '/') return json(res, 404, { error: 'url' })
+        if (req.method !== 'GET') return json(res, 404, { error: 'url' })
+        if (path === '/target') return json(res, 200, { slaTarget: slaTarget() })
+        if (path !== '/') return json(res, 404, { error: 'url' })
         const p = parseSlaQuery(qs)
         if (!p) return json(res, 400, { error: 'days 7|30, by device|building' })
-        const topo = readTopo()
-        const tz = process.env.NETMAP_TZ || 'Asia/Jakarta'
-        const now = Date.now()
-        json(res, 200, {
-          ...slaReport(topo, p.days, p.by, now, slaTarget(), tz),
-          ...(p.by === 'building' && { grid: dayGrid(topo, now, 30, tz), maintenanceDays: maintenanceDaysByBuilding(topo, now, 30, tz), tz }),
-        })
+        const body = cachedSlaJson(readTopo(), p.days, p.by, Date.now(), slaTarget(), process.env.NETMAP_TZ || 'Asia/Jakarta')
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+        res.end(body)
       })
     },
   }

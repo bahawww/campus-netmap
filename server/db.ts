@@ -68,6 +68,7 @@ function open() {
     d.exec('BEGIN')
     try { d.exec(MIGRATIONS[i]); d.exec(`PRAGMA user_version = ${i + 1}`); d.exec('COMMIT') } catch (e) { d.exec('ROLLBACK'); throw e }
   }
+  d.exec('CREATE INDEX IF NOT EXISTS rtt_hourly_hour ON rtt_hourly (hour)')
   return d
 }
 
