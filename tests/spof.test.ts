@@ -43,6 +43,27 @@ describe('spofRisks', () => {
     expect(r.map((x) => x.id)).not.toContain('sw1-ap1')
     expect(r.find((x) => x.id === 'core-sw1')?.impact.affected.sort()).toEqual(['ap1', 'ap2', 'sw1'])
   })
+  it('dampak tiap risiko sama dengan impactOf, termasuk poweredBy', () => {
+    const d = {
+      type: 'FeatureCollection',
+      features: [
+        { type: 'Feature', geometry: { type: 'Point', coordinates: [110, -7] }, properties: { id: 'r', name: 'r', type: 'router', building: 'b', level: 0 } },
+        { type: 'Feature', geometry: { type: 'Point', coordinates: [110, -7] }, properties: { id: 'core', name: 'core', type: 'switch', building: 'b', level: 0 } },
+        { type: 'Feature', geometry: { type: 'Point', coordinates: [110, -7] }, properties: { id: 'ups', name: 'ups', type: 'ups', building: 'b', level: 0 } },
+        { type: 'Feature', geometry: { type: 'Point', coordinates: [110, -7] }, properties: { id: 'sw1', name: 'sw1', type: 'switch', building: 'b', level: 0, poweredBy: 'ups' } },
+        { type: 'Feature', geometry: { type: 'Point', coordinates: [110, -7] }, properties: { id: 'ap1', name: 'ap1', type: 'ap', building: 'b', level: 0, poweredBy: 'sw1' } },
+        { type: 'Feature', geometry: { type: 'Point', coordinates: [110, -7] }, properties: { id: 'x', name: 'x', type: 'switch', building: 'c', level: 0 } },
+        { type: 'Feature', geometry: { type: 'Point', coordinates: [110, -7] }, properties: { id: 'y', name: 'y', type: 'ap', building: 'c', level: 0 } },
+      ],
+    } as unknown as Devices
+    const g = buildGraph(d, [cable('r', 'core'), cable('core', 'ups'), cable('core', 'sw1'), cable('sw1', 'ap1'), cable('x', 'y')])
+    const risks = spofRisks(g, d)
+    expect(risks.length).toBeGreaterThan(0)
+    for (const risk of risks) {
+      const expected = risk.kind === 'device' ? impactOf(g, d, [risk.id]) : impactOf(g, d, [], [risk.id])
+      expect(risk.impact).toEqual(expected)
+    }
+  })
 })
 
 describe('impactOf dengan kabel putus (simulasi)', () => {
