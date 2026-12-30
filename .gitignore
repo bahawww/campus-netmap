@@ -27,6 +27,9 @@ dist-ssr
 # output graphify (graph lokal)
 graphify-out
 
+# biner helper ICMP (sumber: scripts/icmp-sweep.c)
+scripts/icmp-sweep
+
 # Log/snapshot alat Playwright MCP (bisa memuat data sesi)
 .playwright-mcp/
 
