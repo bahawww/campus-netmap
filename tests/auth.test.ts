@@ -139,6 +139,9 @@ describe('halaman server (login)', () => {
     expect(html).toContain('aria-describedby="login-err"')
     expect(html).toContain("onsubmit=\"var b=this.querySelector('button[type=submit]');b.disabled=true")
     expect(html).toContain('name="returnTo" value="/alarm?state=open"')
+    // Keluar/ganti akun mendarat di /login: hapus cache peran dan dokumen Yjs IndexedDB supaya peta tidak menyeberang
+    expect(html).toContain("localStorage.removeItem('fw.me.role')")
+    expect(html).toContain("indexedDB.deleteDatabase('netmap-offline')")
   })
 
   it('L3 "Cermin": garis luar logo di belakang kartu, stroke warna garis 0.18, tinggi 132%, pindah ke bawah tombol di HP', () => {

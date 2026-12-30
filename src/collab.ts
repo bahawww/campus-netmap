@@ -6,6 +6,7 @@ import type { Pt } from './geo'
 import { authed } from './live'
 import { MAP } from './mapPalette'
 import { noteOfflineEdit, resetOffline } from './offlineEdits'
+import { clearPersistedDoc, loadPersistedDoc, savePersistedDoc } from './offlineDb'
 
 // Dokumen bersama (CRDT Yjs): satu Y.Map per jenis data, isinya objek JSON per entitas (id -> objek).
 // Dua orang mengedit entitas yang berbeda = digabung otomatis; entitas yang sama = yang terakhir menang.
@@ -77,7 +78,8 @@ export const clearUndo = () => undoManager.clear()
 // Urungkan semua perubahan sejak mode edit dibuka (sesi yang sudah ditutup dan perubahan orang lain tetap)
 export const undoAll = () => { undoManager.stopCapturing(); while (undoManager.undoStack.length > base) undoManager.undo() }
 
-export const provider = new WebsocketProvider(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`, 'collab', ydoc)
+// Jangan sambung dulu: muat snapshot IndexedDB supaya /collab hanya mengirim selisih (state vector), bukan dokumen penuh.
+export const provider = new WebsocketProvider(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`, 'collab', ydoc, { connect: false })
 export const useSync = create<{ status: 'connecting' | 'online' | 'offline'; synced: boolean }>(() => ({ status: 'connecting', synced: false }))
 provider.on('status', (e: { status: string }) => useSync.setState({ status: e.status === 'connected' ? 'online' : e.status === 'connecting' ? 'connecting' : 'offline' }))
 provider.on('sync', (synced: boolean) => { useSync.setState({ synced }); if (synced) resetOffline() })
@@ -153,3 +155,73 @@ export const whenSynced = () => new Promise<void>((resolve) => {
   const h = (s: boolean) => { if (s) { provider.off('sync', h); resolve() } }
   provider.on('sync', h)
 })
+
+const IDB_ORIGIN = 'idb'
+let persistUser = ''
+let persistTimer: ReturnType<typeof setTimeout> | undefined
+let applyingPersist = false
+let collabStart: Promise<void> | null = null
+
+const asUpdate = (u: Uint8Array) => (u instanceof Uint8Array ? u : new Uint8Array(u))
+
+async function resolveUsername(): Promise<string> {
+  const known = useMe.getState().username
+  if (known) return known
+  try {
+    const r = await fetch('/api/me')
+    if (!r.ok) return ''
+    const u = await r.json() as { name: string; username: string; role: Role }
+    me.name = u.name
+    useMe.setState({ name: u.name, username: u.username, role: u.role })
+    try { localStorage.setItem(ROLE_CACHE_KEY, u.role) } catch { /* abaikan */ }
+    provider.awareness.setLocalStateField('user', { ...me })
+    return u.username
+  } catch {
+    return ''
+  }
+}
+
+async function flushPersist() {
+  if (!persistUser) return
+  const seq = Number(siteMap.get(RESTORE_SEQ_KEY) ?? 0) || 0
+  await savePersistedDoc({ user: persistUser, restoreSeq: seq, update: Y.encodeStateAsUpdate(ydoc) })
+}
+
+function schedulePersist() {
+  if (!persistUser || applyingPersist) return
+  if (persistTimer) clearTimeout(persistTimer)
+  persistTimer = setTimeout(() => { void flushPersist() }, 200)
+}
+
+/** Muat snapshot IndexedDB ke ydoc bila milik `username`; akun lain dibuang supaya peta tidak menyeberang. */
+export async function hydratePersistedDoc(username: string): Promise<boolean> {
+  const saved = await loadPersistedDoc()
+  if (!saved) return false
+  if (!username || saved.user !== username) {
+    await clearPersistedDoc()
+    return false
+  }
+  applyingPersist = true
+  try {
+    Y.applyUpdate(ydoc, asUpdate(saved.update), IDB_ORIGIN)
+    const seq = Number(siteMap.get(RESTORE_SEQ_KEY) ?? 0) || 0
+    if (seq >= lastRestoreSeq) lastRestoreSeq = seq
+  } finally {
+    applyingPersist = false
+  }
+  return maps.buildings.size > 0
+}
+
+// Muat persist, baru sambung /collab. Tes yang sudah menandai provider.synced tidak ikut tersambung.
+export function startCollab() {
+  if (!collabStart) {
+    collabStart = (async () => {
+      persistUser = await resolveUsername()
+      if (persistUser) await hydratePersistedDoc(persistUser)
+      ydoc.on('update', schedulePersist)
+      if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { void flushPersist() })
+      if (!provider.synced) provider.connect()
+    })()
+  }
+  return collabStart
+}
