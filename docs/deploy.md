@@ -7,7 +7,8 @@ TL;DR: deploy hanya manual lewat GitHub Actions: tab Actions, pilih **Deploy (ma
 Image dibangun dari `Dockerfile` dan memakai `next build` (lewat `npx next build`, sama dengan skrip `build`):
 
 - Stage build: `npm ci`, lalu `next build` menghasilkan `.next/`. `.next/cache` dibuang sebelum disalin ke stage run.
-- Stage run: dependency runtime saja (paket UI, SWC, sharp, dan playwright dihapus dari `node_modules`), `.next/` tanpa cache, `server/`, `public/`, dan `scripts/probe.mjs` serta `scripts/stair-data-fix.mjs`.
+- Stage build mengompilasi helper ICMP `scripts/icmp-sweep.c`; stage run menyalin binernya ke `/usr/local/bin/icmp-sweep`. User `node` memakai soket ICMP datagram (`ping_group_range` Docker bawaan). Tidak ada paket host dan tidak ada `--cap-add`.
+- Stage run: dependency runtime saja (paket UI, SWC, sharp, dan playwright dihapus dari `node_modules`), `.next/` tanpa cache, `server/`, `public/`, helper `icmp-sweep`, dan `scripts/probe.mjs` serta `scripts/stair-data-fix.mjs`.
 - `next.config.ts` tidak ikut ke runtime. Config `.ts` memaksa SWC, dan binernya sengaja tidak dibawa ke image. Alasan dan batasannya ada di komentar `Dockerfile`.
 - `/app/.next` dimiliki user `node`, karena Next menulis cache prerender di sana saat runtime.
 

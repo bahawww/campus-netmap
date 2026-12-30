@@ -1,4 +1,3 @@
-import { execFile } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { randomUUID, timingSafeEqual } from 'node:crypto'
@@ -15,13 +14,17 @@ import { correlate, onStatus } from './alarms.ts'
 import { fetchLnms, matchDevices, type LnmsAlert, type LnmsDevice, type LnmsPorts } from './librenms.ts'
 import { gridTimes, RANGE_GRID, RANGES, type Range } from '../shared/ranges.ts'
 import { getVendorHub, ingestProbeSnapshots, type DeviceSnapshot } from './vendors/index.ts'
+<<<<<<< HEAD
 import { invalidateSlaCache } from './slaCache.ts'
+=======
+import { IP_OK, sweepIps } from './icmpSweep.ts'
+>>>>>>> 1ddbb2a4 (perf(monitor): finish the server ping cycle near the 2 s miss timeout)
 
 // Pemantau status perangkat. Empat sumber:
 // - vendors: NETMAP_MONITOR_SOURCE=vendors + NETMAP_VENDOR_MODE=mock|live. Mengalahkan tiga sumber di bawah.
 // - librenms: NETMAP_LIBRENMS_URL + NETMAP_LIBRENMS_TOKEN diisi.
 // - probe: NETMAP_PROBE_TOKEN minimal 16 karakter; probe di LAN kampus melapor lewat POST /api/probe/report (multi-segmen probeId).
-// - server: ping sendiri tiap INTERVAL.
+// - server: sweep ICMP sendiri tiap INTERVAL.
 // Status DOWN setelah 2 kali gagal berturut-turut (termasuk poll pertama). Perangkat pasif (type === 'patch') dilewati.
 const INTERVAL = 15_000
 const PROBE_STALE = 3 * INTERVAL + 15_000
@@ -35,7 +38,7 @@ const SLOT = RANGE_GRID['1h'].step
 // Hasil ping per 5 menit untuk grafik rentang 1 jam; dipangkas housekeeping. IF NOT EXISTS, bukan MIGRATIONS: alasannya di server/tokens.ts
 db.exec(`CREATE TABLE IF NOT EXISTS rtt_5min (slot INTEGER NOT NULL, id TEXT NOT NULL, n INTEGER NOT NULL, up INTEGER NOT NULL,
   rtt_n INTEGER NOT NULL, rtt_sum REAL NOT NULL, PRIMARY KEY (slot, id)) WITHOUT ROWID`)
-const IP_OK = /^[0-9A-Za-z][0-9A-Za-z.:-]{0,100}$/ // bukan opsi (tidak diawali "-"), tanpa spasi/shell; execFile tanpa shell
+// IP_OK: bukan opsi (tidak diawali "-"), tanpa spasi/shell; helper/ping tanpa shell
 const PROBE_ID_OK = /^[0-9A-Za-z._:/-]{1,64}$/
 const VENDOR_IDS = new Set(['generic', 'mikrotik', 'cisco', 'librenms'])
 const ADAPTER_MODES = new Set(['live', 'mock'])
@@ -164,13 +167,6 @@ const isValidSnapshot = (s: unknown): s is DeviceSnapshot => {
     && Array.isArray(o.neighbors)
     && Array.isArray(o.warnings)
 }
-
-const ping = (ip: string) => new Promise<{ ok: boolean; rtt?: number }>((done) => {
-  execFile('ping', ['-c', '1', '-W', '2', ip], { timeout: 5000 }, (err, out) => {
-    const m = /time[=<]([\d.]+)/.exec(String(out))
-    done({ ok: !err, rtt: m ? Number(m[1]) : undefined })
-  })
-})
 
 const allDevs = (): (Dev & { librenms?: string })[] => [...doc.getMap('devices').values()].map((v) => (v as { properties: Dev & { librenms?: string } }).properties).filter((p) => p?.id)
 const passiveIds = () => new Set(allDevs().filter(isPassive).map((d) => d.id))
@@ -329,10 +325,9 @@ export function monitor(): ServerPlugin {
         if (running) return
         running = true
         try {
-          const queue = targets(), results: Result[] = []
-          await Promise.all(Array.from({ length: 8 }, async () => { // maks 8 ping bersamaan
-            for (let d = queue.shift(); d; d = queue.shift()) results.push({ id: d.id, ...(await ping(d.ip)) })
-          }))
+          const queue = targets()
+          const swept = await sweepIps(queue.map((d) => d.ip))
+          const results: Result[] = queue.map((d, i) => ({ id: d.id, ok: !!swept[i]?.ok, rtt: swept[i]?.rtt }))
           apply(results)
         } finally { running = false }
       }
