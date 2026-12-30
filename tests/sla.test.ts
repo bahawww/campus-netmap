@@ -107,6 +107,16 @@ describe('laporan SLA', () => {
     const asyncBody = await S.cachedSlaJsonAsync(topo, 7, 'building', NOW, 99.5, 'Asia/Jakarta')
     expect(asyncBody).toBe(sync)
   })
+  it('hasil hitung yang selesai setelah invalidate tidak mengisi cache generasi baru', async () => {
+    S.invalidateSlaCache()
+    const pending = S.cachedSlaJsonAsync(topo, 7, 'device', NOW, 99.5, 'Asia/Jakarta')
+    S.invalidateSlaCache()
+    await pending
+    db.prepare('INSERT INTO rtt_hourly (id, hour, n, up, rtt_n, rtt_sum) VALUES (?, ?, ?, ?, ?, ?)').run('a', NOW_H - 3, 4, 4, 4, 4)
+    const fresh = JSON.parse(S.cachedSlaJson(topo, 7, 'device', NOW, 99.5, 'Asia/Jakarta')) as { rows: { id: string; n: number }[] }
+    const before = JSON.parse(await pending) as { rows: { id: string; n: number }[] }
+    expect(fresh.rows.find((x) => x.id === 'a')!.n).toBe(before.rows.find((x) => x.id === 'a')!.n + 4)
+  })
   it('cache SLA memisahkan days, by, target, dan tz', () => {
     S.invalidateSlaCache()
     const a = S.cachedSlaJson(topo, 7, 'building', NOW, 99.5, 'Asia/Jakarta')

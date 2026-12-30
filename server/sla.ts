@@ -170,6 +170,7 @@ function refreshSlaCache(
   const pending = slaInflight.get(flight)
   if (pending) return pending
   const work = (async () => {
+    const gen = slaCacheGeneration()
     let body: string
     if (workerEnabled()) {
       try { body = await computeSlaJsonInWorker(topo, days, by, now, target, timeZone, priority) }
@@ -177,9 +178,8 @@ function refreshSlaCache(
     } else {
       body = JSON.stringify(slaPayload(topo, days, by, now, target, timeZone))
     }
-    // Monitor bisa membatalkan cache selagi worker masih menghitung. Simpan hasil pada generasi sekarang
-    // supaya GET berikutnya tidak miss terus di skala 10x (satu siklus hitung > interval monitor).
-    slaCacheSet(slaCacheKey(days, by, now, target, timeZone), body)
+    // Jangan tulis hasil lama ke generasi baru: monitor bisa invalidasi selagi worker masih menghitung.
+    if (slaCacheGeneration() === gen) slaCacheSet(slaCacheKey(days, by, now, target, timeZone), body)
     return body
   })().finally(() => { slaInflight.delete(flight) })
   slaInflight.set(flight, work)
