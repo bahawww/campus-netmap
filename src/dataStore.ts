@@ -12,7 +12,7 @@ import { fitServer } from './serverFit'
 import { bulkOps, type DevicePatch, type MoveItem, type MoveResult, type NewLink } from './dataBulk'
 import { cableGrid, routeOnGrid, type CableGrid } from './cableRoute'
 import { authed } from './live'
-import { LOCAL, RESTORE_SEQ_KEY, SEED, logArr, maps, me, provider, siteMap, undoManager, vlansMap, whenSynced, ydoc } from './collab'
+import { LOCAL, RESTORE_SEQ_KEY, SEED, logArr, maps, me, provider, siteMap, startCollab, undoManager, vlansMap, whenSynced, ydoc } from './collab'
 import { uid } from './uid'
 import { VIEW_NAME_MAX, normalizeTwinView, type TwinView, type TwinViewState } from './twinView'
 
@@ -355,9 +355,15 @@ export const useDataStore = create<DataState>()((set, get) => {
       started = true
       set({ error: null })
       try {
+      await startCollab()
       // whenSynced menggantung kalau server mati: beri batas waktu supaya layar tidak menunggu selamanya
       let t: ReturnType<typeof setTimeout> | undefined
-      await Promise.race([whenSynced(), new Promise<never>((_, rej) => { t = setTimeout(() => rej(new Error('Server tidak merespons')), 20_000) })]).finally(() => clearTimeout(t))
+      try {
+        await Promise.race([whenSynced(), new Promise<never>((_, rej) => { t = setTimeout(() => rej(new Error('Server tidak merespons')), 20_000) })]).finally(() => clearTimeout(t))
+      } catch (e) {
+        // Snapshot persist sudah mengisi peta: tampilkan data lokal, sambungan ulang menyusul
+        if (!maps.buildings.size) throw e
+      }
       if (!maps.buildings.size) {
         const get1 = (f: string) => fetch(url(f)).then((r) => { if (!authed(r).ok) throw new Error(`${f}: ${r.status}`); return r.json() })
         const [b, rooms, devices, links, doors] = await Promise.all([get1('building.json'), get1('rooms.geojson'), get1('devices.geojson'), fetch(url('links.json')).then((r) => (r.ok ? r.json() : [])).catch(() => []), fetch(url('doors.geojson')).then((r) => (r.ok ? r.json() : { type: 'FeatureCollection', features: [] })).catch(() => ({ type: 'FeatureCollection', features: [] }))])

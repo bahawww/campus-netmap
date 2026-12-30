@@ -1,14 +1,17 @@
 import { stubGlobal } from '../helpers/jestCompat'
 import {
   clearOfflineUpdates,
+  clearPersistedDoc,
   loadOfflineUpdates,
+  loadPersistedDoc,
   loadReadOnlySnapshot,
   saveOfflineUpdate,
+  savePersistedDoc,
   saveReadOnlySnapshot,
 } from '../../src/offlineDb'
 
 stubGlobal('location', { protocol: 'http:', host: '127.0.0.1:1' })
-const { maps, provider, RESTORE_SEQ_KEY, siteMap, undoManager, useSync, ydoc } = require('../../src/collab')
+const { hydratePersistedDoc, maps, provider, RESTORE_SEQ_KEY, siteMap, undoManager, useSync, ydoc } = require('../../src/collab')
 const { resetOffline, useOffline } = require('../../src/offlineEdits')
 
 // Mock IndexedDB minimal di memori untuk menguji roundtrip save/load/clear
@@ -99,7 +102,7 @@ function makeMockIndexedDb() {
         onblocked: null,
       }
       queueMicrotask(() => {
-        if (!stores.size) req.onupgradeneeded?.()
+        if (!stores.size || !stores.has('docs')) req.onupgradeneeded?.()
         req.onsuccess?.()
       })
       return req
@@ -125,6 +128,9 @@ describe('offlineDb dan sinkronisasi offline/restore collab', () => {
     await expect(clearOfflineUpdates()).resolves.toBeUndefined()
     await expect(saveReadOnlySnapshot({ ok: true })).resolves.toBeUndefined()
     await expect(loadReadOnlySnapshot()).resolves.toBeNull()
+    await expect(savePersistedDoc({ user: 'a', restoreSeq: 0, update: new Uint8Array([1]) })).resolves.toBeUndefined()
+    await expect(loadPersistedDoc()).resolves.toBeNull()
+    await expect(clearPersistedDoc()).resolves.toBeUndefined()
   })
 
   it('roundtrip save/load/clear update offline dan snapshot baca-saja dengan mock IndexedDB', async () => {
@@ -141,6 +147,14 @@ describe('offlineDb dan sinkronisasi offline/restore collab', () => {
     await saveReadOnlySnapshot({ version: 1, buildings: ['b1'] })
     expect(await loadReadOnlySnapshot<{ version: number; buildings: string[] }>()).toEqual({ version: 1, buildings: ['b1'] })
     expect(await loadReadOnlySnapshot('missing')).toBeNull()
+
+    await savePersistedDoc({ user: 'bahar', restoreSeq: 3, update: new Uint8Array([9, 8, 7]) })
+    const doc = await loadPersistedDoc()
+    expect(doc?.user).toBe('bahar')
+    expect(doc?.restoreSeq).toBe(3)
+    expect(Array.from(doc?.update ?? [])).toEqual([9, 8, 7])
+    await clearPersistedDoc()
+    expect(await loadPersistedDoc()).toBeNull()
   })
 
   it('collab mencatat noteOfflineEdit saat !synced meski status online', () => {
@@ -153,6 +167,30 @@ describe('offlineDb dan sinkronisasi offline/restore collab', () => {
     expect(useOffline.getState().keys).toContain('l-off')
     useSync.setState({ status: 'online', synced: true })
     resetOffline()
+  })
+
+  it('hydratePersistedDoc memuat snapshot persist milik pengguna yang sama', async () => {
+    ;(globalThis as { indexedDB?: IDBFactory }).indexedDB = makeMockIndexedDb()
+    const Y = require('yjs') as typeof import('yjs')
+    const src = new Y.Doc()
+    src.getMap('buildings').set('b-persist', { id: 'b-persist', name: 'Dari IDB' })
+    await savePersistedDoc({ user: 'ed', restoreSeq: 1, update: Y.encodeStateAsUpdate(src) })
+    src.destroy()
+    await expect(hydratePersistedDoc('ed')).resolves.toBe(true)
+    expect(maps.buildings.get('b-persist')).toMatchObject({ id: 'b-persist', name: 'Dari IDB' })
+    maps.buildings.delete('b-persist')
+  })
+
+  it('hydratePersistedDoc membuang snapshot persist milik pengguna lain', async () => {
+    ;(globalThis as { indexedDB?: IDBFactory }).indexedDB = makeMockIndexedDb()
+    const Y = require('yjs') as typeof import('yjs')
+    const src = new Y.Doc()
+    src.getMap('buildings').set('b-other', { id: 'b-other', name: 'Akun lain' })
+    await savePersistedDoc({ user: 'orang-lain', restoreSeq: 0, update: Y.encodeStateAsUpdate(src) })
+    src.destroy()
+    await expect(hydratePersistedDoc('ed')).resolves.toBe(false)
+    expect(maps.buildings.has('b-other')).toBe(false)
+    expect(await loadPersistedDoc()).toBeNull()
   })
 
   it('collab membersihkan undoManager saat _restoreSeq di siteMap naik (RESTORE jarak jauh)', () => {
