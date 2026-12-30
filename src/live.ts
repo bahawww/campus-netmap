@@ -118,6 +118,7 @@ export const history = async (id: string, hours = 168) => {
 export interface HourPoint { t: number; n: number; up: number; avg: number | null }
 export interface NmsDevice { up24: number | null; up7: number | null; rtt24: number | null; series: HourPoint[] }
 export interface Nms { now: number; devices: Record<string, NmsDevice>; hours: HourPoint[] }
+export interface NmsHours { now: number; hours: HourPoint[] }
 /** Deret grafik Pemantauan (/api/nms/series): titik mengikuti kisi shared/ranges.ts; resp = perangkat yang merespons di titik itu */
 export interface TrendPoint extends HourPoint { resp: number }
 export const nmsSeries = async (range: Range, building?: string) => {
@@ -126,6 +127,7 @@ export const nmsSeries = async (range: Range, building?: string) => {
   return (await r.json()) as TrendPoint[]
 }
 export const nms = async () => { const r = authed(await fetch('/api/nms')); if (!r.ok) throw new Error(String(r.status)); return (await r.json()) as Nms }
+export const nmsHours = async () => { const r = authed(await fetch('/api/nms?hours=1')); if (!r.ok) throw new Error(String(r.status)); return (await r.json()) as NmsHours }
 
 // Data LibreNMS untuk dashboard (/api/librenms). Hanya field aman; token & kredensial SNMP tetap di server.
 export interface LnmsPorts { total: number; up: number; down: number; inBps: number; outBps: number; downNames: string[] }
