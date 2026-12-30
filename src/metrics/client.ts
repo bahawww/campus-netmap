@@ -32,6 +32,21 @@ export const useMetrics = create<MetricsState>((set) => ({
   setRange: (range) => { set({ range }); void loadThroughput(range) },
 }))
 
+/** True when two JSON-serialisable metric slices carry the same values. */
+export function sameJson(a: unknown, b: unknown) {
+  return a === b || JSON.stringify(a) === JSON.stringify(b)
+}
+
+const keep = <T,>(prev: T, next: T) => (sameJson(prev, next) ? prev : next)
+
+// summary.at berubah tiap poll; field lain yang dipakai UI tetap.
+const keepSummary = (prev: Summary | undefined, next: Summary) => {
+  if (!prev) return next
+  const { at: _prevAt, ...prevRest } = prev
+  const { at: _nextAt, ...nextRest } = next
+  return sameJson(prevRest, nextRest) ? prev : next
+}
+
 const get = async <T,>(path: string): Promise<T> => {
   const r = authed(await fetch(`/api/twin/${path}`))
   if (!r.ok) throw new Error(`${path}: ${r.status}`)
@@ -39,13 +54,28 @@ const get = async <T,>(path: string): Promise<T> => {
 }
 
 async function loadThroughput(range: Range) {
-  try { const t = await get<Throughput>(`throughput?range=${range}`); useMetrics.setState((s) => ({ throughput: { ...s.throughput, [range]: t } })) } catch { /* poll berikut mencoba lagi */ }
+  try {
+    const t = await get<Throughput>(`throughput?range=${range}`)
+    const prev = useMetrics.getState().throughput[range]
+    if (sameJson(prev, t)) return
+    useMetrics.setState((s) => ({ throughput: { ...s.throughput, [range]: t } }))
+  } catch { /* poll berikut mencoba lagi */ }
 }
 
 export async function refreshMetrics() {
   try {
     const [summary, devices, links, events, anomalies] = await Promise.all([get<Summary>('summary'), get<DeviceMetric[]>('devices'), get<LinkMetric[]>('links'), get<MetricEvent[]>('events'), get<Anomaly[]>('anomalies')])
-    useMetrics.setState({ summary, source: summary.source, devices, links, events, anomalies, at: Date.now(), error: undefined })
+    const prev = useMetrics.getState()
+    useMetrics.setState({
+      summary: keepSummary(prev.summary, summary),
+      source: summary.source,
+      devices: keep(prev.devices, devices),
+      links: keep(prev.links, links),
+      events: keep(prev.events, events),
+      anomalies: keep(prev.anomalies, anomalies),
+      at: Date.now(),
+      error: undefined,
+    })
     try { localStorage.setItem(SOURCE_KEY, summary.source) } catch { /* private mode */ }
     if (summary.source === 'dummy') mirrorToMap(devices)
     await loadThroughput(useMetrics.getState().range)

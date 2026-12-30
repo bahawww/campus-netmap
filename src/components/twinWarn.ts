@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { librenms, useLive, useLiveDevices, useReplay, type LiveState, type LnmsDevice } from '../live'
-import { useMetrics } from '../metrics/client'
+import { useStoreWithEqualityFn } from 'zustand/traditional'
+import { sameJson, useMetrics } from '../metrics/client'
 import { buildTelemetrySnapshot, deviceTelemetryStatus, WARN_LATENCY_MS } from '../telemetry'
 import type { DeviceProps } from '../types'
 
@@ -74,7 +75,7 @@ export function useWarnIds(
   const liveRttKey = useLive((s) => (s.enabled ? liveRttWarnKey(s.devices) : ''))
   const liveOn = useLive((s) => s.enabled)
   const source = useLive((s) => s.source)
-  const mDevices = useMetrics((s) => s.devices)
+  const mDevices = useStoreWithEqualityFn(useMetrics, (s) => s.devices, sameJson)
   const replay = useReplay((s) => s.on && s.t !== null)
   const sharedLnms = useSharedLnms(source === 'librenms' && !replay && lnmsOverride === undefined)
   const activeLnms = source === 'librenms' && !replay ? (lnmsOverride ?? sharedLnms) : lnmsOverride

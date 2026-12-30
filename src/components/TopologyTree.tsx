@@ -16,7 +16,9 @@ import { refocus } from './refocus'
 import { pct, time, unit } from '../format'
 import { EmptyFigure } from './EmptyFigure'
 import { effStatus, fmtAgo, history, useLive, useLiveDevices, type HourStat } from '../live'
-import { useMetrics } from '../metrics/client'
+import { useStoreWithEqualityFn } from 'zustand/traditional'
+import { sameJson, useMetrics } from '../metrics/client'
+import type { Anomaly } from '../metrics/types'
 import { portNum } from '../ports'
 import { useMedia, usePhone } from '../shell/phone'
 import { useMapStore } from '../store'
@@ -48,6 +50,12 @@ const DOT: Record<Exclude<TreeTone, 'cut'>, 'success' | 'warning' | 'error' | 'n
 const VIEW_OPTS = ['peta', 'topologi'] as const
 const SPOF_OPTS = ['0', '1'] as const
 const ALL = 'semua'
+// Kartu perangkat hanya menampilkan judul anomali perangkat terpilih; cap waktu poll tidak mengubah kanvas.
+const sameAnomalies = (a: Anomaly[] | undefined, b: Anomaly[] | undefined) => {
+  if (a === b) return true
+  if (!a || !b || a.length !== b.length) return false
+  return a.every((x, i) => x.device === b[i]!.device && x.title === b[i]!.title && x.severity === b[i]!.severity)
+}
 
 // Ukuran kanvas (px): kotak ikon 48, kolom 96, sel 112, baris 152
 const BOX = 48
@@ -465,7 +473,11 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
   const phone = phoneMq && !tabletOrUp
 
   const live = useLiveDevices()
-  const metrics = useMetrics()
+  // Poll 30 dtk menulis `at` dan throughput tiap kali. Kanvas hanya memakai kesehatan perangkat, metrik kabel, anomali terpilih, dan ambang latency.
+  const metricDevices = useStoreWithEqualityFn(useMetrics, (s) => s.devices, sameJson)
+  const metricLinks = useStoreWithEqualityFn(useMetrics, (s) => s.links, sameJson)
+  const anomalies = useStoreWithEqualityFn(useMetrics, (s) => s.anomalies, sameAnomalies)
+  const latencyTarget = useMetrics((s) => s.summary?.latencyTarget)
   const hl = useAnalysis((a) => a.hl)
   const sim = useAnalysis((a) => a.sim)
   const simDevices = useAnalysis((a) => a.simDevices) // kosong di luar mode simulasi
@@ -509,8 +521,8 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
   const buildingById = useMemo(() => new Map(data.buildings.map((b) => [b.id, b])), [data.buildings])
   const tree = useMemo(() => buildTree(devices, data.links), [devices, data.links])
   const graph = useMemo(() => buildGraph(data.devices, data.links), [data.devices, data.links])
-  const health = useMemo(() => new Map((metrics.devices ?? []).map((m) => [m.id, m])), [metrics.devices])
-  const linkMetricById = useMemo(() => new Map((metrics.links ?? []).map((m) => [m.id, m])), [metrics.links])
+  const health = useMemo(() => new Map((metricDevices ?? []).map((m) => [m.id, m])), [metricDevices])
+  const linkMetricById = useMemo(() => new Map((metricLinks ?? []).map((m) => [m.id, m])), [metricLinks])
   const warnSet = useWarnIds(devices)
 
   const statusOf = useCallback((p: DeviceProps) => (simDevices.includes(p.id) ? 'down' : effStatus(p, live)), [simDevices, live])
@@ -1101,7 +1113,7 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
     const affected = impact.affected.map((id) => byId.get(id)).filter((p): p is DeviceProps => !!p)
     const affAp = affected.filter((p) => p.type === 'ap').length
     const alarm = alarms.find((a) => a.device === selDev.id && a.state !== 'resolved')
-    const anomaly = metrics.anomalies?.find((a) => a.device === selDev.id)
+    const anomaly = anomalies?.find((a) => a.device === selDev.id)
     const lv = live[selDev.id]
     const downSince = lv?.since ?? alarm?.opened
     let cause: DeviceProps | undefined
@@ -1271,7 +1283,7 @@ export default function TopologyTree({ data, overlay, panelWidth = 288, panelHid
         <div className="flex flex-col gap-4 px-4 pb-4">
           {affectedList}
           {factList}
-          <Latency rows={hist} limit={metrics.summary?.latencyTarget} down={dead} />
+          <Latency rows={hist} limit={latencyTarget} down={dead} />
           {pathTrace}
           {ports}
           {rackSection}

@@ -6,11 +6,13 @@
 FROM node:22-alpine AS build
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
+# gcc hanya untuk helper ICMP sweep (satu soket datagram, 213 host selesai dekat timeout 2 dtk)
+RUN apk add --no-cache gcc musl-dev
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 # .next/cache (cache Turbopack, puluhan MB) dibuang di stage ini supaya tidak masuk layer runtime
-RUN npx next build && rm -rf .next/cache
+RUN npx next build && gcc -O2 -o /icmp-sweep scripts/icmp-sweep.c && rm -rf .next/cache
 
 FROM node:22-alpine
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -29,6 +31,7 @@ RUN npm ci --omit=dev && npm cache clean --force \
            @next/swc-* @next/safe-image-optimization* @img sharp playwright playwright-core @playwright
 # node harus bisa menulis .next saat runtime (next() menyimpan cache prerender di .next/server)
 COPY --from=build --chown=node:node /app/.next ./.next
+COPY --from=build /icmp-sweep /usr/local/bin/icmp-sweep
 COPY server ./server
 COPY shared ./shared
 COPY scripts/probe.mjs scripts/stair-data-fix.mjs ./scripts/
