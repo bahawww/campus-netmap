@@ -73,6 +73,18 @@ describe('server mandiri', () => { // scrypt login + server nyata: >5 dtk saat s
     expect((await fetch(`${BASE}/api/metrics/devices/tidak-ada`, { headers: cookieOf(viewer) })).status).toBe(404)
   }, 20_000)
 
+  it('/collab handshake menegosiasikan permessage-deflate', async () => {
+    const ext = await new Promise<string | null>((ok, bad) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${PORT}/collab`, { headers: { ...cookieOf(admin), origin: BASE } })
+      const t = setTimeout(() => { ws.terminate(); bad(new Error('handshake /collab')) }, 5000)
+      ws.on('upgrade', (res) => { clearTimeout(t); const e = res.headers['sec-websocket-extensions']; ws.close(); ok(e == null ? null : String(e)) })
+      ws.on('error', (e) => { clearTimeout(t); bad(e) })
+    })
+    expect(ext).toMatch(/permessage-deflate/)
+    expect(ext).toMatch(/server_no_context_takeover/)
+    expect(ext).toMatch(/client_no_context_takeover/)
+  }, 20_000)
+
   it('logout menutup socket /collab yang sedang terbuka dan mencabut sesi', async () => {
     const sid = (await login('ed', 'password123'))!
     const c = connect(sid)

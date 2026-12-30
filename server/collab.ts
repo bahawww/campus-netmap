@@ -66,7 +66,13 @@ export function collab(): ServerPlugin {
       attachValidator(doc, makeWhoOf(conns), (s) => server.config.logger.warn(s))
       onRevoke((id) => { for (const ws of sockets.get(id) ?? []) ws.close(4401, 'sesi dicabut') })
       // 8MB: dokumen asli ~200KB, batas entitas di validate.ts memuat sync penuh jauh di bawah ini; 32MB hanya memperbesar celah memori
-      const wss = new WebSocketServer({ noServer: true, maxPayload: 8 * 1024 * 1024 })
+      // permessage-deflate: sync pertama ~540KB tanpa kompresi; gzip ~4–7x. ws mengembangkan payload sebelum event message, jadi filter viewer tetap melihat bingkai biasa.
+      // threshold hanya berlaku tanpa context takeover: bingkai kecil (update Yjs, awareness) tetap tanpa kompresi supaya editor tidak tersendat dan koordinat klik tidak basi.
+      const wss = new WebSocketServer({
+        noServer: true,
+        maxPayload: 8 * 1024 * 1024,
+        perMessageDeflate: { threshold: 1024, serverNoContextTakeover: true, clientNoContextTakeover: true },
+      })
       server.httpServer?.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
         if (!req.url?.startsWith('/collab')) return // sisanya (HMR Next /_next/*) bukan urusan kita
         // Hanya dari halaman situs ini sendiri (Origin = Host)
