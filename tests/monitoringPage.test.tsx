@@ -92,6 +92,8 @@ describe('Pemantauan', () => {
     await act(async () => { render(<MonitoringPage />) })
     await act(async () => { await Promise.resolve() })
     expect((fetch as unknown as jest.Mock).mock.calls.some(([u]) => String(u).includes('/api/nms/series?range=30d'))).toBe(true)
+    expect((fetch as unknown as jest.Mock).mock.calls.some(([u]) => String(u) === '/api/nms' || String(u).endsWith('/api/nms'))).toBe(true)
+    expect((fetch as unknown as jest.Mock).mock.calls.some(([u]) => String(u).includes('/api/nms?hours=1'))).toBe(false)
     expect(screen.getAllByText(/30 hari terakhir/).length).toBeGreaterThan(0)
     useMetrics.setState({ range: '24h' })
   })
