@@ -276,12 +276,245 @@ export function findSpof(g: Graph): { devices: string[]; links: string[] } {
 }
 
 export interface SpofRisk { kind: 'device' | 'link'; id: string; impact: Impact }
+
+// Akar, keterjangkauan awal, dan ketergantungan daya sama dengan impactOf, dihitung sekali untuk semua SPOF.
+function spofImpactEngine(g: Graph, devices: GDevices<ImpactDev>) {
+  const byId = new Map<string, ImpactDev['properties']>()
+  for (const f of devices.features) byId.set(f.properties.id, f.properties)
+
+  const seenComp = new Set<string>()
+  const roots: string[] = []
+  for (const start of g.nodes()) {
+    if (seenComp.has(start)) continue
+    const comp: string[] = []
+    const q = [start]
+    seenComp.add(start)
+    while (q.length) {
+      const u = q.pop()!
+      comp.push(u)
+      g.forEachNeighbor(u, (v) => {
+        if (!seenComp.has(v)) {
+          seenComp.add(v)
+          q.push(v)
+        }
+      })
+    }
+    const routers = comp.filter((id) => byId.get(id)?.type === 'router')
+    if (routers.length === 1) {
+      roots.push(routers[0])
+    } else if (routers.length > 1) {
+      const score = (id: string): [number, number, number] => {
+        const self = byId.get(id)
+        const rBuildings = new Set<string>()
+        let rNeighbors = 0
+        g.forEachNeighbor(id, (nb) => {
+          const p = byId.get(nb)
+          if (p?.type === 'router') {
+            rNeighbors++
+            if (p.building && self?.building && p.building !== self.building) rBuildings.add(p.building)
+          }
+        })
+        return [rBuildings.size, rNeighbors, g.degree(id)]
+      }
+      routers.sort((a, b) => {
+        const sa = score(a)
+        const sb = score(b)
+        return sb[0] - sa[0] || sb[1] - sa[1] || sb[2] - sa[2] || a.localeCompare(b)
+      })
+      roots.push(routers[0])
+    } else if (comp.length > 1) {
+      comp.sort((a, b) => {
+        const ta = tierOf(byId.get(a)?.type)
+        const tb = tierOf(byId.get(b)?.type)
+        return ta - tb || g.degree(b) - g.degree(a) || a.localeCompare(b)
+      })
+      roots.push(comp[0])
+    }
+  }
+
+  const powerDeps = new Map<string, string[]>()
+  for (const f of devices.features) {
+    const p = f.properties as { id: string; poweredBy?: unknown }
+    if (typeof p.poweredBy === 'string' && p.poweredBy && p.poweredBy !== p.id && g.hasNode(p.poweredBy) && g.hasNode(p.id)) {
+      const list = powerDeps.get(p.poweredBy)
+      if (list) list.push(p.id)
+      else powerDeps.set(p.poweredBy, [p.id])
+    }
+  }
+  const expandPowerLoss = (initial: Iterable<string>) => {
+    const off = new Set(initial)
+    const stack = [...off]
+    while (stack.length) {
+      const u = stack.pop()!
+      for (const dep of powerDeps.get(u) ?? []) {
+        if (!off.has(dep)) {
+          off.add(dep)
+          stack.push(dep)
+        }
+      }
+    }
+    return off
+  }
+
+  const reach0 = (skip: Set<string>, cutLinks: Set<string>) => {
+    const seen = new Set<string>()
+    const stack = roots.filter((r) => !skip.has(r) && g.hasNode(r))
+    stack.forEach((r) => seen.add(r))
+    while (stack.length) g.forEachEdge(stack.pop()!, (k, _a, s, t) => {
+      if (cutLinks.has(k)) return
+      for (const n of [s, t]) if (!skip.has(n) && !seen.has(n)) { seen.add(n); stack.push(n) }
+    })
+    return seen
+  }
+  const before = reach0(new Set(), new Set())
+  const beforeOrder = [...before]
+
+  const ids = g.nodes()
+  const index = new Map(ids.map((id, i) => [id, i]))
+  const adj: number[][] = ids.map(() => [])
+  const edgeKeys: string[] = []
+  const edgeA: number[] = []
+  const edgeB: number[] = []
+  const incident: number[][] = ids.map(() => [])
+  const edgeIndex = new Map<string, number>()
+  g.forEachEdge((k, _a, s, t) => {
+    const ia = index.get(s)
+    const ib = index.get(t)
+    if (ia === undefined || ib === undefined) return
+    const ei = edgeKeys.length
+    edgeKeys.push(k)
+    edgeA.push(ia)
+    edgeB.push(ib)
+    edgeIndex.set(k, ei)
+    adj[ia].push(ib, ei)
+    adj[ib].push(ia, ei)
+    incident[ia].push(ei)
+    incident[ib].push(ei)
+  })
+
+  const compOf = new Int32Array(ids.length).fill(-1)
+  const comps: { nodes: number[]; root: number }[] = []
+  for (let s = 0; s < ids.length; s++) {
+    if (compOf[s] !== -1) continue
+    const cid = comps.length
+    const nodes: number[] = []
+    const stack = [s]
+    compOf[s] = cid
+    while (stack.length) {
+      const u = stack.pop()!
+      nodes.push(u)
+      const nb = adj[u]
+      for (let j = 0; j < nb.length; j += 2) {
+        const v = nb[j]
+        if (compOf[v] === -1) {
+          compOf[v] = cid
+          stack.push(v)
+        }
+      }
+    }
+    comps.push({ nodes, root: -1 })
+  }
+  for (const r of roots) {
+    const i = index.get(r)
+    if (i !== undefined) comps[compOf[i]].root = i
+  }
+
+  const beforeByComp: number[][] = comps.map(() => [])
+  for (const id of beforeOrder) {
+    const i = index.get(id)
+    if (i !== undefined) beforeByComp[compOf[i]].push(i)
+  }
+
+  const seen = new Uint8Array(ids.length)
+  const offMark = new Uint8Array(ids.length)
+  const edgeMark = new Uint8Array(edgeKeys.length)
+  const walk: number[] = []
+
+  const reachComp = (cid: number, cutEi: number) => {
+    const { nodes, root } = comps[cid]
+    for (const u of nodes) seen[u] = 0
+    if (root < 0 || offMark[root]) return
+    seen[root] = 1
+    walk.length = 0
+    walk.push(root)
+    while (walk.length) {
+      const u = walk.pop()!
+      const nb = adj[u]
+      for (let j = 0; j < nb.length; j += 2) {
+        const v = nb[j]
+        const ei = nb[j + 1]
+        if (ei === cutEi || offMark[v] || seen[v]) continue
+        seen[v] = 1
+        walk.push(v)
+      }
+    }
+  }
+
+  const lostLinksOf = (off: Set<string>, cutEi: number) => {
+    const lost: string[] = []
+    if (cutEi >= 0) edgeMark[cutEi] = 1
+    for (const id of off) {
+      const i = index.get(id)
+      if (i === undefined) continue
+      for (const ei of incident[i]) edgeMark[ei] = 1
+    }
+    for (let i = 0; i < edgeKeys.length; i++) {
+      if (!edgeMark[i]) continue
+      lost.push(edgeKeys[i])
+      edgeMark[i] = 0
+    }
+    if (cutEi >= 0) edgeMark[cutEi] = 0
+    return lost
+  }
+
+  const impact = (dead: string[], deadLinks: string[]): Impact => {
+    const skip = new Set(dead)
+    const off = expandPowerLoss(skip)
+    offMark.fill(0)
+    const dirty = new Set<number>()
+    for (const id of off) {
+      const i = index.get(id)
+      if (i === undefined) continue
+      offMark[i] = 1
+      dirty.add(compOf[i])
+    }
+    let cutEi = -1
+    if (deadLinks.length) {
+      cutEi = edgeIndex.get(deadLinks[0]) ?? -1
+      if (cutEi >= 0) dirty.add(compOf[edgeA[cutEi]])
+    }
+    for (const cid of dirty) reachComp(cid, cutEi)
+
+    const affected: string[] = []
+    if (dirty.size === 1) {
+      const cid = dirty.values().next().value as number
+      for (const i of beforeByComp[cid]) {
+        const id = ids[i]
+        if (!seen[i] && !skip.has(id) && byId.has(id)) affected.push(id)
+      }
+    } else {
+      for (const id of beforeOrder) {
+        const i = index.get(id)
+        if (i === undefined || !dirty.has(compOf[i])) continue
+        if (!seen[i] && !skip.has(id) && byId.has(id)) affected.push(id)
+      }
+    }
+    return { affected, lostLinks: lostLinksOf(off, cutEi), roots: roots.length }
+  }
+
+  return {
+    device: (id: string) => impact([id], []),
+    link: (id: string) => impact([], [id]),
+  }
+}
+
 // SPOF + dampaknya, dampak terbesar dulu. Kabel ke perangkat ujung (derajat 1) dilewati: perangkat ujung memang satu kabel.
 export function spofRisks(g: Graph, devices: Devices): SpofRisk[] {
   const { devices: cut, links } = findSpof(g)
+  const engine = spofImpactEngine(g, devices)
   const out: SpofRisk[] = [
-    ...cut.map((id) => ({ kind: 'device' as const, id, impact: impactOf(g, devices, [id]) })),
-    ...links.filter((k) => g.degree(g.source(k)) > 1 && g.degree(g.target(k)) > 1).map((id) => ({ kind: 'link' as const, id, impact: impactOf(g, devices, [], [id]) })),
+    ...cut.map((id) => ({ kind: 'device' as const, id, impact: engine.device(id) })),
+    ...links.filter((k) => g.degree(g.source(k)) > 1 && g.degree(g.target(k)) > 1).map((id) => ({ kind: 'link' as const, id, impact: engine.link(id) })),
   ]
   return out.sort((x, y) => y.impact.affected.length - x.impact.affected.length || x.id.localeCompare(y.id))
 }
