@@ -3,7 +3,7 @@
 // Token B: halaman putih/hitam, satu warna garis, tanpa bayangan diam; radius kartu 16, ubin 12, baris 8.
 import { useId, useLayoutEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { ChevronRight } from '../icons'
-import { nms as fetchNms, nmsHours as fetchNmsHours, type Nms, type NmsHours } from '../live'
+import { nms as fetchNms, type Nms } from '../live'
 import { currentTransition, onLinkClick } from '../router'
 import { cn } from '../ui/cn'
 import { Ticker } from '../components/Row'
@@ -16,14 +16,10 @@ export const DASH_TILE = 'rounded-panel'
 // Tinggi kotak peta Ringkasan: ponsel 192, tablet 288, desktop 352 (mockup); di sini agar kerangka Overview tidak mengimpor maplibre
 export const MAP_H = 'h-48 sm:h-72 lg:h-88'
 
-// Telemetri 24 jam terakhir selama sesi. Ringkasan hanya menyimpan deret jam; Pemantauan menyimpan peta perangkat lengkap.
-// Cache dipisah supaya muat Ringkasan yang ramping tidak mengosongkan data Pemantauan.
+// Telemetri 24 jam terakhir selama sesi, dipakai bersama Ringkasan dan Pemantauan: kunjungan ulang langsung berisi, lalu disegarkan
 let nmsSeen: Nms | null = null
-let nmsHoursSeen: NmsHours | null = null
 export const lastNms = () => nmsSeen
 export const loadNms = () => fetchNms().then((s) => (nmsSeen = s))
-export const lastNmsHours = () => nmsHoursSeen
-export const loadNmsHours = () => fetchNmsHours().then((s) => (nmsHoursSeen = s))
 
 /** false sampai gerak halaman yang memasang komponen ini selesai: peta WebGL dan grafik dipasang sesudahnya, di tempat yang sudah dipesan.
  * Tanpa gerak (muat pertama, Back, reduced motion) langsung true sebelum layar digambar.

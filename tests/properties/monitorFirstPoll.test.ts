@@ -157,11 +157,6 @@ describe('monitor plugin hardening and probe v2', () => {
     expect(nms.status).toBe(200)
     expect(nms.body.devices).not.toHaveProperty('pp1')
     expect(nms.body.probes.length).toBeGreaterThan(0)
-
-    const slim = await invoke('/api/nms', 'GET', '/?hours=1')
-    expect(slim.status).toBe(200)
-    expect(slim.body.hours).toEqual(nms.body.hours)
-    expect(slim.body.devices).toBeUndefined()
     db.exec('DELETE FROM rtt_hourly')
     const cached = await invoke('/api/nms', 'GET', '/')
     expect(cached.status).toBe(200)

@@ -391,10 +391,7 @@ export function monitor(): ServerPlugin {
       })
 
       // GET /api/nms -> ringkasan dashboard monitoring untuk semua perangkat dalam satu query
-      // GET /api/nms?hours=1 -> deret availability 24 jam saja (Ringkasan), tanpa peta perangkat
       // GET /api/nms/series?range=1h|24h|7d|30d[&building=<id>] -> deret grafik Pemantauan untuk rentang itu
-      const hoursGrid = (nowH: number, hourly: Map<number, { n: number; up: number; rttN: number; rttSum: number }>) =>
-        Array.from({ length: 24 }, (_, i) => nowH - 23 + i).map((h) => { const x = hourly.get(h); return { t: h * 3_600_000, n: x?.n ?? 0, up: x?.up ?? 0, avg: x?.rttN ? x.rttSum / x.rttN : null } })
       // Ringkasan penuh membaca ~7 hari rtt_hourly; JSON + gzip/br dipakai bersama semua pembuka halaman selama 2 menit
       let nmsCache: { at: number; json: string; gzip: Buffer; br: Buffer } | null = null
       const nmsSummary = (now: number) => {
@@ -417,7 +414,7 @@ export function monitor(): ServerPlugin {
             hourly.set(r.hour, h)
           }
         }
-        const hours = hoursGrid(nowH, hourly)
+        const hours = Array.from({ length: 24 }, (_, i) => nowH - 23 + i).map((h) => { const x = hourly.get(h); return { t: h * 3_600_000, n: x?.n ?? 0, up: x?.up ?? 0, avg: x?.rttN ? x.rttSum / x.rttN : null } })
         const body = { now, devices: Object.fromEntries(Object.entries(devices).map(([id, d]) => [id, { up24: d.n24 ? d.up24 / d.n24 : null, up7: d.n7 ? d.up7 / d.n7 : null, rtt24: d.rttN ? d.rttSum / d.rttN : null, series: d.series }])), hours, probes: listProbes(now) }
         const jsonBody = JSON.stringify(body)
         nmsCache = { at: now, json: jsonBody, gzip: gzipSync(jsonBody), br: brotliCompressSync(jsonBody, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 } }) }
@@ -456,20 +453,6 @@ export function monitor(): ServerPlugin {
         }
         if (p !== '/' && p !== '') return json(res, 404, { error: 'url' })
         if (req.method !== 'GET') return json(res, 405, { error: 'method' })
-        const hoursOnly = new URLSearchParams((req.url ?? '').split('?')[1]).get('hours') === '1'
-        if (hoursOnly) {
-          const now = Date.now(), nowH = Math.floor(now / 3_600_000)
-          const passive = passiveIds()
-          const rows = db.prepare('SELECT id, hour, n, up, rtt_n, rtt_sum FROM rtt_hourly WHERE hour > ?').all(nowH - 24) as { id: string; hour: number; n: number; up: number; rtt_n: number; rtt_sum: number }[]
-          const hourly = new Map<number, { n: number; up: number; rttN: number; rttSum: number }>()
-          for (const r of rows) {
-            if (passive.has(r.id)) continue
-            const h = hourly.get(r.hour) ?? { n: 0, up: 0, rttN: 0, rttSum: 0 }
-            h.n += r.n; h.up += r.up; h.rttN += r.rtt_n; h.rttSum += r.rtt_sum
-            hourly.set(r.hour, h)
-          }
-          return json(res, 200, { now, hours: hoursGrid(nowH, hourly) })
-        }
         sendNms(req, res, Date.now())
       })
 

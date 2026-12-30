@@ -11,7 +11,7 @@ import { retryData, useDataStore } from '../dataStore'
 import { floorName } from '../dataUtil'
 import { enterDelay } from '../formwork/styles'
 import { CAMPUS } from '../labels'
-import { authed, useLive, useLiveDevices, type NmsHours } from '../live'
+import { authed, useLive, useLiveDevices, type Nms } from '../live'
 import { useMetrics } from '../metrics/client'
 import type { Attention, Level } from '../overview'
 import { useOverview } from '../overviewHooks'
@@ -23,7 +23,7 @@ import { onLinkClick } from '../router'
 import { useKept } from '../menuMemory'
 import type { DeviceProps } from '../types'
 import { CardListSkeleton } from '../components/Skeletons'
-import { DashCard, MAP_H, MapLegendSkeleton, SummaryRow, lastNmsHours, loadNmsHours, type SummaryItem } from './dashUi'
+import { DashCard, MAP_H, MapLegendSkeleton, SummaryRow, lastNms, loadNms, type SummaryItem } from './dashUi'
 import { ago, nounOf } from './attentionUtil'
 import { cn } from '../ui/cn'
 import { Badge, Button, EmptyState, Skeleton, StatusDot } from '../ui'
@@ -84,15 +84,15 @@ const hm = (t: number) => time(t).replace(':', '.')
 const joinNames = (names: readonly string[]) =>
   names.length <= 2 ? names.join(' dan ') : names.length === 3 ? `${names[0]}, ${names[1]}, dan ${names[2]}` : `${names.slice(0, 2).join(', ')}, dan ${num(names.length - 2)} gedung lain`
 
-// Telemetri 24 jam (/api/nms?hours=1: deret jam saja) dan target SLA (/api/sla, sekali per sesi).
+// Telemetri 24 jam (/api/nms, sumber yang sama dengan Pemantauan) dan target SLA (/api/sla, sekali per sesi).
 // Disegarkan tiap menit selagi tab terlihat.
 let slaTarget: number | null = null
 function useTelemetry() {
-  const [stats, setStats] = useState<NmsHours | null>(lastNmsHours)
+  const [stats, setStats] = useState<Nms | null>(lastNms)
   const [target, setTarget] = useState<number | null>(slaTarget)
   useEffect(() => {
     let live = true
-    const load = () => loadNmsHours().then((s) => { if (live) setStats(s) }, () => {})
+    const load = () => loadNms().then((s) => { if (live) setStats(s) }, () => {})
     void load()
     if (slaTarget === null) {
       void fetch('/api/sla?days=7&by=building')
