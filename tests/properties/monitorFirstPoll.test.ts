@@ -162,6 +162,12 @@ describe('monitor plugin hardening and probe v2', () => {
     expect(slim.status).toBe(200)
     expect(slim.body.hours).toEqual(nms.body.hours)
     expect(slim.body.devices).toBeUndefined()
+    db.exec('DELETE FROM rtt_hourly')
+    const cached = await invoke('/api/nms', 'GET', '/')
+    expect(cached.status).toBe(200)
+    expect(cached.body.now).toBe(nms.body.now)
+    expect(cached.body.devices).toEqual(nms.body.devices)
+    expect(cached.body.hours).toEqual(nms.body.hours)
   })
 
   it('enforces GET, exact paths, and guards malformed percent encoding', async () => {
