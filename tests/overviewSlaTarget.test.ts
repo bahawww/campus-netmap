@@ -4,8 +4,8 @@ const ov = readFileSync(new URL('../src/screens/Overview.tsx', import.meta.url),
 
 describe('Overview SLA target', () => {
   it('tidak mengunduh laporan /api/sla hanya untuk angka target', () => {
-    expect(ov).not.toContain('/api/sla')
-    expect(ov).toMatch(/\/api\/site|\/api\/sla\/target/)
+    expect(ov).not.toContain('/api/sla?')
+    expect(ov).toContain('/api/sla/target')
     expect(ov).toContain('slaTarget')
   })
 })
