@@ -1,0 +1,109 @@
+npm notice run campus-netmap@0.0.0 npx
+npm notice run 'vitest' run
+
+ RUN  v5.0.5 /opt/campus-netmap/.claude/worktrees/opt-m9
+
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+ ❯ tests/kiosk.test.ts (15 tests | 1 failed) 2443ms
+   ❯ kontrak keterbacaan Kiosk TV/proyektor (Opsi 0) (7)
+     × render SSR menghasilkan landmark <h1>, konten bahasa Indonesia, dan tombol tema tanpa error 2430ms
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+GET http://localhost:3000/api/me 401 (Unauthorized)
+GET http://localhost:3000/api/me 401 (Unauthorized)
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+GET http://localhost:3000/api/me 401 (Unauthorized)
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+GET http://localhost:3000/api/me 401 (Unauthorized)
+GET http://localhost:3000/api/me 401 (Unauthorized)
+Error: connect ECONNREFUSED 127.0.0.1:1
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {
+  errno: -111,
+  code: 'ECONNREFUSED',
+  syscall: 'connect',
+  address: '127.0.0.1',
+  port: 1
+}
+GET http://localhost:3000/api/me 401 (Unauthorized)
+DOMException [AbortError]: The operation was aborted.
+    at Fetch.onAsyncTaskManagerAbort (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/fetch/Fetch.js:546:23)
+    at Object.<anonymous> (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/fetch/Fetch.js:416:101)
+    at AsyncTaskManager.abortAll (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:292:30)
+    at AsyncTaskManager.abort (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/async-task-manager/AsyncTaskManager.js:52:21)
+    at DetachedBrowserFrame.abort (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/browser/detached-browser/DetachedBrowserFrame.js:112:58)
+    at DetachedWindowAPI.abort (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/happy-dom/lib/window/DetachedWindowAPI.js:51:35)
+    at teardownWindow (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/vitest/dist/chunks/index.CK-t0WMg.js:1179:22)
+    at Object.teardown (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/vitest/dist/chunks/index.CK-t0WMg.js:1241:10)
+    at file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/vitest/dist/chunks/base.CzXt2BO_.js:187:65
+    at Traces.$ (file:///opt/campus-netmap/.claude/worktrees/opt-int/node_modules/vitest/dist/traces.js:143:27)
+GET http://localhost:3000/api/me 401 (Unauthorized)
+GET http://localhost:3000/api/me 401 (Unauthorized)
+GET http://localhost:3000/api/me 401 (Unauthorized)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/kiosk.test.ts > kontrak keterbacaan Kiosk TV/proyektor (Opsi 0) > render SSR menghasilkan landmark <h1>, konten bahasa Indonesia, dan tombol tema tanpa error
+ReferenceError: requestAnimationFrame is not defined
+ ❯ ../opt-int/node_modules/@astryxdesign/core/dist/hooks/useEntryAnimation.js:27:3
+ ❯ src/components/editor/controls.tsx:6:1
+      4| import { ToggleButton } from '@astryxdesign/core/ToggleButton'
+      5| import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/…
+      6| import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
+       | ^
+      7| import { cx } from '../ui/cx'
+      8|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 151 passed (152)
+      Tests  1 failed | 1090 passed (1091)
+   Start at  23:21:04
+   Duration  21.53s (tests 48%, import 38%, environment 9%, transform 3%, setup 1%, worker 1%)
+
+    Isolate  152 workers spawned · ~287ms startup each (spawn + environment, per file)
+             at least ~2.62s faster with isolate: false — reuses workers across files instead of one per file
+
