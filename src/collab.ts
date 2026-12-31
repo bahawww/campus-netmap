@@ -156,6 +156,38 @@ export const whenSynced = () => new Promise<void>((resolve) => {
   provider.on('sync', h)
 })
 
+// y-websocket menutup socket bila tidak ada bingkai masuk selama 30 dtk. Step-2 pertama di tautan lambat
+// bisa lebih lama dari itu tanpa bingkai selesai, jadi jam idle disegarkan sampai sinkron pertama.
+export const COLLAB_SYNC_IDLE_MS = 20_000
+export const COLLAB_SYNC_CONNECTED_MS = 120_000
+const FIRST_SYNC_KEEPALIVE_MS = 5_000
+const COLLAB_SYNC_POLL_MS = 200
+
+export function keepFirstSyncAlive() {
+  const id = setInterval(() => {
+    if (provider.synced) return
+    if (provider.wsconnected) provider.wsLastMessageReceived = Date.now()
+  }, FIRST_SYNC_KEEPALIVE_MS)
+  id.unref?.()
+  return () => clearInterval(id)
+}
+
+/** Tunggu sinkron pertama. Socket yang sudah tersambung boleh lebih lama dari 20 dtk. */
+export async function waitForCollabSync() {
+  if (provider.synced || maps.buildings.size) return
+  const t0 = Date.now()
+  while (!provider.synced && !maps.buildings.size) {
+    const connected = provider.wsconnected || provider.wsconnecting
+    const limit = connected ? COLLAB_SYNC_CONNECTED_MS : COLLAB_SYNC_IDLE_MS
+    if (Date.now() - t0 >= limit) throw new Error('Server tidak merespons')
+    await new Promise<void>((resolve) => {
+      const t = setTimeout(resolve, COLLAB_SYNC_POLL_MS)
+      const h = (s: boolean) => { if (!s) return; clearTimeout(t); provider.off('sync', h); resolve() }
+      provider.on('sync', h)
+    })
+  }
+}
+
 const IDB_ORIGIN = 'idb'
 let persistUser = ''
 let persistTimer: ReturnType<typeof setTimeout> | undefined
@@ -220,7 +252,10 @@ export function startCollab() {
       if (persistUser) await hydratePersistedDoc(persistUser)
       ydoc.on('update', schedulePersist)
       if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { void flushPersist() })
-      if (!provider.synced) provider.connect()
+      if (!provider.synced) {
+        keepFirstSyncAlive()
+        provider.connect()
+      }
     })()
   }
   return collabStart

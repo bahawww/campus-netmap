@@ -12,6 +12,7 @@ import ReplayBar from '../components/ReplayBar'
 import FloorSwitcher from '../components/FloorSwitcher'
 import MapView from '../components/MapView'
 import { retryData, useDataStore } from '../dataStore'
+import { COLLAB_SYNC_CONNECTED_MS } from '../collab'
 import { useDiffStore } from '../diffStore'
 import { useEditor } from '../editorStore'
 import { useMapStore } from '../store'
@@ -1017,7 +1018,7 @@ function TwinBody() {
     return () => { twinBridge.enterEdit = null }
   })
 
-  // H6: memuat dan gagal lewat DataState: ada alasan, batas tunggu 10 detik, dan hitungan percobaan
+  // H6: memuat dan gagal lewat DataState: ada alasan, batas tunggu mengikuti sinkron /collab, dan hitungan percobaan
   // (setelah 3 kali Coba lagi, tombol berganti Muat ulang halaman), bukan kembali ke kerangka tanpa akhir.
   if (!data) {
     return (
@@ -1029,6 +1030,7 @@ function TwinBody() {
           loading
           error={error}
           onRetry={retryData}
+          timeoutMs={COLLAB_SYNC_CONNECTED_MS}
           className="m-auto w-full max-w-112 p-4"
           skeleton={
             viewParam === 'topologi' ? (
