@@ -12,7 +12,7 @@ import { fitServer } from './serverFit'
 import { bulkOps, type DevicePatch, type MoveItem, type MoveResult, type NewLink } from './dataBulk'
 import { cableGrid, routeOnGrid, type CableGrid } from './cableRoute'
 import { authed } from './live'
-import { LOCAL, RESTORE_SEQ_KEY, SEED, logArr, maps, me, provider, siteMap, startCollab, undoManager, vlansMap, whenSynced, ydoc } from './collab'
+import { LOCAL, RESTORE_SEQ_KEY, SEED, logArr, maps, me, provider, siteMap, startCollab, undoManager, vlansMap, waitForCollabSync, ydoc } from './collab'
 import { uid } from './uid'
 import { VIEW_NAME_MAX, normalizeTwinView, type TwinView, type TwinViewState } from './twinView'
 
@@ -356,10 +356,9 @@ export const useDataStore = create<DataState>()((set, get) => {
       set({ error: null })
       try {
       await startCollab()
-      // whenSynced menggantung kalau server mati: beri batas waktu supaya layar tidak menunggu selamanya
-      let t: ReturnType<typeof setTimeout> | undefined
+      // Socket yang sudah tersambung boleh menunggu step-2 besar; tanpa koneksi tetap 20 dtk.
       try {
-        await Promise.race([whenSynced(), new Promise<never>((_, rej) => { t = setTimeout(() => rej(new Error('Server tidak merespons')), 20_000) })]).finally(() => clearTimeout(t))
+        await waitForCollabSync()
       } catch (e) {
         // Snapshot persist sudah mengisi peta: tampilkan data lokal, sambungan ulang menyusul
         if (!maps.buildings.size) throw e
