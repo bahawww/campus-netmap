@@ -168,7 +168,6 @@ export function keepFirstSyncAlive() {
     if (provider.synced) return
     if (provider.wsconnected) provider.wsLastMessageReceived = Date.now()
   }, FIRST_SYNC_KEEPALIVE_MS)
-  id.unref?.()
   return () => clearInterval(id)
 }
 
